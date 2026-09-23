@@ -1,8 +1,19 @@
 import type { ReactNode } from 'react'
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+// self-hosted: no render-blocking request to Google Fonts
+import '@fontsource/alfa-slab-one/latin-400.css'
+import '@fontsource/karla/latin-400.css'
+import '@fontsource/karla/latin-500.css'
+import '@fontsource/karla/latin-700.css'
+import alfaSlab from '@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2?url'
+import karla from '@fontsource/karla/files/karla-latin-400-normal.woff2?url'
 import '~/styles/base.css'
 import { m } from '~/paraglide/messages.js'
 import { getLocale, locales, localizeHref } from '~/paraglide/runtime.js'
+import { person } from '~/content/profile'
+import { ogImage, origin, pageUrl, personSchema } from '~/content/site'
+
+const preload = (href: string) => ({ rel: 'preload', as: 'font', type: 'font/woff2', href, crossOrigin: 'anonymous' as const })
 
 export const Route = createRootRoute({
   head: () => ({
@@ -11,20 +22,40 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: m.meta_title() },
       { name: 'description', content: m.meta_description() },
+      { name: 'author', content: person.name },
       { name: 'theme-color', content: '#e4007c' },
-      { property: 'og:title', content: 'Gerardo Galán Garzafox' },
+      { property: 'og:site_name', content: person.name },
+      { property: 'og:title', content: m.meta_title() },
       { property: 'og:description', content: m.og_description() },
-      { property: 'og:url', content: `https://gggfox.com${localizeHref('/')}` },
-      { property: 'og:type', content: 'website' },
+      { property: 'og:url', content: pageUrl() },
+      { property: 'og:type', content: 'profile' },
+      { property: 'profile:first_name', content: 'Gerardo' },
+      { property: 'profile:last_name', content: 'Galán Garzafox' },
+      { property: 'profile:username', content: person.handle },
       { property: 'og:locale', content: getLocale() === 'es' ? 'es_MX' : 'en_US' },
+      { property: 'og:locale:alternate', content: getLocale() === 'es' ? 'en_US' : 'es_MX' },
+      { property: 'og:image', content: ogImage.href },
+      { property: 'og:image:width', content: String(ogImage.width) },
+      { property: 'og:image:height', content: String(ogImage.height) },
+      { property: 'og:image:alt', content: m.og_image_alt() },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: m.meta_title() },
+      { name: 'twitter:description', content: m.og_description() },
+      { name: 'twitter:image', content: ogImage.href },
+      { name: 'twitter:image:alt', content: m.og_image_alt() },
+      { 'script:ld+json': personSchema() },
     ],
     links: [
-      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'canonical', href: pageUrl() },
       // each language points search engines at the other
-      ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: `https://gggfox.com${localizeHref('/', { locale })}` })),
-      { rel: 'alternate', hrefLang: 'x-default', href: 'https://gggfox.com/' },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
+      ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: `${origin}${localizeHref('/', { locale })}` })),
+      { rel: 'alternate', hrefLang: 'x-default', href: `${origin}/` },
+      preload(alfaSlab),
+      preload(karla),
+      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' },
     ],
   }),
   shellComponent: RootDocument,
