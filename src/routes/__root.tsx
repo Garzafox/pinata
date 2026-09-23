@@ -7,11 +7,17 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Gerardo Galán Garzafox' },
+      { title: 'Gerardo Galán Garzafox — Forward deployed engineer' },
       {
         name: 'description',
-        content: 'Forward deployed engineer from Monterrey, México. TypeScript, Rust, automation and product work.',
+        content:
+          'Forward deployed engineer in Monterrey, México. I write the software that stops people from clicking through the same portal every day, and build products end to end in TypeScript and Rust.',
       },
+      { name: 'theme-color', content: '#e4007c' },
+      { property: 'og:title', content: 'Gerardo Galán Garzafox' },
+      { property: 'og:description', content: 'Forward deployed engineer in Monterrey, México.' },
+      { property: 'og:url', content: 'https://gggfox.com' },
+      { property: 'og:type', content: 'website' },
     ],
     links: [
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
@@ -28,7 +34,7 @@ function NotFound() {
   return (
     <main style={{ padding: 32, fontFamily: 'system-ui' }}>
       <p>
-        This page doesn’t exist. <a href="/">Go to gggfox.com</a>
+        This page doesn’t exist. <a href="/">Go to the home page</a>
       </p>
     </main>
   )

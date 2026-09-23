@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "prototype": "vite dev --open /prototype",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsc --noEmit"
+    "css:types": "node scripts/css-types.mjs",
+    "typecheck": "node scripts/css-types.mjs && tsc --noEmit"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",
