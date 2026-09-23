@@ -5,3 +5,5 @@ dist
 .DS_Store
 *.local
 *.module.css.d.ts
+src/paraglide
+.claude/
