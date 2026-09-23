@@ -7,5 +7,13 @@ import { paraglide } from './paraglide.config.ts'
 export default defineConfig({
   server: { port: 3000 },
   resolve: { tsconfigPaths: true },
-  plugins: [paraglideVitePlugin(paraglide), tanstackStart(), viteReact()],
+  plugins: [
+    paraglideVitePlugin(paraglide),
+    tanstackStart({
+      // The whole site is two static pages; nginx serves them (see Dockerfile).
+      prerender: { enabled: true, crawlLinks: false, failOnError: true },
+      pages: [{ path: '/' }, { path: '/es/' }],
+    }),
+    viteReact(),
+  ],
 })
