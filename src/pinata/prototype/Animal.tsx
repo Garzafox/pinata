@@ -93,7 +93,7 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
   const renderGroup = ([name, grp]: [GroupName, NonNullable<Blueprint['groups'][GroupName]>]) => (
     <group key={name} position={grp.at} rotation={grp.rot} ref={(o) => void (g.current[name] = o)}>
       {grp.parts.map((part, i) => (
-        <Part key={i} part={part} accent={bp.accent} pattern={bp.pattern} />
+        <Part key={i} part={part} accent={bp.accent} pattern={bp.pattern} skin={grp.parts[0]!.c} />
       ))}
       {/* head, tail and wings ride on the body */}
       {name === 'body' && groups.filter(([n]) => attached.includes(n)).map(renderGroup)}
