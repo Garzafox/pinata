@@ -1,8 +1,8 @@
-// PROTOTYPE — four ways to build the same animals (round 4). Each kit renders a blueprint Part and sets the walk's feel.
-import type { FC } from 'react'
+// PROTOTYPE — three ways to build the same animals (round 5). Each kit renders a blueprint Part and sets the walk's feel.
+import { useMemo, type FC } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { paperMaterial, softBox, softCone, type PaperKind } from './paper'
+import { SHELLS, cardMaterial, scatterStrips, shellMaterial, softBox, softCone, stripGeometry } from './fur'
 import type { Part, Pattern } from './blueprints'
 
 export type Gait = {
@@ -16,7 +16,7 @@ export type Gait = {
 
 /** `skin` is the main color of the group the part belongs to (eyelids use it). */
 export type PartProps = { part: Part; accent: string; pattern: Pattern; skin: string }
-export type Kit = { key: 'A' | 'E' | 'F' | 'G'; name: string; idea: string; gait: Gait; Part: FC<PartProps> }
+export type Kit = { key: 'A' | 'H' | 'I'; name: string; idea: string; gait: Gait; Part: FC<PartProps> }
 
 const mats = new Map<string, THREE.Material>()
 function cached<T extends THREE.Material>(key: string, make: () => T): T {
@@ -48,7 +48,7 @@ const CuboPart: FC<PartProps> = ({ part }) => {
   return <RoundedBox args={d} radius={Math.min(...d) * 0.2} smoothness={2} material={m} position={p} rotation={r} castShadow receiveShadow />
 }
 
-// ── E/F/G · paper piñatas: soft cubes wrapped in paper textures ────────────
+// ── H/I · paper fur: soft cubes covered in wide paper strands ───────────────
 const eyeBall = new THREE.SphereGeometry(1, 24, 16)
 const lidCap = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.36)
 const DARK = new Set(['#1a0a1f', '#15101a'])
@@ -71,16 +71,53 @@ function PinataEye({ part, skin }: { part: Part; skin: string }) {
   )
 }
 
-function paperKit(kind: PaperKind): FC<PartProps> {
-  return function PaperPart({ part, accent, pattern, skin }) {
-    const { s, p, d, r, c } = part
-    if (s === 'eye') return <PinataEye part={part} skin={skin} />
-    // thin sticks and dots (beaks, antennae, mouths) and painted decals are plain painted pieces
-    if (part.decal || d.filter((x) => x < 0.035).length >= 2) return <CuboPart part={part} accent={accent} pattern={pattern} skin={skin} />
-    const m = paperMaterial(kind, c)
-    const geo = s === 'cone' ? softCone(d[0], d[1], d[2]) : softBox(d[0], d[1], d[2])
-    return <mesh geometry={geo} material={m} position={p} rotation={r} castShadow receiveShadow />
-  }
+/** Thin sticks and dots (beaks, antennae, mouths) and painted decals stay plain painted pieces. */
+const plain = (part: Part) => part.decal || part.d.filter((x) => x < 0.035).length >= 2
+const baseMat = (c: string) => std(new THREE.Color(c).offsetHSL(0, 0, -0.12).getStyle(), 0.95)
+const shapeOf = (part: Part) => (part.s === 'cone' ? softCone(part.d[0], part.d[1], part.d[2]) : softBox(part.d[0], part.d[1], part.d[2]))
+
+/** H · shell fur: the soft shape plus SHELLS stacked layers of wide paper strands, drawn in one instanced call. */
+const ShellPart: FC<PartProps> = (props) => {
+  const { part, skin } = props
+  const shells = useMemo(() => {
+    if (part.s === 'eye' || plain(part)) return null
+    const m = new THREE.InstancedMesh(shapeOf(part), shellMaterial(part.c), SHELLS)
+    const id = new THREE.Matrix4()
+    for (let i = 0; i < SHELLS; i++) m.setMatrixAt(i, id)
+    m.frustumCulled = false
+    return m
+  }, [part])
+  if (part.s === 'eye') return <PinataEye part={part} skin={skin} />
+  if (!shells) return <CuboPart {...props} />
+  return (
+    <group position={part.p} rotation={part.r}>
+      <mesh geometry={shapeOf(part)} material={baseMat(part.c)} castShadow receiveShadow />
+      <primitive object={shells} />
+    </group>
+  )
+}
+
+/** I · hair cards: the soft shape plus hundreds of individual paper strips, one instanced call per part. */
+const CardPart: FC<PartProps> = (props) => {
+  const { part, skin } = props
+  const strips = useMemo(() => {
+    if (part.s === 'eye' || plain(part)) return null
+    const { count, matrices, colors } = scatterStrips(shapeOf(part), part.c, `${part.c}${part.p.join()}${part.d.join()}`)
+    const m = new THREE.InstancedMesh(stripGeometry, cardMaterial, count)
+    m.instanceMatrix.array.set(matrices)
+    m.instanceColor = new THREE.InstancedBufferAttribute(colors, 3)
+    m.castShadow = true
+    m.frustumCulled = false
+    return m
+  }, [part])
+  if (part.s === 'eye') return <PinataEye part={part} skin={skin} />
+  if (!strips) return <CuboPart {...props} />
+  return (
+    <group position={part.p} rotation={part.r}>
+      <mesh geometry={shapeOf(part)} material={baseMat(part.c)} receiveShadow />
+      <primitive object={strips} />
+    </group>
+  )
 }
 
 const PAPER_GAIT: Gait = { amp: 0.6, bob: 0.05, hop: 0.05, roll: 0.06, nod: 0.06, freq: 1.8 }
@@ -94,24 +131,17 @@ export const kits: Kit[] = [
     Part: CuboPart,
   },
   {
-    key: 'E',
-    name: 'Flecos',
-    idea: 'Soft cubes wrapped in fine fringe: rows of thin cut strands, each toothed edge hanging over a shadow on the row below.',
+    key: 'H',
+    name: 'Pelo',
+    idea: 'Shell fur with wide paper strands: 14 layers pushed off the surface, strands in staggered rows, darker at the root, drooping.',
     gait: PAPER_GAIT,
-    Part: paperKit('flecos'),
+    Part: ShellPart,
   },
   {
-    key: 'F',
-    name: 'Escamas',
-    idea: 'Soft cubes covered in overlapping scalloped petals of paper, each row offset half a petal, like paper feathers.',
+    key: 'I',
+    name: 'Tiras',
+    idea: 'Hair cards: hundreds of little crepe-paper strips per part, each hanging down, tips curling out, every strip a slightly different shade.',
     gait: PAPER_GAIT,
-    Part: paperKit('escamas'),
-  },
-  {
-    key: 'G',
-    name: 'Crepé',
-    idea: 'Soft cubes wrapped in strips of crinkled crepe paper, ruffled where each strip overlaps the next.',
-    gait: PAPER_GAIT,
-    Part: paperKit('crepe'),
+    Part: CardPart,
   },
 ]

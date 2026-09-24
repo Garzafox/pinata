@@ -1,9 +1,7 @@
 // PROTOTYPE — Viva-Piñata-style garden game, step 1: what should the animals look like?
-// Round 4: what should piñata paper look like? The same eleven animals with walk cycles, switchable via
-// ?variant=A|E|F|G on /prototype/animales. A: rounded cubes (reference) · E/F/G: soft cubes wrapped in paper
-// textures — fine fringe, scalloped petals, crinkled crepe — with Viva-Piñata-style eyes.
-// (B, C and the geometric-fringe D live in this branch's history.)
-// Throwaway route; lives on branch prototype/pinata-animals only.
+// Round 5: piñata paper as fur. The same eleven animals with walk cycles, switchable via ?variant=A|H|I on
+// /prototype/animales. A: rounded cubes (reference) · H: shell fur with wide paper strands · I: hair cards
+// (instanced paper strips). Earlier rounds (B, C, D, E–G) live in this branch's history.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { kits } from '~/pinata/prototype/styles'
@@ -11,7 +9,7 @@ import { Stage } from '~/pinata/prototype/Stage'
 import { Switcher } from '~/pinata/prototype/Switcher'
 
 export const Route = createFileRoute('/prototype/animales')({
-  validateSearch: z.object({ variant: z.enum(['A', 'E', 'F', 'G']).catch('E') }),
+  validateSearch: z.object({ variant: z.enum(['A', 'H', 'I']).catch('H') }),
   head: () => ({ meta: [{ title: 'Animales — prototype' }] }),
   ssr: false,
   component: Animales,
