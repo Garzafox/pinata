@@ -2,6 +2,8 @@
 // The piñata colibrí (hummingbird): an original design in the Viva Piñata paper style, built with the same
 // technique as the fox study (/prototype/pretztail). Hovering, wings beating in a figure eight.
 // ?view=side (profile, facing right) · threequarter (3/4, facing left) · front (head-on) · withfox (next to the fox)
+// ?paper=tiles (default) | strips — the paper look; ?flaps=1|0 — the silhouette flaps on/off (default: tiles only);
+// ?knobs=stripTile:0.25,alpha:cutout,… — strip look overrides (see withKnobs in paper/stripPaper.ts).
 // ?freeze=1 holds a fixed mid-stroke pose (wings raised and spread) for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -11,6 +13,9 @@ export const Route = createFileRoute('/prototype/colibri')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
+    paper: z.enum(['tiles', 'strips']).catch('tiles'),
+    flaps: z.coerce.boolean().optional().catch(undefined),
+    knobs: z.string().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Colibrí — prototype' }] }),
   ssr: false,
@@ -18,6 +23,6 @@ export const Route = createFileRoute('/prototype/colibri')({
 })
 
 function Colibri() {
-  const { view, freeze } = Route.useSearch()
-  return <ColibriStage view={view} freeze={freeze ?? false} />
+  const { view, freeze, paper, flaps, knobs } = Route.useSearch()
+  return <ColibriStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} />
 }

@@ -1,5 +1,7 @@
 // PROTOTYPE — the piñata colibrí hovering on a plain stage (?view=side|threequarter|front|withfox, ?freeze=1).
 // Same paper, lights and eye as the fox (../pretztail) so the two read as one world; `withfox` poses them together.
+// ?paper=tiles (default: the tile mosaic) | strips (strip texture + shells, ../paper/stripPaper.ts); ?flaps=1|0 turns
+// the silhouette flaps on or off (default: on with tiles, off with strips).
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -8,12 +10,14 @@ import { Eye, type EyeStyle } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox } from '../pretztail/PretztailStage'
 import {
   BIRD_PAPER,
   type BirdPose,
+  REGIONS,
   FROZEN,
   NECK,
   SHOULDER,
@@ -39,12 +43,32 @@ interface ViewConfig {
   ground: number | null
   /** tile size multiplier: the bird's paper next to the fox is cut to about the fox's tile size */
   tileScale: number
+  /** the same for the strip paper (?paper=strips) */
+  stripScale: number
   /** the frozen pose's head turn for this camera */
   headYaw: number
   fox: boolean
 }
 
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
+/** the strip paper (?paper=strips): a strip is ~1/15 of the head's width */
+const STRIPS: StripLook = {
+  stripTile: 0.26,
+  normalStrength: 0.7,
+  aoStrength: 1,
+  value: 0.15,
+  roughness: 1,
+  sharpness: 4,
+  shells: 3,
+  shellStep: 0.015,
+  shellCut: [0.45, 0.8],
+  shellRise: 0.1,
+  shellDrop: 0.2,
+  alpha: 'cutout',
+  flaps: false,
+}
+/** no paper on the beak and feet */
+const BARE = (['beak', 'foot'] as const).map((r) => REGIONS.indexOf(r))
 const EYE: EyeStyle = {
   scale: 1.8,
   mound: false,
@@ -91,6 +115,7 @@ const VIEWS: Record<ColibriView, ViewConfig> = {
     bird: BIRD_AT_ORIGIN,
     ground: -0.78,
     tileScale: 1,
+    stripScale: 1,
     headYaw: 0,
     fox: false,
   },
@@ -102,6 +127,7 @@ const VIEWS: Record<ColibriView, ViewConfig> = {
     bird: BIRD_AT_ORIGIN,
     ground: -0.78,
     tileScale: 1,
+    stripScale: 1,
     headYaw: -0.15,
     fox: false,
   },
@@ -113,6 +139,7 @@ const VIEWS: Record<ColibriView, ViewConfig> = {
     bird: BIRD_AT_ORIGIN,
     ground: -0.78,
     tileScale: 1,
+    stripScale: 1,
     headYaw: 0,
     fox: false,
   },
@@ -125,6 +152,7 @@ const VIEWS: Record<ColibriView, ViewConfig> = {
     bird: { pos: [1.2, 1.18, 0.2], yaw: 1.1, scale: 0.44 },
     ground: null,
     tileScale: 1.15,
+    stripScale: 1.6,
     headYaw: -0.38,
     fox: true,
   },
@@ -147,14 +175,48 @@ function shadowTexture() {
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function Colibri({ cfg, freeze }: { cfg: ViewConfig; freeze: boolean }) {
+function Colibri({ cfg, freeze, paper, flaps, look }: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook }) {
   const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale))
-  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} /> : null
+  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} /> : null
 }
 
-function ColibriModel({ cfg, freeze, bird }: { cfg: ViewConfig; freeze: boolean; bird: Bird }) {
+/** The body paper: the tile mosaic, or the strip paper with its shells. */
+function birdSkin(bird: Bird, cfg: ViewConfig, paper: PaperMode, strips: StripLook) {
+  if (paper === 'strips') {
+    const look = { ...strips, stripTile: strips.stripTile * cfg.stripScale }
+    const keepOff = bird.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
+    const p = stripPaper(bird.tiles, look, BIRD_PAPER(cfg.tileScale), { keepOff, bare: BARE })
+    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+  }
+  const { material, texture } = tileMaterial(bird.tiles, PAPER, BIRD_PAPER(cfg.tileScale))
+  return {
+    material: material as THREE.Material,
+    shells: [] as THREE.Material[],
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+function ColibriModel({
+  cfg,
+  freeze,
+  bird,
+  paper,
+  flaps,
+  look,
+}: {
+  cfg: ViewConfig
+  freeze: boolean
+  bird: Bird
+  paper: PaperMode
+  flaps: boolean
+  look: StripLook
+}) {
   const rig = useMemo(() => {
-    const { material, texture } = tileMaterial(bird.tiles, PAPER, BIRD_PAPER(cfg.tileScale))
+    const skin = birdSkin(bird, cfg, paper, look)
+    const material = skin.material
     const fs = cfg.tileScale
     const bodyLook = scaled(OUTLINE, fs).look
     // bones: root, head (at the neck), tail (at the rump)
@@ -166,8 +228,16 @@ function ColibriModel({ cfg, freeze, bird }: { cfg: ViewConfig; freeze: boolean;
     root.add(head, tail)
     const body = new THREE.SkinnedMesh(bird.body, material)
     body.add(root)
-    body.bind(new THREE.Skeleton([root, head, tail]))
+    const skeleton = new THREE.Skeleton([root, head, tail])
+    body.bind(skeleton)
     body.frustumCulled = false
+    // the shells ride the same skeleton
+    const shells = skin.shells.map((m) => {
+      const sm = new THREE.SkinnedMesh(bird.body, m)
+      sm.bind(skeleton, body.bindMatrix)
+      sm.frustumCulled = false
+      return sm
+    })
     // things riding on a bone are placed in rest-pose coordinates under an offset group
     const attach = (bone: THREE.Object3D, pivot: V3) => {
       const g = new THREE.Group()
@@ -178,10 +248,12 @@ function ColibriModel({ cfg, freeze, bird }: { cfg: ViewConfig; freeze: boolean;
     const headAttach = attach(head, NECK)
     const tailAttach = attach(tail, TAIL_PIVOT)
     const tabLook: FlapLook = { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs }
-    const flapMeshes = bird.flaps.map((f) => flapMesh(f, bodyLook))
-    root.add(flapMeshes[0]!)
-    headAttach.add(flapMeshes[1]!)
-    tailAttach.add(flapMeshes[2]!)
+    const flapMeshes = flaps ? bird.flaps.map((f) => flapMesh(f, bodyLook)) : []
+    if (flaps) {
+      root.add(flapMeshes[0]!)
+      headAttach.add(flapMeshes[1]!)
+      tailAttach.add(flapMeshes[2]!)
+    }
     const wings = ([1, -1] as const).map((side, i) => {
       const pivot = new THREE.Group()
       pivot.position.set(SHOULDER[0], SHOULDER[1], SHOULDER[2] * side)
@@ -190,21 +262,21 @@ function ColibriModel({ cfg, freeze, bird }: { cfg: ViewConfig; freeze: boolean;
       const tabs = flapMesh(bird.tabs[i as 0 | 1], tabLook)
       flapMeshes.push(tabs)
       mesh.add(tabs)
+      for (const m of skin.shells) mesh.add(new THREE.Mesh(bird.wings[i as 0 | 1], m))
       pivot.add(mesh)
       return { pivot, side }
     })
     const group = new THREE.Group()
-    group.add(body, ...wings.map((w) => w.pivot))
+    group.add(body, ...shells, ...wings.map((w) => w.pivot))
     const dispose = () => {
-      material.dispose()
-      texture.dispose()
+      skin.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
     return { group, head, tail, wings, headAttach, dispose }
-  }, [bird, cfg])
+  }, [bird, cfg, paper, flaps, look])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
     () => () => {
@@ -297,17 +369,33 @@ const FOX_WITH_BIRD = { ...FOX_VIEWS.threequarter, cam: VIEWS.withfox.cam }
 /** the fox gets the same silhouette flaps as the bird, at the fox's own tile size, so the paper matches */
 const FOX_OUTLINE = scaled(OUTLINE, 1)
 
-export function ColibriStage({ view, freeze }: { view: ColibriView; freeze: boolean }) {
+export function ColibriStage({
+  view,
+  freeze,
+  paper,
+  flaps,
+  knobs,
+}: {
+  view: ColibriView
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  knobs?: string
+}) {
   const cfg = VIEWS[view]
+  const look = useMemo(() => withKnobs(STRIPS, knobs), [knobs])
+  // the fox next to the bird takes the same overrides
+  const foxCfg = useMemo(() => (knobs ? { ...FOX_WITH_BIRD, stripLook: withKnobs(FOX_WITH_BIRD.stripLook, knobs) } : FOX_WITH_BIRD), [knobs])
+  const showFlaps = flaps ?? (paper === 'tiles' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={view} flat dpr={[1, 2]} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Colibri cfg={cfg} freeze={freeze} />
-        {cfg.fox && <Fox view="threequarter" cfg={FOX_WITH_BIRD} outline={FOX_OUTLINE} />}
+        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} />
+        {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />}
         <OrbitControls target={cfg.target} enableDamping />
       </Canvas>
     </div>

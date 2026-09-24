@@ -38,7 +38,10 @@ export interface TileLook {
   roughness: number
 }
 
-export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
+// ── shared with the other paper looks (./stripPaper.ts) ─────────────────────────────────────────────────────────
+
+/** The band regions as a nearest-sampled 3D texture (one byte per voxel). */
+export function regionTexture(tiles: Tiles) {
   const tex = new THREE.Data3DTexture(tiles.data, ...tiles.dims)
   tex.format = THREE.RedFormat
   tex.type = THREE.UnsignedByteType
@@ -46,51 +49,91 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
   tex.magFilter = THREE.NearestFilter
   tex.unpackAlignment = 1
   tex.needsUpdate = true
+  return tex
+}
 
-  const colors = paper.colors.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
+/** The paper's region colours, linear. */
+export const paletteColors = (paper: Paper) =>
+  paper.colors.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
 
-  const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uRegions = { value: tex }
-    shader.uniforms.uMin = { value: new THREE.Vector3(...tiles.min) }
-    shader.uniforms.uDims = { value: new THREE.Vector3(...tiles.dims) }
-    shader.uniforms.uVox = { value: paper.vox }
-    shader.uniforms.uTile = { value: new THREE.Vector2(paper.tileW, paper.tileH) }
-    shader.uniforms.uLook = { value: new THREE.Vector3(look.shingle, look.value, look.tilt) }
-    shader.uniforms.uPal = { value: colors }
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+/** Uniforms read by regionGlsl. */
+export function regionUniforms(tex: THREE.Data3DTexture, tiles: Tiles, paper: Paper, colors: THREE.Color[]) {
+  return {
+    uRegions: { value: tex },
+    uMin: { value: new THREE.Vector3(...tiles.min) },
+    uDims: { value: new THREE.Vector3(...tiles.dims) },
+    uVox: { value: paper.vox },
+    uPal: { value: colors },
+  }
+}
+
+/**
+ * Vertex patch: the rest-pose position and normal (before skinning) as varyings vObjPos / vObjN, so the paper
+ * is laid out on the rest pose and stays glued to the surface while bones move.
+ */
+export function restPoseVaryings(vertexShader: string) {
+  return vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
         varying vec3 vObjPos;
         varying vec3 vObjN;`,
-      )
-      .replace(
-        '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>
+    )
+    .replace(
+      '#include <beginnormal_vertex>',
+      `#include <beginnormal_vertex>
         vObjN = objectNormal;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
         vObjPos = transformed;`,
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+    )
+}
+
+/**
+ * Fragment declarations for the band lookup: the region uniforms, the rest-pose varyings, and
+ *   planeUv(a, p)          — plane coordinates for axis a (0 x, 1 y, 2 z); the second component runs "up" the rows
+ *   paperLift(a, c, p, n)  — the point with plane coordinates c, back on the surface (tangent plane at p, normal n)
+ *   paperRegion(P)         — the region index at P
+ */
+export const regionGlsl = (colorCount: number) => `
         uniform highp sampler3D uRegions;
         uniform vec3 uMin;
         uniform vec3 uDims;
         uniform float uVox;
-        uniform vec2 uTile;
-        uniform vec3 uLook;
-        uniform vec3 uPal[${colors.length}];
+        uniform vec3 uPal[${colorCount}];
         varying vec3 vObjPos;
         varying vec3 vObjN;
-        float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
-        // plane coordinates for axis a: the second component always runs "up" the rows
         vec2 planeUv(float a, vec3 p) { return a == 0.0 ? p.zy : a == 1.0 ? p.zx : p.xy; }
+        vec3 paperLift(float a, vec2 c, vec3 p, vec3 n) {
+          vec2 uv = planeUv(a, p);
+          float na = a == 0.0 ? n.x : a == 1.0 ? n.y : n.z;
+          float depth = a == 0.0 ? p.x : a == 1.0 ? p.y : p.z;
+          vec2 nuv = planeUv(a, n);
+          float dc = depth - dot(nuv, c - uv) / na;
+          return a == 0.0 ? vec3(dc, c.y, c.x) : a == 1.0 ? vec3(c.y, dc, c.x) : vec3(c.x, c.y, dc);
+        }
+        int paperRegion(vec3 P) { return int(texture(uRegions, (P - uMin) / (uDims * uVox)).r * 255.0 + 0.5); }`
+
+export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
+  const tex = regionTexture(tiles)
+  const colors = paletteColors(paper)
+
+  const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, regionUniforms(tex, tiles, paper, colors))
+    shader.uniforms.uTile = { value: new THREE.Vector2(paper.tileW, paper.tileH) }
+    shader.uniforms.uLook = { value: new THREE.Vector3(look.shingle, look.value, look.tilt) }
+    shader.vertexShader = restPoseVaryings(shader.vertexShader)
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        ${regionGlsl(colors.length)}
+        uniform vec2 uTile;
+        uniform vec3 uLook;
+        float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // one column boundary of a row, jittered ±15% of a tile width
         float colEdge(float k, float row) { return k + (h2(vec2(k, row)) - 0.5) * 0.3; }
@@ -129,14 +172,9 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
             float score = an[i] + (tileHash(vec4(ci, a, 9.0)) - 0.5) * 0.3;
             if (score > bestScore) { bestScore = score; ax = a; c = ci; tf = f; tw = w; cc = ctr; }
           }
-          vec2 uv = planeUv(ax, vObjPos);
           float na = ax == 0.0 ? on.x : ax == 1.0 ? on.y : on.z;
-          float depth = ax == 0.0 ? vObjPos.x : ax == 1.0 ? vObjPos.y : vObjPos.z;
-          vec2 nuv = planeUv(ax, on);
           // the tile's centre, back on the surface (tangent plane)
-          float dc = depth - dot(nuv, cc - uv) / na;
-          vec3 P = ax == 0.0 ? vec3(dc, cc.y, cc.x) : ax == 1.0 ? vec3(cc.y, dc, cc.x) : vec3(cc.x, cc.y, dc);
-          int region = int(texture(uRegions, (P - uMin) / (uDims * uVox)).r * 255.0 + 0.5);
+          int region = paperRegion(paperLift(ax, cc, vObjPos, on));
           tileId = vec4(c, ax + (na > 0.0 ? 0.0 : 3.0), float(region));
           float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y;
           // each tile turned by up to ±5°: its darker edge is measured in its own rotated frame
