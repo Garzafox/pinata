@@ -8,6 +8,8 @@ export const meta = {
   ],
 }
 
+// args: { animal, repo, route, routeFile, views[], scratch, refs[] (reference image paths: approved sibling renders,
+//   game references), brief, lessons[], rounds = 4, target = 8 } — see docs/pinata-animals.md
 const A = args
 const ROUNDS = A.rounds ?? 4
 const TARGET = A.target ?? 8
@@ -37,12 +39,13 @@ const VERIFY_SCHEMA = {
 const SETUP = `
 ## Setup (read carefully)
 - Worktree: ${A.repo} (branch prototype/pinata-animals). Never touch /Users/gerardogalan/Code/portfolio (another checkout with the user's uncommitted work). Do NOT commit; the orchestrator commits.
-- The dev server is already running at http://localhost:3003 — don't start, stop or restart it.
-- Template to follow: the colibrí, src/pinata/prototype/colibri/ (bird.ts builds one continuous SDF body with ../paper/sdf.ts — ellipsoid, tube, squashed, smin — meshed with surface nets, a region grid painted per part for the colour bands, eye specs; ColibriStage.tsx rigs it with bones, animates it, adds Eye (../paper/Eye.tsx), outline flaps (../paper/flaps.ts) and the paper material). Also study the fox, src/pinata/prototype/pretztail/fox.ts, for four legs, carved nostrils and a mouth sculpted into the SDF. Models are baked on the dev server: register the builder in src/pinata/prototype/paper/bakers.ts and load it with useBaked (../paper/bake.ts), like the colibrí. After an edit the first page load rebuilds (seconds); render scripts must wait for the /__pinata/bake requests to finish (see render-strips.mjs).
+- The dev server is already running at http://localhost:3003 (\`pnpm animales\`) — don't start, stop or restart it.
+- The full process and its pitfalls: docs/pinata-animals.md — read it first.
+- Template to follow: the colibrí, src/pinata/prototype/colibri/ (bird.ts builds one continuous SDF body with ../paper/sdf.ts — ellipsoid, tube, squashed, smin — meshed with surface nets, a region grid painted per part for the colour bands, eye specs; ColibriStage.tsx rigs it with bones, animates it, adds Eye (../paper/Eye.tsx), outline flaps (../paper/flaps.ts) and the paper material). Also study the fox, src/pinata/prototype/pretztail/fox.ts, for four legs, carved nostrils and a mouth sculpted into the SDF. Models are baked on the dev server: register the builder in src/pinata/prototype/paper/bakers.ts and load it with useBaked (../paper/bake.ts), like the colibrí. After an edit the first page load rebuilds (seconds); scripts/pinata/shoot.mjs waits for the /__pinata/bake requests to finish.
 - Paper: the default look is ?paper=relief (tileMaterial with RELIEF, the tile mosaic with per-tile relief normals), outline flaps on by default, same as the other animals. Support ?paper=tiles|relief|strips and ?knobs= like the colibrí route. Bare regions (hooves, nose, mouth inside) get plain colour.
 - Route: ${A.route} (a TanStack file route, src/routes/${A.routeFile}, ssr: false, like prototype.colibri.tsx), with ?view=${A.views.join('|')} and ?freeze=1 for a fixed pose for screenshots. Canvas gl={{ alpha: false }} with a scene background. Eyes attached through a portal must be keyed by the rig (see the colibrí) and hidden only per-frame when facing well away from the live camera.
 - Code: TypeScript strict with noUncheckedIndexedAccess (\`pnpm exec tsc --noEmit -p .\` must pass), CSS Modules only (no Tailwind, ever), match the existing files' style and comment density, files clearly marked PROTOTYPE.
-- Renders: scratch dir ${A.scratch} (create it). Playwright lives in ${A.scripts} (node_modules there) — put your render script in that folder (or import from it) so 'playwright-core' resolves; reuse render-strips.mjs / closeup.mjs / grid.mjs as starting points. Render at 1280×960 with channel 'chrome' and args ['--use-angle=metal','--enable-gpu'], and fail loudly on page errors.
+- Renders: scratch dir ${A.scratch} (create it). Shoot with \`node scripts/pinata/shoot.mjs ${A.route} <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...\` (frozen full views, 3× close-up clips, a 4-frame walk strip; exits 1 on page errors) and combine with \`node scripts/pinata/sheet.mjs\`.
 `
 
 const BRIEF = `
@@ -71,7 +74,7 @@ ${last.verify.views.map((v) => `- ${v.view} (${v.score}/10): ${v.notes}`).join('
 Previous rounds' builder notes are in ${A.scratch}/builder-notes.md — read them first so you don't undo earlier fixes.`
     : `
 ## Round 1: build it from scratch
-Create the model, the stage, the route and the bakers entry. Look at the colibrí and fox renders in ${A.scripts}/relief/relief/ to match their world (paper, eyes, lighting, scale).`
+Create the model, the stage, the route and the bakers entry. Look at the sibling renders to match their world (paper, eyes, lighting, scale): ${(A.refs ?? []).join(', ')}.`
 
   phase('Build')
   const build = await agent(
@@ -97,7 +100,7 @@ ${BRIEF}
 ## Images to judge (open every one with the Read tool)
 ${build.images.map((p) => '- ' + p).join('\n')}
 
-For style reference, the approved siblings in the same world (open a couple): ${A.scripts}/relief/relief/colibri-threequarter.png, ${A.scripts}/relief/relief/fox-threequarter.png, ${A.scripts}/relief/relief/colibri-withfox.png. The original game's look: ${A.scripts}/ref/ref-fringe.webp and ${A.scripts}/ref/ref-threequarter.webp (Pretztail from Viva Piñata).
+For style reference (open a couple): ${(A.refs ?? []).join(', ')}.
 
 The builder's own summary (claims — verify them against the images, don't trust them): ${build.summary}
 Builder's known issues: ${build.knownIssues.join('; ') || 'none listed'}

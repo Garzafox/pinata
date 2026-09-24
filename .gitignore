@@ -6,4 +6,5 @@ dist
 *.local
 *.module.css.d.ts
 src/paraglide
-.claude/
+.claude/*
+!.claude/skills/

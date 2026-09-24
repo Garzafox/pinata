@@ -1,0 +1,45 @@
+---
+name: pinata-animal
+description: Make or revise a procedural 3D piñata animal (Viva Piñata–style) in the pinata prototype — SDF body, tile-mosaic paper with relief, eyes, outline flaps, rig, walk cycle, dev-server baking, and the builder/verifier agent loop. Use when the user asks for a new piñata animal (burro, monarca, gallo…), changes to the fox/colibrí/burro models or their paper, or to run the agentic loop.
+---
+
+# Piñata animal
+
+The full process, with every step's recipe, constants and pitfalls, is `docs/pinata-animals.md`. Read it before
+changing anything; this file is the short version.
+
+## Steps
+
+1. **Brief** (the loop's input): concept as an original garden creature, silhouette and signature feature, scale vs
+   the fox, palette as named regions (body, light muzzle/belly, 2–4 bands, bare parts), face, where fringe is allowed,
+   motion, views (`side`, `threequarter`, `front`, `withfox`), and the hard rules from the doc's pitfalls.
+2. **Geometry**: `src/pinata/prototype/<name>/<name>.ts`, Node-safe. Blended parts from `paper/sdf.ts` (order and `k`
+   matter), features placed with `hitSurface` on the plain field then carved, `surfaceNets` at `MESH_H` ≈ 0.011.
+   Template: `burro/burro.ts`.
+3. **Face**: eye specs + sockets, comma nostrils carved and inked, one smoothed mouth groove with an upper-lip bead
+   and an ink line. Never stuck-on meshes.
+4. **Texture**: regions painted into the voxel grid (one region per tile, bands stepped), `tileMaterial` with
+   `RELIEF` (default `?paper=relief`), `bare`/`ink`/`line`/`shade`/`bias` attributes as needed; move plane seams with
+   `planeBias`.
+5. **Flaps**: sparse outline flaps (silhouette only), thin surface cards for crests and tassels.
+6. **Rig**: bones + parents + pivots; softmax weights over part groups (τ ≈ 0.03), knee split, top 4; attach groups at
+   `−pivot` for eyes, flaps and cards.
+7. **Animation**: a pose type, a pure `walkPose(t)`, `FROZEN`, `applyPose`; AnimPanel for tuning.
+8. **Baking**: register in `paper/bakers.ts`, load with `useBaked`; every build input is an argument.
+9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
+   portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`).
+10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
+    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc). Builders
+    render and fix; an image-only verifier scores and lists must-fix items; stop at 8/10 or after the round limit.
+11. **Capture**: review the renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, commit only
+    your own files, show the user the sheet and score history, record their feedback in memory and in the doc's
+    pitfalls.
+
+## Ground rules
+
+- Work in `~/Code/portfolio-pinata` (branch `prototype/pinata-animals`), never the main checkout. Other sessions may
+  share the worktree.
+- Dev server: `pnpm animales` (:3003). Don't restart a running one mid-loop.
+- `pnpm exec tsc --noEmit -p .` must pass; CSS Modules only, never Tailwind; files marked PROTOTYPE.
+- The user's taste so far: soft continuous forms (no cubes), the tile mosaic with relief (no shells or strip
+  textures), fluff only at the outline, features sculpted in, slim eye rims.

@@ -1,0 +1,315 @@
+# Making a piñata animal
+
+How to make a new procedural 3D piñata animal for the Viva Piñata–style garden game, from brief to committed model. It
+distils what worked across the fox (Pretztail study), the colibrí and the burro, and what was tried and dropped.
+Everything lives in `src/pinata/prototype/` on the `prototype/pinata-animals` branch.
+
+The steps, in order:
+
+0. [Setup](#0-setup)
+1. [Brief](#1-brief)
+2. [Geometry: one sculpted body](#2-geometry-one-sculpted-body)
+3. [Face: eyes, nostrils, mouth](#3-face-eyes-nostrils-mouth)
+4. [Texture: paint regions, paper, ink](#4-texture-paint-regions-paper-ink)
+5. [Outline flaps and paper cards](#5-outline-flaps-and-paper-cards)
+6. [Rigging](#6-rigging)
+7. [Animation](#7-animation)
+8. [Baking](#8-baking)
+9. [Stage and route](#9-stage-and-route)
+10. [Render, verify, iterate: the agentic loop](#10-render-verify-iterate-the-agentic-loop)
+11. [Review and capture](#11-review-and-capture)
+12. [Into the game (not done yet)](#12-into-the-game-not-done-yet)
+
+Then: [pitfalls](#pitfalls) and a [checklist](#checklist).
+
+## The look, in one paragraph
+
+**One smooth, continuous body** (a signed distance field of blended round parts, meshed with surface nets) covered in
+a **mosaic of small square paper tiles** drawn by a shader, with **per-tile relief** (each tile a small plate lifted at
+its lower lip), **colour bands stepped tile by tile**, a little **paper fringe only at the outline**, and a **big
+layered cartoon eye**. Features are **sculpted into the body**, never stuck on.
+
+What was tried and rejected, so you don't try it again: rounded cubes and cube piñatas ("blocky"); paper textures on
+soft cubes; shell fur and instanced hair cards; paper textures with UV-mapped strips; a strip texture with alpha shells
+(read as a floating second layer; strips bigger than the mosaic). See `git log` and `docs/pinata-paper-guide.md`.
+
+## 0. Setup
+
+- Worktree: `~/Code/portfolio-pinata` (branch `prototype/pinata-animals`). Never do prototype work in the main
+  checkout. Other sessions may share this worktree: commit only your own files.
+- Dev server: `pnpm animales` (Vite on **:3003**). Keep one running; don't restart it mid-loop.
+- Tooling (needs the dev server):
+  - `node scripts/pinata/shoot.mjs <route> <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk …` — frozen views,
+    3× close-up clips and a 4-frame walk strip; waits for the bake; exits 1 on any page error.
+  - `node scripts/pinata/sheet.mjs <out.png> <cols> <width> <images…>` — a labelled contact sheet.
+  - `scripts/workflows/pinata-animal-loop.js` — the builder/verifier loop (step 10).
+- Files for a new animal `<name>`:
+
+  | File | Role |
+  |---|---|
+  | `src/pinata/prototype/<name>/<name>.ts` | the model: parts, face, paint, rig, poses; Node-safe (it's baked) |
+  | `src/pinata/prototype/<name>/<Name>Stage.tsx` | the scene: materials, rig, eyes, flaps, animation, views |
+  | `src/pinata/prototype/<name>/<Name>.module.css` (+ generated `.d.ts`) | page styles; CSS Modules only, never Tailwind |
+  | `src/routes/prototype.<name>.tsx` | the route, `ssr: false` |
+  | `src/pinata/prototype/paper/bakers.ts` | register the builder |
+
+  Mark every file `PROTOTYPE` in its header comment. The burro (`burro/`) is the most complete template; the fox
+  (`pretztail/`) shows per-pose builds, a separate nose piece and a gallop; the colibrí (`colibri/`) shows unskinned
+  hinged parts (wings), a merged lathe (beak) and analytic skin weights.
+
+## 1. Brief
+
+Write it before any code; it's also the loop's input. Pin down:
+
+- **Concept**: the animal as a Viva Piñata garden creature. An original design, not a copy of a game character.
+- **Silhouette and proportions**: toy-like, big head, readable from every view. Name the signature feature (the
+  burro's ears, the colibrí's gorget) and how it must *not* look ("never flat blades").
+- **Scale** against the fox (the burro stands about 1.3× the fox's head height) and the ground convention (feet at
+  y = 0, or hovering).
+- **Palette as named regions**: one body colour, a lighter muzzle/belly, 2–4 bright band colours, bare parts (hooves,
+  beak). Say where bands go (collar, cuffs, girth).
+- **Face**: eye size and rim, nostrils, mouth (closed smile or open).
+- **Fringe**: where fluff is allowed (outline only; mane, tassel).
+- **Motion**: walk/hover/idle cycle and secondary motion (ears, tail, head).
+- **Views** for review: `side`, `threequarter`, `front`, `withfox` (scale), plus anything special.
+- **Lessons**: the hard rules below (see [pitfalls](#pitfalls)); the loop passes them to both agents.
+
+## 2. Geometry: one sculpted body
+
+`paper/sdf.ts` is plain numbers (Node-safe). Space: **+x forward, +y up, +z the animal's left**, units shared with the
+fox (its head top is at y ≈ 1.04).
+
+**Parts.** `ellipsoid(name, c, r, k, axes?)`, `tube(name, points, radii, k, front?)` (a chain of round cones),
+`squashed(part, c, axis, factor, cup?)` (flatten; optional cupped face). `fieldOf(parts)` blends them **in order** with
+`smin(d, part, k)`, so `k` is each part's blend with everything before it, and order matters. Carving is a smooth max:
+`-smin(-d, cutter, k)`. Each part also reports `info(x,y,z) → { t, a, r }` (along, around, radius); painting uses it.
+
+Recipe (the burro's `bodyParts()`):
+
+1. Torso tube (+ belly ellipsoid), then neck tube, then head parts in a **head frame** (a centre, a pitch and a scale;
+   helpers to go from head-local to body space), then ears, tail, legs.
+2. **Blend radii**: 0.08–0.15 for big masses (cranium into jowl 0.15, jowl 0.12), 0.04–0.07 for limbs. Wide blends
+   soften creases (the throat latch); too wide melts features.
+3. **Legs**: 3-point tapered tubes (hip → knee → pastern), no joint ellipsoids. **Union legs with each other with a
+   tiny blend** (the fox's `LEG_UNION_K` 0.008) and only then blend them onto the body, or a web grows between them.
+   Cut hoof soles flat with a smooth max against `y`.
+4. **Ears with volume**: a tube of ~10 segments with a radius profile (round root, fullest low, soft point), flattened
+   only a little (`squashed` ≈ 0.74), optionally bent (a floppy tip). A **cup** is a narrower tube just in front of the
+   face, sunk in by an envelope that's zero at root and tip, then subtracted: a real hollow with a raised rim.
+5. **Things that follow the body** (a mane along the neck, feet): sample points with `hitSurface(field, from, dir)` on
+   the field *without* them, push out along the normal, and build a tube through them.
+6. **Tips**: a pointed tip is `smin(profile radius, cone radius)` along the tube, extended a little past the last
+   control point (the fox's tail and ears).
+
+**Mesh.** `surfaceNets(field, min, max, h)` → positions, normals and an index; **no UVs** (the paper doesn't need
+them). `h` (`MESH_H`) is 0.010–0.012: finer holds carved grooves but bakes slower (the fox at 0.010 bakes in about
+17 s, the burro at 0.011 in about 2 s). Clamp the bounds tightly (the burro clamps y ≥ −0.04). Thin separate pieces
+can be meshed on their own (the colibrí's wings at `h × 0.6`) or built as lathe geometry and merged (its beak).
+
+## 3. Face: eyes, nostrils, mouth
+
+Build features on the **plain field** (before carving) with `hitSurface`, then carve them all in one
+`carve(field)` pass: sockets → lips (added) → grooves → nostrils, each evaluated only near its bounding sphere.
+
+- **Eyes**: `hitSurface` from inside the head toward the side-front; the spec is `{ p (sunk a little), n, up, fwd }`.
+  Carve a socket sphere so the eye sits in the head, not on it. Place them so **both show from the front**.
+- **Nostrils**: small slanted ellipsoids (a comma: a head plus a tail) carved into the muzzle end, darkened by **ink**
+  (step 4) with a deeper second band. No separate nose-pad mesh (its edge zig-zags). The fox's domed nose is a
+  separately meshed piece (`NOSE_H` 0.003) with the body cut back under it; use that only for a distinct nose.
+- **Mouth**: a line of `hitSurface` samples along the muzzle (control rows of head-local x, angle, radius) →
+  **resample densely (≈72), smooth (Laplacian passes), snap back onto the surface** (sparse samples lift off and leave
+  gaps) → a groove tube sunk slightly in (subtract, small k) plus **one upper-lip bead** just above (add). One
+  continuous groove from cheek to cheek reads best; two side grooves or a wrap-around slash don't. The line itself is
+  drawn with ink (`line`, step 4), not by painting tiles.
+
+## 4. Texture: paint regions, paper, ink
+
+**Regions.** `REGIONS` (names), `PALETTE` (sRGB bytes), `Paper = { colors, tileW: 0.032, tileH: 0.025, vox: 0.02 }`.
+`paint()` walks a voxel grid (`VOX`) over the bounds, finds the nearest part, calls `regionOf(name, info, jit, p)` and
+stores one byte per voxel (`Tiles`). `jit = (hash − 0.5) × TILE_H` roughens band edges.
+
+- The shader looks up **one region per tile** (at the tile's centre), so bands step tile by tile. That's the look.
+- **Bands that must be whole rings** (hoof cuffs): no jitter, and edges on tile-row boundaries (side-plane rows are
+  `TILE_H` tall from y = 0; region cells are `VOX` from the grid's min).
+- Use part `info` for part-relative bands (along an ear: `t`; around a torso: `a`), absolute coordinates for
+  ground-relative ones (cuffs), a slanted plane in head space for face masks.
+- Keep colour edges **off plane seams** (below) and calm where seen at grazing angles (less jitter).
+
+**Paper material.** `tileMaterial(tiles, look, paper, options)` in `paper/tileMaterial.ts`. It projects each fragment
+onto the x, y or z plane of the **rest pose** (so it stays glued while skinned), snaps to a loose brick grid of tiles,
+picks the plane the surface faces most, gives each tile a value jitter, a darker edge and shingling.
+
+- `look`: `{ shingle 0.7, value 0.2, tilt 0.25, roughness 1 }` + `RELIEF` (`relief 0.5, lift 0.35, bevel 0.12,
+  lipShadow 0.15`) for the default `?paper=relief`. Plain `tiles` and the experimental `strips` stay as alternates.
+- Options, each needing a vertex attribute on the geometry:
+  - `bare: number[]` — regions with plain colour (hooves, beak, feet), no tiles or relief.
+  - `ink: Ink` + attribute `ink` (float) — colour bands where `ink < below`, antialiased per pixel (nostrils).
+  - `line: true` + attribute `inkLine` (vec4: offset to the line + taper) — a thin, even line finer than the mesh
+    (the mouth). A per-vertex scalar distance breaks a thin line into dashes.
+  - `shade: true` + attribute `shade` (float) — baked darkening (nostril depth, ear-cup hollows the lights don't show).
+  - `bias: true` + attribute `planeBias` (vec3) — nudges which plane wins, per axis.
+- **Plane seams** land where the surface faces two planes about equally; three planes meeting makes shards. Use
+  `planeBias` to move seams onto tight bends (the burro's forehead bias, `FACE_SPAN`), off band edges (`NECK_BIAS`), and
+  to keep tiles on the uncarved surface's plane around a groove (the fox's mouth), so they don't flip across it.
+- Tune by eye with `?knobs=relief:0.7,bevel:0.15` (any look key).
+
+## 5. Outline flaps and paper cards
+
+`paper/flaps.ts`. **Outline flaps** (`outlineFlaps(geo, settings, colorAt, dirAt, seed, calm)` → `flapMesh(…, { mode:
+'outline' })`) are tile-sized cards built in view space that only appear where the surface is edge-on to the camera:
+fluff on the silhouette, nothing face-on. **Surface cards** (`mode: 'surface'`) are fixed cards: a mane crest, a
+tassel, wing tabs.
+
+- Sparse is better: keep probability per bone (the burro's `FLAP_KEEP` ≈ 0.05–0.3), lift ≈ 0.3, small jitter.
+- `colorAt` returns `null` to skip: no flaps on the face, mouth, eyes (avoid spheres), cream/belly underside, stripes
+  (except the tail), hooves. Tops and ear tips get smaller, flatter flaps.
+- Thin curled surface cards for a crest; chunky flaps there read as blocks. A forelock must grow from the crest, not
+  sit on a stem.
+- Flaps and cards ride their **dominant bone** (step 6).
+
+## 6. Rigging
+
+- **Bones**: a list, a parent array and rest pivots (the burro: root, neck, head, two ears, tail, and an upper and
+  lower bone per leg; 14). In the stage: `new THREE.Bone()` each, position = pivot − parent pivot, add to parents,
+  `new THREE.SkinnedMesh(body, material)`, `body.add(root)`, `body.bind(new THREE.Skeleton(bones))`,
+  `frustumCulled = false`.
+- **Weights** at build time (the burro's `skinner`): per vertex, the distance to each **part group** (body, neck,
+  head, each ear, tail, each leg) → softmax `exp(−(d − dmin)/τ)`, τ ≈ 0.03 → leg groups split between upper and lower
+  bone by a smoothstep across the knee → keep the top 4, renormalize (`skinIndex`, `skinWeight`). Special rules: the
+  mane takes what it sits on (never an ear); only the nearest leg counts (no webs). The colibrí's analytic smoothsteps
+  work for simple chains.
+- **Attach groups**: each bone gets a child `Group` at `−pivot`, so anything authored in rest-pose coordinates (eyes,
+  flaps, cards, a nose piece) rides that bone exactly.
+- Rigid hinged parts (wings) can be plain meshes under a pivot group instead of skinned.
+
+## 7. Animation
+
+- A **pose type** (numbers: bob, breath, neck, nod, head yaw, ears, tail, hips, knees) + a **pure function of time**
+  (`walkPose(t)`) + a `FROZEN` pose for screenshots + `applyPose(bones, pose)`; the stage calls it in `useFrame`.
+- **Walk** (burro): stride ≈ 1.15 s, diagonal pairs (`LEG_PHASE [0, π, π, 0]`), hip swing ≈ 0.4 rad, knees fold only
+  on the forward swing (`max(0, cos)^1.3`), body lowest when the legs spread (so planted hooves stay down), head/ears/
+  tail at 2× the stride, a slow breath (≈3.4 s) scaling the root.
+- Fox specifics: legs turn out as they fold so none passes through another (check numerically); anticipation on
+  head turns; an S-swing tail.
+- **AnimPanel** (`paper/AnimPanel.tsx`): `useAnimControls(spec)` gives play/pause, speed, a scrubber and per-channel
+  sliders that the scene reads every frame without re-rendering. Add one to new animals for tuning.
+- Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
+
+## 8. Baking
+
+Building a body (sampling the field, meshing, painting, weights, flaps) takes seconds, and the result never changes
+between loads, so the dev server builds it once in Node:
+
+- Keep `<name>.ts` **free of browser APIs**; export `build<Name>(...args)`.
+- Register it in `paper/bakers.ts`: `name: { build } satisfies Baker<Parameters<…>, ReturnType<…>>`. Add
+  `pack`/`unpack` only for non-encodable results (the fox's instanced strips).
+- Load it in the stage: `const model = useBaked('name', bakers.name, ...args)` (null until ready; falls back to
+  building in the browser if the endpoint is missing). Anything the build depends on (eye scale, flap settings) must be
+  an argument.
+- `scripts/pinata-bake-plugin.ts` caches by a hash of every source file under `src/pinata/prototype` + name + args
+  (memory and `node_modules/.cache/pinata-bake/`), so **the first load after any edit rebuilds**. Budget: ~0.5 s to
+  the model on screen from cache; keep a fresh bake under a few seconds.
+
+## 9. Stage and route
+
+Copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx`:
+
+- `<Canvas flat dpr={[1, 2]} gl={{ alpha: false }} …>` with `<color attach="background">`. Opaque, so partly
+  transparent fragments never show the page.
+- Lights: ambient 0.6, hemisphere `#ffffff`/`#ffc8a8` 0.7, directional ≈ 2.1 above-right of the camera; OrbitControls
+  with damping; a soft radial-gradient shadow plane.
+- Views: a config per view (background, camera, target, fov, head yaw); `withfox` renders `<Fox>` alongside at the same
+  depth, side by side, so scale reads.
+- **Eyes**: `<Fragment key={rig.group.uuid}>{createPortal(eyes, rig.headAttach)}</Fragment>`. A portal keeps its
+  first container, so without the key a hot reload or knob change strands the eyes on the old head. Hide the far eye
+  **every frame against the live camera**.
+- Material by `?paper` (default `relief`), `?knobs=` through `withKnobs`, flaps on unless strips, `?freeze=1` for the
+  frozen pose. The Canvas `key` includes view, paper and knobs.
+- Route: zod `validateSearch` with `view`, `freeze`, `paper` (default `relief`), `flaps`, `knobs`; `ssr: false`.
+
+## 10. Render, verify, iterate: the agentic loop
+
+A **builder** agent edits and renders; a separate **verifier** agent judges **only the images** (no code), like an
+art director, and its must-fix list is the next builder's task list. Run it with the Workflow tool:
+
+```
+Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
+  animal: "donkey", repo: "/Users/gerardogalan/Code/portfolio-pinata",
+  route: "/prototype/burro", routeFile: "prototype.burro.tsx",
+  views: ["side", "threequarter", "front", "withfox"],
+  scratch: "<scratchpad>/burro",
+  refs: ["<approved sibling renders>", "<game references>"],
+  brief: "<step 1>", lessons: ["<pitfalls>"], rounds: 4, target: 8 } })
+```
+
+- Each round the builder: reads the previous verifier report and `builder-notes.md`, makes the changes, renders every
+  view (frozen), close-ups of the face, legs and anything flagged, and a walk strip with `shoot.mjs`; passes
+  `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
+  <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
+- Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3.
+- **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
+  pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
+- The loop's builders never commit; you do (step 11).
+
+## 11. Review and capture
+
+- Look at the final renders yourself (a contact sheet with `sheet.mjs`), check the live page (orbit it; reload after
+  an edit; eyes still there?), then show the user the sheet, the score history and the remaining must-fix items.
+- Commit only your files (another session may be working in the worktree), with the score history in the message.
+- Record the user's reaction and any new rule in memory, and add new rules to the loop's `lessons` and to
+  [pitfalls](#pitfalls).
+
+## 12. Into the game (not done yet)
+
+Steps still ahead before an animal is a game asset. Decide them once, for all animals:
+
+- **A shared animal base**: the three models each re-implement `regionOf`/`paint`/`bounds`/vector helpers and skinning;
+  extract them (paint, skinner, attach groups, stage scaffolding) before the fourth animal.
+- **Runtime format**: ship baked geometry as static files at build time (the bake is dev-only today), or export glTF.
+- **Game scale and footprint**: one world scale for all animals, a ground plane, a physics collider (a capsule per
+  body) for `@react-three/rapier`.
+- **Animation states**: idle, walk, run, eat, react/happy, with blends between them; walk speed matched to stride so
+  feet don't slide.
+- **Performance budget**: triangles per animal (finer `MESH_H` costs), one material per animal, flaps instanced, many
+  animals on screen (LOD: coarser mesh and no flaps far away).
+
+## Pitfalls
+
+Shape
+- Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
+- Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
+- Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
+- Ears need real volume and a real cup.
+
+Texture
+- Tile size like the fox's mosaic; one region per tile; stepped bands.
+- No shells or second paper layer; fluff only at the outline, and sparse.
+- Mouth and nostrils in ink (`ink`, `line`), not tile-painted (stepped edges).
+- Watch plane seams: muzzle tops (≈65° up) and three-plane corners; fix with `planeBias`, and keep colour edges off
+  seams.
+- Ring bands: no jitter, on tile-row edges.
+
+Eyes
+- Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the
+  live camera; portal keyed by the rig. Check the glint sits inside the iris in the front view.
+
+Rendering
+- Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
+- Render scripts must wait for the bake; the first load after an edit is slow.
+
+Process
+- Never touch the main checkout; commit only your own files; don't restart the shared dev server mid-loop.
+- The verifier sees images only; give it close-ups, or it can't judge faces.
+
+## Checklist
+
+- [ ] Brief written (concept, silhouette, scale, regions/palette, face, fringe, motion, views, lessons)
+- [ ] `<name>.ts`: parts → plain field → face → carve → surface nets → attributes → skin → paint → flaps/cards
+- [ ] Registered in `bakers.ts`; bakes in a few seconds
+- [ ] Stage: opaque canvas, lights, views incl. `withfox`, keyed eye portal, per-frame eye hide, paper modes, knobs,
+      freeze, animation (+ AnimPanel)
+- [ ] Route with `view`, `freeze`, `paper`, `flaps`, `knobs`
+- [ ] Sibling reference renders shot; loop run; verifier ≥ 8 or remaining must-fix list reported
+- [ ] `pnpm exec tsc --noEmit -p .` passes; no page errors; orbit + reload checked
+- [ ] Committed (own files only), memory and pitfalls updated, user shown the sheet
