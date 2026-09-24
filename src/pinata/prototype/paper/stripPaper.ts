@@ -40,6 +40,10 @@ export interface StripLook {
   /** shell opacity kept where a shell is seen edge-on (0 = none): there the stacked layers stop reading as
    * paper and show up as loose slivers floating beside the body */
   silhouette: number
+  /** shells fade out as the surface turns toward the camera, between these |n·v| values: face-on, the base's
+   * normal-mapped strips already read as layered paper, and a shell over them reads as a second, floating layer;
+   * near the outline the shells give the ragged, fluffy edge */
+  shellFace: [number, number]
   /** the innermost shell's alpha ramp over the strip height: smoothstep(t0, t1, h) */
   shellCut: [number, number]
   /** how much the ramp rises per shell (outer shells keep only the strips' bright free ends) */
@@ -347,6 +351,7 @@ function makeMaterial(
       uShellOffset: { value: shell * look.shellStep },
       uShellSag: { value: shell * look.shellSag },
       uSilhouette: { value: look.silhouette },
+      uShellFace: { value: new THREE.Vector2(...look.shellFace) },
       uCut: { value: cut },
       uKeepOff: { value: keep.map((k) => new THREE.Vector4(...k.p, k.r)) },
       uBare: { value: bare.reduce((m, r) => m | (1 << r), 0) },
@@ -378,6 +383,7 @@ function makeMaterial(
         uniform float uNormalStrength;
         uniform vec2 uCut;
         uniform float uSilhouette;
+        uniform vec2 uShellFace;
         ${keep.length ? `uniform vec4 uKeepOff[${keep.length}];` : ''}
         varying mat3 vObjToView;
         vec3 stripDn;`,
@@ -397,6 +403,8 @@ function makeMaterial(
           // the fragment's position, before the normal map)
           float facing = abs(dot(normalize(vNormal), normalize(vViewPosition)));
           a *= mix(uSilhouette, 1.0, smoothstep(0.08, 0.4, facing));
+          // face-on, only the base: the shell's strips shrink back (the cut rises) until none are left
+          a *= 1.0 - smoothstep(uShellFace.x, uShellFace.y, facing);
           diffuseColor.a = a;`
               : ''
           }

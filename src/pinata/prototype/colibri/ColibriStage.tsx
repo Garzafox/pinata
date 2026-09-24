@@ -59,10 +59,12 @@ const STRIPS: StripLook = {
   value: 0.15,
   roughness: 1,
   sharpness: 4,
-  shells: 3,
+  // no shells by default: face-on they read as a second, floating layer; ?knobs=shells:3 brings them back
+  shells: 0,
   shellStep: 0.006,
   shellSag: 0.008,
   silhouette: 0.35,
+  shellFace: [0.3, 0.6],
   shellCut: [0.45, 0.8],
   shellRise: 0.1,
   shellDrop: 0.2,

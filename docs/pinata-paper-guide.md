@@ -90,6 +90,14 @@ in object space (rest pose, like `tileMaterial.ts` already does, so skinned part
 (`t0`/`t1` ramp), `hashed | cutout`. Everything else stays as today (band colors, eyes, flaps are optional now —
 the shells replace most of what the paper flaps were doing).
 
+### What we ended up with
+
+In the prototypes the **base alone** (strip texture, normal + AO, triplanar) reads best: face-on it already looks
+like layered paper. Shells over it read as a second, floating layer, and edge-on each shell collapses into a thin
+dashed line beside the body (the usual shell-fur limit). They are off by default (`shells: 0`); when on, they fade
+out as the surface turns to the camera (`shellFace`). For a fluffy outline, use real cards at the silhouette
+instead (`?flaps=1`, the outline flaps from `paper/flaps.ts`).
+
 ### Pitfalls
 
 - A non-tiling texture shows seams every `stripTile`; always draw wrapped.
