@@ -77,8 +77,11 @@ class Seg {
   }
   /** 0…1 projection of p onto the segment */
   proj(px: number, py: number, pz: number) {
-    const y = (px - this.ax) * this.bax + (py - this.ay) * this.bay + (pz - this.az) * this.baz
-    return Math.min(1, Math.max(0, y * this.il2))
+    return Math.min(1, Math.max(0, this.projRaw(px, py, pz)))
+  }
+  /** projection of p onto the segment's line (0 at a, 1 at b), unclamped */
+  projRaw(px: number, py: number, pz: number) {
+    return ((px - this.ax) * this.bax + (py - this.ay) * this.bay + (pz - this.az) * this.baz) * this.il2
   }
 }
 
@@ -131,7 +134,9 @@ export function tube(name: string, pts: V3[], radii: number[], k: number, front:
       })
       const s = segs[best]!
       const u = s.proj(x, y, z)
-      out.t = (cum[best]! + u * s.len) / total
+      // t runs on past a segment's ends (unclamped, then clamped to the whole tube), so it doesn't stall in flat steps
+      // where a steep taper puts surface points beyond their nearest segment's end
+      out.t = Math.min(1, Math.max(0, (cum[best]! + s.projRaw(x, y, z) * s.len) / total))
       d.set(s.bax, s.bay, s.baz).normalize()
       fp.copy(f).addScaledVector(d, -f.dot(d)).normalize()
       sp.crossVectors(d, fp)
@@ -257,10 +262,23 @@ export function surfaceNets(f: Field, min: V3, max: V3, h: number): THREE.Buffer
   const nx = Math.ceil((max[0] - min[0]) / h) + 1
   const ny = Math.ceil((max[1] - min[1]) / h) + 1
   const nz = Math.ceil((max[2] - min[2]) / h) + 1
+  // the field only matters exactly near the surface: sample every other point first, and where the nearest of those
+  // (≤ h·√3 away) puts the surface well clear, reuse its value — away from the surface only the sign is used
+  const mx = Math.ceil(nx / 2)
+  const my = Math.ceil(ny / 2)
+  const mz = Math.ceil(nz / 2)
+  const coarse = new Float32Array(mx * my * mz)
+  for (let k = 0; k < mz; k++)
+    for (let j = 0; j < my; j++)
+      for (let i = 0; i < mx; i++) coarse[i + mx * (j + my * k)] = f(min[0] + 2 * i * h, min[1] + 2 * j * h, min[2] + 2 * k * h)
+  const clear = 3.5 * h
   const vals = new Float32Array(nx * ny * nz)
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) vals[i + nx * (j + ny * k)] = f(min[0] + i * h, min[1] + j * h, min[2] + k * h)
+      for (let i = 0; i < nx; i++) {
+        const c = coarse[Math.min(mx - 1, Math.round(i / 2)) + mx * (Math.min(my - 1, Math.round(j / 2)) + my * Math.min(mz - 1, Math.round(k / 2)))]!
+        vals[i + nx * (j + ny * k)] = Math.abs(c) > clear ? c : f(min[0] + i * h, min[1] + j * h, min[2] + k * h)
+      }
 
   const cx = nx - 1
   const cy = ny - 1

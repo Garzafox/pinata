@@ -48,6 +48,13 @@ export interface TileLook {
   lipShadow?: number
 }
 
+/**
+ * Ink: a mark painted per fragment rather than per tile (a mouth line), so its edge is smooth instead of stepped tile by
+ * tile. The body geometry carries a float attribute `ink` (e.g. the distance to the mark); bands are applied in order,
+ * each covering where ink < below with its sRGB colour, anti-aliased, with no tile edges, relief or wobble inside.
+ */
+export type Ink = { below: number; color: [number, number, number] }[]
+
 /** The relief defaults (?paper=relief), added on top of a view's TileLook. */
 export const RELIEF = { relief: 0.5, lift: 0.35, bevel: 0.12, lipShadow: 0.15 } satisfies Partial<TileLook>
 
@@ -129,10 +136,19 @@ export const regionGlsl = (colorCount: number) => `
         }
         int paperRegion(vec3 P) { return int(texture(uRegions, (P - uMin) / (uDims * uVox)).r * 255.0 + 0.5); }`
 
-/** `bare`: region indices without paper (plain colour, no tiles or relief): a beak, feet. */
-export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper, { bare = [] }: { bare?: number[] } = {}) {
+/**
+ * `bare`: region indices without paper (plain colour, no tiles or relief): a beak, feet. `ink`: see Ink. `shade`: the
+ * geometry carries a float attribute `shade`, a baked light multiplier (e.g. occlusion in a hollow the lights don't show).
+ */
+export function tileMaterial(
+  tiles: Tiles,
+  look: TileLook,
+  paper: Paper,
+  { bare = [], ink = [], shade = false }: { bare?: number[]; ink?: Ink; shade?: boolean } = {},
+) {
   const tex = regionTexture(tiles)
   const colors = paletteColors(paper)
+  const inkColors = paletteColors({ ...paper, colors: ink.map((b) => b.color) })
 
   const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
   const relief = look.relief ?? 0
@@ -143,6 +159,17 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper, { bare 
     shader.uniforms.uBare = { value: bare.reduce((m, r) => m | (1 << r), 0) }
     shader.uniforms.uRelief = { value: new THREE.Vector4(relief, look.lift ?? 0.35, look.bevel ?? 0.12, look.lipShadow ?? 0.15) }
     shader.vertexShader = restPoseVaryings(shader.vertexShader)
+    if (shade)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n        attribute float shade;\n        varying float vShade;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vShade = shade;`)
+    if (ink.length) {
+      shader.uniforms.uInkBelow = { value: ink.map((b) => b.below) }
+      shader.uniforms.uInkColor = { value: inkColors }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n        attribute float ink;\n        varying float vInk;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vInk = ink;`)
+    }
     if (relief > 0)
       // the object-space relief normal goes to view space through the skinning, like three's own normals
       shader.vertexShader = shader.vertexShader
@@ -166,6 +193,9 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper, { bare 
         uniform vec4 uRelief;
         uniform int uBare;
         ${relief > 0 ? 'varying mat3 vObjToView;\n        vec3 reliefN;' : ''}
+        float inkMask;
+        ${shade ? 'varying float vShade;' : ''}
+        ${ink.length ? `varying float vInk;\n        uniform float uInkBelow[${ink.length}];\n        uniform vec3 uInkColor[${ink.length}];` : ''}
         float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // one column boundary of a row, jittered ±15% of a tile width
@@ -246,16 +276,29 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper, { bare 
             shade = 1.0;
             ${relief > 0 ? 'reliefN = on;' : ''}
           }
-          diffuseColor.rgb = uPal[region] * v * shade;
+          diffuseColor.rgb = uPal[region] * v * shade${shade ? ' * vShade' : ''};
+          inkMask = 0.0;
+          ${
+            ink.length
+              ? `// ink over the paper, per fragment: plain colour, smooth edge
+          float inkAa = fwidth(vInk) * 0.75 + 1e-5;
+          for (int i = 0; i < ${ink.length}; i++) {
+            float w = 1.0 - smoothstep(uInkBelow[i] - inkAa, uInkBelow[i] + inkAa, vInk);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uInkColor[i], w);
+            inkMask = max(inkMask, w);
+          }
+          ${relief > 0 ? 'reliefN = normalize(mix(reliefN, on, inkMask));' : ''}`
+              : ''
+          }
         }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         ${relief > 0 ? 'normal = normalize(vObjToView * reliefN) * faceDirection;' : ''}
-        normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z);`,
+        normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z * (1.0 - inkMask));`,
       )
   }
-  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}`
+  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}-ink${ink.length}${shade ? '-shade' : ''}`
   return { material: m, texture: tex }
 }

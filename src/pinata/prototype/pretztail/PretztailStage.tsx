@@ -145,8 +145,8 @@ function FoxModel({
       const p = stripPaper(fox.tiles, cfg.stripLook, FOX_PAPER, { keepOff: foxKeepOff(fox, cfg) })
       return { material: p.base as THREE.Material, shells: p.shells, dispose: p.dispose }
     }
-    // the mouth's line and inside are plain colour: no tile edges or relief crumbling the carved groove
-    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { bare: [REGIONS.indexOf('mouth'), REGIONS.indexOf('pink')] })
+    // the mouth is inked per fragment over the tiles (smooth edge, plain colour inside the groove)
+    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink, shade: true })
     return {
       material: material as THREE.Material,
       shells: [] as THREE.Material[],
