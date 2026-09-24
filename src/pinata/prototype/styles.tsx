@@ -1,9 +1,10 @@
-// PROTOTYPE — four ways to build the same animals (round 2). Each kit renders a blueprint Part and sets the walk's feel.
+// PROTOTYPE — two ways to build the same animals (round 3). Each kit renders a blueprint Part and sets the walk's feel.
 import { useMemo, type FC } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Part } from './blueprints'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import type { Part, Pattern, V3 } from './blueprints'
 
 export type Gait = {
   /** leg swing (radians) */ amp: number
@@ -14,23 +15,22 @@ export type Gait = {
   /** steps per second at speed 1 */ freq: number
 }
 
-export type Kit = { key: 'A' | 'B' | 'C' | 'D'; name: string; idea: string; gait: Gait; Part: FC<{ part: Part; accent: string }> }
+export type PartProps = { part: Part; accent: string; pattern: Pattern }
+export type Kit = { key: 'A' | 'D'; name: string; idea: string; gait: Gait; Part: FC<PartProps> }
 
 const mats = new Map<string, THREE.Material>()
 function cached<T extends THREE.Material>(key: string, make: () => T): T {
   if (!mats.has(key)) mats.set(key, make())
   return mats.get(key) as T
 }
-const std = (color: string, roughness = 0.55, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  cached(`std${color}${roughness}${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness, ...extra }))
+const std = (color: string, roughness = 0.55) => cached(`std${color}${roughness}`, () => new THREE.MeshStandardMaterial({ color, roughness }))
 
-const sphere = new THREE.SphereGeometry(1, 20, 14)
 const cube = new THREE.BoxGeometry(1, 1, 1)
 const pyramid = new THREE.CylinderGeometry(0.12, 0.7071, 1, 4, 1)
 pyramid.rotateY(Math.PI / 4)
 
 // ── A · Cubo: chunky rounded cubes, like a wooden toy ──────────────────────
-const CuboPart: Kit['Part'] = ({ part }) => {
+const CuboPart: FC<PartProps> = ({ part }) => {
   const m = std(part.c)
   const { s, p, d, r } = part
   if (s === 'cone') return <mesh geometry={pyramid} material={m} position={p} rotation={r} scale={d} castShadow />
@@ -48,175 +48,194 @@ const CuboPart: Kit['Part'] = ({ part }) => {
   return <RoundedBox args={d} radius={Math.min(...d) * 0.2} smoothness={2} material={m} position={p} rotation={r} castShadow receiveShadow />
 }
 
-// ── crepe-paper fringe, shared by B and D ──────────────────────────────────
+// ── D · Cubo piñata: boxy piñatas covered in crepe-paper fringe on every face ──
+let seed = 1
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
+type Painter = (x: number, y: number, z: number, row: number) => THREE.Color
+
+/** Decide each paper tooth's color from the animal's pattern, in the part's own coordinates. */
+function painter(d: V3, base: string, accent: string, pattern: Pattern, patterned: boolean, key: string): Painter {
+  const b = new THREE.Color(base)
+  const a = new THREE.Color(accent)
+  const light = b.clone().offsetHSL(0, 0, 0.045)
+  const dark = b.clone().offsetHSL(0, 0, -0.035)
+  const deep = b.clone().offsetHSL(0, -0.05, -0.14)
+  const shade = (row: number) => (row % 2 ? light : dark)
+  if (!patterned || pattern.kind === 'none') return (_x, _y, _z, row) => shade(row)
+  if (pattern.kind === 'bands') return (_x, _y, _z, row) => (row % 3 === 1 ? a : shade(row))
+
+  // spots: scatter centers over the part's surface, deterministic per part
+  seed = [...key].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 2147483646, 7) + 1
+  const [w, h, l] = d
+  const faces: { area: number; pick: () => THREE.Vector3 }[] = [
+    { area: h * l, pick: () => new THREE.Vector3(w / 2, (rand() - 0.5) * h, (rand() - 0.5) * l) },
+    { area: h * l, pick: () => new THREE.Vector3(-w / 2, (rand() - 0.5) * h, (rand() - 0.5) * l) },
+    { area: w * l, pick: () => new THREE.Vector3((rand() - 0.5) * w, h / 2, (rand() - 0.5) * l) },
+    { area: w * h, pick: () => new THREE.Vector3((rand() - 0.5) * w, (rand() - 0.5) * h, l / 2) },
+    { area: w * h, pick: () => new THREE.Vector3((rand() - 0.5) * w, (rand() - 0.5) * h, -l / 2) },
+  ]
+  const total = faces.reduce((s, f) => s + f.area, 0)
+  const count = Math.max(1, Math.round(total * pattern.density))
+  const spots: THREE.Vector3[] = []
+  for (let i = 0; i < count; i++) {
+    let t = rand() * total
+    const f = faces.find((f) => (t -= f.area) <= 0) ?? faces[0]!
+    spots.push(f.pick())
+  }
+  const p = new THREE.Vector3()
+  const R = pattern.size
+  return (x, y, z, row) => {
+    p.set(x, y, z)
+    let best = Infinity
+    for (const s of spots) best = Math.min(best, s.distanceTo(p))
+    if (best > R) return shade(row)
+    if (pattern.rosette) return best > R * 0.5 ? a : deep // an ink ring around a darker center
+    return a
+  }
+}
+
+type Face = { n: V3; u: V3; v: V3; eu: number; ev: number; c: number }
+
 /**
- * Fringe rings stacked along y like shingles, each with a zig-zag cut edge flaring outward.
- * `profile(u)` is the radius (0..1) at u = 0 (top) … 1 (bottom). `square` bends the rings into rounded squares.
- * Colors are baked per ring (a stripe every third ring when `stripe` is set).
+ * Rows of crepe-paper strips glued on all six faces of a box, the way real piñatas are covered.
+ * Each strip is a row of pointed teeth hanging along -v; upper rows sit a little further out so they overlap
+ * the row below. Every tooth gets its own vertices so it can take its own color.
  */
-function fringe(len: number, rx: number, rz: number, profile: (u: number) => number, base: string, opts: { stripe?: string; square?: boolean; ring?: number; flare?: number } = {}) {
-  const ringLen = opts.ring ?? 0.05
-  const flare = opts.flare ?? 1.12
-  const n = Math.max(3, Math.round(len / ringLen))
-  const h = (len / n) * 1.7
-  const segs = opts.square ? 24 : 20
+function boxFringe(d: V3, paint: Painter, rowH = 0.045, toothW = 0.028) {
+  const [w, h, l] = d
+  const faces: Face[] = [
+    { n: [1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], eu: l, ev: h, c: w / 2 },
+    { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], eu: l, ev: h, c: w / 2 },
+    { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], eu: w, ev: h, c: l / 2 },
+    { n: [0, 0, -1], u: [1, 0, 0], v: [0, 1, 0], eu: w, ev: h, c: l / 2 },
+    { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], eu: w, ev: l, c: h / 2 },
+    { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], eu: w, ev: l, c: h / 2 },
+  ]
+  const pos: number[] = []
+  const col: number[] = []
+  const P = (f: Face, uu: number, vv: number, off: number): V3 => [
+    f.n[0] * (f.c + off) + f.u[0] * uu + f.v[0] * vv,
+    f.n[1] * (f.c + off) + f.u[1] * uu + f.v[1] * vv,
+    f.n[2] * (f.c + off) + f.u[2] * uu + f.v[2] * vv,
+  ]
+  const tmp = new THREE.Vector3()
+  for (const f of faces) {
+    const rows = Math.max(2, Math.round(f.ev / rowH))
+    const step = f.ev / rows
+    const hh = step * 1.65
+    const teeth = Math.max(2, Math.round((f.eu * 1.04) / toothW))
+    const tw = (f.eu * 1.04) / teeth
+    // winding: triangles must face +n
+    const cross = new THREE.Vector3(...f.u).cross(new THREE.Vector3(...f.v).negate())
+    const flip = cross.dot(new THREE.Vector3(...f.n)) < 0
+    for (let r = 0; r < rows; r++) {
+      const top = f.ev / 2 - r * step + step * 0.12
+      const off0 = 0.004 + (rows - r) * 0.0012 // upper rows sit further out
+      const off1 = off0 + 0.014 // teeth flare outward
+      for (let t = 0; t < teeth; t++) {
+        const u0 = -f.eu * 0.52 + t * tw
+        const u1 = u0 + tw
+        const um = (u0 + u1) / 2
+        const depth = hh * (0.85 + rand() * 0.25)
+        const tl = P(f, u0, top, off0)
+        const tr = P(f, u1, top, off0)
+        const br = P(f, u1, top - depth * 0.62, off1)
+        const bm = P(f, um, top - depth, off1 + 0.004)
+        const bl = P(f, u0, top - depth * 0.62, off1)
+        const tris: [V3, V3, V3][] = [
+          [tl, tr, br],
+          [tl, br, bm],
+          [tl, bm, bl],
+        ]
+        tmp.set(...P(f, um, top - depth * 0.4, 0))
+        const c = paint(tmp.x, tmp.y, tmp.z, r)
+        for (const [a, b, cc] of tris) {
+          for (const v of flip ? [a, cc, b] : [a, b, cc]) {
+            pos.push(...v)
+            col.push(c.r, c.g, c.b)
+          }
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+/** Fringe rings around a tapering cone (ears, beaks): square rings stacked like shingles. */
+function coneFringe(d: V3, base: string) {
+  const [w, h, l] = d
+  const n = Math.max(3, Math.round(h / 0.045))
   const rings: THREE.BufferGeometry[] = []
-  const baseColor = new THREE.Color(base)
-  const stripeColor = opts.stripe ? new THREE.Color(opts.stripe) : null
-  let seed = n * 13 + Math.round(len * 1000)
-  const rand = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
+  const b = new THREE.Color(base)
   for (let i = 0; i < n; i++) {
     const u0 = i / n
     const u1 = Math.min(1, (i + 1.7) / n)
-    const top = Math.max(0.12, profile(u0))
-    const bot = Math.max(0.12, profile(u1)) * flare
-    const g = new THREE.CylinderGeometry(1, 1, h, segs, 1, true)
+    const g = new THREE.CylinderGeometry(0.18 + u0 * 0.82, (0.18 + u1 * 0.82) * 1.15, (h / n) * 1.7, 4, 1, true)
+    g.rotateY(Math.PI / 4)
+    g.scale(w * 0.72, 1, l * 0.72)
+    g.translate(0, h / 2 - u0 * h - (h / n) * 0.85, 0)
+    const c = b.clone().offsetHSL(0, 0, i % 2 ? 0.045 : -0.035)
     const pos = g.attributes.position as THREE.BufferAttribute
-    for (let v = 0; v < pos.count; v++) {
-      const isTop = pos.getY(v) > 0
-      const j = v % (segs + 1)
-      let x = pos.getX(v)
-      let z = pos.getZ(v)
-      if (opts.square) {
-        // squircle: push the circle out toward a square
-        const m = Math.max(Math.abs(x), Math.abs(z)) || 1
-        const k = 0.75
-        x = x * (1 - k) + (x / m) * k * 0.92
-        z = z * (1 - k) + (z / m) * k * 0.92
-      }
-      const jitter = 0.96 + rand() * 0.08
-      const rr = (isTop ? top : bot * (j % 2 ? 0.94 : 1.04)) * jitter
-      pos.setX(v, x * rr * rx)
-      pos.setZ(v, z * rr * rz)
-      if (!isTop && j % 2) pos.setY(v, pos.getY(v) + h * 0.38) // cut the bottom edge into fringe teeth
-    }
-    g.translate(0, len / 2 - u0 * len - h / 2, 0)
-    const c = stripeColor && i % 3 === 1 ? stripeColor : baseColor.clone().offsetHSL(0, 0, i % 2 ? 0.05 : -0.03)
     const colors = new Float32Array(pos.count * 3)
     for (let v = 0; v < pos.count; v++) c.toArray(colors, v * 3)
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    rings.push(g)
+    rings.push(g.toNonIndexed())
   }
-  const merged = mergeGeometries(rings)!
-  merged.computeVertexNormals()
-  return merged
+  const m = mergeGeometries(rings)!
+  m.computeVertexNormals()
+  return m
 }
 
 const paperMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
-const ellipse = (u: number) => Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2)))
-const boxy = (u: number) => 1 - 0.35 * Math.pow(Math.abs(2 * u - 1), 6)
+const pill = new RoundedBoxGeometry(1, 1, 1, 3, 0.35)
+const INK = '#1a0a1f'
+const DARK = new Set(['#1a0a1f', '#15101a'])
 
-/** Glossy domed eye set into the surface: a sunk white dome, a colored iris, a black pupil, a glint. */
-function DomeEye({ part, ring }: { part: Part; ring?: string }) {
+/** Toy eye: ink rim, white, colored iris, big pupil, two glints — lifted clear of the fringe. */
+function ToyEye({ part }: { part: Part }) {
   const e = part.d[0]
+  const iris = !DARK.has(part.c)
   return (
     <group position={part.p} rotation={part.r}>
-      {ring && <mesh geometry={sphere} material={std(ring, 0.35)} scale={[e * 1.55, e * 1.55, e * 0.3]} />}
-      <mesh geometry={sphere} material={std('#ffffff', 0.18)} scale={[e * 1.2, e * 1.3, e * 0.55]} />
-      <mesh geometry={sphere} material={std(part.c, 0.18)} position={[0, -e * 0.08, e * 0.36]} scale={[e * 0.75, e * 0.85, e * 0.3]} />
-      <mesh geometry={sphere} material={std('#140d18', 0.1)} position={[0, -e * 0.08, e * 0.5]} scale={[e * 0.42, e * 0.5, e * 0.2]} />
-      <mesh geometry={sphere} material={std('#ffffff', 0.05)} position={[e * 0.22, e * 0.25, e * 0.6]} scale={e * 0.16} />
+      <group position-z={0.028}>
+        <mesh geometry={pill} material={std(INK, 0.4)} scale={[e * 2.25, e * 2.5, e * 0.3]} />
+        <mesh geometry={pill} material={std('#ffffff', 0.15)} position-z={e * 0.08} scale={[e * 1.95, e * 2.2, e * 0.32]} />
+        {iris && <mesh geometry={pill} material={std(part.c, 0.2)} position={[0, -e * 0.12, e * 0.2]} scale={[e * 1.3, e * 1.45, e * 0.2]} />}
+        <mesh geometry={pill} material={std('#120c16', 0.1)} position={[0, -e * 0.12, e * 0.27]} scale={iris ? [e * 0.75, e * 0.85, e * 0.18] : [e * 1.2, e * 1.35, e * 0.18]} />
+        <mesh geometry={pill} material={std('#ffffff', 0.05)} position={[e * 0.3, e * 0.35, e * 0.36]} scale={e * 0.42} />
+        <mesh geometry={pill} material={std('#ffffff', 0.05)} position={[-e * 0.28, -e * 0.42, e * 0.36]} scale={e * 0.2} />
+      </group>
     </group>
   )
 }
 
-function paperGeometry(part: Part, accent: string, square: boolean) {
-  const { s, d, c, stripe } = part
-  const o = { stripe: stripe ? accent : undefined, square }
-  // bodies run front-to-back, so their fringe points toward the tail; everything else hangs down
-  if (s === 'blob' && d[2] >= d[1]) {
-    const g = fringe(d[2], d[0] / 2, d[1] / 2, square ? boxy : ellipse, c, o)
-    g.rotateX(Math.PI / 2)
-    return g
-  }
-  if (s === 'blob') return fringe(d[1], d[0] / 2, d[2] / 2, square ? boxy : ellipse, c, o)
-  if (s === 'cone') return fringe(d[1], d[0] / 2, d[2] / 2, (u) => 0.18 + u * 0.82, c, { square })
-  // legs: fewer, deeper, shaggier rings so they read as paper, not scales
-  return fringe(d[1], d[0] / 2, d[2] / 2, () => 1, c, { ...o, ring: Math.max(0.06, d[0] * 0.9), flare: 1.3 })
-}
-
-// ── B · Piñata: papier-mâché covered in crepe-paper fringe ─────────────────
-const PinataPart: Kit['Part'] = ({ part, accent }) => {
-  const geo = useMemo(() => (part.s === 'eye' ? null : paperGeometry(part, accent, false)), [part, accent])
-  if (part.s === 'eye') return <DomeEye part={part} />
-  const { p, d, r, c } = part
+const PinataPart: FC<PartProps> = ({ part, accent, pattern }) => {
+  const { s, p, d, r, c, stripe } = part
+  const geo = useMemo(() => {
+    if (s === 'eye') return null
+    if (s === 'cone') return coneFringe(d, c)
+    return boxFringe(d, painter(d, c, accent, pattern, !!stripe, `${c}${p.join()}${d.join()}`))
+  }, [s, d, c, stripe, accent, pattern, p])
+  if (s === 'eye') return <ToyEye part={part} />
+  if (part.decal) return null
+  // thin sticks and dots (beaks, antennae, mouths) are painted pieces, not paper
+  if (d.filter((x) => x < 0.035).length >= 2) return <CuboPart part={part} accent={accent} pattern={pattern} />
+  const core = std(new THREE.Color(c).offsetHSL(0, 0, -0.1).getStyle(), 1)
   return (
     <group position={p} rotation={r}>
-      <mesh geometry={sphere} material={std(new THREE.Color(c).offsetHSL(0, 0, -0.08).getStyle(), 1)} scale={[d[0] * 0.44, d[1] * 0.44, d[2] * 0.44]} />
-      <mesh geometry={geo!} material={paperMat} castShadow />
-    </group>
-  )
-}
-
-// ── D · Cubo piñata: boxy piñatas, square rows of fringe over a rounded-cube core ──
-const CuboPinataPart: Kit['Part'] = ({ part, accent }) => {
-  const geo = useMemo(() => (part.s === 'eye' ? null : paperGeometry(part, accent, true)), [part, accent])
-  if (part.s === 'eye') return <DomeEye part={part} />
-  const { p, d, r, c } = part
-  const core = std(new THREE.Color(c).offsetHSL(0, 0, -0.08).getStyle(), 1)
-  return (
-    <group position={p} rotation={r}>
-      {part.s === 'cone' ? (
+      {s === 'cone' ? (
         <mesh geometry={pyramid} material={core} scale={[d[0] * 0.85, d[1] * 0.95, d[2] * 0.85]} />
       ) : (
-        <RoundedBox args={[d[0] * 0.86, d[1] * 0.86, d[2] * 0.86]} radius={Math.min(...d) * 0.18} smoothness={1} material={core} />
+        <mesh geometry={pill} material={core} scale={[d[0] * 0.97, d[1] * 0.97, d[2] * 0.97]} />
       )}
       <mesh geometry={geo!} material={paperMat} castShadow />
     </group>
   )
-}
-
-// ── C · Alebrije: carved wood, lacquered, hand-painted bands and dots ──────
-function paint(base: string, accent: string, kind: 'body' | 'bands') {
-  return cached(`paint${base}${accent}${kind}`, () => {
-    const W = 256
-    const H = 128
-    const cv = document.createElement('canvas')
-    cv.width = W
-    cv.height = H
-    const g = cv.getContext('2d')!
-    g.fillStyle = base
-    g.fillRect(0, 0, W, H)
-    g.fillStyle = accent
-    if (kind === 'body') {
-      g.beginPath()
-      for (let i = 0; i <= 16; i++) g.lineTo((W / 16) * i, H * 0.5 + (i % 2 ? 10 : -10))
-      for (let i = 16; i >= 0; i--) g.lineTo((W / 16) * i, H * 0.5 + (i % 2 ? 10 : -10) + 10)
-      g.fill()
-      g.fillStyle = '#fbeef3'
-      for (const y of [0.22, 0.8])
-        for (let i = 0; i < 10; i++) {
-          g.beginPath()
-          g.arc((W / 10) * (i + 0.5), H * y, 4, 0, 7)
-          g.fill()
-        }
-    } else {
-      g.fillRect(0, H * 0.28, W, 12)
-      g.fillStyle = '#fbeef3'
-      g.fillRect(0, H * 0.6, W, 5)
-    }
-    const t = new THREE.CanvasTexture(cv)
-    t.colorSpace = THREE.SRGBColorSpace
-    t.wrapS = THREE.RepeatWrapping
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, flatShading: true })
-  })
-}
-
-const facet = new THREE.SphereGeometry(1, 12, 9)
-// a carved leg: tapers toward the hoof, slight swell at the knee
-const carvedLeg = new THREE.LatheGeometry(
-  [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1].map((t) => new THREE.Vector2(0.5 - t * 0.14 + (t > 0.4 && t < 0.6 ? 0.04 : 0), 0.5 - t)),
-  8,
-)
-const tip = new THREE.ConeGeometry(0.5, 1, 6)
-
-const AlebrijePart: Kit['Part'] = ({ part, accent }) => {
-  const { s, p, d, r, c, stripe } = part
-  const plain = std(c, 0.4, { flatShading: true })
-  if (s === 'eye') return <DomeEye part={part} ring="#f7c51e" />
-  if (s === 'cone') return <mesh geometry={tip} material={plain} position={p} rotation={r} scale={d} castShadow />
-  if (s === 'limb') return <mesh geometry={carvedLeg} material={paint(c, accent, 'bands')} position={p} rotation={r} scale={d} castShadow />
-  return <mesh geometry={facet} material={stripe ? paint(c, accent, 'body') : plain} position={p} rotation={r} scale={[d[0] / 2, d[1] / 2, d[2] / 2]} castShadow />
 }
 
 export const kits: Kit[] = [
@@ -228,24 +247,10 @@ export const kits: Kit[] = [
     Part: CuboPart,
   },
   {
-    key: 'B',
-    name: 'Piñata',
-    idea: 'Round piñatas: papier-mâché under crepe-paper fringe, shaggy paper legs, glossy domed eyes. A waddle and a hop.',
-    gait: { amp: 0.42, bob: 0.02, hop: 0.08, roll: 0.14, nod: 0.05, freq: 1.6 },
-    Part: PinataPart,
-  },
-  {
-    key: 'C',
-    name: 'Alebrije',
-    idea: 'Carved Oaxacan figurines: faceted, lacquered, painted zigzags and dots, carved tapering legs, gold-ringed eyes.',
-    gait: { amp: 0.75, bob: 0.04, hop: 0, roll: 0.03, nod: 0.08, freq: 2 },
-    Part: AlebrijePart,
-  },
-  {
     key: 'D',
     name: 'Cubo piñata',
-    idea: 'A + B: boxy piñatas. Rounded-cube cores wrapped in square rows of crepe-paper fringe. Boxy toy steps with a little hop.',
+    idea: 'Boxy piñatas: every face covered in rows of crepe-paper fringe, patterns chosen per animal, toy eyes.',
     gait: { amp: 0.6, bob: 0.05, hop: 0.05, roll: 0.06, nod: 0.06, freq: 1.8 },
-    Part: CuboPinataPart,
+    Part: PinataPart,
   },
 ]

@@ -110,7 +110,8 @@ const cams: Record<Mode, { pos: [number, number, number]; target: [number, numbe
 export function Stage({ kit }: { kit: Kit }) {
   const [mode, setMode] = useState<Mode>('lineup')
   const [focus, setFocus] = useState('ajolote')
-  const cam = cams[mode]
+  const hover = animals.find((a) => a.key === focus)?.hover ?? 0
+  const cam = mode === 'close' ? { pos: [0, 1.3 + hover, 2.9] as [number, number, number], target: [0, 0.5 + hover * 0.9, 0] as [number, number, number] } : cams[mode]
   const [speed, setSpeed] = useState(1)
   const [stats, setStats] = useState<Stats>({})
   const onStats = (k: string, v: Stats[string]) => setStats((st) => ({ ...st, [k]: v }))
@@ -118,7 +119,7 @@ export function Stage({ kit }: { kit: Kit }) {
 
   return (
     <div className={s.page}>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: cam.pos, fov: 40 }} key={mode}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: cam.pos, fov: 40 }} key={mode === 'close' ? `close-${focus}` : mode}>
         <color attach="background" args={['#aee3ff']} />
         <fog attach="fog" args={['#aee3ff', 14, 30]} />
         <hemisphereLight args={['#ffffff', '#6cc26a', 0.9]} />

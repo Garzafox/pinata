@@ -1,12 +1,18 @@
-// PROTOTYPE — Viva-Piñata-style garden game: animal blueprints (round 2).
+// PROTOTYPE — Viva-Piñata-style garden game: animal blueprints (round 3).
+import * as THREE from 'three'
 // Each animal is described once (parts, pivots, colors). Every style renders the same blueprint its own way,
 // so the variants are directly comparable.
 
 export type V3 = [number, number, number]
 /** blob: rounded body part · limb: long part along y · cone: tapers to its top · eye (sits on a surface, facing +z) */
 export type Shape = 'blob' | 'limb' | 'cone' | 'eye'
-/** d = full size (w, h, l). `stripe` marks the parts that carry the animal's pattern. */
-export type Part = { s: Shape; p: V3; d: V3; r?: V3; c: string; stripe?: boolean }
+/**
+ * d = full size (w, h, l). `stripe` marks the parts that carry the animal's pattern.
+ * `decal` parts are painted-on details for the Cubo style; the piñata style draws its pattern instead.
+ */
+export type Part = { s: Shape; p: V3; d: V3; r?: V3; c: string; stripe?: boolean; decal?: boolean }
+/** How the piñata style decorates patterned parts. */
+export type Pattern = { kind: 'bands' } | { kind: 'spots'; size: number; density: number; rosette?: boolean } | { kind: 'none' }
 export type GroupName = 'body' | 'head' | 'tail' | 'legFL' | 'legFR' | 'legBL' | 'legBR' | 'wingL' | 'wingR'
 export type Group = { at: V3; parts: Part[]; rot?: V3 }
 /** body plan — decides the walk cycle */
@@ -16,8 +22,9 @@ export type Blueprint = {
   key: string
   name: string
   kind: Kind
-  /** second color: piñata stripes, alebrije patterns */
+  /** second color, used by the pattern */
   accent: string
+  pattern: Pattern
   /** step-rate multiplier (a tortoise plods) */
   pace?: number
   /** flyers hover this high */
@@ -55,15 +62,34 @@ function quadLegs(hipY: number, len: number, thick: number, x: number, zf: numbe
   }
 }
 
-/**
- * A cone rooted at `root`, tipped `outward` (radians from straight up, toward +x) and `back` (toward -z).
- * Its center is offset so the base sits on the root. With Euler XYZ [-back, 0, -outward] the tip points
- * along (sin o, cos o·cos b, -cos o·sin b).
- */
-function stalk(root: V3, size: V3, outward: number, back: number, c: string): Part {
-  const dir: V3 = [Math.sin(outward), Math.cos(outward) * Math.cos(back), -Math.cos(outward) * Math.sin(back)]
-  const h = size[1] / 2
-  return { s: 'cone', p: [root[0] + dir[0] * h, root[1] + dir[1] * h, root[2] + dir[2] * h], d: size, r: [-back, 0, -outward], c }
+const Y = new THREE.Vector3(0, 1, 0)
+/** A limb or cone starting at `root` and pointing along `dir` (for the +x side; mirror for the other). */
+function stalk(s: 'limb' | 'cone', root: V3, dir: V3, len: number, thick: number, c: string): Part {
+  const v = new THREE.Vector3(...dir).normalize()
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, v))
+  return { s, p: [root[0] + v.x * len * 0.5, root[1] + v.y * len * 0.5, root[2] + v.z * len * 0.5], d: [thick, len, thick], r: [e.x, e.y, e.z], c }
+}
+
+/** Axolotl leg: short, splayed out sideways (the walk cycle holds it at SPLAY), hand flat on the ground with fingers. */
+export const AXO_SPLAY = 0.65
+function axoLeg(at: V3, side: 1 | -1, c: string, hand: string): Group {
+  const a = -side * AXO_SPLAY // counter-rotate the hand so it lies flat
+  const hp: V3 = [0, -0.19, 0.015]
+  return {
+    at,
+    parts: [
+      { s: 'blob', p: [0, -0.015, 0], d: [0.07, 0.07, 0.07], c },
+      { s: 'limb', p: [0, -0.095, 0], d: [0.05, 0.19, 0.05], c },
+      { s: 'blob', p: hp, d: [0.085, 0.025, 0.075], r: [0, 0, a], c: hand },
+      ...[-1, 0, 1].map((f): Part => ({
+        s: 'blob',
+        p: [hp[0] + f * 0.028 * Math.cos(a), hp[1] + f * 0.028 * Math.sin(a), hp[2] + 0.05 - Math.abs(f) * 0.012],
+        d: [0.018, 0.018, 0.045],
+        r: [0, f * 0.35, a],
+        c: hand,
+      })),
+    ],
+  }
 }
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -79,6 +105,7 @@ export const burro: Blueprint = {
   name: 'Burro',
   kind: 'quad',
   accent: rosa,
+  pattern: { kind: 'bands' },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -117,18 +144,19 @@ export const zorro: Blueprint = {
   name: 'Zorro',
   kind: 'quad',
   accent: jaguar,
+  pattern: { kind: 'none' },
   groups: {
     body: {
       at: [0, 0, 0],
       parts: [
-        { s: 'blob', p: [0, 0.54, 0], d: [0.36, 0.32, 0.68], c: bermellon, stripe: true },
+        { s: 'blob', p: [0, 0.54, 0], d: [0.36, 0.32, 0.68], c: bermellon },
         { s: 'blob', p: [0, 0.47, 0.07], d: [0.28, 0.2, 0.46], c: bone },
       ],
     },
     head: {
       at: [0, 0.62, 0.34],
       parts: [
-        { s: 'blob', p: [0, 0.14, 0.1], d: [0.32, 0.27, 0.28], c: bermellon, stripe: true },
+        { s: 'blob', p: [0, 0.14, 0.1], d: [0.32, 0.27, 0.28], c: bermellon },
         { s: 'blob', p: [0, 0.07, 0.29], d: [0.15, 0.12, 0.22], c: bone },
         { s: 'blob', p: [0, 0.1, 0.4], d: [0.06, 0.05, 0.05], c: ink },
         ...mirror({ s: 'blob', p: [0.13, 0.06, 0.13], d: [0.1, 0.12, 0.12], c: bone }),
@@ -140,7 +168,7 @@ export const zorro: Blueprint = {
       at: [0, 0.58, -0.33],
       rot: [-0.55, 0, 0],
       parts: [
-        { s: 'blob', p: [0, 0, -0.22], d: [0.2, 0.2, 0.44], c: bermellon, stripe: true },
+        { s: 'blob', p: [0, 0, -0.22], d: [0.2, 0.2, 0.44], c: bermellon },
         { s: 'blob', p: [0, 0, -0.45], d: [0.15, 0.15, 0.15], c: bone },
       ],
     },
@@ -153,11 +181,12 @@ export const xolo: Blueprint = {
   name: 'Xolo',
   kind: 'quad',
   accent: turquesa,
+  pattern: { kind: 'none' },
   groups: {
     body: {
       at: [0, 0, 0],
       parts: [
-        { s: 'blob', p: [0, 0.6, 0], d: [0.32, 0.3, 0.72], c: '#3d3446', stripe: true },
+        { s: 'blob', p: [0, 0.6, 0], d: [0.32, 0.3, 0.72], c: '#3d3446' },
         ...mirror({ s: 'blob', p: [0.16, 0.64, 0.08], d: [0.02, 0.1, 0.13], c: rosa }),
         ...mirror({ s: 'blob', p: [0.15, 0.58, -0.16], d: [0.02, 0.08, 0.1], c: rosa }),
       ],
@@ -189,7 +218,8 @@ export const ajolote: Blueprint = {
   key: 'ajolote',
   name: 'Ajolote',
   kind: 'axolotl',
-  accent: '#c2186b',
+  accent: '#fcd3e4',
+  pattern: { kind: 'spots', size: 0.025, density: 90 },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -205,18 +235,20 @@ export const ajolote: Blueprint = {
         // eyes sit on top of the head, wide apart — like a real axolotl
         ...mirror({ s: 'eye', p: [0.14, 0.13, 0.2], d: [0.05, 0.05, 0.05], r: [-0.9, 0, 0], c: ink }),
         { s: 'blob', p: [0, -0.02, 0.284], d: [0.16, 0.018, 0.012], c: ink },
-        // three feathery gills per side, rooted behind the eyes, fanning back and up
-        ...[0, 1, 2].flatMap((i) => mirror(stalk([0.2, 0.0 + i * 0.06, 0.04], [0.075, 0.32 - i * 0.03, 0.05], 0.7 + i * 0.4, 0.6, GILL))),
+        // three feathery gills per side, rooted at the back corners of the head, sweeping back
+        ...mirror(stalk('cone', [0.19, 0.09, 0.0], [0.35, 0.6, -0.75], 0.26, 0.075, GILL)),
+        ...mirror(stalk('cone', [0.21, 0.03, 0.0], [0.6, 0.1, -0.8], 0.28, 0.075, GILL)),
+        ...mirror(stalk('cone', [0.2, -0.03, 0.0], [0.55, -0.3, -0.8], 0.24, 0.075, GILL)),
       ],
     },
     tail: {
       at: [0, 0.22, -0.34],
       parts: [{ s: 'blob', p: [0, 0.03, -0.28], d: [0.06, 0.28, 0.6], c: AXO, stripe: true }],
     },
-    legFL: leg([0.16, 0.2, 0.22], 0.18, 0.06, AXO, '#f28ab8'),
-    legFR: leg([-0.16, 0.2, 0.22], 0.18, 0.06, AXO, '#f28ab8'),
-    legBL: leg([0.16, 0.2, -0.22], 0.18, 0.06, AXO, '#f28ab8'),
-    legBR: leg([-0.16, 0.2, -0.22], 0.18, 0.06, AXO, '#f28ab8'),
+    legFL: axoLeg([0.15, 0.17, 0.2], 1, AXO, '#f28ab8'),
+    legFR: axoLeg([-0.15, 0.17, 0.2], -1, AXO, '#f28ab8'),
+    legBL: axoLeg([0.15, 0.17, -0.2], 1, AXO, '#f28ab8'),
+    legBR: axoLeg([-0.15, 0.17, -0.2], -1, AXO, '#f28ab8'),
   },
 }
 
@@ -225,6 +257,7 @@ export const gallo: Blueprint = {
   name: 'Gallo',
   kind: 'bird',
   accent: jaguar,
+  pattern: { kind: 'bands' },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -264,6 +297,7 @@ export const jaguarBp: Blueprint = {
   name: 'Jaguar',
   kind: 'quad',
   accent: ink,
+  pattern: { kind: 'spots', size: 0.075, density: 26, rosette: true },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -271,11 +305,11 @@ export const jaguarBp: Blueprint = {
         { s: 'blob', p: [0, 0.56, 0], d: [0.38, 0.32, 0.76], c: JAG, stripe: true },
         { s: 'blob', p: [0, 0.48, 0.04], d: [0.3, 0.2, 0.54], c: '#fbe7c0' },
         // rosettes
-        ...mirror({ s: 'blob', p: [0.19, 0.6, 0.12], d: [0.02, 0.08, 0.08], c: ink }),
-        ...mirror({ s: 'blob', p: [0.19, 0.55, -0.1], d: [0.02, 0.07, 0.07], c: ink }),
-        ...mirror({ s: 'blob', p: [0.15, 0.68, -0.02], d: [0.02, 0.06, 0.06], c: ink }),
-        { s: 'blob', p: [0, 0.72, 0.18], d: [0.07, 0.02, 0.07], c: ink },
-        { s: 'blob', p: [0, 0.72, -0.14], d: [0.08, 0.02, 0.08], c: ink },
+        ...mirror({ s: 'blob', p: [0.19, 0.6, 0.12], d: [0.02, 0.08, 0.08], c: ink, decal: true }),
+        ...mirror({ s: 'blob', p: [0.19, 0.55, -0.1], d: [0.02, 0.07, 0.07], c: ink, decal: true }),
+        ...mirror({ s: 'blob', p: [0.15, 0.68, -0.02], d: [0.02, 0.06, 0.06], c: ink, decal: true }),
+        { s: 'blob', p: [0, 0.72, 0.18], d: [0.07, 0.02, 0.07], c: ink, decal: true },
+        { s: 'blob', p: [0, 0.72, -0.14], d: [0.08, 0.02, 0.08], c: ink, decal: true },
       ],
     },
     head: {
@@ -286,14 +320,14 @@ export const jaguarBp: Blueprint = {
         { s: 'blob', p: [0, 0.1, 0.325], d: [0.08, 0.05, 0.03], c: rosa },
         ...mirror({ s: 'eye', p: [0.085, 0.17, 0.245], d: [0.055, 0.055, 0.055], c: '#2f7d3a' }),
         ...mirror({ s: 'blob', p: [0.13, 0.28, 0.07], d: [0.1, 0.1, 0.05], c: JAG }),
-        ...mirror({ s: 'blob', p: [0.13, 0.28, 0.1], d: [0.05, 0.05, 0.01], c: ink }),
+        ...mirror({ s: 'blob', p: [0.13, 0.28, 0.1], d: [0.05, 0.05, 0.01], c: ink, decal: true }),
       ],
     },
     tail: {
       at: [0, 0.62, -0.38],
       rot: [-1.0, 0, 0],
       parts: [
-        { s: 'limb', p: [0, 0.2, -0.02], d: [0.07, 0.42, 0.07], c: JAG },
+        { s: 'limb', p: [0, 0.2, -0.02], d: [0.07, 0.42, 0.07], c: JAG, stripe: true },
         { s: 'blob', p: [0, 0.42, -0.02], d: [0.09, 0.1, 0.09], c: ink },
       ],
     },
@@ -307,18 +341,19 @@ export const conejo: Blueprint = {
   name: 'Conejo',
   kind: 'hopper',
   accent: rosa,
+  pattern: { kind: 'none' },
   groups: {
     body: {
       at: [0, 0, 0],
       parts: [
-        { s: 'blob', p: [0, 0.34, -0.02], d: [0.36, 0.34, 0.46], c: CREAM, stripe: true },
+        { s: 'blob', p: [0, 0.34, -0.02], d: [0.36, 0.34, 0.46], c: CREAM },
         { s: 'blob', p: [0, 0.3, 0.1], d: [0.26, 0.24, 0.24], c: bone },
       ],
     },
     head: {
       at: [0, 0.48, 0.2],
       parts: [
-        { s: 'blob', p: [0, 0.1, 0.08], d: [0.28, 0.25, 0.25], c: CREAM, stripe: true },
+        { s: 'blob', p: [0, 0.1, 0.08], d: [0.28, 0.25, 0.25], c: CREAM },
         { s: 'blob', p: [0, 0.05, 0.205], d: [0.06, 0.04, 0.02], c: rosa },
         ...mirror({ s: 'blob', p: [0.06, 0.02, 0.19], d: [0.08, 0.07, 0.05], c: bone }),
         ...mirror({ s: 'eye', p: [0.1, 0.15, 0.19], d: [0.05, 0.05, 0.05], c: ink }),
@@ -341,16 +376,17 @@ export const tortuga: Blueprint = {
   name: 'Tortuga',
   kind: 'quad',
   pace: 0.45,
-  accent: jaguar,
+  accent: '#79c262',
+  pattern: { kind: 'spots', size: 0.085, density: 22 },
   groups: {
     body: {
       at: [0, 0, 0],
       parts: [
         { s: 'blob', p: [0, 0.38, 0], d: [0.6, 0.34, 0.7], c: SHELL, stripe: true },
         { s: 'blob', p: [0, 0.27, 0], d: [0.66, 0.1, 0.76], c: '#c9a15a' },
-        { s: 'blob', p: [0, 0.54, 0], d: [0.2, 0.05, 0.22], c: '#5aa04a' },
-        ...mirror({ s: 'blob', p: [0.16, 0.5, 0.13], d: [0.14, 0.05, 0.14], c: '#5aa04a' }),
-        ...mirror({ s: 'blob', p: [0.16, 0.5, -0.13], d: [0.14, 0.05, 0.14], c: '#5aa04a' }),
+        { s: 'blob', p: [0, 0.54, 0], d: [0.2, 0.05, 0.22], c: '#5aa04a', decal: true },
+        ...mirror({ s: 'blob', p: [0.16, 0.5, 0.13], d: [0.14, 0.05, 0.14], c: '#5aa04a', decal: true }),
+        ...mirror({ s: 'blob', p: [0.16, 0.5, -0.13], d: [0.14, 0.05, 0.14], c: '#5aa04a', decal: true }),
       ],
     },
     head: {
@@ -373,6 +409,7 @@ export const tecolote: Blueprint = {
   name: 'Tecolote',
   kind: 'bird',
   accent: '#f3e3c3',
+  pattern: { kind: 'spots', size: 0.022, density: 150 },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -387,8 +424,8 @@ export const tecolote: Blueprint = {
       at: [0, 0.72, 0.02],
       parts: [
         { s: 'blob', p: [0, 0.14, 0], d: [0.44, 0.34, 0.36], c: OWL, stripe: true },
-        ...mirror({ s: 'blob', p: [0.1, 0.14, 0.16], d: [0.17, 0.17, 0.04], c: '#f3e3c3' }),
-        ...mirror({ s: 'eye', p: [0.1, 0.14, 0.185], d: [0.085, 0.085, 0.085], c: '#f7a01e' }),
+        { s: 'blob', p: [0, 0.13, 0.165], d: [0.4, 0.26, 0.04], c: '#f3e3c3' },
+        ...mirror({ s: 'eye', p: [0.1, 0.15, 0.187], d: [0.07, 0.07, 0.07], c: '#f7a01e' }),
         { s: 'cone', p: [0, 0.07, 0.195], d: [0.05, 0.08, 0.04], r: [Math.PI, 0, 0], c: jaguar },
         ...mirror({ s: 'cone', p: [0.15, 0.35, 0], d: [0.08, 0.15, 0.05], r: [0, 0, -0.35], c: '#6b4129' }),
       ],
@@ -407,6 +444,7 @@ export const colibri: Blueprint = {
   hover: 1.1,
   flap: 7,
   accent: '#7a2bd6',
+  pattern: { kind: 'bands' },
   groups: {
     body: {
       at: [0, 0, 0],
@@ -449,6 +487,7 @@ export const mariposa: Blueprint = {
   hover: 1.3,
   flap: 1.1,
   accent: ink,
+  pattern: { kind: 'bands' },
   groups: {
     body: { at: [0, 0, 0], parts: [{ s: 'limb', p: [0, 0, 0], d: [0.045, 0.3, 0.045], r: [Math.PI / 2, 0, 0], c: ink }] },
     head: {

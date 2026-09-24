@@ -2,7 +2,7 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { Blueprint, GroupName } from './blueprints'
+import { AXO_SPLAY, type Blueprint, type GroupName } from './blueprints'
 import type { Kit } from './styles'
 
 /** How fast it's walking, 0 (idle) … ~2 (running). Read every frame; a ref, not React state. */
@@ -62,8 +62,8 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
     } else {
       // axolotl: legs splayed out sideways, rowing; the whole body wiggles
       for (const [name, side, off] of [['legFL', 1, 0], ['legBR', -1, 0], ['legFR', -1, Math.PI], ['legBL', 1, Math.PI]] as const) {
-        set(name, 'z', side * 1.15)
-        set(name, 'x', Math.sin(ph + off) * 0.8 * w)
+        set(name, 'z', side * AXO_SPLAY)
+        set(name, 'x', Math.sin(ph + off) * 0.6 * w)
       }
       set('body', 'y', s * 0.14 * w)
       set('tail', 'y', -Math.sin(ph - 0.9) * (0.25 + 0.4 * w))
@@ -93,7 +93,7 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
   const renderGroup = ([name, grp]: [GroupName, NonNullable<Blueprint['groups'][GroupName]>]) => (
     <group key={name} position={grp.at} rotation={grp.rot} ref={(o) => void (g.current[name] = o)}>
       {grp.parts.map((part, i) => (
-        <Part key={i} part={part} accent={bp.accent} />
+        <Part key={i} part={part} accent={bp.accent} pattern={bp.pattern} />
       ))}
       {/* head, tail and wings ride on the body */}
       {name === 'body' && groups.filter(([n]) => attached.includes(n)).map(renderGroup)}
