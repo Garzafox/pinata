@@ -27,7 +27,7 @@ A `CanvasTexture`, 512×512, made once and cached. Draw it to *tile* by wrapping
 (draw it again shifted by ±512 on that axis) — that replaces Photoshop's offset step.
 
 - Fill black.
-- `COLUMNS` (≈5) columns of strips; each column gets a random vertical phase so rows stagger like bricks.
+- `ROWS` (≈5) rows of `COLUMNS` (≈6) strips; each row gets a random horizontal phase so the joins stagger like bricks.
 - Each strip: width ≈ column width − a small gap, height ≈ 1/6–1/5 of the tile, with a black gap of ≈10–15% of the
   strip height between strips in a column.
 - Fill each strip with a **vertical linear gradient**: dark gray at the top (where the row above overlaps it) →
@@ -99,6 +99,15 @@ the shells replace most of what the paper flaps were doing).
 - **Shells floating off the body.** Keep the total shell extent to ~⅓ of a strip's height (fox: 3 × 0.006), let
   each shell sag down a little instead of only pushing out along the normal, and fade shells where they are seen
   edge-on — otherwise the silhouette shows loose slivers standing off the body sideways.
-- **Stair-stepped cutout edges.** Use `alphaTest` + `alphaToCoverage: true` (needs the canvas's MSAA, on by default in
-  R3F): three.js then smooths the cut over one pixel with `fwidth`, so edges antialias like geometry.
+- **Don't use `alphaToCoverage` on the shells.** On Chrome/Metal it draws light seams wherever one shell's cut edge
+  overlaps another's. Plain `alphaTest` is clean; at 2× pixel ratio its edges are fine.
+- **Use rows, not columns.** Lay strips out in horizontal rows with each row's joins offset (like bricks, or fringe
+  glued in bands). Columns with a per-column phase make the column gaps continuous lines: grooves on broad
+  surfaces, and rings around anything long, like a snout or tail.
+- **Top/bottom projection.** Have the strips on up/down-facing surfaces hang off each side of the midline (v toward
+  z = 0), so rows run along the body. With v along x, the rows cut across a snout and read as rings.
+- **Soft normals.** Blur the height a few more pixels before Sobel and keep the slope modest; razor-thin edges
+  turn into bright rims that sparkle at a distance.
+- **Opaque canvas.** Shell fragments keep alpha < 1; with a transparent canvas (`gl.alpha`, the default) the page
+  shows through them. Use `gl={{ alpha: false }}` and a scene background.
 - Keep the fox's current route rendering available for comparison (e.g. `?paper=tiles|strips`).

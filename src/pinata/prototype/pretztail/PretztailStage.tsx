@@ -220,7 +220,8 @@ export function PretztailStage({ view, paper, flaps, knobs }: { view: View; pape
   const cfg = useMemo(() => (knobs ? { ...FOX_VIEWS[view], stripLook: withKnobs(FOX_VIEWS[view].stripLook, knobs) } : FOX_VIEWS[view]), [view, knobs])
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      {/* opaque: the paper shells' cut fragments keep alpha < 1, which would let the page show through */}
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />

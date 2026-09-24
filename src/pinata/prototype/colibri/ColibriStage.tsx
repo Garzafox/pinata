@@ -2,7 +2,7 @@
 // Same paper, lights and eye as the fox (../pretztail) so the two read as one world; `withfox` poses them together.
 // ?paper=tiles (default: the tile mosaic) | strips (strip texture + shells, ../paper/stripPaper.ts); ?flaps=1|0 turns
 // the silhouette flaps on or off (default: on with tiles, off with strips).
-import { useEffect, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -348,14 +348,18 @@ function ColibriModel({
   return (
     <group position={cfg.bird.pos} rotation-y={cfg.bird.yaw} scale={cfg.bird.scale}>
       <primitive object={rig.group} />
-      {createPortal(
-        bird.eyes.map((e, i) => (
-          <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-            <Eye e={e} cam={camLocal} style={EYE} />
-          </group>
-        )),
-        rig.headAttach,
-      )}
+      {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
+          otherwise leave the eyes on the old, detached head */}
+      <Fragment key={rig.group.uuid}>
+        {createPortal(
+          bird.eyes.map((e, i) => (
+            <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
+              <Eye e={e} cam={camLocal} style={EYE} />
+            </group>
+          )),
+          rig.headAttach,
+        )}
+      </Fragment>
       {shadowTex && cfg.ground !== null && (
         <mesh ref={shadow} position={[0.02, cfg.ground, 0]} rotation-x={-Math.PI / 2}>
           <planeGeometry args={[1.5, 1.0]} />
@@ -391,7 +395,8 @@ export function ColibriStage({
   const showFlaps = flaps ?? (paper === 'tiles' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      {/* opaque: the paper shells' cut fragments keep alpha < 1, which would let the page show through */}
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />

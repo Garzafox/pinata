@@ -2,7 +2,7 @@
 // paper, one tileable texture of paper strips gives the body its relief, and a few inflated, alpha-cut copies of
 // the body ("shells") show only the strips' free ends, for a fluffy, layered edge.
 //   1. The strip height texture is drawn once on a canvas (in the browser, at material time — the baked models
-//      don't change): staggered columns of strips, each a vertical gradient from dark (its top, tucked under the
+//      don't change): rows of strips, joins offset row to row, each a vertical gradient from dark (its top, tucked under the
 //      strip above) to white (its free, lifted bottom edge), drawn wrapped so it tiles, then softened.
 //   2. From it, on the CPU: a tangent-space normal map (Sobel, wrapped) and an AO map (dark in the gaps and under
 //      each strip's top); the height itself is the shells' alpha.
@@ -46,8 +46,7 @@ export interface StripLook {
   shellRise: number
   /** how far each shell's strips hang below the previous one's (fraction of a strip's height) */
   shellDrop: number
-  /** 'hashed' = alpha-hashed (soft, fibrous); 'cutout' = crisp cut paper, alpha-to-coverage so its edges are
-   * antialiased by the canvas's MSAA instead of stair-stepping */
+  /** 'hashed' = alpha-hashed (soft, fibrous); 'cutout' = alpha test at 0.5 (crisp cut paper) */
   alpha: 'hashed' | 'cutout'
   /** put the old silhouette flaps / fringe strips back on as well */
   flaps: boolean
@@ -69,21 +68,23 @@ export const STRIP_ROWS = 5
 /** horizontal gap between columns (fraction of a column); a strip's length in rows (the rest hides under the next) */
 const GAP_X = 0.035
 const OVERLAP = 1.4
-/** normal map Sobel strength, height blur and AO blur radii (px) */
+/** normal map Sobel strength, height blur, extra blur for the normals (rounds the strips' edges over instead
+ * of leaving razor-thin rims that catch the light), and AO blur radii (px) */
 const SOBEL = 2.5
 const BLUR = 2
+const NORMAL_BLUR = 3
 const AO_BLUR = 6
 /** AO: the blurred height mapped [AO_LO, AO_HI] → [AO_FLOOR, 1] */
 const AO_FLOOR = 0.4
 const AO_LO = 0.2
 const AO_HI = 0.8
 
-interface StripMaps {
+export interface StripMaps {
   /** tangent-space normal (rgb) */
   normal: THREE.DataTexture
   /** r = AO, g = height */
   aoHeight: THREE.DataTexture
-  /** each column's vertical phase (tile units), so the shader can find the strip under a point */
+  /** each row's horizontal phase (tile units), so the shader can find the strip under a point */
   phase: number[]
 }
 
@@ -111,44 +112,49 @@ function blur(src: Float32Array, r: number, passes = 2) {
   return a
 }
 
-function stripMaps(): StripMaps {
+export function stripMaps(): StripMaps {
   if (maps) return maps
   const rand = seeded(918273)
   const c = document.createElement('canvas')
   c.width = c.height = SIZE
   const g = c.getContext('2d')!
-  // the paper underneath, glimpsed between columns: low, but not a deep groove
+  // the paper underneath, glimpsed between strips: low, but not a deep groove
   g.fillStyle = 'rgb(64,64,64)'
   g.fillRect(0, 0, SIZE, SIZE)
   // canvas row y is texture v = y / SIZE (v up): the DataTextures below upload row 0 as v = 0
   const cw = SIZE / STRIP_COLUMNS
   const rh = SIZE / STRIP_ROWS
-  const phase: number[] = []
-  for (let col = 0; col < STRIP_COLUMNS; col++) {
-    const ph = rand()
-    phase.push(ph)
-    const strips = Array.from({ length: STRIP_ROWS }, () => ({
+  // Rows of strips, like fringe glued on in horizontal bands: each row shifted sideways by its own phase, so the
+  // joins between strips never line up from row to row (lined-up joins read as grooves on broad surfaces and as
+  // rings around a snout or tail).
+  const rows = Array.from({ length: STRIP_ROWS }, () => ({
+    phase: rand(),
+    strips: Array.from({ length: STRIP_COLUMNS }, () => ({
       w: cw * (1 - GAP_X) * (0.93 + 0.07 * rand()),
       // how far the free edge hangs below its row line (fraction of a row): a little ragged
       hang: (rand() - 0.5) * 0.1,
       dx: (rand() - 0.5) * cw * 0.05,
       ang: (rand() - 0.5) * 0.06,
       lean: rand() < 0.5,
-    }))
-    // Rows are glued bottom-up, so each strip is drawn over the top of the one below it: only its lower
-    // ~row's worth shows, from its bright free edge up to where the next strip covers it. Global rows k are
-    // drawn in order, clipped by the canvas, which tiles exactly (row k uses strip k mod ROWS).
-    for (let k = -STRIP_ROWS - 2; k <= STRIP_ROWS + 1; k++) {
-      const st = strips[((k % STRIP_ROWS) + STRIP_ROWS) % STRIP_ROWS]!
+    })),
+  }))
+  const phase = rows.map((r) => r.phase)
+  // Rows are glued bottom-up, so each row is drawn over the top of the one below it: only its lower ~row's worth
+  // shows, from its bright free edge up to where the next row covers it. Global rows k are drawn in order,
+  // clipped by the canvas, which tiles exactly (row k uses row k mod ROWS).
+  for (let k = -2; k <= STRIP_ROWS; k++) {
+    const row = rows[((k % STRIP_ROWS) + STRIP_ROWS) % STRIP_ROWS]!
+    for (let col = 0; col < STRIP_COLUMNS; col++) {
+      const st = row.strips[col]!
       const len = rh * OVERLAP
-      const y0 = (ph + k / STRIP_ROWS + (st.hang * 1) / STRIP_ROWS) * SIZE
-      const x0 = col * cw + (cw - st.w) / 2 + st.dx
+      const y0 = ((k + st.hang) / STRIP_ROWS) * SIZE
+      const x0 = (row.phase + col / STRIP_COLUMNS) * SIZE + (cw - st.w) / 2 + st.dx
       for (const dx of [-SIZE, 0, SIZE]) {
         if (x0 + dx > SIZE || x0 + st.w + dx < 0 || y0 > SIZE || y0 + len < 0) continue
         g.save()
         g.translate(x0 + dx + st.w / 2, y0)
         g.rotate(st.ang)
-        // its shadow on the strip below
+        // its shadow on the row below
         const sh = g.createLinearGradient(0, -rh * 0.3, 0, 0)
         sh.addColorStop(0, 'rgba(0,0,0,0)')
         sh.addColorStop(1, 'rgba(0,0,0,0.45)')
@@ -162,10 +168,12 @@ function stripMaps(): StripMaps {
         grad.addColorStop(1, 'rgb(70,70,70)')
         g.fillStyle = grad
         g.fillRect(-st.w / 2, 0, st.w, len)
-        // one side a touch darker, as if the strip curls a little
+        // curled across its width: both long edges lower than the middle, one a bit more (it leans)
         const side = g.createLinearGradient(-st.w / 2, 0, st.w / 2, 0)
-        side.addColorStop(st.lean ? 0 : 1, 'rgba(0,0,0,0.18)')
-        side.addColorStop(0.5, 'rgba(0,0,0,0)')
+        side.addColorStop(0, `rgba(0,0,0,${st.lean ? 0.3 : 0.18})`)
+        side.addColorStop(0.3, 'rgba(0,0,0,0)')
+        side.addColorStop(0.7, 'rgba(0,0,0,0)')
+        side.addColorStop(1, `rgba(0,0,0,${st.lean ? 0.18 : 0.3})`)
         g.fillStyle = side
         g.fillRect(-st.w / 2, 0, st.w, len)
         g.restore()
@@ -177,7 +185,8 @@ function stripMaps(): StripMaps {
   for (let i = 0; i < raw.length; i++) raw[i] = px[i * 4]! / 255
   const h = blur(raw, BLUR)
   const soft = blur(h, AO_BLUR)
-  const at = (x: number, y: number) => h[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!
+  const hn = blur(h, NORMAL_BLUR)
+  const at = (x: number, y: number) => hn[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!
   const nrm = new Uint8Array(SIZE * SIZE * 4)
   const aoh = new Uint8Array(SIZE * SIZE * 4)
   for (let y = 0; y < SIZE; y++)
@@ -186,7 +195,7 @@ function stripMaps(): StripMaps {
       const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1)) / 8
       const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1)) / 8
       // slope per pixel → per strip-sized feature: scale so a soft edge tilts the normal noticeably
-      const k = SOBEL * 16
+      const k = SOBEL * 7
       const nx = -dx * k
       const ny = -dy * k
       const l = Math.hypot(nx, ny, 1)
@@ -225,7 +234,7 @@ const stripGlsl = (colorCount: number) => `
         ${regionGlsl(colorCount)}
         uniform sampler2D uStripN;
         uniform sampler2D uStripAH;
-        uniform float uPhase[${STRIP_COLUMNS}];
+        uniform float uPhase[${STRIP_ROWS}];
         uniform float uStripTile;
         uniform float uDrop;
         uniform float uSharp;
@@ -233,20 +242,35 @@ const stripGlsl = (colorCount: number) => `
         uniform float uAO;
         uniform int uBare;
         float stripHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
-        // plane i's texture coordinates (tile units, +v up on the side planes so strips hang down), its tangent
-        // and bitangent (object space), and f = the sign that turns planeUv's u into this plane's u
+        // plane i's texture coordinates (tile units; +v is "up" for the strips, toward where they're glued, so their
+        // free ends hang the other way), its tangent T = dp/du and bitangent B = dp/dv (object space), and f, the
+        // u sign. Side planes: v = +y, strips hang down. Top/bottom plane: v runs toward the midline (z = 0), so
+        // strips hang off each side of a ridge like fringe does; rows then run along the body, not across it, so a
+        // snout or tail pointing along x doesn't turn into rings of rows.
         void stripFrame(int i, vec3 p, vec3 sg, out vec2 t, out vec3 T, out vec3 B, out float f) {
           if (i == 0) { f = -sg.x; t = vec2(f * p.z, p.y); T = vec3(0.0, 0.0, f); B = vec3(0.0, 1.0, 0.0); }
-          else if (i == 1) { f = sg.y; t = vec2(f * p.z, p.x); T = vec3(0.0, 0.0, f); B = vec3(1.0, 0.0, 0.0); }
+          else if (i == 1) {
+            float side = p.z < 0.0 ? -1.0 : 1.0;
+            f = sg.y * side;
+            t = vec2(f * p.x, -side * p.z);
+            T = vec3(f, 0.0, 0.0); B = vec3(0.0, 0.0, -side);
+          }
           else { f = sg.z; t = vec2(f * p.x, p.y); T = vec3(f, 0.0, 0.0); B = vec3(0.0, 1.0, 0.0); }
           t = t / uStripTile + vec2(float(i) * 0.37, uDrop);
         }
+        // a point with plane i's strip coordinates c (model units, before the tile scaling), as the region lookup's
+        // planeUv coordinates (zy, zx, xy)
+        vec2 stripPlaneUv(int i, vec2 c, float f, vec3 p) {
+          if (i == 0) return vec2(f * c.x, c.y);
+          if (i == 1) { float side = p.z < 0.0 ? -1.0 : 1.0; return vec2(-side * c.y, f * c.x); }
+          return vec2(f * c.x, c.y);
+        }
         // the strip under t (tile units): its id (column, row) and its centre
         vec2 stripCell(vec2 t, out vec2 ctr) {
-          float col = floor(t.x * ${STRIP_COLUMNS}.0);
-          float ph = uPhase[int(mod(col, ${STRIP_COLUMNS}.0))];
-          float row = floor((t.y - ph) * ${STRIP_ROWS}.0);
-          ctr = vec2((col + 0.5) / ${STRIP_COLUMNS}.0, (row + 0.5) / ${STRIP_ROWS}.0 + ph);
+          float row = floor(t.y * ${STRIP_ROWS}.0);
+          float ph = uPhase[int(mod(row, ${STRIP_ROWS}.0))];
+          float col = floor((t.x - ph) * ${STRIP_COLUMNS}.0);
+          ctr = vec2((col + 0.5) / ${STRIP_COLUMNS}.0 + ph, (row + 0.5) / ${STRIP_ROWS}.0);
           return vec2(col, row);
         }
         // triplanar: blended AO / height / normal offset, and one strip's band colour and own height (from the
@@ -279,7 +303,7 @@ const stripGlsl = (colorCount: number) => `
               best = score;
               stripH = ah.g;
               vec2 uvc = (ctr - vec2(float(i) * 0.37, uDrop)) * uStripTile;
-              int region = paperRegion(paperLift(float(i), vec2(f * uvc.x, uvc.y), vObjPos, on));
+              int region = paperRegion(paperLift(float(i), stripPlaneUv(i, uvc, f, vObjPos), vObjPos, on));
               float v = 1.0 + (stripHash(sid + vec4(0.0, 0.0, 0.0, float(region)) + 5.1) * 2.0 - 1.0) * uValue;
               bare = float((uBare >> region) & 1);
               color = uPal[region] * mix(v, 1.0, bare);
@@ -303,10 +327,8 @@ function makeMaterial(
   const mat = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
   if (isShell) {
     if (look.alpha === 'hashed') mat.alphaHash = true
-    else {
-      mat.alphaTest = 0.5
-      mat.alphaToCoverage = true
-    }
+    // no alphaToCoverage: on Chrome/Metal it draws light seams wherever one shell's cut edge overlaps another's
+    else mat.alphaTest = 0.5
   }
   const keep = keepOff.slice(0, MAX_KEEP_OFF)
   const cut = new THREE.Vector2(look.shellCut[0], look.shellCut[1]).addScalar((shell - 1) * look.shellRise)
