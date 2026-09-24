@@ -1,0 +1,82 @@
+.page {
+  position: fixed;
+  inset: 0;
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+.panel {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  width: 300px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.15);
+  color: #1a0a1f;
+}
+
+.panel h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.panel p {
+  margin: 0 0 10px;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.row button {
+  flex: 1;
+  padding: 6px;
+  border: 2px solid #1a0a1f;
+  border-radius: 999px;
+  background: transparent;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.row button[aria-pressed='true'] {
+  background: #1a0a1f;
+  color: #fff;
+}
+
+.speed {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 12px ui-monospace, monospace;
+}
+
+.panel th,
+.panel td {
+  padding: 3px 4px;
+  border-bottom: 1px solid #0001;
+  text-align: right;
+}
+
+.panel th:first-child,
+.panel td:first-child {
+  text-align: left;
+}
+
+.panel small {
+  opacity: 0.5;
+}
+
+.hint {
+  margin-top: 8px !important;
+  font-size: 12px;
+  opacity: 0.6;
+}
