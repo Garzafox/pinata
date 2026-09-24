@@ -6,7 +6,9 @@ import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
 import { tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
-import { buildFox, type Nose, PALETTE, REGIONS, type StripSettings, TILE_H, TILE_W, type View, VOX, regionAt } from './fox'
+import { useBaked } from '../paper/bake'
+import { bakers } from '../paper/bakers'
+import { type Fox as FoxData, type Nose, PALETTE, REGIONS, type StripSettings, TILE_H, TILE_W, type View, VOX, regionAt } from './fox'
 import s from './Pretztail.module.css'
 
 export interface FoxViewConfig {
@@ -73,7 +75,12 @@ function NoseCap({ nose }: { nose: Nose }) {
  * silhouette-only paper flaps (../paper/flaps.ts outline mode), to match another model's paper next to it.
  */
 export function Fox({ view, cfg, outline }: { view: View; cfg: FoxViewConfig; outline?: OutlineFlapSettings }) {
-  const fox = useMemo(() => buildFox(view, cfg.strips, cfg.eye.scale, cfg.eye.mound), [view, cfg])
+  // built once on the dev server and downloaded (see ../paper/bake.ts)
+  const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound)
+  return fox ? <FoxModel view={view} cfg={cfg} outline={outline} fox={fox} /> : null
+}
+
+function FoxModel({ view, cfg, outline, fox }: { view: View; cfg: FoxViewConfig; outline?: OutlineFlapSettings; fox: FoxData }) {
   const { material, texture } = useMemo(() => tileMaterial(fox.tiles, cfg.look, FOX_PAPER), [fox, cfg])
   useEffect(
     () => () => {

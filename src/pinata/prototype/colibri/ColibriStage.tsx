@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { Eye, type EyeSpec, type EyeStyle } from '../paper/Eye'
+import { Eye, type EyeStyle } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { useBaked } from '../paper/bake'
+import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox } from '../pretztail/PretztailStage'
 import {
   BIRD_PAPER,
@@ -16,7 +18,7 @@ import {
   NECK,
   SHOULDER,
   TAIL_PIVOT,
-  buildBird,
+  type Bird,
   darting,
   headEuler,
   hoverPose,
@@ -144,8 +146,13 @@ function shadowTexture() {
   return t
 }
 
+/** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function Colibri({ cfg, freeze }: { cfg: ViewConfig; freeze: boolean }) {
-  const bird = useMemo(() => buildBird(EYE.scale, scaled(OUTLINE, cfg.tileScale)), [cfg])
+  const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale))
+  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} /> : null
+}
+
+function ColibriModel({ cfg, freeze, bird }: { cfg: ViewConfig; freeze: boolean; bird: Bird }) {
   const rig = useMemo(() => {
     const { material, texture } = tileMaterial(bird.tiles, PAPER, BIRD_PAPER(cfg.tileScale))
     const fs = cfg.tileScale
@@ -217,15 +224,27 @@ function Colibri({ cfg, freeze }: { cfg: ViewConfig; freeze: boolean }) {
     return new THREE.Vector3(...cfg.cam).applyMatrix4(m.invert())
   }, [cfg])
 
-  // an eye turned away from the camera is behind the head anyway; skip it so its rim can't poke through the outline
-  const seen = (e: EyeSpec) => {
-    const to = camLocal.clone().sub(new THREE.Vector3(...e.p)).normalize()
-    return to.dot(new THREE.Vector3(...e.n)) > -0.05
+  // An eye turned well away from the camera is behind the head; hide it so its rim can't poke through the outline.
+  // Checked every frame against the live camera, so orbiting and head turns never leave an eye missing.
+  const eyeGroups = useRef<(THREE.Group | null)[]>([])
+  const eyeWorld = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
+  const updateEyes = (camera: THREE.Camera) => {
+    bird.eyes.forEach((e, i) => {
+      const g = eyeGroups.current[i]
+      if (!g) return
+      const w = eyeWorld
+      rig.headAttach.getWorldQuaternion(w.q)
+      w.n.set(...e.n).applyQuaternion(w.q)
+      w.p.set(...e.p).applyMatrix4(rig.headAttach.matrixWorld)
+      w.to.copy(camera.position).sub(w.p).normalize()
+      g.visible = w.to.dot(w.n) > -0.25
+    })
   }
 
   const head = useRef<[number, number]>([0, 0])
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
+    updateEyes(state.camera)
     const t = state.clock.elapsedTime
     let pose: BirdPose
     if (freeze) pose = { ...FROZEN, headYaw: cfg.headYaw }
@@ -256,7 +275,11 @@ function Colibri({ cfg, freeze }: { cfg: ViewConfig; freeze: boolean }) {
     <group position={cfg.bird.pos} rotation-y={cfg.bird.yaw} scale={cfg.bird.scale}>
       <primitive object={rig.group} />
       {createPortal(
-        bird.eyes.map((e, i) => (seen(e) ? <Eye key={i} e={e} cam={camLocal} style={EYE} /> : null)),
+        bird.eyes.map((e, i) => (
+          <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
+            <Eye e={e} cam={camLocal} style={EYE} />
+          </group>
+        )),
         rig.headAttach,
       )}
       {shadowTex && cfg.ground !== null && (

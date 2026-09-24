@@ -518,6 +518,20 @@ function stripGeometry(w: number, l: number) {
   return g
 }
 
+/** Paper strip material: vertex-colored, and both sides lit as the outer face. */
+export function stripMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
+  // both sides of a strip are lit as its outer face: seen from behind they'd otherwise go dark crimson
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
+    )
+  }
+  material.customProgramCacheKey = () => 'pretztail-strips'
+  return material
+}
+
 function strips(body: THREE.BufferGeometry, tiles: Tiles, s: StripSettings, avoid: { p: V3; r: number }[]) {
   const pos = body.attributes.position as THREE.BufferAttribute
   const index = body.index!
@@ -537,16 +551,7 @@ function strips(body: THREE.BufferGeometry, tiles: Tiles, s: StripSettings, avoi
   const sampler = new MeshSurfaceSampler(new THREE.Mesh(body))
   ;(sampler as unknown as { randomFunction: () => number }).randomFunction = rand
   sampler.build()
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
-  // both sides of a strip are lit as its outer face: seen from behind they'd otherwise go dark crimson
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
-    )
-  }
-  material.customProgramCacheKey = () => 'pretztail-strips'
-  const mesh = new THREE.InstancedMesh(stripGeometry(s.width, s.length), material, count)
+  const mesh = new THREE.InstancedMesh(stripGeometry(s.width, s.length), stripMaterial(), count)
   const avoidV = avoid.map((a) => ({ p: new THREE.Vector3(...a.p), r: a.r }))
   const p = new THREE.Vector3()
   const n = new THREE.Vector3()

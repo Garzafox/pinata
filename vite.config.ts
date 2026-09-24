@@ -3,6 +3,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { paraglide } from './paraglide.config.ts'
+import { pinataBake } from './scripts/pinata-bake-plugin.ts'
 
 export default defineConfig({
   server: { port: 3000 },
@@ -15,5 +16,6 @@ export default defineConfig({
       pages: [{ path: '/' }, { path: '/es/' }],
     }),
     viteReact(),
+    pinataBake(),
   ],
 })

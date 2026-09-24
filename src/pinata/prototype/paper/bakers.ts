@@ -1,0 +1,38 @@
+// PROTOTYPE — every slow model builder, in one place the dev server can load in Node (see paper/bake.ts).
+// Must stay free of browser-only APIs.
+import * as THREE from 'three'
+import { buildBird } from '../colibri/bird'
+import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
+import type { Baker } from './bake'
+
+type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Float32Array | null; count: number }
+
+export const bakers = {
+  colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
+  fox: {
+    build: buildFox,
+    // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here
+    pack: (f: Fox) => ({
+      ...f,
+      strips: f.strips && {
+        geometry: f.strips.geometry,
+        matrix: f.strips.instanceMatrix.array as Float32Array,
+        color: (f.strips.instanceColor?.array as Float32Array | undefined) ?? null,
+        count: f.strips.count,
+      },
+    }),
+    unpack: (data: unknown): Fox => {
+      const d = data as Omit<Fox, 'strips'> & { strips: Strips | null }
+      if (!d.strips) return { ...d, strips: null }
+      const s = d.strips
+      // allocate the full capacity the builder did, then use `count` of it (as the builder does)
+      const mesh = new THREE.InstancedMesh(s.geometry, stripMaterial(), s.matrix.length / 16)
+      mesh.instanceMatrix.array.set(s.matrix)
+      if (s.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(s.color, 3)
+      mesh.count = s.count
+      return { ...d, strips: mesh }
+    },
+  } satisfies Baker<Parameters<typeof buildFox>, Fox>,
+}
+
+export type BakerName = keyof typeof bakers
