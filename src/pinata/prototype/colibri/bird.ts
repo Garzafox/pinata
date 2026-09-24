@@ -683,25 +683,35 @@ const DARTS: [number, number][] = [
   [0.25, -0.03],
 ]
 
-export function darting(t: number): [number, number] {
-  const i = Math.floor(t / 0.85) % DARTS.length
-  return DARTS[i]!
+export function darting(t: number, amount = 1): [number, number] {
+  const [yaw, pitch] = DARTS[Math.floor(t / 0.85) % DARTS.length]!
+  return [yaw * amount, pitch * amount]
 }
 
+/** How much of each hover motion (1 = as designed, 0 = still), and the wingbeat rate (Hz). */
+export interface HoverAmount {
+  wings: number
+  beat: number
+  bob: number
+  tail: number
+}
+
+export const HOVER: HoverAmount = { wings: 1, beat: BEAT_HZ, bob: 1, tail: 1 }
+
 /** Everything but the head (which is damped toward `darting` by the caller). */
-export function hoverPose(t: number): Omit<BirdPose, 'headYaw' | 'headPitch'> {
-  const w = 2 * Math.PI * BEAT_HZ * t
+export function hoverPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'headYaw' | 'headPitch'> {
+  const w = 2 * Math.PI * a.beat * t
   // tail: a quick flick every 1.9 s plus a small shiver with the wingbeat
   const ph = (t % 1.9) / 1.9
   const flick = Math.exp(-(((ph - 0.12) / 0.05) ** 2)) - 0.5 * Math.exp(-(((ph - 0.22) / 0.06) ** 2))
   return {
-    bob: 0.035 * Math.sin(2 * Math.PI * 1.4 * t) + 0.015 * Math.sin(2 * Math.PI * 0.55 * t),
-    pitch: 0.035 * Math.sin(2 * Math.PI * 1.4 * t + 0.8),
-    tail: -0.28 + 0.04 * Math.sin(w) + 0.22 * flick,
+    bob: a.bob * (0.035 * Math.sin(2 * Math.PI * 1.4 * t) + 0.015 * Math.sin(2 * Math.PI * 0.55 * t)),
+    pitch: a.bob * 0.035 * Math.sin(2 * Math.PI * 1.4 * t + 0.8),
+    tail: -0.28 + a.tail * (0.04 * Math.sin(w) + 0.22 * flick),
     // figure eight: sweep at the beat, elevation at twice the beat, twist flipping at each stroke end
-    sweep: -0.1 + 0.8 * Math.sin(w),
-    elev: 0.42 + 0.3 * Math.sin(2 * w + Math.PI / 2),
-    twist: 0.75 * Math.cos(w),
+    sweep: -0.1 + a.wings * 0.8 * Math.sin(w),
+    elev: 0.42 + a.wings * 0.3 * Math.sin(2 * w + Math.PI / 2),
+    twist: a.wings * 0.75 * Math.cos(w),
   }
 }
 

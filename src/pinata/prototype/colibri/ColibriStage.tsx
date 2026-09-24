@@ -11,6 +11,7 @@ import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flap
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
@@ -19,6 +20,7 @@ import {
   type BirdPose,
   REGIONS,
   FROZEN,
+  HOVER,
   NECK,
   SHOULDER,
   TAIL_PIVOT,
@@ -179,10 +181,38 @@ function shadowTexture() {
   return t
 }
 
+/** The animation panel's sliders: how much of each hover motion (see hoverPose), and the wingbeat rate. */
+const COLIBRI_ANIM: AnimSpec = {
+  duration: 6,
+  channels: [
+    { key: 'wings', label: 'Wing stroke', value: 1 },
+    { key: 'beat', label: 'Wingbeat', value: HOVER.beat, min: 0.5, max: 12, step: 0.5, unit: ' Hz' },
+    { key: 'bob', label: 'Hover bob', value: 1 },
+    { key: 'tail', label: 'Tail flick', value: 1 },
+    { key: 'head', label: 'Head darts', value: 1 },
+  ],
+}
+
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function Colibri({ cfg, freeze, paper, flaps, look, tileLook }: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook }) {
+function Colibri({
+  cfg,
+  freeze,
+  paper,
+  flaps,
+  look,
+  tileLook,
+  anim,
+}: {
+  cfg: ViewConfig
+  freeze: boolean
+  paper: PaperMode
+  flaps: boolean
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+}) {
   const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale))
-  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} /> : null
+  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} anim={anim} /> : null
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
@@ -212,6 +242,7 @@ function ColibriModel({
   flaps,
   look,
   tileLook,
+  anim,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -220,6 +251,7 @@ function ColibriModel({
   flaps: boolean
   look: StripLook
   tileLook: TileLook
+  anim: AnimControls
 }) {
   const rig = useMemo(() => {
     const skin = birdSkin(bird, cfg, paper, look, tileLook)
@@ -324,15 +356,19 @@ function ColibriModel({
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     updateEyes(state.camera)
-    const t = state.clock.elapsedTime
+    // animation time from the panel (paused, scrubbed or sped up)
+    const step = advance(anim, dt)
+    const t = anim.time
+    const v = anim.values
     let pose: BirdPose
     if (freeze) pose = { ...FROZEN, headYaw: cfg.headYaw }
     else {
-      // the head darts: snaps toward a new target and holds
-      const [ty, tp] = darting(t)
-      const k = 1 - Math.exp(-Math.min(dt, 0.1) * 16)
+      // the head darts: snaps toward a new target and holds (paused: straight to it, so scrubbing is exact)
+      const [ty, tp] = darting(t, v.head ?? 1)
+      const k = anim.playing ? 1 - Math.exp(-step * 16) : 1
       head.current = [head.current[0] + (ty - head.current[0]) * k, head.current[1] + (tp - head.current[1]) * k]
-      pose = { ...hoverPose(t), headYaw: head.current[0], headPitch: head.current[1] }
+      const hover = { wings: v.wings ?? 1, beat: v.beat ?? HOVER.beat, bob: v.bob ?? 1, tail: v.tail ?? 1 }
+      pose = { ...hoverPose(t, hover), headYaw: head.current[0], headPitch: head.current[1] }
     }
     rig.group.position.y = pose.bob
     rig.group.rotation.z = pose.pitch
@@ -394,6 +430,8 @@ export function ColibriStage({
   knobs?: string
 }) {
   const cfg = VIEWS[view]
+  // frozen (screenshots): no panel, the fixed pose
+  const { controls: anim, panel } = useAnimControls(COLIBRI_ANIM, { hidden: freeze })
   const look = useMemo(() => withKnobs(STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox next to the bird takes the same paper and overrides
@@ -407,10 +445,12 @@ export function ColibriStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} />
-        {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />}
+        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
+        {/* the fox idles on the bird's clock (its own motions at their defaults) */}
+        {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} />}
         <OrbitControls target={cfg.target} enableDamping />
       </Canvas>
+      {panel}
     </div>
   )
 }

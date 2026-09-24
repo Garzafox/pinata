@@ -1,17 +1,35 @@
 // PROTOTYPE — Pretztail on a plain stage, framed like each reference image (?view=side|threequarter|fringe).
 // ?paper=tiles (default: the tile mosaic) | strips (strip texture + shells, ../paper/stripPaper.ts); ?flaps=1|0 turns
 // the old fringe strips / silhouette flaps on or off (default: on with tiles, off with strips).
-import { useEffect, useMemo } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Fragment, useEffect, useMemo } from 'react'
+import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
+import { type Flap, type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
+import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
+import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, type StripOptions, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
-import { type Fox as FoxData, type Nose, PALETTE, REGIONS, type StripSettings, TILE_H, TILE_W, type View, VOX, regionAt } from './fox'
+import {
+  BONES,
+  FOX_AMOUNT,
+  FOX_LOOP,
+  type Fox as FoxData,
+  type Nose,
+  PALETTE,
+  REGIONS,
+  type StripSettings,
+  TILE_H,
+  TILE_W,
+  type View,
+  VOX,
+  boneAt,
+  foxPose,
+  regionAt,
+} from './fox'
 import s from './Pretztail.module.css'
 
 export interface FoxViewConfig {
@@ -87,6 +105,19 @@ export const FOX_VIEWS: Record<View, FoxViewConfig> = {
   },
 }
 
+/** The animation panel's sliders: how much of each motion (see foxPose), and the leg cycle's rate. */
+export const FOX_ANIM: AnimSpec = {
+  duration: FOX_LOOP,
+  channels: [
+    { key: 'breathe', label: 'Breathing', value: 1 },
+    { key: 'head', label: 'Head', value: 1 },
+    { key: 'ears', label: 'Ears', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'gait', label: 'Gait', value: FOX_AMOUNT.gait, min: 0.5, max: 5, step: 0.1, unit: ' Hz' },
+  ],
+}
+
 /** The dark nose piece on the cut-off snout tip, nostrils and all (vertex-coloured, see fox.ts). */
 function NoseCap({ nose }: { nose: Nose }) {
   return (
@@ -105,7 +136,9 @@ function foxKeepOff(fox: FoxData, cfg: FoxViewConfig): NonNullable<StripOptions[
 /**
  * The fox model alone (no canvas), so other stages can pose it next to their own models. `outline` adds
  * silhouette-only paper flaps (../paper/flaps.ts outline mode), to match another model's paper next to it.
- * `paper` picks the paper look; `flaps` overrides whether the old flaps / fringe strips show.
+ * `paper` picks the paper look; `flaps` overrides whether the old flaps / fringe strips show. `anim` animates it (read
+ * only: whoever owns the controls advances their clock; missing keys fall back to the fox's defaults); without it the
+ * fox holds its rest pose.
  */
 export function Fox({
   view,
@@ -113,17 +146,42 @@ export function Fox({
   outline,
   paper = 'tiles',
   flaps,
+  anim,
 }: {
   view: View
   cfg: FoxViewConfig
   outline?: OutlineFlapSettings
   paper?: PaperMode
   flaps?: boolean
+  anim?: AnimControls
 }) {
   // built once on the dev server and downloaded (see ../paper/bake.ts)
   const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound)
   const showFlaps = flaps ?? (paper !== 'strips' || cfg.stripLook.flaps)
-  return fox ? <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} /> : null
+  return fox ? (
+    <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} anim={anim} />
+  ) : null
+}
+
+/** Copies of an instanced mesh, one per bone, holding the instances that ride on it. */
+function splitByBone(mesh: THREE.InstancedMesh, bones: Uint8Array) {
+  const m = new THREE.Matrix4()
+  const c = new THREE.Color()
+  return BONES.map((_, b) => {
+    const ids = [...Array(mesh.count).keys()].filter((i) => bones[i] === b)
+    const out = new THREE.InstancedMesh(mesh.geometry, mesh.material, Math.max(1, ids.length))
+    ids.forEach((i, k) => {
+      mesh.getMatrixAt(i, m)
+      out.setMatrixAt(k, m)
+      if (mesh.instanceColor) {
+        mesh.getColorAt(i, c)
+        out.setColorAt(k, c)
+      }
+    })
+    out.count = ids.length
+    out.frustumCulled = false
+    return out
+  })
 }
 
 function FoxModel({
@@ -132,6 +190,8 @@ function FoxModel({
   fox,
   paper,
   showStrips,
+  view,
+  anim,
 }: {
   view: View
   cfg: FoxViewConfig
@@ -139,6 +199,7 @@ function FoxModel({
   fox: FoxData
   paper: PaperMode
   showStrips: boolean
+  anim?: AnimControls
 }) {
   const skin = useMemo(() => {
     if (paper === 'strips') {
@@ -174,30 +235,115 @@ function FoxModel({
       (p) => (keepOff.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r) ? null : PALETTE[regionAt(fox.tiles, p)]),
       () => [-0.55, -1, 0],
     )
-    return flapMesh(flaps, outline.look)
+    // grouped by the bone each rides on
+    const byBone: Flap[][] = BONES.map(() => [])
+    for (const f of flaps) byBone[boneAt(fox.boneGrid, f.p)]!.push(f)
+    return byBone.map((fs) => flapMesh(fs, outline.look))
   }, [fox, cfg, outline])
   useEffect(
     () => () => {
-      fringe?.geometry.dispose()
-      ;(fringe?.material as THREE.Material | undefined)?.dispose()
+      for (const m of fringe ?? []) {
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+      }
     },
     [fringe],
   )
+  const strips = useMemo(() => (showStrips && fox.strips && fox.stripBones ? splitByBone(fox.strips, fox.stripBones) : null), [fox, showStrips])
+
+  // the skeleton: bones at their pivots; the body (and its shells) skinned to it; everything else riding on a bone
+  // sits in rest-pose coordinates under an offset group on it
+  const rig = useMemo(() => {
+    const bones = fox.bones.map(() => new THREE.Bone())
+    fox.bones.forEach((b, i) => {
+      const parent = fox.bones[b.parent]
+      const at: V3 = parent ? [b.pivot[0] - parent.pivot[0], b.pivot[1] - parent.pivot[1], b.pivot[2] - parent.pivot[2]] : b.pivot
+      bones[i]!.position.set(...at)
+      if (parent) bones[b.parent]!.add(bones[i]!)
+    })
+    const body = new THREE.SkinnedMesh(fox.body, skin.material)
+    body.add(bones[0]!)
+    const skeleton = new THREE.Skeleton(bones)
+    body.bind(skeleton)
+    body.frustumCulled = false
+    const shells = skin.shells.map((m) => {
+      const sm = new THREE.SkinnedMesh(fox.body, m)
+      sm.bind(skeleton, body.bindMatrix)
+      sm.frustumCulled = false
+      return sm
+    })
+    const attach = bones.map((bone, i) => {
+      const g = new THREE.Group()
+      const p = fox.bones[i]!.pivot
+      g.position.set(-p[0], -p[1], -p[2])
+      bone.add(g)
+      return g
+    })
+    const group = new THREE.Group()
+    group.add(body, ...shells)
+    return { group, bones, attach, rest: bones.map((b) => b.position.clone()) }
+  }, [fox, skin])
+
+  const head = BONES.indexOf('head')
+  useFrame(() => {
+    if (!anim) return
+    const v = anim.values
+    const pose = foxPose(view, anim.time, {
+      breathe: v.breathe ?? FOX_AMOUNT.breathe,
+      head: v.head ?? FOX_AMOUNT.head,
+      ears: v.ears ?? FOX_AMOUNT.ears,
+      tail: v.tail ?? FOX_AMOUNT.tail,
+      legs: v.legs ?? FOX_AMOUNT.legs,
+      gait: v.gait ?? FOX_AMOUNT.gait,
+    })
+    rig.bones.forEach((bone, i) => {
+      const r = pose.rot[BONES[i]!] ?? [0, 0, 0]
+      bone.rotation.set(r[0], r[1], r[2], 'YZX')
+      // breathing and squash scale the body; its children keep their own size
+      const parent = fox.bones[i]!.parent
+      const k = pose.scale
+      if (i === 0) bone.scale.set(k[0], k[1], k[2])
+      else if (parent === 0) bone.scale.set(1 / k[0], 1 / k[1], 1 / k[2])
+    })
+    rig.bones[0]!.position.copy(rig.rest[0]!).add(new THREE.Vector3(...pose.offset))
+  })
+
   const cam = useMemo(() => new THREE.Vector3(...cfg.cam), [cfg])
   return (
     <group>
-      <mesh geometry={fox.body} material={skin.material} />
-      {skin.shells.map((m, i) => (
-        <mesh key={`shell${i}`} geometry={fox.body} material={m} />
-      ))}
-      {fringe && <primitive object={fringe} />}
-      {fox.eyes.map((e, i) => (
-        <Eye key={i} e={e} cam={cam} style={cfg.eye} />
-      ))}
-      <NoseCap nose={fox.nose} />
-      {showStrips && fox.strips && <primitive object={fox.strips} />}
+      <primitive object={rig.group} />
+      {/* keyed by the rig: a portal keeps its first container. The flaps and strips go in by portal too (not added
+          inside the memo), so a memo run twice (React's strict mode) can't steal them from the rig that's shown */}
+      <Fragment key={rig.group.uuid}>
+        {createPortal(
+          <>
+            {fox.eyes.map((e, i) => (
+              <Eye key={i} e={e} cam={cam} style={cfg.eye} />
+            ))}
+            <NoseCap nose={fox.nose} />
+          </>,
+          rig.attach[head]!,
+        )}
+        {rig.attach.map((g, i) => (
+          <Fragment key={i}>
+            {createPortal(
+              <>
+                {fringe?.[i] && <primitive object={fringe[i]} />}
+                {strips?.[i] && <primitive object={strips[i]} />}
+              </>,
+              g,
+            )}
+          </Fragment>
+        ))}
+      </Fragment>
     </group>
   )
+}
+
+/** Advances the panel's clock (the fox only reads it). */
+function Clock({ anim }: { anim: AnimControls }) {
+  useFrame((_, dt) => void advance(anim, dt))
+  return null
 }
 
 /** A view's config with the paper mode's look and the URL's knob overrides applied (to both looks). */
@@ -206,8 +352,33 @@ export function withPaper(cfg: FoxViewConfig, paper: PaperMode, knobs: string | 
   return { ...cfg, look: withKnobs(look, knobs), stripLook: withKnobs(cfg.stripLook, knobs) }
 }
 
-/** `cam`: "x,y,z,tx,ty,tz", a camera position and target overriding the view's (for close-ups). */
-export function PretztailStage({ view, paper, flaps, knobs, cam }: { view: View; paper: PaperMode; flaps?: boolean; knobs?: string; cam?: string }) {
+/**
+ * `cam`: "x,y,z,tx,ty,tz", a camera position and target overriding the view's (for close-ups). `freeze`: the rest pose,
+ * no panel (screenshots). `t`: start paused at this animation time, no panel (filmstrips).
+ */
+export function PretztailStage({
+  view,
+  paper,
+  flaps,
+  knobs,
+  cam,
+  freeze = false,
+  t,
+}: {
+  view: View
+  paper: PaperMode
+  flaps?: boolean
+  knobs?: string
+  cam?: string
+  freeze?: boolean
+  t?: number
+}) {
+  const { controls: anim, panel } = useAnimControls(FOX_ANIM, { hidden: freeze || t !== undefined })
+  useMemo(() => {
+    if (t === undefined) return
+    anim.time = t
+    anim.playing = false
+  }, [anim, t])
   const cfg = useMemo(() => {
     const c = withPaper(FOX_VIEWS[view], paper, knobs)
     const v = cam?.split(',').map(Number)
@@ -221,9 +392,11 @@ export function PretztailStage({ view, paper, flaps, knobs, cam }: { view: View;
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} />
+        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} />
+        {!freeze && <Clock anim={anim} />}
         <OrbitControls target={cfg.target} enableDamping />
       </Canvas>
+      {panel}
     </div>
   )
 }

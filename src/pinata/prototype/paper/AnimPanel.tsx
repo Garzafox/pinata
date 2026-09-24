@@ -1,0 +1,180 @@
+// PROTOTYPE — shared by the piñata studies: a small floating panel to drive a model's animation by hand.
+// Play / pause, speed, a time scrubber, and one slider per motion (how much of it, 0 = off).
+// The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
+// never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import s from './AnimPanel.module.css'
+
+export interface AnimChannel {
+  key: string
+  label: string
+  /** default value */
+  value: number
+  min?: number
+  max?: number
+  step?: number
+  /** shown after the value, e.g. 'Hz' or '×' */
+  unit?: string
+}
+
+export interface AnimSpec {
+  /** the scrubber's range (s); the animation keeps running past it, the scrubber wraps */
+  duration: number
+  channels: AnimChannel[]
+}
+
+/** Read by the scene every frame. */
+export interface AnimControls {
+  playing: boolean
+  /** time multiplier */
+  speed: number
+  /** animation time (s) */
+  time: number
+  values: Record<string, number>
+}
+
+/** Advance the animation clock; returns the animation-time step (0 while paused). */
+export function advance(c: AnimControls, dt: number) {
+  if (!c.playing) return 0
+  const step = Math.min(dt, 0.1) * c.speed
+  c.time += step
+  return step
+}
+
+const defaults = (spec: AnimSpec) => Object.fromEntries(spec.channels.map((ch) => [ch.key, ch.value]))
+
+/** The controls object (stable for the page's lifetime) and the panel to render next to the canvas. */
+export function useAnimControls(spec: AnimSpec, { hidden = false }: { hidden?: boolean } = {}): { controls: AnimControls; panel: ReactNode } {
+  const controls = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, values: defaults(spec) }), [spec])
+  const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} />
+  return { controls, panel }
+}
+
+const fmt = (v: number, step = 0.01) => v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2)
+
+function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls }) {
+  const [playing, setPlaying] = useState(controls.playing)
+  const [speed, setSpeed] = useState(controls.speed)
+  const [values, setValues] = useState(controls.values)
+  const [open, setOpen] = useState(true)
+  const scrub = useRef<HTMLInputElement>(null)
+  const clock = useRef<HTMLOutputElement>(null)
+
+  // the scrubber and readout follow the clock without re-rendering
+  useEffect(() => {
+    let id = 0
+    const tick = () => {
+      const t = controls.time % spec.duration
+      if (scrub.current && document.activeElement !== scrub.current) scrub.current.value = String(t)
+      if (clock.current) clock.current.textContent = `${t.toFixed(2)} s`
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [controls, spec])
+
+  const play = (on: boolean) => {
+    controls.playing = on
+    setPlaying(on)
+  }
+  // space toggles play, unless typing in a field
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || (e.target instanceof HTMLElement && e.target.closest('input, button, select, textarea'))) return
+      e.preventDefault()
+      play(!controls.playing)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controls])
+
+  const setValue = (key: string, v: number) => {
+    controls.values = { ...controls.values, [key]: v }
+    setValues(controls.values)
+  }
+  const reset = () => {
+    controls.values = defaults(spec)
+    controls.speed = 1
+    controls.time = 0
+    setValues(controls.values)
+    setSpeed(1)
+    play(true)
+  }
+
+  return (
+    <section className={s.panel} aria-label="Animation controls">
+      <header className={s.head}>
+        <button type="button" className={s.play} onClick={() => play(!playing)} aria-label={playing ? 'Pause' : 'Play'}>
+          {playing ? '❚❚' : '▶'}
+        </button>
+        <input
+          ref={scrub}
+          className={s.scrub}
+          type="range"
+          min={0}
+          max={spec.duration}
+          step={0.01}
+          defaultValue={0}
+          aria-label="Time"
+          onChange={(e) => {
+            // scrubbing pauses, so the pose holds where you leave it
+            play(false)
+            controls.time = Number(e.target.value)
+          }}
+        />
+        <output ref={clock} className={s.clock}>
+          0.00 s
+        </output>
+        <button type="button" className={s.toggle} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Hide' : 'Controls'}
+        </button>
+      </header>
+      {open && (
+        <div className={s.rows}>
+          <Row
+            label="Speed"
+            value={speed}
+            min={0}
+            max={2}
+            step={0.05}
+            unit="×"
+            onChange={(v) => {
+              controls.speed = v
+              setSpeed(v)
+            }}
+          />
+          {spec.channels.map((ch) => (
+            <Row
+              key={ch.key}
+              label={ch.label}
+              value={values[ch.key] ?? ch.value}
+              min={ch.min ?? 0}
+              max={ch.max ?? 2}
+              step={ch.step ?? 0.05}
+              unit={ch.unit ?? '×'}
+              onChange={(v) => setValue(ch.key, v)}
+            />
+          ))}
+          <button type="button" className={s.reset} onClick={reset}>
+            Reset
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Row(props: { label: string; value: number; min: number; max: number; step: number; unit: string; onChange: (v: number) => void }) {
+  const { label, value, min, max, step, unit, onChange } = props
+  return (
+    <label className={s.row}>
+      <span className={s.label}>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <span className={s.value}>
+        {fmt(value, step)}
+        {unit}
+      </span>
+    </label>
+  )
+}

@@ -227,12 +227,14 @@ const EAR_R: [number, number][] = [
 /** the ear's tip cone (as TAIL_TIP: radius = r + slope · distance from the end, smoothly clamping EAR_R) */
 const EAR_TIP = { r: 0.016, slope: 0.42, blend: 0.12 }
 
-function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
+function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; bones: Bone[] } {
   const H = headFrame(p)
   const axes: [V3, V3, V3] = [H.dir([1, 0, 0]), H.dir([0, 1, 0]), H.dir([0, 0, 1])]
   const parts: Part[] = []
   const earTips: V3[] = []
+  const pivots: Partial<Record<BoneName, V3>> = {}
   const t = p.torso
+  pivots.root = [(t.front[0] + t.back[0]) / 2, (t.front[1] + t.back[1]) / 2, 0]
   parts.push(tube('torso', [t.front, t.back], [t.rFront, t.rBack], 0))
   parts.push(ellipsoid('head', H.c.toArray() as V3, SKULL, 0.1, axes))
   parts.push(ellipsoid('cheek', H.at([0.1, -0.12, 0]), [0.22, 0.13, 0.2], 0.08, axes))
@@ -242,7 +244,10 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
   const nose = noseOf(H, p.snout)
   parts.push(ellipsoid('nose', nose.c, [nose.r, nose.r, nose.r], 0.025, axes))
   // the head sits straight on the chest: a short, thick join rather than a neck
-  parts.push(tube('neck', [[t.front[0] + 0.04, t.front[1] + 0.04, 0], H.at([-0.08, -0.12, 0])], [0.13, 0.14], 0.12))
+  const neck: [V3, V3] = [[t.front[0] + 0.04, t.front[1] + 0.04, 0], H.at([-0.08, -0.12, 0])]
+  parts.push(tube('neck', neck, [0.13, 0.14], 0.12))
+  // the head turns about the middle of the neck
+  pivots.head = [(neck[0][0] + neck[1][0]) / 2, (neck[0][1] + neck[1][1]) / 2, (neck[0][2] + neck[1][2]) / 2]
   for (const side of [1, -1] as const) {
     const i = side === 1 ? 0 : 1
     const back = p.earBack[i]!
@@ -259,6 +264,7 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
       radii.push(smin(lerpTable(EAR_R, u), EAR_TIP.r + EAR_TIP.slope * EAR_LEN * (1 - u), EAR_TIP.blend))
     }
     earTips.push(pts[n]!)
+    pivots[side === 1 ? 'earL' : 'earR'] = base
     // the ear's front looks forward and outward; that's where the hearts go
     const face = new THREE.Vector3(...H.dir([Math.cos(p.earFace), 0, Math.sin(p.earFace) * side]))
     const dv = new THREE.Vector3(...d)
@@ -280,8 +286,270 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
     return smin(body, cone, TAIL_BLEND)
   })
   parts.push(tube('tail', tailPts, tailR, 0.07))
-  for (const key of ['FL', 'FR', 'BL', 'BR'] as const) parts.push(tube(`leg${key}`, p.legs[key], p.legR, 0.06))
-  return { parts, earTips }
+  TAIL_JOINTS.forEach((u, i) => (pivots[`tail${i}` as BoneName] = tailPts[Math.round(u * N)]!))
+  for (const key of ['FL', 'FR', 'BL', 'BR'] as const) {
+    parts.push(tube(`leg${key}`, p.legs[key], p.legR, 0.06))
+    pivots[`leg${key}`] = p.legs[key][0]!
+  }
+  const bones = BONES.map((name) => ({ name, parent: PARENT[name] ? BONES.indexOf(PARENT[name]) : -1, pivot: pivots[name]! }))
+  return { parts, earTips, bones }
+}
+
+// ── rig ─────────────────────────────────────────────────────────────────────
+/** The skeleton: the body, the head (turning about the neck), the ears, three bones down the tail, one per leg. */
+export const BONES = ['root', 'head', 'earL', 'earR', 'tail0', 'tail1', 'tail2', 'legFL', 'legFR', 'legBL', 'legBR'] as const
+export type BoneName = (typeof BONES)[number]
+const PARENT: Record<BoneName, BoneName | null> = {
+  root: null,
+  head: 'root',
+  earL: 'head',
+  earR: 'head',
+  tail0: 'root',
+  tail1: 'tail0',
+  tail2: 'tail1',
+  legFL: 'root',
+  legFR: 'root',
+  legBL: 'root',
+  legBR: 'root',
+}
+/** A bone: its parent (index into BONES, -1 = none) and its pivot (rest pose, fox space). */
+export interface Bone {
+  name: BoneName
+  parent: number
+  pivot: V3
+}
+/** where the tail's bones start, as fractions of its length */
+const TAIL_JOINTS = [0, 0.32, 0.62]
+/** how softly neighbouring parts share a point (fox units): wider = smoother bends at the joins */
+const SKIN_SOFT = 0.035
+
+const smooth = (a: number, b: number, x: number) => {
+  const u = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return u * u * (3 - 2 * u)
+}
+
+/** How a part's points split between bones, by where they sit along it (t, root → tip). */
+function partBones(name: string, t: number): [BoneName, number][] {
+  if (name === 'torso') return [['root', 1]]
+  if (name === 'neck') {
+    const s = smooth(0.2, 0.85, t)
+    return [
+      ['root', 1 - s],
+      ['head', s],
+    ]
+  }
+  if (name === 'earL' || name === 'earR') {
+    const s = smooth(0, 0.16, t)
+    return [
+      ['head', 1 - s],
+      [name, s],
+    ]
+  }
+  if (name === 'tail') {
+    const a = smooth(TAIL_JOINTS[1]! - 0.1, TAIL_JOINTS[1]! + 0.1, t)
+    const b = smooth(TAIL_JOINTS[2]! - 0.1, TAIL_JOINTS[2]! + 0.1, t)
+    return [
+      ['tail0', 1 - a],
+      ['tail1', a - b],
+      ['tail2', b],
+    ]
+  }
+  if (name.startsWith('leg')) {
+    const s = smooth(0, 0.25, t)
+    return [
+      ['root', 1 - s],
+      [name as BoneName, s],
+    ]
+  }
+  // head, cheek, snout, nose
+  return [['head', 1]]
+}
+
+/** The bone a part's point mostly follows. */
+const mainBone = (name: string, t: number) => {
+  let best: [BoneName, number] = ['root', -1]
+  for (const b of partBones(name, t)) if (b[1] > best[1]) best = b
+  return BONES.indexOf(best[0])
+}
+
+/**
+ * Smooth skin weights from the parts' distance fields: every part near a point gets a share that falls off with how
+ * much farther its surface is than the nearest one's (so joins blend over ~SKIN_SOFT), then splits it between its
+ * bones by where the point sits along it. The four largest shares are kept.
+ */
+function addSkin(geo: THREE.BufferGeometry, parts: Part[]) {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const idx = new Uint16Array(pos.count * 4)
+  const wts = new Float32Array(pos.count * 4)
+  const info: PartInfo = { t: 0, a: 0, r: 0 }
+  const d = new Float64Array(parts.length)
+  const acc = new Float64Array(BONES.length)
+  const reach = SKIN_SOFT * 6
+  for (let v = 0; v < pos.count; v++) {
+    const [x, y, z] = [pos.getX(v), pos.getY(v), pos.getZ(v)]
+    let dmin = Infinity
+    parts.forEach((p, i) => {
+      const lb = Math.hypot(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br
+      d[i] = lb > 0.4 ? Infinity : p.dist(x, y, z)
+      dmin = Math.min(dmin, d[i]!)
+    })
+    acc.fill(0)
+    parts.forEach((p, i) => {
+      const e = d[i]! - dmin
+      if (e > reach) return
+      const w = Math.exp(-e / SKIN_SOFT)
+      p.info(x, y, z, info)
+      for (const [b, f] of partBones(p.name, info.t)) acc[BONES.indexOf(b)]! += w * f
+    })
+    const order = [...acc.keys()].sort((a, b) => acc[b]! - acc[a]!).slice(0, 4)
+    const sum = order.reduce((m, b) => m + acc[b]!, 0) || 1
+    order.forEach((b, k) => {
+      idx[v * 4 + k] = b
+      wts[v * 4 + k] = acc[b]! / sum
+    })
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
+}
+
+/** The bone (index into BONES) a point rides on, from the baked grid (paper strips, outline flaps). */
+export function boneAt(grid: Tiles, p: V3): number {
+  const [ni, nj, nk] = grid.dims
+  const i = Math.min(ni - 1, Math.max(0, Math.floor((p[0] - grid.min[0]) / VOX)))
+  const j = Math.min(nj - 1, Math.max(0, Math.floor((p[1] - grid.min[1]) / VOX)))
+  const k = Math.min(nk - 1, Math.max(0, Math.floor((p[2] - grid.min[2]) / VOX)))
+  return grid.data[i + ni * (j + nj * k)]!
+}
+
+// ── animation ───────────────────────────────────────────────────────────────
+/** How much of each motion (1 = as designed, 0 = still), and the leg cycle's rate (Hz). */
+export interface FoxAmount {
+  breathe: number
+  head: number
+  ears: number
+  tail: number
+  legs: number
+  gait: number
+}
+export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, gait: 2.2 }
+
+/** A pose: the body's offset (fox units) and scale (breathing, squash), and each bone's turn (rad; Euler x, y, z, YZX). */
+export interface FoxPose {
+  offset: V3
+  scale: V3
+  rot: Partial<Record<BoneName, V3>>
+}
+
+/** Where the head looks, [yaw, pitch, tilt]: it moves quickly to each and holds (a new look every LOOK_HOLD s). */
+const LOOKS: V3[] = [
+  [0, 0, 0],
+  [0.32, 0.06, 0.08],
+  [0.26, -0.08, -0.02],
+  [-0.22, 0.02, -0.1],
+  [-0.3, 0.12, 0.02],
+  [0.08, -0.05, 0.12],
+]
+const LOOK_HOLD = 1.6
+/** the scrubber's natural loop: one pass through the looks */
+export const FOX_LOOP = LOOKS.length * LOOK_HOLD
+
+function lookAround(t: number): V3 {
+  const k = Math.floor(t / LOOK_HOLD)
+  const u = t / LOOK_HOLD - k
+  const a = LOOKS[((k % LOOKS.length) + LOOKS.length) % LOOKS.length]!
+  const b = LOOKS[(((k + 1) % LOOKS.length) + LOOKS.length) % LOOKS.length]!
+  // hold; wind up a little the other way (and dip); then a quick move with a little overshoot (piñata-bouncy)
+  const wind = Math.sin(Math.PI * smooth(0.48, 0.66, u)) * (u < 0.66 ? 1 : 0)
+  const m = smooth(0.62, 0.9, u)
+  const over = Math.sin(Math.PI * smooth(0.8, 1, u)) * 0.12
+  const out = [0, 1, 2].map((i) => {
+    const d = b[i]! - a[i]!
+    return a[i]! + d * (m - 0.18 * wind + over * Math.sign(d) * Math.min(1, Math.abs(d) * 4))
+  }) as V3
+  out[1] -= 0.05 * wind
+  return out
+}
+
+/** A quick ear flick every `period` s: out and back with a little bounce (0 → ~1 → 0 over ~0.4 s). */
+function twitch(t: number, period: number, offset: number) {
+  const u = (((t + offset) % period) + period) % period
+  if (u > 0.6) return 0
+  return (u / 0.07) * Math.exp(1 - u / 0.07) * Math.cos((2 * Math.PI * u) / 0.42)
+}
+
+/** The fox's pose at animation time t: a pure function of t, so scrubbing is exact. */
+export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPose {
+  const TAU = 2 * Math.PI
+  const rot: FoxPose['rot'] = {}
+  const breathe = Math.sin(TAU * 0.4 * t)
+  const offset: V3 = [0, a.breathe * 0.008 * breathe, 0]
+  const scale: V3 = [1, 1, 1].map(() => 1 + a.breathe * 0.012 * breathe) as V3
+  const root: V3 = [0, 0, 0]
+  // head: looks around, and nods a touch with each breath
+  const [yaw, pitch, tilt] = lookAround(t)
+  const head: V3 = [a.head * tilt, a.head * yaw, a.head * pitch + a.breathe * 0.015 * breathe]
+  // ears: independent flicks back and out, and a slow drift
+  ;(['earL', 'earR'] as const).forEach((ear, i) => {
+    const side = i === 0 ? 1 : -1
+    const f = twitch(t, [2.9, 3.7][i]!, [0.4, 2.3][i]!) + 0.6 * twitch(t, [2.9, 3.7][i]!, [0.4 - 0.45, 2.3 - 0.45][i]!)
+    const drift = 0.05 * Math.sin(TAU * 0.3 * t + i * 2)
+    rot[ear] = [a.ears * (side * 0.22 * f + side * drift), 0, a.ears * (0.38 * f + drift)]
+  })
+  // tail: a lazy S-swing, each bone a beat behind the one before
+  const wag = TAU * 0.55 * t
+  TAIL_JOINTS.forEach((_, k) => {
+    rot[`tail${k}` as BoneName] = [0, a.tail * 0.3 * Math.sin(wag - k * 0.9), a.tail * 0.07 * Math.sin(wag * 2 - k * 0.9 + 1)]
+  })
+  const legs: Record<'FL' | 'FR' | 'BL' | 'BR', V3> = { FL: [0, 0, 0], FR: [0, 0, 0], BL: [0, 0, 0], BR: [0, 0, 0] }
+  if (view === 'side') {
+    // a bouncy bound: the front pair swings together, the back pair against it, and the body bounces twice a stride
+    const g = TAU * a.gait * t
+    const L = a.legs
+    // swings eased at the ends, so the legs don't hang at full stretch
+    const swing = (ph: number) => L * 0.34 * Math.sin(ph) * (1 - 0.18 * Math.sin(ph) ** 2)
+    legs.FL = [0, 0, swing(g)]
+    legs.FR = [0, 0, swing(g - 0.45)]
+    legs.BL = [0, 0, swing(g + Math.PI)]
+    legs.BR = [0, 0, swing(g + Math.PI - 0.45)]
+    // the body bounces twice a stride (up as the legs pass under, down at each contact) and squashes as it lands
+    const up = Math.abs(Math.sin(g))
+    offset[1] += L * (0.085 * up - 0.04)
+    const land = L * Math.max(0, 1 - up * 3) ** 2
+    scale[0] *= 1 + 0.06 * land
+    scale[1] *= 1 - 0.08 * land
+    scale[2] *= 1 + 0.04 * land
+    root[2] = L * 0.06 * Math.sin(g + 0.3)
+    // the head rides it out, a little behind; ears and tail follow through a few frames later
+    head[2] -= L * 0.06 * Math.sin(2 * g - 1.9)
+    const follow = (lag: number) => Math.sin(2 * g - Math.PI / 2 - lag)
+    rot.earL![2] += L * 0.2 * follow(1.3)
+    rot.earR![2] += L * 0.2 * follow(1.5)
+    TAIL_JOINTS.forEach((_, k) => (rot[`tail${k}` as BoneName]![2] -= L * 0.1 * follow(1 + k * 0.6)))
+  } else if (view === 'threequarter') {
+    // idle weight shift from side to side (the legs stay planted), and now and then a front paw lifts
+    const shift = Math.sin(TAU * 0.22 * t)
+    root[0] = a.legs * 0.035 * shift
+    offset[2] = a.legs * 0.012 * shift
+    const u = ((t % 4.8) + 4.8) % 4.8
+    const lift = u > 3.1 && u < 4.2 ? Math.sin((Math.PI * (u - 3.1)) / 1.1) ** 2 : 0
+    for (const k of ['FL', 'FR', 'BL', 'BR'] as const) legs[k] = [-root[0], 0, 0]
+    legs.FR = [-root[0], 0, a.legs * 0.6 * lift]
+    head[2] -= a.head * 0.1 * lift
+  } else {
+    // flying: a slow float, the tucked legs paddling
+    const f = TAU * 0.5 * t
+    offset[1] += a.breathe * 0.035 * Math.sin(f)
+    root[2] = a.breathe * 0.04 * Math.sin(f + 1)
+    const p = TAU * a.gait * 0.55 * t
+    legs.FL = [0, 0, a.legs * 0.3 * Math.sin(p)]
+    legs.FR = [0, 0, a.legs * 0.3 * Math.sin(p + Math.PI)]
+    legs.BL = [0, 0, a.legs * 0.22 * Math.sin(p + Math.PI / 2)]
+    legs.BR = [0, 0, a.legs * 0.22 * Math.sin(p + (3 * Math.PI) / 2)]
+  }
+  rot.root = root
+  rot.head = head
+  for (const k of ['FL', 'FR', 'BL', 'BR'] as const) rot[`leg${k}`] = legs[k]
+  return { offset, scale, rot }
 }
 
 // ── paint ───────────────────────────────────────────────────────────────────
@@ -384,9 +652,11 @@ export interface Tiles {
   dims: V3
 }
 
-function paint(parts: Part[], min: V3, dims: V3): Tiles {
+/** The band regions, and alongside them the bone each voxel mostly follows (see boneAt). */
+function paint(parts: Part[], min: V3, dims: V3): { tiles: Tiles; bones: Tiles } {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
+  const boneData = new Uint8Array(ni * nj * nk)
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const lengths = new Map(parts.map((p) => [p.name, p.br * 2]))
   for (let k = 0; k < nk; k++)
@@ -410,8 +680,9 @@ function paint(parts: Part[], min: V3, dims: V3): Tiles {
         // stepped band edges: each cell nudges its band boundary by up to ±half a tile
         const jitter = ((hash(i, j, k, 1) - 0.5) * TILE_H) / lengths.get(part.name)!
         data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, jitter))
+        boneData[i + ni * (j + nj * k)] = mainBone(part.name, info.t)
       }
-  return { data, min, dims }
+  return { tiles: { data, min, dims }, bones: { data: boneData, min, dims } }
 }
 
 export function regionAt(tiles: Tiles, p: V3): Region {
@@ -729,8 +1000,8 @@ export function stripMaterial() {
   return material
 }
 
-/** `clear`: whether a strip may root at a surface point. */
-function strips(body: THREE.BufferGeometry, tiles: Tiles, s: StripSettings, clear: (p: THREE.Vector3) => boolean) {
+/** `clear`: whether a strip may root at a surface point. Also returns the bone each strip rides on (see boneAt). */
+function strips(body: THREE.BufferGeometry, tiles: Tiles, bones: Tiles, s: StripSettings, clear: (p: THREE.Vector3) => boolean) {
   const pos = body.attributes.position as THREE.BufferAttribute
   const index = body.index!
   let area = 0
@@ -750,6 +1021,7 @@ function strips(body: THREE.BufferGeometry, tiles: Tiles, s: StripSettings, clea
   ;(sampler as unknown as { randomFunction: () => number }).randomFunction = rand
   sampler.build()
   const mesh = new THREE.InstancedMesh(stripGeometry(s.width, s.length), stripMaterial(), count)
+  const stripBones = new Uint8Array(count)
   const p = new THREE.Vector3()
   const n = new THREE.Vector3()
   const down = new THREE.Vector3()
@@ -780,10 +1052,11 @@ function strips(body: THREE.BufferGeometry, tiles: Tiles, s: StripSettings, clea
     const rgb = PALETTE[regionAt(tiles, p.toArray() as V3)]
     c.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace).multiplyScalar(0.8 + rand() * 0.4)
     mesh.setColorAt(used, c)
+    stripBones[used] = boneAt(bones, p.toArray() as V3)
     used++
   }
   mesh.count = used
-  return mesh
+  return { mesh, bones: stripBones }
 }
 
 // ── assemble ────────────────────────────────────────────────────────────────
@@ -794,11 +1067,17 @@ export interface Fox {
   nose: Nose
   mouth: Mouth
   strips: THREE.InstancedMesh | null
+  /** the bone each strip rides on (index into BONES) */
+  stripBones: Uint8Array | null
+  /** the skeleton (the body carries skinIndex / skinWeight for it) */
+  bones: Bone[]
+  /** the bone each point near the surface mostly follows (see boneAt) */
+  boneGrid: Tiles
 }
 
 export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false): Fox {
   const pose = POSES[view]
-  const { parts, earTips } = buildParts(pose)
+  const { parts, earTips, bones } = buildParts(pose)
   const H = headFrame(pose)
   const plain = fieldOf(parts)
   const { eyes, nose, mouth, carve, mouthDist, inkAt } = face(plain, H, pose, eyeScale, eyeMound)
@@ -828,10 +1107,12 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
     bias[i * 3 + a] = 0.9 * w * w * (3 - 2 * w)
   }
   body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
+  addSkin(body, parts)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
-  const tiles = paint(parts, min, dims)
+  const { tiles, bones: boneGrid } = paint(parts, min, dims)
   // strips stay off the eyes, the nose, the ear tips and the mouth
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.07 }, ...earTips.map((p) => ({ p, r: 0.08 }))]
   const clear = (p: THREE.Vector3) => !avoid.some((a) => Math.hypot(p.x - a.p[0], p.y - a.p[1], p.z - a.p[2]) < a.r) && mouthDist(p.x, p.y, p.z) > 0.04
-  return { body, tiles, eyes, nose, mouth, strips: stripSettings ? strips(body, tiles, stripSettings, clear) : null }
+  const st = stripSettings ? strips(body, tiles, boneGrid, stripSettings, clear) : null
+  return { body, tiles, eyes, nose, mouth, strips: st?.mesh ?? null, stripBones: st?.bones ?? null, bones, boneGrid }
 }
