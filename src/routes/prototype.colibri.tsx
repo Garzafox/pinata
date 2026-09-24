@@ -1,0 +1,23 @@
+// PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
+// The piñata colibrí (hummingbird): an original design in the Viva Piñata paper style, built with the same
+// technique as the fox study (/prototype/pretztail). Hovering, wings beating in a figure eight.
+// ?view=side (profile, facing right) · threequarter (3/4, facing left) · front (head-on) · withfox (next to the fox)
+// ?freeze=1 holds a fixed mid-stroke pose (wings raised and spread) for deterministic screenshots.
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+import { ColibriStage } from '~/pinata/prototype/colibri/ColibriStage'
+
+export const Route = createFileRoute('/prototype/colibri')({
+  validateSearch: z.object({
+    view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
+    freeze: z.coerce.boolean().optional().catch(undefined),
+  }),
+  head: () => ({ meta: [{ title: 'Colibrí — prototype' }] }),
+  ssr: false,
+  component: Colibri,
+})
+
+function Colibri() {
+  const { view, freeze } = Route.useSearch()
+  return <ColibriStage view={view} freeze={freeze ?? false} />
+}

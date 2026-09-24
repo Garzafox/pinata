@@ -1,0 +1,267 @@
+// PROTOTYPE — shared by the piñata studies: instanced paper flaps (the "fringe").
+//   mode 'surface': each flap is a small card rooted on the surface, lying down along it and lifted a little at
+//     its free end (a fixed 3D card). With `silhouette`, it shrinks where its surface faces the camera.
+//   mode 'outline': flaps exist only at the silhouette and are built per frame in view space: a square card that
+//     faces the camera, runs along the outline in the flap's direction and is lifted `lift` out from it, rooted
+//     just inside the outline. Seen from any camera (and while the model moves) the outline gets a fringe of
+//     square paper pieces — never edge-on slivers — and the interior stays a flat mosaic.
+import * as THREE from 'three'
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
+import type { V3 } from './sdf'
+
+export type Rgb = [number, number, number]
+
+export interface Flap {
+  /** root, on the surface */
+  p: V3
+  /** surface normal at the root */
+  n: V3
+  /** where the flap points, along the surface (need not be tangent; it's projected) */
+  dir: V3
+  /** how far the free end lifts off the surface (rad) */
+  lift: number
+  color: Rgb
+  /** size multiplier */
+  scale: number
+  /** outline mode: turn within the outline by this much (rad) */
+  spin?: number
+  /** outline mode: turn the sheet about its length by this much (rad), so it's seen at an angle, not flat-on */
+  tilt?: number
+}
+
+export interface FlapLook {
+  width: number
+  length: number
+  /** how far the tip curls out, as a fraction of length */
+  curl: number
+  /**
+   * shrink flaps whose surface faces the camera: facing ≥ hi → `min` size, facing ≤ lo → full size
+   * (facing = |surface normal · view direction|)
+   */
+  silhouette: { lo: number; hi: number; min: number } | null
+  /** default 'surface' */
+  mode?: 'surface' | 'outline'
+}
+
+/** A seeded random stream (Park–Miller), so flap layouts are stable between runs. */
+export function seeded(seed: number) {
+  let s = seed
+  return () => (s = (s * 16807) % 2147483647) / 2147483647
+}
+
+/** Random points (with normals) on a mesh, `density` per unit² of surface. */
+export function sampleSurface(geo: THREE.BufferGeometry, density: number, rand: () => number): { p: V3; n: V3 }[] {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const index = geo.index!
+  let area = 0
+  const A = new THREE.Vector3()
+  const B = new THREE.Vector3()
+  const C = new THREE.Vector3()
+  for (let i = 0; i < index.count; i += 3) {
+    A.fromBufferAttribute(pos, index.getX(i))
+    B.fromBufferAttribute(pos, index.getX(i + 1))
+    C.fromBufferAttribute(pos, index.getX(i + 2))
+    area += B.sub(A).cross(C.sub(A)).length() / 2
+  }
+  const sampler = new MeshSurfaceSampler(new THREE.Mesh(geo))
+  ;(sampler as unknown as { randomFunction: () => number }).randomFunction = rand
+  sampler.build()
+  const p = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  const out: { p: V3; n: V3 }[] = []
+  for (let i = 0, count = Math.round(area * density); i < count; i++) {
+    sampler.sample(p, n)
+    out.push({ p: p.toArray() as V3, n: n.normalize().toArray() as V3 })
+  }
+  return out
+}
+
+function flapGeometry(look: FlapLook) {
+  const { width: w, length: l } = look
+  const g = new THREE.PlaneGeometry(w, l, 2, 2)
+  g.translate(0, -l / 2, 0)
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const colors = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const k = -pos.getY(i) / l // 0 root … 1 tip
+    pos.setZ(i, k * k * l * look.curl)
+    // the free edge catches the light; the rim is a touch darker, like the body tiles' edges
+    const rim = Math.abs(pos.getX(i)) > w * 0.25 || k > 0.75 ? 0.88 : 1
+    const shade = (0.84 + 0.26 * k) * rim
+    colors.set([shade, shade, shade], i * 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
+}
+
+const OUTLINE_VERTEX = {
+  head: `
+    attribute vec3 aN;
+    attribute vec3 aDir;
+    attribute vec4 aParams; // lift, spin, scale, tilt
+    uniform vec3 uSil;`,
+  // the flap's frame, in view space
+  frame: `
+    vec4 fRoot = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 fV = normalize(-fRoot.xyz);
+    vec3 fN = normalize(mat3(modelViewMatrix) * aN);
+    float fFacing = abs(dot(fN, fV));
+    float fSc = aParams.z * (1.0 - smoothstep(uSil.x, uSil.y, fFacing));
+    vec3 fOut = fN - fV * dot(fN, fV);
+    fOut = dot(fOut, fOut) < 1e-8 ? vec3(1.0, 0.0, 0.0) : normalize(fOut);
+    vec3 fT = mat3(modelViewMatrix) * aDir;
+    fT -= fV * dot(fT, fV);
+    fT -= fOut * dot(fT, fOut);
+    fT = dot(fT, fT) < 1e-8 ? cross(fV, fOut) : normalize(fT);
+    fT = normalize(fT * cos(aParams.y) + cross(fV, fT) * sin(aParams.y));
+    vec3 fL = normalize(fT * cos(aParams.x) + fOut * sin(aParams.x));
+    // a thin sheet: turned about its length so it's seen at an angle (foreshortened, and lit on its own)
+    vec3 fW = normalize(cross(fV, fL));
+    fW = normalize(fW * cos(aParams.w) + fV * sin(aParams.w));
+    vec3 fF = normalize(cross(fW, fL));
+    fF = dot(fF, fV) < 0.0 ? -fF : fF;`,
+  project: `
+    vec4 mvPosition = vec4(fRoot.xyz + (fW * transformed.x - fL * transformed.y + fV * transformed.z) * fSc, 1.0);
+    gl_Position = projectionMatrix * mvPosition;`,
+}
+
+export function flapMesh(flaps: Flap[], look: FlapLook): THREE.InstancedMesh {
+  const outline = look.mode === 'outline'
+  const geo = flapGeometry(look)
+  const normals = new Float32Array(flaps.length * 3)
+  flaps.forEach((f, i) => normals.set(f.n, i * 3))
+  geo.setAttribute('aN', new THREE.InstancedBufferAttribute(normals, 3))
+  if (outline) {
+    const dirs = new Float32Array(flaps.length * 3)
+    const params = new Float32Array(flaps.length * 4)
+    flaps.forEach((f, i) => {
+      dirs.set(f.dir, i * 3)
+      params.set([f.lift, f.spin ?? 0, f.scale, f.tilt ?? 0], i * 4)
+    })
+    geo.setAttribute('aDir', new THREE.InstancedBufferAttribute(dirs, 3))
+    geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(params, 4))
+  }
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
+  const sil = look.silhouette
+  material.onBeforeCompile = (shader) => {
+    // both sides of a flap are lit as its outer face: seen from behind they'd otherwise go dark
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
+    )
+    if (outline) {
+      const o = sil ?? { lo: 0.25, hi: 0.5, min: 0 }
+      shader.uniforms.uSil = { value: new THREE.Vector3(o.lo, o.hi, o.min) }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${OUTLINE_VERTEX.head}`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${OUTLINE_VERTEX.frame}`)
+        // lit like the surface at the outline, turned a little toward the viewer
+        .replace('#include <normal_vertex>', `#include <normal_vertex>\n    vNormal = normalize(fF + fN * 0.5);`)
+        .replace('#include <project_vertex>', OUTLINE_VERTEX.project)
+      return
+    }
+    if (!sil) return
+    shader.uniforms.uSil = { value: new THREE.Vector3(sil.lo, sil.hi, sil.min) }
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec3 aN;
+        uniform vec3 uSil;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          vec4 root = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec3 nv = normalize(mat3(modelViewMatrix) * aN);
+          float facing = abs(dot(nv, normalize(-root.xyz)));
+          transformed *= mix(1.0, uSil.z, smoothstep(uSil.x, uSil.y, facing));
+        }`,
+      )
+  }
+  material.customProgramCacheKey = () => (outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps')
+  const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, flaps.length))
+  const x = new THREE.Vector3()
+  const y = new THREE.Vector3()
+  const z = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  const d = new THREE.Vector3()
+  const m = new THREE.Matrix4()
+  const c = new THREE.Color()
+  flaps.forEach((f, i) => {
+    c.setRGB(f.color[0] / 255, f.color[1] / 255, f.color[2] / 255, THREE.SRGBColorSpace)
+    mesh.setColorAt(i, c)
+    if (outline) {
+      // the frame is built in the shader; the instance only carries the root
+      mesh.setMatrixAt(i, m.makeTranslation(f.p[0], f.p[1], f.p[2]))
+      return
+    }
+    n.set(...f.n).normalize()
+    d.set(...f.dir)
+    d.addScaledVector(n, -n.dot(d))
+    if (d.lengthSq() < 1e-6) d.set(1, 0, 0).addScaledVector(n, -n.x)
+    d.normalize()
+    d.multiplyScalar(Math.cos(f.lift)).addScaledVector(n, Math.sin(f.lift)).normalize()
+    y.copy(d).negate()
+    x.crossVectors(y, n).normalize()
+    z.crossVectors(x, y).normalize()
+    m.makeBasis(x.multiplyScalar(f.scale), y.multiplyScalar(f.scale), z.multiplyScalar(f.scale))
+    m.setPosition(f.p[0] - n.x * 0.001, f.p[1] - n.y * 0.001, f.p[2] - n.z * 0.001)
+    mesh.setMatrixAt(i, m)
+  })
+  mesh.count = flaps.length
+  mesh.frustumCulled = false
+  return mesh
+}
+
+export interface OutlineFlapSettings {
+  /** flaps per unit² of surface (only those near the outline ever show) */
+  density: number
+  /** lift out from the outline (rad), jittered ±`liftJitter` */
+  lift: number
+  liftJitter: number
+  /** turn within the outline, ±rad */
+  spinJitter: number
+  /** sheet turn about its length: a random ±[min, max] (rad) */
+  tilt: [number, number]
+  look: FlapLook
+}
+
+/**
+ * Outline-mode flaps scattered over a mesh: `colorAt` paints each (null = no flap there), `dirAt` says where it
+ * points along the surface, `calm` (0…1) scales down the jitter where the paper should lie neater.
+ */
+export function outlineFlaps(
+  geo: THREE.BufferGeometry,
+  s: OutlineFlapSettings,
+  colorAt: (p: V3) => Rgb | null,
+  dirAt: (p: V3, n: V3) => V3,
+  seed = 13,
+  calm: (p: V3) => number = () => 1,
+): Flap[] {
+  const rand = seeded(seed)
+  const out: Flap[] = []
+  for (const { p, n } of sampleSurface(geo, s.density, rand)) {
+    const rgb = colorAt(p)
+    const r1 = rand()
+    const r2 = rand()
+    const r3 = rand()
+    const r4 = rand()
+    const r5 = rand()
+    if (!rgb) continue
+    const k = calm(p)
+    out.push({
+      p,
+      n,
+      dir: dirAt(p, n),
+      lift: s.lift + (r1 * 2 - 1) * s.liftJitter * k,
+      spin: (r2 * 2 - 1) * s.spinJitter * k,
+      color: [rgb[0] * (0.88 + r3 * 0.24), rgb[1] * (0.88 + r3 * 0.24), rgb[2] * (0.88 + r3 * 0.24)],
+      scale: 0.92 + r4 * 0.16,
+      tilt: (r5 < 0.5 ? -1 : 1) * (s.tilt[0] + (s.tilt[1] - s.tilt[0]) * ((r5 * 2) % 1)),
+    })
+  }
+  return out
+}

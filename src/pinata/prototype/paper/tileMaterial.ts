@@ -1,4 +1,4 @@
-// PROTOTYPE — the body's paper-tile look, independent of UVs.
+// PROTOTYPE — shared by the piñata studies: the body's paper-tile look, independent of UVs.
 //   1. Each fragment projects onto an object-space plane (x, y or z) and snaps to a grid of tiles a little
 //      wider than tall (~1.3:1), in loose brick rows: each row slid by a random amount, each tile's width
 //      jittered ±15% and its edges turned ±5°. The plane is picked per tile (the one the surface faces
@@ -8,8 +8,25 @@
 //      stepped tile by tile.
 //   3. Per tile: ±20% value around the region colour (hue fixed), a slightly darker edge so each square
 //      reads on its own, and a hint of shingling (lower lip lighter than the top).
+//   Works on skinned meshes too: tiles are laid out on the rest pose (position and normal before skinning),
+//   so they stay glued to the paper while bones move.
 import * as THREE from 'three'
-import { PALETTE, REGIONS, TILE_H, TILE_W, VOX, type Tiles } from './fox'
+import type { V3 } from './sdf'
+
+/** Band regions on a vox-sized 3D grid (one byte per voxel, an index into the paper's colours). */
+export interface Tiles {
+  data: Uint8Array
+  min: V3
+  dims: V3
+}
+
+/** The paper itself: one sRGB colour per region, the tile size and the region-grid cell (model units). */
+export interface Paper {
+  colors: [number, number, number][]
+  tileW: number
+  tileH: number
+  vox: number
+}
 
 export interface TileLook {
   /** how dark each tile's edge gets (0 = black, 1 = none) */
@@ -21,7 +38,7 @@ export interface TileLook {
   roughness: number
 }
 
-export function tileMaterial(tiles: Tiles, look: TileLook) {
+export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
   const tex = new THREE.Data3DTexture(tiles.data, ...tiles.dims)
   tex.format = THREE.RedFormat
   tex.type = THREE.UnsignedByteType
@@ -30,15 +47,15 @@ export function tileMaterial(tiles: Tiles, look: TileLook) {
   tex.unpackAlignment = 1
   tex.needsUpdate = true
 
-  const colors = REGIONS.map((r) => new THREE.Color().setRGB(PALETTE[r][0] / 255, PALETTE[r][1] / 255, PALETTE[r][2] / 255, THREE.SRGBColorSpace))
+  const colors = paper.colors.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
 
   const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRegions = { value: tex }
     shader.uniforms.uMin = { value: new THREE.Vector3(...tiles.min) }
     shader.uniforms.uDims = { value: new THREE.Vector3(...tiles.dims) }
-    shader.uniforms.uVox = { value: VOX }
-    shader.uniforms.uTile = { value: new THREE.Vector2(TILE_W, TILE_H) }
+    shader.uniforms.uVox = { value: paper.vox }
+    shader.uniforms.uTile = { value: new THREE.Vector2(paper.tileW, paper.tileH) }
     shader.uniforms.uLook = { value: new THREE.Vector3(look.shingle, look.value, look.tilt) }
     shader.uniforms.uPal = { value: colors }
     shader.vertexShader = shader.vertexShader
@@ -49,10 +66,14 @@ export function tileMaterial(tiles: Tiles, look: TileLook) {
         varying vec3 vObjN;`,
       )
       .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        vObjN = objectNormal;`,
+      )
+      .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vObjPos = transformed;
-        vObjN = objectNormal;`,
+        vObjPos = transformed;`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -64,7 +85,7 @@ export function tileMaterial(tiles: Tiles, look: TileLook) {
         uniform float uVox;
         uniform vec2 uTile;
         uniform vec3 uLook;
-        uniform vec3 uPal[${REGIONS.length}];
+        uniform vec3 uPal[${colors.length}];
         varying vec3 vObjPos;
         varying vec3 vObjN;
         float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
@@ -137,6 +158,6 @@ export function tileMaterial(tiles: Tiles, look: TileLook) {
         normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z);`,
       )
   }
-  m.customProgramCacheKey = () => 'pretztail-tiles-3'
+  m.customProgramCacheKey = () => `paper-tiles-${colors.length}`
   return { material: m, texture: tex }
 }

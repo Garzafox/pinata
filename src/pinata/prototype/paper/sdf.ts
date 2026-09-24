@@ -1,4 +1,4 @@
-// PROTOTYPE — the fox's body is ONE implicit surface: round cones (tubes) and ellipsoids blended with a
+// PROTOTYPE — shared by the piñata studies (fox, colibrí): a body is ONE implicit surface: round cones (tubes) and ellipsoids blended with a
 // smooth-min, meshed once per pose with naive surface nets. Everything here is plain numbers for speed.
 import * as THREE from 'three'
 

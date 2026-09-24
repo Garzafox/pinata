@@ -6,7 +6,8 @@
 //   strips  — for the fringe view: instanced paper strips lying down the surface, coloured from the same regions
 import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
-import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, hitSurface, smin, squashed, surfaceNets, tube } from './sdf'
+import type { EyeSpec } from '../paper/Eye'
+import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 
 export type View = 'side' | 'threequarter' | 'fringe'
 
@@ -376,7 +377,7 @@ function paint(parts: Part[], min: V3, dims: V3): Tiles {
   return { data, min, dims }
 }
 
-function regionAt(tiles: Tiles, p: V3): Region {
+export function regionAt(tiles: Tiles, p: V3): Region {
   const [ni, nj, nk] = tiles.dims
   const i = Math.min(ni - 1, Math.max(0, Math.floor((p[0] - tiles.min[0]) / VOX)))
   const j = Math.min(nj - 1, Math.max(0, Math.floor((p[1] - tiles.min[1]) / VOX)))
@@ -385,16 +386,6 @@ function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── face ────────────────────────────────────────────────────────────────────
-export interface EyeSpec {
-  p: V3
-  /** outward surface normal */
-  n: V3
-  /** head up, for orienting the glint */
-  up: V3
-  /** head forward, for aiming the iris */
-  fwd: V3
-}
-
 const EYE_SINK = 0.028
 
 export interface Mouth {

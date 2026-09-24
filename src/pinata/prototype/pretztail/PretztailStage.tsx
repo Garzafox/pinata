@@ -3,24 +3,13 @@ import { useEffect, useMemo } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { buildFox, type EyeSpec, type Nose, type StripSettings, type View } from './fox'
-import { tileMaterial, type TileLook } from './tileMaterial'
+import { Eye, type EyeStyle } from '../paper/Eye'
+import { type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
+import { tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
+import { buildFox, type Nose, PALETTE, REGIONS, type StripSettings, TILE_H, TILE_W, type View, VOX, regionAt } from './fox'
 import s from './Pretztail.module.css'
 
-interface EyeStyle {
-  /** overall size (the socket grows with it) */
-  scale: number
-  /** seat the eye on a raised mound */
-  mound: boolean
-  /** iris radius as a fraction of the eyeball's */
-  iris: number
-  /** 'pink': dark-red ring + pink inner ring · 'maroon': raised maroon rim with a thin light inner edge */
-  rim: 'pink' | 'maroon'
-  /** where the eyes look */
-  gaze: 'camera' | 'forward'
-}
-
-interface ViewConfig {
+export interface FoxViewConfig {
   bg: string
   /** camera position and look-at target, fox space */
   cam: [number, number, number]
@@ -31,9 +20,12 @@ interface ViewConfig {
   eye: EyeStyle
 }
 
+/** the fox's paper: its palette, tile size and region grid */
+const FOX_PAPER: Paper = { colors: REGIONS.map((r) => PALETTE[r]), tileW: TILE_W, tileH: TILE_H, vox: VOX }
+
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 
-const VIEWS: Record<View, ViewConfig> = {
+export const FOX_VIEWS: Record<View, FoxViewConfig> = {
   side: {
     bg: '#ffffff',
     cam: [-0.4, 0.95, 5.0],
@@ -64,69 +56,6 @@ const VIEWS: Record<View, ViewConfig> = {
   },
 }
 
-const EYEBALL = 0.058
-
-function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle }) {
-  const { quaternion, iris } = useMemo(() => {
-    const z = new THREE.Vector3(...e.n)
-    const up = new THREE.Vector3(...e.up)
-    const x = new THREE.Vector3().crossVectors(up, z).normalize()
-    const y = new THREE.Vector3().crossVectors(z, x)
-    const quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
-    const target = style.gaze === 'camera' ? cam.clone().sub(new THREE.Vector3(...e.p)).normalize() : new THREE.Vector3(...e.fwd)
-    // iris slides across the eyeball toward where it's looking
-    const slide = EYEBALL * (1 - style.iris) * 0.9
-    const iris: [number, number] = [target.dot(x) * slide, target.dot(y) * slide]
-    return { quaternion, iris }
-  }, [e, cam, style])
-  const ir = EYEBALL * style.iris
-  return (
-    <group position={e.p} quaternion={quaternion} scale={style.scale}>
-      {style.rim === 'pink' ? (
-        <>
-          <mesh position-z={0.014}>
-            <torusGeometry args={[0.07, 0.014, 12, 40]} />
-            <meshStandardMaterial color="#b3262f" roughness={0.8} />
-          </mesh>
-          <mesh position-z={0.02}>
-            <torusGeometry args={[0.057, 0.008, 10, 40]} />
-            <meshStandardMaterial color="#f3a6b0" roughness={0.8} />
-          </mesh>
-        </>
-      ) : (
-        <>
-          <mesh position-z={0.016} scale={[1, 1, 1.3]}>
-            <torusGeometry args={[0.068, 0.013, 12, 40]} />
-            <meshStandardMaterial color="#6e1420" roughness={0.75} />
-          </mesh>
-          <mesh position-z={0.024}>
-            <torusGeometry args={[0.0585, 0.0035, 8, 40]} />
-            <meshStandardMaterial color="#f2d2cf" roughness={0.8} />
-          </mesh>
-        </>
-      )}
-      <mesh scale={[1, 1, 0.5]}>
-        <sphereGeometry args={[EYEBALL, 32, 16]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.5} />
-      </mesh>
-      <group position={[iris[0], iris[1], 0.024]}>
-        <mesh scale={[1, 1, 0.35]}>
-          <sphereGeometry args={[ir, 32, 16]} />
-          <meshStandardMaterial color="#5b2410" roughness={0.45} />
-        </mesh>
-        <mesh position-z={0.009} scale={[1, 1, 0.35]}>
-          <sphereGeometry args={[ir * 0.5, 24, 12]} />
-          <meshStandardMaterial color="#0c0605" roughness={0.4} />
-        </mesh>
-        <mesh position={[ir * 0.32, ir * 0.36, 0.017]}>
-          <sphereGeometry args={[ir * 0.2, 12, 8]} />
-          <meshBasicMaterial color="#ffffff" />
-        </mesh>
-      </group>
-    </group>
-  )
-}
-
 /** Flat, angled cap on the cut-off snout tip. */
 function NoseCap({ nose }: { nose: Nose }) {
   const quaternion = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nose.n)), [nose])
@@ -139,9 +68,13 @@ function NoseCap({ nose }: { nose: Nose }) {
   )
 }
 
-function Fox({ view, cfg }: { view: View; cfg: ViewConfig }) {
+/**
+ * The fox model alone (no canvas), so other stages can pose it next to their own models. `outline` adds
+ * silhouette-only paper flaps (../paper/flaps.ts outline mode), to match another model's paper next to it.
+ */
+export function Fox({ view, cfg, outline }: { view: View; cfg: FoxViewConfig; outline?: OutlineFlapSettings }) {
   const fox = useMemo(() => buildFox(view, cfg.strips, cfg.eye.scale, cfg.eye.mound), [view, cfg])
-  const { material, texture } = useMemo(() => tileMaterial(fox.tiles, cfg.look), [fox, cfg])
+  const { material, texture } = useMemo(() => tileMaterial(fox.tiles, cfg.look, FOX_PAPER), [fox, cfg])
   useEffect(
     () => () => {
       fox.body.dispose()
@@ -152,10 +85,29 @@ function Fox({ view, cfg }: { view: View; cfg: ViewConfig }) {
     },
     [fox, material, texture],
   )
+  const fringe = useMemo(() => {
+    if (!outline) return null
+    const keepOff = [...fox.eyes.map((e) => ({ p: e.p, r: 0.1 * cfg.eye.scale })), { p: fox.nose.p, r: 0.08 }]
+    const flaps = outlineFlaps(
+      fox.body,
+      outline,
+      (p) => (keepOff.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r) ? null : PALETTE[regionAt(fox.tiles, p)]),
+      () => [-0.55, -1, 0],
+    )
+    return flapMesh(flaps, outline.look)
+  }, [fox, cfg, outline])
+  useEffect(
+    () => () => {
+      fringe?.geometry.dispose()
+      ;(fringe?.material as THREE.Material | undefined)?.dispose()
+    },
+    [fringe],
+  )
   const cam = useMemo(() => new THREE.Vector3(...cfg.cam), [cfg])
   return (
     <group>
       <mesh geometry={fox.body} material={material} />
+      {fringe && <primitive object={fringe} />}
       {fox.eyes.map((e, i) => (
         <Eye key={i} e={e} cam={cam} style={cfg.eye} />
       ))}
@@ -176,7 +128,7 @@ function Fox({ view, cfg }: { view: View; cfg: ViewConfig }) {
 }
 
 export function PretztailStage({ view }: { view: View }) {
-  const cfg = VIEWS[view]
+  const cfg = FOX_VIEWS[view]
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
       <Canvas key={view} flat dpr={[1, 2]} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
