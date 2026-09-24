@@ -96,4 +96,9 @@ the shells replace most of what the paper flaps were doing).
 - Mipmaps on the normal map are essential or it shimmers; `anisotropy` 8 helps at grazing angles.
 - Triplanar on thin parts (ears, tail tips) can smear where two planes blend — sharpen the weights there.
 - `alphaHash` + `flat` renderer tone mapping: fine; but don't also set `transparent: true`.
+- **Shells floating off the body.** Keep the total shell extent to ~⅓ of a strip's height (fox: 3 × 0.006), let
+  each shell sag down a little instead of only pushing out along the normal, and fade shells where they are seen
+  edge-on — otherwise the silhouette shows loose slivers standing off the body sideways.
+- **Stair-stepped cutout edges.** Use `alphaTest` + `alphaToCoverage: true` (needs the canvas's MSAA, on by default in
+  R3F): three.js then smooths the cut over one pixel with `fwidth`, so edges antialias like geometry.
 - Keep the fox's current route rendering available for comparison (e.g. `?paper=tiles|strips`).

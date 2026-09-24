@@ -34,13 +34,20 @@ export interface StripLook {
   shells: number
   /** how far each shell sits out from the previous one (model units) */
   shellStep: number
+  /** how far each shell sags below the previous one (model units): the strips' free ends hang down, so the
+   * outer layers fall along the body instead of standing off it sideways */
+  shellSag: number
+  /** shell opacity kept where a shell is seen edge-on (0 = none): there the stacked layers stop reading as
+   * paper and show up as loose slivers floating beside the body */
+  silhouette: number
   /** the innermost shell's alpha ramp over the strip height: smoothstep(t0, t1, h) */
   shellCut: [number, number]
   /** how much the ramp rises per shell (outer shells keep only the strips' bright free ends) */
   shellRise: number
   /** how far each shell's strips hang below the previous one's (fraction of a strip's height) */
   shellDrop: number
-  /** 'hashed' = alpha-hashed (soft, fibrous); 'cutout' = alpha test at 0.5 (crisp cut paper) */
+  /** 'hashed' = alpha-hashed (soft, fibrous); 'cutout' = crisp cut paper, alpha-to-coverage so its edges are
+   * antialiased by the canvas's MSAA instead of stair-stepping */
   alpha: 'hashed' | 'cutout'
   /** put the old silhouette flaps / fringe strips back on as well */
   flaps: boolean
@@ -296,7 +303,10 @@ function makeMaterial(
   const mat = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
   if (isShell) {
     if (look.alpha === 'hashed') mat.alphaHash = true
-    else mat.alphaTest = 0.5
+    else {
+      mat.alphaTest = 0.5
+      mat.alphaToCoverage = true
+    }
   }
   const keep = keepOff.slice(0, MAX_KEEP_OFF)
   const cut = new THREE.Vector2(look.shellCut[0], look.shellCut[1]).addScalar((shell - 1) * look.shellRise)
@@ -313,6 +323,8 @@ function makeMaterial(
       uAO: { value: look.aoStrength },
       uNormalStrength: { value: look.normalStrength },
       uShellOffset: { value: shell * look.shellStep },
+      uShellSag: { value: shell * look.shellSag },
+      uSilhouette: { value: look.silhouette },
       uCut: { value: cut },
       uKeepOff: { value: keep.map((k) => new THREE.Vector4(...k.p, k.r)) },
       uBare: { value: bare.reduce((m, r) => m | (1 << r), 0) },
@@ -320,9 +332,12 @@ function makeMaterial(
     shader.vertexShader = restPoseVaryings(shader.vertexShader).replace('#include <common>', `#include <common>\n        varying mat3 vObjToView;`)
     if (isShell)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n        uniform float uShellOffset;`)
-        // after skinning: push out along the (skinned) normal
-        .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n        transformed += normalize(objectNormal) * uShellOffset;`)
+        .replace('#include <common>', `#include <common>\n        uniform float uShellOffset;\n        uniform float uShellSag;`)
+        // after skinning: push out along the (skinned) normal, and let it hang
+        .replace(
+          '#include <skinning_vertex>',
+          `#include <skinning_vertex>\n        transformed += normalize(objectNormal) * uShellOffset;\n        transformed.y -= uShellSag;`,
+        )
     else
       shader.vertexShader = shader.vertexShader.replace(
         '#include <skinnormal_vertex>',
@@ -340,6 +355,7 @@ function makeMaterial(
         ${stripGlsl(colors.length)}
         uniform float uNormalStrength;
         uniform vec2 uCut;
+        uniform float uSilhouette;
         ${keep.length ? `uniform vec4 uKeepOff[${keep.length}];` : ''}
         varying mat3 vObjToView;
         vec3 stripDn;`,
@@ -355,6 +371,10 @@ function makeMaterial(
             isShell
               ? `float a = smoothstep(uCut.x, uCut.y, sh) * (1.0 - bare);
           ${keep.length ? `for (int i = 0; i < ${keep.length}; i++) a *= smoothstep(uKeepOff[i].w, uKeepOff[i].w * 1.35, distance(vObjPos, uKeepOff[i].xyz));` : ''}
+          // edge-on, fade toward uSilhouette (vNormal / vViewPosition: the interpolated view-space normal and
+          // the fragment's position, before the normal map)
+          float facing = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          a *= mix(uSilhouette, 1.0, smoothstep(0.08, 0.4, facing));
           diffuseColor.a = a;`
               : ''
           }
