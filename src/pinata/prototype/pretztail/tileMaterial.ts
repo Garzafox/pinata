@@ -1,0 +1,142 @@
+// PROTOTYPE — the body's paper-tile look, independent of UVs.
+//   1. Each fragment projects onto an object-space plane (x, y or z) and snaps to a grid of tiles a little
+//      wider than tall (~1.3:1), in loose brick rows: each row slid by a random amount, each tile's width
+//      jittered ±15% and its edges turned ±5°. The plane is picked per tile (the one the surface faces
+//      most, nudged by a per-tile coin flip), so where planes meet the seam steps along tile edges.
+//   2. The tile's centre is lifted back onto the surface (tangent plane) and looked up in a coarse 3D grid of
+//      band regions painted per part on the CPU. The whole tile takes that one region, so band edges are
+//      stepped tile by tile.
+//   3. Per tile: ±20% value around the region colour (hue fixed), a slightly darker edge so each square
+//      reads on its own, and a hint of shingling (lower lip lighter than the top).
+import * as THREE from 'three'
+import { PALETTE, REGIONS, TILE_H, TILE_W, VOX, type Tiles } from './fox'
+
+export interface TileLook {
+  /** how dark each tile's edge gets (0 = black, 1 = none) */
+  shingle: number
+  /** per-tile value spread (0.2 = ±20%) */
+  value: number
+  /** per-tile normal wobble */
+  tilt: number
+  roughness: number
+}
+
+export function tileMaterial(tiles: Tiles, look: TileLook) {
+  const tex = new THREE.Data3DTexture(tiles.data, ...tiles.dims)
+  tex.format = THREE.RedFormat
+  tex.type = THREE.UnsignedByteType
+  tex.minFilter = THREE.NearestFilter
+  tex.magFilter = THREE.NearestFilter
+  tex.unpackAlignment = 1
+  tex.needsUpdate = true
+
+  const colors = REGIONS.map((r) => new THREE.Color().setRGB(PALETTE[r][0] / 255, PALETTE[r][1] / 255, PALETTE[r][2] / 255, THREE.SRGBColorSpace))
+
+  const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uRegions = { value: tex }
+    shader.uniforms.uMin = { value: new THREE.Vector3(...tiles.min) }
+    shader.uniforms.uDims = { value: new THREE.Vector3(...tiles.dims) }
+    shader.uniforms.uVox = { value: VOX }
+    shader.uniforms.uTile = { value: new THREE.Vector2(TILE_W, TILE_H) }
+    shader.uniforms.uLook = { value: new THREE.Vector3(look.shingle, look.value, look.tilt) }
+    shader.uniforms.uPal = { value: colors }
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vObjPos;
+        varying vec3 vObjN;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vObjPos = transformed;
+        vObjN = objectNormal;`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform highp sampler3D uRegions;
+        uniform vec3 uMin;
+        uniform vec3 uDims;
+        uniform float uVox;
+        uniform vec2 uTile;
+        uniform vec3 uLook;
+        uniform vec3 uPal[${REGIONS.length}];
+        varying vec3 vObjPos;
+        varying vec3 vObjN;
+        float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
+        // plane coordinates for axis a: the second component always runs "up" the rows
+        vec2 planeUv(float a, vec3 p) { return a == 0.0 ? p.zy : a == 1.0 ? p.zx : p.xy; }
+        float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        // one column boundary of a row, jittered ±15% of a tile width
+        float colEdge(float k, float row) { return k + (h2(vec2(k, row)) - 0.5) * 0.3; }
+        // loose brick grid: every row slides by its own random amount and every tile's width is jittered.
+        // Returns the cell id (column, row); f = position inside the tile (0…1), w = the tile's width in
+        // tiles, ctr = the tile's centre in plane coordinates.
+        vec2 brickCell(vec2 uv, out vec2 f, out float w, out vec2 ctr) {
+          vec2 g = uv / uTile;
+          float row = floor(g.y);
+          float shift = h2(vec2(row, 3.7));
+          float x = g.x + shift;
+          float k = floor(x);
+          float a = colEdge(k, row);
+          float b = colEdge(k + 1.0, row);
+          if (x < a) { k -= 1.0; b = a; a = colEdge(k, row); }
+          else if (x >= b) { k += 1.0; a = b; b = colEdge(k + 1.0, row); }
+          w = b - a;
+          f = vec2((x - a) / w, g.y - row);
+          ctr = vec2((a + b) * 0.5 - shift, row + 0.5) * uTile;
+          return vec2(k, row);
+        }
+        vec4 tileId;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          vec3 on = normalize(vObjN);
+          vec3 an = abs(on);
+          // choose a plane per tile: the one the surface faces most, with a per-tile nudge so the seam is stepped
+          float ax = 0.0; float bestScore = -1.0; vec2 c = vec2(0.0); vec2 tf = vec2(0.0); float tw = 1.0; vec2 cc = vec2(0.0);
+          for (int i = 0; i < 3; i++) {
+            float a = float(i);
+            vec2 f; float w; vec2 ctr;
+            vec2 ci = brickCell(planeUv(a, vObjPos), f, w, ctr);
+            float score = an[i] + (tileHash(vec4(ci, a, 9.0)) - 0.5) * 0.3;
+            if (score > bestScore) { bestScore = score; ax = a; c = ci; tf = f; tw = w; cc = ctr; }
+          }
+          vec2 uv = planeUv(ax, vObjPos);
+          float na = ax == 0.0 ? on.x : ax == 1.0 ? on.y : on.z;
+          float depth = ax == 0.0 ? vObjPos.x : ax == 1.0 ? vObjPos.y : vObjPos.z;
+          vec2 nuv = planeUv(ax, on);
+          // the tile's centre, back on the surface (tangent plane)
+          float dc = depth - dot(nuv, cc - uv) / na;
+          vec3 P = ax == 0.0 ? vec3(dc, cc.y, cc.x) : ax == 1.0 ? vec3(cc.y, dc, cc.x) : vec3(cc.x, cc.y, dc);
+          int region = int(texture(uRegions, (P - uMin) / (uDims * uVox)).r * 255.0 + 0.5);
+          tileId = vec4(c, ax + (na > 0.0 ? 0.0 : 3.0), float(region));
+          float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y;
+          // each tile turned by up to ±5°: its darker edge is measured in its own rotated frame
+          float ang = (tileHash(tileId + 8.3) - 0.5) * 0.175;
+          vec2 half_ = vec2(tw * uTile.x, uTile.y) * 0.5;
+          vec2 q = (tf - 0.5) * half_ * 2.0;
+          q = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * q;
+          vec2 e = half_ - abs(q);
+          float edge = min(e.x, e.y);
+          float shade = mix(uLook.x, 1.0, smoothstep(-0.001, 0.0045, edge));
+          // a hint of shingling: lower lip a touch lighter than the top
+          shade *= mix(1.05, 0.94, tf.y);
+          diffuseColor.rgb = uPal[region] * v * shade;
+        }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z);`,
+      )
+  }
+  m.customProgramCacheKey = () => 'pretztail-tiles-3'
+  return { material: m, texture: tex }
+}
