@@ -51,95 +51,51 @@ interface Pose {
   tailGirth: number
 }
 
-const POSES: Record<View, Pose> = {
-  // standing, seen from the front-right
-  threequarter: {
-    torso: { front: [0.1, 0.46, 0], back: [-0.18, 0.44, 0], rFront: 0.15, rBack: 0.135 },
-    head: [0.36, 0.78, 0],
-    pitch: -0.16,
-    yaw: 0.18,
-    earBack: [0.08, 0.04],
-    earSplay: [0.14, 0.14],
-    tail: [
-      [-0.2, 0.47, 0],
-      [-0.57, 0.52, 0],
-      [-0.97, 0.58, 0],
-      // the end swings up and toward the camera, so the white tip shows past the bulb
-      [-1.36, 0.65, -0.06],
-      [-1.72, 0.76, -0.2],
-    ],
-    legs: {
-      FL: [[0.1, 0.4, 0.085], [0.11, 0.22, 0.09], [0.12, 0.06, 0.09]],
-      FR: [[0.1, 0.4, -0.085], [0.11, 0.22, -0.09], [0.12, 0.06, -0.09]],
-      BL: [[-0.18, 0.38, 0.085], [-0.19, 0.22, 0.09], [-0.2, 0.06, 0.09]],
-      BR: [[-0.18, 0.38, -0.085], [-0.19, 0.22, -0.09], [-0.2, 0.06, -0.09]],
-    },
-    legR: [0.066, 0.06, 0.06],
-    mouthOpen: true,
-    lip: 0.011,
-    snout: 1,
-    earFace: 0.3,
-    tailGirth: 1.12,
+/**
+ * The one rest body every view is built from (standing, straight legs, tail out behind, head straight ahead); the
+ * views' poses — the leap, the float — are reached through the rig (see foxPose).
+ */
+const NEUTRAL: Pose = {
+  torso: { front: [0.1, 0.46, 0], back: [-0.18, 0.44, 0], rFront: 0.15, rBack: 0.135 },
+  head: [0.36, 0.78, 0],
+  pitch: -0.16,
+  yaw: 0,
+  earBack: [0.08, 0.04],
+  earSplay: [0.14, 0.14],
+  tail: [
+    [-0.2, 0.47, 0],
+    [-0.57, 0.52, 0],
+    [-0.97, 0.58, 0],
+    [-1.37, 0.64, 0],
+    [-1.75, 0.7, 0],
+  ],
+  legs: {
+    FL: [[0.1, 0.4, 0.085], [0.11, 0.22, 0.09], [0.12, 0.06, 0.09]],
+    FR: [[0.1, 0.4, -0.085], [0.11, 0.22, -0.09], [0.12, 0.06, -0.09]],
+    BL: [[-0.18, 0.38, 0.085], [-0.19, 0.22, 0.09], [-0.2, 0.06, 0.09]],
+    BR: [[-0.18, 0.38, -0.085], [-0.19, 0.22, -0.09], [-0.2, 0.06, -0.09]],
   },
-  // leaping, seen from the fox's left
-  side: {
-    torso: { front: [0.12, 0.45, 0], back: [-0.2, 0.43, 0], rFront: 0.15, rBack: 0.135 },
-    head: [0.5, 0.7, 0],
-    pitch: -0.06,
-    yaw: 0,
-    earBack: [0.8, 1.0],
-    earSplay: [0.1, 0.1],
-    tail: [
-      [-0.26, 0.5, 0],
-      [-0.62, 0.59, 0],
-      [-1.0, 0.69, 0],
-      [-1.38, 0.79, 0],
-      [-1.72, 0.88, 0],
-    ],
-    // hip → knee/elbow → wrist → paw: front legs reach forward and down, hind legs fold back with a knee
-    legs: {
-      FL: [[0.1, 0.36, 0.08], [0.2, 0.22, 0.09], [0.3, 0.08, 0.1], [0.36, 0.05, 0.1]],
-      FR: [[0.05, 0.36, -0.08], [0.12, 0.2, -0.09], [0.2, 0.06, -0.1], [0.26, 0.03, -0.1]],
-      BL: [[-0.2, 0.36, 0.08], [-0.1, 0.2, 0.09], [-0.24, 0.1, 0.1], [-0.31, 0.06, 0.1]],
-      BR: [[-0.16, 0.36, -0.08], [-0.05, 0.19, -0.09], [-0.18, 0.07, -0.1], [-0.25, 0.03, -0.1]],
-    },
-    legR: [0.075, 0.062, 0.05, 0.058],
-    mouthOpen: false,
-    lip: 0.011,
-    snout: 1,
-    earFace: 0.85,
-    tailGirth: 0.96,
-  },
-  // flying/sitting: legs tucked, tail curled up behind, seen from the front-left
-  fringe: {
-    torso: { front: [0.1, 0.54, 0], back: [-0.1, 0.43, 0], rFront: 0.15, rBack: 0.135 },
-    head: [0.3, 0.82, 0],
-    pitch: -0.08,
-    yaw: 0.35,
-    earBack: [0.04, 0.04],
-    earSplay: [0.12, 0.12],
-    tail: [
-      [-0.14, 0.44, -0.04],
-      [-0.38, 0.48, -0.1],
-      [-0.56, 0.68, -0.14],
-      [-0.58, 0.94, -0.15],
-      [-0.48, 1.16, -0.14],
-      [-0.34, 1.3, -0.12],
-    ],
-    legs: {
-      FL: [[0.1, 0.46, 0.08], [0.2, 0.37, 0.09], [0.15, 0.29, 0.1]],
-      FR: [[0.1, 0.46, -0.08], [0.22, 0.38, -0.09], [0.18, 0.3, -0.1]],
-      BL: [[-0.08, 0.4, 0.1], [0.04, 0.34, 0.13], [0.0, 0.27, 0.12]],
-      BR: [[-0.08, 0.4, -0.1], [0.04, 0.34, -0.13], [0.0, 0.27, -0.12]],
-    },
-    legR: [0.066, 0.06, 0.06],
-    mouthOpen: false,
-    lip: 0.013,
-    snout: 1.3,
-    earFace: 0.55,
-    tailGirth: 1,
-  },
+  legR: [0.066, 0.06, 0.06],
+  mouthOpen: true,
+  lip: 0.011,
+  snout: 1,
+  earFace: 0.3,
+  tailGirth: 1.12,
 }
+
+/** What a view changes on the rest body: its look (the face, proportions) — not its pose. */
+type ViewLook = Pick<Pose, 'mouthOpen' | 'lip' | 'snout' | 'earFace' | 'tailGirth'>
+const LOOKS_BY_VIEW: Record<View, ViewLook> = {
+  // standing, seen from the front-right: mouth open
+  threequarter: { mouthOpen: true, lip: 0.011, snout: 1, earFace: 0.3, tailGirth: 1.12 },
+  // leaping, seen from the fox's left: the ears' hearts turned to the camera
+  side: { mouthOpen: false, lip: 0.011, snout: 1, earFace: 0.85, tailGirth: 0.96 },
+  // flying, seen from the front-left: a longer snout
+  fringe: { mouthOpen: false, lip: 0.013, snout: 1.3, earFace: 0.55, tailGirth: 1 },
+}
+/** Each view's head turn toward its camera (rad, + = toward the fox's left), and the animation it opens with. */
+export const VIEW_HEAD_YAW: Record<View, number> = { threequarter: 0.18, side: 0, fringe: 0.35 }
+export const DEFAULT_CLIP: Record<View, FoxClip> = { threequarter: 'idle', side: 'run', fringe: 'float' }
 
 // ── shape ───────────────────────────────────────────────────────────────────
 /** Tail radius along its length: a thick carrot — narrows only near the body, then stays wide (TAIL_TIP cones it off). */
@@ -320,6 +276,8 @@ export const BONES = [
   'tail0',
   'tail1',
   'tail2',
+  'tail3',
+  'tail4',
   ...LEGS.map((k) => `leg${k}` as const),
   ...LEGS.map((k) => `knee${k}` as const),
   ...LEGS.map((k) => `paw${k}` as const),
@@ -333,6 +291,8 @@ const PARENT: Record<BoneName, BoneName | null> = {
   tail0: 'root',
   tail1: 'tail0',
   tail2: 'tail1',
+  tail3: 'tail2',
+  tail4: 'tail3',
   ...(Object.fromEntries(LEGS.flatMap((k) => [[`leg${k}`, 'root'], [`knee${k}`, `leg${k}`], [`paw${k}`, `knee${k}`]])) as Record<
     `leg${LegKey}` | `knee${LegKey}` | `paw${LegKey}`,
     BoneName
@@ -347,7 +307,7 @@ export interface Bone {
   pivot: V3
 }
 /** where the tail's bones start, as fractions of its length */
-const TAIL_JOINTS = [0, 0.32, 0.62]
+const TAIL_JOINTS = [0, 0.2, 0.4, 0.6, 0.8]
 /** how softly neighbouring parts share a point (fox units): wider = smoother bends at the joins */
 const SKIN_SOFT = 0.035
 
@@ -374,13 +334,9 @@ function partBones(name: string, t: number, legJoints: LegJoints): [BoneName, nu
     ]
   }
   if (name === 'tail') {
-    const a = smooth(TAIL_JOINTS[1]! - 0.1, TAIL_JOINTS[1]! + 0.1, t)
-    const b = smooth(TAIL_JOINTS[2]! - 0.1, TAIL_JOINTS[2]! + 0.1, t)
-    return [
-      ['tail0', 1 - a],
-      ['tail1', a - b],
-      ['tail2', b],
-    ]
+    // soft bends across each joint (a fat tube: wide windows, so a curl doesn't pinch)
+    const s = TAIL_JOINTS.map((u, i) => (i === 0 ? 1 : smooth(u - 0.09, u + 0.09, t)))
+    return TAIL_JOINTS.map((_, i) => [`tail${i}` as BoneName, s[i]! - (s[i + 1] ?? 0)])
   }
   if (name.startsWith('leg')) {
     // the body → the upper leg near the hip, then soft bends (a tube, not a hinge) across the knee and the paw joint
@@ -462,6 +418,11 @@ export function boneAt(grid: Tiles, p: V3): number {
 }
 
 // ── animation ───────────────────────────────────────────────────────────────
+/** The animations (clips): any of them plays on any view. */
+export const FOX_CLIPS = ['idle', 'walk', 'run', 'float', 'hop'] as const
+export type FoxClip = (typeof FOX_CLIPS)[number]
+export const isFoxClip = (c: string): c is FoxClip => (FOX_CLIPS as readonly string[]).includes(c)
+
 /** How much of each motion (1 = as designed, 0 = still), and the leg cycle's rate (Hz). */
 export interface FoxAmount {
   breathe: number
@@ -472,8 +433,12 @@ export interface FoxAmount {
   /** how much the knees and paws bend in the leg motions */
   knees: number
   gait: number
+  /** hop: how high */
+  hop: number
+  /** float: how far the tail curls up */
+  curl: number
 }
-export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, knees: 1, gait: 2.2 }
+export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, knees: 1, gait: 2.2, hop: 1, curl: 1 }
 
 /** A pose: the body's offset (fox units) and scale (breathing, squash), and each bone's turn (rad; Euler x, y, z, YZX). */
 export interface FoxPose {
@@ -519,36 +484,86 @@ function twitch(t: number, period: number, offset: number) {
   return (u / 0.07) * Math.exp(1 - u / 0.07) * Math.cos((2 * Math.PI * u) / 0.42)
 }
 
-/** The fox's pose at animation time t: a pure function of t, so scrubbing is exact. */
-export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPose {
+/**
+ * Where a leg is in its stride at u (0…1): `pos` +1 reaching forward … −1 pushed back; `fold` how tucked it is on
+ * the way forward (0 planted … 1 folded); `push` the toe-off at the end of the stance; `load` the weight on it.
+ * The stance (planted) takes the first `stance` of the cycle.
+ */
+function stride(u: number, stance: number) {
+  const w = ((u % 1) + 1) % 1
+  if (w < stance) {
+    const s = w / stance
+    return { pos: Math.cos(Math.PI * s), fold: 0, push: smooth(0.65, 1, s), load: Math.sin(Math.PI * s) }
+  }
+  const s = (w - stance) / (1 - stance)
+  // lingers folded under, then reaches out to land
+  return { pos: -Math.cos(Math.PI * smooth(0.05, 0.95, s)), fold: Math.sin(Math.PI * s) ** 0.8, push: 1 - smooth(0, 0.3, s), load: 0 }
+}
+
+/**
+ * A stride's leg angles, [upper, lower, paw] as `bend` takes them. The front leg folds at the elbow and wrist (the paw
+ * curls back and up); the hind leg at the stifle and hock (the shin swings back and up, the foot hangs under it). While
+ * planted, the paw stays flat (its turns cancel the leg's); at toe-off it pushes back.
+ */
+function strideAngles(hind: boolean, st: ReturnType<typeof stride>, reach: number, fold: number): [number, number, number] {
+  const upper = reach * st.pos + (hind ? 0.08 : 0) * st.fold
+  if (hind) {
+    const knee = 0.12 * st.load + 1.15 * fold * st.fold
+    const flat = knee - upper
+    return [upper, knee, (1 - st.fold) * flat - 0.35 * st.push * (1 - st.fold) + 0.55 * fold * st.fold]
+  }
+  const knee = 0.08 * st.load + 1.05 * fold * st.fold
+  const flat = upper - knee
+  return [upper, knee, (1 - st.fold) * flat + 0.3 * st.push * (1 - st.fold) + 0.95 * fold * st.fold]
+}
+
+/** Where each leg is in the cycle when the stride starts (fractions of a stride). */
+export const GAIT_PHASE: Record<'run' | 'walk', Record<LegKey, number>> = {
+  run: { BL: 0, BR: 0.1, FL: 0.12, FR: 0.22 },
+  walk: { BL: 0, FL: 0.25, BR: 0.5, FR: 0.75 },
+}
+
+/** The run's still (the reference's leap): front legs reaching, hind legs gathered, as [upper, lower, paw]. */
+const LEAP: Record<LegKey, [number, number, number]> = {
+  FL: [0.7, 0.15, -0.1],
+  FR: [0.55, 0.2, -0.05],
+  BL: [0.45, 1.2, 0.35],
+  BR: [0.3, 1.05, 0.3],
+}
+
+/**
+ * The fox's pose for a clip at animation time t: a pure function of t, so scrubbing is exact. `still` gives the clip's
+ * posture without its motion (the frozen screenshots).
+ */
+export function foxPose(clip: FoxClip, t: number, a: FoxAmount = FOX_AMOUNT, still = false): FoxPose {
   const TAU = 2 * Math.PI
+  const m = still ? 0 : 1
   const rot: FoxPose['rot'] = {}
-  const breathe = Math.sin(TAU * 0.4 * t)
+  const breathe = m * Math.sin(TAU * 0.4 * t)
   const offset: V3 = [0, a.breathe * 0.008 * breathe, 0]
   const scale: V3 = [1, 1, 1].map(() => 1 + a.breathe * 0.012 * breathe) as V3
   const root: V3 = [0, 0, 0]
   // head: looks around, and nods a touch with each breath
-  const [yaw, pitch, tilt] = lookAround(t)
+  const [yaw, pitch, tilt] = still ? [0, 0, 0] : lookAround(t)
   const head: V3 = [a.head * tilt, a.head * yaw, a.head * pitch + a.breathe * 0.015 * breathe]
   // ears: independent flicks back and out, and a slow drift
-  ;(['earL', 'earR'] as const).forEach((ear, i) => {
+  const ears = (['earL', 'earR'] as const).map((ear, i) => {
     const side = i === 0 ? 1 : -1
-    const f = twitch(t, [2.9, 3.7][i]!, [0.4, 2.3][i]!) + 0.6 * twitch(t, [2.9, 3.7][i]!, [0.4 - 0.45, 2.3 - 0.45][i]!)
-    const drift = 0.05 * Math.sin(TAU * 0.3 * t + i * 2)
-    rot[ear] = [a.ears * (side * 0.22 * f + side * drift), 0, a.ears * (0.38 * f + drift)]
+    const f = m * (twitch(t, [2.9, 3.7][i]!, [0.4, 2.3][i]!) + 0.6 * twitch(t, [2.9, 3.7][i]!, [0.4 - 0.45, 2.3 - 0.45][i]!))
+    const drift = m * 0.05 * Math.sin(TAU * 0.3 * t + i * 2)
+    const r: V3 = [a.ears * (side * 0.22 * f + side * drift), 0, a.ears * (0.38 * f + drift)]
+    rot[ear] = r
+    return r
   })
   // tail: a lazy S-swing, each bone a beat behind the one before
   const wag = TAU * 0.55 * t
-  TAIL_JOINTS.forEach((_, k) => {
-    rot[`tail${k}` as BoneName] = [0, a.tail * 0.3 * Math.sin(wag - k * 0.9), a.tail * 0.07 * Math.sin(wag * 2 - k * 0.9 + 1)]
-  })
-  // each leg: [upper leg, lower leg, paw] turns about z (+ = forward); a lower leg's − bends the knee back, and a paw's
-  // − curls it back (a front paw) while a hind paw's + folds the hock
+  const tail = TAIL_JOINTS.map((_, k): V3 => [0, m * a.tail * 0.2 * Math.sin(wag - k * 0.7), m * a.tail * 0.05 * Math.sin(wag * 2 - k * 0.7 + 1)])
+  // each leg: [upper leg, lower leg, paw] turns about z (+ = forward); a lower leg's + bends the knee back, and a
+  // front paw's + curls it back while a hind paw's + folds the hock. `spread` turns the leg out from the midline.
   const legs = {} as Record<LegKey, [V3, V3, V3]>
   const L = a.legs
   const K = a.knees
-  // `spread`: the upper leg turned out, away from the body's midline (rad), so a folded paw clears its neighbour
-  const bend = (k: LegKey, upper: number, knee: number, paw: number, roll = 0, spread = 0) => {
+  const bend = (k: LegKey, [upper, knee, paw]: [number, number, number], roll = 0, spread = 0) => {
     const hind = k[0] === 'B'
     const side = k[1] === 'L' ? 1 : -1
     legs[k] = [
@@ -557,57 +572,67 @@ export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPo
       [0, 0, K * paw * (hind ? 1 : -1)],
     ]
   }
-  if (view === 'side') {
-    // a cartoon gallop: each leg reaches forward straight, plants and pushes back, then folds up under the body (knee
-    // bent, paw tucked) on its way forward again. The legs land one after another, and the body bounces twice a stride.
-    const g = TAU * a.gait * t
-    // the front pair well apart in time, so they never fold past each other at the same moment
-    const phase: Record<LegKey, number> = { FL: 0, FR: -0.95, BL: Math.PI + 0.35, BR: Math.PI - 0.45 }
+  for (const k of LEGS) bend(k, [0, 0, 0])
+
+  if (clip === 'run' || clip === 'walk') {
+    const run = clip === 'run'
+    const g = TAU * a.gait * (run ? 1 : 0.42) * t
+    const u = g / TAU
+    // run: a bounding gallop (the hind pair lands, the front pair just after, each pair slightly split); walk: four
+    // beats, each leg a quarter apart. The timing keeps the front and hind legs on one side from meeting under the
+    // body (see GAIT_PHASE); pushed harder (the Legs / Knees sliders past 1) the hind legs also turn out more.
+    const phase = run ? GAIT_PHASE.run : GAIT_PHASE.walk
     for (const k of LEGS) {
-      const f = g + phase[k]
-      // a skewed arc: a quick swing forward, a longer push back
-      const upper = 0.32 * Math.sin(f + 0.3 * Math.sin(f))
-      const fold = Math.max(0, Math.cos(f - 0.25)) ** 1.4
       const hind = k[0] === 'B'
-      // paws keep flat to the ground while planted
-      bend(
-        k,
-        upper,
-        0.1 + (hind ? 0.85 : 1.0) * fold,
-        (hind ? 0.75 : 0.9) * fold + 0.45 * upper * (1 - fold) * (hind ? -1 : 1),
-        0,
-        // turned out as they fold; the hind legs well out, so they pass outside the front legs on the same side
-        (hind ? 0.34 * Math.max(1, L) : 0.04) + 0.2 * fold,
-      )
+      if (still && run) {
+        bend(k, LEAP[k])
+        continue
+      }
+      const st = stride(u + phase[k], run ? 0.45 : 0.62)
+      const reach = run ? (hind ? 0.4 : 0.44) : hind ? 0.24 : 0.26
+      const extra = Math.max(0, L * K - 1)
+      bend(k, strideAngles(hind, st, reach, run ? 1 : 0.55), 0, hind ? 0.05 + 0.12 * extra : 0.02)
     }
-    // up as the legs pass under, down at each landing, with a squash
-    const up = Math.abs(Math.sin(g))
-    offset[1] += L * (0.085 * up - 0.04)
-    const land = L * Math.max(0, 1 - up * 3) ** 2
-    scale[0] *= 1 + 0.06 * land
-    scale[1] *= 1 - 0.08 * land
-    scale[2] *= 1 + 0.04 * land
-    root[2] = L * 0.06 * Math.sin(g + 0.3)
-    // the head rides it out, a little behind; ears and tail follow through a few frames later
-    head[2] -= L * 0.06 * Math.sin(2 * g - 1.9)
-    const follow = (lag: number) => Math.sin(2 * g - Math.PI / 2 - lag)
-    rot.earL![2] += L * 0.2 * follow(1.3)
-    rot.earR![2] += L * 0.2 * follow(1.5)
-    TAIL_JOINTS.forEach((_, k) => (rot[`tail${k}` as BoneName]![2] -= L * 0.1 * follow(1 + k * 0.6)))
-  } else if (view === 'threequarter') {
-    // idle weight shift from side to side: the legs stay planted and the loaded side's knees give a little, each leg a
-    // beat apart. Now and then the near front paw lifts: the knee bends and the paw curls.
-    const shift = Math.sin(TAU * 0.22 * t)
+    if (run) {
+      // up as the legs gather, down at each landing (twice a stride), with a squash; the body rocks nose-up at the push
+      const up = m * Math.abs(Math.sin(g))
+      offset[1] += L * (0.085 * up - 0.04 * m)
+      const land = m * L * Math.max(0, 1 - up * 3) ** 2
+      scale[0] *= 1 + 0.06 * land
+      scale[1] *= 1 - 0.08 * land
+      scale[2] *= 1 + 0.04 * land
+      root[2] = m * L * 0.06 * Math.sin(g + 0.3)
+      // ears streaming back, tail out behind and up a touch; the head rides it out a little behind, and the ears and
+      // tail follow through a few frames later
+      ears[0]![2] += 0.75
+      ears[1]![2] += 0.95
+      head[2] += 0.08 - m * L * 0.06 * Math.sin(2 * g - 1.9)
+      tail[0]![2] -= 0.12
+      const follow = (lag: number) => m * Math.sin(2 * g - Math.PI / 2 - lag)
+      ears[0]![2] += L * 0.2 * follow(1.3)
+      ears[1]![2] += L * 0.2 * follow(1.5)
+      tail.forEach((r, k) => (r[2] -= L * 0.08 * follow(1 + k * 0.5)))
+    } else {
+      // an easy walk: a small bob twice a stride, a sway from side to side, the head nodding along
+      offset[1] += m * L * 0.012 * Math.cos(2 * g)
+      root[0] = m * L * 0.03 * Math.sin(g)
+      head[2] += m * L * 0.03 * Math.cos(2 * g - 0.6)
+      ears.forEach((r, i) => (r[2] += m * L * 0.06 * Math.cos(2 * g - 1.4 - i * 0.2)))
+    }
+  } else if (clip === 'idle') {
+    // weight shift from side to side: the legs stay planted and the loaded side's knees give a little, each leg a beat
+    // apart. Now and then the near front paw lifts: the knee bends and the paw curls.
+    const shift = m * Math.sin(TAU * 0.22 * t)
     root[0] = L * 0.035 * shift
     offset[2] = L * 0.012 * shift
     const u = ((t % 4.8) + 4.8) % 4.8
-    const lift = u > 3.1 && u < 4.25 ? Math.sin((Math.PI * (u - 3.1)) / 1.15) ** 2 : 0
+    const lift = m * (u > 3.1 && u < 4.25 ? Math.sin((Math.PI * (u - 3.1)) / 1.15) ** 2 : 0)
     const delay: Record<LegKey, number> = { FL: 0, FR: 0.35, BL: 0.7, BR: 1.0 }
     for (const k of LEGS) {
       const side = k[1] === 'L' ? 1 : -1
-      const give = 0.12 * Math.max(0, side * Math.sin(TAU * 0.22 * t - delay[k]))
+      const give = m * 0.12 * Math.max(0, side * Math.sin(TAU * 0.22 * t - delay[k]))
       // upper forward by half the knee bend, paw back by half: the foot stays under the leg
-      bend(k, give / 2, give, give / 2, -root[0])
+      bend(k, [give / 2, give, k[0] === 'B' ? give / 2 : -give / 2], -root[0])
     }
     const fr = legs.FR
     fr[0][2] += L * 0.28 * lift
@@ -616,26 +641,59 @@ export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPo
     fr[1][2] -= K * 1.15 * lift
     fr[2][2] -= K * 0.8 * lift
     head[2] -= a.head * 0.1 * lift
-  } else {
-    // flying: a slow float, the tucked legs paddling, each at its own pace
+  } else if (clip === 'float') {
+    // flying: the body tipped nose-up and bobbing, the head held level, the legs tucked and paddling (each side's front
+    // and hind together, the sides alternating), the tail curled up over the back
     const f = TAU * 0.5 * t
-    offset[1] += a.breathe * 0.035 * Math.sin(f)
-    root[2] = a.breathe * 0.04 * Math.sin(f + 1)
+    const tip = 0.42
+    offset[1] += m * a.breathe * 0.035 * Math.sin(f) + 0.06
+    root[2] = tip + m * a.breathe * 0.04 * Math.sin(f + 1)
+    head[2] -= tip - 0.08
+    ears.forEach((r) => (r[2] += 0.06))
     const base = TAU * a.gait * 0.55 * t
-    // each side's front and hind legs roughly together (so they don't paddle into each other), the sides alternating,
-    // with small offsets so nothing moves exactly in step
-    const pace: Record<LegKey, [number, number]> = { FL: [1, 0], FR: [1, Math.PI + 0.3], BL: [1, 0.35], BR: [1, Math.PI + 0.6] }
+    const pace: Record<LegKey, number> = { FL: 0, FR: Math.PI + 0.3, BL: 0.35, BR: Math.PI + 0.6 }
     for (const k of LEGS) {
-      const p = base * pace[k][0] + pace[k][1]
-      const hind = k[0] === 'B'
-      // turned out, so the tucked front and hind paws paddle past each other
-      // (the front knees bend forward here: the tucked forepaws curl up in front, clear of the hind legs)
-      const knee = hind ? 0.3 + 0.3 * Math.sin(p + 1.3) : -(0.15 + 0.2 * Math.sin(p + 1.3))
-      bend(k, hind ? 0.18 * Math.sin(p) : 0.16 + 0.2 * Math.sin(p), knee, 0.25 * Math.sin(p + 2.2), 0, hind ? 0.36 : 0.18)
+      const p = m * Math.sin(base + pace[k])
+      const q = m * Math.sin(base + pace[k] + 1.3)
+      if (k[0] === 'B') bend(k, [1.0 + 0.14 * p, 1.5 + 0.2 * q, 0.9 + 0.15 * p], 0, 0.12)
+      else bend(k, [0.8 + 0.18 * p, 1.35 + 0.25 * q, 0.5 + 0.2 * p], 0, 0.06)
     }
+    const c = a.curl
+    const curl = [-0.6, -0.5, -0.55, -0.5, -0.35]
+    tail.forEach((r, k) => {
+      r[2] += c * curl[k]! + m * a.tail * 0.06 * Math.sin(f - k * 0.5)
+      r[1] *= 0.5
+    })
+    tail[0]![1] -= 0.15
+  } else {
+    // hop: crouch (anticipation), spring up stretched, tuck in the air, land in a squash and settle — about once a second
+    const u = m * ((((t * 0.9) % 1) + 1) % 1)
+    const air = u > 0.3 && u < 0.78 ? (u - 0.3) / 0.48 : -1
+    const h = air >= 0 ? 4 * air * (1 - air) : 0
+    const crouch = still ? 0 : Math.sin(Math.PI * smooth(0, 0.3, u)) * (u < 0.3 ? 1 : 0) + Math.sin(Math.PI * smooth(0.78, 1, u)) * (u > 0.78 ? 1 : 0)
+    const launch = u > 0.24 && u < 0.45 ? Math.sin((Math.PI * (u - 0.24)) / 0.21) : 0
+    const tuck = air >= 0 ? Math.sin(Math.PI * air) : 0
+    offset[1] += a.hop * 0.32 * h - L * 0.07 * crouch
+    scale[0] *= 1 + 0.07 * crouch - 0.04 * launch
+    scale[1] *= 1 - 0.1 * crouch + 0.1 * launch
+    scale[2] *= 1 + 0.05 * crouch - 0.03 * launch
+    root[2] = -0.08 * crouch + 0.1 * launch - 0.06 * tuck
+    for (const k of LEGS) {
+      const hind = k[0] === 'B'
+      // crouch: knees bend with the paws flat; in the air: tucked up
+      const c: [number, number, number] = hind ? [0.35, 0.7, 0.35] : [0.3, 0.6, 0.3]
+      const tk: [number, number, number] = hind ? [0.55, 1.2, 0.8] : [0.45, 1.1, 0.9]
+      bend(k, [0, 1, 2].map((i) => c[i]! * crouch + tk[i]! * tuck) as [number, number, number])
+    }
+    // ears and tail lag the body: up on the way up, flopping down as it lands
+    const lagH = air >= 0 ? 4 * Math.max(0, air - 0.15) * (1 - Math.max(0, air - 0.15)) : 0
+    ears.forEach((r) => (r[2] += 0.35 * (lagH - h) + 0.25 * crouch))
+    tail.forEach((r, k) => (r[2] += 0.25 * (h - lagH) - 0.1 * crouch * (k + 1) * 0.3))
+    head[2] += 0.1 * crouch - 0.08 * launch
   }
   rot.root = root
   rot.head = head
+  tail.forEach((r, k) => (rot[`tail${k}` as BoneName] = r))
   for (const k of LEGS) {
     rot[`leg${k}`] = legs[k][0]
     rot[`knee${k}`] = legs[k][1]
@@ -1188,7 +1246,7 @@ export interface Fox {
 }
 
 export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false): Fox {
-  const pose = POSES[view]
+  const pose: Pose = { ...NEUTRAL, ...LOOKS_BY_VIEW[view] }
   const { parts, earTips, bones, legJoints } = buildParts(pose)
   const H = headFrame(pose)
   const plain = foxField(parts)

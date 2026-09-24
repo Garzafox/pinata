@@ -20,6 +20,33 @@
   font: 500 12px/1.3 system-ui, sans-serif;
 }
 
+.pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 3px;
+}
+
+.field select {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--panel-ink);
+  font: inherit;
+}
+
+.field .label {
+  color: var(--panel-muted);
+}
+
 .head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -98,7 +125,8 @@
 .play:focus-visible,
 .toggle:focus-visible,
 .reset:focus-visible,
-.panel input:focus-visible {
+.panel input:focus-visible,
+.panel select:focus-visible {
   outline: 2px solid var(--panel-accent);
   outline-offset: 2px;
 }

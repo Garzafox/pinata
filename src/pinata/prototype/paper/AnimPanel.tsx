@@ -1,9 +1,18 @@
 // PROTOTYPE — shared by the piñata studies: a small floating panel to drive a model's animation by hand.
-// Play / pause, speed, a time scrubber, and one slider per motion (how much of it, 0 = off).
+// Which piñata (links between the study pages), which animation, play / pause, speed, a time scrubber, and one
+// slider per motion (how much of it, 0 = off).
 // The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
 // never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import s from './AnimPanel.module.css'
+
+/** The piñata study pages the panel switches between. */
+export const PINATAS = [
+  { key: 'fox', label: 'Fox (Pretztail)', to: '/prototype/pretztail' },
+  { key: 'colibri', label: 'Colibrí', to: '/prototype/colibri' },
+  { key: 'burro', label: 'Burro', to: '/prototype/burro' },
+] as const
+export type PinataKey = (typeof PINATAS)[number]['key']
 
 export interface AnimChannel {
   key: string
@@ -15,9 +24,20 @@ export interface AnimChannel {
   step?: number
   /** shown after the value, e.g. 'Hz' or '×' */
   unit?: string
+  /** only shown for these animations (default: all) */
+  only?: string[]
+}
+
+export interface AnimClip {
+  key: string
+  label: string
 }
 
 export interface AnimSpec {
+  /** which study page this is (selected in the piñata switcher) */
+  pinata: PinataKey
+  /** the animations to pick from (the first is the default unless `useAnimControls` is given one) */
+  clips: AnimClip[]
   /** the scrubber's range (s); the animation keeps running past it, the scrubber wraps */
   duration: number
   channels: AnimChannel[]
@@ -30,6 +50,8 @@ export interface AnimControls {
   speed: number
   /** animation time (s) */
   time: number
+  /** the selected clip's key */
+  clip: string
   values: Record<string, number>
 }
 
@@ -44,8 +66,14 @@ export function advance(c: AnimControls, dt: number) {
 const defaults = (spec: AnimSpec) => Object.fromEntries(spec.channels.map((ch) => [ch.key, ch.value]))
 
 /** The controls object (stable for the page's lifetime) and the panel to render next to the canvas. */
-export function useAnimControls(spec: AnimSpec, { hidden = false }: { hidden?: boolean } = {}): { controls: AnimControls; panel: ReactNode } {
-  const controls = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, values: defaults(spec) }), [spec])
+export function useAnimControls(
+  spec: AnimSpec,
+  { hidden = false, clip }: { hidden?: boolean; clip?: string } = {},
+): { controls: AnimControls; panel: ReactNode } {
+  const controls = useMemo<AnimControls>(
+    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec) }),
+    [spec, clip],
+  )
   const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} />
   return { controls, panel }
 }
@@ -56,6 +84,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
   const [playing, setPlaying] = useState(controls.playing)
   const [speed, setSpeed] = useState(controls.speed)
   const [values, setValues] = useState(controls.values)
+  const [clip, setClip] = useState(controls.clip)
   const [open, setOpen] = useState(true)
   const scrub = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLOutputElement>(null)
@@ -104,6 +133,42 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
 
   return (
     <section className={s.panel} aria-label="Animation controls">
+      <div className={s.pick}>
+        <label className={s.field}>
+          <span className={s.label}>Piñata</span>
+          <select
+            value={spec.pinata}
+            // a full page load: each study page builds its own scene and its own search params
+            onChange={(e) => window.location.assign(PINATAS.find((p) => p.key === e.target.value)!.to)}
+          >
+            {PINATAS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {spec.clips.length > 1 && (
+          <label className={s.field}>
+            <span className={s.label}>Animation</span>
+            <select
+              value={clip}
+              onChange={(e) => {
+                // a new clip starts from its beginning
+                controls.clip = e.target.value
+                controls.time = 0
+                setClip(e.target.value)
+              }}
+            >
+              {spec.clips.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
       <header className={s.head}>
         <button type="button" className={s.play} onClick={() => play(!playing)} aria-label={playing ? 'Pause' : 'Play'}>
           {playing ? '❚❚' : '▶'}
@@ -144,7 +209,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
               setSpeed(v)
             }}
           />
-          {spec.channels.map((ch) => (
+          {spec.channels.filter((ch) => !ch.only || ch.only.includes(clip)).map((ch) => (
             <Row
               key={ch.key}
               label={ch.label}

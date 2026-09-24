@@ -15,7 +15,11 @@ import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import {
   BONES,
+  DEFAULT_CLIP,
   FOX_AMOUNT,
+  type FoxClip,
+  VIEW_HEAD_YAW,
+  isFoxClip,
   FOX_LOOP,
   type Fox as FoxData,
   type Nose,
@@ -105,8 +109,16 @@ export const FOX_VIEWS: Record<View, FoxViewConfig> = {
   },
 }
 
-/** The animation panel's sliders: how much of each motion (see foxPose), and the leg cycle's rate. */
+/** The animation panel: the fox's animations, and sliders for how much of each motion (see foxPose). */
 export const FOX_ANIM: AnimSpec = {
+  pinata: 'fox',
+  clips: [
+    { key: 'idle', label: 'Idle' },
+    { key: 'walk', label: 'Walk' },
+    { key: 'run', label: 'Run' },
+    { key: 'float', label: 'Float' },
+    { key: 'hop', label: 'Hop' },
+  ],
   duration: FOX_LOOP,
   channels: [
     { key: 'breathe', label: 'Breathing', value: 1 },
@@ -115,7 +127,9 @@ export const FOX_ANIM: AnimSpec = {
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'knees', label: 'Knees', value: 1 },
-    { key: 'gait', label: 'Gait', value: FOX_AMOUNT.gait, min: 0.5, max: 5, step: 0.1, unit: ' Hz' },
+    { key: 'gait', label: 'Gait', value: FOX_AMOUNT.gait, min: 0.5, max: 5, step: 0.1, unit: ' Hz', only: ['walk', 'run', 'float'] },
+    { key: 'hop', label: 'Hop height', value: FOX_AMOUNT.hop, only: ['hop'] },
+    { key: 'curl', label: 'Tail curl', value: FOX_AMOUNT.curl, only: ['float'] },
   ],
 }
 
@@ -138,8 +152,8 @@ function foxKeepOff(fox: FoxData, cfg: FoxViewConfig): NonNullable<StripOptions[
  * The fox model alone (no canvas), so other stages can pose it next to their own models. `outline` adds
  * silhouette-only paper flaps (../paper/flaps.ts outline mode), to match another model's paper next to it.
  * `paper` picks the paper look; `flaps` overrides whether the old flaps / fringe strips show. `anim` animates it (read
- * only: whoever owns the controls advances their clock; missing keys fall back to the fox's defaults); without it the
- * fox holds its rest pose.
+ * only: whoever owns the controls advances their clock; a clip or keys that aren't the fox's fall back to its
+ * defaults: `clip`, else the view's own); without it the fox holds that clip's still pose.
  */
 export function Fox({
   view,
@@ -148,6 +162,7 @@ export function Fox({
   paper = 'tiles',
   flaps,
   anim,
+  clip,
 }: {
   view: View
   cfg: FoxViewConfig
@@ -155,12 +170,13 @@ export function Fox({
   paper?: PaperMode
   flaps?: boolean
   anim?: AnimControls
+  clip?: FoxClip
 }) {
   // built once on the dev server and downloaded (see ../paper/bake.ts)
   const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound)
   const showFlaps = flaps ?? (paper !== 'strips' || cfg.stripLook.flaps)
   return fox ? (
-    <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} anim={anim} />
+    <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} anim={anim} clip={clip ?? DEFAULT_CLIP[view]} />
   ) : null
 }
 
@@ -193,6 +209,7 @@ function FoxModel({
   showStrips,
   view,
   anim,
+  clip,
 }: {
   view: View
   cfg: FoxViewConfig
@@ -201,6 +218,7 @@ function FoxModel({
   paper: PaperMode
   showStrips: boolean
   anim?: AnimControls
+  clip: FoxClip
 }) {
   const skin = useMemo(() => {
     if (paper === 'strips') {
@@ -287,17 +305,12 @@ function FoxModel({
 
   const head = BONES.indexOf('head')
   useFrame(() => {
-    if (!anim) return
-    const v = anim.values
-    const pose = foxPose(view, anim.time, {
-      breathe: v.breathe ?? FOX_AMOUNT.breathe,
-      head: v.head ?? FOX_AMOUNT.head,
-      ears: v.ears ?? FOX_AMOUNT.ears,
-      tail: v.tail ?? FOX_AMOUNT.tail,
-      legs: v.legs ?? FOX_AMOUNT.legs,
-      knees: v.knees ?? FOX_AMOUNT.knees,
-      gait: v.gait ?? FOX_AMOUNT.gait,
-    })
+    const v = anim?.values ?? {}
+    const amount = Object.fromEntries(Object.entries(FOX_AMOUNT).map(([k, d]) => [k, v[k] ?? d])) as typeof FOX_AMOUNT
+    const playing = anim && isFoxClip(anim.clip) ? anim.clip : clip
+    const pose = foxPose(playing, anim?.time ?? 0, amount, !anim)
+    // the view's head turn toward its camera
+    pose.rot.head![1] += VIEW_HEAD_YAW[view]
     rig.bones.forEach((bone, i) => {
       const r = pose.rot[BONES[i]!] ?? [0, 0, 0]
       bone.rotation.set(r[0], r[1], r[2], 'YZX')
@@ -355,8 +368,9 @@ export function withPaper(cfg: FoxViewConfig, paper: PaperMode, knobs: string | 
 }
 
 /**
- * `cam`: "x,y,z,tx,ty,tz", a camera position and target overriding the view's (for close-ups). `freeze`: the rest pose,
- * no panel (screenshots). `t`: start paused at this animation time, no panel (filmstrips).
+ * `cam`: "x,y,z,tx,ty,tz", a camera position and target overriding the view's (for close-ups). `clip`: the animation
+ * (default: the view's own). `freeze`: that animation's still pose, no panel (screenshots). `t`: start paused at this
+ * animation time, no panel (filmstrips).
  */
 export function PretztailStage({
   view,
@@ -366,6 +380,7 @@ export function PretztailStage({
   cam,
   freeze = false,
   t,
+  clip,
 }: {
   view: View
   paper: PaperMode
@@ -374,8 +389,9 @@ export function PretztailStage({
   cam?: string
   freeze?: boolean
   t?: number
+  clip?: FoxClip
 }) {
-  const { controls: anim, panel } = useAnimControls(FOX_ANIM, { hidden: freeze || t !== undefined })
+  const { controls: anim, panel } = useAnimControls(FOX_ANIM, { hidden: freeze || t !== undefined, clip: clip ?? DEFAULT_CLIP[view] })
   useMemo(() => {
     if (t === undefined) return
     anim.time = t
@@ -394,7 +410,7 @@ export function PretztailStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} />
+        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} clip={clip} />
         {!freeze && <Clock anim={anim} />}
         <OrbitControls target={cfg.target} enableDamping />
       </Canvas>

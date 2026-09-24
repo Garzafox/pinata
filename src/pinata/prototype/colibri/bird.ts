@@ -654,9 +654,10 @@ export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings): 
 
 // ── pose ────────────────────────────────────────────────────────────────────
 export interface BirdPose {
-  /** whole-bird bob (model units) and pitch (rad, + = nose up) */
+  /** whole-bird bob (model units), pitch (rad, + = nose up) and bank (rad, + = rolls toward its right) */
   bob: number
   pitch: number
+  roll?: number
   /** head turn: yaw + = toward the bird's left, pitch + = up */
   headYaw: number
   headPitch: number
@@ -712,6 +713,42 @@ export function hoverPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'he
     sweep: -0.1 + a.wings * 0.8 * Math.sin(w),
     elev: 0.42 + a.wings * 0.3 * Math.sin(2 * w + Math.PI / 2),
     twist: a.wings * 0.75 * Math.cos(w),
+  }
+}
+
+/**
+ * Forward flight, on the spot: the body levels out and noses down a touch, the stroke turns more up-and-down
+ * (less sweep, more lift) and a little faster, the tail trails straight back, and the bird banks gently side to side.
+ */
+export function flyPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'headYaw' | 'headPitch'> {
+  const w = 2 * Math.PI * a.beat * 1.15 * t
+  return {
+    bob: a.bob * 0.02 * Math.sin(2 * Math.PI * 0.9 * t),
+    pitch: -0.14 + a.bob * 0.03 * Math.sin(2 * Math.PI * 0.9 * t + 1.2),
+    roll: a.bob * 0.12 * Math.sin(2 * Math.PI * 0.45 * t),
+    tail: -0.06 + a.tail * 0.05 * Math.sin(w * 0.5),
+    sweep: -0.3 + a.wings * 0.4 * Math.sin(w),
+    elev: 0.3 + a.wings * 0.55 * Math.sin(w + Math.PI / 2),
+    twist: a.wings * 0.5 * Math.cos(w),
+  }
+}
+
+/**
+ * Perched: wings folded back along the body, a slow breath, and every so often the tail flicks and the wings
+ * shuffle (a small half-open twitch before settling).
+ */
+export function perchPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'headYaw' | 'headPitch'> {
+  const ph = (t % 3.3) / 3.3
+  const flick = Math.exp(-(((ph - 0.3) / 0.04) ** 2)) - 0.4 * Math.exp(-(((ph - 0.38) / 0.05) ** 2))
+  const pw = (t % 5.2) / 5.2
+  const shuffle = a.wings * Math.exp(-(((pw - 0.6) / 0.03) ** 2))
+  return {
+    bob: a.bob * 0.006 * Math.sin(2 * Math.PI * 0.7 * t),
+    pitch: 0.08 + a.bob * 0.015 * Math.sin(2 * Math.PI * 0.7 * t + 0.6),
+    tail: -0.1 + a.tail * 0.3 * flick,
+    sweep: -1.25 + 0.3 * shuffle,
+    elev: -0.05 + 0.35 * shuffle,
+    twist: 0.35,
   }
 }
 

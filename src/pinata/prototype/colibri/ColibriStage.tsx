@@ -27,7 +27,9 @@ import {
   type Bird,
   darting,
   headEuler,
+  flyPose,
   hoverPose,
+  perchPose,
   wingQuaternion,
 } from './bird'
 import s from './Colibri.module.css'
@@ -183,15 +185,24 @@ function shadowTexture() {
 
 /** The animation panel's sliders: how much of each hover motion (see hoverPose), and the wingbeat rate. */
 const COLIBRI_ANIM: AnimSpec = {
+  pinata: 'colibri',
+  clips: [
+    { key: 'hover', label: 'Hover' },
+    { key: 'fly', label: 'Fly' },
+    { key: 'perch', label: 'Perched' },
+  ],
   duration: 6,
   channels: [
-    { key: 'wings', label: 'Wing stroke', value: 1 },
-    { key: 'beat', label: 'Wingbeat', value: HOVER.beat, min: 0.5, max: 12, step: 0.5, unit: ' Hz' },
-    { key: 'bob', label: 'Hover bob', value: 1 },
+    { key: 'wings', label: 'Wing stroke', value: 1, only: ['hover', 'fly'] },
+    { key: 'wings', label: 'Wing shuffle', value: 1, only: ['perch'] },
+    { key: 'beat', label: 'Wingbeat', value: HOVER.beat, min: 0.5, max: 12, step: 0.5, unit: ' Hz', only: ['hover', 'fly'] },
+    { key: 'bob', label: 'Body bob', value: 1 },
     { key: 'tail', label: 'Tail flick', value: 1 },
     { key: 'head', label: 'Head darts', value: 1 },
   ],
 }
+
+const CLIPS = { hover: hoverPose, fly: flyPose, perch: perchPose } as const
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function Colibri({
@@ -364,14 +375,17 @@ function ColibriModel({
     if (freeze) pose = { ...FROZEN, headYaw: cfg.headYaw }
     else {
       // the head darts: snaps toward a new target and holds (paused: straight to it, so scrubbing is exact)
-      const [ty, tp] = darting(t, v.head ?? 1)
+      // flying forward the head mostly faces ahead; perched it looks around more slowly
+      const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'hover'
+      const [ty, tp] = darting(clip === 'perch' ? t * 0.6 : t, (v.head ?? 1) * (clip === 'fly' ? 0.35 : 1))
       const k = anim.playing ? 1 - Math.exp(-step * 16) : 1
       head.current = [head.current[0] + (ty - head.current[0]) * k, head.current[1] + (tp - head.current[1]) * k]
       const hover = { wings: v.wings ?? 1, beat: v.beat ?? HOVER.beat, bob: v.bob ?? 1, tail: v.tail ?? 1 }
-      pose = { ...hoverPose(t, hover), headYaw: head.current[0], headPitch: head.current[1] }
+      pose = { ...CLIPS[clip](t, hover), headYaw: head.current[0], headPitch: head.current[1] }
     }
     rig.group.position.y = pose.bob
     rig.group.rotation.z = pose.pitch
+    rig.group.rotation.x = pose.roll ?? 0
     rig.head.quaternion.setFromEuler(headEuler(pose))
     rig.tail.rotation.set(0, 0, pose.tail)
     for (const w of rig.wings) wingQuaternion(pose, w.side, w.pivot.quaternion)
@@ -422,16 +436,19 @@ export function ColibriStage({
   paper,
   flaps,
   knobs,
+  clip,
 }: {
   view: ColibriView
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
   knobs?: string
+  /** the animation to start with (hover | fly | perch) */
+  clip?: string
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the fixed pose
-  const { controls: anim, panel } = useAnimControls(COLIBRI_ANIM, { hidden: freeze })
+  const { controls: anim, panel } = useAnimControls(COLIBRI_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox next to the bird takes the same paper and overrides

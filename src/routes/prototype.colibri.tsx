@@ -4,6 +4,7 @@
 // ?view=side (profile, facing right) · threequarter (3/4, facing left) · front (head-on) · withfox (next to the fox)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps on/off (default: tiles only);
 // ?knobs=stripTile:0.25,alpha:cutout,… — strip look overrides (see withKnobs in paper/stripPaper.ts).
+// ?clip=hover (default) | fly | perch — the animation to start with (also picked in the panel).
 // ?freeze=1 holds a fixed mid-stroke pose (wings raised and spread) for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -16,6 +17,7 @@ export const Route = createFileRoute('/prototype/colibri')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
+    clip: z.enum(['hover', 'fly', 'perch']).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Colibrí — prototype' }] }),
   ssr: false,
@@ -23,6 +25,6 @@ export const Route = createFileRoute('/prototype/colibri')({
 })
 
 function Colibri() {
-  const { view, freeze, paper, flaps, knobs } = Route.useSearch()
-  return <ColibriStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} />
+  const { view, freeze, paper, flaps, knobs, clip } = Route.useSearch()
+  return <ColibriStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} />
 }
