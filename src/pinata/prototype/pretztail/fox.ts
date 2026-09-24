@@ -227,7 +227,7 @@ const EAR_R: [number, number][] = [
 /** the ear's tip cone (as TAIL_TIP: radius = r + slope · distance from the end, smoothly clamping EAR_R) */
 const EAR_TIP = { r: 0.016, slope: 0.42, blend: 0.12 }
 
-function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; bones: Bone[] } {
+function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; bones: Bone[]; legJoints: LegJoints } {
   const H = headFrame(p)
   const axes: [V3, V3, V3] = [H.dir([1, 0, 0]), H.dir([0, 1, 0]), H.dir([0, 0, 1])]
   const parts: Part[] = []
@@ -287,17 +287,43 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; bones: Bone[] } {
   })
   parts.push(tube('tail', tailPts, tailR, 0.07))
   TAIL_JOINTS.forEach((u, i) => (pivots[`tail${i}` as BoneName] = tailPts[Math.round(u * N)]!))
-  for (const key of ['FL', 'FR', 'BL', 'BR'] as const) {
-    parts.push(tube(`leg${key}`, p.legs[key], p.legR, 0.06))
-    pivots[`leg${key}`] = p.legs[key][0]!
+  const legJoints = {} as LegJoints
+  for (const key of LEGS) {
+    const pts = p.legs[key]
+    parts.push(tube(`leg${key}`, pts, p.legR, 0.06))
+    // the knee at the leg's first bend; the paw joint at the wrist / hock where there is one, else low on the shin
+    const knee = pts[1]!
+    const paw: V3 = pts.length > 3 ? pts[2]! : [0, 1, 2].map((i) => knee[i]! + (pts[2]![i]! - knee[i]!) * 0.7) as V3
+    pivots[`leg${key}`] = pts[0]!
+    pivots[`knee${key}`] = knee
+    pivots[`paw${key}`] = paw
+    const lens = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i]![0], q[1] - pts[i]![1], q[2] - pts[i]![2]))
+    const total = lens.reduce((a, b) => a + b, 0)
+    const pawT = pts.length > 3 ? (lens[0]! + lens[1]!) / total : (lens[0]! + 0.7 * lens[1]!) / total
+    legJoints[key] = [lens[0]! / total, pawT]
   }
   const bones = BONES.map((name) => ({ name, parent: PARENT[name] ? BONES.indexOf(PARENT[name]) : -1, pivot: pivots[name]! }))
-  return { parts, earTips, bones }
+  return { parts, earTips, bones, legJoints }
 }
 
 // ── rig ─────────────────────────────────────────────────────────────────────
-/** The skeleton: the body, the head (turning about the neck), the ears, three bones down the tail, one per leg. */
-export const BONES = ['root', 'head', 'earL', 'earR', 'tail0', 'tail1', 'tail2', 'legFL', 'legFR', 'legBL', 'legBR'] as const
+const LEGS: readonly LegKey[] = ['FL', 'FR', 'BL', 'BR'] as const
+/**
+ * The skeleton: the body, the head (turning about the neck), the ears, three bones down the tail, and three per leg:
+ * the upper leg (at the hip / shoulder), the lower leg (at the knee / elbow) and the paw (at the hock / wrist).
+ */
+export const BONES = [
+  'root',
+  'head',
+  'earL',
+  'earR',
+  'tail0',
+  'tail1',
+  'tail2',
+  ...LEGS.map((k) => `leg${k}` as const),
+  ...LEGS.map((k) => `knee${k}` as const),
+  ...LEGS.map((k) => `paw${k}` as const),
+] as const
 export type BoneName = (typeof BONES)[number]
 const PARENT: Record<BoneName, BoneName | null> = {
   root: null,
@@ -307,11 +333,13 @@ const PARENT: Record<BoneName, BoneName | null> = {
   tail0: 'root',
   tail1: 'tail0',
   tail2: 'tail1',
-  legFL: 'root',
-  legFR: 'root',
-  legBL: 'root',
-  legBR: 'root',
+  ...(Object.fromEntries(LEGS.flatMap((k) => [[`leg${k}`, 'root'], [`knee${k}`, `leg${k}`], [`paw${k}`, `knee${k}`]])) as Record<
+    `leg${LegKey}` | `knee${LegKey}` | `paw${LegKey}`,
+    BoneName
+  >),
 }
+/** where each leg's knee and paw joints sit along it (fractions of its length) */
+type LegJoints = Record<LegKey, [number, number]>
 /** A bone: its parent (index into BONES, -1 = none) and its pivot (rest pose, fox space). */
 export interface Bone {
   name: BoneName
@@ -329,7 +357,7 @@ const smooth = (a: number, b: number, x: number) => {
 }
 
 /** How a part's points split between bones, by where they sit along it (t, root → tip). */
-function partBones(name: string, t: number): [BoneName, number][] {
+function partBones(name: string, t: number, legJoints: LegJoints): [BoneName, number][] {
   if (name === 'torso') return [['root', 1]]
   if (name === 'neck') {
     const s = smooth(0.2, 0.85, t)
@@ -355,10 +383,17 @@ function partBones(name: string, t: number): [BoneName, number][] {
     ]
   }
   if (name.startsWith('leg')) {
-    const s = smooth(0, 0.25, t)
+    // the body → the upper leg near the hip, then soft bends (a tube, not a hinge) across the knee and the paw joint
+    const key = name.slice(3) as LegKey
+    const [tk, tp] = legJoints[key]
+    const h = smooth(0, 0.22, t)
+    const k = smooth(tk - 0.12, tk + 0.1, t)
+    const w = smooth(tp - 0.08, tp + 0.08, t)
     return [
-      ['root', 1 - s],
-      [name as BoneName, s],
+      ['root', 1 - h],
+      [`leg${key}`, h - k],
+      [`knee${key}`, k - w],
+      [`paw${key}`, w],
     ]
   }
   // head, cheek, snout, nose
@@ -366,9 +401,9 @@ function partBones(name: string, t: number): [BoneName, number][] {
 }
 
 /** The bone a part's point mostly follows. */
-const mainBone = (name: string, t: number) => {
+const mainBone = (name: string, t: number, legJoints: LegJoints) => {
   let best: [BoneName, number] = ['root', -1]
-  for (const b of partBones(name, t)) if (b[1] > best[1]) best = b
+  for (const b of partBones(name, t, legJoints)) if (b[1] > best[1]) best = b
   return BONES.indexOf(best[0])
 }
 
@@ -377,7 +412,7 @@ const mainBone = (name: string, t: number) => {
  * much farther its surface is than the nearest one's (so joins blend over ~SKIN_SOFT), then splits it between its
  * bones by where the point sits along it. The four largest shares are kept.
  */
-function addSkin(geo: THREE.BufferGeometry, parts: Part[]) {
+function addSkin(geo: THREE.BufferGeometry, parts: Part[], legJoints: LegJoints) {
   const pos = geo.attributes.position as THREE.BufferAttribute
   const idx = new Uint16Array(pos.count * 4)
   const wts = new Float32Array(pos.count * 4)
@@ -394,12 +429,17 @@ function addSkin(geo: THREE.BufferGeometry, parts: Part[]) {
       dmin = Math.min(dmin, d[i]!)
     })
     acc.fill(0)
+    // two legs never share a point (there's no web between them any more): only the nearer leg counts
+    let nearLeg = -1
+    parts.forEach((p, i) => {
+      if (p.name.startsWith('leg') && (nearLeg < 0 || d[i]! < d[nearLeg]!)) nearLeg = i
+    })
     parts.forEach((p, i) => {
       const e = d[i]! - dmin
-      if (e > reach) return
+      if (e > reach || (p.name.startsWith('leg') && i !== nearLeg)) return
       const w = Math.exp(-e / SKIN_SOFT)
       p.info(x, y, z, info)
-      for (const [b, f] of partBones(p.name, info.t)) acc[BONES.indexOf(b)]! += w * f
+      for (const [b, f] of partBones(p.name, info.t, legJoints)) acc[BONES.indexOf(b)]! += w * f
     })
     const order = [...acc.keys()].sort((a, b) => acc[b]! - acc[a]!).slice(0, 4)
     const sum = order.reduce((m, b) => m + acc[b]!, 0) || 1
@@ -429,9 +469,11 @@ export interface FoxAmount {
   ears: number
   tail: number
   legs: number
+  /** how much the knees and paws bend in the leg motions */
+  knees: number
   gait: number
 }
-export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, gait: 2.2 }
+export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, knees: 1, gait: 2.2 }
 
 /** A pose: the body's offset (fox units) and scale (breathing, squash), and each bone's turn (rad; Euler x, y, z, YZX). */
 export interface FoxPose {
@@ -500,18 +542,45 @@ export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPo
   TAIL_JOINTS.forEach((_, k) => {
     rot[`tail${k}` as BoneName] = [0, a.tail * 0.3 * Math.sin(wag - k * 0.9), a.tail * 0.07 * Math.sin(wag * 2 - k * 0.9 + 1)]
   })
-  const legs: Record<'FL' | 'FR' | 'BL' | 'BR', V3> = { FL: [0, 0, 0], FR: [0, 0, 0], BL: [0, 0, 0], BR: [0, 0, 0] }
+  // each leg: [upper leg, lower leg, paw] turns about z (+ = forward); a lower leg's − bends the knee back, and a paw's
+  // − curls it back (a front paw) while a hind paw's + folds the hock
+  const legs = {} as Record<LegKey, [V3, V3, V3]>
+  const L = a.legs
+  const K = a.knees
+  // `spread`: the upper leg turned out, away from the body's midline (rad), so a folded paw clears its neighbour
+  const bend = (k: LegKey, upper: number, knee: number, paw: number, roll = 0, spread = 0) => {
+    const hind = k[0] === 'B'
+    const side = k[1] === 'L' ? 1 : -1
+    legs[k] = [
+      [roll - side * spread, 0, L * upper],
+      [0, 0, -K * knee],
+      [0, 0, K * paw * (hind ? 1 : -1)],
+    ]
+  }
   if (view === 'side') {
-    // a bouncy bound: the front pair swings together, the back pair against it, and the body bounces twice a stride
+    // a cartoon gallop: each leg reaches forward straight, plants and pushes back, then folds up under the body (knee
+    // bent, paw tucked) on its way forward again. The legs land one after another, and the body bounces twice a stride.
     const g = TAU * a.gait * t
-    const L = a.legs
-    // swings eased at the ends, so the legs don't hang at full stretch
-    const swing = (ph: number) => L * 0.34 * Math.sin(ph) * (1 - 0.18 * Math.sin(ph) ** 2)
-    legs.FL = [0, 0, swing(g)]
-    legs.FR = [0, 0, swing(g - 0.45)]
-    legs.BL = [0, 0, swing(g + Math.PI)]
-    legs.BR = [0, 0, swing(g + Math.PI - 0.45)]
-    // the body bounces twice a stride (up as the legs pass under, down at each contact) and squashes as it lands
+    // the front pair well apart in time, so they never fold past each other at the same moment
+    const phase: Record<LegKey, number> = { FL: 0, FR: -0.95, BL: Math.PI + 0.35, BR: Math.PI - 0.45 }
+    for (const k of LEGS) {
+      const f = g + phase[k]
+      // a skewed arc: a quick swing forward, a longer push back
+      const upper = 0.32 * Math.sin(f + 0.3 * Math.sin(f))
+      const fold = Math.max(0, Math.cos(f - 0.25)) ** 1.4
+      const hind = k[0] === 'B'
+      // paws keep flat to the ground while planted
+      bend(
+        k,
+        upper,
+        0.1 + (hind ? 0.85 : 1.0) * fold,
+        (hind ? 0.75 : 0.9) * fold + 0.45 * upper * (1 - fold) * (hind ? -1 : 1),
+        0,
+        // turned out as they fold; the hind legs well out, so they pass outside the front legs on the same side
+        (hind ? 0.34 * Math.max(1, L) : 0.04) + 0.2 * fold,
+      )
+    }
+    // up as the legs pass under, down at each landing, with a squash
     const up = Math.abs(Math.sin(g))
     offset[1] += L * (0.085 * up - 0.04)
     const land = L * Math.max(0, 1 - up * 3) ** 2
@@ -526,29 +595,52 @@ export function foxPose(view: View, t: number, a: FoxAmount = FOX_AMOUNT): FoxPo
     rot.earR![2] += L * 0.2 * follow(1.5)
     TAIL_JOINTS.forEach((_, k) => (rot[`tail${k}` as BoneName]![2] -= L * 0.1 * follow(1 + k * 0.6)))
   } else if (view === 'threequarter') {
-    // idle weight shift from side to side (the legs stay planted), and now and then a front paw lifts
+    // idle weight shift from side to side: the legs stay planted and the loaded side's knees give a little, each leg a
+    // beat apart. Now and then the near front paw lifts: the knee bends and the paw curls.
     const shift = Math.sin(TAU * 0.22 * t)
-    root[0] = a.legs * 0.035 * shift
-    offset[2] = a.legs * 0.012 * shift
+    root[0] = L * 0.035 * shift
+    offset[2] = L * 0.012 * shift
     const u = ((t % 4.8) + 4.8) % 4.8
-    const lift = u > 3.1 && u < 4.2 ? Math.sin((Math.PI * (u - 3.1)) / 1.1) ** 2 : 0
-    for (const k of ['FL', 'FR', 'BL', 'BR'] as const) legs[k] = [-root[0], 0, 0]
-    legs.FR = [-root[0], 0, a.legs * 0.6 * lift]
+    const lift = u > 3.1 && u < 4.25 ? Math.sin((Math.PI * (u - 3.1)) / 1.15) ** 2 : 0
+    const delay: Record<LegKey, number> = { FL: 0, FR: 0.35, BL: 0.7, BR: 1.0 }
+    for (const k of LEGS) {
+      const side = k[1] === 'L' ? 1 : -1
+      const give = 0.12 * Math.max(0, side * Math.sin(TAU * 0.22 * t - delay[k]))
+      // upper forward by half the knee bend, paw back by half: the foot stays under the leg
+      bend(k, give / 2, give, give / 2, -root[0])
+    }
+    const fr = legs.FR
+    fr[0][2] += L * 0.28 * lift
+    // turned out as it folds, so the curled paw clears the other front leg
+    fr[0][0] += 0.3 * lift
+    fr[1][2] -= K * 1.15 * lift
+    fr[2][2] -= K * 0.8 * lift
     head[2] -= a.head * 0.1 * lift
   } else {
-    // flying: a slow float, the tucked legs paddling
+    // flying: a slow float, the tucked legs paddling, each at its own pace
     const f = TAU * 0.5 * t
     offset[1] += a.breathe * 0.035 * Math.sin(f)
     root[2] = a.breathe * 0.04 * Math.sin(f + 1)
-    const p = TAU * a.gait * 0.55 * t
-    legs.FL = [0, 0, a.legs * 0.3 * Math.sin(p)]
-    legs.FR = [0, 0, a.legs * 0.3 * Math.sin(p + Math.PI)]
-    legs.BL = [0, 0, a.legs * 0.22 * Math.sin(p + Math.PI / 2)]
-    legs.BR = [0, 0, a.legs * 0.22 * Math.sin(p + (3 * Math.PI) / 2)]
+    const base = TAU * a.gait * 0.55 * t
+    // each side's front and hind legs roughly together (so they don't paddle into each other), the sides alternating,
+    // with small offsets so nothing moves exactly in step
+    const pace: Record<LegKey, [number, number]> = { FL: [1, 0], FR: [1, Math.PI + 0.3], BL: [1, 0.35], BR: [1, Math.PI + 0.6] }
+    for (const k of LEGS) {
+      const p = base * pace[k][0] + pace[k][1]
+      const hind = k[0] === 'B'
+      // turned out, so the tucked front and hind paws paddle past each other
+      // (the front knees bend forward here: the tucked forepaws curl up in front, clear of the hind legs)
+      const knee = hind ? 0.3 + 0.3 * Math.sin(p + 1.3) : -(0.15 + 0.2 * Math.sin(p + 1.3))
+      bend(k, hind ? 0.18 * Math.sin(p) : 0.16 + 0.2 * Math.sin(p), knee, 0.25 * Math.sin(p + 2.2), 0, hind ? 0.36 : 0.18)
+    }
   }
   rot.root = root
   rot.head = head
-  for (const k of ['FL', 'FR', 'BL', 'BR'] as const) rot[`leg${k}`] = legs[k]
+  for (const k of LEGS) {
+    rot[`leg${k}`] = legs[k][0]
+    rot[`knee${k}`] = legs[k][1]
+    rot[`paw${k}`] = legs[k][2]
+  }
   return { offset, scale, rot }
 }
 
@@ -653,7 +745,7 @@ export interface Tiles {
 }
 
 /** The band regions, and alongside them the bone each voxel mostly follows (see boneAt). */
-function paint(parts: Part[], min: V3, dims: V3): { tiles: Tiles; bones: Tiles } {
+function paint(parts: Part[], min: V3, dims: V3, legJoints: LegJoints): { tiles: Tiles; bones: Tiles } {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
   const boneData = new Uint8Array(ni * nj * nk)
@@ -680,7 +772,7 @@ function paint(parts: Part[], min: V3, dims: V3): { tiles: Tiles; bones: Tiles }
         // stepped band edges: each cell nudges its band boundary by up to ±half a tile
         const jitter = ((hash(i, j, k, 1) - 0.5) * TILE_H) / lengths.get(part.name)!
         data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, jitter))
-        boneData[i + ni * (j + nj * k)] = mainBone(part.name, info.t)
+        boneData[i + ni * (j + nj * k)] = mainBone(part.name, info.t, legJoints)
       }
   return { tiles: { data, min, dims }, bones: { data: boneData, min, dims } }
 }
@@ -1060,6 +1152,26 @@ function strips(body: THREE.BufferGeometry, tiles: Tiles, bones: Tiles, s: Strip
 }
 
 // ── assemble ────────────────────────────────────────────────────────────────
+/**
+ * The body's field: everything but the legs blended as usual; the legs joined to each other with only a hair of blend
+ * (LEG_UNION_K: enough to close slivers where they touch, far too little to grow a web between them), then that blended
+ * onto the body with the legs' own fillet.
+ */
+const LEG_UNION_K = 0.008
+function foxField(parts: Part[]): Field {
+  const legs = parts.filter((p) => p.name.startsWith('leg'))
+  const body = fieldOf(parts.filter((p) => !p.name.startsWith('leg')))
+  const k = legs[0]?.k ?? 0
+  return (x, y, z) => {
+    const b = body(x, y, z)
+    let l = Infinity
+    for (const p of legs) {
+      if (Math.hypot(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br > Math.min(l, b + k)) continue
+      l = smin(l, p.dist(x, y, z), LEG_UNION_K)
+    }
+    return smin(b, l, k)
+  }
+}
 export interface Fox {
   body: THREE.BufferGeometry
   tiles: Tiles
@@ -1077,9 +1189,9 @@ export interface Fox {
 
 export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false): Fox {
   const pose = POSES[view]
-  const { parts, earTips, bones } = buildParts(pose)
+  const { parts, earTips, bones, legJoints } = buildParts(pose)
   const H = headFrame(pose)
-  const plain = fieldOf(parts)
+  const plain = foxField(parts)
   const { eyes, nose, mouth, carve, mouthDist, inkAt } = face(plain, H, pose, eyeScale, eyeMound)
   const f = carve(plain)
   const min: V3 = [Infinity, Infinity, Infinity]
@@ -1107,9 +1219,9 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
     bias[i * 3 + a] = 0.9 * w * w * (3 - 2 * w)
   }
   body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
-  addSkin(body, parts)
+  addSkin(body, parts, legJoints)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
-  const { tiles, bones: boneGrid } = paint(parts, min, dims)
+  const { tiles, bones: boneGrid } = paint(parts, min, dims, legJoints)
   // strips stay off the eyes, the nose, the ear tips and the mouth
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.07 }, ...earTips.map((p) => ({ p, r: 0.08 }))]
   const clear = (p: THREE.Vector3) => !avoid.some((a) => Math.hypot(p.x - a.p[0], p.y - a.p[1], p.z - a.p[2]) < a.r) && mouthDist(p.x, p.y, p.z) > 0.04

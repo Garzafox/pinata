@@ -114,6 +114,7 @@ export const FOX_ANIM: AnimSpec = {
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'knees', label: 'Knees', value: 1 },
     { key: 'gait', label: 'Gait', value: FOX_AMOUNT.gait, min: 0.5, max: 5, step: 0.1, unit: ' Hz' },
   ],
 }
@@ -294,6 +295,7 @@ function FoxModel({
       ears: v.ears ?? FOX_AMOUNT.ears,
       tail: v.tail ?? FOX_AMOUNT.tail,
       legs: v.legs ?? FOX_AMOUNT.legs,
+      knees: v.knees ?? FOX_AMOUNT.knees,
       gait: v.gait ?? FOX_AMOUNT.gait,
     })
     rig.bones.forEach((bone, i) => {
