@@ -1,6 +1,7 @@
 // PROTOTYPE — every slow model builder, in one place the dev server can load in Node (see paper/bake.ts).
 // Must stay free of browser-only APIs.
 import * as THREE from 'three'
+import { buildBurro } from '../burro/burro'
 import { buildBird } from '../colibri/bird'
 import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
 import type { Baker } from './bake'
@@ -9,6 +10,7 @@ type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Flo
 
 export const bakers = {
   colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
+  burro: { build: buildBurro } satisfies Baker<Parameters<typeof buildBurro>, ReturnType<typeof buildBurro>>,
   fox: {
     build: buildFox,
     // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here

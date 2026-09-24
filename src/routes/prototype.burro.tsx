@@ -1,0 +1,28 @@
+// PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
+// El burro: the classic Mexican donkey piñata as a creature of the piñata garden — an original design, built with
+// the same technique as the fox (/prototype/pretztail) and the colibrí (/prototype/colibri). Walking on the spot.
+// ?view=side (profile, facing right) · threequarter (from the front-right, a little above) · front (head-on) · withfox (next to the fox)
+// ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps and paper cards on/off;
+// ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
+// ?freeze=1 holds a clean standing pose for deterministic screenshots.
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+import { BurroStage } from '~/pinata/prototype/burro/BurroStage'
+
+export const Route = createFileRoute('/prototype/burro')({
+  validateSearch: z.object({
+    view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
+    freeze: z.coerce.boolean().optional().catch(undefined),
+    paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
+    flaps: z.coerce.boolean().optional().catch(undefined),
+    knobs: z.string().optional().catch(undefined),
+  }),
+  head: () => ({ meta: [{ title: 'Burro — prototype' }] }),
+  ssr: false,
+  component: Burro,
+})
+
+function Burro() {
+  const { view, freeze, paper, flaps, knobs } = Route.useSearch()
+  return <BurroStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} />
+}
