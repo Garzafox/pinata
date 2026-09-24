@@ -7,7 +7,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
-import { tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
+import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, type StripOptions, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
@@ -131,7 +131,7 @@ export function Fox({
 }) {
   // built once on the dev server and downloaded (see ../paper/bake.ts)
   const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound)
-  const showFlaps = flaps ?? (paper === 'tiles' || cfg.stripLook.flaps)
+  const showFlaps = flaps ?? (paper !== 'strips' || cfg.stripLook.flaps)
   return fox ? <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} /> : null
 }
 
@@ -218,8 +218,14 @@ function FoxModel({
   )
 }
 
+/** A view's config with the paper mode's look and the URL's knob overrides applied (to both looks). */
+export function withPaper(cfg: FoxViewConfig, paper: PaperMode, knobs: string | undefined): FoxViewConfig {
+  const look = paper === 'relief' ? { ...cfg.look, ...RELIEF } : cfg.look
+  return { ...cfg, look: withKnobs(look, knobs), stripLook: withKnobs(cfg.stripLook, knobs) }
+}
+
 export function PretztailStage({ view, paper, flaps, knobs }: { view: View; paper: PaperMode; flaps?: boolean; knobs?: string }) {
-  const cfg = useMemo(() => (knobs ? { ...FOX_VIEWS[view], stripLook: withKnobs(FOX_VIEWS[view].stripLook, knobs) } : FOX_VIEWS[view]), [view, knobs])
+  const cfg = useMemo(() => withPaper(FOX_VIEWS[view], paper, knobs), [view, paper, knobs])
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
       {/* opaque: the paper shells' cut fragments keep alpha < 1, which would let the page show through */}

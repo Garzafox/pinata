@@ -98,6 +98,15 @@ dashed line beside the body (the usual shell-fur limit). They are off by default
 out as the surface turns to the camera (`shellFace`). For a fluffy outline, use real cards at the silhouette
 instead (`?flaps=1`, the outline flaps from `paper/flaps.ts`).
 
+### Relief on the mosaic instead (`?paper=relief`)
+
+The strip texture's squares came out bigger than the mosaic tiles, and the mosaic's size reads better. So the same
+idea (a normal map for relief plus a little shadow) is also built straight into the mosaic shader
+(`paper/tileMaterial.ts`): no texture, the height is worked out per tile from the tile's own local coordinates, so
+every bump is exactly one mosaic square. Each tile is a small plate lifted at its bottom lip and tucked under the row
+above (`lift`), with rounded edges (`bevel`) and a soft shadow under the lip above (`lipShadow`); `relief` is the
+normal strength. Knobs work the same way: `&knobs=relief:0.7,bevel:0.15`.
+
 ### Pitfalls
 
 - A non-tiling texture shows seams every `stripTile`; always draw wrapped.

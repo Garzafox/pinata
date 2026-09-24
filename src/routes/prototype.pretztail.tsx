@@ -1,7 +1,7 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
 // Pretztail (the piñata fox) rebuilt procedurally from three reference images, one route per camera:
 // ?view=side (running, side-on) · threequarter (standing, 3/4 from the front-right) · fringe (flying, paper strips).
-// ?paper=tiles (default) | strips — the paper look; ?flaps=1|0 — the old fringe strips on/off (default: tiles only);
+// ?paper=tiles (default) | relief (the mosaic with per-tile relief normals) | strips — the paper look; ?flaps=1|0 — the old fringe strips on/off (default: tiles only);
 // ?knobs=stripTile:0.25,alpha:cutout,… — strip look overrides (see withKnobs in paper/stripPaper.ts).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -10,7 +10,7 @@ import { PretztailStage } from '~/pinata/prototype/pretztail/PretztailStage'
 export const Route = createFileRoute('/prototype/pretztail')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'fringe']).catch('threequarter'),
-    paper: z.enum(['tiles', 'strips']).catch('tiles'),
+    paper: z.enum(['tiles', 'relief', 'strips']).catch('tiles'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
   }),

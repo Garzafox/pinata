@@ -56,7 +56,8 @@ export interface StripLook {
   flaps: boolean
 }
 
-export type PaperMode = 'tiles' | 'strips'
+/** tiles = the flat mosaic; relief = the mosaic with per-tile relief normals; strips = the strip texture */
+export type PaperMode = 'tiles' | 'relief' | 'strips'
 
 export interface StripOptions {
   /** spheres (rest pose) the shells stay off: eyes, nose, lips */
@@ -442,11 +443,11 @@ export function stripPaper(tiles: Tiles, look: StripLook, paper: Paper, options:
 
 /**
  * Knob overrides from the URL, for tuning by eye: `?knobs=stripTile:0.25,shells:2,shellCut:0.4/0.8,alpha:cutout`.
- * Unknown keys and unparsable values are ignored.
+ * Works on any look (strip or tile); keys the look doesn't have and unparsable values are ignored.
  */
-export function withKnobs(look: StripLook, knobs: string | undefined): StripLook {
+export function withKnobs<T extends object>(look: T, knobs: string | undefined): T {
   if (!knobs) return look
-  const out: Record<string, unknown> = { ...look }
+  const out: Record<string, unknown> = { ...(look as Record<string, unknown>) }
   for (const pair of knobs.split(',')) {
     const [k, v] = pair.split(':')
     if (!k || v === undefined || !(k in look)) continue
@@ -458,5 +459,5 @@ export function withKnobs(look: StripLook, knobs: string | undefined): StripLook
     else if (typeof cur === 'boolean') out[k] = v === '1' || v === 'true'
     else if (k === 'alpha' && (v === 'hashed' || v === 'cutout')) out[k] = v
   }
-  return out as unknown as StripLook
+  return out as T
 }

@@ -9,11 +9,11 @@ import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
-import { tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
-import { FOX_VIEWS, Fox } from '../pretztail/PretztailStage'
+import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BIRD_PAPER,
   type BirdPose,
@@ -179,20 +179,20 @@ function shadowTexture() {
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function Colibri({ cfg, freeze, paper, flaps, look }: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook }) {
+function Colibri({ cfg, freeze, paper, flaps, look, tileLook }: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook }) {
   const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale))
-  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} /> : null
+  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} /> : null
 }
 
-/** The body paper: the tile mosaic, or the strip paper with its shells. */
-function birdSkin(bird: Bird, cfg: ViewConfig, paper: PaperMode, strips: StripLook) {
+/** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
+function birdSkin(bird: Bird, cfg: ViewConfig, paper: PaperMode, strips: StripLook, tiles: TileLook) {
   if (paper === 'strips') {
     const look = { ...strips, stripTile: strips.stripTile * cfg.stripScale }
     const keepOff = bird.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
     const p = stripPaper(bird.tiles, look, BIRD_PAPER(cfg.tileScale), { keepOff, bare: BARE })
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
-  const { material, texture } = tileMaterial(bird.tiles, PAPER, BIRD_PAPER(cfg.tileScale))
+  const { material, texture } = tileMaterial(bird.tiles, tiles, BIRD_PAPER(cfg.tileScale), { bare: BARE })
   return {
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
@@ -210,6 +210,7 @@ function ColibriModel({
   paper,
   flaps,
   look,
+  tileLook,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -217,9 +218,10 @@ function ColibriModel({
   paper: PaperMode
   flaps: boolean
   look: StripLook
+  tileLook: TileLook
 }) {
   const rig = useMemo(() => {
-    const skin = birdSkin(bird, cfg, paper, look)
+    const skin = birdSkin(bird, cfg, paper, look, tileLook)
     const material = skin.material
     const fs = cfg.tileScale
     const bodyLook = scaled(OUTLINE, fs).look
@@ -280,7 +282,7 @@ function ColibriModel({
       }
     }
     return { group, head, tail, wings, headAttach, dispose }
-  }, [bird, cfg, paper, flaps, look])
+  }, [bird, cfg, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
     () => () => {
@@ -392,9 +394,10 @@ export function ColibriStage({
 }) {
   const cfg = VIEWS[view]
   const look = useMemo(() => withKnobs(STRIPS, knobs), [knobs])
-  // the fox next to the bird takes the same overrides
-  const foxCfg = useMemo(() => (knobs ? { ...FOX_WITH_BIRD, stripLook: withKnobs(FOX_WITH_BIRD.stripLook, knobs) } : FOX_WITH_BIRD), [knobs])
-  const showFlaps = flaps ?? (paper === 'tiles' || look.flaps)
+  const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
+  // the fox next to the bird takes the same paper and overrides
+  const foxCfg = useMemo(() => withPaper(FOX_WITH_BIRD, paper, knobs), [paper, knobs])
+  const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
       {/* opaque: the paper shells' cut fragments keep alpha < 1, which would let the page show through */}
@@ -403,7 +406,7 @@ export function ColibriStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} />
+        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} />
         {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />}
         <OrbitControls target={cfg.target} enableDamping />
       </Canvas>

@@ -36,7 +36,20 @@ export interface TileLook {
   /** per-tile normal wobble */
   tilt: number
   roughness: number
+  /** paper relief (?paper=relief), a normal map worked out per tile in the shader, so the bumps are exactly the
+   * mosaic's squares: each tile is a little plate, lifted at its bottom lip (over the tile below) and tucked in
+   * at its top (under the row above), with rounded edges. 0 or absent = flat (the plain mosaic). */
+  relief?: number
+  /** how much the plate slopes from its lifted bottom lip to its tucked top, in tile heights */
+  lift?: number
+  /** the rounded edge's width, in tile heights */
+  bevel?: number
+  /** shadow under the lip of the row above (0 = none) */
+  lipShadow?: number
 }
+
+/** The relief defaults (?paper=relief), added on top of a view's TileLook. */
+export const RELIEF = { relief: 0.5, lift: 0.35, bevel: 0.12, lipShadow: 0.15 } satisfies Partial<TileLook>
 
 // ── shared with the other paper looks (./stripPaper.ts) ─────────────────────────────────────────────────────────
 
@@ -116,16 +129,33 @@ export const regionGlsl = (colorCount: number) => `
         }
         int paperRegion(vec3 P) { return int(texture(uRegions, (P - uMin) / (uDims * uVox)).r * 255.0 + 0.5); }`
 
-export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
+/** `bare`: region indices without paper (plain colour, no tiles or relief): a beak, feet. */
+export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper, { bare = [] }: { bare?: number[] } = {}) {
   const tex = regionTexture(tiles)
   const colors = paletteColors(paper)
 
   const m = new THREE.MeshStandardMaterial({ roughness: look.roughness, metalness: 0 })
+  const relief = look.relief ?? 0
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, regionUniforms(tex, tiles, paper, colors))
     shader.uniforms.uTile = { value: new THREE.Vector2(paper.tileW, paper.tileH) }
     shader.uniforms.uLook = { value: new THREE.Vector3(look.shingle, look.value, look.tilt) }
+    shader.uniforms.uBare = { value: bare.reduce((m, r) => m | (1 << r), 0) }
+    shader.uniforms.uRelief = { value: new THREE.Vector4(relief, look.lift ?? 0.35, look.bevel ?? 0.12, look.lipShadow ?? 0.15) }
     shader.vertexShader = restPoseVaryings(shader.vertexShader)
+    if (relief > 0)
+      // the object-space relief normal goes to view space through the skinning, like three's own normals
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n        varying mat3 vObjToView;`)
+        .replace(
+          '#include <skinnormal_vertex>',
+          `#include <skinnormal_vertex>
+        #ifdef USE_SKINNING
+          vObjToView = normalMatrix * mat3(skinMatrix);
+        #else
+          vObjToView = normalMatrix;
+        #endif`,
+        )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -133,6 +163,9 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
         ${regionGlsl(colors.length)}
         uniform vec2 uTile;
         uniform vec3 uLook;
+        uniform vec4 uRelief;
+        uniform int uBare;
+        ${relief > 0 ? 'varying mat3 vObjToView;\n        vec3 reliefN;' : ''}
         float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // one column boundary of a row, jittered ±15% of a tile width
@@ -187,15 +220,42 @@ export function tileMaterial(tiles: Tiles, look: TileLook, paper: Paper) {
           float shade = mix(uLook.x, 1.0, smoothstep(-0.001, 0.0045, edge));
           // a hint of shingling: lower lip a touch lighter than the top
           shade *= mix(1.05, 0.94, tf.y);
+          ${
+            relief > 0
+              ? `// relief: the gradient g of the tile's height (in tile heights) over its turned local frame q
+          {
+            vec2 qt = q / uTile.y;
+            vec2 et = e / uTile.y;
+            // a plate sloping down from the lifted bottom lip (q.y < 0) to the tucked top
+            vec2 g = vec2(0.0, -uRelief.y);
+            // rounded edges: the height falls to 0 over the last uRelief.z of each side (smoothstep's slope)
+            vec2 t = clamp(et / uRelief.z, 0.0, 1.0);
+            g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z;
+            // undo the tile's turn, then from the plane's axes (planeUv: zy, zx, xy) to object space
+            g = vec2(cos(ang) * g.x + sin(ang) * g.y, -sin(ang) * g.x + cos(ang) * g.y);
+            vec3 T = ax == 2.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+            vec3 B = ax == 1.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+            reliefN = normalize(on - uRelief.x * (g.x * T + g.y * B));
+            // the row above's lip shades the top of this tile
+            shade *= 1.0 - uRelief.w * smoothstep(0.6, 1.0, tf.y);
+          }`
+              : ''
+          }
+          if (((uBare >> region) & 1) == 1) {
+            v = 1.0;
+            shade = 1.0;
+            ${relief > 0 ? 'reliefN = on;' : ''}
+          }
           diffuseColor.rgb = uPal[region] * v * shade;
         }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+        ${relief > 0 ? 'normal = normalize(vObjToView * reliefN) * faceDirection;' : ''}
         normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z);`,
       )
   }
-  m.customProgramCacheKey = () => `paper-tiles-${colors.length}`
+  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}`
   return { material: m, texture: tex }
 }
