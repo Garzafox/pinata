@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import type { EyeSpec } from '../paper/Eye'
 import type { Ink } from '../paper/tileMaterial'
-import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
+import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 
 export type View = 'side' | 'threequarter' | 'fringe'
 
@@ -436,14 +436,45 @@ const NOSTRIL_RGB: Rgb = [24, 4, 8]
 /** nostril dimples: half-length (slanting up and out), half-width, depth; and how far apart / forward they sit */
 const NOSTRIL = { r: [0.012, 0.008, 0.013] as V3, out: 0.31, up: 0.42 }
 /** mouth groove radius at each control point of its curve (corner curl → front), closed and open */
-const GROOVE_R = { closed: [0.012, 0.015, 0.018, 0.018, 0.018, 0.016, 0.012], open: [0.014, 0.02, 0.026, 0.03, 0.03, 0.026, 0.017] }
+const GROOVE_R = {
+  closed: [0.011, 0.013, 0.0155, 0.0155, 0.0155, 0.014, 0.012, 0.011, 0.0105],
+  open: [0.014, 0.022, 0.028, 0.028, 0.021, 0.014, 0.012, 0.012, 0.011],
+}
+/** the groove's radius where the two sides meet under the snout's front */
+const GROOVE_JOIN_R = 0.011
+/** mouth curve control points, one side, corner curl → front: [head-local x, angle below the side direction] */
+const MOUTH_CTRL: [number, number][] = [
+  [0.09, -0.1],
+  [0.11, -0.24],
+  [0.16, -0.36],
+  [0.28, -0.52],
+  [0.42, -0.72],
+  [0.55, -0.9],
+  [0.595, -0.99],
+  // turning in under the snout's front along a quarter circle (radius ~0.03), so the two sides meet in a round U
+  [0.63, -1.075],
+  [0.651, -1.221],
+]
+/** where the two sides meet: straight under the snout, a little behind the nose (head-local x) */
+const MOUTH_JOIN_X = 0.66
+/** the inked line's half-width at the front (fox units; `corner`× that at the cheeks), and where it runs: on the
+ * groove's wall, `at` radians from its bottom toward the lower lip (where the upper lip's overhang doesn't hide it) */
+const MOUTH_LINE = 0.006
+const MOUTH_LINE_CORNER = 1.3
+const MOUTH_LINE_AT = 0.15
+/** ink values: the line's darker core (toward the cheeks) and the groove's walls (plain paper colour, no tiles) */
+const MOUTH_CORE = 0.0025
+const MOUTH_WALL = 0.1
 /** sRGB mouth inks: the dark line, and the inside of an open mouth, darkening deeper in */
 const MOUTH_RGB: Rgb = [112, 18, 26]
+const MOUTH_CORE_RGB: Rgb = [66, 8, 14]
+/** the groove's walls: the red paper, a little shaded */
+const GROOVE_RGB: Rgb = [200, 48, 14]
 const PINK_RGB: Rgb = [226, 112, 128]
 const PINK_DEEP_RGB: Rgb = [184, 64, 86]
 const CAVITY_RGB: Rgb = [118, 26, 44]
-/** an open mouth stops this far back along the snout (its curve is squeezed toward the corner) */
-const OPEN_REACH = 0.76
+/** an open mouth's ink thresholds (on its wall distance): pink inside `pink`, the thin dark rim out to `rim` */
+const OPEN_INK = { pink: 0.0045, rim: 0.0072 }
 
 export interface Mouth {
   open: boolean
@@ -499,56 +530,106 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
     return ellipsoid('nostril', c.toArray() as V3, NOSTRIL.r, 0, [along.toArray() as V3, across.toArray() as V3, d.toArray() as V3])
   })
 
-  // mouth: a groove along the lower snout, from a small upturned curl under the eye to just short of the nose, with the
-  // upper lip swelling over it and the lower lip raised under it, so it reads by its own shading too
-  const grooves: Part[] = []
-  const lips: Part[] = []
-  const line: V3[] = []
+  // mouth: one groove curving from a small upturned curl under one eye, along the lower snout, round under its front and
+  // back up the other side, with the upper lip swelling over it and the lower lip raised under it, so it reads by its
+  // own shading too. Open, it gapes along the sides and narrows back to a line at the front.
+  // The curve is laid out in (x, angle round the snout from straight down) and sampled finely, each sample hit on the
+  // surface, so the two sides meet smoothly.
   const gr = open ? GROOVE_R.open : GROOVE_R.closed
-  for (const side of [1, -1]) {
-    // [head-local x, angle below the side direction]
-    const ctrl: [number, number][] = [
-      [0.09, -0.1],
-      [0.11, -0.24],
-      [0.16, -0.36],
-      [0.28, -0.52],
-      [0.42, -0.72],
-      [0.53, -0.92],
-      [0.62, -1.1],
-    ]
-    const pts: V3[] = []
-    const upper: V3[] = []
-    const lower: V3[] = []
-    ctrl.forEach(([x0, ang], i) => {
-      const x = open ? ctrl[0]![0] + (x0 - ctrl[0]![0]) * OPEN_REACH : x0
-      const xs = stretch(x, k)
-      const from = H.at([xs, snoutAxisY(SN, Math.max(xs, SN[0]!.p[0])), 0])
-      const { p, n } = hitSurface(f, from, H.dir([0, Math.sin(ang), Math.cos(ang) * side]), 0.6)
-      const nv = new THREE.Vector3(...n)
-      const u = up.clone().addScaledVector(nv, -up.dot(nv)).normalize()
-      const r = gr[i]!
-      // an open mouth is sunk deeper than a closed one's line
-      const P = new THREE.Vector3(...p).addScaledVector(nv, open ? -r * 0.35 : -r * 0.3)
-      pts.push(P.toArray() as V3)
-      upper.push(P.clone().addScaledVector(u, r * 0.95).addScaledVector(nv, r * 0.25 - pose.lip * 0.3).toArray() as V3)
-      lower.push(P.clone().addScaledVector(u, -r * 1.05).addScaledVector(nv, r * 0.3 - pose.lip * 0.35).toArray() as V3)
-    })
-    line.push(...pts)
-    grooves.push(tube('groove', pts, gr, 0))
-    lips.push(tube('lip', upper, gr.map((r) => Math.max(pose.lip, r * 0.7)), 0))
-    lips.push(tube('lip', lower, gr.map((r) => Math.max(pose.lip, r * 0.6) * 0.9), 0))
+  const half = MOUTH_CTRL.map(([x, ang], i) => ({ x, th: Math.PI / 2 + ang, r: gr[i]! }))
+  const ctrl = [...half.map((c) => ({ ...c, th: -c.th })), { x: MOUTH_JOIN_X, th: 0, r: GROOVE_JOIN_R }, ...[...half].reverse()]
+  const path = new THREE.CatmullRomCurve3(ctrl.map((c) => new THREE.Vector3(c.x, c.th, c.r)), false, 'centripetal')
+  const M = 48
+  const pts: V3[] = []
+  const radii: number[] = []
+  const nrm: THREE.Vector3[] = []
+  for (const q of path.getSpacedPoints(M)) {
+    const xs = stretch(q.x, k)
+    const from = H.at([xs, snoutAxisY(SN, Math.max(xs, SN[0]!.p[0])), 0])
+    const { p, n } = hitSurface(f, from, H.dir([0, -Math.cos(q.y), Math.sin(q.y)]), 0.6)
+    const nv = new THREE.Vector3(...n)
+    // an open mouth is sunk deeper than a closed one's line
+    pts.push(new THREE.Vector3(...p).addScaledVector(nv, -q.z * (open ? 0.35 : 0.3)).toArray() as V3)
+    radii.push(q.z)
+    nrm.push(nv)
   }
+  // the lips run either side of the groove: across it, toward the upper jaw (up the sides, toward the nose underneath)
+  const jaw = up.clone().add(new THREE.Vector3(...H.dir([1, 0, 0])))
+  const upper: V3[] = []
+  const lower: V3[] = []
+  const acrosses: THREE.Vector3[] = []
+  pts.forEach((p, i) => {
+    const a = new THREE.Vector3(...pts[Math.max(0, i - 1)]!)
+    const tangent = new THREE.Vector3(...pts[Math.min(M, i + 1)]!).sub(a).normalize()
+    const n = nrm[i]!
+    const across = new THREE.Vector3().crossVectors(tangent, n).normalize()
+    if (across.dot(jaw) < 0) across.negate()
+    const r = radii[i]!
+    const P = new THREE.Vector3(...p)
+    upper.push(P.clone().addScaledVector(across, r * 0.95).addScaledVector(n, r * 0.25 - pose.lip * 0.3).toArray() as V3)
+    lower.push(P.clone().addScaledVector(across, -r * 1.05).addScaledVector(n, r * 0.3 - pose.lip * 0.35).toArray() as V3)
+    acrosses.push(across)
+  })
+  const line = pts
+  const grooves: Part[] = [tube('groove', pts, radii, 0)]
+  const lips: Part[] = [
+    tube('lip', upper, radii.map((r) => Math.max(pose.lip, r * 0.7)), 0),
+    tube('lip', lower, radii.map((r) => Math.max(pose.lip, r * 0.6) * 0.9), 0),
+  ]
   const near = (g: Part, x: number, y: number, z: number, m: number) => Math.hypot(x - g.bc[0], y - g.bc[1], z - g.bc[2]) - g.br < m
   const mouthDist = (x: number, y: number, z: number) => {
     let d = 1
     for (const g of grooves) if (near(g, x, y, z, 0.1)) d = Math.min(d, g.dist(x, y, z))
     return d
   }
-  /** the body's ink: the distance to the groove's wall, less how far below the uncarved surface it is (so deeper in the
-   * mouth reads lower, for the cavity's darker bands) */
+  /** distance (round the groove's wall) to the inked line on it, and how wide the groove is there */
+  const centre = pts.map((p) => new THREE.Vector3(...p))
+  const seg = new THREE.Line3()
+  const onSeg = new THREE.Vector3()
+  const lineAt = (x: number, y: number, z: number) => {
+    const V = new THREE.Vector3(x, y, z)
+    let best = Infinity
+    let i0 = 0
+    let t0 = 0
+    for (let i = 0; i < M; i++) {
+      seg.set(centre[i]!, centre[i + 1]!)
+      const t = seg.closestPointToPointParameter(V, true)
+      const dd = seg.at(t, onSeg).distanceTo(V)
+      if (dd < best) [best, i0, t0] = [dd, i, t]
+    }
+    const r = radii[i0]! + (radii[i0 + 1]! - radii[i0]!) * t0
+    const w = V.sub(seg.set(centre[i0]!, centre[i0 + 1]!).at(t0, onSeg))
+    // the angle round the groove from its bottom, toward the lower lip
+    const phi = Math.atan2(-w.dot(acrosses[i0]!), -w.dot(nrm[i0]!))
+    // 0 at the front join … 1 at either cheek corner
+    const corner = Math.abs((2 * (i0 + t0)) / M - 1)
+    return { d: Math.abs(phi - MOUTH_LINE_AT) * r, r, corner }
+  }
+  /**
+   * The body's ink (see the bands below). Closed: on the groove's wall, the distance to the line along it (scaled so the
+   * line widens toward the cheeks, and offset so only there does it reach the darker core), so the ink is a thin line in
+   * the groove; the rest of the wall reads MOUTH_WALL, plain paper; off the wall it climbs on past that, into the tiles. Open, where it gapes: the distance to the groove's wall less how deep below the uncarved surface it is (pink
+   * inside, a thin dark rim, darker deeper in); where it narrows back to a line, the line's distance rescaled onto the
+   * rim band, blended by the groove's width.
+   */
   const inkAt = (x: number, y: number, z: number) => {
     const d = mouthDist(x, y, z)
-    return d < 0.05 ? d - Math.max(0, -f(x, y, z)) : d
+    if (d > 0.05) return 1
+    const b = lineAt(x, y, z)
+    if (!open) {
+      // the plain wall is only inside the groove (below the uncarved surface), not on the lips
+      const sunk = -f(x, y, z)
+      if (d > 0.004 || sunk < 0.003) return MOUTH_WALL + Math.max(d - 0.004, 0.003 - sunk) * 20
+      const off = (1 - b.corner) * 0.003
+      const v = (b.d / (1 + (MOUTH_LINE_CORNER - 1) * b.corner)) * ((MOUTH_LINE - off) / MOUTH_LINE) + off
+      return Math.min(v, MOUTH_WALL * 0.99)
+    }
+    // off the wall (on the lips and beyond) there's no line
+    if (d > 0.004) b.d = Math.max(b.d, MOUTH_LINE * (1 + (d - 0.004) / 0.002))
+    const gape = Math.min(1, Math.max(0, (b.r - 0.014) / 0.006))
+    const wall = d - Math.max(0, -f(x, y, z))
+    const lineInk = OPEN_INK.pink + 0.0001 + (b.d / MOUTH_LINE) * (OPEN_INK.rim - OPEN_INK.pink)
+    return wall * gape + lineInk * (1 - gape)
   }
   // everything carved into the body: eye sockets, lips and mouth grooves, and the nose cut back under the nose piece
   const sockets = eyes.map((e) => {
@@ -594,12 +675,16 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
 
   const ink: Ink = open
     ? [
-        { below: 0.011, color: MOUTH_RGB },
-        { below: 0.0045, color: PINK_RGB },
+        { below: OPEN_INK.rim, color: MOUTH_RGB },
+        { below: OPEN_INK.pink, color: PINK_RGB },
         { below: -0.01, color: PINK_DEEP_RGB },
         { below: -0.02, color: CAVITY_RGB },
       ]
-    : [{ below: 0.007, color: MOUTH_RGB }]
+    : [
+        { below: MOUTH_WALL, color: GROOVE_RGB },
+        { below: MOUTH_LINE, color: MOUTH_RGB },
+        { below: MOUTH_CORE, color: MOUTH_CORE_RGB },
+      ]
   return { eyes, nose: noseOut, mouth: { open, line, ink } satisfies Mouth, carve, mouthDist, inkAt }
 }
 
@@ -731,6 +816,18 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   const ink = new Float32Array(pos.count)
   for (let i = 0; i < pos.count; i++) ink[i] = inkAt(pos.getX(i), pos.getY(i), pos.getZ(i))
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
+  // around the mouth the tiles keep to the plane the uncarved snout faces, so they don't flip plane (and shred) across
+  // the groove's steep walls and the lips (see tileMaterial's `bias`)
+  const bias = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    const w = 1 - Math.min(1, Math.max(0, (mouthDist(x, y, z) - 0.012) / 0.03))
+    if (w <= 0) continue
+    const n = gradient(plain, x, y, z)
+    const a = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2
+    bias[i * 3 + a] = 0.9 * w * w * (3 - 2 * w)
+  }
+  body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
   const tiles = paint(parts, min, dims)
   // strips stay off the eyes, the nose, the ear tips and the mouth

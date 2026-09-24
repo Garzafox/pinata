@@ -3,6 +3,7 @@
 // ?view=side (running, side-on) · threequarter (standing, 3/4 from the front-right) · fringe (flying, paper strips).
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the old fringe strips on/off (default: tiles only);
 // ?knobs=stripTile:0.25,alpha:cutout,… — strip look overrides (see withKnobs in paper/stripPaper.ts).
+// ?cam=x,y,z,tx,ty,tz — camera position and look-at target (fox space), for close-ups.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { PretztailStage } from '~/pinata/prototype/pretztail/PretztailStage'
@@ -13,6 +14,7 @@ export const Route = createFileRoute('/prototype/pretztail')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
+    cam: z.string().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Pretztail — prototype' }] }),
   ssr: false,
@@ -20,6 +22,6 @@ export const Route = createFileRoute('/prototype/pretztail')({
 })
 
 function Pretztail() {
-  const { view, paper, flaps, knobs } = Route.useSearch()
-  return <PretztailStage view={view} paper={paper} flaps={flaps} knobs={knobs} />
+  const { view, paper, flaps, knobs, cam } = Route.useSearch()
+  return <PretztailStage view={view} paper={paper} flaps={flaps} knobs={knobs} cam={cam} />
 }

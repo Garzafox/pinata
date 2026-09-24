@@ -146,7 +146,7 @@ function FoxModel({
       return { material: p.base as THREE.Material, shells: p.shells, dispose: p.dispose }
     }
     // the mouth is inked per fragment over the tiles (smooth edge, plain colour inside the groove)
-    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink })
+    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink, bias: true })
     return {
       material: material as THREE.Material,
       shells: [] as THREE.Material[],
@@ -206,12 +206,17 @@ export function withPaper(cfg: FoxViewConfig, paper: PaperMode, knobs: string | 
   return { ...cfg, look: withKnobs(look, knobs), stripLook: withKnobs(cfg.stripLook, knobs) }
 }
 
-export function PretztailStage({ view, paper, flaps, knobs }: { view: View; paper: PaperMode; flaps?: boolean; knobs?: string }) {
-  const cfg = useMemo(() => withPaper(FOX_VIEWS[view], paper, knobs), [view, paper, knobs])
+/** `cam`: "x,y,z,tx,ty,tz", a camera position and target overriding the view's (for close-ups). */
+export function PretztailStage({ view, paper, flaps, knobs, cam }: { view: View; paper: PaperMode; flaps?: boolean; knobs?: string; cam?: string }) {
+  const cfg = useMemo(() => {
+    const c = withPaper(FOX_VIEWS[view], paper, knobs)
+    const v = cam?.split(',').map(Number)
+    return v?.length === 6 && v.every(Number.isFinite) ? { ...c, cam: [v[0]!, v[1]!, v[2]!] as FoxViewConfig['cam'], target: [v[3]!, v[4]!, v[5]!] as FoxViewConfig['target'] } : c
+  }, [view, paper, knobs, cam])
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
       {/* opaque: the paper shells' cut fragments keep alpha < 1, which would let the page show through */}
-      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      <Canvas key={`${view}-${paper}-${knobs}-${cam}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />

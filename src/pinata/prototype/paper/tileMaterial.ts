@@ -139,12 +139,24 @@ export const regionGlsl = (colorCount: number) => `
 /**
  * `bare`: region indices without paper (plain colour, no tiles or relief): a beak, feet. `ink`: see Ink. `shade`: the
  * geometry carries a float attribute `shade`, a baked light multiplier (e.g. occlusion in a hollow the lights don't show).
+ * `bias`: the geometry carries a vec3 attribute `planeBias`, added to each tile plane's score (x, y, z), so a region can
+ * keep its tiles on one plane where the surface faces two about equally (a face whose rows should run straight across).
+ * `line`: the geometry also carries a vec4 attribute `inkLine`, each vertex's offset to the nearest point of a thin
+ * inked line (xyz) and an amount added to that distance (w, thins the line). The line's ink is its length plus w, taken
+ * per fragment: where the line is locally straight the offset is affine, so it interpolates exactly and a line far
+ * finer than the mesh still has a smooth, even edge (a per-vertex distance would break into dashes).
  */
 export function tileMaterial(
   tiles: Tiles,
   look: TileLook,
   paper: Paper,
-  { bare = [], ink = [], shade = false }: { bare?: number[]; ink?: Ink; shade?: boolean } = {},
+  {
+    bare = [],
+    ink = [],
+    shade = false,
+    bias = false,
+    line = false,
+  }: { bare?: number[]; ink?: Ink; shade?: boolean; bias?: boolean; line?: boolean } = {},
 ) {
   const tex = regionTexture(tiles)
   const colors = paletteColors(paper)
@@ -163,12 +175,20 @@ export function tileMaterial(
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n        attribute float shade;\n        varying float vShade;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vShade = shade;`)
+    if (bias)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n        attribute vec3 planeBias;\n        varying vec3 vPlaneBias;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vPlaneBias = planeBias;`)
     if (ink.length) {
       shader.uniforms.uInkBelow = { value: ink.map((b) => b.below) }
       shader.uniforms.uInkColor = { value: inkColors }
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n        attribute float ink;\n        varying float vInk;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vInk = ink;`)
+      if (line)
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\n        attribute vec4 inkLine;\n        varying vec4 vInkLine;`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vInkLine = inkLine;`)
     }
     if (relief > 0)
       // the object-space relief normal goes to view space through the skinning, like three's own normals
@@ -195,7 +215,9 @@ export function tileMaterial(
         ${relief > 0 ? 'varying mat3 vObjToView;\n        vec3 reliefN;' : ''}
         float inkMask;
         ${shade ? 'varying float vShade;' : ''}
+        ${bias ? 'varying vec3 vPlaneBias;' : ''}
         ${ink.length ? `varying float vInk;\n        uniform float uInkBelow[${ink.length}];\n        uniform vec3 uInkColor[${ink.length}];` : ''}
+        ${ink.length && line ? 'varying vec4 vInkLine;' : ''}
         float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // one column boundary of a row, jittered ±15% of a tile width
@@ -232,7 +254,7 @@ export function tileMaterial(
             float a = float(i);
             vec2 f; float w; vec2 ctr;
             vec2 ci = brickCell(planeUv(a, vObjPos), f, w, ctr);
-            float score = an[i] + (tileHash(vec4(ci, a, 9.0)) - 0.5) * 0.3;
+            float score = an[i] + (tileHash(vec4(ci, a, 9.0)) - 0.5) * 0.3${bias ? ' + vPlaneBias[i]' : ''};
             if (score > bestScore) { bestScore = score; ax = a; c = ci; tf = f; tw = w; cc = ctr; }
           }
           float na = ax == 0.0 ? on.x : ax == 1.0 ? on.y : on.z;
@@ -281,9 +303,10 @@ export function tileMaterial(
           ${
             ink.length
               ? `// ink over the paper, per fragment: plain colour, smooth edge
-          float inkAa = fwidth(vInk) * 0.75 + 1e-5;
+          float inkV = ${line ? 'min(vInk, length(vInkLine.xyz) + vInkLine.w)' : 'vInk'};
+          float inkAa = fwidth(inkV) * 0.75 + 1e-5;
           for (int i = 0; i < ${ink.length}; i++) {
-            float w = 1.0 - smoothstep(uInkBelow[i] - inkAa, uInkBelow[i] + inkAa, vInk);
+            float w = 1.0 - smoothstep(uInkBelow[i] - inkAa, uInkBelow[i] + inkAa, inkV);
             diffuseColor.rgb = mix(diffuseColor.rgb, uInkColor[i], w);
             inkMask = max(inkMask, w);
           }
@@ -299,6 +322,6 @@ export function tileMaterial(
         normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z * (1.0 - inkMask));`,
       )
   }
-  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}-ink${ink.length}${shade ? '-shade' : ''}`
+  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}-ink${ink.length}${shade ? '-shade' : ''}${bias ? '-bias' : ''}${line ? '-line' : ''}`
   return { material: m, texture: tex }
 }
