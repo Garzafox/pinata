@@ -45,7 +45,7 @@ interface Pose {
   lip: number
   /** snout length multiplier */
   snout: number
-  /** how far each ear blade's face turns outward from straight ahead (rad) */
+  /** how far each ear's front (where its hearts sit) turns outward from straight ahead (rad) */
   earFace: number
   /** tail girth multiplier */
   tailGirth: number
@@ -212,96 +212,26 @@ function noseOf(H: HeadFrame, k: number) {
   return { c: H.at([x, snoutAxisY(SN, x) - NOSE.drop, 0]), axis: H.dir([s2[0] - s1[0], s2[1] - s1[1], 0]), r: NOSE.r }
 }
 const EAR_LEN = 1.08
-/** ear half-width along its length: a tall cone, thick at the base, rounding off to a point */
-const EAR_R: [number, number][] = [
-  [0, 0.165],
-  [0.3, 0.15],
-  [0.62, 0.102],
-  [0.86, 0.05],
-  [1, 0.006],
-]
 /**
- * The ear's cross-section, in fractions of its half-width: an egg — a rounded back reaching `back` behind the axis and a
- * flatter half-ellipse reaching only `front` ahead of it (so ~70% as deep as wide), with no cut edge anywhere — and a
- * groove pressed into the front: a circle of radius `r`, `depth` deep, over the lower part (full depth up to `until`,
- * gone by `fade`, of the ear's length). Near the root the ear stays a plain round cone: the egg and the groove grow in
- * together over `rise` (fractions of its length).
+ * Ear radius along its length, in the tail's shape language: a spindle, narrow where it leaves the head (so the two
+ * ears stay apart), fullest around 40%, then EAR_TIP cones it off to a soft point.
  */
-const EAR_SHAPE = { back: 0.95, front: 0.45, round: 0.3, rise: [0.1, 0.45] as const }
-const EAR_CUP = { depth: 0.34, r: 0.62, until: 0.55, fade: 0.76 }
+const EAR_R: [number, number][] = [
+  [0, 0.07],
+  [0.12, 0.1],
+  [0.3, 0.134],
+  [0.45, 0.14],
+  [0.65, 0.126],
+  [1, 0.1],
+]
+/** the ear's tip cone (as TAIL_TIP: radius = r + slope · distance from the end, smoothly clamping EAR_R) */
+const EAR_TIP = { r: 0.016, slope: 0.42, blend: 0.12 }
 
-/** An ear rising from `base` along `d`, its flat face toward `fv` (see EAR_SHAPE); `cup` presses the groove in. */
-function earPart(name: string, base: V3, d: V3, fv: V3, cup: boolean): Part {
-  const lat = new THREE.Vector3().crossVectors(new THREE.Vector3(...d), new THREE.Vector3(...fv)).toArray() as V3
-  const dot = (a: V3, x: number, y: number, z: number) => a[0] * x + a[1] * y + a[2] * z
-  const smoothstep = (a: number, b: number, x: number) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-  }
-  /** a slower-starting ramp, flat at both ends in slope and curvature, so the D shape grows in without a shelf */
-  const smootherstep = (a: number, b: number, x: number) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-    return t * t * t * (t * (6 * t - 15) + 10)
-  }
-  /** 2D distance in the cross-section at u (0 base … 1 tip), for a point f ahead of the axis and l to the side */
-  const section = (u: number, f: number, l: number) => {
-    const r = lerpTable(EAR_R, Math.min(1, Math.max(0, u)))
-    // how far the D shape has formed: round at the root
-    const w = smootherstep(EAR_SHAPE.rise[0], EAR_SHAPE.rise[1], u)
-    // two half-ellipses of half-width r: the back reaching `back` behind the axis, the flatter front `front` ahead
-    const a = r
-    const front = r * (1 + (EAR_SHAPE.front - 1) * w)
-    const b = f > 0 ? front : r * (1 + (EAR_SHAPE.back - 1) * w)
-    const k0 = Math.hypot(f / b, l / a)
-    const k1 = Math.hypot(f / (b * b), l / (a * a))
-    let dd = k1 < 1e-9 ? -Math.min(a, b) : (k0 * (k0 - 1)) / k1
-    const round = Math.min(0.03, r * EAR_SHAPE.round)
-    // the groove pressed into the front
-    if (cup) {
-      const depth = r * EAR_CUP.depth * w * (1 - smoothstep(EAR_CUP.until, EAR_CUP.fade, u))
-      const gr = r * EAR_CUP.r
-      dd = -smin(-dd, Math.hypot(f - (front + gr - depth), l) - gr, round * 0.8)
-    }
-    return dd
-  }
-  const bc: V3 = [base[0] + (d[0] * EAR_LEN) / 2, base[1] + (d[1] * EAR_LEN) / 2, base[2] + (d[2] * EAR_LEN) / 2]
-  return {
-    name,
-    k: 0.06,
-    bc,
-    br: EAR_LEN / 2 + EAR_R[0]![1] + 0.02,
-    dist(x, y, z) {
-      const [px, py, pz] = [x - base[0], y - base[1], z - base[2]]
-      const along = dot(d, px, py, pz)
-      // below the base: a round cap, as a round cone ends
-      if (along < 0) return Math.hypot(px, py, pz) - EAR_R[0]![1]
-      const d2 = section(along / EAR_LEN, dot(fv, px, py, pz), dot(lat, px, py, pz))
-      // past the tip: the distance to that end
-      if (along <= EAR_LEN) return d2
-      const out = along - EAR_LEN
-      return d2 > 0 ? Math.hypot(d2, out) : Math.max(d2, out)
-    },
-    info(x, y, z, o) {
-      const [px, py, pz] = [x - base[0], y - base[1], z - base[2]]
-      const f = dot(fv, px, py, pz)
-      const l = dot(lat, px, py, pz)
-      o.t = Math.min(1, Math.max(0, dot(d, px, py, pz) / EAR_LEN))
-      o.a = Math.atan2(l, f)
-      o.r = Math.hypot(f, l)
-    },
-  }
-}
-
-/** how much darker the cup's deepest point is (baked into the body's `shade`: face-on, the lights alone barely show it) */
-const EAR_CUP_SHADE = { dark: 0.36, depth: 0.035 }
-
-function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; ears: Part[] } {
+function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
   const H = headFrame(p)
   const axes: [V3, V3, V3] = [H.dir([1, 0, 0]), H.dir([0, 1, 0]), H.dir([0, 0, 1])]
   const parts: Part[] = []
   const earTips: V3[] = []
-  /** the ears without their grooves (how deep a point on the body sits in a groove) */
-  const ears: Part[] = []
   const t = p.torso
   parts.push(tube('torso', [t.front, t.back], [t.rFront, t.rBack], 0))
   parts.push(ellipsoid('head', H.c.toArray() as V3, SKULL, 0.1, axes))
@@ -317,18 +247,24 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; ears: Part[] } {
     const i = side === 1 ? 0 : 1
     const back = p.earBack[i]!
     const splay = p.earSplay[i]!
-    // bases set apart so the two blades rise separately
+    // bases set apart so the two ears rise separately
     const base = H.at([-0.04, 0.15, 0.19 * side])
     const d = H.dir([-Math.sin(back), Math.cos(back), Math.sin(splay) * side])
-    earTips.push([base[0] + d[0] * EAR_LEN, base[1] + d[1] * EAR_LEN, base[2] + d[2] * EAR_LEN])
-    // the ear's flat, grooved face looks forward and outward; that's where the hearts go
+    const n = 16
+    const pts: V3[] = []
+    const radii: number[] = []
+    for (let s = 0; s <= n; s++) {
+      const u = s / n
+      pts.push([base[0] + d[0] * EAR_LEN * u, base[1] + d[1] * EAR_LEN * u, base[2] + d[2] * EAR_LEN * u])
+      radii.push(smin(lerpTable(EAR_R, u), EAR_TIP.r + EAR_TIP.slope * EAR_LEN * (1 - u), EAR_TIP.blend))
+    }
+    earTips.push(pts[n]!)
+    // the ear's front looks forward and outward; that's where the hearts go
     const face = new THREE.Vector3(...H.dir([Math.cos(p.earFace), 0, Math.sin(p.earFace) * side]))
     const dv = new THREE.Vector3(...d)
     face.addScaledVector(dv, -face.dot(dv)).normalize()
-    const fv = face.toArray() as V3
-    const name = side === 1 ? 'earL' : 'earR'
-    ears.push(earPart(name, base, d, fv, false))
-    parts.push(earPart(name, base, d, fv, true))
+    // a small fillet where it leaves the head
+    parts.push(tube(side === 1 ? 'earL' : 'earR', pts, radii, 0.04, face.toArray() as V3))
   }
   // the tail runs on past its last control point, along its end direction, into the tip cone
   const tail = p.tail.map((v) => new THREE.Vector3(...v))
@@ -345,7 +281,7 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; ears: Part[] } {
   })
   parts.push(tube('tail', tailPts, tailR, 0.07))
   for (const key of ['FL', 'FR', 'BL', 'BR'] as const) parts.push(tube(`leg${key}`, p.legs[key], p.legR, 0.06))
-  return { parts, earTips, ears }
+  return { parts, earTips }
 }
 
 // ── paint ───────────────────────────────────────────────────────────────────
@@ -777,7 +713,7 @@ export interface Fox {
 
 export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false): Fox {
   const pose = POSES[view]
-  const { parts, earTips, ears } = buildParts(pose)
+  const { parts, earTips } = buildParts(pose)
   const H = headFrame(pose)
   const plain = fieldOf(parts)
   const { eyes, nose, mouth, carve, mouthDist, inkAt } = face(plain, H, pose, eyeScale, eyeMound)
@@ -795,20 +731,9 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   const ink = new Float32Array(pos.count)
   for (let i = 0; i < pos.count; i++) ink[i] = inkAt(pos.getX(i), pos.getY(i), pos.getZ(i))
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
-  // the ear cups darken toward their deepest point
-  const shade = new Float32Array(pos.count).fill(1)
-  for (let i = 0; i < pos.count; i++) {
-    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    for (const e of ears) {
-      if (Math.hypot(x - e.bc[0], y - e.bc[1], z - e.bc[2]) > e.br) continue
-      const depth = Math.min(1, Math.max(0, -e.dist(x, y, z) / EAR_CUP_SHADE.depth))
-      shade[i] = Math.min(shade[i]!, 1 - EAR_CUP_SHADE.dark * depth * depth * (3 - 2 * depth))
-    }
-  }
-  body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
   const tiles = paint(parts, min, dims)
-  // strips stay off the eyes, the nose, the needle-sharp ear tips and the mouth
+  // strips stay off the eyes, the nose, the ear tips and the mouth
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.07 }, ...earTips.map((p) => ({ p, r: 0.08 }))]
   const clear = (p: THREE.Vector3) => !avoid.some((a) => Math.hypot(p.x - a.p[0], p.y - a.p[1], p.z - a.p[2]) < a.r) && mouthDist(p.x, p.y, p.z) > 0.04
   return { body, tiles, eyes, nose, mouth, strips: stripSettings ? strips(body, tiles, stripSettings, clear) : null }

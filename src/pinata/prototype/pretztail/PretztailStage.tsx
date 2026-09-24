@@ -146,7 +146,7 @@ function FoxModel({
       return { material: p.base as THREE.Material, shells: p.shells, dispose: p.dispose }
     }
     // the mouth is inked per fragment over the tiles (smooth edge, plain colour inside the groove)
-    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink, shade: true })
+    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink })
     return {
       material: material as THREE.Material,
       shells: [] as THREE.Material[],
