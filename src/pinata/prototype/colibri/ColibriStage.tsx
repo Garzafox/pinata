@@ -81,8 +81,9 @@ const EYE: EyeStyle = {
   gaze: 'camera',
   // a thin dark-teal outer ring (body hue, like the fox's red-on-red) around the pink inner ring
   rimColors: ['#0e5a4b', '#f59cc8'],
-  rimTube: 0.0075,
-  rimRadius: 0.069,
+  rimTube: 0.0045,
+  rimRadius: 0.066,
+  innerTube: 0.004,
   irisColor: '#3a1c10',
   slide: 1.3,
   converge: 0.35,

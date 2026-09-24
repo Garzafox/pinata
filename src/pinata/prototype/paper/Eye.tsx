@@ -31,6 +31,8 @@ export interface EyeStyle {
   /** outer rim tube radius (default: 0.014 'pink', 0.013 'maroon') and ring radius */
   rimTube?: number
   rimRadius?: number
+  /** the 'pink' rim's inner ring tube radius (default 0.008) */
+  innerTube?: number
   /** how far the iris may slide toward the gaze (1 = default) */
   slide?: number
   /** bias the gaze toward the head's forward (pupils turn in toward the beak/snout from the front) */
@@ -66,7 +68,7 @@ export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: 
             <meshStandardMaterial color={style.rimColors?.[0] ?? '#b3262f'} roughness={0.8} />
           </mesh>
           <mesh position-z={0.02}>
-            <torusGeometry args={[0.057, 0.008, 10, 40]} />
+            <torusGeometry args={[0.057, style.innerTube ?? 0.008, 10, 40]} />
             <meshStandardMaterial color={style.rimColors?.[1] ?? '#f3a6b0'} roughness={0.8} />
           </mesh>
         </>
