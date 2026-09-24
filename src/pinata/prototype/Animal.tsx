@@ -22,7 +22,9 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
     const w = Math.min(1, speed) // amplitude grows with speed, then saturates
     const k = 1 - Math.exp(-12 * d)
     const G = kit.gait
-    phase.current += d * Math.PI * 2 * G.freq * Math.max(speed, 0.0001) * (bp.kind === 'axolotl' ? 0.8 : 1)
+    const pace = (bp.pace ?? 1) * (bp.kind === 'axolotl' ? 0.8 : bp.kind === 'hopper' ? 0.75 : 1)
+    // flyers keep beating their wings even when hovering in place
+    phase.current += d * Math.PI * 2 * G.freq * (bp.kind === 'flyer' ? Math.max(speed, 0.6) : Math.max(speed, 0.0001)) * pace
     const ph = phase.current
     const t = st.clock.elapsedTime
     const s = Math.sin(ph)
@@ -44,6 +46,19 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
       set('legFR', 'x', -s * G.amp * 1.1 * w)
       set('wingL', 'z', -0.05 - Math.abs(Math.sin(ph * 2)) * 0.35 * w)
       set('wingR', 'z', 0.05 + Math.abs(Math.sin(ph * 2)) * 0.35 * w)
+    } else if (bp.kind === 'hopper') {
+      // launch off both back legs together, reach with the front ones, pitch through the arc
+      const air = Math.max(0, s)
+      set('legBL', 'x', (s > 0 ? -1.0 * air : 0.35 * -s) * w)
+      set('legBR', 'x', (s > 0 ? -1.0 * air : 0.35 * -s) * w)
+      set('legFL', 'x', (s > 0 ? 0.7 * air : -0.2 * -s) * w)
+      set('legFR', 'x', (s > 0 ? 0.7 * air : -0.2 * -s) * w)
+      set('body', 'x', -Math.cos(ph) * 0.18 * w)
+    } else if (bp.kind === 'flyer') {
+      const beat = Math.sin(ph * (bp.flap ?? 2))
+      set('wingL', 'z', 0.15 + beat * (bp.flap && bp.flap > 3 ? 0.9 : 1.1))
+      set('wingR', 'z', -0.15 - beat * (bp.flap && bp.flap > 3 ? 0.9 : 1.1))
+      set('body', 'x', 0.3 * w)
     } else {
       // axolotl: legs splayed out sideways, rowing; the whole body wiggles
       for (const [name, side, off] of [['legFL', 1, 0], ['legBR', -1, 0], ['legFR', -1, Math.PI], ['legBL', 1, Math.PI]] as const) {
@@ -58,15 +73,19 @@ export function Animal({ bp, kit, motion }: { bp: Blueprint; kit: Kit; motion: R
     const body = r.body
     if (body) {
       body.position.y = Math.abs(Math.sin(ph)) * G.bob * w + (speed === 0 ? Math.sin(t * 2.2) * 0.008 : 0)
-      if (bp.kind !== 'axolotl') body.rotation.z = s * (G.roll + (bp.kind === 'bird' ? 0.08 : 0)) * w
+      if (bp.kind === 'quad' || bp.kind === 'bird') body.rotation.z = s * (G.roll + (bp.kind === 'bird' ? 0.08 : 0)) * w
     }
-    if (bp.kind !== 'axolotl') {
+    if (bp.kind !== 'axolotl' && bp.kind !== 'flyer') {
       set('head', 'x', base('head', 'x') + Math.sin(ph * 2) * G.nod * w + (speed === 0 ? Math.sin(t * 0.9) * 0.04 : 0))
       set('tail', 'y', Math.sin(ph * (bp.kind === 'bird' ? 1 : 2)) * (0.15 + 0.35 * w) + (speed === 0 ? Math.sin(t * 1.5) * 0.2 : 0))
     }
     // the rooster's head-bob: thrust forward, hold, pull back
     if (bp.kind === 'bird' && r.head) r.head.position.z = (bp.groups.head?.at[2] ?? 0) + Math.max(0, Math.sin(ph * 2)) * 0.06 * w
-    if (root.current) root.current.position.y = Math.abs(Math.sin(ph)) * G.hop * w
+    if (root.current) {
+      if (bp.kind === 'flyer') root.current.position.y = (bp.hover ?? 1) + Math.sin(t * 1.7 + ph * 0.05) * 0.08
+      else if (bp.kind === 'hopper') root.current.position.y = Math.max(0, s) * 0.3 * w
+      else root.current.position.y = Math.abs(Math.sin(ph)) * G.hop * w
+    }
   })
 
   const groups = Object.entries(bp.groups) as [GroupName, NonNullable<Blueprint['groups'][GroupName]>][]

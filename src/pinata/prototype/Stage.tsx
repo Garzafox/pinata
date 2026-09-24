@@ -8,10 +8,10 @@ import { Animal, type Motion } from './Animal'
 import type { Kit } from './styles'
 import s from './Stage.module.css'
 
-type Mode = 'parade' | 'lineup'
+type Mode = 'parade' | 'lineup' | 'close'
 type Stats = Record<string, { meshes: number; tris: number }>
 
-function Walker({ bp, kit, index, mode, speed, onStats }: { bp: Blueprint; kit: Kit; index: number; mode: Mode; speed: number; onStats: (k: string, v: Stats[string]) => void }) {
+function Walker({ bp, kit, index, mode, speed, onStats, focus }: { bp: Blueprint; kit: Kit; index: number; mode: Mode; speed: number; onStats: (k: string, v: Stats[string]) => void; focus: string }) {
   const g = useRef<THREE.Group>(null)
   const motion = useRef<Motion>({ speed })
   const angle = useRef((index / animals.length) * Math.PI * 2)
@@ -37,14 +37,23 @@ function Walker({ bp, kit, index, mode, speed, onStats }: { bp: Blueprint; kit: 
   useFrame((_, dt) => {
     const o = g.current
     if (!o) return
+    o.visible = true
     if (mode === 'parade') {
       const R = 3.2
       angle.current += (Math.min(dt, 0.1) * speed * 0.9) / R
       const a = angle.current
       o.position.set(Math.cos(a) * R, 0, Math.sin(a) * R)
       o.rotation.y = -a // face along the loop (counter-clockwise tangent)
+    } else if (mode === 'close') {
+      o.visible = bp.key === focus
+      o.position.set(0, 0, 0)
+      o.rotation.y += Math.min(dt, 0.1) * 0.4
+      return
     } else {
-      o.position.set((index - (animals.length - 1) / 2) * 1.35 + 1.3, 0, 0)
+      // two rows: front six, back five (offset half a slot)
+      const row = index < 6 ? 0 : 1
+      const col = row === 0 ? index - 2.5 : index - 6 - 2
+      o.position.set(col * 1.2 + 1.5, 0, row === 0 ? 0.7 : -1.1)
       o.rotation.y = 0.5
     }
   })
@@ -92,8 +101,16 @@ function Garden() {
   )
 }
 
+const cams: Record<Mode, { pos: [number, number, number]; target: [number, number, number] }> = {
+  lineup: { pos: [0.7, 3.4, 9.2], target: [0.7, 0.5, -0.3] },
+  parade: { pos: [0, 7, 10], target: [0, 0.6, 0] },
+  close: { pos: [0, 1.3, 2.9], target: [0, 0.5, 0] },
+}
+
 export function Stage({ kit }: { kit: Kit }) {
   const [mode, setMode] = useState<Mode>('lineup')
+  const [focus, setFocus] = useState('ajolote')
+  const cam = cams[mode]
   const [speed, setSpeed] = useState(1)
   const [stats, setStats] = useState<Stats>({})
   const onStats = (k: string, v: Stats[string]) => setStats((st) => ({ ...st, [k]: v }))
@@ -101,16 +118,16 @@ export function Stage({ kit }: { kit: Kit }) {
 
   return (
     <div className={s.page}>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: mode === 'lineup' ? [0.4, 2, 6.2] : [0, 6.5, 9], fov: 40 }} key={mode}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: cam.pos, fov: 40 }} key={mode}>
         <color attach="background" args={['#aee3ff']} />
         <fog attach="fog" args={['#aee3ff', 14, 30]} />
         <hemisphereLight args={['#ffffff', '#6cc26a', 0.9]} />
         <directionalLight position={[4, 8, 5]} intensity={2.2} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
         <Garden />
         {animals.map((bp, i) => (
-          <Walker key={`${kit.key}-${bp.key}`} bp={bp} kit={kit} index={i} mode={mode} speed={speed} onStats={onStats} />
+          <Walker key={`${kit.key}-${bp.key}`} bp={bp} kit={kit} index={i} mode={mode} speed={speed} onStats={onStats} focus={focus} />
         ))}
-        <OrbitControls target={mode === 'lineup' ? [0.4, 0.6, 0] : [0, 0.6, 0]} maxPolarAngle={Math.PI / 2.1} enableDamping />
+        <OrbitControls target={cam.target} maxPolarAngle={Math.PI / 2.1} enableDamping />
       </Canvas>
 
       <aside className={s.panel}>
@@ -124,6 +141,9 @@ export function Stage({ kit }: { kit: Kit }) {
           </button>
           <button type="button" aria-pressed={mode === 'parade'} onClick={() => setMode('parade')}>
             Parade
+          </button>
+          <button type="button" aria-pressed={mode === 'close'} onClick={() => setMode('close')}>
+            Close-up
           </button>
         </div>
         <label className={s.speed}>
@@ -143,7 +163,18 @@ export function Stage({ kit }: { kit: Kit }) {
             {animals.map((a) => (
               <tr key={a.key}>
                 <td>
-                  {a.name} <small>{a.kind}</small>
+                  <button
+                    type="button"
+                    className={s.pick}
+                    aria-pressed={mode === 'close' && focus === a.key}
+                    onClick={() => {
+                      setFocus(a.key)
+                      setMode('close')
+                    }}
+                  >
+                    {a.name}
+                  </button>{' '}
+                  <small>{a.kind}</small>
                 </td>
                 <td>{stats[a.key]?.meshes ?? '…'}</td>
                 <td>{stats[a.key]?.tris?.toLocaleString() ?? '…'}</td>
@@ -156,7 +187,7 @@ export function Stage({ kit }: { kit: Kit }) {
             </tr>
           </tbody>
         </table>
-        <p className={s.hint}>Drag to orbit · scroll to zoom</p>
+        <p className={s.hint}>Click a name for a close-up · drag to orbit · scroll to zoom</p>
       </aside>
     </div>
   )

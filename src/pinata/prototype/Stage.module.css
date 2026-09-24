@@ -80,3 +80,18 @@
   font-size: 12px;
   opacity: 0.6;
 }
+
+.pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.pick[aria-pressed='true'] {
+  color: #e4007c;
+  font-weight: 700;
+}
