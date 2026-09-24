@@ -87,28 +87,19 @@ export const FOX_VIEWS: Record<View, FoxViewConfig> = {
   },
 }
 
-/** Flat, angled cap on the cut-off snout tip. */
+/** The dark nose piece on the cut-off snout tip, nostrils and all (vertex-coloured, see fox.ts). */
 function NoseCap({ nose }: { nose: Nose }) {
-  const quaternion = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...nose.n)), [nose])
   return (
-    <mesh position={nose.p} quaternion={quaternion}>
-      {/* thin disc, sitting almost flush on the cut */}
-      <cylinderGeometry args={[nose.r, nose.r, 0.006, 32]} />
-      <meshStandardMaterial color="#a8464f" roughness={0.95} />
+    <mesh geometry={nose.geometry}>
+      <meshStandardMaterial vertexColors roughness={0.85} />
     </mesh>
   )
 }
 
-/** Where the strip shells stay off: the eyes, the nose cap and along the lips. */
+/** Where the strip shells stay off: the eyes, the nose and along the mouth. */
 function foxKeepOff(fox: FoxData, cfg: FoxViewConfig): NonNullable<StripOptions['keepOff']> {
-  const lips = fox.mouth.lips.flatMap((g) => {
-    const pos = g.attributes.position as THREE.BufferAttribute
-    const step = Math.max(1, Math.floor(pos.count / 10))
-    const out: { p: [number, number, number]; r: number }[] = []
-    for (let i = 0; i < pos.count; i += step) out.push({ p: [pos.getX(i), pos.getY(i), pos.getZ(i)], r: 0.055 })
-    return out
-  })
-  return [...fox.eyes.map((e) => ({ p: e.p, r: 0.085 * cfg.eye.scale })), { p: fox.nose.p, r: 0.06 }, ...lips]
+  const mouth = fox.mouth.line.map((p) => ({ p, r: 0.055 }))
+  return [...fox.eyes.map((e) => ({ p: e.p, r: 0.085 * cfg.eye.scale })), { p: fox.nose.p, r: 0.06 }, ...mouth]
 }
 
 /**
@@ -154,7 +145,8 @@ function FoxModel({
       const p = stripPaper(fox.tiles, cfg.stripLook, FOX_PAPER, { keepOff: foxKeepOff(fox, cfg) })
       return { material: p.base as THREE.Material, shells: p.shells, dispose: p.dispose }
     }
-    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER)
+    // the mouth's line and inside are plain colour: no tile edges or relief crumbling the carved groove
+    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { bare: [REGIONS.indexOf('mouth'), REGIONS.indexOf('pink')] })
     return {
       material: material as THREE.Material,
       shells: [] as THREE.Material[],
@@ -168,7 +160,7 @@ function FoxModel({
   useEffect(
     () => () => {
       fox.body.dispose()
-      ;[...fox.mouth.lips, ...fox.mouth.inside].forEach((g) => g.dispose())
+      fox.nose.geometry.dispose()
       fox.strips?.geometry.dispose()
     },
     [fox],
@@ -203,16 +195,6 @@ function FoxModel({
         <Eye key={i} e={e} cam={cam} style={cfg.eye} />
       ))}
       <NoseCap nose={fox.nose} />
-      {fox.mouth.inside.map((g, i) => (
-        <mesh key={`in${i}`} geometry={g}>
-          <meshStandardMaterial color={fox.mouth.open ? '#d8707c' : '#6e161b'} roughness={1} />
-        </mesh>
-      ))}
-      {fox.mouth.lips.map((g, i) => (
-        <mesh key={`lip${i}`} geometry={g}>
-          <meshStandardMaterial color="#7d1b20" roughness={1} />
-        </mesh>
-      ))}
       {showStrips && fox.strips && <primitive object={fox.strips} />}
     </group>
   )

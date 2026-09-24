@@ -1,6 +1,7 @@
 // PROTOTYPE — Pretztail, the piñata fox, built procedurally for one pose at a time.
 //   body    — one smooth implicit surface (sdf.ts), fox space: +x forward (nose), +y up, +z the fox's left.
-//             Eye sockets, the mouth groove and the flat nose cut are carved into it.
+//             Eye sockets, the mouth (groove + lips) and the flat nose cut are carved into it; the nose is a
+//             separate finely meshed dark piece with the nostrils sunk in.
 //   regions — a 3D grid of band regions (red / orange / yellow / white / heart) painted per part along each
 //             limb's axis; the body shader (tileMaterial.ts) lays shingled paper tiles over it
 //   strips  — for the fringe view: instanced paper strips lying down the surface, coloured from the same regions
@@ -17,7 +18,7 @@ export const TILE_H = 0.025
 /** Region grid cell. */
 export const VOX = 0.02
 /** Mesher cell size. */
-const MESH_H = 0.013
+const MESH_H = 0.01
 
 type LegKey = 'FL' | 'FR' | 'BL' | 'BR'
 interface Pose {
@@ -39,8 +40,8 @@ interface Pose {
   legR: number[]
   /** mouth slightly open (pink inside) */
   mouthOpen: boolean
-  /** lip line thickness */
-  lipR: number
+  /** how far the upper lip swells over the mouth groove (radius of the lip's bead) */
+  lip: number
   /** snout length multiplier */
   snout: number
   /** how far each ear blade's face turns outward from straight ahead (rad) */
@@ -62,8 +63,9 @@ const POSES: Record<View, Pose> = {
       [-0.2, 0.47, 0],
       [-0.57, 0.52, 0],
       [-0.97, 0.58, 0],
-      [-1.37, 0.64, 0],
-      [-1.75, 0.7, 0],
+      // the end swings up and toward the camera, so the white tip shows past the bulb
+      [-1.36, 0.65, -0.06],
+      [-1.72, 0.76, -0.2],
     ],
     legs: {
       FL: [[0.1, 0.4, 0.085], [0.11, 0.22, 0.09], [0.12, 0.06, 0.09]],
@@ -73,7 +75,7 @@ const POSES: Record<View, Pose> = {
     },
     legR: [0.066, 0.06, 0.06],
     mouthOpen: true,
-    lipR: 0.006,
+    lip: 0.011,
     snout: 1,
     earFace: 0.3,
     tailGirth: 1.12,
@@ -102,7 +104,7 @@ const POSES: Record<View, Pose> = {
     },
     legR: [0.075, 0.062, 0.05, 0.058],
     mouthOpen: false,
-    lipR: 0.006,
+    lip: 0.011,
     snout: 1,
     earFace: 0.85,
     tailGirth: 0.96,
@@ -131,7 +133,7 @@ const POSES: Record<View, Pose> = {
     },
     legR: [0.066, 0.06, 0.06],
     mouthOpen: false,
-    lipR: 0.009,
+    lip: 0.013,
     snout: 1.3,
     earFace: 0.55,
     tailGirth: 1,
@@ -139,17 +141,22 @@ const POSES: Record<View, Pose> = {
 }
 
 // ── shape ───────────────────────────────────────────────────────────────────
-/** Tail radius along its length: a thick carrot — narrows only near the body, wide to a rounded tip. */
+/** Tail radius along its length: a thick carrot — narrows only near the body, then stays wide (TAIL_TIP cones it off). */
 const TAIL_R: [number, number][] = [
   [0, 0.09],
   [0.12, 0.13],
   [0.3, 0.215],
   [0.5, 0.275],
   [0.7, 0.305],
-  [0.84, 0.285],
-  [0.94, 0.21],
-  [1, 0.09],
+  [0.84, 0.29],
+  [1, 0.26],
 ]
+/**
+ * The tail's tip: a cone (radius = r + slope · distance from the end) smoothly clamping TAIL_R, so the white end
+ * narrows to a soft point. slope < 1 keeps every round cone in the chain proper; ext lengthens the tail past its
+ * last control point (fox units) so the cone doesn't eat the wide part.
+ */
+const TAIL_TIP = { r: 0.022, slope: 0.62, ext: 0.2 }
 const lerpTable = (tab: [number, number][], t: number) => {
   for (let i = 1; i < tab.length; i++) {
     const [t1, v1] = tab[i]!
@@ -191,16 +198,18 @@ const snoutOf = (k: number) => SNOUT.map((s) => ({ p: [stretch(s.p[0], k), s.p[1
 const NOSE_X = 0.72
 const NOSE_N: V3 = [1, -0.4, 0]
 const EAR_LEN = 1.08
-/** ear half-width along its length (it's flattened into a blade) */
+/** ear half-width along its length: a tall cone, thick at the base, rounding off to a point */
 const EAR_R: [number, number][] = [
-  [0, 0.17],
-  [0.3, 0.155],
-  [0.65, 0.095],
-  [1, 0.004],
+  [0, 0.165],
+  [0.3, 0.15],
+  [0.62, 0.102],
+  [0.86, 0.05],
+  [1, 0.006],
 ]
-const EAR_FLAT = 0.4
-/** how much the blade's front face is cupped */
-const EAR_CUP = 0.9
+/** front-to-back thickness as a fraction of the width: a rounded cone, only a little flattened */
+const EAR_FLAT = 0.74
+/** the front face's shallow cup: scooped out by a wide tube running up the ear, deepest mid-ear */
+const EAR_CUP = { depth: 0.04, r: 0.3 }
 
 function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
   const H = headFrame(p)
@@ -231,25 +240,42 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[] } {
       radii.push(lerpTable(EAR_R, u))
     }
     earTips.push(pts[n]!)
-    // the blade's (slightly cupped) face looks forward and outward; that's where the hearts go
+    // the ear's (cupped) face looks forward and outward; that's where the hearts go
     const face = new THREE.Vector3(...H.dir([Math.cos(p.earFace), 0, Math.sin(p.earFace) * side]))
     const dv = new THREE.Vector3(...d)
     face.addScaledVector(dv, -face.dot(dv)).normalize()
     const fv = face.toArray() as V3
-    const lateral = new THREE.Vector3().crossVectors(dv, face).normalize().toArray() as V3
-    parts.push(squashed(tube(side === 1 ? 'earL' : 'earR', pts, radii, 0.06, fv), base, fv, EAR_FLAT, { lateral, amount: EAR_CUP }))
+    const ear = squashed(tube(side === 1 ? 'earL' : 'earR', pts, radii, 0.06, fv), base, fv, EAR_FLAT)
+    // the cup: a wide tube just in front of the face, sunk into it by up to EAR_CUP.depth (nothing at the root and tip)
+    const cupPts = pts.map((q, s): V3 => {
+      const u = s / n
+      const o = radii[s]! * EAR_FLAT + EAR_CUP.r - EAR_CUP.depth * Math.sin(Math.PI * u) ** 0.7
+      return [q[0] + fv[0] * o, q[1] + fv[1] * o, q[2] + fv[2] * o]
+    })
+    const cup = tube('cup', cupPts, cupPts.map(() => EAR_CUP.r), 0)
+    parts.push({ ...ear, dist: (x, y, z) => -smin(-ear.dist(x, y, z), cup.dist(x, y, z), 0.03) })
   }
-  const curve = new THREE.CatmullRomCurve3(p.tail.map((v) => new THREE.Vector3(...v)))
-  const N = 20
+  // the tail runs on past its last control point, along its end direction, into the tip cone
+  const tail = p.tail.map((v) => new THREE.Vector3(...v))
+  const [end, prev] = [tail[tail.length - 1]!, tail[tail.length - 2]!]
+  tail.push(end.clone().add(end.clone().sub(prev).setLength(TAIL_TIP.ext)))
+  const curve = new THREE.CatmullRomCurve3(tail)
+  const N = 32
+  const len = curve.getLength()
   const tailPts = curve.getSpacedPoints(N).map((v) => v.toArray() as V3)
-  parts.push(tube('tail', tailPts, tailPts.map((_, i) => lerpTable(TAIL_R, i / N) * p.tailGirth), 0.07))
+  const tailR = tailPts.map((_, i) => {
+    const body = lerpTable(TAIL_R, i / N) * p.tailGirth
+    const cone = TAIL_TIP.r + TAIL_TIP.slope * len * (1 - i / N)
+    return smin(body, cone, 0.1)
+  })
+  parts.push(tube('tail', tailPts, tailR, 0.07))
   for (const key of ['FL', 'FR', 'BL', 'BR'] as const) parts.push(tube(`leg${key}`, p.legs[key], p.legR, 0.06))
   return { parts, earTips }
 }
 
 // ── paint ───────────────────────────────────────────────────────────────────
 type Rgb = [number, number, number]
-export const REGIONS = ['red', 'orange', 'yellow', 'white', 'heart'] as const
+export const REGIONS = ['red', 'orange', 'yellow', 'white', 'heart', 'mouth', 'pink'] as const
 type Region = (typeof REGIONS)[number]
 /** One sRGB colour per region; tiles only vary in value (±15%) around it. */
 export const PALETTE: Record<Region, Rgb> = {
@@ -258,6 +284,9 @@ export const PALETTE: Record<Region, Rgb> = {
   yellow: [252, 200, 24],
   white: [244, 244, 242],
   heart: [200, 26, 18],
+  // the mouth groove's line, and the inside of an open mouth
+  mouth: [122, 22, 28],
+  pink: [222, 110, 124],
 }
 
 const hash = (i: number, j: number, k: number, s: number) => {
@@ -347,7 +376,8 @@ export interface Tiles {
   dims: V3
 }
 
-function paint(parts: Part[], min: V3, dims: V3): Tiles {
+/** `face` paints over the bands where the face is carved (the mouth): a region, or null to keep the band. */
+function paint(parts: Part[], min: V3, dims: V3, face: (x: number, y: number, z: number) => Region | null): Tiles {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
   const info: PartInfo = { t: 0, a: 0, r: 0 }
@@ -369,6 +399,11 @@ function paint(parts: Part[], min: V3, dims: V3): Tiles {
           }
         }
         if (!part) continue
+        const f = face(x, y, z)
+        if (f) {
+          data[i + ni * (j + nj * k)] = REGIONS.indexOf(f)
+          continue
+        }
         part.info(x, y, z, info)
         // stepped band edges: each cell nudges its band boundary by up to ±half a tile
         const jitter = ((hash(i, j, k, 1) - 0.5) * TILE_H) / lengths.get(part.name)!
@@ -387,24 +422,34 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 
 // ── face ────────────────────────────────────────────────────────────────────
 const EYE_SINK = 0.028
+/** the nose piece: how far back from the flat cut it reaches, and how far the body is cut back under it */
+const NOSE_DEPTH = 0.03
+const NOSE_RECESS = 0.022
+/** the nose piece's mesh cell (much finer than the body's, for the nostrils) */
+const NOSE_H = 0.003
+/** sRGB: the nose, and the inside of its nostrils */
+const NOSE_RGB: Rgb = [150, 42, 52]
+const NOSTRIL_RGB: Rgb = [48, 8, 14]
+/** mouth groove radius at each control point of its curve (corner curl → front), closed and open */
+const GROOVE_R = { closed: [0.011, 0.014, 0.016, 0.016, 0.016, 0.015, 0.013], open: [0.012, 0.018, 0.024, 0.028, 0.029, 0.025, 0.016] }
 
 export interface Mouth {
-  /** dark-red lip lines along the groove's edges */
-  lips: THREE.BufferGeometry[]
-  /** the inside of the groove */
-  inside: THREE.BufferGeometry[]
   open: boolean
+  /** points along the mouth grooves, so paper strips / shells can leave them visible */
+  line: V3[]
 }
 
+/** The nose: a dark piece capping the cut-off snout, with the nostrils sculpted into it (vertex-coloured). */
 export interface Nose {
   p: V3
   n: V3
   r: number
+  geometry: THREE.BufferGeometry
 }
 
 /**
- * Eyes, nose cap and mouth, placed on the plain body field `f`; `carve` then cuts them into it.
- * eyeScale grows the whole eye (and its socket); with a mound the eye sits on a raised bump.
+ * Eyes, nose and mouth, placed on the plain body field `f`; `carve` then cuts them into it and `paintFace` colours
+ * the mouth. eyeScale grows the whole eye (and its socket); with a mound the eye sits on a raised bump.
  */
 function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boolean) {
   const S = eyeScale
@@ -420,7 +465,6 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   const open = pose.mouthOpen
   const k = pose.snout
   const SN = snoutOf(k)
-  // nose: the snout is cut off flat and capped
   const axisY = (x: number) => {
     const [a, b] = x < SN[1]!.p[0] ? [SN[0]!, SN[1]!] : [SN[1]!, SN[2]!]
     return a.p[1] + ((b.p[1] - a.p[1]) * (x - a.p[0])) / (b.p[0] - a.p[0])
@@ -428,12 +472,29 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   const [s1, s2] = [SN[1]!, SN[2]!]
   const noseX = stretch(NOSE_X, k)
   const noseR = s1.r + ((s2.r - s1.r) * (noseX - s1.p[0])) / (s2.p[0] - s1.p[0])
-  const nose: Nose = { p: H.at([noseX, axisY(noseX), 0]), n: H.dir(NOSE_N), r: noseR * 1.02 }
-  // mouth: a groove along the lower snout, from a small upturned curl under the eye to ~10% short of the nose
-  const groove = open ? 0.016 : 0.011
-  const mouth: Mouth = { lips: [], inside: [], open }
-  const grooves: V3[][] = []
+  const np = H.at([noseX, axisY(noseX), 0])
+  const nn = H.dir(NOSE_N)
+  /** signed distance in front of the nose cut */
+  const plane = (x: number, y: number, z: number) => (x - np[0]) * nn[0] + (y - np[1]) * nn[1] + (z - np[2]) * nn[2]
+  // nostrils: two small ellipsoid dimples on the cut, a little above its centre, slanting up and out
+  const noseUp = new THREE.Vector3(...H.dir([0, 1, 0]))
+  const nv = new THREE.Vector3(...nn)
+  noseUp.addScaledVector(nv, -noseUp.dot(nv)).normalize()
+  const nostrils = [1, -1].map((side) => {
+    const lat = new THREE.Vector3().crossVectors(noseUp, nv).multiplyScalar(-side)
+    const c = nv.clone().multiplyScalar(0.004).addScaledVector(lat, noseR * 0.42).addScaledVector(noseUp, noseR * 0.1).add(new THREE.Vector3(...np))
+    const along = lat.clone().multiplyScalar(Math.cos(0.4)).addScaledVector(noseUp, Math.sin(0.4))
+    const across = new THREE.Vector3().crossVectors(nv, along).normalize()
+    return ellipsoid('nostril', c.toArray() as V3, [noseR * 0.34, noseR * 0.22, 0.018], 0, [along.toArray() as V3, across.toArray() as V3, nn])
+  })
+
+  // mouth: a groove along the lower snout, from a small upturned curl under the eye to ~10% short of the nose, with
+  // the upper lip swelling over it (and, open, a lower lip under it) so it reads by its own shading
+  const grooves: Part[] = []
+  const lips: Part[] = []
+  const line: V3[] = []
   const up = new THREE.Vector3(...H.dir([0, 1, 0]))
+  const gr = open ? GROOVE_R.open : GROOVE_R.closed
   for (const side of [1, -1]) {
     // [head-local x, angle below the side direction]
     const ctrl: [number, number][] = [
@@ -446,49 +507,74 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
       [0.64, -1.12],
     ]
     const pts: V3[] = []
-    const nrm: THREE.Vector3[] = []
-    for (const [x, ang] of ctrl) {
+    const upper: V3[] = []
+    const lower: V3[] = []
+    ctrl.forEach(([x, ang], i) => {
       const xs = stretch(x, k)
       const from = H.at([xs, axisY(Math.max(xs, SN[0]!.p[0])), 0])
       const { p, n } = hitSurface(f, from, H.dir([0, Math.sin(ang), Math.cos(ang) * side]), 0.6)
-      pts.push(p)
-      nrm.push(new THREE.Vector3(...n))
-    }
-    grooves.push(pts)
-    const curve = (off: (i: number) => THREE.Vector3) => new THREE.CatmullRomCurve3(pts.map((p, i) => off(i).add(new THREE.Vector3(...p))))
-    const edge = (i: number, sgn: number) => {
-      const n = nrm[i]!
-      return up.clone().addScaledVector(n, -up.dot(n)).normalize().multiplyScalar(sgn * groove * 0.95).addScaledVector(n, -0.004)
-    }
-    mouth.inside.push(new THREE.TubeGeometry(curve((i) => nrm[i]!.clone().multiplyScalar(-groove * 0.6)), 64, groove * 0.72, 8, false))
-    mouth.lips.push(new THREE.TubeGeometry(curve((i) => edge(i, 1)), 64, pose.lipR, 6, false))
-    if (open) mouth.lips.push(new THREE.TubeGeometry(curve((i) => edge(i, -1)), 64, 0.006, 6, false))
+      const nv = new THREE.Vector3(...n)
+      const u = up.clone().addScaledVector(nv, -up.dot(nv)).normalize()
+      const r = gr[i]!
+      // an open mouth is sunk deeper than a closed one's line
+      const P = new THREE.Vector3(...p).addScaledVector(nv, open ? -r * 0.35 : -r * 0.3)
+      pts.push(P.toArray() as V3)
+      upper.push(P.clone().addScaledVector(u, r * 0.95).addScaledVector(nv, r * 0.25 - pose.lip * 0.3).toArray() as V3)
+      lower.push(P.clone().addScaledVector(u, -r * 0.95).addScaledVector(nv, r * 0.3 - pose.lip * 0.45).toArray() as V3)
+    })
+    line.push(...pts)
+    grooves.push(tube('groove', pts, gr, 0))
+    lips.push(tube('lip', upper, gr.map((r) => Math.max(pose.lip, r * 0.7)), 0))
+    if (open) lips.push(tube('lip', lower, gr.map((r) => Math.max(pose.lip, r * 0.6) * 0.8), 0))
   }
-  // everything carved into the body: eye sockets, mouth grooves, the flat nose cut
+  const near = (g: Part, x: number, y: number, z: number, m: number) => Math.hypot(x - g.bc[0], y - g.bc[1], z - g.bc[2]) - g.br < m
+  // everything carved into the body: eye sockets, lips and mouth grooves, the nose cut (set back under the nose piece)
   const sockets = eyes.map((e) => {
     const o = (EYE_SINK + 0.035) * S
     return { c: [e.p[0] + e.n[0] * o, e.p[1] + e.n[1] * o, e.p[2] + e.n[2] * o] as V3, r: 0.078 * S }
   })
-  const grooveParts = grooves.map((pts) => tube('groove', pts, pts.map(() => groove), 0))
+  const noseCut = (d: number, x: number, y: number, z: number, back: number) =>
+    Math.hypot(x - np[0], y - np[1], z - np[2]) < 0.3 ? -smin(-d, -(plane(x, y, z) + back), 0.01) : d
   const carve =
     (base: Field): Field =>
     (x, y, z) => {
       let d = base(x, y, z)
       for (const m of mounds) d = smin(d, Math.hypot(x - m.c[0], y - m.c[1], z - m.c[2]) - m.r, 0.05 * S)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
-      for (const g of grooveParts) {
-        if (Math.hypot(x - g.bc[0], y - g.bc[1], z - g.bc[2]) - g.br > 0.05) continue
-        d = -smin(-d, g.dist(x, y, z), 0.008)
-      }
-      if (Math.hypot(x - nose.p[0], y - nose.p[1], z - nose.p[2]) < 0.3) {
-        const plane = (x - nose.p[0]) * nose.n[0] + (y - nose.p[1]) * nose.n[1] + (z - nose.p[2]) * nose.n[2]
-        d = -smin(-d, -plane, 0.01)
-      }
-      return d
+      for (const l of lips) if (near(l, x, y, z, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
+      for (const g of grooves) if (near(g, x, y, z, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.01)
+      return noseCut(d, x, y, z, NOSE_RECESS)
     }
-  // where the lips run, so paper strips can leave them visible
-  const lipPoints = grooves.flat()
-  return { eyes, nose, mouth, carve, lipPoints }
+  // the groove's walls take the mouth colour (open: pink); the lips over them hide the tile-stepped edge
+  const paintFace = (x: number, y: number, z: number): Region | null => {
+    for (const g of grooves) if (near(g, x, y, z, 0.03) && g.dist(x, y, z) < (open ? 0.007 : 0.01)) return open ? 'pink' : 'mouth'
+    return null
+  }
+
+  // the nose piece: the snout's last NOSE_DEPTH, cut flat, a hair proud of the body, with the nostrils sunk in
+  const noseField: Field = (x, y, z) => {
+    let d = noseCut(f(x, y, z), x, y, z, 0) - 0.002
+    for (const o of nostrils) d = -smin(-d, o.dist(x, y, z), 0.004)
+    return Math.max(d, -(plane(x, y, z) + NOSE_DEPTH))
+  }
+  const box = noseR + NOSE_DEPTH + 0.02
+  const geometry = surfaceNets(noseField, [np[0] - box, np[1] - box, np[2] - box], [np[0] + box, np[1] + box, np[2] + box], NOSE_H)
+  // vertex colours: the nostrils' walls (below the cut, next to a nostril) are nearly black
+  const pos = geometry.attributes.position as THREE.BufferAttribute
+  const colors = new Float32Array(pos.count * 3)
+  const srgb = ([r, g, b]: Rgb) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
+  const [cn, cd] = [srgb(NOSE_RGB), srgb(NOSTRIL_RGB)]
+  const c = new THREE.Color()
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    const inNostril = nostrils.some((o) => o.dist(x, y, z) < 0.004)
+    const depth = -(plane(x, y, z) - 0.002)
+    const t = inNostril ? Math.min(1, Math.max(0, (depth - 0.001) / 0.005)) : 0
+    c.copy(cn).lerp(cd, t).toArray(colors, i * 3)
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const nose: Nose = { p: np, n: nn, r: noseR * 1.02, geometry }
+  return { eyes, nose, mouth: { open, line } satisfies Mouth, carve, paintFace }
 }
 
 // ── strips ──────────────────────────────────────────────────────────────────
@@ -604,7 +690,7 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   const { parts, earTips } = buildParts(pose)
   const H = headFrame(pose)
   const plain = fieldOf(parts)
-  const { eyes, nose, mouth, carve, lipPoints } = face(plain, H, pose, eyeScale, eyeMound)
+  const { eyes, nose, mouth, carve, paintFace } = face(plain, H, pose, eyeScale, eyeMound)
   const f = carve(plain)
   const min: V3 = [Infinity, Infinity, Infinity]
   const max: V3 = [-Infinity, -Infinity, -Infinity]
@@ -615,13 +701,13 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
     }
   const body = surfaceNets(f, min, max, MESH_H)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
-  const tiles = paint(parts, min, dims)
+  const tiles = paint(parts, min, dims, paintFace)
   // strips stay off the eyes, the nose cap and the needle-sharp ear tips
   const avoid = [
     ...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })),
     { p: nose.p, r: 0.07 },
     ...earTips.map((p) => ({ p, r: 0.08 })),
-    ...lipPoints.map((p) => ({ p, r: 0.035 })),
+    ...mouth.line.map((p) => ({ p, r: 0.035 })),
   ]
   return { body, tiles, eyes, nose, mouth, strips: stripSettings ? strips(body, tiles, stripSettings, avoid) : null }
 }
