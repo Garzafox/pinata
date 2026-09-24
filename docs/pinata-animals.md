@@ -247,7 +247,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
   <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
 - Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3.
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -281,6 +281,12 @@ Shape
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - Ears need real volume and a real cup.
+- Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
+  a crest that starts on the back must grow out of the body as a blended ridge, or it reads as a loose sheet with
+  tile shards along the spine. Make it clearly taller than the core it sits on, or the tail reads as a paddle.
+- Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
+  reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
+  across the eye or face.
 
 Texture
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
