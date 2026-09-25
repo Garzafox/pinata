@@ -73,14 +73,25 @@ const EYE: EyeStyle = {
 }
 
 /** PROTOTYPE — each head variant's eyes (see HEADS in ./ajolote.ts; ?variant= picks one). */
+/** small shiny beads: nearly all dark iris, a sliver of white */
+const BEADY: EyeStyle = { ...EYE, scale: 0.62, iris: 0.86, irisColor: '#1c0a14', rimTube: 0.0055, rimRadius: 0.06, slide: 0.25 }
+
 const EYES: Record<HeadKey, EyeStyle> = {
   A: EYE,
-  // small shiny beads: nearly all dark iris, a sliver of white
-  B: { ...EYE, scale: 0.62, iris: 0.86, irisColor: '#1c0a14', rimTube: 0.0055, rimRadius: 0.06, slide: 0.25 },
+  B: BEADY,
   // big round side eyes, a green iris like the game's
   C: { ...EYE, scale: 1.38, iris: 0.6, irisColor: '#2f7d6a', rimTube: 0.0032, slide: 0.45 },
   // medium, dark blue-grey, round and soft, looking out
   D: { ...EYE, scale: 0.86, iris: 0.76, irisColor: '#1d1a33', rimTube: 0.0045, slide: 0.35 },
+  // B's beads on C's dome and D's ball, in each placement
+  E: BEADY,
+  F: BEADY,
+  G: BEADY,
+  H: BEADY,
+  I: BEADY,
+  J: BEADY,
+  K: BEADY,
+  L: BEADY,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */

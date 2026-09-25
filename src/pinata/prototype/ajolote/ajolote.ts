@@ -364,17 +364,22 @@ function finParts(f: Field): { top: Part; low: Part } {
 type Ell = { c: V3; r: V3; k: number }
 /**
  * One head design. The cheeks (where the gills root) are the same in every variant, so the gills and the rig don't
- * move; the cranium, the snout, the jowls (mirrored, given for the left) and the jaw change, and so do the eyes: where
- * a ray from `from` along `dir` (mirrored) meets the head, turned from the surface normal by `turn`.
+ * move; the cranium, the snout, the jowls (mirrored, given for the left) and the jaw change.
  */
 export interface HeadShape {
   cranium: Ell
   snout: Ell
   jowl: Ell
   jaw: Ell
-  eye: { from: V3; dir: V3; turn: V3 }
   /** the blush on each cheek (left side; mirrored) */
   blush: { c: V3; r: number }
+}
+/** Where the eyes sit: where a ray from `from` along `dir` (mirrored) meets the head, turned from the surface normal
+ * by `turn` (toward the front, so head-on the iris sits square in the white). */
+export interface EyeSpot {
+  from: V3
+  dir: V3
+  turn: V3
 }
 
 export const HEADS = {
@@ -384,7 +389,6 @@ export const HEADS = {
     snout: { c: [0.53, 0.245, 0], r: [0.12, 0.108, 0.2], k: 0.07 },
     jowl: { c: [0.5, 0.22, 0.12], r: [0.12, 0.1, 0.11], k: 0.06 },
     jaw: { c: [0.44, 0.165, 0], r: [0.2, 0.078, 0.21], k: 0.06 },
-    eye: { from: [0.42, 0.29, 0], dir: [0.5, 0.52, 0.7], turn: [0.34, -0.25, 0.2] },
     blush: { c: [0.545, 0.25, 0.185], r: 0.042 },
   },
   // B — the real thing (and the cartoon reference): a very broad, low, flat head, wider than long, with small beady
@@ -394,7 +398,6 @@ export const HEADS = {
     snout: { c: [0.535, 0.235, 0], r: [0.12, 0.094, 0.245], k: 0.07 },
     jowl: { c: [0.5, 0.215, 0.15], r: [0.12, 0.095, 0.12], k: 0.06 },
     jaw: { c: [0.44, 0.16, 0], r: [0.2, 0.074, 0.25], k: 0.06 },
-    eye: { from: [0.47, 0.25, 0], dir: [0.62, 0.3, 0.72], turn: [0.2, -0.05, 0] },
     blush: { c: [0.56, 0.22, 0.2], r: 0.04 },
   },
   // C — the Viva Piñata way: a taller, rounder, longer dome of a head, narrower, with big round eyes on its sides
@@ -403,7 +406,6 @@ export const HEADS = {
     snout: { c: [0.56, 0.25, 0], r: [0.13, 0.105, 0.15], k: 0.07 },
     jowl: { c: [0.51, 0.22, 0.1], r: [0.12, 0.1, 0.1], k: 0.06 },
     jaw: { c: [0.45, 0.165, 0], r: [0.21, 0.078, 0.18], k: 0.06 },
-    eye: { from: [0.45, 0.29, 0], dir: [0.42, 0.32, 0.85], turn: [0.35, -0.08, -0.05] },
     blush: { c: [0.58, 0.225, 0.13], r: 0.035 },
   },
   // D — round and cute: a big ball of a head, a round full face, the eyes on its front, low and wide apart, looking
@@ -413,11 +415,39 @@ export const HEADS = {
     snout: { c: [0.545, 0.255, 0], r: [0.13, 0.12, 0.19], k: 0.07 },
     jowl: { c: [0.51, 0.225, 0.12], r: [0.12, 0.105, 0.11], k: 0.06 },
     jaw: { c: [0.45, 0.165, 0], r: [0.2, 0.08, 0.2], k: 0.06 },
-    eye: { from: [0.5, 0.27, 0], dir: [0.85, 0.2, 0.5], turn: [0.1, -0.05, -0.05] },
     blush: { c: [0.6, 0.225, 0.15], r: 0.04 },
   },
 } satisfies Record<string, HeadShape>
-export type HeadKey = keyof typeof HEADS
+type ShapeKey = keyof typeof HEADS
+
+/** the eye placements: on the top sides (A), at the head's front corners level with the smile's ends (B), on the
+ * sides (C), on the front of the face, low and wide apart (D), and low on the sides, further back, just above the
+ * smile's ends (for small eyes) */
+export const EYE_SPOTS = {
+  top: { from: [0.42, 0.29, 0], dir: [0.5, 0.52, 0.7], turn: [0.34, -0.25, 0.2] },
+  corners: { from: [0.47, 0.25, 0], dir: [0.62, 0.3, 0.72], turn: [0.2, -0.05, 0] },
+  side: { from: [0.45, 0.29, 0], dir: [0.42, 0.32, 0.85], turn: [0.35, -0.08, -0.05] },
+  face: { from: [0.5, 0.27, 0], dir: [0.85, 0.2, 0.5], turn: [0.1, -0.05, -0.05] },
+  cheek: { from: [0.44, 0.24, 0], dir: [0.3, 0.12, 0.95], turn: [0.3, 0, -0.05] },
+} satisfies Record<string, EyeSpot>
+
+/** PROTOTYPE — the variants to compare: a head and an eye placement each (the eyes' look is in the stage) */
+export const VARIANTS = {
+  A: { head: 'A', eye: 'top' },
+  B: { head: 'B', eye: 'corners' },
+  C: { head: 'C', eye: 'side' },
+  D: { head: 'D', eye: 'face' },
+  // B's small beady eyes on C's dome and D's ball, in each placement
+  E: { head: 'C', eye: 'corners' },
+  F: { head: 'C', eye: 'top' },
+  G: { head: 'C', eye: 'cheek' },
+  H: { head: 'C', eye: 'face' },
+  I: { head: 'D', eye: 'corners' },
+  J: { head: 'D', eye: 'top' },
+  K: { head: 'D', eye: 'cheek' },
+  L: { head: 'D', eye: 'face' },
+} satisfies Record<string, { head: ShapeKey; eye: keyof typeof EYE_SPOTS }>
+export type HeadKey = keyof typeof VARIANTS
 
 const mirror = (e: Ell): Ell => ({ ...e, c: [e.c[0], e.c[1], -e.c[2]] })
 
@@ -820,12 +850,12 @@ const NOSTRIL_STROKE: { at: [number, number]; w: number }[] = [
 const NOSTRIL_FAR = 0.02
 
 /** Eyes, nostrils and the smile, placed on the plain body field `f`; `carve` cuts them in, `inkAt` and `shadeAt` colour them. */
-function face(f: Field, eyeScale: number, h: HeadShape) {
+function face(f: Field, eyeScale: number, spot: EyeSpot) {
   const S = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
     // where the head's ray meets it, turned a little from the surface normal toward the front (so head-on the iris and
     // glint sit square in the white rather than slid out by the eye's own tilt)
-    const { from, dir, turn } = h.eye
+    const { from, dir, turn } = spot
     const hit = hitSurface(f, from, norm([dir[0], dir[1], dir[2] * side]))
     const n = norm(add(hit.n, [turn[0], turn[1], turn[2] * side]))
     return { p: add(hit.p, n, -EYE_SINK * S), n, up: [0, 1, 0], fwd: [1, 0, 0] }
@@ -1167,7 +1197,8 @@ const FOOT_BIAS = 0.35
 const SPINE_BONES = [1, 2, 4, 5, 6]
 
 export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'A'): Ajolote {
-  const h: HeadShape = HEADS[head]
+  const h: HeadShape = HEADS[VARIANTS[head].head]
+  const spot: EyeSpot = EYE_SPOTS[VARIANTS[head].eye]
   const core = coreParts(h)
   const coreField = fieldOf(core)
   const fins = finParts(coreField)
@@ -1176,7 +1207,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const plain = assemble(parts)
   const noGills = assemble(parts.filter((q) => !q.name.startsWith('gill')))
   const noLegs = assemble(parts.filter((q) => !q.name.startsWith('leg')))
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, h)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, spot)
   const f = carve(plain)
   const b = bounds(parts, 0.03)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
