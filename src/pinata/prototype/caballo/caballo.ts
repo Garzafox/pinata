@@ -11,15 +11,16 @@
 //             fetlock swelling and a neat flared hoof (unioned with each other with a tiny blend before they meet the
 //             body, so no web grows between them; a slot between the hind legs up to the stifle, so light shows between
 //             them from behind), a MANE (a curtain of heavy locks falling down the neck's right side, its hem
-//             hanging free of the neck), a FORELOCK of round locks down the brow and a TAIL set into the croup's slope
+//             hanging free of the neck), a FORELOCK of locks springing off the poll and lifting off the brow, their
+//             points sweeping aside in commas, and a TAIL set into the croup's slope
 //             (a core with tiers of fringe tongues, like a piñata's tassel), and a SARAPE (a
 //             thin blanket draped over the barrel, its hem standing just proud of the coat), all blended with
 //             smooth-min. Eye sockets, the mouth (a small closed smile on the cream muzzle only, under a small upper lip,
 //             with a thin ink line along it, over a slit and a pocket so the jaw can open it) and two comma nostrils on
-//             the muzzle's front are carved into it.
+//             the muzzle's front, a band of cream over the smile, are carved into it.
 //             Caballo space: +x forward (muzzle), +y up (the ground is y = 0), +z the horse's left.
-//             The mesher's even grid is then thinned (../paper/simplify.ts) to about a third of its triangles, with
-//             the mouth's and nostrils' ink and shading pinned at full resolution.
+//             The mesher's even grid is split finer round the lips (so opened they have a smooth rim), then thinned
+//             (../paper/simplify.ts) to about a third of its triangles, the ink's band edges and the shading pinned.
 //   regions — a 3D grid of band regions painted per part (a chestnut coat, a cream blaze down the face into a cream
 //             muzzle and lips (the jaw and cheeks stay chestnut), cream socks with a pink cuff above dark bare hooves,
 //             pink ear cups, the hair's locks or tiers each its own colour, banded along it (hot pink roots, turquoise,
@@ -48,12 +49,11 @@ export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.012
 /**
- * The body's simplification: the surface moves at most 0.0026 (about a fifth of a mesher cell). The normals' weight is
- * what the tiles need: lower, the paper along a band's edge picks up notches of the neighbouring plane's tiles.
+ * The body's simplification: the surface moves at most 0.003 (a quarter of a mesher cell; 0.0026 before the lips were
+ * meshed finer, see LIP_REFINE). The normals' weight is what the tiles need: lower, the paper along a band's edge picks
+ * up notches of the neighbouring plane's tiles.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0026, weights: { normal: 8, planeBias: 4 } }
-/** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
-const INK_KEEP = 0.03
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.003, weights: { normal: 8, planeBias: 4 } }
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -656,9 +656,10 @@ function bodyParts(h: HeadSpec): Part[] {
   parts.push(tube('muzzle', [hat([h.face[0], h.face[1], 0]), hat([MUZZLE_END[0] - 0.05, MUZZLE_END[1], 0])], [h.face[2] * HEAD_K, 0.076 * HEAD_K], 0.08, hdir([0, 1, 0])))
   parts.push(ellipsoid('muzzleEnd', hat(MUZZLE_END), hr([0.08, 0.078, 0.08]), 0.07, HEAD_AXES))
   // the lower jaw: its underside a straight firm line from the chin back up to the round cheek (blended little, so the
-  // line reads), and the chin a soft knob under the upper lip
+  // line reads), and the chin a soft swell under the upper lip, blended wide into the jaw and the muzzle (blended
+  // less, it was a knob with a crease round it: head-on a separate cup stuck under the muzzle)
   parts.push(tube('jaw', [hat(CHIN), hat([JOWL[0] + 0.06, JOWL[1] - 0.075, 0])], [0.05 * HEAD_K, 0.07 * HEAD_K], 0.035))
-  parts.push(ellipsoid('chin', hat(CHIN), hr([0.058, 0.046, 0.056]), 0.03, HEAD_AXES))
+  parts.push(ellipsoid('chin', hat(CHIN), hr([0.058, 0.046, 0.056]), 0.06, HEAD_AXES))
   for (const e of EARS) parts.push(e.part)
   parts.push(tube('dock', DOCK_PTS, DOCK_R, 0.05))
   // last, and blended on only a little, so its edge stays a crisp cloth edge
@@ -978,7 +979,7 @@ function maneHair(neck: Field): Hair {
  * hanging off it at `at` along it, like a real Mexican horse piñata's tassel (the burro's language): each tier `n`
  * tongues spread `spread` rad round its back and sides (not toward the rump), leaning `out` off the core, `len` long,
  * one colour a tier, so the tiers stack in tidy scalloped bands. */
-const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 9, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
+const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 8, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
 const TONGUE_W: [number, number][] = [
   [0, 0.02],
   [0.4, 0.031],
@@ -1011,63 +1012,75 @@ function tailHair(): Hair {
 /**
  * A forelock lock, as rays from the skull's centre over the forehead (head-local; `from` → `to`: 0 straight up off the
  * forehead, + down the face), drifting sideways `z` (head-local z per unit of fall: + the horse's left) from its root to
- * its tip, `w` × FORELOCK.w wide, standing FORELOCK.lift(t) off the head (its middle, over the head's surface).
+ * its tip, `w` × FORELOCK.w wide, springing off the poll and standing `lift` off the brow (its middle, over the head's
+ * surface), its point sweeping round sideways (toward `side`: + the horse's left) in a comma of radius `curl`, lifting a
+ * little more off the face (daylight and a shadow under it).
  */
 interface ForelockSpec {
   from: number
   to: number
   z: [number, number]
   w: number
-  color: (t: number) => Region
+  lift: number
+  curl: number
+  side: number
+  color: Region
 }
-/** Long locks falling from between the ears down the brow to between the eyes (the user: more hair in front): a long
- * middle one onto the blaze's top, two either side of it parting a little toward the eyes, and two short ones over
- * them at the root, so the root is a full tuft, not a strap */
+/** Locks springing from between the ears and falling onto the brow (the user: more hair in front; round 2's locks lay
+ * flat on it and read as a painted stripe): a long middle one to between the eyes, one either side of it parting toward
+ * the eyes (clear of their rims), and a short one over their roots, each its own colour. */
 const FORELOCK_LOCKS: ForelockSpec[] = [
-  { from: -0.45, to: 1.12, z: [0.0, -0.01], w: 1, color: banded2('hotpink', 0.36, 'turquoise') },
-  { from: -0.44, to: 0.96, z: [0.045, 0.1], w: 0.92, color: banded2('hotpink', 0.38, 'yellow') },
-  { from: -0.44, to: 0.94, z: [-0.045, -0.1], w: 0.92, color: banded2('hotpink', 0.38, 'yellow') },
-  { from: -0.5, to: 0.6, z: [0.075, 0.16], w: 0.8, color: banded2('hotpink', 0.5, 'turquoise') },
-  { from: -0.5, to: 0.58, z: [-0.075, -0.16], w: 0.8, color: banded2('hotpink', 0.5, 'turquoise') },
+  { from: -0.5, to: 0.86, z: [0.0, 0.03], w: 1, lift: 0.034, curl: 0.045, side: 1, color: 'hotpink' },
+  { from: -0.44, to: 0.6, z: [0.07, 0.26], w: 0.85, lift: 0.026, curl: 0.034, side: 1, color: 'yellow' },
+  { from: -0.44, to: 0.62, z: [-0.07, -0.24], w: 0.85, lift: 0.026, curl: 0.034, side: -1, color: 'turquoise' },
+  { from: -0.56, to: 0.3, z: [-0.02, -0.1], w: 0.8, lift: 0.036, curl: 0.035, side: -1, color: 'yellow' },
 ]
-/** the locks' section (round: the mane's thickness, not a flat strap), their width, and how far their middle stands
- * off the head (low: the lock's own thickness is its volume, lying on the brow rather than arching over it) */
-const FORELOCK = { flat: 0.88, w: 1.4, lift: (t: number) => 0.008 + 0.012 * Math.sin(Math.PI * t) ** 0.7 }
+/** the locks' section (`flat` × width thick: round enough to have volume), their half-width, and how soon past the
+ * root they lift off the head (0 root … 1 tip) */
+const FORELOCK = { flat: 0.5, w: 0.04, root: 0.004, rise: 0.5, hook: 1.7 }
+/** the forelock's locks' half-width along them (0 root … 1 tip, the hook included): narrow at the root between the ears
+ * (no knot there), fullest over the brow, then tapering to the point of its comma */
+const FORELOCK_W: [number, number][] = [
+  [0, 0.45],
+  [0.25, 0.85],
+  [0.5, 1],
+  [0.7, 0.85],
+  [0.9, 0.45],
+  [1, 0.14],
+]
 
 function forelockHair(f: Field): Hair {
   const locks = FORELOCK_LOCKS.map((l): Lock => {
     const pts: V3[] = []
     const ns: V3[] = []
-    const ws: number[] = []
-    const n = 18
+    const n = 16
     for (let s = 0; s <= n; s++) {
       const t = s / n
       const psi = l.from + (l.to - l.from) * t
       // rays from the skull's centre over the forehead (head-local); the drift sideways eases in (a parting)
       const zz = l.z[0] + (l.z[1] - l.z[0]) * smooth(0, 1, t)
       const hit = hitSurface(f, HEAD_C, hdir(norm([Math.sin(psi), Math.cos(psi), zz])), 0.5)
-      pts.push(add(hit.p, hit.n, FORELOCK.lift(t)))
+      pts.push(add(hit.p, hit.n, FORELOCK.root + (l.lift - FORELOCK.root) * smooth(0, FORELOCK.rise, t)))
       ns.push(hit.n)
-      ws.push(FORELOCK_W(t) * l.w * FORELOCK.w)
     }
-    return { pts, w: ws, ns, flat: FORELOCK.flat, color: l.color }
+    // the point: on along the lock, sweeping round sideways across the face (in the face's plane: a point turned out
+    // off the face read as a peg sticking out) and lifting a little more off it
+    const end = pts[n]!
+    const d = norm(sub(end, pts[n - 1]!))
+    const o = ns[n]!
+    let across = norm(cross(o, d))
+    if (across[2] * l.side < 0) across = mul(across, -1)
+    for (let s = 1; s <= 5; s++) {
+      const a = (FORELOCK.hook * s) / 5
+      const q = add(add(end, d, l.curl * Math.sin(a)), across, l.curl * (1 - Math.cos(a)))
+      pts.push(add(q, o, 0.012 * (s / 5) ** 2))
+      ns.push(o)
+    }
+    return { pts, w: widths(pts, FORELOCK_W, FORELOCK.w * l.w), ns, flat: FORELOCK.flat, color: () => l.color }
   })
   // (blended with each other only a little, so a groove shows between the locks where they part)
   return hairOf('forelock', locks, 0.004, 0.014)
 }
-/** the forelock's locks' half-width: narrow at the root between the ears (no knot there), fullest on the brow, then
- * tapering to a rounded point */
-const FORELOCK_W = (t: number) =>
-  lerpTable(
-    [
-      [0, 0.013],
-      [0.25, 0.021],
-      [0.55, 0.023],
-      [0.82, 0.016],
-      [1, 0.008],
-    ],
-    t,
-  )
 /** How much darker the hair gets in the groove or the shadow between two of its locks (and how near the other must be),
  * and the coat under and beside it (and how far the shadow reaches: lifted locks cast theirs on the neck) */
 const HAIR_SHADE = { groove: 0.62, gap: 0.022, coat: 0.5, reach: 0.055 }
@@ -1148,6 +1161,8 @@ const FORELOCK_COAT = 0.012
 /** a paint cell over the head takes the forelock's colour where the forelock covers the head's surface under it, to
  * this much past its edge */
 const FORELOCK_PAINT_PAD = 0.003
+/** a paint cell this far off the head (in the air) and this near the forelock takes the forelock's colour */
+const FORELOCK_AIR = { over: 0.004, near: 0.012 }
 const HEAD_PARTS = new Set(['cranium', 'jowl', 'muzzle', 'muzzleEnd', 'jaw', 'chin'])
 const BODY_PARTS = new Set(['torso', 'belly', 'breast', 'back', 'croup', 'hip', 'quarter', 'withers', 'sarape'])
 
@@ -1214,6 +1229,19 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, c: PaintCtx)
   return 'chestnut'
 }
 
+/** The colour a hair shows at p seen from outside: the lock that the outward direction `out` through p leaves last.
+ * (The paint cells are coarser than a lock is thick, and the lock nearest a cell's centre was often one lying under the
+ * lock that shows: its colour came through as chips, cyan in the forelock's pink and yellow, specks in the tail's white
+ * tier.) */
+function outerColor(h: Hair, p: V3, out: V3): Region {
+  let last = p
+  for (let s = 1; s <= 12; s++) {
+    const q = add(p, out, s * 0.004)
+    if (h.part.dist(...q) < 0.0015) last = q
+  }
+  return h.color(last)
+}
+
 /** Each cell near the surface takes its nearest part's region; the mane also takes everything inside its outline over
  * the parts it lies on (so no tile along its grooves or edges reaches down to a chestnut cell under it). */
 function paint(parts: Part[], min: V3, dims: V3, c: PaintCtx, body: Field): Tiles {
@@ -1238,13 +1266,24 @@ function paint(parts: Part[], min: V3, dims: V3, c: PaintCtx, body: Field): Tile
         }
         if (!part) continue
         // (the forelock's locks' footprint on the head takes their colour, however thin they stand off it)
+        // (and so does the air under and just round a lifted lock: the lock is thinner than a cell, and its own tiles'
+        // lookups landed in cells there, chestnut, as specks along its roots and edges)
         if (HEAD_PARTS.has(part.name) && c.forelock.part.dist(...p) < 0.03) {
           const g = gradient(c.bare, ...p)
-          if (c.forelock.part.dist(...add(p, g, -c.bare(...p))) < FORELOCK_PAINT_PAD) part = c.forelock.part
+          const air = c.bare(...p)
+          if (c.forelock.part.dist(...add(p, g, -air)) < FORELOCK_PAINT_PAD || (air > FORELOCK_AIR.over && c.forelock.part.dist(...p) < FORELOCK_AIR.near)) part = c.forelock.part
         }
         part.info(...p, info)
         const jit = (hash(i, j, k, 1) - 0.5) * TILE_H
-        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, jit, p, c))
+        // (the forelock's and the tail's locks overlap: the colour that shows from outside, off the head / the tail's
+        // middle)
+        const region =
+          part === c.forelock.part
+            ? outerColor(c.forelock, p, norm(gradient(c.bare, ...p)))
+            : part === c.tail.part
+              ? outerColor(c.tail, p, norm(sub(p, polyAt(TAIL_MID, polyNearest(TAIL_MID, p)).c)))
+              : regionOf(part.name, info, jit, p, c)
+        data[i + ni * (j + nj * k)] = REGIONS.indexOf(region)
       }
   return { data, min, dims }
 }
@@ -1427,22 +1466,31 @@ const MOUTH_CTRL: [number, number, number][] = [
   [-0.013, 0.002, 0.0058],
 ]
 /** the front arc: rays from a point inside the muzzle (head-local x, y), turning `th` each way from straight ahead,
- * a little down (`drop`) in the middle and rising `smile` toward its ends, so head-on the line is a smile across the
+ * a little down (`drop`, world up) in the middle and rising up to `smile` at the front's corners, so head-on the line is a smile across the
  * front of the muzzle, under the nostrils, where the camera sees it (lower, it hid under the upper lip) */
-const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, th: 1.35, drop: -0.1, smile: 0.13, steps: 12, r: 0.006 }
+const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, th: 1.35, drop: -0.13, smile: 0.3, steps: 14, r: 0.006 }
 /**
  * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts, with the llama's narrower corners),
  * a thin slab cut in along the mouth line into a pocket under the muzzle's skin, its mid-surface the line's own
- * head-local height, so the lips part exactly along it. `h` is its half-height at the lips (two mesher cells keep them
- * apart), down to `corner` × that at the corners (over `taper` from them), growing by `grow` per unit in, up to `hMax`;
+ * head-local height, so the lips part exactly along it. Its half-height at the lips is `shut` × what the jaw's rest
+ * turn (JAW_SHUT) closes there (at least `corner` × `h`; the lips are meshed finer, see LIP_REFINE), easing shut over
+ * half of `taper` at the corners, growing by `grow` per unit in, up to `hMax`;
  * going in it rises `rise` per unit (the muzzle's inward direction at the line points up, so its floor stays clear of
  * the jaw's skin); it reaches `depth` in from the line (only `depthMid` down the middle, head-local |z| < `core`, so a
  * solid core stays between the sides and nothing shows through from the side), and ends just behind the corners
  * (`back` past the line's rearmost point), its edges rounded by `k`.
  */
-const SLIT = { h: 0.013, corner: 0.4, taper: 0.06, grow: 0.3, hMax: 0.03, rise: 0.2, depth: 0.08, depthMid: 0.03, core: [0.03, 0.06] as [number, number], back: 0.004, k: 0.01 }
-/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK) */
-const SLIT_INK = 2.4
+const SLIT = { h: 0.008, corner: 0.4, shut: 0.97, taper: 0.06, grow: 0.3, hMax: 0.03, rise: 0.2, depth: 0.08, depthMid: 0.03, core: [0.03, 0.06] as [number, number], back: 0.004, k: 0.01 }
+/** The slit's ink (see MOUTH_INK): the lips' band (`lip`) on the rim, easing out to no ink over `rim` off the slit (the
+ * rolled lips; narrower, the lower lip's rim showed as white tile chips under the closed smile); inside, from `from` to
+ * `to` under the plain surface, a thin rose rim and then the mouth's dark red-brown (`throat`), turning the pocket's
+ * near-black (`dark`) over `deep` further in, so opened it reads as a cavity, darkest at the back (one flat black read
+ * as a cut-out polygon). Each is one even value over a wide stretch of wall, so the opened pocket's long triangles
+ * interpolate few band edges (a finely graded wall drew dark-red streaks and spikes, a torn edge). */
+const SLIT_INK = { lip: 0.005, rim: [0.008, 0.016] as [number, number], from: 0.014, to: 0.022, throat: -0.012, deep: [0.022, 0.036] as [number, number], dark: -0.03 }
+/** the pocket's inside (past `depth` under the plain surface) is lit as if it all faced this way (head-local: out of the
+ * mouth, forward and down), so opened it reads as one even dark rather than a curtain of streaks */
+const POCKET = { normal: [1, -0.4, 0] as V3, depth: [0.004, 0.009] as [number, number] }
 /** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
  * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
  * behind the corners from `fade[1]` in front of the rearmost corner to `fade[0]` behind it (taking the jowls too swings a
@@ -1453,13 +1501,20 @@ const JAW = { ramp: 0.004, rampBack: 0.05, fade: [-0.04, 0.025] as [number, numb
 const JAW_SHUT = 0.155
 /** samples along the finished line (smoothed and dropped back onto the surface) */
 const MOUTH_STEPS = 72
-/** the mouth's ink line: the amount added to the distance from it (see tileMaterial's `line`) */
-const MOUTH_LINE = { side: -0.0062, front: -0.0125 }
+/** The mouth's ink line (see tileMaterial's `line`): the dark line's half-width across the front and along the
+ * sides, less `fade` at the corners (so it ends in a point). Its offsets are scaled by `sharp`, so the bands beside it
+ * in MOUTH_INK (the lips' cream, the rose) are hairlines along its edge and it reads as one thin ink line (unscaled,
+ * the rose band ran under it as a second line: a grimace, a moustache). */
+const MOUTH_LINE = { side: 0.0016, front: 0.0024, fade: 0.0045, sharp: 5 }
 /** the upper lip's bead radius */
 const LIP = 0.0055
 /** The mouth's and nostrils' ink: a dark crease along the groove's floor and the nostrils' insides, deeper where they
  * are sunk furthest. */
 export const MOUTH_INK: Ink = [
+  // the lips: a smooth warm cream (no tiles) round the slit's rim and just inside it, so the opened lips end in a clean
+  // round edge rather than paper tiles standing edge-on round a tight curve (a stair-stepped, torn rim: the vaca's
+  // lesson); closed, it is only a soft lip either side of the ink line
+  { below: 0.008, color: [0xf2, 0xda, 0xc0] },
   { below: 0.0028, color: [0x6a, 0x2a, 0x1e] },
   { below: -0.0045, color: [0x2a, 0x10, 0x0c] },
   // the open mouth's back wall, deepest of all: near black, or the stretched sheet catches the light and reads as a
@@ -1467,12 +1522,17 @@ export const MOUTH_INK: Ink = [
   { below: -0.022, color: [0x0c, 0x05, 0x04] },
 ]
 /**
- * The nostrils: big commas carved into the front corners of the muzzle, splayed outward: [direction from the muzzle's
- * end (head-local, z per side), radii along / across / deep].
+ * The nostrils: soft teardrops carved into the front corners of the muzzle, the tail up and a little outward:
+ * [direction from the muzzle's end (head-local, z per side)].
  */
-const NOSTRIL_AT: V3 = [0.6, 0.4, 0.78]
-const NOSTRIL_HEAD: V3 = [0.021, 0.016, 0.02]
-const NOSTRIL_TAIL: V3 = [0.029, 0.01, 0.017]
+const NOSTRIL_AT: V3 = [0.6, 0.66, 0.74]
+/** how far up the muzzle (head-local) the nostrils sit over where NOSTRIL_AT lands (a band of cream between them and
+ * the smile: round 2's nostrils sat on the mouth line and read as fangs); the teardrop, a chain of round cones (one
+ * smooth outline: round 3's head and tail ellipsoids met in corners, a faceted kite with a hook at its point): the round
+ * head's radius, the tail's `len` and end radius, curling `curl` outward at its end (a comma), seen head-on leaning
+ * `slant` outward per unit up (nearly upright: slanted more, the pair read as scowling eyes), its centre line `lift` out of the surface at the
+ * head, mid and tail (sinking toward the tail, so the thin tail still carves a groove) */
+const NOSTRIL = { up: 0.026, head: 0.0145, mid: 0.0095, tail: 0.0042, len: 0.026, curl: 0.005, slant: 0.2, lift: [0.002, 0.0005, -0.001] }
 /** how much darker the nostrils' insides get (baked `shade`) */
 const NOSTRIL_SHADE = { dark: 0.45, depth: 0.014 }
 
@@ -1487,15 +1547,21 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   })
   const sockets = eyes.map((e) => ({ c: add(e.p, e.n, (EYE_SINK + SOCKET_OUT) * S), r: 0.078 * S }))
 
-  // nostrils: on the muzzle's front corners, the tail slanting up and outward (so from the front the pair splay)
-  const up = hdir([0, 1, 0])
+  // nostrils: on the muzzle's front corners, the tail running up and a touch outward
   const nostrils: Part[] = []
   for (const side of [1, -1]) {
-    const { p, n } = hitSurface(f, hat(MUZZLE_END), hdir(norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side])))
-    const along = norm(tangent(add(up, [0, 0, side], 0.7), n))
-    const across = cross(n, along)
-    nostrils.push(ellipsoid('nostril', add(p, n, 0.004), NOSTRIL_HEAD, 0, [along, across, n]))
-    nostrils.push(ellipsoid('nostril', add(add(p, along, 0.026), n, 0.003), NOSTRIL_TAIL, 0, [along, across, n]))
+    const { p, n } = hitSurface(f, hat([MUZZLE_END[0], MUZZLE_END[1] + NOSTRIL.up, 0]), hdir(norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side])))
+    // (set by how it looks head-on: up, leaning `slant` outward per unit up; on the muzzle's curved corner a direction
+    // built from the head's own up leaned inward, the pair a scowl)
+    const along = norm([-(n[1] - n[2] * side * NOSTRIL.slant) / n[0], 1, -side * NOSTRIL.slant])
+    const out = norm(tangent(tangent([0, 0, side], n), along))
+    // (each point of the centre line dropped onto the curved muzzle, so the tail is as deep as the head is)
+    const onSkin = (q: V3, i: number): V3 => {
+      const h = hitSurface(f, add(q, n, 0.04), mul(n, -1), 0.08)
+      return add(h.p, h.n, NOSTRIL.lift[i]!)
+    }
+    const pts = [p, add(add(p, along, NOSTRIL.len * 0.5), out, NOSTRIL.curl * 0.25), add(add(p, along, NOSTRIL.len), out, NOSTRIL.curl)].map(onSkin)
+    nostrils.push(tube('nostril', pts, [NOSTRIL.head, NOSTRIL.mid, NOSTRIL.tail], 0))
   }
 
   // mouth: one narrow groove from a small lifted corner at the back of the muzzle on one side, forward nearly level
@@ -1506,7 +1572,11 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   rough.push(...sideLine(1))
   for (let i = 1; i < MOUTH_FRONT.steps; i++) {
     const th = MOUTH_FRONT.th * (1 - (2 * i) / MOUTH_FRONT.steps)
-    const { p } = hitSurface(f, front, norm([Math.cos(th), MOUTH_FRONT.drop + MOUTH_FRONT.smile * (th / MOUTH_FRONT.th) ** 2, Math.sin(th)]), 0.6)
+    // (the smile's upturn is in the front's visible corners, ±0.35…1 rad, and settles back toward the sides, where
+    // the side lines take over: rising all the way to ±th only lifted the hidden ends, and head-on the line was straight)
+    const a = Math.abs(th)
+    const rise = MOUTH_FRONT.smile * smooth(0.35, 1, a) * (1 - 0.35 * smooth(1.05, MOUTH_FRONT.th, a))
+    const { p } = hitSurface(f, front, norm([Math.cos(th), MOUTH_FRONT.drop + rise, Math.sin(th)]), 0.6)
     rough.push({ p, r: MOUTH_FRONT.r })
   }
   rough.push(...sideLine(-1).reverse())
@@ -1534,12 +1604,14 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   }
   const pts: V3[] = []
   const upper: V3[] = []
+  const ups: V3[] = []
   const normals = line.map((p) => gradient(f, ...p))
   line.forEach((p, i) => {
     const n = normals[i]!
     const r = radii[i]!
     // (the lip swells above the level groove: world up)
     const u = norm(tangent([0, 1, 0], n))
+    ups.push(u)
     const P = add(p, n, -r * 0.3)
     pts.push(P)
     upper.push(add(add(P, u, r * 0.95), n, r * 0.25 - LIP * 0.3))
@@ -1553,7 +1625,9 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
    * nostrils) */
   const lineTaper = (t: number) => {
     const mid = Math.abs(t - 0.5) * 2
-    return MOUTH_LINE.side + (MOUTH_LINE.front - MOUTH_LINE.side) * (1 - smooth(0.3, 0.6, mid)) + 0.004 * smooth(0.9, 1, mid)
+    const half = MOUTH_LINE.side + (MOUTH_LINE.front - MOUTH_LINE.side) * (1 - smooth(0.3, 0.6, mid)) - MOUTH_LINE.fade * smooth(0.85, 1, mid)
+    // (the dark band's edge, MOUTH_INK's third, lands `half` off the line)
+    return MOUTH_INK[2]!.below - MOUTH_LINE.sharp * half
   }
   const mouthC: V3 = mul(line.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / line.length)
   const mouthR = Math.max(...line.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.06
@@ -1587,19 +1661,31 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
     return inward * HEAD_K
   }
   const back = rearmost - SLIT.back
+  const hingeX = mloc(hat([JAW_HINGE[0] + h.long, JAW_HINGE[1], 0]))[0]
+  /** the slit's half-height at the lips, at head rest-frame x (see mloc) */
+  const lipGap = (x: number) => Math.max(SLIT.h * SLIT.corner, 0.5 * JAW_SHUT * Math.max(0, x - hingeX) * SLIT.shut) * smooth(back - 0.01, back + SLIT.taper * 0.5, x)
+  // the ink line where the lips meet once the jaw rests shut: the lower lip rises the slit's whole gap to the upper
+  // lip's edge, half a gap over the slit's middle (drawn on the middle, the ink sat that far down the lower lip, under
+  // the lips' own dark seam: a doubled line)
+  const inkPts = line.map((q, i) => add(q, ups[i]!, lipGap(mloc(q)[0])))
   /** the slit and its pocket: negative inside */
   const slit = (p: V3) => {
     if (dist3(...p, mouthC) > mouthR) return 1
     const l = mloc(p)
     const inward = inwardAt(l)
     // narrower toward the corners, where the jaw hardly moves (so the shut pose closes it all along, see JAW_SHUT)
-    const hh = Math.min(SLIT.hMax, SLIT.h * (SLIT.corner + (1 - SLIT.corner) * smooth(back, back + SLIT.taper, l[0])) + SLIT.grow * inward)
+    // (at the lips, just what the jaw's rest turn shuts there: JAW_SHUT × how far in front of the hinge, so the lips
+    // meet all along with no overlap; a uniform gap shut exactly at one place only, and where the lower lip pushed up
+    // past the upper, its dark inner wall poked through as a fringe along the smile)
+    const hh = Math.min(SLIT.hMax, lipGap(l[0]) + SLIT.grow * inward)
     const dy = Math.abs((l[1] - slitY(l[0], l[2])) * HEAD_K - SLIT.rise * inward) - hh
     // (shallow toward the corners, where the muzzle's skin turns into the cheek: a deep pocket there broke out behind
     // the corner as a dark notch)
     const reach = (SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))) * (0.2 + 0.8 * smooth(back, back + SLIT.taper, l[0]))
     // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, reach - inward, SLIT.k), -(l[0] - back) * HEAD_K, SLIT.k)
+    // (in front of `back`: round 2 had this sign flipped, so the slit was never carved and the opened mouth was the
+    // mesh torn apart along the jaw's weight step, a stair-stepped rip)
+    return -smin(smin(-dy, reach - inward, SLIT.k), (l[0] - back) * HEAD_K, SLIT.k)
   }
   /** how much of the head's weight at p the jaw takes: all of it under the slit (and its rising pocket), none over it */
   const jawShare = (p: V3) => {
@@ -1614,9 +1700,9 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
     if (dist3(...p, mouthC) > mouthR) return [0.1, 0, 0, 0]
     let best: [number, number, number, number] = [0.1, 0, 0, 0]
     let bd = Infinity
-    for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i]!
-      const ab = sub(line[i + 1]!, a)
+    for (let i = 0; i < inkPts.length - 1; i++) {
+      const a = inkPts[i]!
+      const ab = sub(inkPts[i + 1]!, a)
       const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
       const c = add(a, ab, k)
       const off = sub(c, p)
@@ -1625,10 +1711,19 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
       bd = d
       const n = norm(add(mul(normals[i]!, 1 - k), normals[i + 1]!, k))
       const t = tangent(off, n)
-      best = [t[0], t[1], t[2], lineTaper((i + k) / (line.length - 1))]
+      const K = MOUTH_LINE.sharp
+      best = [t[0] * K, t[1] * K, t[2] * K, lineTaper((i + k) / (inkPts.length - 1))]
     }
+    // (none on the slit's walls past its rim: there the line's bands, interpolated along the opened pocket's long
+    // triangles, stepped into the black as a jagged tear; the walls have their own ink, see inkAt)
+    const into = slitInto(p)
+    if (into > 0) best[3] += 0.03 * smooth(0.014, 0.02, into)
     return best
   }
+  /** how far into the mouth p is, on the slit's walls (0 elsewhere): under the plain surface, or in from the mouth
+   * line across the slab, whichever is more (the lower lip's inner face runs in nearly parallel to the chin's skin,
+   * shallow under it all the way) */
+  const slitInto = (p: V3) => (slit(p) < 0.004 ? Math.max(0, -f(...p), inwardAt(mloc(p))) : 0)
 
   const near = (g: Part, p: V3, m: number) => dist3(...p, g.bc) - g.br < m
   const nearest = (list: Part[], p: V3, m: number) => {
@@ -1655,10 +1750,20 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   const inkAt = (p: V3) => {
     const depth = Math.max(0, -f(...p))
     const o = nearest(nostrils, p, 0.03)
-    const nose = o < 0.05 ? o + 0.007 - 1.5 * depth : 1
-    // the slit's walls darken with depth too: closed, a dark line; open, a dark pocket behind the lips
-    return slit(p) < 0.012 ? Math.min(nose, 0.0055 - SLIT_INK * depth) : nose
+    // (steep across the rim, so the lips' cream band (MOUTH_INK) is a hairline there, not a smooth ring round each
+    // nostril)
+    const nose = o < 0.003 ? 0.0026 + 6 * o - 1.5 * depth : 1
+    // the slit: a smooth lip round its rim, then a thin rose rim and one near-black pocket inside (closed, a dark line;
+    // open, a dark mouth behind clean lips)
+    const sd = slit(p)
+    if (sd >= SLIT_INK.rim[1] + 0.004) return nose
+    const lip = SLIT_INK.lip + 0.012 * smooth(SLIT_INK.rim[0], SLIT_INK.rim[1], Math.max(0, sd))
+    // (by depth alone the lower lip's inner face stayed a wide rose band stepping into the black)
+    const into = sd < 0.004 ? slitInto(p) : depth
+    return Math.min(nose, lip + (SLIT_INK.throat - lip) * smooth(SLIT_INK.from, SLIT_INK.to, into) + (SLIT_INK.dark - SLIT_INK.throat) * smooth(SLIT_INK.deep[0], SLIT_INK.deep[1], into))
   }
+  /** how much of the pocket's inside p is (0 … 1): its shading is flattened there (see POCKET) */
+  const pocketAt = (p: V3) => (slit(p) < 0.006 ? smooth(POCKET.depth[0], POCKET.depth[1], -f(...p)) : 0)
   /** a baked darkening deep in the nostrils */
   const shadeAt = (p: V3) => {
     if (nearest(nostrils, p, 0.03) > 0.01) return 1
@@ -1668,7 +1773,12 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
   /** in the mouth: on the slit's walls or in its pocket */
   const inMouth = (p: V3) => slit(p) < 0.01
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, inMouth }
+  /** on the lips or inside the mouth: where the mesh is refined (see refineMesh) */
+  const nearLips = (p: V3) =>
+    (slit(p) < LIP_REFINE.reach && Math.max(0, -f(...p), inwardAt(mloc(p))) < LIP_REFINE.depth) ||
+    // (and the nostrils: at the mesher's cells their small teardrops came out as faceted kites)
+    nearest(nostrils, p, 0.02) < LIP_REFINE.nostril
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, inMouth, pocketAt, nearLips, slit, slitInto }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1715,7 +1825,8 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
     // line turns down the rump's or the barrel's sides: seen from behind or the front those stick out sideways); the
     // neck's only on its upper side (none on the throat, or the chest's front where it runs into the neck)
     if (b === 0 && (f.n[1] < 0.4 || Math.abs(f.n[2]) > 0.45)) continue
-    if (b === 1 && f.n[1] < 0.2) continue
+    // (and on the crest only: on the neck's side, seen head-on, a flap stood out of the outline beside the muzzle)
+    if (b === 1 && (f.n[1] < 0.2 || Math.abs(f.n[2]) > 0.5)) continue
     if (b === 3 || b === 4 || f.n[1] > 0.6) {
       // the ears and the top of the back: small and nearly flat, so the outline stays smooth
       f.scale *= 0.6
@@ -1815,6 +1926,10 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
 const FACE_BIAS = 0.34
 const FACE_FROM: [number, number] = [-0.1, -0.02]
 const BELLY_BIAS = 0.3
+/** the chest's lower front keeps its tiles on the forward plane (x) round under it, from x `from` (fully by `full`) below
+ * `top`: the front and under planes met in a crumpled seam across the chest at elbow height, in plain view head-on; now
+ * it lies under the chest, between the fore legs */
+const CHEST_BIAS = { k: 0.45, from: 0.3, full: 0.4, top: [0.82, 0.72] as [number, number] }
 /** the neck's sides keep their tiles on the side plane (z) up to the crest */
 const NECK_BIAS = 0.25
 const EAR_BIAS = 0.6
@@ -1862,9 +1977,114 @@ function banded(f: Field, min: V3, max: V3, H: number, band: number): Field {
 /** the coarse grid's cell and the band round the surface where the field is exact (a coarse cell's diagonal, and some) */
 const BAND = { H: 0.044, band: 0.1 }
 
-/** DEBUG-REMOVE: the last build's fields, for the silhouette probes in node_modules/.cache (not used by the page) */
-export const __debug: Record<string, Field> = {}
-export const __debugPts: Record<string, V3[]> = {}
+/** Pins (`lock`) every vertex of a triangle that a band edge of the ink (MOUTH_INK: the nostrils, the mouth's line, lips
+ * and pocket) crosses, so the simplifier keeps the fine mesh there and the edges stay smooth; inside one band (the lips'
+ * even cream, the pocket's even dark) the mesh may thin out (pinning everything near the ink cost ~8k triangles once
+ * the lips were meshed finer). */
+function inkEdges(body: THREE.BufferGeometry, ink: Float32Array, inkLine: Float32Array, lock: Uint8Array) {
+  const band = new Uint8Array(ink.length)
+  for (let i = 0; i < ink.length; i++) {
+    const v = Math.min(ink[i]!, Math.hypot(inkLine[i * 4]!, inkLine[i * 4 + 1]!, inkLine[i * 4 + 2]!) + inkLine[i * 4 + 3]!)
+    for (const b of MOUTH_INK) if (v < b.below + 0.002) band[i]!++
+  }
+  const index = body.index!.array
+  const edge = new Uint8Array(ink.length)
+  for (let t = 0; t < index.length; t += 3) {
+    const a = index[t]!
+    const b = index[t + 1]!
+    const c = index[t + 2]!
+    if (band[a] !== band[b] || band[b] !== band[c]) edge[a] = edge[b] = edge[c] = 1
+  }
+  // (and one ring round them: pinned alone, the thin bands between two edges, the lips' cream between the line and the
+  // lower lip's rose, lost their middle vertices and broke into specks)
+  for (let t = 0; t < index.length; t += 3) {
+    const a = index[t]!
+    const b = index[t + 1]!
+    const c = index[t + 2]!
+    if (edge[a] || edge[b] || edge[c]) lock[a] = lock[b] = lock[c] = 1
+  }
+}
+
+/** p turned up about the jaw's hinge by `share` of JAW_SHUT (the jaw bone turns about the head's z, see applyPose) */
+function jawRest(p: V3, share: number): V3 {
+  if (share <= 0) return p
+  const c = BONE_PIVOT[JAW_BONE]!
+  const a = JAW_SHUT * share
+  const dx = p[0] - c[0]
+  const dy = p[1] - c[1]
+  return [c[0] + dx * Math.cos(a) - dy * Math.sin(a), c[1] + dx * Math.sin(a) + dy * Math.cos(a), p[2]]
+}
+
+/** The lips' rim is finer than the mesher's cells (the slit's gap is two of them): opened, it came out stair-stepped, a
+ * torn edge. The mesh is split `levels` times (each triangle into four, its new vertices dropped onto the surface)
+ * within `reach` of the slit and `depth` of its rim (not the pocket's even dark inside), so the rounded lips and the
+ * ink's edges along them are smooth; and within `nostril` of the nostrils. */
+const LIP_REFINE = { levels: 2, reach: 0.012, depth: 0.022, nostril: 0.005 }
+
+/** `geo` with every triangle whose middle is `sel` split into four (and the triangles beside them into two or three,
+ * so no crack opens), the new vertices dropped onto `f`'s surface with their normals from it. */
+function refineMesh(geo: THREE.BufferGeometry, f: Field, sel: (p: V3) => boolean): THREE.BufferGeometry {
+  const src = geo.attributes.position as THREE.BufferAttribute
+  const index = geo.index!.array
+  const pos: number[] = Array.from(src.array as Float32Array)
+  const nrm: number[] = Array.from((geo.attributes.normal as THREE.BufferAttribute).array as Float32Array)
+  const P = (v: number): V3 => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!]
+  const mids = new Map<number, number>()
+  const key = (a: number, b: number) => (a < b ? a * 67108864 + b : b * 67108864 + a)
+  const split = (a: number, b: number) => {
+    const k = key(a, b)
+    if (mids.has(k)) return
+    let q = mul(add(P(a), P(b)), 0.5)
+    for (let it = 0; it < 4; it++) {
+      const d = f(...q)
+      q = add(q, norm(gradient(f, ...q, 0.002)), -Math.max(-0.006, Math.min(0.006, d)))
+    }
+    const n = norm(gradient(f, ...q, 0.002))
+    mids.set(k, pos.length / 3)
+    pos.push(...q)
+    nrm.push(...n)
+  }
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!]
+    const m = mul(add(add(P(a), P(b)), P(c)), 1 / 3)
+    if (!sel(m)) continue
+    split(a, b)
+    split(b, c)
+    split(c, a)
+  }
+  const out: number[] = []
+  for (let t = 0; t < index.length; t += 3) {
+    const v = [index[t]!, index[t + 1]!, index[t + 2]!]
+    const e = [0, 1, 2].map((i) => mids.get(key(v[i]!, v[(i + 1) % 3]!)))
+    const n = e.filter((x) => x !== undefined).length
+    if (n === 0) {
+      out.push(...v)
+      continue
+    }
+    if (n === 3) {
+      const [ab, bc, ca] = e as [number, number, number]
+      out.push(v[0]!, ab, ca, ab, v[1]!, bc, ca, bc, v[2]!, ab, bc, ca)
+      continue
+    }
+    // turned (keeping the winding) so that the one split edge is the first, or the one whole edge the last
+    let r = 0
+    while (n === 1 ? e[r] === undefined : e[(r + 2) % 3] !== undefined) r++
+    const [A, B, C] = [v[r]!, v[(r + 1) % 3]!, v[(r + 2) % 3]!]
+    const ab = e[r]!
+    if (n === 1) out.push(A, ab, C, ab, B, C)
+    else {
+      const bc = e[(r + 1) % 3]!
+      out.push(A, ab, C, ab, B, bc, ab, bc, C)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3))
+  g.setIndex(out)
+  g.computeBoundingSphere()
+  return g
+}
+
 
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
 export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Caballo {
@@ -1881,15 +2101,13 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
   const hairs = [mane, forelock, tail]
   const parts = [...core, mane.part, forelock.part]
   const plain = horseField(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale, head)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare, pocketAt, nearLips, slit, slitInto } = face(plain, eyeScale, head)
   const f = carve(plain)
-  __debug.full = f
-  __debug.field = coreField
-  __debugPts.mouth = mouth.map(hlocal)
   const b = bounds(parts, 0.04)
   // (the mesher and the painter only need the exact field near the surface: `banded` skips it elsewhere)
   const fast = banded(f, b.min, b.max, BAND.H, BAND.band)
-  const body = surfaceNets(fast, b.min, b.max, MESH_H)
+  let body = surfaceNets(fast, b.min, b.max, MESH_H)
+  for (let l = 0; l < LIP_REFINE.levels; l++) body = refineMesh(body, f, nearLips)
   const weights = skinner(parts, mane, tail, neck, jawShare)
   const pos = body.attributes.position as THREE.BufferAttribute
   const ink = new Float32Array(pos.count)
@@ -1901,7 +2119,9 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     ink[i] = inkAt(p)
-    inkLine.set(lineAt(p), i * 4)
+    // (the mouth's ink line where the vertex sits with the jaw at rest, turned up JAW_SHUT to press the lips shut: in
+    // the bind pose the lower lip hangs a slit's gap under the line, and its band edge came out ragged once shut)
+    inkLine.set(lineAt(jawRest(p, jawShare(p))), i * 4)
     const w = weights(p)
     // the ear cups darken toward their deepest point, and the nostrils inside
     let sh = shadeAt(p)
@@ -1927,7 +2147,8 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
     const line = inkLine.subarray(i * 4, i * 4 + 3)
     // (the ink, the ear cups' and nostrils' shade and the hair's grooves are narrow: the simplifier keeps the fine mesh
     // there, or they smear across its big triangles; the coat's soft shadow under the hair needn't)
-    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || sh < 0.95 ? 1 : 0
+    // (the ink's band edges are pinned below, see inkEdges)
+    lock[i] = sh < 0.95 ? 1 : 0
     if (hair && dh >= 0.006 && dh < HAIR_SHADE.reach) sh *= 1 - HAIR_SHADE.coat * (1 - smooth(0.006, HAIR_SHADE.reach, dh))
     // the crease between the two round quarters, down the back of the rump under the tail
     if (p[0] < RUMP_CREASE.x && Math.abs(p[2]) < RUMP_CREASE.w && p[1] > RUMP_CREASE.y[0] && p[1] < RUMP_CREASE.y[1] && tail.part.dist(...p) > 0.01)
@@ -1937,7 +2158,7 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
     // (not on the hair: on the mane's first locks, lying over the poll and riding the head, the face's pull toward the
     // forward plane fought the lock's own and cut seams of chestnut lookups along them)
     const offHair = hair && dh < 0.014 ? smooth(0.005, 0.014, dh) : 1
-    bias[i * 3] = FACE_BIAS * w[HEAD_BONE]! * smooth(FACE_FROM[0], FACE_FROM[1], hx) * offHair
+    bias[i * 3] = FACE_BIAS * w[HEAD_BONE]! * smooth(FACE_FROM[0], FACE_FROM[1], hx) * offHair + CHEST_BIAS.k * w[0]! * smooth(CHEST_BIAS.from, CHEST_BIAS.full, p[0]) * smooth(CHEST_BIAS.top[0], CHEST_BIAS.top[1], p[1])
     // the belly's sides keep their tiles on the side plane (z) down to where it turns under, and the neck's sides
     bias[i * 3 + 2] = BELLY_BIAS * w[0]! * smooth(0.72, 0.62, p[1]) + (hair === mane && dh < 0.006 ? 0 : NECK_BIAS * w[1]!)
     // the ears' tiles keep the plane of the ear before its cup was carved, and the hair's the plane of its lock's flat
@@ -1961,6 +2182,16 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
       bias[i * 3 + ax] = bias[i * 3 + ax]! + (earN ? (earTip ? 2 : EAR_BIAS) * Math.min(1, earW * 1.5) : HAIR_PLANE_BIAS * (1 - smooth(0.005, 0.014, dh)) * facing)
     }
   }
+  // the pocket's inside is lit as one surface facing out of the mouth (see POCKET)
+  const nrm = body.attributes.normal as THREE.BufferAttribute
+  const pocketN = norm(hdir(POCKET.normal))
+  for (let i = 0; i < pos.count; i++) {
+    const pk = pocketAt([pos.getX(i), pos.getY(i), pos.getZ(i)])
+    if (pk <= 0) continue
+    const n = norm(add(mul([nrm.getX(i), nrm.getY(i), nrm.getZ(i)], 1 - pk), pocketN, pk))
+    nrm.setXYZ(i, n[0], n[1], n[2])
+  }
+  inkEdges(body, ink, inkLine, lock)
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
   body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))

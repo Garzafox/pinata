@@ -1,4 +1,4 @@
-// PROTOTYPE — el caballo on a plain stage (?view=side|threequarter|front|rear|behind|graze|withfox, ?clip=walk|canter|idle|eat, ?freeze=1
+// PROTOTYPE — el caballo on a plain stage (?view=side|threequarter|front|rear|behind|graze|mouth|withfox, ?clip=walk|canter|idle|eat, ?freeze=1
 // [&at=<s>: the clip held at that time]), with the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
 // to the fox. The side and three-quarter views look at the horse's right side (−z), where its mane falls.
@@ -43,7 +43,7 @@ import {
 import { useRider } from './Rider'
 import s from './Caballo.module.css'
 
-export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'graze' | 'withfox'
+export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'graze' | 'mouth' | 'withfox'
 
 interface ViewConfig {
   bg: string
@@ -126,6 +126,8 @@ const VIEWS: Record<CaballoView, ViewConfig> = {
   behind: { bg: '#ffffff', cam: [-4.8, 1.15, 0], target: [0, 0.9, 0], fov: 30, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   // low and close in front and to the right of the grazing muzzle (the eat clip's open mouth over the grass tuft)
   graze: { bg: '#ffffff', cam: [1.95, 0.14, -0.7], target: [0.86, 0.19, 0], fov: 26, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
+  // close on the grazing muzzle from its right side, a little in front (the eat clip's lips at full size)
+  mouth: { bg: '#ffffff', cam: [1.25, 0.18, -1.0], target: [0.84, 0.15, 0], fov: 13, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   withfox: {
     bg: '#8ec9f0',
     // square on to the pair, level with the fox's back, and centred on the two (the fox's long tail included): both at
@@ -410,6 +412,17 @@ function CaballoModel({
 
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
+
+/**
+ * A caballo standing at `at` (world), turned `yaw` about y, moving on its own clock `anim` (it advances it), its eyes
+ * toward the camera at `cam`: for scenes with many piñatas (/prototype/zoo). Built with the three-quarter page's
+ * arguments, so it shares that page's baked model.
+ */
+export function CaballoPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: CaballoMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, caballo: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <CaballoBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} rider={false} />
+}
 
 export function CaballoStage({
   view,

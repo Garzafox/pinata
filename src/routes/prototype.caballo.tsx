@@ -1,7 +1,7 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
 // El caballo: a spirited young horse, the classic Mexican horse piñata as a creature of the piñata garden — an
 // original design, built with the same technique as the fox (/prototype/pretztail), the colibrí and the burro. Walking on the spot.
-// ?view=side (profile of its right side, where the mane falls; facing left) · threequarter (from the front-right, a little above) · front (head-on) · rear (from behind-left: the hindquarters) · behind (straight from behind) · graze (low, close on the grazing muzzle: the eat clip's open mouth) · withfox (next to the fox)
+// ?view=side (profile of its right side, where the mane falls; facing left) · threequarter (from the front-right, a little above) · front (head-on) · rear (from behind-left: the hindquarters) · behind (straight from behind) · graze (low, close on the grazing muzzle: the eat clip's open mouth) · mouth (closer still, from its right side) · withfox (next to the fox)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps and paper cards on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default) | canter | idle | eat — the animation to start with (also picked in the panel).
@@ -14,7 +14,7 @@ import { CaballoStage } from '~/pinata/prototype/caballo/CaballoStage'
 
 export const Route = createFileRoute('/prototype/caballo')({
   validateSearch: z.object({
-    view: z.enum(['side', 'threequarter', 'front', 'rear', 'behind', 'graze', 'withfox']).catch('threequarter'),
+    view: z.enum(['side', 'threequarter', 'front', 'rear', 'behind', 'graze', 'mouth', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
