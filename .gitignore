@@ -6,5 +6,7 @@ dist
 *.local
 *.module.css.d.ts
 src/paraglide
+# pre-baked piñata models (pnpm pinata:bake)
+public/pinata
 .claude/*
 !.claude/skills/

@@ -1,9 +1,12 @@
 // PROTOTYPE — baked models. Building a piñata (sampling its distance field, meshing, painting the tile grid,
 // placing flaps) takes seconds of CPU, and the result never changes between page loads. So the dev server builds
 // it once in Node (see the `pinataBake` plugin in vite.config.ts), caches it keyed by the builder source, and the
-// browser just downloads the finished geometry. If the endpoint isn't there, the page falls back to building locally.
+// browser just downloads the finished geometry. A production build has no endpoint: there the models are baked ahead of
+// time into static files (scripts/pinata/bake-static.mjs, named by ./bakeKey.ts). Either way, if the model isn't
+// there, the page falls back to building it locally.
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
+import { bakedFile } from './bakeKey'
 
 // ── encoding: plain JSON, with typed arrays as base64 and geometries as their attributes ──────────────────────
 type TypedArray = Float32Array | Uint32Array | Uint16Array | Uint8Array | Int32Array | Int16Array | Int8Array
@@ -74,17 +77,21 @@ export type Baker<A extends unknown[], T> = {
 const memo = new Map<string, Promise<unknown>>()
 
 /**
- * The model for `name(args)`: fetched pre-built from the dev server when possible, else built here.
- * Returns null until it's ready. Results are memoized per page, so switching views back and forth is instant.
+ * The model for `name(args)`: fetched pre-built (from the dev server, or a build's static file) when possible, else
+ * built here. Returns null until it's ready. Results are memoized per page, so switching views back and forth is instant.
  */
 export function useBaked<A extends unknown[], T>(name: string, baker: Baker<A, T>, ...args: A): T | null {
-  const key = `${name}:${JSON.stringify(args)}`
+  const argsJson = JSON.stringify(args)
+  const key = `${name}:${argsJson}`
   const [state, setState] = useState<{ key: string; value: T } | null>(null)
   useEffect(() => {
     let live = true
     let p = memo.get(key) as Promise<T> | undefined
     if (!p) {
-      p = fetch(`/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(JSON.stringify(args))}`)
+      const url = import.meta.env.DEV
+        ? `/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(argsJson)}`
+        : `${import.meta.env.BASE_URL}${bakedFile(name, argsJson)}`
+      p = fetch(url)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`bake ${r.status}`))))
         .then((json) => {
           const data = decode(json)

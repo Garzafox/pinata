@@ -9,7 +9,9 @@
     "css:types": "node scripts/css-types.mjs",
     "typecheck": "node scripts/paraglide.mjs && node scripts/css-types.mjs && tsc --noEmit",
     "images": "node scripts/images.mjs",
-    "animales": "vite dev --port 3003 --open /prototype/animales"
+    "animales": "vite dev --port 3003 --open /prototype/animales",
+    "pinata:collect": "node scripts/pinata/bake-static.mjs collect",
+    "pinata:bake": "node scripts/pinata/bake-static.mjs bake"
   },
   "dependencies": {
     "@fontsource/alfa-slab-one": "^5.3.0",
