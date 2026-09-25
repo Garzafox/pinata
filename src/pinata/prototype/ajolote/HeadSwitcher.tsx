@@ -1,4 +1,4 @@
-// PROTOTYPE — which head and eyes the ajolote wears (?variant=A…L, see VARIANTS in ./ajolote.ts); ← / → cycle.
+// PROTOTYPE — which head and eyes the ajolote wears (?variant=B|E, see VARIANTS in ./ajolote.ts); ← / → cycle.
 // Throwaway: once a head is picked it becomes the only one and this goes. Dev builds only.
 import { useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
@@ -6,18 +6,8 @@ import type { HeadKey } from './ajolote'
 import s from '../Switcher.module.css'
 
 export const HEAD_VARIANTS: { key: HeadKey; name: string }[] = [
-  { key: 'A', name: 'Now: flat shovel, eyes on top' },
-  { key: 'B', name: 'Broad and low, small beady eyes' },
-  { key: 'C', name: 'Tall dome, big side eyes' },
-  { key: 'D', name: 'Round head, eyes on the face' },
-  { key: 'E', name: 'Dome, beady eyes at the front corners' },
-  { key: 'F', name: 'Dome, beady eyes on top' },
-  { key: 'G', name: 'Dome, beady eyes low on the sides' },
-  { key: 'H', name: 'Dome, beady eyes on the face' },
-  { key: 'I', name: 'Round, beady eyes at the front corners' },
-  { key: 'J', name: 'Round, beady eyes on top' },
-  { key: 'K', name: 'Round, beady eyes low on the sides' },
-  { key: 'L', name: 'Round, beady eyes on the face' },
+  { key: 'B', name: 'Broad and low, beady eyes at the corners' },
+  { key: 'E', name: 'Dome, beady eyes at the corners' },
 ]
 
 export function HeadSwitcher({ current }: { current: HeadKey }) {

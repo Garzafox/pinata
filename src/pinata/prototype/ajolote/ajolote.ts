@@ -79,9 +79,9 @@ const NECK_R = [0.13, 0.1]
 export const HEAD_K = 0.85
 const HEAD_ANCHOR: V3 = [0.28, 0.2, 0]
 /** a head point (as written below) → where it is drawn */
-const hk = (p: V3): V3 => [HEAD_ANCHOR[0] + (p[0] - HEAD_ANCHOR[0]) * HEAD_K, HEAD_ANCHOR[1] + (p[1] - HEAD_ANCHOR[1]) * HEAD_K, HEAD_ANCHOR[2] + (p[2] - HEAD_ANCHOR[2]) * HEAD_K]
-const hx = (x: number) => HEAD_ANCHOR[0] + (x - HEAD_ANCHOR[0]) * HEAD_K
-const hy = (y: number) => HEAD_ANCHOR[1] + (y - HEAD_ANCHOR[1]) * HEAD_K
+const hk = (p: V3, k = HEAD_K): V3 => [HEAD_ANCHOR[0] + (p[0] - HEAD_ANCHOR[0]) * k, HEAD_ANCHOR[1] + (p[1] - HEAD_ANCHOR[1]) * k, HEAD_ANCHOR[2] + (p[2] - HEAD_ANCHOR[2]) * k]
+const hx = (x: number, k = HEAD_K) => HEAD_ANCHOR[0] + (x - HEAD_ANCHOR[0]) * k
+const hy = (y: number, k = HEAD_K) => HEAD_ANCHOR[1] + (y - HEAD_ANCHOR[1]) * k
 
 /** the tail: out from the hips, tapering strongly to a soft point, flattened side to side (the fins add the height) */
 const TAIL_PTS: V3[] = [
@@ -385,80 +385,41 @@ export interface HeadShape {
   jaw: Ell
   /** the blush on each cheek (left side; mirrored) */
   blush: { c: V3; r: number }
-}
-/** Where the eyes sit: where a ray from `from` along `dir` (mirrored) meets the head, turned from the surface normal
- * by `turn` (toward the front, so head-on the iris sits square in the white). */
-export interface EyeSpot {
-  from: V3
-  dir: V3
-  turn: V3
+  /** drawn this much smaller again than HEAD_K (cheeks included: at 0.9 they still close round the gill roots) */
+  size: number
 }
 
 export const HEADS = {
-  // A — as it was: a wide, flat-topped shovel, eyes on the top sides
-  A: {
-    cranium: { c: [0.42, 0.29, 0], r: [0.19, 0.122, 0.2], k: 0.05 },
-    snout: { c: [0.53, 0.245, 0], r: [0.12, 0.108, 0.2], k: 0.07 },
-    jowl: { c: [0.5, 0.22, 0.12], r: [0.12, 0.1, 0.11], k: 0.06 },
-    jaw: { c: [0.44, 0.165, 0], r: [0.2, 0.078, 0.21], k: 0.06 },
-    blush: { c: [0.545, 0.25, 0.185], r: 0.042 },
-  },
-  // B — the real thing (and the cartoon reference): a very broad, low, flat head, wider than long, with small beady
-  // eyes far out at its front corners, level with the smile's ends
-  B: {
+  // the real thing (and the cartoon reference): a very broad, low, flat head, wider than long
+  broad: {
     cranium: { c: [0.42, 0.272, 0], r: [0.2, 0.1, 0.245], k: 0.05 },
     snout: { c: [0.535, 0.235, 0], r: [0.12, 0.094, 0.245], k: 0.07 },
     jowl: { c: [0.5, 0.215, 0.15], r: [0.12, 0.095, 0.12], k: 0.06 },
     jaw: { c: [0.44, 0.16, 0], r: [0.2, 0.074, 0.25], k: 0.06 },
     blush: { c: [0.56, 0.22, 0.2], r: 0.04 },
+    size: 0.9,
   },
-  // C — the Viva Piñata way: a taller, rounder, longer dome of a head, narrower, with big round eyes on its sides
-  C: {
+  // a taller, rounder, longer dome of a head, narrower
+  dome: {
     cranium: { c: [0.42, 0.305, 0], r: [0.21, 0.145, 0.17], k: 0.05 },
     snout: { c: [0.56, 0.25, 0], r: [0.13, 0.105, 0.15], k: 0.07 },
     jowl: { c: [0.51, 0.22, 0.1], r: [0.12, 0.1, 0.1], k: 0.06 },
     jaw: { c: [0.45, 0.165, 0], r: [0.21, 0.078, 0.18], k: 0.06 },
     blush: { c: [0.58, 0.225, 0.13], r: 0.035 },
-  },
-  // D — round and cute: a big ball of a head, a round full face, the eyes on its front, low and wide apart, looking
-  // out at you
-  D: {
-    cranium: { c: [0.43, 0.3, 0], r: [0.21, 0.165, 0.215], k: 0.05 },
-    snout: { c: [0.545, 0.255, 0], r: [0.13, 0.12, 0.19], k: 0.07 },
-    jowl: { c: [0.51, 0.225, 0.12], r: [0.12, 0.105, 0.11], k: 0.06 },
-    jaw: { c: [0.45, 0.165, 0], r: [0.2, 0.08, 0.2], k: 0.06 },
-    blush: { c: [0.6, 0.225, 0.15], r: 0.04 },
+    size: 1,
   },
 } satisfies Record<string, HeadShape>
-type ShapeKey = keyof typeof HEADS
 
-/** the eye placements: on the top sides (A), at the head's front corners level with the smile's ends (B), on the
- * sides (C), on the front of the face, low and wide apart (D), and low on the sides, further back, just above the
- * smile's ends (for small eyes) */
-export const EYE_SPOTS = {
-  top: { from: [0.42, 0.29, 0], dir: [0.5, 0.52, 0.7], turn: [0.34, -0.25, 0.2] },
-  corners: { from: [0.47, 0.25, 0], dir: [0.62, 0.3, 0.72], turn: [0.2, -0.05, 0] },
-  side: { from: [0.45, 0.29, 0], dir: [0.42, 0.32, 0.85], turn: [0.35, -0.08, -0.05] },
-  face: { from: [0.5, 0.27, 0], dir: [0.85, 0.2, 0.5], turn: [0.1, -0.05, -0.05] },
-  cheek: { from: [0.44, 0.24, 0], dir: [0.3, 0.12, 0.95], turn: [0.3, 0, -0.05] },
-} satisfies Record<string, EyeSpot>
+/** The eyes: small beads far out at the head's front corners, level with the smile's ends — where a ray from `from`
+ * along `dir` (mirrored) meets the head, turned from the surface normal by `turn` (toward the front, so head-on the
+ * iris sits square in the white). */
+const EYE_SPOT = { from: [0.47, 0.25, 0] as V3, dir: [0.62, 0.3, 0.72] as V3, turn: [0.2, -0.05, 0] as V3 }
 
-/** PROTOTYPE — the variants to compare: a head and an eye placement each (the eyes' look is in the stage) */
+/** PROTOTYPE — the two heads still in the running (?variant=), each with the beady corner eyes */
 export const VARIANTS = {
-  A: { head: 'A', eye: 'top' },
-  B: { head: 'B', eye: 'corners' },
-  C: { head: 'C', eye: 'side' },
-  D: { head: 'D', eye: 'face' },
-  // B's small beady eyes on C's dome and D's ball, in each placement
-  E: { head: 'C', eye: 'corners' },
-  F: { head: 'C', eye: 'top' },
-  G: { head: 'C', eye: 'cheek' },
-  H: { head: 'C', eye: 'face' },
-  I: { head: 'D', eye: 'corners' },
-  J: { head: 'D', eye: 'top' },
-  K: { head: 'D', eye: 'cheek' },
-  L: { head: 'D', eye: 'face' },
-} satisfies Record<string, { head: ShapeKey; eye: keyof typeof EYE_SPOTS }>
+  B: 'broad',
+  E: 'dome',
+} satisfies Record<string, keyof typeof HEADS>
 export type HeadKey = keyof typeof VARIANTS
 
 const mirror = (e: Ell): Ell => ({ ...e, c: [e.c[0], e.c[1], -e.c[2]] })
@@ -468,7 +429,8 @@ function coreParts(h: HeadShape): Part[] {
   parts.push(tube('torso', [CHEST, HIPS], BODY_R, 0))
   parts.push(ellipsoid('belly', [-0.05, 0.128, 0], [0.3, 0.108, 0.152], 0.07))
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.07))
-  const ell = (name: string, e: Ell) => ellipsoid(name, hk(e.c), mul(e.r, HEAD_K), e.k * HEAD_K)
+  const K = HEAD_K * h.size
+  const ell = (name: string, e: Ell) => ellipsoid(name, hk(e.c, K), mul(e.r, K), e.k * K)
   parts.push(ell('cranium', h.cranium))
   // full cheeks at the back of the head, where the gills root: the head's widest point
   const cheek: Ell = { c: [0.36, 0.235, 0.13], r: [0.13, 0.118, 0.12], k: 0.06 }
@@ -600,10 +562,11 @@ function regionOf(part: Part, info: PartInfo, jit: number, p: V3, h: HeadShape):
     }
   }
   if (HEAD_PARTS.has(name)) {
-    if (y + jit * 0.3 < hy(CHIN_Y)) return 'cream'
-    const bc = hk(h.blush.c)
+    const K = HEAD_K * h.size
+    if (y + jit * 0.3 < hy(CHIN_Y, K)) return 'cream'
+    const bc = hk(h.blush.c, K)
     const b = Math.hypot(x - bc[0], y - bc[1], Math.abs(z) - bc[2])
-    if (b < h.blush.r * HEAD_K) return 'blush'
+    if (b < h.blush.r * K) return 'blush'
   }
   // the collar ring just behind the head, round the neck down to the belly (no jitter: a clean ring)
   if (x < COLLAR[2] && x >= COLLAR[0] && y + jit * 0.4 >= BELLY_Y) return x >= COLLAR[1] ? 'turquoise' : 'yellow'
@@ -864,13 +827,14 @@ const NOSTRIL_STROKE: { at: [number, number]; w: number }[] = [
 const NOSTRIL_FAR = 0.02
 
 /** Eyes, nostrils and the smile, placed on the plain body field `f`; `carve` cuts them in, `inkAt` and `shadeAt` colour them. */
-function face(f: Field, eyeScale: number, spot: EyeSpot) {
+function face(f: Field, eyeScale: number, h: HeadShape) {
+  const K = HEAD_K * h.size
   const S = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
     // where the head's ray meets it, turned a little from the surface normal toward the front (so head-on the iris and
     // glint sit square in the white rather than slid out by the eye's own tilt)
-    const { from, dir, turn } = spot
-    const hit = hitSurface(f, hk(from), norm([dir[0], dir[1], dir[2] * side]))
+    const { from, dir, turn } = EYE_SPOT
+    const hit = hitSurface(f, hk(from, K), norm([dir[0], dir[1], dir[2] * side]))
     const n = norm(add(hit.n, [turn[0], turn[1], turn[2] * side]))
     return { p: add(hit.p, n, -EYE_SINK * S), n, up: [0, 1, 0], fwd: [1, 0, 0] }
   })
@@ -880,7 +844,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
   const nostrils: Part[] = []
   const strokes: { p: V3; n: V3; w: number }[][] = []
   for (const side of [1, -1]) {
-    const { p, n } = hitSurface(f, hk([0.45, 0.25, 0]), norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side]))
+    const { p, n } = hitSurface(f, hk([0.45, 0.25, 0], K), norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side]))
     const along = norm(tangent([-0.35, 0, side], n))
     const across = mul(cross(n, along), side)
     for (const b of NOSTRIL_BLOBS) {
@@ -903,7 +867,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
     // low and nearly level round the front and along the jaw (side-on it follows the jaw line), then curling up into
     // the corners (head-on: a wide U, its corners turned up)
     const dy = MOUTH.drop + MOUTH.curl * (0.32 * s * s + 0.68 * smooth(0.45, 1, Math.abs(s)) ** 1.4)
-    const { p } = hitSurface(f, hk(MOUTH.c), norm([Math.cos(th), dy, Math.sin(th)]), 0.6)
+    const { p } = hitSurface(f, hk(MOUTH.c, K), norm([Math.cos(th), dy, Math.sin(th)]), 0.6)
     rough.push({ p, r: GROOVE_R.corner + (GROOVE_R.mid - GROOVE_R.corner) * (1 - smooth(0.7, 1, Math.abs(s))) })
   }
   const cum = [0]
@@ -1025,7 +989,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
     if (Math.hypot(...sub(p, mouthC)) > mouthR) return false
     return line.some((q) => Math.hypot(...sub(p, q)) < 0.03)
   }
-  const nose = hitSurface(f, hk([0.45, 0.25, 0]), [1, 0.3, 0]).p
+  const nose = hitSurface(f, hk([0.45, 0.25, 0], K), [1, 0.3, 0]).p
   return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, nearFeature }
 }
 
@@ -1210,9 +1174,8 @@ const FOOT_Y = 0.05
 const FOOT_BIAS = 0.35
 const SPINE_BONES = [1, 2, 4, 5, 6]
 
-export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'A'): Ajolote {
-  const h: HeadShape = HEADS[VARIANTS[head].head]
-  const spot: EyeSpot = EYE_SPOTS[VARIANTS[head].eye]
+export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'B'): Ajolote {
+  const h: HeadShape = HEADS[VARIANTS[head]]
   const core = coreParts(h)
   const coreField = fieldOf(core)
   const fins = finParts(coreField)
@@ -1221,7 +1184,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const plain = assemble(parts)
   const noGills = assemble(parts.filter((q) => !q.name.startsWith('gill')))
   const noLegs = assemble(parts.filter((q) => !q.name.startsWith('leg')))
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, spot)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, h)
   const f = carve(plain)
   const b = bounds(parts, 0.03)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
@@ -1239,7 +1202,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
     shade[i] = shadeAt(p)
     const w = weights(p)
     // only where the surface faces forward: on the snout's sides the forward plane would smear its tiles
-    bias[i * 3] = FRONT_BIAS * w[HEAD_BONE]! * smooth(hx(0.5), hx(0.58), p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
+    bias[i * 3] = FRONT_BIAS * w[HEAD_BONE]! * smooth(hx(0.5, HEAD_K * h.size), hx(0.58, HEAD_K * h.size), p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
     let spine = 0
     for (const bn of SPINE_BONES) spine += w[bn]!
     bias[i * 3 + 2] =

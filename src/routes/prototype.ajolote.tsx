@@ -7,7 +7,7 @@
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps and paper cards on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default) | swim | idle — the animation to start with (also picked in the panel).
-// ?variant=A…L — PROTOTYPE: which head and eyes (see HEADS in ajolote.ts; ← / → or the bar at the bottom).
+// ?variant=B (default) | E — PROTOTYPE: which head (see HEADS in ajolote.ts; ← / → or the bar at the bottom).
 // ?freeze=1 holds a still pose (a slight S through the body) for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/prototype/ajolote')({
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
     clip: z.enum(['walk', 'swim', 'idle']).optional().catch(undefined),
-    variant: z.enum(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']).optional().catch(undefined),
+    variant: z.enum(['B', 'E']).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Ajolote — prototype' }] }),
   ssr: false,
