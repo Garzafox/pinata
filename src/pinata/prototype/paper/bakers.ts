@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildBurro } from '../burro/burro'
 import { buildCaballo } from '../caballo/caballo'
+import { buildCarnero } from '../carnero/carnero'
 import { buildBird } from '../colibri/bird'
 import { buildJaguar } from '../jaguar/jaguar'
 import { buildMonarca } from '../monarca/monarca'
@@ -21,6 +22,7 @@ export const bakers = {
   jaguar: { build: buildJaguar } satisfies Baker<Parameters<typeof buildJaguar>, ReturnType<typeof buildJaguar>>,
   monarca: { build: buildMonarca } satisfies Baker<Parameters<typeof buildMonarca>, ReturnType<typeof buildMonarca>>,
   llama: { build: buildLlama } satisfies Baker<Parameters<typeof buildLlama>, ReturnType<typeof buildLlama>>,
+  carnero: { build: buildCarnero } satisfies Baker<Parameters<typeof buildCarnero>, ReturnType<typeof buildCarnero>>,
   fox: {
     build: buildFox,
     // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here
