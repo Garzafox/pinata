@@ -1,7 +1,8 @@
 // PROTOTYPE — the piñata colibrí hovering on a plain stage (?view=side|threequarter|front|withfox, ?freeze=1).
 // Same paper, lights and eye as the fox (../pretztail) so the two read as one world; `withfox` poses them together.
 // ?paper=tiles (default: the tile mosaic) | strips (strip texture + shells, ../paper/stripPaper.ts); ?flaps=1|0 turns
-// the silhouette flaps on or off (default: on with tiles, off with strips).
+// the silhouette flaps on or off (default: on with tiles, off with strips); ?mesh=simple (default: the thinned body
+// and wings, see MESH_SIMPLIFY) | full (the mesher's whole grid).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -21,6 +22,7 @@ import {
   REGIONS,
   FROZEN,
   HOVER,
+  MESH_SIMPLIFY,
   NECK,
   SHOULDER,
   TAIL_PIVOT,
@@ -205,11 +207,14 @@ const COLIBRI_ANIM: AnimSpec = {
 const CLIPS = { hover: hoverPose, fly: flyPose, perch: perchPose } as const
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
+export type ColibriMesh = 'simple' | 'full'
+
 function Colibri({
   cfg,
   freeze,
   paper,
   flaps,
+  mesh,
   look,
   tileLook,
   anim,
@@ -218,11 +223,12 @@ function Colibri({
   freeze: boolean
   paper: PaperMode
   flaps: boolean
+  mesh: ColibriMesh
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale))
+  const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
   return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} anim={anim} /> : null
 }
 
@@ -435,6 +441,7 @@ export function ColibriStage({
   freeze,
   paper,
   flaps,
+  mesh = 'simple',
   knobs,
   clip,
 }: {
@@ -442,6 +449,7 @@ export function ColibriStage({
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
+  mesh?: ColibriMesh
   knobs?: string
   /** the animation to start with (hover | fly | perch) */
   clip?: string
@@ -462,7 +470,7 @@ export function ColibriStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
+        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
         {/* the fox idles on the bird's clock (its own motions at their defaults) */}
         {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} />}
         <OrbitControls target={cfg.target} enableDamping />

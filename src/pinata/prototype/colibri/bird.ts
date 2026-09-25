@@ -3,10 +3,12 @@
 //             beak root, fanned tail feathers and tiny tucked feet, blended with smooth-min; eye sockets carved.
 //             The long needle beak is a lathe continuing the beak root, merged into the same mesh.
 //             Bird space: +x forward (beak), +y up, +z the bird's left. The body is built already tilted
-//             into a hover (head up, tail down).
+//             into a hover (head up, tail down). The mesher's even grid is then thinned (../paper/simplify.ts) to
+//             about a quarter of its triangles; the beak is a lathe and stays as it is.
 //   wings   — one continuous blade each: a scimitar outline (bowed leading edge sweeping back into a pointed
 //             tip) given a thickness with rounded edges; paper tabs hang off the trailing edge.
-//             Meshed on their own and hinged at the shoulders; built spread flat (rest), posed by rotation.
+//             Meshed on their own (thinned like the body) and hinged at the shoulders; built spread flat (rest),
+//             posed by rotation.
 //   regions — a 3D grid of band regions painted per part (emerald, teal, dark back, magenta gorget, yellow
 //             collar and tail band, cream belly, violet tail tips); ../paper/tileMaterial.ts lays paper tiles
 //             over it, one region per tile, so band edges step like cut paper.
@@ -18,6 +20,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Paper, Tiles } from '../paper/tileMaterial'
 
 /** Paper tile size — the same paper as the fox (whose skull is about as big as this head). */
@@ -27,6 +30,9 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.012
+/** The body's and wings' simplification: the burro's (the surface moves at most 0.002, the normals weigh 8), body
+ * 76k → 20k triangles, each wing 26k → 8k. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8 } }
 
 // ── shape ───────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -617,7 +623,8 @@ function wingBounds(side: 1 | -1): { min: V3; max: V3 } {
   }
 }
 
-export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings): Bird {
+/** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
+export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Bird {
   const core = bodyParts()
   const torso = core[0]!
   const feet = feetParts(fieldOf(core))
@@ -627,13 +634,14 @@ export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings): 
   const b = bounds(parts, 0.05)
   const mesh = surfaceNets(carve(plain), b.min, b.max, MESH_H)
   const beak = beakGeometry()
-  const body = mergeGeometries([mesh, beak])
+  const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify) : mesh, beak])
   addSkin(body)
   const wl = wingPart(1)
   const wr = wingPart(-1)
   const wings = ([wl, wr] as const).map((w, i) => {
     const wb = wingBounds(i === 0 ? 1 : -1)
-    return surfaceNets(fieldOf([w]), wb.min, wb.max, MESH_H * 0.6)
+    const wing = surfaceNets(fieldOf([w]), wb.min, wb.max, MESH_H * 0.6)
+    return simplify ? simplifyMesh(wing, simplify) : wing
   }) as [THREE.BufferGeometry, THREE.BufferGeometry]
   const all = [...parts, beakPart(), wl, wr]
   const pb = bounds(parts, 0.06)
@@ -648,6 +656,7 @@ export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings): 
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((pb.max[i]! - pb.min[i]!) / VOX) + 1) as V3
   const tiles = paint(all, torso, pb.min, dims)
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: BEAK_ROOT, r: 0.11 }]
+  // on the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(mesh, tiles, flapSettings, avoid)
   return { body, wings, tiles, eyes, flaps, tabs: [wingTabs(1, tiles), wingTabs(-1, tiles)] }
 }
