@@ -1,5 +1,5 @@
 // PROTOTYPE — el burro on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|trot|idle|eat, ?freeze=1,
-// ?at=<s>: with freeze, the clip held at that time), with the animation panel.
+// ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z: any camera), with the animation panel.
 // Same paper, lights and eye as the fox and the colibrí so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
@@ -382,6 +382,8 @@ export function BurroStage({
   knobs,
   clip,
   at,
+  cam,
+  target,
 }: {
   view: BurroView
   freeze: boolean
@@ -394,8 +396,17 @@ export function BurroStage({
   clip?: string
   /** with freeze: hold the clip at this time (s) instead of the standing pose */
   at?: number
+  /** the view's camera and its target, overridden ("x,y,z") */
+  cam?: string
+  target?: string
 }) {
-  const cfg = VIEWS[view]
+  const cfg = useMemo(() => {
+    const v = (s: string | undefined) => {
+      const n = s?.split(',').map(Number)
+      return n?.length === 3 && n.every(Number.isFinite) ? (n as V3) : null
+    }
+    return { ...VIEWS[view], cam: v(cam) ?? VIEWS[view].cam, target: v(target) ?? VIEWS[view].target }
+  }, [view, cam, target])
   // frozen (screenshots): no panel, the standing pose
   const { controls: anim, panel } = useAnimControls(BURRO_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])

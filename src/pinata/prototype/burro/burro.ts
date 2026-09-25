@@ -571,12 +571,18 @@ const LIP = 0.0085
  * The mouth opens: a thin slab cut in along the mouth line, into a shallow pocket under the muzzle's skin. Its
  * mid-surface runs through the line (head-local height, blended from the line's samples), so it breaks out of the
  * muzzle exactly along it. `h` is its half-height where it leaves the surface (the mesher needs about two cells to
- * keep the lips apart), growing by `grow` per unit of depth up to `hMax`; it reaches `depth` in under the surface (so
- * the two sides' pockets never meet: a slit right through would show the background from the side) and ends at
- * head-local x `back` (the corners), with its edges rounded by `k`. Opened, the pocket's floor stretches into the dark
- * back of the mouth.
+ * keep the lips apart), growing by `grow` per unit it reaches in, up to `hMax`. It reaches `depth` in from the line,
+ * measured across the slab (head-local x, z; burro units), so the pocket is a deep band round the inside of the lips
+ * and its back wall stands well back in the dark; down the middle (head-local |z| under `core[1]`, fully under
+ * `core[0]`) it reaches only `depthMid`, so a solid core stays between the sides even where the muzzle narrows toward
+ * its tip (a slit right through shows the background from the side). Going in, it also rises `rise` per unit (the
+ * muzzle's inward direction at the mouth line points up and in), so it stays well inside the skin above and below: run
+ * straight in, its floor ran just under the jaw's curving skin, too thin to mesh, and showed holes. It grows to `hMax`
+ * up and `hMaxDown` down. A shallow pocket, measured from the surface instead, left the
+ * back wall just behind the lips, where it stretched into a bulging sheet that read as a lump in the mouth. It ends
+ * at head-local x `back` (the corners), with its edges rounded by `k`.
  */
-const SLIT = { h: 0.0105, grow: 0.5, hMax: 0.032, depth: 0.05, back: 0.135, k: 0.01 }
+const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.032, hMaxDown: 0.02, rise: 0.8, depth: 0.09, depthMid: 0.035, core: [0.035, 0.07] as [number, number], back: 0.135, k: 0.01 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): plum just
  * inside the lips, then the dark of the pocket */
 const SLIT_INK = 1.1
@@ -706,20 +712,35 @@ function face(f: Field, eyeScale: number) {
   const mouthC: V3 = mul(line.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / line.length)
   const mouthR = Math.max(...line.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.06
   /** the slit and its pocket: negative inside (burro units, roughly) */
+  /** how far in from the mouth line p is, across the slab (burro units) */
+  const inwardAt = (l: V3) => {
+    let inward = Infinity
+    for (let i = 0; i < lineLocal.length - 1; i++) {
+      const a = lineLocal[i]!
+      const b = lineLocal[i + 1]!
+      const ex = b[0] - a[0]
+      const ez = b[2] - a[2]
+      const k = Math.min(1, Math.max(0, ((l[0] - a[0]) * ex + (l[2] - a[2]) * ez) / (ex * ex + ez * ez || 1)))
+      inward = Math.min(inward, Math.hypot(l[0] - a[0] - ex * k, l[2] - a[2] - ez * k))
+    }
+    return inward * HEAD_K
+  }
   const slit = (p: V3) => {
     if (Math.hypot(...sub(p, mouthC)) > mouthR) return 1
     const l = hlocal(p)
-    const depth = -f(...p)
-    const h = Math.min(SLIT.hMax, SLIT.h + SLIT.grow * Math.max(0, depth))
-    const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
+    const inward = inwardAt(l)
+    const up = (l[1] - slitY(l[0], l[2])) * HEAD_K - SLIT.rise * inward
+    const dy = Math.abs(up) - Math.min(up > 0 ? SLIT.hMax : SLIT.hMaxDown, SLIT.h + SLIT.grow * inward)
+    const reach = SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))
     // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, SLIT.depth - depth, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
+    return -smin(smin(-dy, reach - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
   }
-  /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
+  /** how much of the head's weight at p the jaw takes: all of it under the slit (and its rising pocket), none over it */
   const jawShare = (p: V3) => {
     const l = hlocal(p)
     const ramp = JAW.ramp + (JAW.rampBack - JAW.ramp) * (1 - smooth(SLIT.back - 0.03, SLIT.back + 0.02, l[0]))
-    return smooth(-ramp, ramp, slitY(l[0], l[2]) - l[1]) * smooth(JAW.fade[0], JAW.fade[1], l[0])
+    const mid = slitY(l[0], l[2]) + (SLIT.rise * Math.min(inwardAt(l), SLIT.depth)) / HEAD_K
+    return smooth(-ramp, ramp, mid - l[1]) * smooth(JAW.fade[0], JAW.fade[1], l[0])
   }
   /**
    * The mouth's ink line at p (see tileMaterial's `line`): the offset to the nearest point of the line along the
@@ -761,20 +782,21 @@ function face(f: Field, eyeScale: number) {
       let d = base(x, y, z)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
       for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
-      d = -smin(-d, slit(p), 0.006)
+      // (rounded enough that the lips' edges don't step along the mesher's grid)
+      d = -smin(-d, slit(p), 0.011)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.008)
       return d
     }
   /**
    * The nostrils' ink: only past a little depth, so the rim still reads by shading, and darkest deepest in (see
-   * MOUTH_INK). The slit's walls darken the same way, so the open mouth shows a dark pocket behind plum lips. The
-   * mouth's line is its own ink (lineAt).
+   * MOUTH_INK). The slit's walls darken the same way, so the open mouth shows a dark pocket behind plum lips (the
+   * pocket rises away from the skin, so all of it is deep enough). The mouth's line is its own ink (lineAt).
    */
   const inkAt = (p: V3) => {
     const depth = Math.max(0, -f(...p))
     const o = nearest(nostrils, p, 0.03)
     const nose = o < 0.05 ? o + 0.007 - 1.5 * depth : 1
-    return slit(p) < 0.008 ? Math.min(nose, 0.004 - SLIT_INK * depth) : nose
+    return slit(p) < 0.014 ? Math.min(nose, 0.004 - SLIT_INK * depth) : nose
   }
   /** a baked darkening deep in the nostrils */
   const shadeAt = (p: V3) => {
@@ -783,7 +805,9 @@ function face(f: Field, eyeScale: number) {
     return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare }
+  /** in the mouth: on the slit's walls or in its pocket */
+  const inMouth = (p: V3) => slit(p) < 0.01
+  return { eyes, nose, mouth: line, inMouth, carve, inkAt, lineAt, shadeAt, jawShare }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -794,7 +818,8 @@ const FLAP_KEEP = [0.08, 0.06, 0.05, 0.12, 0.12, 0.3, 0.08, 0.08, 0.08, 0.08, 0.
 
 /**
  * Silhouette flaps over the body, grouped by the bone they ride on, thinned per bone (FLAP_KEEP). None on the stripes
- * (the mane's fringe is its cards; the collar, girth band and cuffs stay clean bands), the hooves, the mouth, the cream
+ * (the mane's fringe is its cards; the collar, girth band and cuffs stay clean bands), the hooves, the mouth and all
+ * of its pocket (its walls are silhouettes too, deep inside, where a flap reads as a paper scrap in the mouth), the cream
  * (face and belly) or the belly's underside, so those outlines stay calm. The legs' and tail's hang down, the rest lie
  * down and back.
  */
@@ -804,6 +829,7 @@ function bodyFlaps(
   s: OutlineFlapSettings,
   weights: (p: V3) => Float64Array,
   avoid: { p: V3; r: number }[],
+  inMouth: (p: V3) => boolean,
   maneDist: Field,
 ): Flap[][] {
   const toward = norm([-1, -0.45, 0])
@@ -812,7 +838,7 @@ function bodyFlaps(
     body,
     s,
     (p) => {
-      if (avoid.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r)) return null
+      if (avoid.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r) || inMouth(p)) return null
       const r = regionAt(tiles, p)
       const b = dominant(weights(p))
       if (r === 'hoof' || r === 'cream' || mane(p) || (STRIPES.includes(r) && b !== TAIL_BONE)) return null
@@ -970,7 +996,7 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const { part: mane, len: maneLen } = manePart(coreField)
   const parts = [...core, mane]
   const plain = fieldOf(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale)
+  const { eyes, nose, mouth, inMouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
@@ -1018,7 +1044,7 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, 
     ...mouth.map((p) => ({ p, r: 0.04 })),
   ]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
-  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, mane.dist)
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, inMouth, mane.dist)
   return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f, tiles, weights) }
 }
 

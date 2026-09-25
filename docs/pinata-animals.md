@@ -124,12 +124,22 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
 - **The mouth must open** (for the eat clip, step 7; easy to miss). The burro's recipe (`SLIT` in `burro/burro.ts`):
   the groove becomes a **slit**, a thin slab carved in whose mid-surface is the mouth line's own head-local height
   (blended from its samples by nearness across x, z), so it breaks out of the muzzle exactly along the line. Half-height
-  ≈ 0.0105 at the lips (two mesher cells keep the lips apart; less and they fuse), growing with depth into a pocket,
-  **cut off 0.05 under the surface** so the two sides' pockets never meet, and ending at the corners. The walls are
-  inked by depth (plum just inside the lips, dark deeper: one extra rule in `inkAt`), so closed it reads as a dark
-  smile line and opened the stretched pocket floor is the dark back of the mouth. That floor needs a **near-black**
-  ink band of its own (the burro's third `MOUTH_INK` band): opened, it is a big sheet facing the lights, and in plain
-  dark plum it reads as a grey object in the mouth rather than a hollow. Keep the upper-lip bead.
+  ≈ 0.0105 at the lips (two mesher cells keep the lips apart; less and they fuse), growing into a pocket that reaches
+  **0.09 in from the line** across the slab (a deep band round the inside of the lips, measured in head-local x, z)
+  and **rises as it goes in** (0.8 per unit: the muzzle's inward direction at the line points up), ending at the
+  corners. Down the middle it reaches only 0.035, so a solid core stays between the two sides. The walls are inked by
+  depth under the plain surface (plum just inside the lips, dark deeper, near black deepest: three `MOUTH_INK` bands,
+  one extra rule in `inkAt`), so closed it reads as a dark smile line and opened as a dark hollow. Keep the upper-lip
+  bead. What each part fixes, in the order it went wrong:
+  - a slab cut right through the muzzle shows the background from the side;
+  - a pocket stopped 0.05 under the surface leaves its back wall just behind the lips, where the open jaw stretches
+    it into a bulging sheet that reads as **a lump in the mouth** (even near black);
+  - a deep pocket run straight in (no rise) floors just above the jaw's curving skin: too thin to mesh, it shows
+    cream and white flecks (folded faces, culled);
+  - a minimum-wall rule on top, smooth or hard, pinches the lower lip shut at the entrance;
+  - the silhouette flaps must skip the whole pocket (`inMouth`), not just a radius round the line.
+  Check an open mouth from several angles (the route's `?cam=x,y,z&target=x,y,z` with `?freeze=1&at=<s>`), and ray
+  test the rest mesh for see-through before rendering.
 - **Keep the closed mouth thin** (the llama, whose head the user had already approved): the slit's two-cell gap reads
   as a half-open grin at rest. Turn the jaw's rest pose up just enough to press the lower lip against the upper
   (`JAW_SHUT` ≈ 2 × `SLIT.h` / the hinge's distance to the lips' front), and narrow the slit toward the corners, where
@@ -320,7 +330,8 @@ Shape
 - Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
 - A mouth that can't open: a groove with no jaw bone and no interior behind it. Every animal must eat.
-- A mouth slit cut right through the muzzle shows the background from the side, closed; stop its pocket short.
+- A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
+  in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - Ears need real volume and a real cup.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
