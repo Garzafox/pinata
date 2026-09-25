@@ -1,0 +1,420 @@
+// PROTOTYPE — la llama on a plain stage (?view=side|threequarter|front|withfox, plus close-up views, ?clip=walk|idle|pronk,
+// ?freeze=1), with the animation panel. Same paper, lights and eye as the burro, the fox and the colibrí so they read as
+// one world; `withfox` stands it next to the fox. The views' background is a pale sky tint (the ivory wool would vanish
+// on white).
+// ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
+// ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
+import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { Canvas, createPortal, useFrame } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import { Eye, type EyeSpec, type EyeStyle } from '../paper/Eye'
+import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import type { V3 } from '../paper/sdf'
+import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { useBaked } from '../paper/bake'
+import { bakers } from '../paper/bakers'
+import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
+import {
+  BARE_REGIONS,
+  BONE_PARENT,
+  BONE_PIVOT,
+  BONES,
+  EYE_DEPTH,
+  EYE_SCALE,
+  FROZEN,
+  HEAD_BONE,
+  LLAMA_OUTLINE,
+  LLAMA_PAPER,
+  type Llama,
+  MESH_SIMPLIFY,
+  MOUTH_INK,
+  REGIONS,
+  TAIL_BONE,
+  applyPose,
+  idlePose,
+  pronkPose,
+  walkPose,
+} from './llama'
+import s from './Llama.module.css'
+
+export const LLAMA_VIEWS = ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'ears', 'feet', 'top'] as const
+export type LlamaView = (typeof LLAMA_VIEWS)[number]
+
+interface ViewConfig {
+  bg: string
+  cam: V3
+  target: V3
+  fov: number
+  /** where the llama stands (world) and its heading (rad about y; 0 = muzzle toward +x) */
+  llama: { pos: V3; yaw: number }
+  /** the fox's position next to it, or null */
+  fox: V3 | null
+  /** the frozen pose's head turn for this camera */
+  headYaw: number
+}
+
+const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
+/** no paper on the toe pads (the mouth and nostrils are ink: see MOUTH_INK) */
+const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+const EYE: EyeStyle = {
+  scale: EYE_SCALE,
+  mound: false,
+  iris: 0.64,
+  rim: 'pink',
+  gaze: 'forward',
+  // one slim rim, a warm cocoa, hugging the eyeball
+  rimColors: ['#5a3a2a', '#f59cc8'],
+  rimTube: 0.0036,
+  // a touch wider than the eyeball and its lid, so seen at an angle neither shows past the rim
+  rimRadius: 0.066,
+  innerTube: 0,
+  irisColor: '#3a1c10',
+  slide: 1.15,
+  // a heavy upper lid in the lit wool's colour: calm, faintly unimpressed (its edge levelled by the eyes' `up`, see
+  // EYE_UP_BACK in ./llama.ts)
+  lid: { color: '#f8eedb', cover: 0.24 },
+}
+
+/** the silhouette flaps (see LLAMA_OUTLINE in ./llama.ts, a bake argument) */
+const OUTLINE = LLAMA_OUTLINE
+/** the topknot's short curled bangs; the ear tassels' and the sarape's corner tassels' cards (round bunches, see
+ * `tassel` in ./llama.ts); the tail puff's small curled cards */
+const TOPKNOT_LOOK: FlapLook = { width: 0.028, length: 0.05, curl: 0.5, silhouette: null }
+const TASSEL_LOOK: FlapLook = { width: 0.024, length: 0.075, curl: 0.18, silhouette: null }
+const CORNER_LOOK: FlapLook = { width: 0.022, length: 0.085, curl: 0.2, silhouette: null }
+const PUFF_LOOK: FlapLook = { width: 0.024, length: 0.042, curl: 0.4, silhouette: null }
+const cardLook = (bone: number) => (bone === HEAD_BONE ? TOPKNOT_LOOK : bone === TAIL_BONE ? PUFF_LOOK : bone === 0 ? CORNER_LOOK : TASSEL_LOOK)
+
+/**
+ * Each eye's frame round the committed Eye: squashed along its facing to EYE_DEPTH (a low dome whose heavy lid stays
+ * inside the rim head-on), and the eye whose own x runs back toward the ear mirrored across its up/facing plane, with
+ * its forward mirrored to match: the Eye's glint sits on its +x side, so without this one glint lands toward the
+ * nose and the other toward the ear; mirrored, both sit on the iris's front side, the same place in each eye.
+ */
+function eyeFrame(e: EyeSpec): { spec: EyeSpec; matrix: THREE.Matrix4 } {
+  const n = new THREE.Vector3(...e.n)
+  const x = new THREE.Vector3().crossVectors(new THREE.Vector3(...e.up), n).normalize()
+  const fwd = new THREE.Vector3(...e.fwd)
+  const mirror = x.dot(fwd) < 0
+  const m = new THREE.Matrix3().identity()
+  const outer = (v: THREE.Vector3, k: number) => {
+    const o = new THREE.Matrix3().set(v.x * v.x, v.x * v.y, v.x * v.z, v.y * v.x, v.y * v.y, v.y * v.z, v.z * v.x, v.z * v.y, v.z * v.z)
+    return o.multiplyScalar(k)
+  }
+  const sub = (a: THREE.Matrix3, b: THREE.Matrix3) => new THREE.Matrix3().fromArray(a.elements.map((v, i) => v - b.elements[i]!))
+  let lin = sub(m, outer(n, 1 - EYE_DEPTH))
+  if (mirror) lin = lin.multiply(sub(new THREE.Matrix3().identity(), outer(x, 2)))
+  const p = new THREE.Vector3(...e.p)
+  const matrix = new THREE.Matrix4().setFromMatrix3(lin)
+  // about the eye's centre: p − L·p
+  const t = p.clone().sub(p.clone().applyMatrix3(lin))
+  matrix.setPosition(t)
+  const f2 = mirror ? fwd.clone().addScaledVector(x, -2 * x.dot(fwd)) : fwd
+  return { spec: { ...e, fwd: [f2.x, f2.y, f2.z] }, matrix }
+}
+
+/** an eye shows while its facing · the direction to the camera is above this. The eyes sit sunk in pockets on the
+ * sides of the head (EYE_SINK, SOCKET in ./llama.ts): once an eye faces within about 6° of edge-on, all that's left of
+ * it is its lid's cap and the iris's edge sticking out past the forehead's outline, so it hides there; it never hides
+ * while any of its face still shows over the head's curve. */
+const EYE_HIDE = 0.1
+
+const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
+const SKY = '#dcebf6'
+
+const VIEWS: Record<LlamaView, ViewConfig> = {
+  side: { bg: SKY, cam: [0.05, 1.05, 5.3], target: [0.05, 0.98, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  threequarter: { bg: SKY, cam: [3.4, 2.2, -3.5], target: [0.05, 0.95, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: -0.1 },
+  front: { bg: SKY, cam: [5.2, 1.35, 0], target: [0, 1.0, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  withfox: {
+    bg: '#8ec9f0',
+    // the burro's camera, the llama beside the fox and nearer the camera (as the burro stands), so it reads at its
+    // real size: clearly taller than the burro, its head about 1.7× the fox's
+    cam: [2.6, 2.8, -5.2],
+    target: [-0.95, 0.9, -1.2],
+    fov: 39,
+    llama: { pos: [0.45, 0, -1.3], yaw: 0 },
+    // a stride behind the llama, both facing the same way
+    fox: [-1.85, 0, -1.35],
+    headYaw: -0.2,
+  },
+  // close-ups (dollied in): the face from the front-right and head-on, the ears and topknot from above the front, the
+  // feet from low at the side, the sarape from above
+  face: { bg: SKY, cam: [1.75, 1.75, -1.25], target: [0.55, 1.5, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: -0.1 },
+  facefront: { bg: SKY, cam: [2.2, 1.55, 0], target: [0.5, 1.5, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  ears: { bg: SKY, cam: [1.6, 2.5, -0.9], target: [0.42, 1.7, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  feet: { bg: SKY, cam: [0.9, 0.35, -2.1], target: [0, 0.2, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  top: { bg: SKY, cam: [-1.6, 3.6, -1.9], target: [-0.05, 0.7, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+}
+
+/** Soft round shadow texture (radial falloff). */
+function shadowTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grad.addColorStop(0, 'rgba(0,0,0,1)')
+  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
+  grad.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 128, 128)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+/** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
+function llamaSkin(llama: Llama, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+  if (paper === 'strips') {
+    const keepOff = llama.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
+    const p = stripPaper(llama.tiles, strips, LLAMA_PAPER(), { keepOff, bare: BARE })
+    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+  }
+  const { material, texture } = tileMaterial(llama.tiles, tiles, LLAMA_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true })
+  return {
+    material: material as THREE.Material,
+    shells: [] as THREE.Material[],
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / pronkPose). */
+const LLAMA_ANIM: AnimSpec = {
+  pinata: 'llama',
+  clips: [
+    { key: 'walk', label: 'Walk' },
+    { key: 'idle', label: 'Idle' },
+    { key: 'pronk', label: 'Pronk' },
+  ],
+  duration: 7,
+  channels: [
+    { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'neck', label: 'Neck', value: 1 },
+    { key: 'head', label: 'Head', value: 1 },
+    { key: 'ears', label: 'Ears', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'bob', label: 'Body bob', value: 1 },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'pronk'] },
+  ],
+}
+
+const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose } as const
+
+export type LlamaMesh = 'simple' | 'full'
+
+interface BodyProps {
+  cfg: ViewConfig
+  freeze: boolean
+  paper: PaperMode
+  flaps: boolean
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+}
+
+/** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
+function LlamaBody({ mesh, ...props }: BodyProps & { mesh: LlamaMesh }) {
+  const llama = useBaked('llama', bakers.llama, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  return llama ? <LlamaModel {...props} llama={llama} /> : null
+}
+
+function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: BodyProps & { llama: Llama }) {
+  const rig = useMemo(() => {
+    const skin = llamaSkin(llama, paper, look, tileLook)
+    // the bones, each at its pivot relative to its parent's
+    const bones = BONES.map(() => new THREE.Bone())
+    bones.forEach((b, i) => {
+      const parent = BONE_PARENT[i]!
+      const pv = BONE_PIVOT[i]!
+      const pp: V3 = parent < 0 ? [0, 0, 0] : BONE_PIVOT[parent]!
+      b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2])
+      if (parent >= 0) bones[parent]!.add(b)
+    })
+    const body = new THREE.SkinnedMesh(llama.body, skin.material)
+    body.add(bones[0]!)
+    const skeleton = new THREE.Skeleton(bones)
+    body.bind(skeleton)
+    body.frustumCulled = false
+    // the strip paper's shells ride the same skeleton
+    const shells = skin.shells.map((m) => {
+      const sm = new THREE.SkinnedMesh(llama.body, m)
+      sm.bind(skeleton, body.bindMatrix)
+      sm.frustumCulled = false
+      return sm
+    })
+    // things riding on a bone are placed in rest-pose coordinates under an offset group
+    const attach = bones.map((bone, i) => {
+      const g = new THREE.Group()
+      const pv = BONE_PIVOT[i]!
+      g.position.set(-pv[0], -pv[1], -pv[2])
+      bone.add(g)
+      return g
+    })
+    const flapMeshes: THREE.InstancedMesh[] = []
+    if (flaps)
+      bones.forEach((_, i) => {
+        for (const [list, flook] of [
+          [llama.flaps[i]!, OUTLINE.look],
+          [llama.cards[i]!, cardLook(i)],
+        ] as const) {
+          if (!list.length) continue
+          const m = flapMesh(list, flook)
+          attach[i]!.add(m)
+          flapMeshes.push(m)
+        }
+      })
+    const group = new THREE.Group()
+    group.add(body, ...shells)
+    const dispose = () => {
+      skin.dispose()
+      for (const m of flapMeshes) {
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+      }
+    }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+  }, [llama, paper, flaps, look, tileLook])
+  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(() => () => llama.body.dispose(), [llama])
+
+  // the camera in the llama's rest space (the eyes gaze forward, but Eye takes it)
+  const camLocal = useMemo(() => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(...cfg.llama.pos),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cfg.llama.yaw),
+      new THREE.Vector3(1, 1, 1),
+    )
+    return new THREE.Vector3(...cfg.cam).applyMatrix4(m.invert())
+  }, [cfg])
+
+  // An eye turned well away from the camera is behind the head's curve; hide it so its iris can't poke out past the
+  // outline as a lump. Checked every frame against the live camera, so orbiting and head turns never leave a visible
+  // eye missing.
+  const eyeGroups = useRef<(THREE.Group | null)[]>([])
+  const eyeFrames = useMemo(() => llama.eyes.map(eyeFrame), [llama])
+  const eyeWorld = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
+  const updateEyes = (camera: THREE.Camera) => {
+    llama.eyes.forEach((e, i) => {
+      const g = eyeGroups.current[i]
+      if (!g) return
+      const w = eyeWorld
+      rig.headAttach.getWorldQuaternion(w.q)
+      w.n.set(...e.n).applyQuaternion(w.q)
+      w.p.set(...e.p).applyMatrix4(rig.headAttach.matrixWorld)
+      w.to.copy(camera.position).sub(w.p).normalize()
+      g.visible = w.to.dot(w.n) > EYE_HIDE
+    })
+  }
+
+  const shadow = useRef<THREE.Mesh>(null)
+  useFrame((state, dt) => {
+    // animation time and amounts from the panel (paused, scrubbed or sped up)
+    advance(anim, dt)
+    const v = anim.values
+    const amount = { legs: v.legs ?? 1, neck: v.neck ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
+    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    applyPose(rig.bones, pose)
+    rig.group.updateMatrixWorld()
+    updateEyes(state.camera)
+    if (shadow.current) {
+      // the shadow shrinks as the body lifts off (the pronk) and tightens a touch as it dips
+      const k = 1 - Math.max(-0.05, Math.min(0.35, pose.bob * 2.5))
+      shadow.current.scale.set(k, k, k)
+    }
+  })
+
+  const shadowTex = useMemo(() => shadowTexture(), [])
+  useEffect(() => () => shadowTex.dispose(), [shadowTex])
+
+  return (
+    <group position={cfg.llama.pos} rotation-y={cfg.llama.yaw}>
+      <primitive object={rig.group} />
+      {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
+          otherwise leave the eyes on the old, detached head */}
+      <Fragment key={rig.group.uuid}>
+        {createPortal(
+          eyeFrames.map((ef, i) => (
+            <group
+              key={i}
+              ref={(g) => {
+                eyeGroups.current[i] = g
+                if (!g) return
+                g.matrixAutoUpdate = false
+                g.matrix.copy(ef.matrix)
+              }}
+            >
+              <Eye e={ef.spec} cam={camLocal} style={EYE} />
+            </group>
+          )),
+          rig.headAttach,
+        )}
+      </Fragment>
+      <mesh ref={shadow} position={[-0.02, 0.003, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[1.8, 1.0]} />
+        <meshBasicMaterial map={shadowTex} transparent opacity={0.22} depthWrite={false} color="#2c3a48" />
+      </mesh>
+    </group>
+  )
+}
+
+/** the fox keeps its own (the colibrí's) silhouette flaps */
+const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
+
+export function LlamaStage({
+  view,
+  freeze,
+  paper,
+  flaps,
+  mesh = 'simple',
+  knobs,
+  clip,
+}: {
+  view: LlamaView
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  mesh?: LlamaMesh
+  knobs?: string
+  /** the animation to start with (walk | idle | pronk) */
+  clip?: string
+}) {
+  const cfg = VIEWS[view]
+  // frozen (screenshots): no panel, the standing pose
+  const { controls: anim, panel } = useAnimControls(LLAMA_ANIM, { hidden: freeze, clip })
+  const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
+  const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
+  // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
+  const foxCfg = useMemo(() => {
+    const at = cfg.fox ?? [0, 0, 0]
+    const cam: [number, number, number] = [cfg.cam[0] - at[0], cfg.cam[1] - at[1], cfg.cam[2] - at[2]]
+    return withPaper({ ...FOX_VIEWS.threequarter, cam }, paper, knobs)
+  }, [cfg, paper, knobs])
+  const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
+  return (
+    <div className={s.page} style={{ background: cfg.bg }}>
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+        <color attach="background" args={[cfg.bg]} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
+        <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
+        <LlamaBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        {cfg.fox && (
+          <group position={cfg.fox}>
+            <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
+          </group>
+        )}
+        <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
+      </Canvas>
+      {panel}
+    </div>
+  )
+}

@@ -1,0 +1,1363 @@
+// PROTOTYPE — la llama, the classic party piñata as a creature of the piñata garden, built procedurally once, standing,
+// then posed by bones. Copied from the burro (../burro/burro.ts) and reshaped.
+//   body    — ONE smooth implicit surface (../paper/sdf.ts): a compact round woolly barrel, a long thick nearly upright
+//             neck (a gentle S at the top) carrying a toy-big head high, a SHORT blunt rounded muzzle with soft cheeks
+//             and a small chin, short upright banana ears curving in toward each other at the tips (round, lightly
+//             flattened, their fronts cupped), a rounded topknot dome on the crown, four straight sturdy legs ending in
+//             two-toed feet (two round toe lobes with a notch between them, soles flat on y = 0) and a short tail
+//             carried up over the rump in a round puff, all blended with smooth-min. The saddle blanket (the sarape) is
+//             a very slight raised pad sculpted into the back. Eye sockets, the mouth (one closed groove round the lower
+//             muzzle under an upper-lip bead, with a thin ink line and the split lip's short inked cleft) and two slanted
+//             slit-comma nostrils (thin carved slits under ink lines) are carved into it.
+//             Llama space: +x forward (muzzle), +y up (the ground is y = 0), +z the llama's left.
+//             The mesher's even grid is then thinned (../paper/simplify.ts), the ink's surroundings pinned.
+//   regions — a 3D grid of band regions painted per part (ivory wool, a fawn muzzle and ear tips, pink ear cups, the
+//             sarape's bands with its violet border, a turquoise + hot-pink neck ribbon, cocoa toe pads);
+//             ../paper/tileMaterial.ts lays paper tiles over it, one region per tile. The toe pads stay bare.
+//   skin    — body vertices are weighted to 15 bones (root, a two-bone neck, head, both ears, tail, and an upper and a
+//             lower bone per leg) by how near they are to each group of parts; the neck splits between its two bones.
+//   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), a little denser on the
+//             woolly body, neck and tail, plus fixed paper cards: the topknot's fan, Andean tassels on the ears, a tassel
+//             at each of the sarape's four corners and the tail's puff.
+import type { EyeSpec } from '../paper/Eye'
+import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
+import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
+import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
+import * as THREE from 'three'
+
+/** Paper tile size — the fox's paper (the llama is built in fox units, standing on y = 0 like the fox). */
+export const TILE_W = 0.032
+export const TILE_H = 0.025
+/** Region grid cell. */
+export const VOX = 0.02
+/** Mesher cell size. */
+const MESH_H = 0.011
+/** The body's simplification (the burro's): the surface moves at most 0.002, the normals weighed so band edges on
+ * the flanks keep their tiles' plane. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/** The bake's arguments, kept here (plain data) so the model and the stage agree: the eye's scale (the sockets grow
+ * with it) and the silhouette flaps — square, tile-sized paper flaps at the silhouette only (the burro's): a sparse,
+ * aligned fringe. */
+export const EYE_SCALE = 1.34
+export const LLAMA_OUTLINE: OutlineFlapSettings = {
+  density: 700,
+  lift: 0.3,
+  liftJitter: 0.06,
+  spinJitter: 0.1,
+  tilt: [0.55, 1.0],
+  look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
+}
+/** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
+const INK_KEEP = 0.03
+
+// ── vectors ─────────────────────────────────────────────────────────────────
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k]
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const norm = (a: V3): V3 => {
+  const l = Math.hypot(...a) || 1
+  return [a[0] / l, a[1] / l, a[2] / l]
+}
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+/** a with its component along unit n removed */
+const tangent = (a: V3, n: V3) => sub(a, mul(n, dot(a, n)))
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
+const lerpTable = (tab: [number, number][], t: number) => {
+  for (let i = 1; i < tab.length; i++) {
+    const [t1, v1] = tab[i]!
+    const [t0, v0] = tab[i - 1]!
+    if (t <= t1) return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0)
+  }
+  return tab[tab.length - 1]![1]
+}
+
+// ── shape ───────────────────────────────────────────────────────────────────
+/** the barrel: a round capsule, chest → rump (the chest a touch slimmer, never bigger than the rump), filled out by a
+ * belly and a round rump, all widened side to side (BARREL_WIDE) so head-on it's a round woolly barrel */
+const CHEST: V3 = [0.25, 0.62, 0]
+const RUMP: V3 = [-0.3, 0.62, 0]
+const BARREL_R = 0.225
+const CHEST_R = 0.214
+const BARREL_WIDE = 1.28
+/** the neck: long, thick and nearly upright, rising from the front of the chest with a slight forward lean, then
+ * easing back a touch at the top (a gentle S) where it runs up under the back of the skull, so the jaw overhangs the
+ * throat (a head on a neck, not a sock puppet) */
+const NECK_PTS: V3[] = [
+  [0.22, 0.72, 0],
+  [0.3, 0.93, 0],
+  [0.34, 1.12, 0],
+  [0.33, 1.3, 0],
+]
+/** thick, fullest at the base so it flows into the chest, and a little wider side to side than front to back (so
+ * head-on it isn't a thin stalk under the head) */
+const NECK_R = [0.19, 0.148, 0.132, 0.124]
+const NECK_WIDE = 1.15
+
+/** The head's frame: its centre (the cranium) and pitch (+ = muzzle up); the short muzzle points forward, a little down. */
+export const HEAD_C: V3 = [0.46, 1.48, 0]
+const HEAD_PITCH = -0.2
+/** the whole head is drawn this much bigger than its head-local numbers: toy-like */
+const HEAD_K = 1.27
+const HC = Math.cos(HEAD_PITCH)
+const HS = Math.sin(HEAD_PITCH)
+/** head-local (x forward along the muzzle, y up, z left) → llama space */
+const hdir = (l: V3): V3 => [l[0] * HC - l[1] * HS, l[0] * HS + l[1] * HC, l[2]]
+const hat = (l: V3): V3 => add(HEAD_C, hdir(l), HEAD_K)
+const hr = (r: V3): V3 => mul(r, HEAD_K)
+/** llama space → head-local */
+const hlocal = (p: V3): V3 => {
+  const q = mul(sub(p, HEAD_C), 1 / HEAD_K)
+  return [q[0] * HC + q[1] * HS, -q[0] * HS + q[1] * HC, q[2]]
+}
+const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
+/** the blunt muzzle (head-local): a softly tapered rounded box, short (it stands out from the cranium about half as
+ * far as the burro's), narrowing toward its blunt front, its top easing down toward the nose; `round` is its corners'
+ * radius, `half` its half-width at the back and the front */
+const MUZZLE = { x0: 0.0, x1: 0.3, top: 0.012, drop: 0.03, bottom: -0.165, half: [0.094, 0.064] as [number, number], round: 0.062 }
+/** the stop's fill between the eyes (head-local centre, radii, blend) */
+const STOP = { c: [0.1, 0.035, 0] as V3, r: [0.085, 0.075, 0.1] as V3, k: 0.06 }
+/** how softly the muzzle grows out of the face: wide, so there's no ridge or crease round its top and sides */
+const MUZZLE_BLEND = 0.13
+/** a point in the muzzle's middle, near its front (the mouth's and nostrils' rays start here) */
+const MUZZLE_END: V3 = [0.2, -0.075, 0]
+/** the topknot: the crown itself, one smooth rounded dome sitting low on the skull and melting into it all round (no
+ * waist between the cheeks and the crown, no lumps), a little forward over the brow like bangs; its woolly look comes
+ * from its cards (see paperCards), which fluff up and forward past its outline (head-local centre, radii) */
+const TOPKNOT_C: V3 = [0.02, 0.1, 0]
+const TOPKNOT_R: V3 = [0.15, 0.162, 0.14]
+/** how softly the dome melts into the skull */
+const TOPKNOT_BLEND = 0.07
+
+/** The topknot's dome as a part. */
+function topknotPart(): Part {
+  return ellipsoid('topknot', hat(TOPKNOT_C), hr(TOPKNOT_R), TOPKNOT_BLEND, HEAD_AXES)
+}
+
+/** The muzzle's rounded box as a part (see MUZZLE). */
+function muzzlePart(): Part {
+  const M = MUZZLE
+  const cx = (M.x0 + M.x1) / 2
+  const hx = (M.x1 - M.x0) / 2
+  const c = hat([cx, (M.top + M.bottom) / 2, 0])
+  return {
+    name: 'muzzle',
+    k: MUZZLE_BLEND,
+    bc: c,
+    br: Math.hypot(hx, (M.top - M.bottom) / 2, M.half[0]) * HEAD_K + 0.01,
+    dist(x, y, z) {
+      const l = hlocal([x, y, z])
+      const t = Math.min(1, Math.max(0, (l[0] - M.x0) / (M.x1 - M.x0)))
+      const hz = M.half[0] + (M.half[1] - M.half[0]) * t
+      const top = M.top - M.drop * t
+      const qx = Math.abs(l[0] - cx) - hx + M.round
+      const qy = Math.abs(l[1] - (top + M.bottom) / 2) - (top - M.bottom) / 2 + M.round
+      const qz = Math.abs(l[2]) - hz + M.round
+      return (Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - M.round) * HEAD_K
+    },
+    info(x, y, z, out) {
+      const l = hlocal([x, y, z])
+      out.t = (l[0] - M.x0) / (M.x1 - M.x0)
+      out.a = Math.atan2(l[2], l[1])
+      out.r = Math.hypot(l[1], l[2])
+    },
+  }
+}
+
+/** leg keys, and each leg's hip → knee → ankle (left legs at +z) */
+const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
+type LegKey = (typeof LEGS)[number]
+const LEG_X: Record<LegKey, number> = { FL: 0.25, FR: 0.25, BL: -0.28, BR: -0.28 }
+const LEG_Z = 0.16
+export const HIP_Y = 0.54
+export const KNEE_Y = 0.28
+const legSide = (k: LegKey) => (k === 'FL' || k === 'BL' ? 1 : -1)
+/** hip → knee → ankle: straight legs */
+const legPts = (k: LegKey): V3[] => {
+  const x = LEG_X[k]
+  const z = LEG_Z * legSide(k)
+  return [
+    [x, HIP_Y, z],
+    [x + 0.006, KNEE_Y, z],
+    [x + 0.01, 0.1, z],
+  ]
+}
+/** a sturdy, even taper from the thigh to the ankle (the hind legs a touch thicker at the thigh) */
+const legR = (k: LegKey) => (k[0] === 'B' ? [0.108, 0.08, 0.068] : [0.1, 0.077, 0.068])
+/** the two-toed foot: two round toe lobes side by side, a little forward of the ankle, with a notch between them
+ * (a tiny blend, so the notch stays) */
+const TOES = { fwd: 0.04, y: 0.042, dz: 0.034, r: [0.062, 0.044, 0.036] as V3, blend: 0.004, foot: 0.035 }
+/** legs are unioned with each other this softly (enough to close slivers, far too little to grow a web between them),
+ * and only then blended onto the body with their own fillet */
+const LEG_UNION_K = 0.008
+const LEG_BLEND = 0.07
+
+/** the ears: short banana ears, round at the root, fullest low, with a soft round tip (about 0.55× the burro's) */
+const EAR_LEN = 0.32
+const EAR_R: [number, number][] = [
+  [0, 0.044],
+  [0.2, 0.056],
+  [0.45, 0.06],
+  [0.7, 0.052],
+  [0.88, 0.038],
+  [1, 0.022],
+]
+/** front-to-back thickness as a fraction of the width: round, only a little flattened */
+const EAR_FLAT = 0.76
+/** the front face's cup (see the burro): a narrower tube just in front of the face, sunk in */
+const EAR_CUP = { r: 0.64, depth: 0.6 }
+const EAR_CUP_SHADE = { dark: 0.45, depth: 0.03 }
+/** how far the cupped face turns outward from straight ahead (rad) */
+const EAR_FACE = 0.22
+/** how far the ears' tips curl in toward each other (within the ear's own plane): a banana, a parenthesis head-on */
+const EAR_CURL = 0.62
+/** how softly the ear grows out of the skull */
+const EAR_BLEND = 0.05
+
+/** the tail: a short stub up and back off the top of the rump, curling up and forward into a round puff held over it */
+export const TAIL_ROOT: V3 = [-0.47, 0.77, 0]
+const TAIL_PTS: V3[] = [
+  [-0.44, 0.74, 0],
+  [-0.465, 0.775, 0],
+  [-0.47, 0.81, 0],
+]
+const TAIL_R = [0.07, 0.068, 0.066]
+/** the puff: a round woolly ball seated low on the back of the rump (no stalk showing), a few smaller lumps round it
+ * (the front one curling forward over the rump) so it reads as a puff of wool curled over it, not a pompom on a pole */
+const PUFF_C: V3 = [-0.45, 0.845, 0]
+const PUFF_R: V3 = [0.1, 0.088, 0.09]
+const PUFF_LUMPS: [V3, number][] = [
+  [[-0.38, 0.86, 0], 0.058],
+  [[-0.47, 0.915, 0.035], 0.058],
+  [[-0.47, 0.915, -0.035], 0.058],
+  [[-0.52, 0.845, 0.045], 0.055],
+  [[-0.52, 0.845, -0.045], 0.055],
+  [[-0.43, 0.83, 0.07], 0.05],
+  [[-0.43, 0.83, -0.07], 0.05],
+]
+/** how softly the puff melts into the rump (wide: no tight crease where tiles would smear) */
+const PUFF_BLEND = 0.075
+
+/** bone pivots */
+export const NECK_LOW: V3 = [0.27, 0.82, 0]
+export const NECK_HIGH: V3 = [0.335, 1.08, 0]
+export const POLL: V3 = [0.38, 1.36, 0]
+
+/** the cup's depth along the ear (0 root … 1 tip): none at the root and the tip */
+const earCupEnv = (u: number) => smooth(0.05, 0.3, u) * (1 - smooth(0.74, 0.95, u))
+
+interface Ear {
+  part: Part
+  /** the ear before its cup is carved (how deep a point sits in the cup), and the cup itself */
+  solid: Part
+  cup: Part
+  base: V3
+  /** its first direction (up the ear) */
+  dir: V3
+  /** its centre line, radii and outward side direction (for the tassel) */
+  pts: V3[]
+  radii: number[]
+  lat: V3
+}
+
+/** One ear: a round cone chain curling in at the top (a banana), flattened a little front to back, face cupped. */
+function earPart(side: 1 | -1): Ear {
+  // on the top corners of the skull, the topknot between them
+  const base = hat([-0.07, 0.11, 0.105 * side])
+  const d = norm([-0.1, 1, 0.24 * side])
+  // the cupped face looks forward, a little outward
+  const fv = norm(tangent(norm([Math.cos(EAR_FACE), 0, Math.sin(EAR_FACE) * side]), d))
+  // the curl bends within the ear's own plane (never along its thickness), inward
+  let lat = norm(cross(d, fv))
+  if (lat[2] * side < 0) lat = mul(lat, -1)
+  const inward = norm(tangent(mul(lat, -1), fv))
+  const n = 10
+  const pts: V3[] = [base]
+  const radii = [lerpTable(EAR_R, 0)]
+  let q = base
+  for (let s = 1; s <= n; s++) {
+    const u = s / n
+    const a = EAR_CURL * smooth(0.2, 1, u)
+    q = add(q, norm(add(mul(d, 1 - a), inward, a)), EAR_LEN / n)
+    pts.push(q)
+    radii.push(lerpTable(EAR_R, u))
+  }
+  const solid = squashed(tube(side === 1 ? 'earL' : 'earR', pts, radii, EAR_BLEND, fv), base, fv, EAR_FLAT)
+  const cupR = radii.map((R) => R * EAR_CUP.r)
+  const cupPts = pts.map((p, s): V3 => add(p, fv, radii[s]! * EAR_FLAT + cupR[s]! - radii[s]! * EAR_CUP.depth * earCupEnv(s / n)))
+  const cup = tube('cup', cupPts, cupR, 0)
+  return { part: { ...solid, dist: (x, y, z) => -smin(-solid.dist(x, y, z), cup.dist(x, y, z), 0.012) }, solid, cup, base, dir: d, pts, radii, lat }
+}
+
+export const EARS = [earPart(1), earPart(-1)] as const
+
+/** the notch between the toes: a thin upright lens cut into the foot's front, from the ground up over the toes */
+const TOE_NOTCH = { fwd: 0.1, r: [0.06, 0.075, 0.0085] as V3, k: 0.006 }
+
+/** A leg's tube and its foot: two toe lobes and the notch between them. */
+function legShapes(k: LegKey) {
+  const pts = legPts(k)
+  const leg = tube(`leg${k}`, pts, legR(k), LEG_BLEND)
+  const [x, , z] = pts[2]!
+  const toes = [1, -1].map((s) => ellipsoid('toe', [x + TOES.fwd, TOES.y, z + s * TOES.dz], TOES.r, 0))
+  const notch = ellipsoid('notch', [x + TOE_NOTCH.fwd, 0.01, z], TOE_NOTCH.r, 0)
+  const foot = (px: number, py: number, pz: number) => smin(toes[0]!.dist(px, py, pz), toes[1]!.dist(px, py, pz), TOES.blend)
+  return { pts, leg, foot, notch }
+}
+const LEG_SHAPES = Object.fromEntries(LEGS.map((k) => [k, legShapes(k)] as const)) as Record<LegKey, ReturnType<typeof legShapes>>
+
+/** Below this the feet are bare cocoa: the toe lobes whole and a little of the ankle. A whole number of tile rows
+ * (rows are TILE_H tall from y = 0), and the tiles round it are held to the side planes (see LEG_TOE_BIAS), so the
+ * wool's lower edge is one clean row, no tile tips hanging over the cocoa. */
+const TOE_TOP = 4 * TILE_H
+
+/** A leg: the straight tapered tube with its two-toed foot blended on (one part, so the union between legs stays tiny). */
+function legPart(k: LegKey): Part {
+  const { pts, leg, foot, notch } = LEG_SHAPES[k]
+  const [x, , z] = pts[2]!
+  return {
+    ...leg,
+    bc: [x, 0.26, z],
+    br: 0.34,
+    // the toes swell out of the ankle, the notch cut between them, their soles cut flat on the ground with a rounded edge
+    dist: (px, py, pz) => smax(smax(smin(leg.dist(px, py, pz), foot(px, py, pz), TOES.foot), -notch.dist(px, py, pz), TOE_NOTCH.k), -py, 0.012),
+  }
+}
+
+/** The sarape: a woven blanket over the back, draped down both flanks to below mid-barrel, square-ish corners. Its
+ * edges (x front and back, y the lower edge on a tile row's boundary), its border's width and its raised pad. */
+const SARAPE = { front: 0.14, back: -0.29, bottom: 0.5, border: 0.045, pad: 0.01, soft: 0.016 }
+/** The sarape's rows up each flank from its lower edge, in tile rows (TILE_H, counted from y = 0 like the flanks' tiles,
+ * so every band edge falls on a row boundary): the violet border, then turquoise, yellow and orange; the hot pink runs
+ * on from there up over the top of the back and across the spine. Over the sarape the flank's side-plane rows reach up
+ * past the orange (see SARAPE_SEAM), so every band edge is a whole row, the seam where the tiles turn to the top plane
+ * lies inside the pink, and from the side the four bands show about equally tall (the pink over the curve of the back
+ * about three and a half rows). */
+const SARAPE_ROWS: [Region, number][] = [
+  ['violet', 2],
+  ['turquoise', 3],
+  ['yellow', 3],
+  ['orange', 3],
+]
+/** 0 … 1: how much of the sarape's pad lifts the surface at p */
+const sarapeMask = (x: number, y: number) =>
+  smooth(SARAPE.bottom - SARAPE.soft, SARAPE.bottom + SARAPE.soft, y) *
+  smooth(SARAPE.back - SARAPE.soft, SARAPE.back + SARAPE.soft, x) *
+  (1 - smooth(SARAPE.front - SARAPE.soft, SARAPE.front + SARAPE.soft, x))
+
+/** A part stretched side to side (z) by k about the midline. */
+function widened(part: Part, k: number): Part {
+  return { ...part, br: part.br * k, dist: (x, y, z) => part.dist(x, y, z / k), info: (x, y, z, out) => part.info(x, y, z / k, out) }
+}
+
+function bodyParts(): Part[] {
+  const parts: Part[] = []
+  parts.push(widened(tube('torso', [CHEST, RUMP], [CHEST_R, BARREL_R], 0), BARREL_WIDE))
+  // the belly rounds the barrel out underneath and at the sides; the rump is as round as the chest
+  parts.push(ellipsoid('belly', [-0.02, 0.605, 0], [0.41, 0.205, 0.272 * BARREL_WIDE], 0.1))
+  parts.push(ellipsoid('rump', [-0.3, 0.64, 0], [0.22, 0.2, 0.24 * BARREL_WIDE], 0.08))
+  parts.push(widened(tube('neck', NECK_PTS, NECK_R, 0.12), NECK_WIDE))
+  // the rounded skull, blended wide into the neck's top so the throat and the nape are soft; broad side to side, so
+  // head-on the eyes sit in the face, inside its outline
+  parts.push(ellipsoid('cranium', HEAD_C, hr([0.17, 0.162, 0.17]), 0.13, HEAD_AXES))
+  // soft full cheeks at the back of the jaw
+  parts.push(ellipsoid('cheek', hat([0.0, -0.075, 0]), hr([0.14, 0.115, 0.165]), 0.1, HEAD_AXES))
+  // the short blunt muzzle; its rounded underside under the mouth is the one soft chin
+  parts.push(muzzlePart())
+  // a soft fill between and in front of the eyes (the stop), so the face stands flush with the eyes' rims in profile
+  // and head-on: the eyes sit in the face, their sockets carved into it
+  parts.push(ellipsoid('stop', hat(STOP.c), hr(STOP.r), STOP.k, HEAD_AXES))
+  // the topknot's dome on the crown
+  parts.push(topknotPart())
+  for (const e of EARS) parts.push(e.part)
+  // a soft swell under the tail's root, so it grows out of the rump without a notch
+  parts.push(ellipsoid('tailRoot', [-0.45, 0.74, 0], [0.08, 0.075, 0.065], 0.06))
+  parts.push(tube('tail', TAIL_PTS, TAIL_R, 0.04))
+  const puff = [ellipsoid('puff', PUFF_C, PUFF_R, 0), ...PUFF_LUMPS.map(([c, r]) => ellipsoid('puff', c, [r, r, r], 0))]
+  parts.push({ ...puff[0]!, k: PUFF_BLEND, br: puff[0]!.br + 0.08, dist: (x, y, z) => puff.reduce((d, b) => smin(d, b.dist(x, y, z), 0.018), Infinity) })
+  for (const k of LEGS) parts.push(legPart(k))
+  return parts
+}
+
+/** The body's field: everything but the legs blended in order (the sarape's pad raised on the back), the legs unioned
+ * with each other (LEG_UNION_K), then blended onto the body with the legs' own fillet. */
+function llamaField(parts: Part[]): Field {
+  const legs = parts.filter((p) => p.name.startsWith('leg'))
+  const body = fieldOf(parts.filter((p) => !p.name.startsWith('leg')))
+  return (x, y, z) => {
+    let b = body(x, y, z)
+    if (y > SARAPE.bottom - SARAPE.soft && x > SARAPE.back - SARAPE.soft && x < SARAPE.front + SARAPE.soft) b -= SARAPE.pad * sarapeMask(x, y)
+    let l = Infinity
+    for (const p of legs) {
+      if (Math.hypot(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br > Math.min(l, b + LEG_BLEND)) continue
+      l = smin(l, p.dist(x, y, z), LEG_UNION_K)
+    }
+    return smin(b, l, LEG_BLEND)
+  }
+}
+
+// ── paint ───────────────────────────────────────────────────────────────────
+export const REGIONS = ['wool', 'fawn', 'pink', 'hotpink', 'orange', 'yellow', 'turquoise', 'violet', 'toe'] as const
+export type Region = (typeof REGIONS)[number]
+export const PALETTE: Record<Region, Rgb> = {
+  // a warm, bright ivory wool (creamy even where the tiles' edges darken it), and a soft caramel for the muzzle and the
+  // ear tips
+  wool: [0xff, 0xf4, 0xdc],
+  fawn: [0xd9, 0xa5, 0x72],
+  pink: [0xf6, 0x9e, 0xc4],
+  hotpink: [0xee, 0x2a, 0x8a],
+  orange: [0xfa, 0x84, 0x1c],
+  yellow: [0xfb, 0xcc, 0x1e],
+  turquoise: [0x1c, 0xbd, 0xbd],
+  violet: [0x7e, 0x46, 0xc4],
+  toe: [0x4a, 0x2e, 0x22],
+}
+/** regions without paper (plain colour) */
+export const BARE_REGIONS: Region[] = ['toe']
+export const LLAMA_PAPER = (tileScale = 1): Paper => ({
+  colors: REGIONS.map((r) => PALETTE[r]),
+  tileW: TILE_W * tileScale,
+  tileH: TILE_H * tileScale,
+  vox: VOX,
+})
+/** the sarape's bands, and the tassels' colours, in order */
+const STRIPES: Region[] = ['hotpink', 'orange', 'yellow', 'turquoise']
+
+const hash = (i: number, j: number, k: number, s: number) => {
+  let h = (i * 374761393 + j * 668265263 + k * 2147483647 + s * 1274126177) | 0
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  h ^= h >>> 16
+  return (h >>> 0) / 4294967296
+}
+
+/** the neck ribbon: a turquoise ring then a hot-pink one round the base of the neck, each two whole tile rows (rows are
+ * TILE_H tall from y = 0; no jitter), so both are clean rings */
+const RIBBON: [number, number, number] = [1.0, 1.05, 1.1]
+
+/** where the fawn mask starts on the muzzle's top (head-local x) */
+const MASK_EDGE = 0.2
+const HEAD_PARTS = new Set(['cranium', 'cheek', 'muzzle', 'topknot', 'stop'])
+const BODY_PARTS = new Set(['torso', 'belly', 'rump', 'neck', 'tailRoot'])
+
+/** The sarape's region at p (null: not on it): its bands run front to back up each flank by whole tile rows (see
+ * SARAPE_ROWS), the hot pink over the top, a violet border round all four edges. No jitter: the rows and the tiles' own
+ * steps make the edges. */
+function sarapeAt(p: V3): Region | null {
+  const [x, y] = p
+  if (y < SARAPE.bottom || x > SARAPE.front || x < SARAPE.back) return null
+  if (x > SARAPE.front - SARAPE.border || x < SARAPE.back + SARAPE.border) return 'violet'
+  let row = Math.floor((y - SARAPE.bottom) / TILE_H + 1e-6)
+  for (const [r, k] of SARAPE_ROWS) {
+    if (row < k) return r
+    row -= k
+  }
+  return 'hotpink'
+}
+
+/**
+ * Band layout. No jitter anywhere: every edge is stepped by the tiles themselves (one region per tile).
+ * Body, neck and head are painted by position; ears and legs by their own coordinates.
+ */
+function regionOf(name: string, info: PartInfo, p: V3): Region {
+  const [x, y] = p
+  if (name.startsWith('leg')) return y < TOE_TOP ? 'toe' : 'wool'
+  if (name === 'earL' || name === 'earR') {
+    // the fawn tip (no jitter: the tiles step its edge)
+    if (info.t > 0.84) return 'fawn'
+    // the cup's hollow is pink; the raised rim round it stays ivory (see the burro)
+    const R = lerpTable(EAR_R, info.t)
+    const e = earCupEnv(info.t)
+    const halfWidth = R * Math.sqrt(Math.max(0, 2 * EAR_CUP.r * EAR_CUP.depth * e - (EAR_CUP.depth * e) ** 2))
+    if (info.r * Math.cos(info.a) > -0.3 * R && Math.abs(info.r * Math.sin(info.a)) < halfWidth * 0.95) return 'pink'
+    return 'wool'
+  }
+  if (HEAD_PARTS.has(name)) {
+    // a fawn face mask on the muzzle, starting in front of and below the eyes: its edge crosses the muzzle's top
+    // square (rows there run across it) and slants a little back under the cheek; it never climbs the forehead. No
+    // jitter: the tiles' own steps make its edge (jittered, stray fawn tiles sat on the ivory brow)
+    const l = hlocal(p)
+    return l[0] - 0.3 * Math.min(l[1] - MUZZLE.top, 0) - 3 * Math.max(l[1] - MUZZLE.top, 0) > MASK_EDGE ? 'fawn' : 'wool'
+  }
+  if (BODY_PARTS.has(name)) {
+    // the neck ribbon: whole rings (only on the neck, well above the back)
+    if (x > 0.1 && y >= RIBBON[0] && y < RIBBON[2]) return y < RIBBON[1] ? 'turquoise' : 'hotpink'
+    const s = y >= SARAPE.bottom ? sarapeAt(p) : null
+    if (s) return s
+  }
+  return 'wool'
+}
+
+function paint(parts: Part[], min: V3, dims: V3): Tiles {
+  const [ni, nj, nk] = dims
+  const data = new Uint8Array(ni * nj * nk)
+  const info: PartInfo = { t: 0, a: 0, r: 0 }
+  for (let k = 0; k < nk; k++)
+    for (let j = 0; j < nj; j++)
+      for (let i = 0; i < ni; i++) {
+        const p: V3 = [min[0] + (i + 0.5) * VOX, min[1] + (j + 0.5) * VOX, min[2] + (k + 0.5) * VOX]
+        let best = VOX * 3
+        let part: Part | null = null
+        for (const q of parts) {
+          if (Math.hypot(p[0] - q.bc[0], p[1] - q.bc[1], p[2] - q.bc[2]) - q.br > best) continue
+          const d = q.dist(...p)
+          if (d < best) {
+            best = d
+            part = q
+          }
+        }
+        if (!part) continue
+        part.info(...p, info)
+        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, p))
+      }
+  return { data, min, dims }
+}
+
+export function regionAt(tiles: Tiles, p: V3): Region {
+  const [ni, nj, nk] = tiles.dims
+  const i = Math.min(ni - 1, Math.max(0, Math.floor((p[0] - tiles.min[0]) / VOX)))
+  const j = Math.min(nj - 1, Math.max(0, Math.floor((p[1] - tiles.min[1]) / VOX)))
+  const k = Math.min(nk - 1, Math.max(0, Math.floor((p[2] - tiles.min[2]) / VOX)))
+  return REGIONS[tiles.data[i + ni * (j + nj * k)]!]!
+}
+
+// ── bones ───────────────────────────────────────────────────────────────────
+/** root · neck (low, high) · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) */
+export const BONES = [
+  'root',
+  'neckLow',
+  'neckHigh',
+  'head',
+  'earL',
+  'earR',
+  'tail',
+  'upFL',
+  'upFR',
+  'upBL',
+  'upBR',
+  'lowFL',
+  'lowFR',
+  'lowBL',
+  'lowBR',
+] as const
+export const BONE_PARENT: number[] = [-1, 0, 1, 2, 3, 3, 0, 0, 0, 0, 0, 7, 8, 9, 10]
+/** each bone's pivot, in rest-pose llama space */
+export const BONE_PIVOT: V3[] = [
+  [0, 0, 0],
+  NECK_LOW,
+  NECK_HIGH,
+  POLL,
+  EARS[0].base,
+  EARS[1].base,
+  TAIL_ROOT,
+  ...LEGS.map((k) => legPts(k)[0]!),
+  ...LEGS.map((k) => legPts(k)[1]!),
+]
+export const HEAD_BONE = 3
+export const TAIL_BONE = 6
+const EAR_BONES = [4, 5]
+
+/** skinning groups: parts that move together */
+const GROUP_OF: Record<string, number> = {
+  torso: 0,
+  belly: 0,
+  rump: 0,
+  tailRoot: 0,
+  neck: 1,
+  cranium: 2,
+  cheek: 2,
+  muzzle: 2,
+  topknot: 2,
+  stop: 2,
+  earL: 3,
+  earR: 4,
+  tail: 5,
+  puff: 5,
+  ...Object.fromEntries(LEGS.map((k, i) => [`leg${k}`, 6 + i] as const)),
+}
+const GROUPS = 10
+/** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
+const SKIN_TAU = 0.03
+/** the neck hands over from its low bone to its high one across this height */
+const NECK_SPLIT: [number, number] = [NECK_HIGH[1] - 0.07, NECK_HIGH[1] + 0.07]
+
+/** Bone weights (all 15) for a rest-pose point on the body. Only the nearest leg counts (no webs between legs). */
+function skinner(parts: Part[]) {
+  const d = new Float64Array(GROUPS)
+  const w = new Float64Array(BONES.length)
+  const e = new Float64Array(GROUPS)
+  return (p: V3): Float64Array => {
+    d.fill(Infinity)
+    for (const q of parts) {
+      const g = GROUP_OF[q.name]
+      if (g === undefined) continue
+      if (Math.hypot(p[0] - q.bc[0], p[1] - q.bc[1], p[2] - q.bc[2]) - q.br > d[g]!) continue
+      d[g] = Math.min(d[g]!, q.dist(...p))
+    }
+    // the nearest leg only
+    let leg = 6
+    for (let g = 7; g < 10; g++) if (d[g]! < d[leg]!) leg = g
+    for (let g = 6; g < 10; g++) if (g !== leg) d[g] = Infinity
+    let m = Infinity
+    for (let g = 0; g < GROUPS; g++) m = Math.min(m, d[g]!)
+    let sum = 0
+    for (let g = 0; g < GROUPS; g++) sum += e[g] = Math.exp(-(d[g]! - m) / SKIN_TAU)
+    w.fill(0)
+    w[0] = e[0]! / sum
+    const hi = smooth(NECK_SPLIT[0], NECK_SPLIT[1], p[1])
+    w[1] = (e[1]! / sum) * (1 - hi)
+    w[2] = (e[1]! / sum) * hi
+    w[3] = e[2]! / sum
+    w[4] = e[3]! / sum
+    w[5] = e[4]! / sum
+    w[6] = e[5]! / sum
+    // each leg splits between its upper and lower bone at the knee
+    for (let i = 0; i < 4; i++) {
+      const lw = e[6 + i]! / sum
+      const low = smooth(KNEE_Y + 0.05, KNEE_Y - 0.05, p[1])
+      w[7 + i] = lw * (1 - low)
+      w[11 + i] = lw * low
+    }
+    return w
+  }
+}
+
+/** The four biggest weights, renormalised, as skinIndex / skinWeight. */
+function addSkin(geo: THREE.BufferGeometry, weights: (p: V3) => Float64Array) {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const idx = new Uint16Array(pos.count * 4)
+  const wt = new Float32Array(pos.count * 4)
+  const order = BONES.map((_, i) => i)
+  for (let v = 0; v < pos.count; v++) {
+    const w = weights([pos.getX(v), pos.getY(v), pos.getZ(v)])
+    order.sort((a, b) => w[b]! - w[a]!)
+    let s = 0
+    for (let j = 0; j < 4; j++) s += w[order[j]!]!
+    for (let j = 0; j < 4; j++) {
+      idx[v * 4 + j] = order[j]!
+      wt[v * 4 + j] = w[order[j]!]! / s
+    }
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
+}
+
+const dominant = (w: Float64Array) => {
+  let best = 0
+  for (let i = 1; i < w.length; i++) if (w[i]! > w[best]!) best = i
+  return best
+}
+
+// ── face ────────────────────────────────────────────────────────────────────
+/** the eye is drawn flattened along its facing to this (the stage squashes the whole Eye): a low dome, so its heavy
+ * lid's cap never spills past the rim seen from the front, and the eye doesn't bulge */
+export const EYE_DEPTH = 0.45
+/** which way the eyes face (head-local, z per side): on the sides of the face, turned forward enough that both show
+ * head-on and their outer rims stay inside the cheeks' outline */
+const EYE_DIR: V3 = [0.8, 0.2, 0.58]
+/** how deep the eye's centre sits under the surface (× eye scale): its rim just at the surface, a full thin ring */
+const EYE_SINK = 0.024
+/** how far the eyes' `up` leans back (toward the nape): leaning back, the lid's level edge droops at the outer corner
+ * seen head-on (sleepy); leaning forward, it slopes down toward the front in the three-quarter views (stern). Nearly
+ * upright: calm, faintly unimpressed */
+const EYE_UP_BACK = 0.03
+/** the socket: a shallow pocket round the eye, an ellipsoid along its facing (× eye scale): its centre this far out
+ * from the eye's, its radii across and along; its lip hugs the rim, so head-on the rim reads as a whole thin ring and
+ * no face tiles cut into the eye white */
+const SOCKET = { out: 0.004, across: 0.064, along: 0.042 }
+/**
+ * The mouth, per side: [head-local x, angle below the side direction (rad), groove radius] from the small upturned
+ * corner just behind the fawn mask's edge (a llama's mouth is short, under the blunt muzzle: it never runs back over
+ * the ivory cheek) forward along the lower third of the muzzle.
+ */
+const MOUTH_CTRL: [number, number, number][] = [
+  [0.166, -0.2, 0.0058],
+  [0.178, -0.5, 0.0072],
+  [0.194, -0.7, 0.0075],
+  [0.212, -0.7, 0.0074],
+  [0.23, -0.68, 0.0072],
+  [0.246, -0.64, 0.007],
+]
+/** the front arc round the lower front of the muzzle: [head-local x of the centre the rays leave from, how far round
+ * it turns (rad, each way), ray drop] */
+const MOUTH_FRONT = { x: 0.19, th: 1.0, drop: -0.52, steps: 10, r: 0.0045 }
+/** samples along the finished line */
+const MOUTH_STEPS = 72
+/** the mouth's ink line: the amount added to the distance from it (see tileMaterial's `line`) */
+const MOUTH_LINE = { side: -0.0046, front: -0.0042 }
+/** the split lip: a short thin ink line from the middle of the mouth up toward between the nostrils, `reach` of the
+ * way there, fading out at its top (ink only: carved, it tore the lip bead's tiles) */
+const CLEFT = { reach: 0.3, steps: 12, w: -0.0032, fade: 0.0044 }
+/** the upper lip's bead radius */
+const LIP = 0.0058
+/** The ink lines' colours (the mouth, its cleft, the nostrils): a dark core with a thin warm-brown edge. */
+export const MOUTH_INK: Ink = [
+  { below: 0.0012, color: [0x6a, 0x3a, 0x2a] },
+  { below: -0.0012, color: [0x2a, 0x14, 0x0e] },
+]
+/**
+ * The nostrils: slanted slit-commas on the front of the blunt muzzle, high up. Each is drawn as an ink line (so its
+ * edge is smooth, not stepped by the mesh like a painted distance): a round head low and toward the middle, then a
+ * tail sweeping up and out, thinning, its tip curving back toward the middle; a thin shallow slit is carved along it,
+ * all inside the ink. `at`: the direction from the muzzle's end (head-local, z per side); `len`: the comma's length;
+ * `curl`: how far its tip curves in (× len); `w`: the ink's widening at the head and the tip (see tileMaterial's
+ * `line`); `r`: the carved slit's radius at the head and the tip; `deep`: how far below the surface its axis runs.
+ */
+const NOSTRIL = { at: [0.68, 0.5, 0.5] as V3, len: 0.032, curl: 0.22, steps: 10, w: [-0.0052, -0.0006] as [number, number], r: [0.0036, 0.0014] as [number, number], deep: 0.0012 }
+/** how much darker the nostrils' insides get (baked `shade`) */
+const NOSTRIL_SHADE = { dark: 0.45, depth: 0.004 }
+
+/** Eyes, nostrils and mouth, placed on the plain body field `f`; `carve` cuts them in, `inkAt`,
+ * `lineAt` and `shadeAt` colour them. */
+function face(f: Field, eyeScale: number) {
+  const S = eyeScale
+  const eyes: EyeSpec[] = [1, -1].map((side) => {
+    // on the sides of the head, turned just forward enough that both show from the front
+    const { p, n } = hitSurface(f, hat([0.0, 0.035, 0]), hdir([EYE_DIR[0], EYE_DIR[1], EYE_DIR[2] * side]))
+    return { p: add(p, n, -EYE_SINK * S), n, up: norm([-EYE_UP_BACK, 1, 0]), fwd: hdir([1, 0, 0]) }
+  })
+  const sockets = eyes.map((e) => {
+    const u = norm(cross(e.n, [0, 1, 0]))
+    return ellipsoid('socket', add(e.p, e.n, SOCKET.out * S), [SOCKET.along * S, SOCKET.across * S, SOCKET.across * S], 0, [e.n, u, cross(e.n, u)])
+  })
+
+  // nostrils: on the muzzle's top front, the tails slanting up and outward (so from the front the pair splay)
+  const up = hdir([0, 1, 0])
+  const nostrils: Part[] = []
+  const nostrilLines: { pts: V3[]; normals: V3[]; taper: (t: number) => number }[] = []
+  let nosMid: V3 = [0, 0, 0]
+  for (const side of [1, -1]) {
+    const { p, n } = hitSurface(f, hat(MUZZLE_END), hdir(norm([NOSTRIL.at[0], NOSTRIL.at[1], NOSTRIL.at[2] * side])))
+    const along = norm(tangent(add(up, [0, 0, side], 0.85), n))
+    const across = cross(n, along)
+    nosMid = add(nosMid, p, 0.5)
+    const pts: V3[] = []
+    for (let i = 0; i <= NOSTRIL.steps; i++) {
+      const t = i / NOSTRIL.steps
+      let q = add(add(p, along, NOSTRIL.len * t), across, -side * NOSTRIL.curl * NOSTRIL.len * t * t)
+      for (let it = 0; it < 6; it++) q = add(q, gradient(f, ...q), -f(...q))
+      pts.push(q)
+    }
+    const normals = pts.map((q) => gradient(f, ...q))
+    // the head stays round and full for its first third, then the tail thins to its tip
+    const thin = (t: number) => smooth(0.25, 1, t)
+    nostrilLines.push({ pts, normals, taper: (t) => NOSTRIL.w[0] + (NOSTRIL.w[1] - NOSTRIL.w[0]) * thin(t) })
+    const slit = pts.map((q, i) => add(q, normals[i]!, -NOSTRIL.deep))
+    nostrils.push(tube('nostril', slit, pts.map((_, i) => NOSTRIL.r[0] + (NOSTRIL.r[1] - NOSTRIL.r[0]) * thin(i / NOSTRIL.steps)), 0))
+  }
+
+  // mouth: one groove from a small upturned corner under one cheek, forward along the lower muzzle, round its lower
+  // front and back to the other corner, the upper lip swelling just over it (the burro's recipe)
+  const ctrl = (k: number, t: number) => {
+    const u = t * (MOUTH_CTRL.length - 1)
+    const i = Math.min(MOUTH_CTRL.length - 2, Math.floor(u))
+    return MOUTH_CTRL[i]![k]! + (MOUTH_CTRL[i + 1]![k]! - MOUTH_CTRL[i]![k]!) * (u - i)
+  }
+  const rough: { p: V3; r: number }[] = []
+  const sideLine = (side: number) => {
+    const out: { p: V3; r: number }[] = []
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12
+      const ang = ctrl(1, t)
+      const { p } = hitSurface(f, hat([ctrl(0, t), MUZZLE_END[1], 0]), hdir([0, Math.sin(ang), Math.cos(ang) * side]), 0.6)
+      out.push({ p, r: ctrl(2, t) })
+    }
+    return out
+  }
+  rough.push(...sideLine(1))
+  for (let i = 1; i < MOUTH_FRONT.steps; i++) {
+    const th = MOUTH_FRONT.th * (1 - (2 * i) / MOUTH_FRONT.steps)
+    const { p } = hitSurface(f, hat([MOUTH_FRONT.x, MUZZLE_END[1], 0]), hdir(norm([Math.cos(th), MOUTH_FRONT.drop, Math.sin(th)])), 0.6)
+    rough.push({ p, r: MOUTH_FRONT.r })
+  }
+  rough.push(...sideLine(-1).reverse())
+  // resampled evenly by length, smoothed and dropped back onto the surface
+  const cum = [0]
+  for (let i = 1; i < rough.length; i++) cum.push(cum[i - 1]! + Math.hypot(...sub(rough[i]!.p, rough[i - 1]!.p)))
+  const total = cum[cum.length - 1]!
+  let line: V3[] = []
+  const radii: number[] = []
+  for (let i = 0, j = 0; i <= MOUTH_STEPS; i++) {
+    const s = (i / MOUTH_STEPS) * total
+    while (j < rough.length - 2 && cum[j + 1]! < s) j++
+    const k = (s - cum[j]!) / (cum[j + 1]! - cum[j]! || 1)
+    line.push(add(mul(rough[j]!.p, 1 - k), rough[j + 1]!.p, k))
+    radii.push(rough[j]!.r * (1 - k) + rough[j + 1]!.r * k)
+  }
+  const snap = (p: V3): V3 => {
+    let q = p
+    for (let it = 0; it < 6; it++) q = add(q, gradient(f, ...q), -f(...q))
+    return q
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    line = line.map((p, i) => (i === 0 || i === line.length - 1 ? p : snap(add(mul(p, 0.5), add(line[i - 1]!, line[i + 1]!), 0.25))))
+    for (let i = 1; i < radii.length - 1; i++) radii[i] = (radii[i - 1]! + 2 * radii[i]! + radii[i + 1]!) / 4
+  }
+  const pts: V3[] = []
+  const upper: V3[] = []
+  const normals = line.map((p) => gradient(f, ...p))
+  line.forEach((p, i) => {
+    const n = normals[i]!
+    const r = radii[i]!
+    const u = norm(tangent(up, n))
+    const P = add(p, n, -r * 0.66)
+    pts.push(P)
+    upper.push(add(add(P, u, r * 0.95), n, r * 0.25 - LIP * 0.3))
+    // the ink runs along the groove's middle, so it shows from the front and from above
+    line[i] = add(p, u, -r * 0.1)
+  })
+  const grooves: Part[] = [tube('groove', pts, radii, 0)]
+  const lips: Part[] = [tube('lip', upper, radii.map((r) => Math.max(LIP, r * 0.8)), 0)]
+
+  /** how much finer the mouth's ink line is at a point along it (0 one corner … 1 the other) */
+  const mouthTaper = (t: number) => {
+    const m = Math.abs(t - 0.5) * 2
+    return MOUTH_LINE.side + (MOUTH_LINE.front - MOUTH_LINE.side) * (1 - smooth(0.12, 0.34, m)) + 0.004 * smooth(0.94, 1, m)
+  }
+  // the split lip's cleft: from the middle of the mouth's line straight up the muzzle's front toward the nostrils
+  const lipMid = line[Math.round(MOUTH_STEPS / 2)]!
+  const cleft: V3[] = []
+  for (let i = 0; i <= CLEFT.steps; i++) cleft.push(snap(add(lipMid, sub(nosMid, lipMid), (CLEFT.reach * i) / CLEFT.steps)))
+  const inkLines = [
+    { pts: line, normals, taper: mouthTaper },
+    { pts: cleft, normals: cleft.map((p) => gradient(f, ...p)), taper: (t: number) => CLEFT.w + CLEFT.fade * smooth(0.75, 1, t) },
+    ...nostrilLines,
+  ]
+  const allInk = inkLines.flatMap((L) => L.pts)
+  const mouthC: V3 = mul(allInk.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / allInk.length)
+  const mouthR = Math.max(...allInk.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.06
+  /** The ink line at p (see tileMaterial's `line`): the offset to the nearest point of the mouth's line along the
+   * surface, and the taper there. */
+  const lineAt = (p: V3): [number, number, number, number] => {
+    if (Math.hypot(...sub(p, mouthC)) > mouthR) return [0.1, 0, 0, 0]
+    let best: [number, number, number, number] = [0.1, 0, 0, 0]
+    let bd = Infinity
+    for (const L of inkLines)
+      for (let i = 0; i < L.pts.length - 1; i++) {
+        const a = L.pts[i]!
+        const ab = sub(L.pts[i + 1]!, a)
+        const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
+        const off = sub(add(a, ab, k), p)
+        const dd = dot(off, off)
+        if (dd >= bd) continue
+        bd = dd
+        const n = norm(add(mul(L.normals[i]!, 1 - k), L.normals[i + 1]!, k))
+        const t = tangent(off, n)
+        best = [t[0], t[1], t[2], L.taper((i + k) / (L.pts.length - 1))]
+      }
+    return best
+  }
+
+  const near = (g: Part, p: V3, m: number) => Math.hypot(p[0] - g.bc[0], p[1] - g.bc[1], p[2] - g.bc[2]) - g.br < m
+  const nearest = (list: Part[], p: V3, m: number) => {
+    let d = 1
+    for (const g of list) if (near(g, p, m)) d = Math.min(d, g.dist(...p))
+    return d
+  }
+
+  /** the face carved into a field */
+  const carve =
+    (base: Field): Field =>
+    (x, y, z) => {
+      const p: V3 = [x, y, z]
+      let d = base(x, y, z)
+      for (const s of sockets) if (near(s, p, 0.05)) d = -smin(-d, s.dist(x, y, z), 0.03)
+      for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
+      for (const g of grooves) if (near(g, p, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.008)
+      for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.004)
+      return d
+    }
+  /** no painted-distance ink: the nostrils and the mouth are all ink lines (see lineAt) */
+  const inkAt = (_p: V3) => 1
+  /** a baked darkening deep in the nostrils */
+  const shadeAt = (p: V3) => {
+    if (nearest(nostrils, p, 0.03) > 0.01) return 1
+    const k = Math.min(1, Math.max(0, -f(...p) / NOSTRIL_SHADE.depth))
+    return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
+  }
+  const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt }
+}
+
+// ── flaps ───────────────────────────────────────────────────────────────────
+const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
+/** the share of sampled flaps kept, per bone (BONES order): a sparse fringe, a little denser on the woolly body, neck
+ * and tail; the head (its back only: the face is excluded) and ears a few, the legs nearly clean */
+const FLAP_KEEP = [0.14, 0.15, 0.13, 0.05, 0.06, 0.06, 0.34, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02]
+/** the head below this (head-local y), or in front of `back` (head-local x), within `r` of its centre, gets no fringe */
+const FACE_FLAPS = { below: 0.1, back: -0.1, r: 0.34 }
+/** regions that never get fringe: the face mask, ear cups, the sarape and ribbon bands, the toe pads */
+const NO_FLAPS = new Set<Region>(['fawn', 'pink', 'toe', 'violet', ...STRIPES])
+
+/**
+ * Silhouette flaps over the body, grouped by the bone they ride on, thinned per bone (FLAP_KEEP). None on the face,
+ * the bands, the toes or the belly's underside. The legs' and tail's hang down, the neck's hang down its length, the
+ * rest lie down and back.
+ */
+function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[]): Flap[][] {
+  const toward = norm([-1, -0.45, 0])
+  const flaps = outlineFlaps(
+    body,
+    s,
+    (p) => {
+      if (avoid.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r)) return null
+      // none on the face: the whole head below the ears (and the throat just under it)
+      const hl = hlocal(p)
+      if (hl[1] < FACE_FLAPS.below && Math.hypot(...hl) < FACE_FLAPS.r) return null
+      // nor on the brow or the topknot (its own cards dress it): only the back of the head gets a few
+      if (hl[0] > FACE_FLAPS.back && Math.hypot(...hl) < FACE_FLAPS.r) return null
+      const r = regionAt(tiles, p)
+      if (NO_FLAPS.has(r)) return null
+      const b = dominant(weights(p))
+      return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? PALETTE[r] : null
+    },
+    (p) => {
+      const b = dominant(weights(p))
+      if (b === 4 || b === 5) return EARS[b - 4]!.dir
+      if (b === 1 || b === 2) return norm([-0.3, -1, 0])
+      return b === TAIL_BONE || b >= 7 ? [0, -1, 0] : toward
+    },
+    17,
+  )
+  const out: Flap[][] = BONES.map(() => [])
+  for (const f of flaps) {
+    const b = dominant(weights(f.p))
+    // the belly's underside: a clean edge between the legs
+    if (b === 0 && f.n[1] < -0.5) continue
+    if (b === HEAD_BONE || EAR_BONES.includes(b)) {
+      // the head's back and the ears' edges: small and flat, so the round forms still read
+      f.scale *= 0.6
+      f.lift *= 0.5
+    } else if (f.n[1] > 0.6) {
+      // the top of the back: small and nearly flat, so the outline stays smooth
+      f.scale *= 0.7
+      f.lift *= 0.5
+    }
+    out[b]!.push(f)
+  }
+  return out
+}
+
+/** the topknot's wool: rings of short curled cards over the upper dome, from its crown down round its front and sides
+ * to just above the brow (el: the ring's elevation from the dome's centre, n: cards round it, spread: the arc they
+ * cover, rad, centred on the front) */
+const TOPKNOT_RINGS = [
+  { el: 1.45, n: 6, spread: 6.28 },
+  { el: 1.15, n: 11, spread: 6.28 },
+  { el: 0.86, n: 13, spread: 4.2 },
+  { el: 0.6, n: 12, spread: 2.9 },
+  { el: 0.4, n: 9, spread: 2.0 },
+]
+
+/** a tassel: `n` cards round a ring of radius `r`, flaring out by `flare` as they hang, lifted `lift` off their
+ * facing (jittered), sized `scale` (jittered ±15%) */
+interface TasselShape {
+  n: number
+  r: number
+  flare: number
+  lift: number
+  scale: number
+}
+const TASSEL_EAR: TasselShape = { n: 12, r: 0.007, flare: 0.28, lift: 0.08, scale: 1.2 }
+const TASSEL_CORNER: TasselShape = { n: 12, r: 0.008, flare: 0.22, lift: 0.06, scale: 1.0 }
+const TASSEL_COLORS: Region[] = ['hotpink', 'orange', 'yellow', 'turquoise', 'violet']
+
+/** A round bunch of stripe-coloured cards hanging straight down from `root`, off a surface facing `out`. */
+function tassel(root: V3, out: V3, t: TasselShape, rand: () => number): Flap[] {
+  const cards: Flap[] = []
+  const o = norm([out[0], 0, out[2]])
+  const side: V3 = [-o[2], 0, o[0]]
+  for (let i = 0; i < t.n; i++) {
+    const a = ((i + 0.5 * rand()) / t.n) * Math.PI * 2
+    // round the hanging line, pushed a little off the surface so the ring clears it
+    const radial = add(mul(o, Math.cos(a)), side, Math.sin(a))
+    cards.push({
+      p: add(add(root, o, t.r * 0.8), radial, t.r),
+      n: norm(add(radial, o, 0.35)),
+      dir: norm(add([0, -1, 0], radial, t.flare)),
+      lift: t.lift * (0.5 + rand()),
+      color: tint(PALETTE[TASSEL_COLORS[i % TASSEL_COLORS.length]!], 0.95 + rand() * 0.1),
+      scale: t.scale * (0.85 + rand() * 0.3),
+    })
+  }
+  return cards
+}
+
+/**
+ * Fixed paper cards (../paper/flaps.ts surface mode), grouped by bone: the topknot's short curled bangs hugging the
+ * mound, an Andean tassel of stripe-coloured strips hanging from each ear's outer edge a third of the way up, a bunch
+ * of thin strips at each of the sarape's four lower corners, and the tail puff's curled cards.
+ */
+function paperCards(f: Field): Flap[][] {
+  const out: Flap[][] = BONES.map(() => [])
+  const rand = seeded(29)
+  // the topknot: short curled cards all over the upper dome, standing off it and fluffing up and forward (the front
+  // ones over the brow, like bangs), so they break its outline from the side and head-on
+  const T = hat(TOPKNOT_C)
+  const hUp = hdir([0, 1, 0])
+  const hFwd = hdir([1, 0, 0])
+  for (const ring of TOPKNOT_RINGS) {
+    for (let i = 0; i < ring.n; i++) {
+      const th = ((i + 0.5) / ring.n - 0.5) * ring.spread + (rand() - 0.5) * 0.25
+      const el = ring.el + (rand() - 0.5) * 0.1
+      const out3: V3 = norm(add(mul(hUp, Math.sin(el)), add(mul(hFwd, Math.cos(el) * Math.cos(th)), [0, 0, Math.cos(el) * Math.sin(th)])))
+      const { p, n } = hitSurface(f, T, out3, 0.4)
+      out[HEAD_BONE]!.push({
+        p: add(p, n, -0.005),
+        n,
+        // out from the dome and forward, a little up: each card fluffs out over the brow or the sides
+        dir: norm(add(add(out3, hFwd, 0.8), hUp, 0.15)),
+        lift: 0.14 + rand() * 0.22,
+        color: tint(PALETTE.wool, 1.02 + rand() * 0.08),
+        scale: 0.8 + rand() * 0.25,
+      })
+    }
+  }
+  // the ear tassels: a round bunch of stripe-coloured cards hanging from each ear's outer edge a third of the way up
+  // what shows, fanned all round its hanging line (so it reads as a full tassel from any side, not a flat fringe)
+  EARS.forEach((e, ei) => {
+    // (the ear's first few segments are inside the skull: this is about a third of the way up what shows)
+    const j = 6
+    const root = add(e.pts[j]!, e.lat, e.radii[j]! * 1.0)
+    out[EAR_BONES[ei]!]!.push(...tassel(root, e.lat, TASSEL_EAR, rand))
+  })
+  // the sarape's corner tassels: the same round bunch hanging from each lower corner
+  for (const x of [SARAPE.front - 0.014, SARAPE.back + 0.014])
+    for (const side of [1, -1]) {
+      const { p, n } = hitSurface(f, [x, SARAPE.bottom + 0.008, 0], [0, 0, side], 0.5)
+      out[0]!.push(...tassel(add(p, n, 0.002), n, TASSEL_CORNER, rand))
+    }
+  // the tail's puff: curled cards all over the ball (not underneath, where it sits on the rump), lying close and curling
+  // round it, back and down, so it reads as one round woolly puff
+  for (let r = 0; r < 5; r++) {
+    const lat = 1.35 - r * 0.42
+    const around = r === 0 ? 5 : 10 + r
+    for (let i = 0; i < around; i++) {
+      const th = ((i + (r % 2) * 0.5) / around) * Math.PI * 2 + rand() * 0.2
+      const d: V3 = [Math.cos(lat) * Math.cos(th), Math.sin(lat), Math.cos(lat) * Math.sin(th)]
+      // skip where the puff meets the rump (low and toward the front)
+      if (d[1] < -0.2 && d[0] > -0.3) continue
+      const { p, n } = hitSurface(f, PUFF_C, d, 0.4)
+      out[TAIL_BONE]!.push({
+        p: add(p, n, -0.006),
+        n,
+        dir: norm(add(add(d, [0, -1, 0], 0.7), [-1, 0, 0], 0.4)),
+        lift: 0.03 + rand() * 0.1,
+        color: tint(PALETTE.wool, 0.96 + rand() * 0.06),
+        scale: 0.85 + rand() * 0.25,
+      })
+    }
+  }
+  return out
+}
+
+// ── assemble ────────────────────────────────────────────────────────────────
+export interface Llama {
+  /** the whole body, skinned to BONES; it carries `ink` (the nostrils), `inkLine` (the mouth), `shade` (the
+   * ear cups' and nostrils' baked shadow) and `planeBias` for tileMaterial */
+  body: THREE.BufferGeometry
+  tiles: Tiles
+  eyes: EyeSpec[]
+  /** silhouette flaps per bone */
+  flaps: Flap[][]
+  /** topknot, ear-tassel, sarape-tassel and tail-puff cards per bone */
+  cards: Flap[][]
+}
+
+function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
+  const min: V3 = [Infinity, Infinity, Infinity]
+  const max: V3 = [-Infinity, -Infinity, -Infinity]
+  for (const p of parts)
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i]!, p.bc[i]! - p.br - pad)
+      max[i] = Math.max(max[i]!, p.bc[i]! + p.br + pad)
+    }
+  // nothing reaches below the ground or past the body's sides
+  min[1] = Math.max(min[1]!, -0.04)
+  min[2] = Math.max(min[2]!, -0.4)
+  max[2] = Math.min(max[2]!, 0.4)
+  return { min, max }
+}
+
+/**
+ * How strongly the forehead's tiles prefer the plane facing forward (x), from the skull's top (head-local x,
+ * FACE_SPAN[0..1]) to the stop in front of the eyes (FACE_SPAN[2..3]): the rows then run straight across the brow
+ * head-on (see the burro). The muzzle's top beyond keeps the up-facing plane, so the seam falls on the stop's bend.
+ */
+const FACE_BIAS = 0.5
+const FACE_SPAN: [number, number, number, number] = [-0.1, 0.0, 0.1, 0.15]
+/** On the muzzle (from head-local x MUZZLE_SEAM[0] on, fully by [1]) every tile's plane is held to the one its surface
+ * faces most, by this much: the jitter can't mix two planes over the rounded bridge, so the seam is one clean edge. */
+const MUZZLE_SEAM_BIAS = 0.3
+/** how much the muzzle's up-facing plane gives way to the forward one where the surface also faces forward */
+const MUZZLE_UP_PENALTY = 0.35
+const MUZZLE_SEAM: [number, number] = [0.08, 0.14]
+const BELLY_BIAS = 0.3
+/** over the sarape the side plane wins until the back faces up more than `shift` more than out, each tile then held
+ * to its plane by `hold` (beyond the tiles' jitter) */
+const SARAPE_SEAM = { shift: 0.3, hold: 0.25 }
+/** the legs' tiles round the cocoa feet's top edge keep off the up-facing plane (its rows don't run round the leg) */
+const LEG_TOE_BIAS = 0.6
+
+/** `simplify`: null keeps the mesher's full grid. */
+export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Llama {
+  const parts = bodyParts()
+  const plain = llamaField(parts)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
+  const f = carve(plain)
+  const b = bounds(parts, 0.04)
+  const body = surfaceNets(f, b.min, b.max, MESH_H)
+  const weights = skinner(parts)
+  const pos = body.attributes.position as THREE.BufferAttribute
+  const nrm = body.attributes.normal as THREE.BufferAttribute
+  const ink = new Float32Array(pos.count)
+  const inkLine = new Float32Array(pos.count * 4)
+  const shade = new Float32Array(pos.count)
+  const bias = new Float32Array(pos.count * 3)
+  const lock = new Uint8Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    ink[i] = inkAt(p)
+    inkLine.set(lineAt(p), i * 4)
+    // the ear cups darken toward their deepest point, and the nostrils inside
+    let sh = shadeAt(p)
+    for (const e of EARS) {
+      if (Math.hypot(p[0] - e.solid.bc[0], p[1] - e.solid.bc[1], p[2] - e.solid.bc[2]) > e.solid.br) continue
+      const k = Math.min(1, Math.max(0, -e.solid.dist(...p) / EAR_CUP_SHADE.depth))
+      sh = Math.min(sh, 1 - EAR_CUP_SHADE.dark * k * k * (3 - 2 * k))
+    }
+    shade[i] = sh
+    // the forehead in front of the ears lays its tiles on the forward plane
+    const w = weights(p)
+    const [hx, hy] = hlocal(p)
+    // (the brow only: over the topknot's dome, forward-plane rows would ring its crown seen from above)
+    bias[i * 3] = FACE_BIAS * w[HEAD_BONE]! * smooth(FACE_SPAN[0], FACE_SPAN[1], hx) * (1 - smooth(FACE_SPAN[2], FACE_SPAN[3], hx)) * smooth(0.2, 0.13, hy!)
+    // the muzzle keeps each tile on one plane (no jumble over the bridge): its round front, up over the top's front
+    // rounding, on the forward plane (rows straight across head-on, no bullseye of up-facing rows on the dome), the
+    // flat of the bridge further back on the up-facing one, the sides on theirs
+    const an = [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))]
+    const onMuzzle = w[HEAD_BONE]! * smooth(MUZZLE_SEAM[0], MUZZLE_SEAM[1], hx)
+    const upPen = nrm.getY(i) > 0 ? MUZZLE_UP_PENALTY * smooth(0, 0.25, nrm.getX(i)) : 0
+    const sy = an[1]! - upPen
+    const top = an[0]! >= sy && an[0]! >= an[2]! ? 0 : sy >= an[2]! ? 1 : 2
+    bias[i * 3 + top] = bias[i * 3 + top]! + MUZZLE_SEAM_BIAS * onMuzzle
+    bias[i * 3 + 1] = bias[i * 3 + 1]! - upPen * onMuzzle
+    // the belly's sides keep theirs on the side plane (z) down to where it turns under, and up past the sarape's lower
+    // edge (its violet border's rows stay whole rows)
+    bias[i * 3 + 2] = BELLY_BIAS * w[0]! * Math.max(smooth(0.52, 0.44, p[1]), smooth(0.66, 0.58, p[1]) * smooth(0.35, 0.5, an[2]!))
+    // the sarape's back: the flank's side-plane rows run on up past the usual seam (to where the back faces about 33°
+    // from straight up), so the orange band and its edge with the pink lie on whole rows; above, the top plane; each
+    // tile held to its plane, so the seam between them is one clean line inside the pink
+    if (p[1] > 0.62 && p[0] > SARAPE.back - 0.05 && p[0] < SARAPE.front + 0.05) {
+      const k = SARAPE_SEAM.hold * w[0]!
+      if (an[2]! > an[1]! - SARAPE_SEAM.shift) bias[i * 3 + 2] = bias[i * 3 + 2]! + k + SARAPE_SEAM.shift * w[0]!
+      else bias[i * 3 + 1] = bias[i * 3 + 1]! + k
+    }
+    // the feet: no up-facing tiles round the cocoa's top edge
+    let legW = 0
+    for (let k = 7; k < 15; k++) legW += w[k]!
+    bias[i * 3 + 1] = bias[i * 3 + 1]! - LEG_TOE_BIAS * legW * smooth(TOE_TOP + 0.07, TOE_TOP + 0.03, p[1])
+    const line = inkLine.subarray(i * 4, i * 4 + 3)
+    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+  }
+  body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
+  body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
+  body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
+  body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
+  addSkin(body, weights)
+  const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
+  const tiles = paint(parts, b.min, dims)
+  const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
+  // the flaps are scattered over the full mesh, so they sit the same with or without simplification
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f) }
+}
+
+// ── pose ────────────────────────────────────────────────────────────────────
+export interface LlamaPose {
+  /** whole-body bob (model units), breath (a tiny vertical swell), pitch (+ = nose up) and roll (+ = toward the left) */
+  bob: number
+  breath: number
+  pitch: number
+  roll: number
+  /** the neck's two bones: lean back (rad, + = back); the head's nod (+ = muzzle up) and turn (+ = toward its left) */
+  neckLow: number
+  neckHigh: number
+  nod: number
+  headYaw: number
+  /** per ear [left, right]: lean back (rad) and splay outward (rad) */
+  earBack: [number, number]
+  earOut: [number, number]
+  /** tail: swing to the side (rad) and lift (rad, + = up and forward over the rump) */
+  tailSwing: number
+  tailLift: number
+  /** per leg FL, FR, BL, BR: hip swing (+ = forward) and knee bend (+ = foot back) */
+  hip: [number, number, number, number]
+  knee: [number, number, number, number]
+}
+
+/** A clean standing pose: square on its legs, head up, ears up, tail held over the rump. */
+export const FROZEN: LlamaPose = {
+  bob: 0,
+  breath: 1,
+  pitch: 0,
+  roll: 0,
+  neckLow: 0,
+  neckHigh: 0,
+  nod: 0,
+  headYaw: 0,
+  earBack: [0, 0],
+  earOut: [0, 0],
+  tailSwing: 0,
+  tailLift: 0,
+  hip: [0, 0, 0, 0],
+  knee: [0, 0, 0, 0],
+}
+
+/** one stride (s): a stately walk */
+const STRIDE = 1.3
+/** leg phases: a llama paces, both legs on one side together (FL with BL, FR with BR) */
+const LEG_PHASE = [0, Math.PI, 0, Math.PI]
+
+/** How much of each motion (1 = as designed, 0 = still) and the stride rate (× the walk's). */
+export interface LlamaAmount {
+  legs: number
+  neck: number
+  head: number
+  ears: number
+  tail: number
+  bob: number
+  rate: number
+}
+
+export const LLAMA_AMOUNT: LlamaAmount = { legs: 1, neck: 1, head: 1, ears: 1, tail: 1, bob: 1, rate: 1 }
+
+/** The walk on the spot: a stately pace, head held high, the neck swaying gently fore and aft with the stride. */
+export function walkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): LlamaPose {
+  const ph = (2 * Math.PI * t * a.rate) / STRIDE
+  const hip = LEG_PHASE.map((o, i) => a.legs * (i < 2 ? 0.46 : 0.42) * Math.sin(ph + o)) as LlamaPose['hip']
+  // the knee folds while the leg swings forward, lifting the foot clear
+  const knee = LEG_PHASE.map((o) => a.legs * 0.95 * Math.max(0, Math.cos(ph + o)) ** 1.3) as LlamaPose['knee']
+  const slow = Math.sin(2 * Math.PI * 0.23 * t)
+  return {
+    // lowest when the legs are spread (twice a stride), so the planted feet stay down
+    bob: -a.bob * 0.014 * (1 - Math.cos(2 * ph)),
+    breath: 1 + 0.007 * Math.sin((2 * Math.PI * t) / 3.6),
+    pitch: 0,
+    // pacing rolls the body a little from side to side
+    roll: a.bob * 0.022 * Math.sin(ph),
+    // the neck's S sways: the base forward as the head comes back, the top against it
+    neckLow: a.neck * 0.14 * Math.sin(2 * ph + 0.4),
+    neckHigh: -a.neck * 0.11 * Math.sin(2 * ph + 1.0),
+    nod: a.head * 0.07 * Math.sin(2 * ph + 1.6),
+    headYaw: headYaw + a.head * 0.05 * slow,
+    // the ears bob with each step (lagging), the tassels with them
+    earBack: [0.05 + a.ears * (0.16 * Math.sin(2 * ph - 0.6) + 0.04 * slow), 0.05 + a.ears * (0.16 * Math.sin(2 * ph - 0.3) - 0.04 * slow)],
+    earOut: [0.02 + a.ears * 0.06 * Math.sin(ph + 0.4), 0.02 - a.ears * 0.06 * Math.sin(ph + 0.4)],
+    tailSwing: a.tail * 0.25 * Math.sin(ph + 0.9),
+    tailLift: a.tail * 0.08 * Math.sin(2 * ph),
+    hip,
+    knee,
+  }
+}
+
+/**
+ * Standing about: a slow breath, the neck and head looking around (held turns), the ears flicking one at a time, a
+ * tail flick now and then, and every few seconds the llama pulls its head back ("huh?"), chin tucked, then relaxes.
+ */
+export function idlePose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): LlamaPose {
+  const looks: [number, number][] = [
+    [0, 0],
+    [0.4, 0.06],
+    [0.4, -0.06],
+    [-0.3, 0.02],
+    [-0.1, 0.12],
+  ]
+  const hold = 1.8
+  const i = Math.floor(t / hold)
+  const k = Math.min(1, (t - i * hold) / 0.4)
+  const ease = k * k * (3 - 2 * k)
+  const from = looks[(i + looks.length - 1) % looks.length]!
+  const to = looks[i % looks.length]!
+  const look = [from[0] + (to[0] - from[0]) * ease, from[1] + (to[1] - from[1]) * ease]
+  // a quick flick out, a slower settle
+  const flick = (period: number, at: number) => {
+    const x = ((t % period) / period - at) * period
+    return x > 0 ? Math.exp(-x * 5) * Math.min(1, x * 18) : 0
+  }
+  // the "huh?": every 6.5 s the head pulls back for about a second
+  const hu = (t % 6.5) - 4.6
+  const huh = hu > 0 ? smooth(0, 0.25, hu) * (1 - smooth(0.9, 1.5, hu)) : 0
+  const breath = Math.sin((2 * Math.PI * t) / 3.4)
+  return {
+    ...FROZEN,
+    bob: a.bob * -0.005 * (1 - breath),
+    breath: 1 + a.bob * 0.012 * breath,
+    neckLow: a.neck * (0.02 * breath + 0.1 * huh),
+    neckHigh: a.neck * (-0.4 * look[1]! + 0.12 * huh),
+    nod: a.head * (look[1]! - 0.3 * huh),
+    headYaw: headYaw + a.head * look[0]!,
+    earBack: [0.03 + a.ears * (0.5 * flick(3.3, 0.2) + 0.25 * huh), 0.03 + a.ears * (0.5 * flick(4.1, 0.6) + 0.25 * huh)],
+    earOut: [a.ears * 0.04 * Math.sin(t * 0.9), a.ears * 0.04 * Math.sin(t * 0.7 + 1)],
+    tailSwing: a.tail * 0.4 * flick(2.9, 0.4) * Math.sin(t * 20),
+    tailLift: a.tail * 0.15 * flick(2.9, 0.4),
+  }
+}
+
+/** one pronk (s) and the share of it on the ground */
+const PRONK = { period: 0.78, ground: 0.26, height: 0.27 }
+
+/** The happy pronk: all four legs stiff, the whole llama hopping, head up, ears back, tail up. */
+export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): LlamaPose {
+  const u = ((t * a.rate) / PRONK.period) % 1
+  const air = u > PRONK.ground ? (u - PRONK.ground) / (1 - PRONK.ground) : -1
+  // a parabola in the air; on the ground a little squash
+  const hop = air >= 0 ? 4 * air * (1 - air) : 0
+  const squash = air < 0 ? Math.sin((Math.PI * u) / PRONK.ground) : 0
+  const spread = air >= 0 ? Math.sin(Math.PI * air) : 0
+  return {
+    bob: a.bob * (PRONK.height * hop - 0.02 * squash),
+    breath: 1 - 0.03 * squash * a.bob,
+    pitch: a.bob * 0.06 * (air >= 0 ? Math.cos(Math.PI * air) : -squash * 0.5),
+    roll: 0,
+    neckLow: a.neck * (0.04 + 0.05 * squash),
+    neckHigh: a.neck * (-0.02 - 0.04 * hop),
+    nod: a.head * (0.1 + 0.06 * hop),
+    headYaw,
+    // the ears fly back and the tail flicks up and back at the top of each hop (lifted forward it would swing the puff
+    // into the back)
+    earBack: [a.ears * (0.45 + 0.75 * hop), a.ears * (0.45 + 0.75 * hop)],
+    earOut: [a.ears * (0.1 + 0.15 * hop), a.ears * (0.1 + 0.15 * hop)],
+    tailSwing: 0,
+    tailLift: a.tail * (0.08 - 0.6 * hop),
+    // stiff legs, splayed a touch fore and aft in the air
+    hip: [a.legs * 0.14 * spread, a.legs * 0.14 * spread, -a.legs * 0.14 * spread, -a.legs * 0.14 * spread],
+    knee: [0, 0, 0, 0],
+  }
+}
+
+/** Sets the rig's bones (in BONES order) to a pose. */
+export function applyPose(bones: THREE.Bone[], pose: LlamaPose) {
+  const [root, neckLow, neckHigh, head, earL, earR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
+  root.position.y = pose.bob
+  root.rotation.set(pose.roll, 0, pose.pitch)
+  root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
+  // + about z tips an upright bone back (its top toward −x)
+  neckLow.rotation.set(0, 0, pose.neckLow)
+  // a third of the head's turn happens in the upper neck
+  neckHigh.rotation.set(0, -pose.headYaw * 0.3, pose.neckHigh, 'YZX')
+  head.rotation.set(0, -pose.headYaw * 0.7, pose.nod, 'YZX')
+  // + about x swings a left (+z) ear outward; + about z leans it back
+  earL.rotation.set(pose.earOut[0], 0, pose.earBack[0])
+  earR.rotation.set(-pose.earOut[1], 0, pose.earBack[1])
+  // the tail rises back from its pivot: − about z lifts it up and forward over the rump
+  tail.rotation.set(pose.tailSwing, 0, -pose.tailLift)
+  for (let i = 0; i < 4; i++) {
+    bones[7 + i]!.rotation.set(0, 0, pose.hip[i]!)
+    bones[11 + i]!.rotation.set(0, 0, -pose.knee[i]!)
+  }
+}
