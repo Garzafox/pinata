@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildBurro } from '../burro/burro'
+import { buildCaballo } from '../caballo/caballo'
 import { buildBird } from '../colibri/bird'
 import { buildJaguar } from '../jaguar/jaguar'
 import { buildLlama } from '../llama/llama'
@@ -14,6 +15,7 @@ type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Flo
 export const bakers = {
   colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
   burro: { build: buildBurro } satisfies Baker<Parameters<typeof buildBurro>, ReturnType<typeof buildBurro>>,
+  caballo: { build: buildCaballo } satisfies Baker<Parameters<typeof buildCaballo>, ReturnType<typeof buildCaballo>>,
   ajolote: { build: buildAjolote } satisfies Baker<Parameters<typeof buildAjolote>, ReturnType<typeof buildAjolote>>,
   jaguar: { build: buildJaguar } satisfies Baker<Parameters<typeof buildJaguar>, ReturnType<typeof buildJaguar>>,
   llama: { build: buildLlama } satisfies Baker<Parameters<typeof buildLlama>, ReturnType<typeof buildLlama>>,
