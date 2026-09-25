@@ -255,7 +255,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
   <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
 - Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4, monarca 6 → 6.5 in 4.
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4, monarca 6 → 6.5 in 4, conejo 6.3 → 6.5 in 4 (after a hand-built v0).
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -285,6 +285,8 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
 ## Pitfalls
 
 Shape
+- A round thigh (the conejo's haunch) must bulge out as its own blended volume; a groove carved round a barely
+  raised ellipsoid reads as a flat coin stuck on the flank.
 - Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
@@ -315,6 +317,8 @@ Shape
   topline first; small even lumps leave the flanks a smooth mass with sliver tiles in the creases.
 
 Texture
+- A face patch (a cream muzzle) cut by planes or rows reads as a flat band or rectangle head-on at this tile size
+  (the conejo): paint it from the sculpted pads' own distance so its edge follows their lobes.
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
 - No shells or second paper layer; fluff only at the outline, and sparse.
 - Mouth and nostrils in ink (`ink`, `line`), not tile-painted (stepped edges).
@@ -363,6 +367,9 @@ Process
   session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
   into the server's cache key and re-shot when the server had baked its own copy).
 - The verifier sees images only; give it close-ups, or it can't judge faces.
+- The loop can plateau and regress (the conejo went 6.3 → 6.5 → 6.3 → 6.5; round 2's haunch and muzzle beat round
+  4's): each builder chases the last must-fix list. Have builders compare with the best earlier round's renders,
+  not only the last, and keep what scored well.
 
 ## Checklist
 
