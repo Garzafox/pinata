@@ -292,6 +292,10 @@ Shape
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
   a crest that starts on the back must grow out of the body as a blended ridge, or it reads as a loose sheet with
   tile shards along the spine. Make it clearly taller than the core it sits on, or the tail reads as a paddle.
+- Long hair (a horse's mane and tail): flat ribbon locks lying on the surface (the caballo's `ribbon()`), not round
+  tubes (sausages, "inflated commas"). Keep a forelock narrow and clear of the eye rims (a wide one reads as a wig or
+  cap); part a tail low (about 60% down) so it reads as one plume, not streamers; band each lock along its own length.
+- Horse ears: narrow and tapered to a point; a rounded oval tip reads as a rabbit or a mule.
 - Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
   reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
   across the eye or face.
@@ -330,7 +334,8 @@ Face (the llama: the body was done by round 2; every later round went to the hea
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
 - Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
-- Render scripts must wait for the bake; the first load after an edit is slow.
+- Render scripts must wait for the bake; the first load after an edit is slow. A page load within about 0.5 s of an
+  edit can bake the old builder under the new hash (a stale model): wait ~1.5 s after saving before shooting.
 
 Process
 - Never touch the main checkout; commit only your own files; don't restart the shared dev server mid-loop.
