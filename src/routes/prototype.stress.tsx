@@ -1,6 +1,6 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
 // Many piñatas on one screen, to see what a frame costs and where (see StressStage.tsx). Every setting is in the URL:
-// ?n=1|4|9|16|25|36 (default 16) · ?species=fox,burro,colibri,ajolote (default all) · ?surface=paper|plain|wire ·
+// ?n=1|4|9|16|25|36|50|75|100 (default 16) · ?species=fox,burro,colibri,ajolote (default all) · ?surface=paper|plain|wire ·
 // ?mesh=simple|full · ?flaps=1|0 · ?anim=1|0 · ?dpr=1|2
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'

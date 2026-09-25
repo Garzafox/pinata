@@ -23,7 +23,7 @@ import s from './Stress.module.css'
 
 export const SPECIES = ['fox', 'burro', 'colibri', 'ajolote'] as const
 export type Species = (typeof SPECIES)[number]
-export const COUNTS = [1, 4, 9, 16, 25, 36] as const
+export const COUNTS = [1, 4, 9, 16, 25, 36, 50, 75, 100] as const
 export type Surface = 'paper' | 'plain' | 'wire'
 
 export interface StressSettings {
