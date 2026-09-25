@@ -410,16 +410,24 @@ export const HEADS = {
   },
 } satisfies Record<string, HeadShape>
 
-/** The eyes: small beads far out at the head's front corners, level with the smile's ends — where a ray from `from`
- * along `dir` (mirrored) meets the head, turned from the surface normal by `turn` (toward the front, so head-on the
- * iris sits square in the white). */
-const EYE_SPOT = { from: [0.47, 0.25, 0] as V3, dir: [0.62, 0.3, 0.72] as V3, turn: [0.2, -0.05, 0] as V3 }
+/** The eyes: small beads — where a ray from `from` along `dir` (mirrored) meets the head, turned from the surface
+ * normal by `turn` (toward the front, so head-on the iris sits square in the white). At the head's front corners,
+ * level with the smile's ends; then a step and two steps back along the head toward the gills, a little higher. */
+const EYE_SPOTS: { from: V3; dir: V3; turn: V3 }[] = [
+  { from: [0.47, 0.25, 0], dir: [0.62, 0.3, 0.72], turn: [0.2, -0.05, 0] },
+  { from: [0.44, 0.26, 0], dir: [0.42, 0.34, 0.84], turn: [0.3, -0.06, -0.03] },
+  { from: [0.41, 0.27, 0], dir: [0.22, 0.38, 0.9], turn: [0.4, -0.08, -0.06] },
+]
 
-/** PROTOTYPE — the two heads still in the running (?variant=), each with the beady corner eyes */
+/** PROTOTYPE — the two heads still in the running (?variant=), each with the eyes at the corners (0) or moved back (1, 2) */
 export const VARIANTS = {
-  B: 'broad',
-  E: 'dome',
-} satisfies Record<string, keyof typeof HEADS>
+  B: { head: 'broad', eye: 0 },
+  B1: { head: 'broad', eye: 1 },
+  B2: { head: 'broad', eye: 2 },
+  E: { head: 'dome', eye: 0 },
+  E1: { head: 'dome', eye: 1 },
+  E2: { head: 'dome', eye: 2 },
+} satisfies Record<string, { head: keyof typeof HEADS; eye: number }>
 export type HeadKey = keyof typeof VARIANTS
 
 const mirror = (e: Ell): Ell => ({ ...e, c: [e.c[0], e.c[1], -e.c[2]] })
@@ -827,13 +835,13 @@ const NOSTRIL_STROKE: { at: [number, number]; w: number }[] = [
 const NOSTRIL_FAR = 0.02
 
 /** Eyes, nostrils and the smile, placed on the plain body field `f`; `carve` cuts them in, `inkAt` and `shadeAt` colour them. */
-function face(f: Field, eyeScale: number, h: HeadShape) {
+function face(f: Field, eyeScale: number, h: HeadShape, spot: (typeof EYE_SPOTS)[number]) {
   const K = HEAD_K * h.size
   const S = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
     // where the head's ray meets it, turned a little from the surface normal toward the front (so head-on the iris and
     // glint sit square in the white rather than slid out by the eye's own tilt)
-    const { from, dir, turn } = EYE_SPOT
+    const { from, dir, turn } = spot
     const hit = hitSurface(f, hk(from, K), norm([dir[0], dir[1], dir[2] * side]))
     const n = norm(add(hit.n, [turn[0], turn[1], turn[2] * side]))
     return { p: add(hit.p, n, -EYE_SINK * S), n, up: [0, 1, 0], fwd: [1, 0, 0] }
@@ -1175,7 +1183,8 @@ const FOOT_BIAS = 0.35
 const SPINE_BONES = [1, 2, 4, 5, 6]
 
 export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'B'): Ajolote {
-  const h: HeadShape = HEADS[VARIANTS[head]]
+  const h: HeadShape = HEADS[VARIANTS[head].head]
+  const spot = EYE_SPOTS[VARIANTS[head].eye]!
   const core = coreParts(h)
   const coreField = fieldOf(core)
   const fins = finParts(coreField)
@@ -1184,7 +1193,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const plain = assemble(parts)
   const noGills = assemble(parts.filter((q) => !q.name.startsWith('gill')))
   const noLegs = assemble(parts.filter((q) => !q.name.startsWith('leg')))
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, h)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale, h, spot)
   const f = carve(plain)
   const b = bounds(parts, 0.03)
   const body = surfaceNets(f, b.min, b.max, MESH_H)

@@ -77,7 +77,7 @@ const EYE: EyeStyle = {
 const BEADY: EyeStyle = { ...EYE, scale: 0.62, iris: 0.86, irisColor: '#1c0a14', rimTube: 0.0055, rimRadius: 0.06, slide: 0.25 }
 
 /** PROTOTYPE — each head variant's eyes (see VARIANTS in ./ajolote.ts; ?variant= picks one): the same beads on both */
-const EYE_LOOKS: Record<HeadKey, EyeStyle> = { B: BEADY, E: BEADY }
+const EYE_LOOKS: Record<HeadKey, EyeStyle> = { B: BEADY, B1: BEADY, B2: BEADY, E: BEADY, E1: BEADY, E2: BEADY }
 const EYES = Object.fromEntries(Object.entries(EYE_LOOKS).map(([k, e]) => [k, { ...e, scale: e.scale * HEAD_K }])) as Record<HeadKey, EyeStyle>
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */
