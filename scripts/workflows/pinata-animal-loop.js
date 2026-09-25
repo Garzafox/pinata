@@ -15,7 +15,7 @@ export const meta = {
 // Two kinds of round:
 // - variants: the builder makes `variants` genuinely different takes (A, B, C…) behind ?variant= on the route; the
 //   verifier compares them side by side, recommends one and says what to carry forward. Round 1 of a new animal is
-//   always one. With userPick 'first' the run PAUSES after that first variant round (returns { paused: true, … })
+//   always one. With userPick 'first' the run PAUSES after its first variant round, a revision's too (returns { paused: true, … })
 //   so the user picks; relaunch with seed = the returned verify, pick = { variant, notes }, startRound = round + 1.
 //   With 'always' it pauses after every variant round; with 'never' the verifier's pick stands.
 // - fix: the builder collapses to the winning variant (if any) and fixes the must-fix list; the verifier sees the
@@ -227,7 +227,10 @@ ${CALIBRATION}`,
 
   if (kind === 'variants') {
     // a variant round never ends the run: either the user picks, or the next (fix) round collapses to the winner
-    if (USER_PICK === 'always' || (USER_PICK === 'first' && round === START && !last)) stop = 'user-pick'
+    // ('first': this run's first variant round, also when a revision starts from a seed, unless the user already
+    // picked in these args)
+    const firstVariants = !history.slice(0, -1).some((h) => h.kind === 'variants')
+    if (USER_PICK === 'always' || (USER_PICK === 'first' && firstVariants && !A.pick)) stop = 'user-pick'
   } else if (verify.score >= TARGET && blockers === 0) stop = 'approved'
   else if (scores.length >= 3 && Math.max(...scores.slice(-2)) < Math.max(...scores.slice(0, -2)) + 0.5) stop = 'plateau'
 }
