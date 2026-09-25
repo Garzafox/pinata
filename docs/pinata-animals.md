@@ -255,7 +255,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
   <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
 - Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4.
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -310,18 +310,33 @@ Eyes
 - Eyes not too big (the ajolote read bug-eyed at scale 1.3; 1.08 on its wide head). `gaze: 'camera'` aims at the
   view's starting camera, not the live one, so after an orbit the pupils look off (rolled up from above): prefer
   `gaze: 'forward'` with a small `slide`.
+- A heavy upper lid (`lid`) whose edge slopes down toward the nose reads angry; keep it level (or the outer corner a
+  touch lower) and `cover` ≤ 0.25, or it reads bored (the llama).
+- Seat eyes flush: a socket wider than the eyeball shows a shadowed ring of tiles between rim and white, and a
+  shallow one lets the white show outside the rim. Fill the face between the eyes (the llama's `stop` part).
 - Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
   so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
 - Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
   the ajolote the user picked a smaller, rounder dome head with small beady eyes set back on its sides toward the
   gills, over big eyes on top or on the face.
 
+Face (the llama: the body was done by round 2; every later round went to the head)
+- The mouth stops at the muzzle mask's edge; a groove running on across the cheek reads as a duck grin.
+- A split-lip cleft must stop a tile above the mouth groove, or head-on it reads as a tooth gap.
+- Tufts (topknot, forelock): a sculpted dome with cards rooted in it standing up and forward; cards scattered flat
+  over the brow read as confetti, a straight row as a comb.
+- Keep a colour mask's edge (muzzle) curved and off plane seams; a straight edge on a seam tears.
+
 Rendering
+- An ivory or white body needs a tinted background (the llama's `#dcebf6`).
 - Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
 - Render scripts must wait for the bake; the first load after an edit is slow.
 
 Process
 - Never touch the main checkout; commit only your own files; don't restart the shared dev server mid-loop.
+- Many sessions in one worktree change the bake's source hash constantly: a render can show a stale or another
+  session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
+  into the server's cache key and re-shot when the server had baked its own copy).
 - The verifier sees images only; give it close-ups, or it can't judge faces.
 
 ## Checklist
