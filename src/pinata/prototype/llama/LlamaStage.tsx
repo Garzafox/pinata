@@ -5,8 +5,6 @@
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
 // ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
-// ?variant=A|C2|C3|C4 — PROTOTYPE: how high the head sits and how long its snout is (see HEADS in ./llama.ts; ← / → or the
-// bar at the bottom).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -29,7 +27,6 @@ import {
   EYE_SCALE,
   FROZEN,
   HEAD_BONE,
-  type HeadKey,
   LLAMA_OUTLINE,
   LLAMA_PAPER,
   type Llama,
@@ -40,10 +37,8 @@ import {
   applyPose,
   idlePose,
   pronkPose,
-  setHead,
   walkPose,
 } from './llama'
-import { HeadSwitcher } from './HeadSwitcher'
 import s from './Llama.module.css'
 
 export const LLAMA_VIEWS = ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'ears', 'feet', 'top'] as const
@@ -227,10 +222,8 @@ interface BodyProps {
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function LlamaBody({ mesh, head, ...props }: BodyProps & { mesh: LlamaMesh; head: HeadKey }) {
-  const llama = useBaked('llama', bakers.llama, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY, head)
-  // the rig's bone pivots follow the head variant (the model itself was built for it on the server)
-  setHead(head)
+function LlamaBody({ mesh, ...props }: BodyProps & { mesh: LlamaMesh }) {
+  const llama = useBaked('llama', bakers.llama, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return llama ? <LlamaModel {...props} llama={llama} /> : null
 }
 
@@ -385,7 +378,6 @@ export function LlamaStage({
   mesh = 'simple',
   knobs,
   clip,
-  variant = 'A',
 }: {
   view: LlamaView
   freeze: boolean
@@ -395,8 +387,6 @@ export function LlamaStage({
   knobs?: string
   /** the animation to start with (walk | idle | pronk) */
   clip?: string
-  /** PROTOTYPE: the head variant (see HEADS in ./llama.ts) */
-  variant?: HeadKey
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the standing pose
@@ -412,12 +402,12 @@ export function LlamaStage({
   const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={`${view}-${paper}-${knobs}-${variant}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <LlamaBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} head={variant} />
+        <LlamaBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
@@ -427,7 +417,6 @@ export function LlamaStage({
         <SceneStats controls={anim} />
       </Canvas>
       {panel}
-      {!freeze && <HeadSwitcher current={variant} />}
     </div>
   )
 }
