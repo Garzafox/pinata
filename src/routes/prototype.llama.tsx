@@ -8,7 +8,8 @@
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default) | idle | pronk | eat — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
-// ?freeze=1 holds a clean standing pose for deterministic screenshots.
+// ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time
+// (e.g. ?clip=eat&freeze=1&at=2.42&view=mouth: a bite, the mouth open). ?grass=0 hides the eat clip's grass.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { LLAMA_VIEWS, LlamaStage } from '~/pinata/prototype/llama/LlamaStage'
@@ -21,6 +22,8 @@ export const Route = createFileRoute('/prototype/llama')({
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
     clip: z.enum(['walk', 'idle', 'pronk', 'eat']).optional().catch(undefined),
+    at: z.coerce.number().optional().catch(undefined),
+    grass: z.coerce.number().optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
   }),
   head: () => ({ meta: [{ title: 'Llama — prototype' }] }),
@@ -29,6 +32,6 @@ export const Route = createFileRoute('/prototype/llama')({
 })
 
 function Llama() {
-  const { view, freeze, paper, flaps, mesh, knobs, clip } = Route.useSearch()
-  return <LlamaStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} mesh={mesh} knobs={knobs} clip={clip} />
+  const { view, freeze, paper, flaps, mesh, knobs, clip, at, grass } = Route.useSearch()
+  return <LlamaStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} mesh={mesh} knobs={knobs} clip={clip} at={at} grass={grass !== 0} />
 }

@@ -27,6 +27,8 @@ import {
   EYE_SCALE,
   FROZEN,
   HEAD_BONE,
+  JAW_BONE,
+  TONGUE_SHOWS,
   LLAMA_OUTLINE,
   LLAMA_PAPER,
   type Llama,
@@ -43,7 +45,7 @@ import {
 } from './llama'
 import s from './Llama.module.css'
 
-export const LLAMA_VIEWS = ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'ears', 'feet', 'top'] as const
+export const LLAMA_VIEWS = ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'ears', 'feet', 'top', 'mouth', 'mouthfront', 'mouthside'] as const
 export type LlamaView = (typeof LLAMA_VIEWS)[number]
 
 interface ViewConfig {
@@ -89,6 +91,8 @@ const OUTLINE = LLAMA_OUTLINE
  * `tassel` in ./llama.ts); the tail puff's small curled cards */
 const TOPKNOT_LOOK: FlapLook = { width: 0.024, length: 0.036, curl: 0.35, silhouette: null }
 /** the topknot's hair: long thin strips, curling at the tips */
+/** the tongue: a soft pink, a little deeper than the ear cups */
+const TONGUE_COLOR = '#e56f86'
 const HAIR_LOOK: FlapLook = { width: 0.023, length: 0.07, curl: 0.65, silhouette: null }
 const TASSEL_LOOK: FlapLook = { width: 0.011, length: 0.095, curl: 0.45, silhouette: null }
 const CORNER_LOOK: FlapLook = { width: 0.022, length: 0.085, curl: 0.2, silhouette: null }
@@ -155,6 +159,10 @@ const VIEWS: Record<LlamaView, ViewConfig> = {
   ears: { bg: SKY, cam: [1.6, 2.5, -0.9], target: [0.42, 1.7, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
   feet: { bg: SKY, cam: [0.9, 0.35, -2.1], target: [0, 0.2, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
   top: { bg: SKY, cam: [-1.6, 3.6, -1.9], target: [-0.05, 0.7, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  // the grazing muzzle (?clip=eat&freeze=1&at=<s>): from the front-left and a little above, head-on, and the side
+  mouth: { bg: SKY, cam: [1.95, 0.95, 0.85], target: [1.02, 0.52, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  mouthfront: { bg: SKY, cam: [2.15, 0.6, 0], target: [1.0, 0.52, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
+  mouthside: { bg: SKY, cam: [1.0, 0.62, 1.45], target: [1.0, 0.55, 0], fov: 30, llama: AT_ORIGIN, fox: null, headYaw: 0 },
 }
 
 /** Soft round shadow texture (radial falloff). */
@@ -247,6 +255,10 @@ function grassBlades(): Flap[] {
 export type LlamaMesh = 'simple' | 'full'
 
 interface BodyProps {
+  /** false hides the eat clip's grass (to look at the open mouth) */
+  grass?: boolean
+  /** with `freeze`: hold the clip at this time (s) instead of the standing pose */
+  at?: number
   cfg: ViewConfig
   freeze: boolean
   paper: PaperMode
@@ -262,7 +274,7 @@ function LlamaBody({ mesh, ...props }: BodyProps & { mesh: LlamaMesh }) {
   return llama ? <LlamaModel {...props} llama={llama} /> : null
 }
 
-function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: BodyProps & { llama: Llama }) {
+function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, flaps, look, tileLook, anim }: BodyProps & { llama: Llama }) {
   const rig = useMemo(() => {
     const skin = llamaSkin(llama, paper, look, tileLook)
     // the bones, each at its pivot relative to its parent's
@@ -308,16 +320,26 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
           flapMeshes.push(m)
         }
       })
+    // the tongue rides the jaw, inside the mouth's pocket (see TONGUE in ./llama.ts)
+    const tongueGeo = new THREE.SphereGeometry(1, 24, 14)
+    const tongueMat = new THREE.MeshStandardMaterial({ color: TONGUE_COLOR, roughness: 0.75 })
+    const tongue = new THREE.Mesh(tongueGeo, tongueMat)
+    const [ta, tb, tc] = llama.tongue.axes.map((a) => new THREE.Vector3(...a))
+    tongue.matrix.makeBasis(ta!.multiplyScalar(llama.tongue.r[0]), tb!.multiplyScalar(llama.tongue.r[1]), tc!.multiplyScalar(llama.tongue.r[2])).setPosition(...llama.tongue.c)
+    tongue.matrixAutoUpdate = false
+    attach[JAW_BONE]!.add(tongue)
     const group = new THREE.Group()
     group.add(body, ...shells)
     const dispose = () => {
       skin.dispose()
+      tongueGeo.dispose()
+      tongueMat.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, tongue, dispose }
   }, [llama, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => llama.body.dispose(), [llama])
@@ -358,16 +380,21 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
     const v = anim.values
     const amount = { legs: v.legs ?? 1, neck: v.neck ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    // frozen: the standing pose, or the clip held at `at`
+    const held = freeze && at !== undefined
+    const t = held ? at : anim.time
+    const pose = freeze && !held ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](t, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
+    // the tongue only while the mouth is open: shut, it would peek through the lips' hairline gap
+    rig.tongue.visible = pose.jaw > TONGUE_SHOWS
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     if (grass.current) {
       // the grass: only while eating; it shivers as the llama tugs at it
-      const eating = !freeze && clip === 'eat'
+      const eating = (!freeze || held) && clip === 'eat' && showGrass
       grass.current.visible = eating
       if (eating) {
-        const tug = eatPhase(anim.time).tug
+        const tug = eatPhase(t).tug
         grass.current.rotation.set(0.05 * tug * Math.sin(anim.time * 40), 0, -0.06 * tug)
       }
     }
@@ -436,6 +463,8 @@ export function LlamaStage({
   mesh = 'simple',
   knobs,
   clip,
+  at,
+  grass,
 }: {
   view: LlamaView
   freeze: boolean
@@ -445,6 +474,10 @@ export function LlamaStage({
   knobs?: string
   /** the animation to start with (walk | idle | pronk) */
   clip?: string
+  /** with `freeze`: hold the clip at this time (s) */
+  at?: number
+  /** false hides the eat clip's grass */
+  grass?: boolean
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the standing pose
@@ -465,7 +498,7 @@ export function LlamaStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <LlamaBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        <LlamaBody cfg={cfg} freeze={freeze} at={at} grass={grass} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

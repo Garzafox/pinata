@@ -754,10 +754,21 @@ const GROOVE = { wide: 1.7, depth: 0.32, ends: 0.12, ink: 0.25, lip: 2.4, bead: 
 export const MOUTH_INK: Ink = [
   { below: 0.0012, color: [0x6a, 0x3a, 0x2a] },
   { below: -0.0012, color: [0x2a, 0x14, 0x0e] },
-  // the open mouth's back wall, deepest of all: near black, or the stretched sheet catches the light and reads as a
-  // lump in the mouth rather than a hollow (the burro's lesson)
-  { below: -0.02, color: [0x0c, 0x05, 0x04] },
+  // inside the open mouth (the slit's walls, by depth: see SLIT_INK): past the dark rim just inside the lips (all that
+  // shows through the shut lips' hairline gap, so closed the line stays dark), a warm maroon, then a
+  // dark one toward the throat, so it reads as a mouth, not a black gash (pure black read as a hole cut in the
+  // muzzle); still dark at the back wall, or that stretched sheet catches the light and reads as a lump (the burro's
+  // lesson). The mouth line, the cleft and the nostrils never reach these (their ink stays above −0.004).
+  { below: -0.016, color: [0x7a, 0x22, 0x30] },
+  { below: -0.03, color: [0x36, 0x08, 0x12] },
 ]
+/**
+ * The tongue: a soft pink lozenge resting on the slit's floor just inside the lower lip (head-local: `in` behind the
+ * front of the mouth line, radii `len` along, `wide` across and `thick` up, sunk `sink` into the floor), riding the
+ * jaw. Inside the pocket, and hidden while the jaw is shut (see TONGUE_SHOWS), so it never peeks between the lips.
+ */
+export const TONGUE_SHOWS = 0.04
+const TONGUE = { in: 0.045, len: 0.026, wide: 0.032, thick: 0.008, sink: 0.004 }
 /**
  * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts), a thin slab cut in along the
  * mouth line into a shallow pocket, its mid-surface the line's own head-local height, so the lips part exactly along
@@ -765,9 +776,9 @@ export const MOUTH_INK: Ink = [
  * (over `taper` from them: they fuse there, and the cheek stretches instead), growing by `grow` per unit in, up to
  * `hMax`; it reaches `depth` in from the line (only `depthMid` down the middle, where head-local |z| < `core`, so a
  * solid core stays between the sides and nothing shows through from the side), and ends at the corners, head-local x
- * `back`, its edges rounded by `k`.
+ * `back`, its edges rounded by `k` (round, so the open lips curl into the mouth rather than end in a torn edge).
  */
-const SLIT = { h: 0.0105, corner: 0.35, taper: 0.07, grow: 0.3, hMax: 0.032, depth: 0.09, depthMid: 0.035, core: [0.035, 0.07] as [number, number], back: 0.2, k: 0.01 }
+const SLIT = { h: 0.0105, corner: 0.35, taper: 0.07, grow: 0.3, hMax: 0.032, depth: 0.09, depthMid: 0.06, core: [0.035, 0.07] as [number, number], back: 0.2, k: 0.016 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): brown
  * just inside the lips, then the dark of the pocket */
 const SLIT_INK = 1.1
@@ -951,6 +962,11 @@ function face(f: Field, eyeScale: number) {
     // the largest of the three (a smooth max): inside only where all say inside
     return -smin(smin(-dy, reach - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
   }
+  // the tongue, on the slit's floor just inside the lower lip, in the middle
+  const front = hlocal(surf[Math.round(MOUTH_STEPS / 2)]!)
+  const tx = front[0] - TONGUE.in
+  const floor = slitY(tx, 0) - Math.min(SLIT.hMax, SLIT.h + SLIT.grow * TONGUE.in * HEAD_K) / HEAD_K
+  const tongue = { c: hat([tx, floor + TONGUE.thick - TONGUE.sink, 0]), r: hr([TONGUE.len, TONGUE.thick, TONGUE.wide]), axes: HEAD_AXES }
   /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
   const jawShare = (p: V3) => {
     const l = hlocal(p)
@@ -1026,7 +1042,7 @@ function face(f: Field, eyeScale: number) {
     return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare }
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, tongue }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1267,6 +1283,8 @@ export interface Llama {
   cards: Flap[][]
   /** the topknot's hair strips (on the head bone) */
   hair: Flap[]
+  /** the tongue (rides the jaw): an ellipsoid's centre, radii and axes, rest-pose llama space */
+  tongue: { c: V3; r: V3; axes: [V3, V3, V3] }
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1323,7 +1341,7 @@ const LEG_TOE_BIAS = 0.6
 export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Llama {
   const parts = bodyParts()
   const plain = llamaField(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare, tongue } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
@@ -1420,7 +1438,7 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f), hair: topknotHair(f) }
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f), hair: topknotHair(f), tongue }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1602,7 +1620,7 @@ export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT)
  * not the ground: a flat neck or a stretched one read worse.
  */
 /** how wide the jaw opens (rad): for each bite, and while chewing */
-const JAW_OPEN = { bite: 0.45, chew: 0.24 }
+const JAW_OPEN = { bite: 0.4, chew: 0.24 }
 const EAT = { period: 8, down: [0, 1.2] as [number, number], up: [4.2, 5.3] as [number, number], bite: 0.55, chew: 2.6 }
 /** the graze: the neck well forward, its top turned down, the head nodded in so the face hangs near vertical */
 const GRAZE = { neckLow: -1.05, neckHigh: -0.6, nod: 0.7 }
