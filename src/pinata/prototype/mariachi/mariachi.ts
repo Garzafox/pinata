@@ -14,6 +14,7 @@
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../paper/sdf'
 import {
+  type BoneDef,
   BELLY,
   CHEST,
   type Figure,
@@ -201,8 +202,10 @@ function sombrero(): THREE.BufferGeometry {
     pts.push([r - 0.004, -0.002 + 0.066 * (i / 10) ** 2.2])
   }
   pts.push([0.19, -0.006], [0.0, -0.006])
+  // three.js turns the profile with its faces outward when it runs bottom to top (as a vase's does): written from
+  // the crown down, it came out inside-out, and from above the crown was see-through
   const geo = new THREE.LatheGeometry(
-    pts.map(([r, y]) => new THREE.Vector2(r, y)),
+    pts.reverse().map(([r, y]) => new THREE.Vector2(r, y)),
     72,
   )
   geo.translate(...HAT)
@@ -210,7 +213,7 @@ function sombrero(): THREE.BufferGeometry {
 }
 
 function buildA(): Mariachi {
-  const K = new Kit()
+  const K = new Kit([GUITAR_BONE])
   suit(K)
 
   // a carved block, flat-faced, with square tabs behind the ear spools; the nose is part of the mosaic
@@ -354,7 +357,7 @@ function buildB(): Mariachi {
 export const JAR = { c: [0.03, 1.5, 0] as V3, rim: 1.8 }
 
 function buildC(): Mariachi {
-  const K = new Kit()
+  const K = new Kit([GUITAR_BONE])
   suit(K)
 
   // the Tlaloc jar: a round body on a foot ring, a waisted neck flaring to a rim, loop handles at the sides
@@ -420,7 +423,13 @@ function buildC(): Mariachi {
   return K.done('C')
 }
 
-// ── instruments: they ride the chest (the guitars, slung) or the right hand (the trumpet) ─────────────────────────
+// ── instruments: the guitars ride a bone of their own (on the chest), the trumpet the right hand ─────────────────
+/**
+ * The guitar's bone: a child of the chest on the torso's vertical axis. The guitar and its strap are built slung in
+ * front; turning this bone half round carries them to the back (the torso is near enough symmetric front to back that
+ * the strap still lies on the jacket, over the other shoulder). The stage turns it (see MariachiStage).
+ */
+export const GUITAR_BONE: BoneDef = { name: 'guitar', parent: 'chest', pivot: [-0.004, 1.02, 0] }
 export interface GuitarSpec {
   /** the lower bout's radius, the upper's, and how far apart their centres are */
   lower: number
@@ -480,7 +489,7 @@ function guitar(K: Kit, g: GuitarSpec) {
   const m = guitarFrame(g)
   const put = (key: string, geo: THREE.BufferGeometry) => {
     geo.applyMatrix4(m)
-    K.rigid(key, geo, 'chest')
+    K.rigid(key, geo, GUITAR_BONE.name)
   }
   const shape = guitarShape(g)
   const bevel = 0.008
@@ -508,27 +517,23 @@ function guitar(K: Kit, g: GuitarSpec) {
     const b = new THREE.Vector3(x, top + neckLen, face + 0.009).applyMatrix4(m)
     strs.push([a.toArray() as V3, b.toArray() as V3])
   }
-  K.rigid('instString', fine(strs, 0.0011), 'chest')
+  K.rigid('instString', fine(strs, 0.0011), GUITAR_BONE.name)
 
-  // the strap: from the neck's heel over the left shoulder, down the back, round the right side to the tail
+  // The strap lies on the jacket, so it can't turn with the guitar: one for each place, riding the chest (the stage
+  // shows the one that matches, swapping them as the guitar passes the side). Slung in front, it runs from the neck's
+  // heel over the left shoulder, down the back and round the right side to the tail; on the back, the guitar turned
+  // half round (see GUITAR_BONE), from the heel over the right shoulder, across the chest clear of the moño, round the
+  // left side to the tail.
   const heel = new THREE.Vector3(0, top, g.depth / 2).applyMatrix4(m).toArray() as V3
   const tail = new THREE.Vector3(0, -g.lower - 0.004, g.depth / 2).applyMatrix4(m).toArray() as V3
+  const behind = (p: V3): V3 => [2 * GUITAR_BONE.pivot[0] - p[0], p[1], 2 * GUITAR_BONE.pivot[2] - p[2]]
   const jacket = fieldOf([CHEST(0.03), BELLY(0.026), ...shoulders(0.03), HIPS(0.034)])
-  const via = onSurface(
-    jacket,
-    [
-      [0.1, 1.2, -0.13],
-      [0.0, 1.29, -0.12],
-      [-0.1, 1.2, -0.08],
-      [-0.14, 1.04, 0.0],
-      [-0.12, 0.9, 0.09],
-      [-0.02, 0.86, 0.16],
-      [0.1, 0.85, 0.14],
-    ],
-    [0, 1.02, 0],
-    0.01,
-  )
-  K.rigid('instStrap', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([heel, ...via, tail].map((p) => new THREE.Vector3(...p))), 90, 0.009, 8, false), 'chest')
+  const strap = (key: string, ends: [V3, V3], via: V3[]) => {
+    const pts = [ends[0], ...onSurface(jacket, via, [0, 1.02, 0], 0.014), ends[1]]
+    K.rigid(key, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 90, 0.009, 8, false), 'chest')
+  }
+  strap('instStrap', [heel, tail], [[0.1, 1.2, -0.13], [0.0, 1.29, -0.12], [-0.1, 1.2, -0.08], [-0.14, 1.04, 0.0], [-0.12, 0.9, 0.09], [-0.02, 0.86, 0.16], [0.1, 0.85, 0.14]])
+  strap('instStrapBack', [behind(heel), behind(tail)], [[-0.1, 1.2, 0.12], [-0.01, 1.29, 0.13], [0.08, 1.21, 0.14], [0.14, 1.1, 0.07], [0.15, 0.98, -0.02], [0.12, 0.89, -0.1], [0.02, 0.86, -0.16], [-0.1, 0.85, -0.14]])
 }
 
 /** the trumpet's size against the hand: a toy's, as big as the figure's cartoon hands */

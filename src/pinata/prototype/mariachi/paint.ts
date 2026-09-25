@@ -320,6 +320,7 @@ export function materialsFor(variant: MariachiVariant, env: THREE.Texture | null
     instBoard: plainMaterial('#1c1310', 0.5),
     instString: plainMaterial('#d9dde2', 0.25, 1, env, 1),
     instStrap: plainMaterial(s.strap, 0.75),
+    instStrapBack: plainMaterial(s.strap, 0.75),
     instBrass: plainMaterial('#d8a943', 0.22, 1, env, 1.2),
     instPearl: plainMaterial('#f3efe6', 0.3),
   }

@@ -1,10 +1,11 @@
 // PROTOTYPE — throwaway look test (see ./mariachi.ts): one mariachi per variant on a plain stage, or all three in a row.
 // Copied from ../humano/HumanoStage.tsx.
-// ?variant=A|B|C (← / → or the bar at the bottom) · ?view=front|threequarter|side|face|torso|legs|back|withfox|lineup
+// ?variant=A|B|C (← / → or the bar at the bottom) · ?view=front|threequarter|side|face|torso|legs|back|top|withfox|lineup
 // ?clip=idle|walk|wave|hands|play (also in the animation panel) · ?freeze=1 holds a relaxed standing pose (screenshots).
 // ?wire=1 starts in the panel's mesh-only view · ?bare=1 leaves the instrument off (to see the suit).
+// ?guitar=back starts with the guitar slung on the back (the panel's "Guitar on the back"); playing brings it round.
 // Same lights as the piñata stages, plus a small room reflection for the glossy paint and the tin.
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate } from '@tanstack/react-router'
@@ -22,7 +23,7 @@ import { materialsFor } from './paint'
 import { CLIP_KEYS, type MariachiClip, clipPose } from './pose'
 import s from './Mariachi.module.css'
 
-export type MariachiView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup'
+export type MariachiView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'top' | 'withfox' | 'lineup'
 
 interface ViewConfig {
   bg: string
@@ -36,6 +37,7 @@ const VIEWS: Record<MariachiView, ViewConfig> = {
   threequarter: { bg: '#f4efe6', cam: [3.7, 1.75, -3.4], target: [0, 1.05, 0], fov: 30 },
   side: { bg: '#f4efe6', cam: [0.05, 1.1, 4.6], target: [0.03, 1.0, 0], fov: 30 },
   back: { bg: '#f4efe6', cam: [-3.6, 1.6, 2.6], target: [0, 1.0, 0], fov: 30 },
+  top: { bg: '#f4efe6', cam: [2.2, 4.4, -1.4], target: [0.03, 1.1, 0], fov: 30 },
   face: { bg: '#f4efe6', cam: [1.75, 1.78, -1.05], target: [0.06, 1.62, 0], fov: 30 },
   torso: { bg: '#f4efe6', cam: [1.9, 1.25, -1.3], target: [0.05, 0.98, 0], fov: 30 },
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
@@ -123,10 +125,14 @@ const MARIACHI_ANIM: AnimSpec = {
     { key: 'hands', label: 'Hands & fingers', value: 1 },
     { key: 'eyes', label: 'Eyes', value: 1 },
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
+    // 0 slung in front, 1 on the back; the play clip always brings it round to the front
+    { key: 'back', label: 'Guitar on the back', value: 0, min: 0, max: 1, step: 1, only: ['idle', 'walk', 'wave', 'hands'] },
   ],
 }
 
 const INSTRUMENT = /^inst/
+const UP = new THREE.Vector3(0, 1, 0)
+const LIFT = new THREE.Vector3()
 
 function MariachiBody({ variant, anim, freeze, bare }: { variant: MariachiVariant; anim: AnimControls; freeze: boolean; bare: boolean }) {
   const h = useBaked('mariachi', bakers.mariachi, variant)
@@ -158,6 +164,7 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
       const mat = mats[p.key]
       if (!mat) console.warn(`[mariachi] no material for ${p.key}`)
       const m = new THREE.SkinnedMesh(p.geo, mat ?? new THREE.MeshNormalMaterial())
+      m.name = p.key
       m.bind(skeleton, new THREE.Matrix4())
       m.frustumCulled = false
       g.add(m)
@@ -180,7 +187,10 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
         ;(f.material as THREE.Material).dispose()
       }
     }
-    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), dispose }
+    const guitar = h.bones.findIndex((b) => b.name === 'guitar')
+    // the strap for each place of the guitar (see the strap in ./mariachi.ts)
+    const straps = g.children.filter((o): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh && /^instStrap/.test(o.name))
+    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), guitar, straps, sling: { at: -1 }, dispose }
   }, [h, env, bare])
   useEffect(() => () => group.dispose(), [group])
   useFrame((_, dt) => {
@@ -190,6 +200,17 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     const clip = (CLIP_KEYS as string[]).includes(anim.clip) ? (anim.clip as MariachiClip) : 'play'
     const pose = freeze ? FROZEN : clipPose(h.variant, clip, anim.time, amounts)
     applyPose(group.bones, group.names, group.rest, pose, h.curl)
+    if (group.guitar >= 0) {
+      // the guitar swings round the torso between front (0) and back (1), lifted as it passes the side
+      const want = clip === 'play' && !freeze ? 0 : Math.round(v.back ?? 0)
+      const sl = group.sling
+      sl.at = freeze || sl.at < 0 ? want : sl.at + Math.sign(want - sl.at) * Math.min(Math.abs(want - sl.at), dt * 1.6)
+      const e = sl.at * sl.at * (3 - 2 * sl.at)
+      const b = group.bones[group.guitar]!
+      b.quaternion.setFromAxisAngle(UP, -Math.PI * e)
+      b.position.copy(group.rest[group.guitar]!).add(LIFT.set(0, 0.12 * Math.sin(Math.PI * e), 0))
+      for (const st of group.straps) st.visible = (st.name === 'instStrapBack') === e > 0.5
+    }
     if (group.eyes) {
       const e = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, v.eyes ?? 1)
       group.eyes.look.set(e.look[0]!, e.look[1]!)
@@ -249,11 +270,17 @@ function VariantBar({ variant, view, anim }: { variant: MariachiVariant; view: M
   )
 }
 
-export function MariachiStage({ variant, view, bar = true, freeze = false, clip, wire = false, bare = false }: { variant: MariachiVariant; view: MariachiView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; bare?: boolean }) {
+export function MariachiStage({ variant, view, bar = true, freeze = false, clip, wire = false, bare = false, guitar }: { variant: MariachiVariant; view: MariachiView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; bare?: boolean; guitar?: 'front' | 'back' }) {
   const cfg = VIEWS[view]
   const { controls: anim, panel } = useAnimControls(MARIACHI_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
+  // ?guitar= sets where the guitar starts (the panel then moves it); set before the panel first reads the values
+  const seenGuitar = useRef<string | undefined>(undefined)
+  if (guitar && seenGuitar.current !== guitar) {
+    anim.values.back = guitar === 'back' ? 1 : 0
+    seenGuitar.current = guitar
+  }
   const foxCfg = useMemo(() => {
     const cam: V3 = [cfg.cam[0] - FOX_AT[0], cfg.cam[1] - FOX_AT[1], cfg.cam[2] - FOX_AT[2]]
     return withPaper({ ...FOX_VIEWS.threequarter, cam }, 'relief', undefined)

@@ -238,6 +238,12 @@ threads, a tassel) need a `uv` attribute, or `Kit` thins them away. A clip that 
 two-bone IK in `mariachi/pose.ts` (`reach`): wrist target, elbow pole and, for a prop in the hand, the hand's wanted
 rotation (solved from the prop's rest and playing frames), all in the chest's frame, so the torso may sway freely.
 
+- A `LatheGeometry` profile must run **bottom to top** (as a vase's does), or every face points inward: the sombrero's,
+  written from the crown down, was see-through from above.
+- A prop that changes place (the guitar, slung in front or on the back) rides a bone of its own (`new Kit([bone])`, a
+  child of the chest) that the stage turns; anything that lies on the body (the strap) is built once per place, rides
+  the chest, and is swapped as the prop passes the side.
+
 ## Pitfalls
 
 Look

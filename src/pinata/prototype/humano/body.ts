@@ -564,6 +564,8 @@ export function hangingFringe(geo: THREE.BufferGeometry, density: number, keep: 
 export class Kit {
   pieces: Piece[] = []
   fringes: Fringe[] = []
+  /** bones of the figure's own, after BONES (a prop that moves on its own: the mariachi's guitar); rigid pieces only */
+  constructor(private extra: BoneDef[] = []) {}
   /** weighted on the fine mesh (smooth joints), then thinned (see SIMPLIFY) */
   private push(key: string, geo: THREE.BufferGeometry) {
     // meshed pieces only: three's own primitives (the rings, discs and whiskers, which carry uvs) are already lean
@@ -585,7 +587,18 @@ export class Kit {
   }
   /** a hard piece riding one bone (the mask and everything on it) */
   rigid(key: string, geo: THREE.BufferGeometry, bone = 'head') {
-    return this.add(key, geo, [bone])
+    const i = this.extra.findIndex((b) => b.name === bone)
+    if (i < 0) return this.add(key, geo, [bone])
+    const n = (geo.attributes.position as THREE.BufferAttribute).count
+    const index = new Uint16Array(n * 4)
+    const weight = new Float32Array(n * 4)
+    for (let v = 0; v < n; v++) {
+      index[v * 4] = BONES.length + i
+      weight[v * 4] = 1
+    }
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+    return this.push(key, geo)
   }
   fringe(key: string, bone: string, look: FlapLook, flaps: Flap[]) {
     this.fringes.push({ key, bone, look, flaps })
@@ -601,6 +614,6 @@ export class Kit {
     this.add('skin', meshOf([NECK()], { h: 0.008 }), ['chest', 'neck', 'head'])
   }
   done<V extends string>(variant: V): Figure<V> {
-    return { variant, pieces: this.pieces, fringes: this.fringes, bones: BONES, curl: { R: handFrame(1).curl, L: handFrame(-1).curl } }
+    return { variant, pieces: this.pieces, fringes: this.fringes, bones: [...BONES, ...this.extra], curl: { R: handFrame(1).curl, L: handFrame(-1).curl } }
   }
 }
