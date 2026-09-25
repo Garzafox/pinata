@@ -7,6 +7,7 @@ import { buildCaballo } from '../caballo/caballo'
 import { buildCarnero } from '../carnero/carnero'
 import { buildCerdo } from '../cerdo/cerdo'
 import { buildBird } from '../colibri/bird'
+import { buildCocodrilo } from '../cocodrilo/cocodrilo'
 import { buildConejo } from '../conejo/conejo'
 import { buildGallo } from '../gallo/gallo'
 import { buildHumano } from '../humano/humano'
@@ -14,9 +15,9 @@ import { buildJaguar } from '../jaguar/jaguar'
 import { buildMariachi } from '../mariachi/mariachi'
 import { buildMonarca } from '../monarca/monarca'
 import { buildLlama } from '../llama/llama'
-import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
 import { buildTortuga } from '../tortuga/tortuga'
 import { buildVaca } from '../vaca/vaca'
+import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
 import type { Baker } from './bake'
 
 type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Float32Array | null; count: number }
@@ -37,6 +38,7 @@ export const bakers = {
   mariachi: { build: buildMariachi } satisfies Baker<Parameters<typeof buildMariachi>, ReturnType<typeof buildMariachi>>,
   tortuga: { build: buildTortuga } satisfies Baker<Parameters<typeof buildTortuga>, ReturnType<typeof buildTortuga>>,
   vaca: { build: buildVaca } satisfies Baker<Parameters<typeof buildVaca>, ReturnType<typeof buildVaca>>,
+  cocodrilo: { build: buildCocodrilo } satisfies Baker<Parameters<typeof buildCocodrilo>, ReturnType<typeof buildCocodrilo>>,
   fox: {
     build: buildFox,
     // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here

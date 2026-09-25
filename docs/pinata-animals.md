@@ -327,6 +327,10 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   round 4 each builder traded one defect for another. Cerdo (old loop) 5.5 → 6 → 6.5 → 6.5 → 7 → 7 → 7 → 6.5 in 8:
   round 5's ears were the best and were lost chasing the must-fix list; restored by hand after the run. Vaca (old loop, from a burro rename) 5.5 → 6 → 7 → 7 → 7 → 7 → 6.5 → 6.8 in 8:
   flat from round 3; round 8 lengthened the legs with a warp and read leggy and calf-like. Add each new run here with its round kinds and who picked.
+- **History** (v3, this loop): cocodrilo 6 → 6.2 → 6.5 → 7, approved in 4 rounds (variants, user picked A → fix →
+  variants the verifier asked for, on the front view → fix); about 2 hours and 1.55 M tokens. The variant round costs
+  about as much as a fix round (~33 min, ~0.5 M). The front view's jump came partly from the round-3 variants trying a
+  higher front camera, so check a view's framing hasn't changed before reading its score as progress.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -507,6 +511,6 @@ Process
 - [ ] Stage: opaque canvas, lights, views incl. `withfox`, keyed eye portal, per-frame eye hide, paper modes, knobs,
       freeze, animation clips + the animation panel (in `PINATAS`, `?clip=`)
 - [ ] Route with `view`, `freeze`, `paper`, `flaps`, `knobs`
-- [ ] Sibling reference renders shot; loop run; verifier ≥ 8 or remaining must-fix list reported
+- [ ] Sibling reference renders shot; loop run (user picked a round-1 variant); verifier ≥ 7 with no blockers, or the remaining must-fix list reported
 - [ ] `pnpm exec tsc --noEmit -p .` passes; no page errors; orbit + reload checked
 - [ ] Committed (own files only), memory and pitfalls updated, user shown the sheet

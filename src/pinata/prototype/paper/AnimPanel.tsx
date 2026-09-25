@@ -26,6 +26,7 @@ export const PINATAS = [
   { key: 'mariachi', label: 'Mariachi (look test)', to: '/prototype/mariachi' },
   { key: 'tortuga', label: 'Tortuga', to: '/prototype/tortuga' },
   { key: 'vaca', label: 'Vaca', to: '/prototype/vaca' },
+  { key: 'cocodrilo', label: 'Cocodrilo', to: '/prototype/cocodrilo' },
 ] as const
 export type PinataKey = (typeof PINATAS)[number]['key']
 
