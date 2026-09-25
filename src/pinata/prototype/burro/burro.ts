@@ -420,9 +420,10 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** the jaw's hinge (head-local): just behind the mouth's corners, a little above the slit, so as it drops the lower
- * lip swings down and a touch back, and the mouth opens wide at the front and hardly at the corners */
-const JAW_HINGE: V3 = [0.1, -0.115, 0]
+/** the jaw's hinge (head-local): partway along the mouth, a little above the slit, so only the front of the mouth
+ * opens, round the muzzle's end, and the sides stay shut back to the corners. Hinged behind the corners, the whole
+ * line opened into a long gash down the side of the face and the lower face hung under it like a sack. */
+const JAW_HINGE: V3 = [0.25, -0.105, 0]
 
 /** root · neck · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) · jaw */
 export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'jaw'] as const
@@ -588,8 +589,8 @@ const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.032, hMaxDown: 0.02, rise: 0.8, dep
 const SLIT_INK = 1.1
 /** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
  * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
- * behind the corners from head-local x `fade[1]` back to `fade[0]` */
-const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.07, 0.19] as [number, number] }
+ * round the hinge, from head-local x `fade[1]` back to `fade[0]` (behind it the lips stay together) */
+const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.2, 0.3] as [number, number] }
 /** The mouth's and nostrils' ink: a dark crease along the groove's floor and the nostrils' insides, with a deeper
  * shade where they are sunk furthest (so the nostrils read as holes, not flat decals), smooth-edged (per fragment,
  * not per tile). The open mouth's back wall, deepest of all, is near black: it stretches into a big sheet as the jaw
@@ -1208,8 +1209,9 @@ const GRAZE = { neck: -1.1, nod: 0.7, hipF: [0.12, -0.08] as [number, number] }
 /** the grass tuft the burro grazes: its centre (x, burro space, on the ground) and its height (its tips reach the front
  * of the mouth, at about (1.01, 0.21)) */
 export const GRASS = { x: 1.0, h: 0.25 }
-/** how wide the jaw opens (rad): for each bite (a nibble, not a gape: wider balloons the lower face), and while chewing */
-const JAW_OPEN = { bite: 0.2, chew: 0.09 }
+/** how wide the jaw opens (rad): for each bite (a nibble, not a gape), and while chewing (the jaw is short, from the
+ * hinge partway along the mouth, so these open the front of the mouth about 0.07 and 0.03) */
+const JAW_OPEN = { bite: 0.3, chew: 0.13 }
 
 /**
  * Grazing: the neck lowers and the head noses down into a tuft of grass (–0.8 s), the mouth opening as it arrives;

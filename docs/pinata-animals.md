@@ -203,11 +203,13 @@ tassel, wing tabs.
   bone by a smoothstep across the knee → keep the top 4, renormalize (`skinIndex`, `skinWeight`). Special rules: the
   mane takes what it sits on (never an ear); only the nearest leg counts (no webs). The colibrí's analytic smoothsteps
   work for simple chains.
-- **Jaw** (required, for the eat clip): a jaw bone, child of the head, hinged just behind the mouth's corners a little
-  above the slit (the burro's `JAW_HINGE`), so it opens wide at the front and hardly at the corners. It takes the
-  head's weight under the slit's mid-surface: a hard step across the slit (the walls are separate surfaces), widening
-  and fading out behind the corners so the cheek stretches rather than splits (`JAW`). Fade it out close behind the
-  corners: taking the jowls too swings a flap of throat down with every bite.
+- **Jaw** (required, for the eat clip): a jaw bone, child of the head, hinged **partway along the mouth** a little
+  above the slit (the burro's `JAW_HINGE`, head-local x 0.25 of a line running 0.13 → 0.45), so only the front of the
+  mouth opens and the sides stay shut back to the corners. Hinged behind the corners, a long mouth line opens into a
+  gash down the side of the face and the lower face hangs under it like a sack. The jaw takes the head's weight under
+  the slit's mid-surface (a hard step across the slit: the walls are separate surfaces), fading out round the hinge
+  (`JAW`). Draw the deepest mouth ink flat, after the lights (the burro stage's `flatMouth`): the opened skin
+  stretches into sheets across the mouth, and any shading on them reads as an object inside.
 - **Attach groups**: each bone gets a child `Group` at `−pivot`, so anything authored in rest-pose coordinates (eyes,
   flaps, cards, a nose piece) rides that bone exactly.
 - Rigid hinged parts (wings) can be plain meshes under a pivot group instead of skinned.
