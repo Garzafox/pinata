@@ -159,9 +159,11 @@ const FIN_LOW = {
     [1, 0.035],
   ] as [number, number][],
 }
-/** the fin's deeper edge: one tile in from the outline, only where the fin stands up as a membrane */
+/** the fin's deeper edge: one tile in from the outline, wherever the fin stands up as a membrane */
 const FIN_BAND = 0.022
-const FIN_BAND_H = 0.045
+/** the same violet runs on forward as a stripe along the top of the back, from the crest to the collar: its half width
+ * either side of the spine (no jitter: an even stripe, two tiles wide) */
+const BACK_STRIPE = 0.03
 /** where the fin stands at least this far off the body it is painted as a membrane */
 const FIN_MEMBRANE = 0.034
 
@@ -490,7 +492,7 @@ function regionOf(part: Part, info: PartInfo, jit: number, p: V3): Region {
     // ridge along the back is painted like the back
     const h = lerpTable((name === 'finTop' ? FIN_TOP : FIN_LOW).h, info.t)
     if (h > FIN_MEMBRANE) {
-      if (h > FIN_BAND_H && info.r + jit * 0.25 < FIN_BAND && Math.cos(info.a) > 0) return 'violet'
+      if (info.r + jit * 0.25 < FIN_BAND && Math.cos(info.a) > 0) return 'violet'
       return Math.abs(y - tailAxisY(x)) < tailR(x) + jit * 0.2 ? 'pink' : 'fin'
     }
   }
@@ -503,6 +505,8 @@ function regionOf(part: Part, info: PartInfo, jit: number, p: V3): Region {
   if (x < COLLAR[2] && x >= COLLAR[0] && y + jit * 0.4 >= BELLY_Y) return x >= COLLAR[1] ? 'turquoise' : 'yellow'
   if (SPINE_PARTS.has(name)) {
     if (y + jit * 0.4 < BELLY_Y) return 'cream'
+    // the fin's violet edge carried on up the middle of the back (and along the low ridge) to the collar
+    if (x < COLLAR[0] && y > tailAxisY(x) + 0.03 && Math.abs(z) < BACK_STRIPE) return 'violet'
     // a few darker freckles over the back, whole tiles or two (coarse cells)
     if (y > 0.2 && x < 0.08 && x > -0.6 && Math.abs(z) < 0.12) {
       const c = 0.045
@@ -1214,34 +1218,118 @@ const STRIDE = 1.3
 /** leg phases: diagonal pairs (FL with BR, FR with BL) move together */
 const LEG_PHASE = [0, Math.PI, Math.PI, 0]
 
+/** How much of each motion (1 = as designed, 0 = still) and the stride rate (× the walk's). The animation panel's
+ * sliders. */
+export interface AjoloteAmount {
+  legs: number
+  /** the trunk's side-to-side bend */
+  body: number
+  tail: number
+  head: number
+  gills: number
+  bob: number
+  rate: number
+}
+
+export const AJOLOTE_AMOUNT: AjoloteAmount = { legs: 1, body: 1, tail: 1, head: 1, gills: 1, bob: 1, rate: 1 }
+
+/** the gills' slow wave up each fan, the branches a little apart in phase (they move in and out of the fan, so never
+ * cross); `period` (s) and `amp` (rad) */
+const gillWave = (t: number, period: number, amp: number): AjolotePose['gill'] => {
+  const gw = (2 * Math.PI * t) / period
+  return [0, 1, 2, 0, 1, 2].map((i, k) => amp * Math.sin(gw - i * 0.55 + (k < 3 ? 0 : 0.5))) as AjolotePose['gill']
+}
+
 /** The salamander walk on the spot: diagonal legs, a C-bend of the trunk each step, a wave down the tail, the head
  * steadied against the trunk, the gills fluttering, a slow breath under it. */
-export function walkPose(t: number, headYaw = 0): AjolotePose {
-  const ph = (2 * Math.PI * t) / STRIDE
-  const swing = LEG_PHASE.map((o) => 0.58 * Math.sin(ph + o)) as AjolotePose['swing']
+export function walkPose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOUNT): AjolotePose {
+  const ph = (2 * Math.PI * t * a.rate) / STRIDE
+  const swing = LEG_PHASE.map((o) => a.legs * 0.58 * Math.sin(ph + o)) as AjolotePose['swing']
   // the foot lifts and tucks while the leg swings forward
-  const lift = LEG_PHASE.map((o) => 0.38 * Math.max(0, Math.cos(ph + o)) ** 1.5) as AjolotePose['lift']
-  const fold = LEG_PHASE.map((o) => 0.3 * Math.max(0, Math.cos(ph + o)) ** 1.5) as AjolotePose['fold']
+  const lift = LEG_PHASE.map((o) => a.legs * 0.38 * Math.max(0, Math.cos(ph + o)) ** 1.5) as AjolotePose['lift']
+  const fold = LEG_PHASE.map((o) => a.legs * 0.3 * Math.max(0, Math.cos(ph + o)) ** 1.5) as AjolotePose['fold']
   // the trunk bends toward the side whose front leg is back (the shoulder of the forward leg leads)
-  const bend = 0.16 * Math.sin(ph)
-  const gw = (2 * Math.PI * t) / 1.8
+  const bend = a.body * 0.16 * Math.sin(ph)
   return {
-    bob: -0.006 * (1 - Math.cos(2 * ph)),
+    bob: -a.bob * 0.006 * (1 - Math.cos(2 * ph)),
     breath: 1 + 0.012 * Math.sin((2 * Math.PI * t) / 3.2),
     chest: bend,
     hips: -bend,
     // the wave runs on down the tail, a little later and wider at each bone
-    tail: [-0.17 * Math.sin(ph - 0.7), -0.25 * Math.sin(ph - 1.4), -0.34 * Math.sin(ph - 2.1)],
+    tail: [-0.17 * Math.sin(ph - 0.7), -0.25 * Math.sin(ph - 1.4), -0.34 * Math.sin(ph - 2.1)].map((v) => a.tail * v) as AjolotePose['tail'],
     // and a smaller lift and dip at twice the stride, widest at the tip
-    tailPitch: [0.02 * Math.sin(2 * ph - 0.8), 0.04 * Math.sin(2 * ph - 1.5), 0.07 * Math.sin(2 * ph - 2.2)],
+    tailPitch: [0.02 * Math.sin(2 * ph - 0.8), 0.04 * Math.sin(2 * ph - 1.5), 0.07 * Math.sin(2 * ph - 2.2)].map((v) => a.tail * v) as AjolotePose['tailPitch'],
     // turned back against the chest, so it stays nearly steady
     headYaw: headYaw - 0.75 * bend,
-    nod: 0.03 * Math.sin(2 * ph + 0.4),
-    // a slow wave up each fan, the branches a little apart in phase (they move in and out of the fan, so never cross)
-    gill: [0, 1, 2, 0, 1, 2].map((i, k) => 0.16 * Math.sin(gw - i * 0.55 + (k < 3 ? 0 : 0.5))) as AjolotePose['gill'],
+    nod: a.head * 0.03 * Math.sin(2 * ph + 0.4),
+    gill: gillWave(t, 1.8, a.gills * 0.16),
     swing,
     lift,
     fold,
+  }
+}
+
+/**
+ * Swimming: lifted off the ground, the legs laid back along the body, the whole trunk and tail in one travelling wave
+ * (widest at the tail's tip), the head held steady against it, the gills streaming back and rippling quicker.
+ */
+export function swimPose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOUNT): AjolotePose {
+  const ph = (2 * Math.PI * t * a.rate) / 0.95
+  const bend = a.body * 0.1 * Math.sin(ph)
+  const paddle = LEG_PHASE.map((o) => 0.08 * Math.sin(ph * 0.5 + o))
+  return {
+    bob: a.bob * (0.07 + 0.012 * Math.sin(ph + 1.2)),
+    breath: 1 + 0.01 * Math.sin((2 * Math.PI * t) / 2.6),
+    chest: bend,
+    hips: -a.body * 0.12 * Math.sin(ph - 0.6),
+    tail: [-0.26 * Math.sin(ph - 1.2), -0.38 * Math.sin(ph - 2.0), -0.5 * Math.sin(ph - 2.8)].map((v) => a.tail * v) as AjolotePose['tail'],
+    tailPitch: [0, 0.01, 0.02].map((v) => a.tail * v) as AjolotePose['tailPitch'],
+    headYaw: headYaw - 0.8 * bend,
+    nod: a.head * (0.04 + 0.02 * Math.sin(ph + 0.5)),
+    gill: gillWave(t, 0.9, a.gills * 0.1).map((g) => g - a.gills * 0.12) as AjolotePose['gill'],
+    // laid back along the flanks, the elbows up a little, paddling just a touch
+    swing: paddle.map((p, i) => a.legs * ((i < 2 ? -0.95 : -0.8) + p)) as AjolotePose['swing'],
+    lift: [0.25, 0.25, 0.2, 0.2].map((v) => a.legs * v) as AjolotePose['lift'],
+    fold: [0.15, 0.15, 0.1, 0.1].map((v) => a.legs * v) as AjolotePose['fold'],
+  }
+}
+
+/**
+ * Resting on the ground: the slight S of the rest pose, a slow breath, the head looking about (held turns), the gills
+ * pulsing slowly, the tail tip curling now and then, and a front foot shuffling every few seconds.
+ */
+export function idlePose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOUNT): AjolotePose {
+  const looks: [number, number][] = [
+    [0, 0],
+    [0.3, 0.06],
+    [0.3, -0.03],
+    [-0.25, 0.04],
+    [0, 0.1],
+  ]
+  const hold = 1.9
+  const i = Math.floor(t / hold)
+  const k = Math.min(1, (t - i * hold) / 0.4)
+  const ease = k * k * (3 - 2 * k)
+  const from = looks[(i + looks.length - 1) % looks.length]!
+  const to = looks[i % looks.length]!
+  const look = [from[0] + (to[0] - from[0]) * ease, from[1] + (to[1] - from[1]) * ease]
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  // the tail tip curls over and back every 3.7 s; a front foot shuffles every 4.6 s
+  const cu = (t % 3.7) / 3.7
+  const curl = Math.exp(-(((cu - 0.5) / 0.16) ** 2))
+  const st = (t % 4.6) / 4.6
+  const shuffle = Math.exp(-(((st - 0.5) / 0.05) ** 2))
+  return {
+    ...FROZEN,
+    bob: -a.bob * 0.004 * (1 - breath),
+    breath: 1 + a.bob * 0.014 * breath,
+    chest: FROZEN.chest + a.body * 0.03 * breath,
+    tail: FROZEN.tail.map((v, j) => v + a.tail * (0.05 * Math.sin(t * 0.7 + j) + [0.05, 0.12, 0.22][j]! * curl)) as AjolotePose['tail'],
+    headYaw: headYaw + a.head * look[0]!,
+    nod: a.head * look[1]!,
+    gill: gillWave(t, 2.6, a.gills * 0.1),
+    swing: [FROZEN.swing[0] + a.legs * 0.2 * shuffle, ...FROZEN.swing.slice(1)] as AjolotePose['swing'],
+    lift: [a.legs * 0.3 * shuffle, 0, 0, 0],
   }
 }
 

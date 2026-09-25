@@ -24,10 +24,15 @@ changing anything; this file is the short version.
 5. **Flaps**: sparse outline flaps (silhouette only), thin surface cards for crests and tassels.
 6. **Rig**: bones + parents + pivots; softmax weights over part groups (τ ≈ 0.03), knee split, top 4; attach groups at
    `−pivot` for eyes, flaps and cards.
-7. **Animation**: a pose type, a pure `walkPose(t)`, `FROZEN`, `applyPose`; AnimPanel for tuning.
+7. **Animation**: a pose type, clips as pure functions of time and amounts (`walkPose(t, headYaw, amount)`, plus an
+   idle and one more that suits the animal: trot, swim…), `FROZEN`, `applyPose`.
+   **Every animal gets the animation panel** (`paper/AnimPanel.tsx`, required, the user checks motion with it):
+   an `AnimSpec` (clips + one slider per motion), `useAnimControls(spec, { hidden: freeze, clip })`, `advance()` in
+   `useFrame`, `<SceneStats>` in the Canvas, `{panel}` after it, `?clip=` on the route, and the animal added to
+   `PINATAS` so the piñata switcher links to it. Template: the burro.
 8. **Baking**: register in `paper/bakers.ts`, load with `useBaked`; every build input is an argument.
 9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
-   portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`).
+   portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`, the animation panel).
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc). Builders
     render and fix; an image-only verifier scores and lists must-fix items; stop at 8/10 or after the round limit.

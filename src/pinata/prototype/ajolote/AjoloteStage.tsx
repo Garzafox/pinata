@@ -1,4 +1,5 @@
-// PROTOTYPE — el ajolote walking on a plain stage (?view=side|threequarter|front|top|withfox, ?freeze=1).
+// PROTOTYPE — el ajolote on a plain stage (?view=side|threequarter|front|top|withfox, ?clip=walk|swim|idle, ?freeze=1), with
+// the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` sets it next to
 // the fox. ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
@@ -11,10 +12,27 @@ import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
-import { AJOLOTE_PAPER, type Ajolote, BARE_REGIONS, type Filament, BONE_PARENT, BONE_PIVOT, BONES, FROZEN, HEAD_BONE, MOUTH_INK, REGIONS, applyPose, walkPose } from './ajolote'
+import {
+  AJOLOTE_PAPER,
+  type Ajolote,
+  BARE_REGIONS,
+  type Filament,
+  BONE_PARENT,
+  BONE_PIVOT,
+  BONES,
+  FROZEN,
+  HEAD_BONE,
+  MOUTH_INK,
+  REGIONS,
+  applyPose,
+  idlePose,
+  swimPose,
+  walkPose,
+} from './ajolote'
 import s from './Ajolote.module.css'
 
 export type AjoloteView = 'side' | 'threequarter' | 'front' | 'top' | 'withfox'
@@ -36,19 +54,20 @@ const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 /** no paper on the gill stalks (the mouth and nostrils are ink: see MOUTH_INK) */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
 const EYE: EyeStyle = {
-  scale: 1.3,
+  // smaller than the burro's: bright, not bug-eyed, on the wide head
+  scale: 1.08,
   mound: false,
   iris: 0.66,
   rim: 'pink',
-  gaze: 'camera',
+  // looking where it goes, so orbiting never leaves the pupils rolled toward where the camera started
+  gaze: 'forward',
   // one slim rim, a deep berry (the body's hue, darker), hugging the eyeball
   rimColors: ['#8a2458', '#f59cc8'],
   rimTube: 0.0038,
   rimRadius: 0.061,
   innerTube: 0,
   irisColor: '#2a0e1c',
-  slide: 1.2,
-  converge: 0.12,
+  slide: 0.55,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */
@@ -112,9 +131,10 @@ function filamentMesh(list: Filament[]) {
   return mesh
 }
 
-/** an eye shows while its facing · the direction to the camera is above this (higher than the burro's: the eyes sit
- * on the head's rounded top sides, where a far eye seen edge-on would show its iris as a lump over the outline) */
-const EYE_HIDE = 0.15
+/** an eye shows while its facing · the direction to the camera is above this. Below zero: the eyes sit on the head's
+ * top sides, so from three-quarter and above the far eye still shows over the crown (the head hides the rest of it);
+ * only once it has turned well away is it hidden, so its iris can't poke through the far outline */
+const EYE_HIDE = -0.3
 
 const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
 
@@ -135,6 +155,28 @@ const VIEWS: Record<AjoloteView, ViewConfig> = {
     headYaw: 0.1,
   },
 }
+
+/** The animation panel: which clip, and how much of each motion (see walkPose / swimPose / idlePose). */
+const AJOLOTE_ANIM: AnimSpec = {
+  pinata: 'ajolote',
+  clips: [
+    { key: 'walk', label: 'Walk' },
+    { key: 'swim', label: 'Swim' },
+    { key: 'idle', label: 'Idle' },
+  ],
+  duration: 6,
+  channels: [
+    { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'body', label: 'Body bend', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'head', label: 'Head', value: 1 },
+    { key: 'gills', label: 'Gills', value: 1 },
+    { key: 'bob', label: 'Bob / breath', value: 1 },
+    { key: 'rate', label: 'Stride rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'swim'] },
+  ],
+}
+
+const CLIPS = { walk: walkPose, swim: swimPose, idle: idlePose } as const
 
 /** Soft round shadow texture (radial falloff). */
 function shadowTexture() {
@@ -171,7 +213,7 @@ function ajoloteSkin(ajolote: Ajolote, paper: PaperMode, strips: StripLook, tile
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function AjoloteBody(props: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook }) {
+function AjoloteBody(props: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook; anim: AnimControls }) {
   const ajolote = useBaked('ajolote', bakers.ajolote, EYE.scale, OUTLINE)
   return ajolote ? <AjoloteModel {...props} ajolote={ajolote} /> : null
 }
@@ -184,6 +226,7 @@ function AjoloteModel({
   flaps,
   look,
   tileLook,
+  anim,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -192,6 +235,7 @@ function AjoloteModel({
   flaps: boolean
   look: StripLook
   tileLook: TileLook
+  anim: AnimControls
 }) {
   const rig = useMemo(() => {
     const skin = ajoloteSkin(ajolote, paper, look, tileLook)
@@ -279,9 +323,13 @@ function AjoloteModel({
     })
   }
 
-  useFrame((state) => {
-    const t = state.clock.elapsedTime
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : walkPose(t, cfg.headYaw)
+  useFrame((state, dt) => {
+    // animation time and amounts from the panel (paused, scrubbed or sped up)
+    advance(anim, dt)
+    const v = anim.values
+    const amount = { legs: v.legs ?? 1, body: v.body ?? 1, tail: v.tail ?? 1, head: v.head ?? 1, gills: v.gills ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
+    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
@@ -328,8 +376,25 @@ function FoxShadow() {
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
 
-export function AjoloteStage({ view, freeze, paper, flaps, knobs }: { view: AjoloteView; freeze: boolean; paper: PaperMode; flaps?: boolean; knobs?: string }) {
+export function AjoloteStage({
+  view,
+  freeze,
+  paper,
+  flaps,
+  knobs,
+  clip,
+}: {
+  view: AjoloteView
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  knobs?: string
+  /** the animation to start with (walk | swim | idle) */
+  clip?: string
+}) {
   const cfg = VIEWS[view]
+  // frozen (screenshots): no panel, the rest pose
+  const { controls: anim, panel } = useAnimControls(AJOLOTE_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
@@ -346,7 +411,7 @@ export function AjoloteStage({ view, freeze, paper, flaps, knobs }: { view: Ajol
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} />
+        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
@@ -354,7 +419,9 @@ export function AjoloteStage({ view, freeze, paper, flaps, knobs }: { view: Ajol
           </group>
         )}
         <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
       </Canvas>
+      {panel}
     </div>
   )
 }

@@ -191,8 +191,16 @@ tassel, wing tabs.
   tail at 2× the stride, a slow breath (≈3.4 s) scaling the root.
 - Fox specifics: legs turn out as they fold so none passes through another (check numerically); anticipation on
   head turns; an S-swing tail.
-- **AnimPanel** (`paper/AnimPanel.tsx`): `useAnimControls(spec)` gives play/pause, speed, a scrubber and per-channel
-  sliders that the scene reads every frame without re-rendering. Add one to new animals for tuning.
+- **Clips**: each is a pure `clipPose(t, headYaw, amount)`; `amount` holds one number per motion (legs, head, tail,
+  bob…, 1 = as designed) and a `rate`. Give every animal a walk, an idle and one clip that suits it (the burro's trot,
+  the ajolote's swim).
+- **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
+  piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
+  `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so
+  screenshots are clean); in `useFrame` call `advance(anim, dt)` and pose from `anim.clip`, `anim.time` and
+  `anim.values`; put `<SceneStats controls={anim} />` inside the Canvas (triangles and draw calls) and `{panel}` after
+  it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
+  template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
 - Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
 
 ## 8. Baking
@@ -299,6 +307,11 @@ Texture
 Eyes
 - Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the
   live camera; portal keyed by the rig. Check the glint sits inside the iris in the front view.
+- Eyes not too big (the ajolote read bug-eyed at scale 1.3; 1.08 on its wide head). `gaze: 'camera'` aims at the
+  view's starting camera, not the live one, so after an orbit the pupils look off (rolled up from above): prefer
+  `gaze: 'forward'` with a small `slide`.
+- Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
+  so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
 
 Rendering
 - Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
@@ -314,7 +327,7 @@ Process
 - [ ] `<name>.ts`: parts → plain field → face → carve → surface nets → attributes → skin → paint → flaps/cards
 - [ ] Registered in `bakers.ts`; bakes in a few seconds
 - [ ] Stage: opaque canvas, lights, views incl. `withfox`, keyed eye portal, per-frame eye hide, paper modes, knobs,
-      freeze, animation (+ AnimPanel)
+      freeze, animation clips + the animation panel (in `PINATAS`, `?clip=`)
 - [ ] Route with `view`, `freeze`, `paper`, `flaps`, `knobs`
 - [ ] Sibling reference renders shot; loop run; verifier ≥ 8 or remaining must-fix list reported
 - [ ] `pnpm exec tsc --noEmit -p .` passes; no page errors; orbit + reload checked
