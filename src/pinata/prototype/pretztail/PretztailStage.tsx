@@ -7,7 +7,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
-import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, type StripOptions, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -413,6 +413,7 @@ export function PretztailStage({
         <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} clip={clip} />
         {!freeze && <Clock anim={anim} />}
         <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
       </Canvas>
       {panel}
     </div>

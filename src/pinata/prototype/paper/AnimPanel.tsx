@@ -3,6 +3,7 @@
 // slider per motion (how much of it, 0 = off).
 // The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
 // never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
+import { useFrame, useThree } from '@react-three/fiber'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import s from './AnimPanel.module.css'
 
@@ -53,6 +54,22 @@ export interface AnimControls {
   /** the selected clip's key */
   clip: string
   values: Record<string, number>
+  /** what the last frame drew, written by <SceneStats> */
+  stats: { triangles: number; calls: number }
+}
+
+/**
+ * Put inside the Canvas: copies the renderer's per-frame counts (triangles and draw calls, everything drawn:
+ * the piñata, its eyes and flaps, the shadow) into the controls for the panel to show.
+ */
+export function SceneStats({ controls }: { controls: AnimControls }) {
+  const gl = useThree((s) => s.gl)
+  // runs before this frame's render, so it reads the previous frame's totals (info resets each render)
+  useFrame(() => {
+    controls.stats.triangles = gl.info.render.triangles
+    controls.stats.calls = gl.info.render.calls
+  })
+  return null
 }
 
 /** Advance the animation clock; returns the animation-time step (0 while paused). */
@@ -71,7 +88,7 @@ export function useAnimControls(
   { hidden = false, clip }: { hidden?: boolean; clip?: string } = {},
 ): { controls: AnimControls; panel: ReactNode } {
   const controls = useMemo<AnimControls>(
-    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec) }),
+    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec), stats: { triangles: 0, calls: 0 } }),
     [spec, clip],
   )
   const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} />
@@ -88,6 +105,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
   const [open, setOpen] = useState(true)
   const scrub = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLOutputElement>(null)
+  const tris = useRef<HTMLOutputElement>(null)
 
   // the scrubber and readout follow the clock without re-rendering
   useEffect(() => {
@@ -96,6 +114,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
       const t = controls.time % spec.duration
       if (scrub.current && document.activeElement !== scrub.current) scrub.current.value = String(t)
       if (clock.current) clock.current.textContent = `${t.toFixed(2)} s`
+      if (tris.current) tris.current.textContent = `${controls.stats.triangles.toLocaleString('en-US')} triangles · ${controls.stats.calls} draw calls`
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -169,6 +188,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
           </label>
         )}
       </div>
+      <output ref={tris} className={s.stats} aria-live="off" />
       <header className={s.head}>
         <button type="button" className={s.play} onClick={() => play(!playing)} aria-label={playing ? 'Pause' : 'Play'}>
           {playing ? '❚❚' : '▶'}

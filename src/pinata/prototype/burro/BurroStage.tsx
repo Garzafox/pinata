@@ -1,4 +1,4 @@
-// PROTOTYPE — el burro walking on a plain stage (?view=side|threequarter|front|withfox, ?freeze=1).
+// PROTOTYPE — el burro on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|trot|idle, ?freeze=1), with the animation panel.
 // Same paper, lights and eye as the fox and the colibrí so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
@@ -11,10 +11,27 @@ import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flap
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
-import { BARE_REGIONS, BONE_PARENT, BONE_PIVOT, BONES, BURRO_PAPER, type Burro, FROZEN, HEAD_BONE, MOUTH_INK, REGIONS, TAIL_BONE, applyPose, walkPose } from './burro'
+import {
+  BARE_REGIONS,
+  BONE_PARENT,
+  BONE_PIVOT,
+  BONES,
+  BURRO_PAPER,
+  type Burro,
+  FROZEN,
+  HEAD_BONE,
+  MOUTH_INK,
+  REGIONS,
+  TAIL_BONE,
+  applyPose,
+  idlePose,
+  trotPose,
+  walkPose,
+} from './burro'
 import s from './Burro.module.css'
 
 export type BurroView = 'side' | 'threequarter' | 'front' | 'withfox'
@@ -122,7 +139,28 @@ function burroSkin(burro: Burro, paper: PaperMode, strips: StripLook, tiles: Til
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function BurroBody(props: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook }) {
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose). */
+const BURRO_ANIM: AnimSpec = {
+  pinata: 'burro',
+  clips: [
+    { key: 'walk', label: 'Walk' },
+    { key: 'trot', label: 'Trot' },
+    { key: 'idle', label: 'Idle' },
+  ],
+  duration: 6,
+  channels: [
+    { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'head', label: 'Head', value: 1 },
+    { key: 'ears', label: 'Ears', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'bob', label: 'Body bob', value: 1 },
+    { key: 'rate', label: 'Stride rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'trot'] },
+  ],
+}
+
+const CLIPS = { walk: walkPose, trot: trotPose, idle: idlePose } as const
+
+function BurroBody(props: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook; anim: AnimControls }) {
   const burro = useBaked('burro', bakers.burro, EYE.scale, OUTLINE)
   return burro ? <BurroModel {...props} burro={burro} /> : null
 }
@@ -135,6 +173,7 @@ function BurroModel({
   flaps,
   look,
   tileLook,
+  anim,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -143,6 +182,7 @@ function BurroModel({
   flaps: boolean
   look: StripLook
   tileLook: TileLook
+  anim: AnimControls
 }) {
   const rig = useMemo(() => {
     const skin = burroSkin(burro, paper, look, tileLook)
@@ -231,9 +271,13 @@ function BurroModel({
   }
 
   const shadow = useRef<THREE.Mesh>(null)
-  useFrame((state) => {
-    const t = state.clock.elapsedTime
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : walkPose(t, cfg.headYaw)
+  useFrame((state, dt) => {
+    // animation time and amounts from the panel (paused, scrubbed or sped up)
+    advance(anim, dt)
+    const v = anim.values
+    const amount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
+    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
@@ -273,8 +317,25 @@ function BurroModel({
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
 
-export function BurroStage({ view, freeze, paper, flaps, knobs }: { view: BurroView; freeze: boolean; paper: PaperMode; flaps?: boolean; knobs?: string }) {
+export function BurroStage({
+  view,
+  freeze,
+  paper,
+  flaps,
+  knobs,
+  clip,
+}: {
+  view: BurroView
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  knobs?: string
+  /** the animation to start with (walk | trot | idle) */
+  clip?: string
+}) {
   const cfg = VIEWS[view]
+  // frozen (screenshots): no panel, the standing pose
+  const { controls: anim, panel } = useAnimControls(BURRO_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
@@ -291,14 +352,16 @@ export function BurroStage({ view, freeze, paper, flaps, knobs }: { view: BurroV
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <BurroBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} />
+        <BurroBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
           </group>
         )}
         <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
       </Canvas>
+      {panel}
     </div>
   )
 }

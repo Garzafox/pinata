@@ -983,27 +983,91 @@ const STRIDE = 1.15
 /** leg phases: diagonal pairs (FL with BR, FR with BL) move together */
 const LEG_PHASE = [0, Math.PI, Math.PI, 0]
 
+/** How much of each motion (1 = as designed, 0 = still) and the stride rate (× the walk's). */
+export interface BurroAmount {
+  legs: number
+  head: number
+  ears: number
+  tail: number
+  bob: number
+  rate: number
+}
+
+export const BURRO_AMOUNT: BurroAmount = { legs: 1, head: 1, ears: 1, tail: 1, bob: 1, rate: 1 }
+
 /** The walk cycle on the spot, with a slow breath under it. */
-export function walkPose(t: number, headYaw = 0): BurroPose {
-  const ph = (2 * Math.PI * t) / STRIDE
-  const hip = LEG_PHASE.map((o, i) => (i < 2 ? 0.4 : 0.36) * Math.sin(ph + o)) as BurroPose['hip']
+export function walkPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): BurroPose {
+  const ph = (2 * Math.PI * t * a.rate) / STRIDE
+  const hip = LEG_PHASE.map((o, i) => a.legs * (i < 2 ? 0.4 : 0.36) * Math.sin(ph + o)) as BurroPose['hip']
   // the knee folds while the leg swings forward (hip angle rising), lifting the hoof well clear
-  const knee = LEG_PHASE.map((o) => 0.95 * Math.max(0, Math.cos(ph + o)) ** 1.3) as BurroPose['knee']
+  const knee = LEG_PHASE.map((o) => a.legs * 0.95 * Math.max(0, Math.cos(ph + o)) ** 1.3) as BurroPose['knee']
   const slow = Math.sin(2 * Math.PI * 0.27 * t)
   return {
     // lowest when the legs are spread (twice a stride), so the planted hooves stay on the ground
-    bob: -0.017 * (1 - Math.cos(2 * ph)),
+    bob: -a.bob * 0.017 * (1 - Math.cos(2 * ph)),
     breath: 1 + 0.008 * Math.sin((2 * Math.PI * t) / 3.4),
-    neck: 0.08 * Math.sin(2 * ph + 1.1),
-    nod: 0.14 * Math.sin(2 * ph + 0.3),
+    neck: a.head * 0.08 * Math.sin(2 * ph + 1.1),
+    nod: a.head * 0.14 * Math.sin(2 * ph + 0.3),
     headYaw,
     // the ears flop with each step (lagging the nod) and drift slowly
-    earBack: [0.1 + 0.22 * Math.sin(2 * ph - 0.6) + 0.05 * slow, 0.1 + 0.22 * Math.sin(2 * ph - 0.2) - 0.05 * slow],
-    earOut: [0.08 + 0.15 * Math.sin(ph + 0.4), 0.08 - 0.15 * Math.sin(ph + 0.4)],
-    tailSwing: 0.42 * Math.sin(ph + 0.9),
-    tailLift: 0.16 + 0.1 * Math.sin(2 * ph),
+    earBack: [0.1 + a.ears * (0.22 * Math.sin(2 * ph - 0.6) + 0.05 * slow), 0.1 + a.ears * (0.22 * Math.sin(2 * ph - 0.2) - 0.05 * slow)],
+    earOut: [0.08 + a.ears * 0.15 * Math.sin(ph + 0.4), 0.08 - a.ears * 0.15 * Math.sin(ph + 0.4)],
+    tailSwing: a.tail * 0.42 * Math.sin(ph + 0.9),
+    tailLift: 0.16 + a.tail * 0.1 * Math.sin(2 * ph),
     hip,
     knee,
+  }
+}
+
+/** A trot: the walk's diagonal gait, quicker, with longer strides and a springier bounce (the ears bounce more). */
+export function trotPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): BurroPose {
+  const p = walkPose(t, headYaw, { ...a, rate: a.rate * 1.75, legs: a.legs * 1.15, bob: a.bob * 2.4, ears: a.ears * 1.3 })
+  return { ...p, neck: p.neck + 0.06, tailLift: p.tailLift + 0.08 }
+}
+
+/**
+ * Standing about: square on its legs, a slow breath, the head looking around (held turns), the ears flopping
+ * on their own, the tail swishing now and then, and a front hoof stamping every few seconds.
+ */
+export function idlePose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): BurroPose {
+  const looks: [number, number][] = [
+    [0, 0],
+    [0.35, 0.05],
+    [0.35, -0.08],
+    [-0.25, 0.02],
+    [0, 0.12],
+  ]
+  const hold = 1.7
+  const i = Math.floor(t / hold)
+  const k = Math.min(1, (t - i * hold) / 0.35)
+  const ease = k * k * (3 - 2 * k)
+  const from = looks[(i + looks.length - 1) % looks.length]!
+  const to = looks[i % looks.length]!
+  const look = [from[0] + (to[0] - from[0]) * ease, from[1] + (to[1] - from[1]) * ease]
+  // one ear, then the other, flicks back (quick out, slower settle)
+  const flick = (period: number, at: number) => {
+    const x = ((t % period) / period - at) * period
+    return x > 0 ? Math.exp(-x * 5) * Math.min(1, x * 18) : 0
+  }
+  // a tail swish every 2.6 s, a front hoof stamp every 4.3 s
+  const sw = (t % 2.6) / 2.6
+  const swish = Math.sin(sw * Math.PI * 4) * Math.exp(-(((sw - 0.25) / 0.18) ** 2))
+  const st = (t % 4.3) / 4.3
+  const stamp = Math.exp(-(((st - 0.5) / 0.05) ** 2))
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    bob: a.bob * -0.006 * (1 - breath),
+    breath: 1 + a.bob * 0.012 * breath,
+    neck: a.head * (0.03 * breath + 0.5 * look[1]! * 0.5),
+    nod: a.head * look[1]!,
+    headYaw: headYaw + a.head * look[0]!,
+    earBack: [0.04 + a.ears * 0.5 * flick(3.1, 0.2), 0.04 + a.ears * 0.5 * flick(3.9, 0.65)],
+    earOut: [0.04 + a.ears * 0.05 * Math.sin(t * 0.9), 0.04 + a.ears * 0.05 * Math.sin(t * 0.7 + 1)],
+    tailSwing: a.tail * 0.5 * swish,
+    tailLift: 0.12 + a.tail * 0.06 * Math.abs(swish),
+    hip: [a.legs * 0.25 * stamp, 0, 0, 0],
+    knee: [a.legs * 0.8 * stamp, 0, 0, 0],
   }
 }
 

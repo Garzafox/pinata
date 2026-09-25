@@ -4,6 +4,7 @@
 // ?view=side (profile, facing right) · threequarter (from the front-right, a little above) · front (head-on) · withfox (next to the fox)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps and paper cards on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
+// ?clip=walk (default) | trot | idle — the animation to start with (also picked in the panel).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -16,6 +17,7 @@ export const Route = createFileRoute('/prototype/burro')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
+    clip: z.enum(['walk', 'trot', 'idle']).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Burro — prototype' }] }),
   ssr: false,
@@ -23,6 +25,6 @@ export const Route = createFileRoute('/prototype/burro')({
 })
 
 function Burro() {
-  const { view, freeze, paper, flaps, knobs } = Route.useSearch()
-  return <BurroStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} />
+  const { view, freeze, paper, flaps, knobs, clip } = Route.useSearch()
+  return <BurroStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} />
 }

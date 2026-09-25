@@ -47,6 +47,13 @@
   color: var(--panel-muted);
 }
 
+.stats {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;

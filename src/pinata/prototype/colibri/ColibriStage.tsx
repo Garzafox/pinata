@@ -11,7 +11,7 @@ import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flap
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
-import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
@@ -466,6 +466,7 @@ export function ColibriStage({
         {/* the fox idles on the bird's clock (its own motions at their defaults) */}
         {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} />}
         <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
       </Canvas>
       {panel}
     </div>
