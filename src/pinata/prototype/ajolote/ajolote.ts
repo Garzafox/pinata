@@ -74,6 +74,15 @@ const NECK_PTS: V3[] = [
 ]
 const NECK_R = [0.13, 0.1]
 
+/** The whole head (every variant, its cheeks, and the gill roots, eyes, mouth, nostrils and blush on it) is drawn this
+ * much smaller than its numbers below, about HEAD_ANCHOR (where the neck meets it), so it sits on the neck the same. */
+export const HEAD_K = 0.85
+const HEAD_ANCHOR: V3 = [0.28, 0.2, 0]
+/** a head point (as written below) → where it is drawn */
+const hk = (p: V3): V3 => [HEAD_ANCHOR[0] + (p[0] - HEAD_ANCHOR[0]) * HEAD_K, HEAD_ANCHOR[1] + (p[1] - HEAD_ANCHOR[1]) * HEAD_K, HEAD_ANCHOR[2] + (p[2] - HEAD_ANCHOR[2]) * HEAD_K]
+const hx = (x: number) => HEAD_ANCHOR[0] + (x - HEAD_ANCHOR[0]) * HEAD_K
+const hy = (y: number) => HEAD_ANCHOR[1] + (y - HEAD_ANCHOR[1]) * HEAD_K
+
 /** the tail: out from the hips, tapering strongly to a soft point, flattened side to side (the fins add the height) */
 const TAIL_PTS: V3[] = [
   [-0.22, 0.16, 0],
@@ -221,6 +230,8 @@ const GILL_FAN: V3 = [0.5, 0.45, 0.35]
 const GILL_R = [0.025, 0.018, 0.0155, 0.014, 0.0128, 0.0115, 0.0102, 0.0088, 0.0074]
 /** the gills' union with each other on a side (their roots merge into one base), and their soft fillet onto the head */
 const GILL_UNION_K = 0.02
+/** the gills shrink less than the head: they're its signature */
+const GILL_LEN_K = (1 + HEAD_K) / 2
 const GILL_K = 0.055
 
 interface Gill {
@@ -238,13 +249,14 @@ function gillBranches(): Gill[] {
   const out: Gill[] = []
   for (const side of [1, -1] as const)
     GILLS.forEach((g, i) => {
-      const root: V3 = [g.root[0], g.root[1], g.root[2] * side]
+      // rooted where the smaller head puts them, a little shorter with it (they stay the head's crown)
+      const root: V3 = hk([g.root[0], g.root[1], g.root[2] * side])
       const d = norm([g.dir[0], g.dir[1], g.dir[2] * side])
       const n = GILL_R.length - 1
       const pts: V3[] = []
       for (let s = 0; s <= n; s++) {
         const u = s / n
-        pts.push(add(add(root, d, g.len * u), g.bend, u * u))
+        pts.push(add(add(root, d, g.len * GILL_LEN_K * u), g.bend, u * u))
       }
       const radii = GILL_R.map((r) => Math.max(0.0075, r * g.k))
       const name = `gill${side === 1 ? 'L' : 'R'}${i}`
@@ -456,11 +468,12 @@ function coreParts(h: HeadShape): Part[] {
   parts.push(tube('torso', [CHEST, HIPS], BODY_R, 0))
   parts.push(ellipsoid('belly', [-0.05, 0.128, 0], [0.3, 0.108, 0.152], 0.07))
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.07))
-  const ell = (name: string, e: Ell) => ellipsoid(name, e.c, e.r, e.k)
+  const ell = (name: string, e: Ell) => ellipsoid(name, hk(e.c), mul(e.r, HEAD_K), e.k * HEAD_K)
   parts.push(ell('cranium', h.cranium))
   // full cheeks at the back of the head, where the gills root: the head's widest point
-  parts.push(ellipsoid('cheekL', [0.36, 0.235, 0.13], [0.13, 0.118, 0.12], 0.06))
-  parts.push(ellipsoid('cheekR', [0.36, 0.235, -0.13], [0.13, 0.118, 0.12], 0.06))
+  const cheek: Ell = { c: [0.36, 0.235, 0.13], r: [0.13, 0.118, 0.12], k: 0.06 }
+  parts.push(ell('cheekL', cheek))
+  parts.push(ell('cheekR', mirror(cheek)))
   // the front of the head
   parts.push(ell('snout', h.snout))
   parts.push(ell('jowlL', h.jowl))
@@ -587,9 +600,10 @@ function regionOf(part: Part, info: PartInfo, jit: number, p: V3, h: HeadShape):
     }
   }
   if (HEAD_PARTS.has(name)) {
-    if (y + jit * 0.3 < CHIN_Y) return 'cream'
-    const b = Math.hypot(x - h.blush.c[0], y - h.blush.c[1], Math.abs(z) - h.blush.c[2])
-    if (b < h.blush.r) return 'blush'
+    if (y + jit * 0.3 < hy(CHIN_Y)) return 'cream'
+    const bc = hk(h.blush.c)
+    const b = Math.hypot(x - bc[0], y - bc[1], Math.abs(z) - bc[2])
+    if (b < h.blush.r * HEAD_K) return 'blush'
   }
   // the collar ring just behind the head, round the neck down to the belly (no jitter: a clean ring)
   if (x < COLLAR[2] && x >= COLLAR[0] && y + jit * 0.4 >= BELLY_Y) return x >= COLLAR[1] ? 'turquoise' : 'yellow'
@@ -856,7 +870,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
     // where the head's ray meets it, turned a little from the surface normal toward the front (so head-on the iris and
     // glint sit square in the white rather than slid out by the eye's own tilt)
     const { from, dir, turn } = spot
-    const hit = hitSurface(f, from, norm([dir[0], dir[1], dir[2] * side]))
+    const hit = hitSurface(f, hk(from), norm([dir[0], dir[1], dir[2] * side]))
     const n = norm(add(hit.n, [turn[0], turn[1], turn[2] * side]))
     return { p: add(hit.p, n, -EYE_SINK * S), n, up: [0, 1, 0], fwd: [1, 0, 0] }
   })
@@ -866,7 +880,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
   const nostrils: Part[] = []
   const strokes: { p: V3; n: V3; w: number }[][] = []
   for (const side of [1, -1]) {
-    const { p, n } = hitSurface(f, [0.45, 0.25, 0], norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side]))
+    const { p, n } = hitSurface(f, hk([0.45, 0.25, 0]), norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side]))
     const along = norm(tangent([-0.35, 0, side], n))
     const across = mul(cross(n, along), side)
     for (const b of NOSTRIL_BLOBS) {
@@ -889,7 +903,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
     // low and nearly level round the front and along the jaw (side-on it follows the jaw line), then curling up into
     // the corners (head-on: a wide U, its corners turned up)
     const dy = MOUTH.drop + MOUTH.curl * (0.32 * s * s + 0.68 * smooth(0.45, 1, Math.abs(s)) ** 1.4)
-    const { p } = hitSurface(f, MOUTH.c, norm([Math.cos(th), dy, Math.sin(th)]), 0.6)
+    const { p } = hitSurface(f, hk(MOUTH.c), norm([Math.cos(th), dy, Math.sin(th)]), 0.6)
     rough.push({ p, r: GROOVE_R.corner + (GROOVE_R.mid - GROOVE_R.corner) * (1 - smooth(0.7, 1, Math.abs(s))) })
   }
   const cum = [0]
@@ -1011,7 +1025,7 @@ function face(f: Field, eyeScale: number, spot: EyeSpot) {
     if (Math.hypot(...sub(p, mouthC)) > mouthR) return false
     return line.some((q) => Math.hypot(...sub(p, q)) < 0.03)
   }
-  const nose = hitSurface(f, [0.45, 0.25, 0], [1, 0.3, 0]).p
+  const nose = hitSurface(f, hk([0.45, 0.25, 0]), [1, 0.3, 0]).p
   return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, nearFeature }
 }
 
@@ -1225,7 +1239,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
     shade[i] = shadeAt(p)
     const w = weights(p)
     // only where the surface faces forward: on the snout's sides the forward plane would smear its tiles
-    bias[i * 3] = FRONT_BIAS * w[HEAD_BONE]! * smooth(0.5, 0.58, p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
+    bias[i * 3] = FRONT_BIAS * w[HEAD_BONE]! * smooth(hx(0.5), hx(0.58), p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
     let spine = 0
     for (const bn of SPINE_BONES) spine += w[bn]!
     bias[i * 3 + 2] =
