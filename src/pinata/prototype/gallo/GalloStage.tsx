@@ -1,5 +1,6 @@
-// PROTOTYPE — el gallo on a plain stage (?view=side|threequarter|front|back|withfox|low, ?clip=walk|idle|eat|crow, ?freeze=1,
-// ?at=<s>: with freeze, the clip held at that time), with the animation panel.
+// PROTOTYPE — el gallo on a plain stage (?view=side|threequarter|front|back|withfox|low, ?clip=walk|idle|eat|crow|flap|fight,
+// ?freeze=1, ?at=<s>: with freeze, the clip held at that time), with the animation panel. The fight brings on a rival
+// (the same bird repainted, RIVAL_PALETTE) facing it.
 // Same paper, lights and eye as the fox and the colibrí so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips).
@@ -20,23 +21,33 @@ import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
+  BODY_BONE,
   BONE_PARENT,
   BONE_PIVOT,
   BONES,
+  FIGHT_GAP,
   FROZEN,
-  GALLO_PAPER,
   GRAIN_X,
   type Gallo,
   type GalloPose,
   HEAD_BONE,
   MESH_SIMPLIFY,
   MOUTH_INK,
+  PALETTE,
   REGIONS,
+  RIVAL_PALETTE,
+  WING_ARM,
+  WING_FOLD_Q,
+  type WingRig,
   applyPose,
   crowPose,
   eatPose,
+  fightPose,
+  flapPose,
+  galloPaper,
   idlePose,
   walkPose,
+  wingRig,
 } from './gallo'
 import s from './Gallo.module.css'
 
@@ -129,20 +140,35 @@ function shadowTexture() {
   return t
 }
 
-/** The body paper: the tile mosaic (flat or with relief), or the strip paper. */
-function galloSkin(gallo: Gallo, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+/** The body paper: the tile mosaic (flat or with relief), or the strip paper; and the wings' (always the mosaic).
+ * `rival`: the fight's rival's colours. */
+function galloSkin(gallo: Gallo, paper: PaperMode, strips: StripLook, tiles: TileLook, rival: boolean) {
+  const colors = galloPaper(rival ? RIVAL_PALETTE : PALETTE)
+  const wings = tileMaterial(gallo.wings.tiles, tiles, colors)
   if (paper === 'strips') {
     const keepOff = gallo.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
-    const p = stripPaper(gallo.tiles, strips, GALLO_PAPER(), { keepOff, bare: BARE })
-    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+    const p = stripPaper(gallo.tiles, strips, colors, { keepOff, bare: BARE })
+    return {
+      material: p.base as THREE.Material,
+      shells: p.shells as THREE.Material[],
+      wings: wings.material as THREE.Material,
+      dispose: () => {
+        p.dispose()
+        wings.material.dispose()
+        wings.texture.dispose()
+      },
+    }
   }
-  const { material, texture } = tileMaterial(gallo.tiles, tiles, GALLO_PAPER(), { bare: BARE, ink: MOUTH_INK, bias: true, shade: true, line: true })
+  const { material, texture } = tileMaterial(gallo.tiles, tiles, colors, { bare: BARE, ink: MOUTH_INK, bias: true, shade: true, line: true })
   return {
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
+    wings: wings.material as THREE.Material,
     dispose: () => {
       material.dispose()
       texture.dispose()
+      wings.material.dispose()
+      wings.texture.dispose()
     },
   }
 }
@@ -155,23 +181,40 @@ const GALLO_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'eat', label: 'Peck (eat)' },
     { key: 'crow', label: 'Crow' },
+    { key: 'flap', label: 'Flap wings' },
+    { key: 'fight', label: 'Fight (with a rival)' },
   ],
   duration: 6,
   channels: [
-    { key: 'legs', label: 'Legs', value: 1, only: ['walk'] },
+    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'fight'] },
     { key: 'head', label: 'Head & neck', value: 1 },
     { key: 'wings', label: 'Wings', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'bob', label: 'Body', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'crow'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'crow', 'flap', 'fight'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, crow: crowPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, crow: crowPose, flap: flapPose, fight: fightPose } as const
 
 export type GalloMesh = 'simple' | 'full'
 
-function GalloBody({ mesh, ...props }: { cfg: ViewConfig; freeze: boolean; at?: number; paper: PaperMode; flaps: boolean; mesh: GalloMesh; look: StripLook; tileLook: TileLook; anim: AnimControls }) {
+function GalloBody({
+  mesh,
+  ...props
+}: {
+  cfg: ViewConfig
+  freeze: boolean
+  at?: number
+  paper: PaperMode
+  flaps: boolean
+  mesh: GalloMesh
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+  /** the fight's rival: shown only during the fight, facing the gallo */
+  rival?: boolean
+}) {
   const gallo = useBaked('gallo', bakers.gallo, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return gallo ? <GalloModel {...props} gallo={gallo} /> : null
 }
@@ -186,6 +229,7 @@ function GalloModel({
   look,
   tileLook,
   anim,
+  rival = false,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -196,9 +240,10 @@ function GalloModel({
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
+  rival?: boolean
 }) {
   const rig = useMemo(() => {
-    const skin = galloSkin(gallo, paper, look, tileLook)
+    const skin = galloSkin(gallo, paper, look, tileLook, rival)
     // the bones, each at its pivot relative to its parent's
     const bones = BONES.map(() => new THREE.Bone())
     bones.forEach((b, i) => {
@@ -236,6 +281,27 @@ function GalloModel({
         attach[i]!.add(m)
         flapMeshes.push(m)
       })
+    // the wings: each an arm hinged on the body (its folded rest pose undone, so it turns in its own open frame) and a
+    // hand hinged on the arm's wrist (see wingRig)
+    const f = gallo.wings.fold
+    const unfold = WING_FOLD_Q.clone().invert()
+    const wings = ([0, 1] as const).map((side) => {
+      const m = side ? -1 : 1
+      const arm = new THREE.Group()
+      const undo = new THREE.Group()
+      undo.quaternion.set(unfold.x * m, unfold.y * m, unfold.z, unfold.w)
+      const armMesh = new THREE.Mesh(gallo.wings.pieces[side * 2], skin.wings)
+      armMesh.position.set(-f[0], -f[1], -f[2] * m)
+      undo.add(armMesh)
+      const hand = new THREE.Group()
+      const handMesh = new THREE.Mesh(gallo.wings.pieces[side * 2 + 1], skin.wings)
+      handMesh.position.set(0, 0, -WING_ARM * m)
+      hand.add(handMesh)
+      arm.add(undo, hand)
+      attach[BODY_BONE]!.add(arm)
+      const at: WingRig = { armPos: new THREE.Vector3(), armQ: new THREE.Quaternion(), handPos: new THREE.Vector3(), handQ: new THREE.Quaternion() }
+      return { side, arm, hand, at }
+    })
     const group = new THREE.Group()
     group.add(body, ...shells)
     const dispose = () => {
@@ -245,20 +311,30 @@ function GalloModel({
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
-  }, [gallo, paper, flaps, look, tileLook])
+    return { group, bones, wings, headAttach: attach[HEAD_BONE]!, dispose }
+  }, [gallo, paper, flaps, look, tileLook, rival])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => gallo.body.dispose(), [gallo])
 
+  // where it stands: its view's place, or in the fight, FIGHT_GAP back from the middle (the rival across from it,
+  // turned to face it)
+  const place = useMemo(() => {
+    const { pos, yaw } = cfg.gallo
+    const fwd: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)]
+    const at = (d: number): V3 => [pos[0] + fwd[0] * d, pos[1], pos[2] + fwd[2] * d]
+    return { home: cfg.gallo, fight: rival ? { pos: at(FIGHT_GAP), yaw: yaw + Math.PI } : { pos: at(-FIGHT_GAP), yaw } }
+  }, [cfg, rival])
   // the camera in the gallo's rest space (the eyes look forward, but Eye takes it)
   const camLocal = useMemo(() => {
+    const p = rival ? place.fight : place.home
     const m = new THREE.Matrix4().compose(
-      new THREE.Vector3(...cfg.gallo.pos),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cfg.gallo.yaw),
+      new THREE.Vector3(...p.pos),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw),
       new THREE.Vector3(1, 1, 1),
     )
     return new THREE.Vector3(...cfg.cam).applyMatrix4(m.invert())
-  }, [cfg])
+  }, [cfg, place, rival])
+  const outer = useRef<THREE.Group>(null)
 
   // An eye turned well away from the camera is behind the head; hide it so its rim can't poke through the outline.
   // Checked every frame against the live camera, so orbiting and head turns never leave an eye missing.
@@ -289,10 +365,20 @@ function GalloModel({
     const v = anim.values
     const amount = { legs: v.legs ?? 1, head: v.head ?? 1, wings: v.wings ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
+    const fight = clip === 'fight'
+    if (outer.current) {
+      const p = fight ? place.fight : place.home
+      outer.current.position.set(...p.pos)
+      outer.current.rotation.set(0, p.yaw, 0)
+      outer.current.visible = !rival || fight
+    }
+    if (rival && !fight) return
+    const role = rival ? 1 : 0
+    const clipPose = (t: number, yaw: number, amt?: typeof amount) => (fight ? fightPose(t, yaw, amt, role) : CLIPS[clip](t, yaw, amt))
     let pose: GalloPose
-    if (freeze) pose = at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)
+    if (freeze) pose = at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : clipPose(at, cfg.headYaw)
     else {
-      pose = CLIPS[clip](anim.time, cfg.headYaw, amount)
+      pose = clipPose(anim.time, cfg.headYaw, amount)
       if (clip === 'idle') {
         const k = anim.playing ? 1 - Math.exp(-step * 18) : 1
         darts.current = [darts.current[0] + (pose.headYaw - darts.current[0]) * k, darts.current[1] + (pose.nod - darts.current[1]) * k]
@@ -300,10 +386,17 @@ function GalloModel({
       }
     }
     applyPose(rig.bones, pose)
+    for (const w of rig.wings) {
+      wingRig(pose, w.side, gallo.wings.fold, w.at)
+      w.arm.position.copy(w.at.armPos)
+      w.arm.quaternion.copy(w.at.armQ)
+      w.hand.position.copy(w.at.handPos)
+      w.hand.quaternion.copy(w.at.handQ)
+    }
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     // a tuft of grass to peck at, only for the eat clip (not under the frozen standing pose)
-    grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
+    grass.mesh.visible = clip === 'eat' && !rival && !(freeze && at === undefined)
     if (shadow.current) {
       // the shadow tightens a touch as the body rises
       const k = 1 - pose.bob * 2
@@ -315,7 +408,7 @@ function GalloModel({
   useEffect(() => () => shadowTex.dispose(), [shadowTex])
 
   return (
-    <group position={cfg.gallo.pos} rotation-y={cfg.gallo.yaw}>
+    <group ref={outer} position={cfg.gallo.pos} rotation-y={cfg.gallo.yaw}>
       <primitive object={rig.group} />
       <primitive object={grass.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
@@ -357,7 +450,7 @@ export function GalloStage({
   flaps?: boolean
   mesh?: GalloMesh
   knobs?: string
-  /** the animation to start with (walk | idle | eat | crow) */
+  /** the animation to start with (walk | idle | eat | crow | flap | fight) */
   clip?: string
   /** with freeze: hold the clip at this time (s) instead of the standing pose */
   at?: number
@@ -382,6 +475,7 @@ export function GalloStage({
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
         <GalloBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        <GalloBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} rival />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

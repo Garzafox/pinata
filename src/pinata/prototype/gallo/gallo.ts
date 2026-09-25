@@ -169,22 +169,9 @@ const COMB = {
  * than the beak), flattened side to side */
 const WATTLE = { top: [0.418, 0.848, 0.018] as V3, bottom: [0.408, 0.777, 0.034] as V3, r: [0.02, 0.036] as [number, number], flat: 0.7 }
 
-/**
- * The folded wing shields on the flanks: a raised plate lying on the body (a shell WING_T proud of the trunk's
- * surface) cut to a tapered outline in the side plane, round at the shoulder and narrowing back to a point (the folded
- * primaries) toward the tail. [front centre (x, y), its radius, the tip, its radius]
- */
-const WING = { a: [0.1, 0.545] as [number, number], ra: 0.082, b: [-0.198, 0.418] as [number, number], rb: 0.022 }
-/** how far the wing plate stands proud of the body in its middle and at its outline, how round its rim is, and how
- * far in from its outline it rises to full height (so its edge is a low rounded bevel into the body, a soft shield
- * rather than a card laid on it) */
-const WING_T = 0.028
-const WING_T_EDGE = 0.012
-const WING_ROUND = 0.012
-const WING_EDGE = 0.045
-/** the turquoise bar across the folded wing: whole tile rows (side-plane rows are TILE_H tall from y = 0), so its
- * edges run straight along the rows instead of stepping */
-const WING_BAR: [number, number] = [0.445, 0.495]
+/** the turquoise bar across the folded wing (y, rest pose): whole tile rows (side-plane rows are TILE_H tall from
+ * y = 0), so its edges run straight along the rows instead of stepping */
+const WING_BAR: [number, number] = [0.5, 0.55]
 
 /** the rump's plume root (the coverts' mass the sickles grow out of) */
 const TAIL_BASE_C: V3 = [-0.25, 0.52, 0]
@@ -288,9 +275,7 @@ function bodyParts(): Part[] {
   parts.push(ellipsoid('rump', RUMP_C, RUMP_R, 0.09, tilted(RUMP_TILT)))
   // the belly's fluff, low and wide between the thighs, so head-on it overhangs them
   parts.push(ellipsoid('belly', BELLY_C, BELLY_R, 0.08))
-  // the wings lie on the trunk (before the cape and the neck, which blend over their shoulders)
-  const trunk = fieldOf([...parts])
-  for (const side of [1, -1] as const) parts.push(wingPart(side, trunk))
+  // (the wings are hinged pieces of their own, lying on the flanks: see wingPieces)
   parts.push(ellipsoid('cape', CAPE_C, CAPE_R, 0.08, tilted(-0.15)))
   parts.push(ellipsoid('tailBase', TAIL_BASE_C, TAIL_BASE_R, 0.07, tilted(TAIL_BASE_TILT)))
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.08))
@@ -307,54 +292,6 @@ function bodyParts(): Part[] {
   }
   parts.push(combPart())
   return parts
-}
-
-/** 2D distance to a capsule tapering from radius ra at a to rb at b (exact) */
-function taperedCapsule(x: number, y: number, a: [number, number], b: [number, number], ra: number, rb: number) {
-  const px = x - a[0]
-  const py = y - a[1]
-  const bx = b[0] - a[0]
-  const by = b[1] - a[1]
-  const h = bx * bx + by * by
-  const qx = Math.abs(px * by - py * bx) / h
-  const qy = (px * bx + py * by) / h
-  const e = ra - rb
-  const cx = Math.sqrt(h - e * e)
-  const k = cx * qy - e * qx
-  if (k < 0) return Math.sqrt(h * (qx * qx + qy * qy)) - ra
-  if (k > cx) return Math.sqrt(h * (qx * qx + (qy - 1) * (qy - 1))) - rb
-  return cx * qx + e * qy - ra
-}
-
-/**
- * A folded wing (side +1 = left): a plate WING_T thick lying on the trunk `base` (a shell between just under its
- * surface and WING_T over it), cut to WING's tapered outline as seen from the side, with rounded rims.
- */
-function wingPart(side: 1 | -1, base: Field): Part {
-  const r = WING_ROUND
-  const smax = (a: number, b: number) => -smin(-a, -b, r)
-  const dist = (x: number, y: number, z: number) => {
-    if (z * side < 0.04) return 1
-    const b = base(x, y, z)
-    const out = taperedCapsule(x, y, WING.a, WING.b, WING.ra, WING.rb)
-    // full height inside, falling to nearly flush at the outline
-    const t = WING_T_EDGE + (WING_T - WING_T_EDGE) * smooth(0, WING_EDGE, -out)
-    const shell = Math.max(b - t, -b - 0.03)
-    return smax(smax(shell, out), 0.06 - z * side)
-  }
-  const c: V3 = [(WING.a[0] + WING.b[0]) / 2, (WING.a[1] + WING.b[1]) / 2, 0.17 * side]
-  return {
-    name: side === 1 ? 'wingL' : 'wingR',
-    k: 0.01,
-    bc: c,
-    br: 0.26,
-    dist,
-    info(x, y, z, out) {
-      out.t = 0
-      out.a = 0
-      out.r = dist(x, y, z)
-    },
-  }
 }
 
 /** a point on the crown (head-local x, y) at angle `a` over it, `lift` out from it, and the crown's outward normal there */
@@ -722,7 +659,24 @@ export const PALETTE: Record<Region, Rgb> = {
 }
 /** no paper on the beak, legs, spurs and claws */
 export const BARE_REGIONS: Region[] = ['beak', 'leg', 'horn']
-export const GALLO_PAPER = (): Paper => ({ colors: REGIONS.map((r) => PALETTE[r]), tileW: TILE_W, tileH: TILE_H, vox: VOX })
+/** The rival in the fight (/prototype/gallo?clip=fight): a silver-hackled black cock (a gallo giro), the same bird
+ * repainted. Comb, face, beak and legs as the gallo's. */
+export const RIVAL_PALETTE: Record<Region, Rgb> = {
+  ...PALETTE,
+  body: [0x22, 0x22, 0x2e],
+  belly: [0x3a, 0x3a, 0x4c],
+  gold: [0xf3, 0xea, 0xd7],
+  orange: [0xd8, 0xdf, 0xe6],
+  vermilion: [0xa9, 0xb8, 0xc9],
+  saddle: [0xe4, 0xe6, 0xe0],
+  wing: [0x2b, 0x31, 0x5e],
+  bar: [0x7c, 0xcf, 0x4a],
+  teal: [0x1e, 0x40, 0x3a],
+  blue: [0x2a, 0x2a, 0x3a],
+  magenta: [0xf3, 0xea, 0xd7],
+}
+export const galloPaper = (palette: Record<Region, Rgb> = PALETTE): Paper => ({ colors: REGIONS.map((r) => palette[r]), tileW: TILE_W, tileH: TILE_H, vox: VOX })
+export const GALLO_PAPER = (): Paper => galloPaper()
 const HACKLE: Region[] = ['gold', 'orange', 'vermilion']
 
 const hash = (i: number, j: number, k: number, s: number) => {
@@ -800,8 +754,6 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCt
     if (t < 0.06) return p[1] < SADDLE_FLOOR ? 'body' : 'teal'
     return t < s.bands[0] ? 'teal' : t < s.bands[1] ? 'blue' : 'magenta'
   }
-  // the wing plates: maroon, one turquoise bar of whole tile rows across them
-  if (name === 'wingL' || name === 'wingR') return p[1] > WING_BAR[0] && p[1] < WING_BAR[1] ? 'bar' : 'wing'
   const l = sub(p, HEAD_C)
   if (name === 'head' || name === 'throat' || name === 'lobe') {
     // the bare red face: the whole front of the head, crown and cheeks, back to a line slanting down and forward
@@ -1027,8 +979,10 @@ const SOCKET_OUT = 0.035
  * so only the ink line (BEAK_LINE_W) draws the gape. The mouth's inside is built on its own (mouthParts).
  */
 const SLIT = { y0: 0.88, back: 0.437 }
-/** the lower mandible's tip (x): the jaw takes nothing past it, so the upper mandible's hook stays on the head */
-const JAW_TIP_X = 0.524
+/** how far forward the jaw reaches (x): past the beak's tip, so everything under the parting is the lower mandible, the
+ * cut's copies and their neighbours alike (a jaw that stopped short of the tip, while the cut ran on to it, tore the
+ * tip open as the beak parted) */
+const JAW_TIP_X = 0.6
 /** the mouth's inside: one dark red (MOUTH_INK's last band), a smooth cavity with no stepped rings */
 const MOUTH_DARK = -0.004
 /**
@@ -1236,7 +1190,7 @@ interface MouthPiece {
  * fan from the head to the jaw (so from the side the open gape is dark, not see-through), and a wall across the back
  * of the mouth, fanning the same way. `side`/`tipX`: the beak's outline in the parting plane (beakOutline).
  */
-const MOUTH_SHEET = { x0: 0.428, half: 0.004, cols: 18, rows: 7, gap: 0.0006 }
+const MOUTH_SHEET = { x0: 0.428, half: 0.004, cols: 18, rows: 11, gap: 0.0006, notch: 0.45 }
 function mouthParts(side: [number, number][], tipX: number): MouthPiece {
   const m: MouthPiece = { pos: [], nrm: [], idx: [], jaw: [] }
   const vert = (p: V3, n: V3, jaw: number) => {
@@ -1270,16 +1224,22 @@ function mouthParts(side: [number, number][], tipX: number): MouthPiece {
     [[0, 1, 0], 1],
   ] as [V3, number][])
     grid(3, outline.length, (r, c) => [outline[c]![0], SLIT.y0, outline[c]![1] * 0.94 * (1 - r)], n, () => jaw)
-  // the dark sheet in the middle, both faces, from inside the gape's corners to just short of the tip (thinning
-  // toward it, so closed it stays inside the beak)
-  const { cols, rows } = MOUTH_SHEET
-  const x1 = tipX - 0.003
+  // the dark sheet in the middle, both faces. Its top row rides the head and its bottom row the jaw, so opened it
+  // fills the gape between the mandibles' edges; its far end is notched (the top and bottom rows run on to just short
+  // of the tip, the middle rows stop NOTCH of the way), so an open beak is a V of two mandibles with the dark only in
+  // the throat of the V, not a dark flag squared off across the tips. It thins toward the tip, so closed it stays
+  // inside the beak.
+  const { cols, rows, notch } = MOUTH_SHEET
+  const x1 = tipX - 0.004
+  const xMid = MOUTH_SHEET.x0 + notch * (x1 - MOUTH_SHEET.x0)
   for (const s of [1, -1])
     grid(
       rows,
       cols,
       (r, c) => {
-        const x = MOUTH_SHEET.x0 + ((x1 - MOUTH_SHEET.x0) * c) / (cols - 1)
+        const v = Math.abs(1 - (2 * r) / (rows - 1))
+        const xEnd = xMid + (x1 - xMid) * v ** 1.6
+        const x = MOUTH_SHEET.x0 + ((xEnd - MOUTH_SHEET.x0) * c) / (cols - 1)
         const half = MOUTH_SHEET.half * Math.min(1, (x1 + 0.002 - x) / 0.02)
         return [x, SLIT.y0 + half * (1 - (2 * r) / (rows - 1)), s * MOUTH_SHEET.gap]
       },
@@ -1349,6 +1309,287 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
   return out
 }
 
+// ── wings ───────────────────────────────────────────────────────────────────
+/**
+ * Each wing is two rigid pieces, meshed on their own and hinged (a plate sculpted into the body can't open out and
+ * flap): the arm (the coverts and secondaries, the shield seen on the flank) and the hand (the primaries). Both are
+ * drawn in the wing's own frame, open: span along +z (the left wing) from the arm's root, the leading edge toward +x,
+ * the upper face toward +y. [the arm's span, the hand's (it starts HAND_TUCK back under the arm, so the open wing has
+ * no notch at the wrist); the pieces' half-thickness (over 3 mesh cells through) and the rounding of their rims; the
+ * mesher's cell]
+ */
+export const WING_ARM = 0.3
+const WING_HAND = 0.3
+const HAND_TUCK = 0.07
+const WING_TH = 0.011
+const WING_RIM = 0.008
+const WING_H = 0.006
+/** the folded wing's slope along the flank (rad: its front higher than its back) */
+const WING_TILT = 0.12
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
+/**
+ * The arm folded (the left wing): its span runs forward along the flank from the elbow at the back to the wrist at
+ * the front, the leading edge on top, the upper face out (a cyclic turn: x → y, y → z, z → x), sloped by WING_TILT.
+ */
+export const WING_FOLD_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), WING_TILT).multiply(new THREE.Quaternion(0.5, 0.5, 0.5, 0.5))
+/** where the folded arm's root (the elbow, at the back of the shield) sits: x and y; z is fitted to the flank (fitFold) */
+const WING_FOLD_AT: [number, number] = [-0.14, 0.585]
+/** the open wing's root, at the shoulder (a little inside the body, so its root never shows), how far back it sweeps
+ * and how far its leading edge turns up (rad: so its broad face, not its edge, shows from the front and behind) */
+const WING_ROOT: V3 = [0.06, 0.62, 0.11]
+const WING_SWEEP = -0.22
+const WING_TWIST = 0.55
+/** the hand folded, in the arm's frame: turned back on itself about the wrist (half a turn about y, sweeping through
+ * the trailing side), slid back and down along the arm and tucked under it; and open, a hair under the arm */
+const HAND_FOLD: V3 = [-0.13, -0.04, -0.12]
+const HAND_OPEN_Y = -0.013
+/** folded, the hand also turns in about the arm's chord, so its tip follows the rump's curve in under the arm's back
+ * end instead of poking out through it */
+const HAND_FOLD_IN = -0.14
+
+/** The signed distance (− inside) to a closed outline in the wing's plane, (x, z) points. */
+function outlineSdf(pts: [number, number][]) {
+  return (x: number, z: number) => {
+    let d = Infinity
+    let inside = false
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, az] = pts[j]!
+      const [bx, bz] = pts[i]!
+      const ex = bx - ax
+      const ez = bz - az
+      const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)))
+      d = Math.min(d, Math.hypot(x - ax - ex * k, z - az - ez * k))
+      if (az > z !== bz > z && x < ax + ((z - az) * ex) / ez) inside = !inside
+    }
+    return inside ? -d : d
+  }
+}
+
+/** a trailing edge of rounded feather tips: `base(z)` the line through the tips, one every `pitch` (ending on `z0`),
+ * notched `depth` between them */
+const feathered = (base: (z: number) => number, z0: number, pitch: number, depth: number) => (z: number) => {
+  const q = (((((z - z0) / pitch) % 1) + 1) % 1) * 2 - 1
+  return base(z) + depth * (1 - Math.sqrt(Math.max(0, 1 - q * q)))
+}
+
+/** The arm's outline: a straight leading edge, a round front end at the wrist (the shield's front when folded), the
+ * secondaries' tips scalloped along the trailing edge, the root rounded off. */
+function armOutline(): [number, number][] {
+  const R = 0.095
+  const zc = WING_ARM - R
+  const le = (z: number) => 0.022 + (0.02 * z) / zc
+  const xc = le(zc) - R
+  const te = feathered((z) => -0.18 + (xc - R + 0.18) * (z / zc), zc, 0.036, 0.013)
+  const pts: [number, number][] = []
+  for (let z = 0.012; z < zc; z += 0.01) pts.push([le(z), z])
+  for (let i = 0; i <= 16; i++) pts.push([xc + R * Math.cos((Math.PI * i) / 16), zc + R * Math.sin((Math.PI * i) / 16)])
+  for (let z = zc; z > 0.03; z -= 0.003) pts.push([te(z), z])
+  pts.push([-0.165, 0.012], [-0.09, 0], [0, 0], [0.016, 0.004])
+  return pts
+}
+
+/** The hand's outline: from under the arm's front end out to a pointed tip, the leading edge curving back into it, the
+ * primaries' tips scalloped along the trailing edge. */
+function handOutline(): [number, number][] {
+  const z0 = WING_ARM - HAND_TUCK
+  const zt = WING_ARM + WING_HAND
+  const u = (z: number) => (z - z0) / (zt - z0)
+  const le = (z: number) => 0.03 - 0.05 * u(z) ** 2
+  const te = feathered((z) => -0.15 + 0.1 * u(z) ** 1.3, zt - 0.03, 0.044, 0.015)
+  const pts: [number, number][] = []
+  for (let z = z0; z < zt - 0.03; z += 0.01) pts.push([le(z), z])
+  pts.push([le(zt - 0.03) - 0.008, zt - 0.012], [-0.028, zt], [-0.042, zt - 0.014])
+  for (let z = zt - 0.03; z > z0; z -= 0.003) pts.push([te(z), z])
+  pts.push([te(z0), z0])
+  return pts
+}
+
+/** A wing piece's field in the wing's frame: a slab WING_TH either side of a cambered midsurface `mid(x, z)`, cut to
+ * its outline, with rounded rims. */
+function wingField(outline: [number, number][], mid: (x: number, z: number) => number): Field {
+  const d2 = outlineSdf(outline)
+  return (x, y, z) => {
+    const a = d2(x, z) + WING_RIM
+    const b = Math.abs(y - mid(x, z)) - WING_TH + WING_RIM
+    return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - WING_RIM
+  }
+}
+/** the arm bows out (its middle proud, its ends and edges curving in toward the body when folded); the hand's tip
+ * curls down a little */
+const armMid = (x: number, z: number) => -0.024 * ((z - WING_ARM / 2) / (WING_ARM / 2)) ** 2 - 0.01 * ((x + 0.07) / 0.11) ** 2
+const handMid = (_x: number, z: number) => -0.014 * Math.max(0, (z - WING_ARM) / WING_HAND) ** 2
+
+/**
+ * The flank's surface (z, the left side) over a grid of (x, y), so the folded arm can be laid onto it: `at(x, y)` the
+ * body's side there (bilinear between the cells).
+ */
+function flankOf(body: Field, min: [number, number], max: [number, number], cell: number) {
+  const nx = Math.ceil((max[0] - min[0]) / cell) + 1
+  const ny = Math.ceil((max[1] - min[1]) / cell) + 1
+  const z = new Float64Array(nx * ny)
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const x = min[0] + i * cell
+      const y = min[1] + j * cell
+      let lo = 0
+      let hi = 0.4
+      if (body(x, y, 0) >= 0) hi = 0
+      else {
+        let s = 0
+        while (body(x, y, s) < 0 && s < 0.4) s += 0.01
+        lo = Math.max(0, s - 0.01)
+        hi = s
+        for (let k = 0; k < 12; k++) {
+          const m = (lo + hi) / 2
+          if (body(x, y, m) < 0) lo = m
+          else hi = m
+        }
+      }
+      z[i + nx * j] = hi
+    }
+  return (x: number, y: number) => {
+    const fx = Math.min(nx - 1.001, Math.max(0, (x - min[0]) / cell))
+    const fy = Math.min(ny - 1.001, Math.max(0, (y - min[1]) / cell))
+    const i = Math.floor(fx)
+    const j = Math.floor(fy)
+    const u = fx - i
+    const v = fy - j
+    const at = (a: number, b: number) => z[a + nx * b]!
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+  }
+}
+
+/** how far the folded arm's underside sinks into the flank (so no gap shows along its root) */
+const WING_SINK = 0.004
+
+/**
+ * The arm folded onto the flank: turned into its folded place (WING_FOLD_Q, at WING_FOLD_AT), then each point pushed
+ * out or in so the arm's midsurface lies WING_TH − WING_SINK off the body's side there, and its thickness kept: the
+ * shield follows the flank's curve (the breast bulging under its front, the rump falling away under its back) instead
+ * of standing on it as a flat plate. Returns the geometry and its root (the undo of the fold, see wingRig).
+ */
+function foldedArm(geo: THREE.BufferGeometry, body: Field): { geo: THREE.BufferGeometry; fold: V3 } {
+  const flank = flankOf(body, [-0.36, 0.3], [0.3, 0.8], 0.005)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const v = new THREE.Vector3()
+  const mids: number[] = []
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    // its height off the midsurface (canonical y → out, +z, once folded)
+    const h = v.y - armMid(v.x, v.z)
+    v.y = 0
+    v.applyQuaternion(WING_FOLD_Q)
+    const x = v.x + WING_FOLD_AT[0]
+    const y = v.y + WING_FOLD_AT[1]
+    const mid = flank(x, y) + WING_TH - WING_SINK
+    mids.push(mid)
+    pos.setXYZ(i, x, y, mid + h)
+  }
+  geo.computeVertexNormals()
+  mids.sort((a, b) => a - b)
+  return { geo, fold: [WING_FOLD_AT[0], WING_FOLD_AT[1], mids[mids.length >> 1]!] }
+}
+
+/** the left piece mirrored to the right (z → −z, the triangles turned over so they still face out) */
+function mirrored(geo: THREE.BufferGeometry) {
+  const g = geo.clone()
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const nrm = g.attributes.normal as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, -pos.getZ(i))
+    nrm.setZ(i, -nrm.getZ(i))
+  }
+  const idx = Array.from(g.index!.array)
+  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!]
+  g.setIndex(idx)
+  return g
+}
+
+/** The wings' paper: the arm maroon with one turquoise bar of whole tile rows (it rests folded on the flank, laid out as
+ * seen there), the hand's primaries blue from a teal root (it rests open, out to the side, well below the arm). */
+function paintWings(min: V3, dims: V3): Tiles {
+  const [ni, nj, nk] = dims
+  const data = new Uint8Array(ni * nj * nk)
+  for (let k = 0; k < nk; k++)
+    for (let j = 0; j < nj; j++)
+      for (let i = 0; i < ni; i++) {
+        const y = min[1] + (j + 0.5) * VOX
+        const z = Math.abs(min[2] + (k + 0.5) * VOX)
+        const r: Region = y > 0.3 ? (y > WING_BAR[0] && y < WING_BAR[1] ? 'bar' : 'wing') : (z - WING_ARM) / WING_HAND < 0.15 ? 'teal' : 'blue'
+        data[i + ni * (j + nj * k)] = REGIONS.indexOf(r)
+      }
+  return { data, min, dims }
+}
+
+export interface Wings {
+  /** [arm left, hand left, arm right, hand right]: each arm in its folded place on the flank (its rest pose), each hand
+   * open, in the wing's own frame (see wingRig) */
+  pieces: THREE.BufferGeometry[]
+  /** the left arm's folded root (the right mirrors it) */
+  fold: V3
+  tiles: Tiles
+}
+
+/** The wings, fitted to the body's flanks (`body`: the plain field). */
+function wingPieces(body: Field): Wings {
+  const arm = wingField(armOutline(), armMid)
+  const hand = wingField(handOutline(), handMid)
+  const { geo: armGeo, fold } = foldedArm(surfaceNets(arm, [-0.21, -0.07, -0.02], [0.07, 0.03, WING_ARM + 0.02], WING_H), body)
+  const handGeo = surfaceNets(hand, [-0.18, -0.06, WING_ARM - HAND_TUCK - 0.02], [0.06, 0.03, WING_ARM + WING_HAND + 0.02], WING_H)
+  const pieces = [armGeo, handGeo, mirrored(armGeo), mirrored(handGeo)]
+  const min: V3 = [Infinity, Infinity, Infinity]
+  const max: V3 = [-Infinity, -Infinity, -Infinity]
+  for (const g of pieces) {
+    g.computeBoundingBox()
+    const b = g.boundingBox!
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i]!, b.min.getComponent(i) - 0.03)
+      max[i] = Math.max(max[i]!, b.max.getComponent(i) + 0.03)
+    }
+  }
+  const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
+  return { pieces, fold, tiles: paintWings(min, dims) }
+}
+
+/** One wing's hinges for a pose: where the arm's frame sits on the body bone (rest-pose coordinates) and how it's
+ * turned, and the hand's in the arm's frame. */
+export interface WingRig {
+  armPos: THREE.Vector3
+  armQ: THREE.Quaternion
+  handPos: THREE.Vector3
+  handQ: THREE.Quaternion
+}
+const _open = new THREE.Quaternion()
+const _turn = new THREE.Quaternion()
+/**
+ * The wing `side` (0 left, 1 right) for a pose: folded against the flank (spread 0), lifted off it about its top edge
+ * (`wing`), or open out to the side (spread 1) and beating (`flap`, + = up), the hand unfolding from under the arm as
+ * it opens. The right wing mirrors the left (z → −z).
+ */
+export function wingRig(pose: GalloPose, side: 0 | 1, fold: V3, out: WingRig) {
+  const s = pose.spread[side]
+  const k = 1 - s
+  out.armPos.set(fold[0] + (WING_ROOT[0] - fold[0]) * s, fold[1] + (WING_ROOT[1] - fold[1]) * s, fold[2] + (WING_ROOT[2] - fold[2]) * s)
+  _open.setFromAxisAngle(Z_AXIS, WING_TWIST)
+  _turn.setFromAxisAngle(Y_AXIS, WING_SWEEP)
+  _open.premultiply(_turn)
+  _turn.setFromAxisAngle(X_AXIS, -pose.flap[side])
+  _open.premultiply(_turn)
+  out.armQ.copy(WING_FOLD_Q).slerp(_open, s)
+  _turn.setFromAxisAngle(X_AXIS, pose.wing[side])
+  out.armQ.premultiply(_turn)
+  out.handPos.set(HAND_FOLD[0] * k, HAND_FOLD[1] * k + HAND_OPEN_Y * s, WING_ARM + HAND_FOLD[2] * k)
+  out.handQ.setFromAxisAngle(Y_AXIS, -Math.PI * k)
+  _turn.setFromAxisAngle(X_AXIS, HAND_FOLD_IN * k)
+  out.handQ.premultiply(_turn)
+  if (side === 1) {
+    for (const v of [out.armPos, out.handPos]) v.z = -v.z
+    for (const q of [out.armQ, out.handQ]) q.set(-q.x, -q.y, q.z, q.w)
+  }
+}
+
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Gallo {
   /** the whole body, skinned to BONES; it carries `ink` (the beak, its slit, the ear lobes), `planeBias` and `shade`
@@ -1358,6 +1599,8 @@ export interface Gallo {
   eyes: EyeSpec[]
   /** silhouette flaps per bone */
   flaps: Flap[][]
+  /** the hinged wings (their own paper: `wings.tiles`) */
+  wings: Wings
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1375,11 +1618,8 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
   return { min, max }
 }
 
-/** how strongly the tail's tiles prefer the side plane, and the wings' (so the shield's bevel keeps one plane's tiles,
- * without shards of the others along its rim) */
+/** how strongly the tail's tiles prefer the side plane */
 const TAIL_BIAS = 0.45
-const WING_BIAS = 0.35
-const WING_BONES = [6, 7] as const
 /**
  * Baked occlusion (the `shade` attribute): the field sampled a few steps out along each vertex's normal; where it is
  * nearer than the step (another surface over this one) the paper darkens. So each sickle casts a soft dark seam on the
@@ -1442,7 +1682,7 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
     const w = weightsOf(i, p)
     // the sickles keep their tiles on the side plane (z) round their thin edges, so no shards of the other planes
     // fray the edges
-    bias[i * 3 + 2] = TAIL_BIAS * w[TAIL_BONE]! + WING_BIAS * (w[WING_BONES[0]]! + w[WING_BONES[1]]!)
+    bias[i * 3 + 2] = TAIL_BIAS * w[TAIL_BONE]!
     lock[i] = ink[i]! < INK_KEEP ? 1 : 0
     shade[i] = 1
     const onHead = w[HEAD_BONE]! + w[JAW_BONE]! + w[WATTLE_BONE]!
@@ -1464,7 +1704,7 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: HEAD_C, r: 0.2 }]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps }
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain) }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1490,8 +1730,16 @@ export interface GalloPose {
   jaw: number
   /** the wattles' swing (rad, + = forward) on top of their hanging (see applyPose) */
   wattle: number
-  /** each wing lifted off the flank (rad) [left, right] */
+  /** each wing [left, right]: lifted off the flank about its top edge while folded (rad), opened out to the side
+   * (0 folded … 1 open) and, open, its stroke (rad, + = up); see wingRig */
   wing: [number, number]
+  spread: [number, number]
+  flap: [number, number]
+  /** the whole bird moved: up off the ground (a jump) and forward (a lunge), model units */
+  hop: number
+  lunge: number
+  /** the hackle ruffed out round the neck (0 = smooth; a fighting cock's raised cape) */
+  ruff: number
   /** the tail lifted (rad, + = up) and swung to the side (rad) */
   tail: number
   tailSwing: number
@@ -1513,6 +1761,11 @@ export const FROZEN: GalloPose = {
   jaw: 0,
   wattle: 0,
   wing: [0, 0],
+  spread: [0, 0],
+  flap: [0, 0],
+  hop: 0,
+  lunge: 0,
+  ruff: 0,
   tail: 0,
   tailSwing: 0,
   // one foot a little ahead of the other
@@ -1736,6 +1989,173 @@ export function crowPose(t: number, headYaw = 0, a: GalloAmount = GALLO_AMOUNT):
   }
 }
 
+/** one wing-flapping display (s) */
+export const FLAP = 3.6
+/**
+ * Flapping: it rises onto its toes, breast up, opens both wings (–0.55 s) and beats them hard, four times a second,
+ * lifting on each downstroke (–2.35 s), folds them away (–2.8 s) and shakes its feathers into place.
+ */
+export function flapPose(t: number, headYaw = 0, a: GalloAmount = GALLO_AMOUNT): GalloPose {
+  const u = (((t * a.rate) % FLAP) + FLAP) % FLAP
+  const open = keyed(
+    [
+      [0.2, 0],
+      [0.55, 1],
+      [2.35, 1],
+      [2.8, 0],
+    ],
+    u,
+  )
+  const rise = keyed(
+    [
+      [0, 0],
+      [0.45, 1],
+      [2.4, 1],
+      [2.9, 0],
+    ],
+    u,
+  )
+  // the beats, from the top of the stroke
+  const beating = smooth(0.4, 0.6, u) * (1 - smooth(2.15, 2.4, u))
+  const ph = 2 * Math.PI * 4 * (u - 0.45)
+  const up = 0.5 + 0.5 * Math.cos(ph)
+  const stroke = 0.5 + beating * 0.75 * Math.cos(ph)
+  const shake = smooth(2.8, 2.9, u) * (1 - smooth(3.2, 3.4, u)) * Math.sin(2 * Math.PI * 12 * u)
+  const w = a.wings
+  return {
+    ...FROZEN,
+    // lifted on each downstroke
+    bob: a.bob * (0.025 * rise + 0.014 * beating * (1 - up)),
+    pitch: a.bob * 0.14 * rise,
+    puff: 1 + a.bob * 0.03 * rise,
+    neck: [a.head * 0.06 * rise, a.head * -0.12 * rise],
+    nod: a.head * (0.1 * rise - 0.05 * beating * up),
+    headYaw: headYaw * (1 - rise),
+    spread: [w * open, w * open],
+    flap: [w * stroke * open, w * stroke * open],
+    wing: [w * 0.05 * shake, w * 0.05 * shake],
+    tail: a.tail * (0.1 * rise + 0.05 * beating * Math.cos(ph - 1)),
+    tailSwing: a.tail * 0.06 * shake,
+  }
+}
+
+/** one round of the fight (s) */
+export const FIGHT = 5.6
+/** how far apart the two cocks stand (each this far from the middle, facing it) */
+export const FIGHT_GAP = 0.74
+/**
+ * Fighting another cock (`role` 0 the gallo, 1 the rival facing it; see /prototype/gallo?clip=fight). A face-off, hackles
+ * ruffed and heads low, weaving (–1.3 s); both leap at once, breasts up and wings beating, and strike forward with their
+ * spurs in the air (–2.3 s); they land and back off; a pecking duel, each lunging in turn while the other ducks aside
+ * (–4.6 s); then the face-off again.
+ */
+export function fightPose(t: number, headYaw = 0, a: GalloAmount = GALLO_AMOUNT, role: 0 | 1 = 0): GalloPose {
+  const u = (((t * a.rate) % FIGHT) + FIGHT) % FIGHT
+  // the rival leaps a beat later, so the two never move as one mirrored image
+  const l = u - (role ? 0.07 : 0)
+  const crouch = keyed(
+    [
+      [1.3, 0],
+      [1.5, 1],
+      [1.56, 0],
+    ],
+    l,
+  )
+  const air = keyed(
+    [
+      [1.5, 0],
+      [1.8, 1],
+      [2.05, 0.85],
+      [2.3, 0],
+    ],
+    l,
+  )
+  const open = keyed(
+    [
+      [1.42, 0],
+      [1.6, 1],
+      [2.3, 1],
+      [2.6, 0],
+    ],
+    l,
+  )
+  const kick = keyed(
+    [
+      [1.55, 0],
+      [1.8, 1],
+      [2.0, 0.6],
+      [2.25, 0],
+    ],
+    l,
+  )
+  // out of the leap: the face-off stance (low, level, neck stretched forward)
+  const stance = 1 - keyed(
+    [
+      [1.35, 0],
+      [1.6, 1],
+      [2.3, 1],
+      [2.6, 0],
+    ],
+    l,
+  )
+  const back = keyed(
+    [
+      [2.3, 0],
+      [2.55, 1],
+      [3.1, 0],
+    ],
+    u,
+  )
+  // the duel: the gallo lunges at 3.4 s and the rival ducks, then the other way round at 3.95 s
+  const lungeAt = role ? 3.95 : 3.4
+  const duckAt = role ? 3.4 : 3.95
+  const peck = keyed(
+    [
+      [lungeAt - 0.15, 0],
+      [lungeAt, 1],
+      [lungeAt + 0.25, 0],
+    ],
+    u,
+  )
+  const duck = keyed(
+    [
+      [duckAt - 0.12, 0],
+      [duckAt + 0.02, 1],
+      [duckAt + 0.35, 0],
+    ],
+    u,
+  )
+  const weave = Math.sin(2 * Math.PI * 1.3 * u + (role ? 1.2 : 0))
+  const beat = Math.cos(2 * Math.PI * 6 * (l - 1.6))
+  const h = a.head
+  const w = a.wings
+  return {
+    ...FROZEN,
+    hop: a.legs * 0.22 * air,
+    lunge: a.legs * (0.2 * air - 0.07 * back + 0.12 * peck),
+    bob: a.bob * (-0.035 * stance - 0.05 * crouch),
+    roll: a.bob * 0.04 * weave * stance,
+    // level and low to face off; breast up and body upright in the air
+    pitch: a.bob * (-0.22 * stance + 0.5 * air - 0.08 * duck),
+    puff: 1 + a.bob * 0.04,
+    ruff: h * (0.2 + 0.15 * stance),
+    neck: [h * (-0.32 * stance + 0.25 * air - 0.25 * peck - 0.2 * duck), h * (0.2 * stance - 0.1 * air + 0.1 * peck)],
+    nod: h * (0.12 * stance - 0.35 * air + 0.1 * peck - 0.15 * duck),
+    headYaw: headYaw * (1 - stance) + h * (0.18 * weave * stance + 0.5 * duck),
+    jaw: h * (0.25 * air * kick + 0.45 * peck),
+    spread: [w * open, w * open],
+    flap: [w * open * (0.55 + 0.6 * beat), w * open * (0.55 + 0.6 * beat)],
+    wing: [w * 0.12 * stance, w * 0.12 * stance],
+    tail: a.tail * (0.05 * stance + 0.15 * air),
+    tailSwing: a.tail * 0.05 * weave,
+    // in the air both feet strike forward, spurs first, toes curled
+    feet: [
+      { dx: a.legs * (0.035 + 0.13 * kick), dy: a.legs * 0.1 * kick, curl: -0.5 * kick },
+      { dx: a.legs * (-0.03 + 0.15 * kick), dy: a.legs * 0.08 * kick, curl: -0.5 * kick },
+    ],
+  }
+}
+
 /** rest angles of the drumstick (hip → hock) and the shank (hock → ankle) */
 const THIGH_A = Math.atan2(HOCK[1] - HIP[1], HOCK[0] - HIP[0])
 const SHANK_A = Math.atan2(ANKLE[1] - HOCK[1], ANKLE[0] - HOCK[0])
@@ -1761,15 +2181,21 @@ const WATTLE_SWING: [number, number] = [-0.45, 1.0]
 
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: GalloPose) {
-  const [, body, neck1, neck2, head, jaw, wingL, wingR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
+  const [root, body, neck1, neck2, head, jaw, wingL, wingR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
+  root.position.set(pose.lunge, pose.hop, 0)
   body.position.set(BODY_PIVOT[0], BODY_PIVOT[1] + pose.bob, 0)
   body.rotation.set(pose.roll, 0, pose.pitch)
   // the chest puffs: the body bone swells, and everything hung on it is scaled back
   body.scale.setScalar(pose.puff)
   const back = 1 / pose.puff
-  for (const b of [neck1, wingL, wingR, tail, bones[9]!, bones[10]!]) b.scale.setScalar(back)
+  for (const b of [wingL, wingR, tail, bones[9]!, bones[10]!]) b.scale.setScalar(back)
   neck1.rotation.set(0, 0, pose.neck[0])
   neck2.rotation.set(0, 0, pose.neck[1])
+  // the ruffed hackle: the neck swells round (not along) itself, and the head is scaled back to its size
+  const ruff = 1 + pose.ruff
+  neck1.scale.set(back * ruff, back, back * ruff)
+  neck2.scale.set(1, 1, 1)
+  head.scale.set(1 / ruff, 1, 1 / ruff)
   head.rotation.set(0, -pose.headYaw, pose.nod, 'YZX')
   // − about z drops the lower mandible
   jaw.rotation.set(0, 0, -pose.jaw)
