@@ -555,7 +555,15 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** root · neck (low, high) · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) */
+/** the jaw's hinge (head-local): just behind the mouth's corners (x ≈ 0.196), a little above the slit, so the lower
+ * lip swings down and a touch back, and the mouth opens wide at the front and hardly at the corners */
+const JAW_HINGE: V3 = [0.165, -0.11, 0]
+/** The jaw's rest: turned up this far (rad), so the lower lip presses up against the upper one and the slit's gap is
+ * shut. Closed, the mouth then reads as the thin line it was before it could open (the user liked the head as it
+ * was); the eat clip opens it from here. About 2 × SLIT.h over the hinge's distance to the front of the lips. */
+const JAW_SHUT = 0.089
+
+/** root · neck (low, high) · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) · jaw */
 export const BONES = [
   'root',
   'neckLow',
@@ -572,8 +580,9 @@ export const BONES = [
   'lowFR',
   'lowBL',
   'lowBR',
+  'jaw',
 ] as const
-export const BONE_PARENT: number[] = [-1, 0, 1, 2, 3, 3, 0, 0, 0, 0, 0, 7, 8, 9, 10]
+export const BONE_PARENT: number[] = [-1, 0, 1, 2, 3, 3, 0, 0, 0, 0, 0, 7, 8, 9, 10, 3]
 /** each bone's pivot, in rest-pose llama space */
 export const BONE_PIVOT: V3[] = [
   [0, 0, 0],
@@ -585,9 +594,11 @@ export const BONE_PIVOT: V3[] = [
   TAIL_ROOT,
   ...LEGS.map((k) => legPts(k)[0]!),
   ...LEGS.map((k) => legPts(k)[1]!),
+  hat(JAW_HINGE),
 ]
 export const HEAD_BONE = 3
 export const TAIL_BONE = 6
+export const JAW_BONE = 15
 const EAR_BONES = [4, 5]
 
 /** skinning groups: parts that move together */
@@ -615,7 +626,7 @@ const SKIN_TAU = 0.03
 const NECK_SPLIT: [number, number] = [NECK_HIGH[1] - 0.07, NECK_HIGH[1] + 0.07]
 
 /** Bone weights (all 15) for a rest-pose point on the body. Only the nearest leg counts (no webs between legs). */
-function skinner(parts: Part[]) {
+function skinner(parts: Part[], jawShare: (p: V3) => number) {
   const d = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
   const e = new Float64Array(GROUPS)
@@ -650,6 +661,12 @@ function skinner(parts: Part[]) {
       const low = smooth(KNEE_Y + 0.05, KNEE_Y - 0.05, p[1])
       w[7 + i] = lw * (1 - low)
       w[11 + i] = lw * low
+    }
+    // the jaw: whatever of the head lies under the mouth's slit
+    if (w[HEAD_BONE]! > 1e-4) {
+      const j = jawShare(p)
+      w[JAW_BONE] = w[HEAD_BONE]! * j
+      w[HEAD_BONE] = w[HEAD_BONE]! * (1 - j)
     }
     return w
   }
@@ -737,7 +754,27 @@ const GROOVE = { wide: 1.7, depth: 0.32, ends: 0.12, ink: 0.25, lip: 2.4, bead: 
 export const MOUTH_INK: Ink = [
   { below: 0.0012, color: [0x6a, 0x3a, 0x2a] },
   { below: -0.0012, color: [0x2a, 0x14, 0x0e] },
+  // the open mouth's back wall, deepest of all: near black, or the stretched sheet catches the light and reads as a
+  // lump in the mouth rather than a hollow (the burro's lesson)
+  { below: -0.02, color: [0x0c, 0x05, 0x04] },
 ]
+/**
+ * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts), a thin slab cut in along the
+ * mouth line into a shallow pocket, its mid-surface the line's own head-local height, so the lips part exactly along
+ * it. `h` is its half-height at the lips (two mesher cells keep them apart), down to `corner` × that at the corners
+ * (over `taper` from them: they fuse there, and the cheek stretches instead), growing by `grow` per unit in, up to
+ * `hMax`; it reaches `depth` in from the line (only `depthMid` down the middle, where head-local |z| < `core`, so a
+ * solid core stays between the sides and nothing shows through from the side), and ends at the corners, head-local x
+ * `back`, its edges rounded by `k`.
+ */
+const SLIT = { h: 0.0105, corner: 0.35, taper: 0.07, grow: 0.3, hMax: 0.032, depth: 0.09, depthMid: 0.035, core: [0.035, 0.07] as [number, number], back: 0.2, k: 0.01 }
+/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): brown
+ * just inside the lips, then the dark of the pocket */
+const SLIT_INK = 1.1
+/** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
+ * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
+ * behind the corners from head-local x `fade[1]` back to `fade[0]` (taking the jowls too swings a flap of throat) */
+const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.135, 0.255] as [number, number] }
 /**
  * The nostrils: slanted slit-commas on the front of the blunt muzzle, high up. Each is drawn as an ink line (so its
  * edge is smooth, not stepped by the mesh like a painted distance): a round head low and toward the middle, then a
@@ -880,6 +917,47 @@ function face(f: Field, eyeScale: number) {
     return d
   }
 
+  // the slit's mid-surface: the line's head-local height, blended by nearness across (x, z)
+  const lineLocal = surf.map(hlocal)
+  const slitY = (x: number, z: number) => {
+    let sw = 0
+    let sy = 0
+    for (const q of lineLocal) {
+      const w = 1 / ((q[0] - x) ** 2 + (q[2] - z) ** 2 + 1e-4) ** 1.5
+      sw += w
+      sy += w * q[1]
+    }
+    return sy / sw
+  }
+  /** the slit and its pocket: negative inside (llama units, roughly) */
+  const slit = (p: V3) => {
+    if (Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return 1
+    const l = hlocal(p)
+    // how far in from the mouth line, across the slab
+    let inward = Infinity
+    for (let i = 0; i < lineLocal.length - 1; i++) {
+      const a = lineLocal[i]!
+      const b = lineLocal[i + 1]!
+      const ex = b[0] - a[0]
+      const ez = b[2] - a[2]
+      const k = Math.min(1, Math.max(0, ((l[0] - a[0]) * ex + (l[2] - a[2]) * ez) / (ex * ex + ez * ez || 1)))
+      inward = Math.min(inward, Math.hypot(l[0] - a[0] - ex * k, l[2] - a[2] - ez * k))
+    }
+    inward *= HEAD_K
+    // narrower toward the corners, where the jaw hardly moves (so the shut pose closes it all along, see JAW_SHUT)
+    const h = Math.min(SLIT.hMax, SLIT.h * (SLIT.corner + (1 - SLIT.corner) * smooth(SLIT.back, SLIT.back + SLIT.taper, l[0])) + SLIT.grow * inward)
+    const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
+    const reach = SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))
+    // the largest of the three (a smooth max): inside only where all say inside
+    return -smin(smin(-dy, reach - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
+  }
+  /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
+  const jawShare = (p: V3) => {
+    const l = hlocal(p)
+    const ramp = JAW.ramp + (JAW.rampBack - JAW.ramp) * (1 - smooth(SLIT.back - 0.03, SLIT.back + 0.02, l[0]))
+    return smooth(-ramp, ramp, slitY(l[0], l[2]) - l[1]) * smooth(JAW.fade[0], JAW.fade[1], l[0])
+  }
+
   /** how much finer the mouth's ink line is at a point along it (0 one corner … 1 the other) */
   const mouthTaper = (t: number) => {
     const m = Math.abs(t - 0.5) * 2
@@ -934,11 +1012,13 @@ function face(f: Field, eyeScale: number) {
       let d = base(x, y, z)
       for (const s of sockets) if (near(s, p, 0.05)) d = -smin(-d, s.dist(x, y, z), SOCKET.k)
       d += mouthCarve(p)
+      d = -smin(-d, slit(p), 0.006)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.004)
       return d
     }
-  /** no painted-distance ink: the nostrils and the mouth are all ink lines (see lineAt) */
-  const inkAt = (_p: V3) => 1
+  /** the slit's walls darken with depth (see MOUTH_INK), so closed the mouth reads as a dark line and open it shows a
+   * dark pocket behind brown lips; everything else is drawn by ink lines (see lineAt) */
+  const inkAt = (p: V3) => (slit(p) < 0.008 ? 0.004 - SLIT_INK * Math.max(0, -f(...p)) : 1)
   /** a baked darkening deep in the nostrils */
   const shadeAt = (p: V3) => {
     if (nearest(nostrils, p, 0.03) > 0.01) return 1
@@ -946,14 +1026,16 @@ function face(f: Field, eyeScale: number) {
     return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt }
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
 const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 /** the share of sampled flaps kept, per bone (BONES order): a sparse fringe, a little denser on the woolly body, neck
  * and tail; the head (its back only: the face is excluded) and ears a few, the legs nearly clean */
-const FLAP_KEEP = [0.14, 0.15, 0.13, 0.05, 0.06, 0.06, 0.34, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02]
+/** flaps only where one bone holds at least this share of the skin (see bodyFlaps) */
+const FLAP_SHARED = 0.95
+const FLAP_KEEP = [0.14, 0.15, 0.13, 0.05, 0.06, 0.06, 0.34, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02, 0]
 /** the head below this (head-local y), or in front of `back` (head-local x), within `r` of its centre, gets no fringe */
 const FACE_FLAPS = { below: 0.1, back: -0.1, r: 0.34 }
 /** how far round the sarape the fringe stays off */
@@ -995,7 +1077,11 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
   )
   const out: Flap[][] = BONES.map(() => [])
   for (const f of flaps) {
-    const b = dominant(weights(f.p))
+    const w = weights(f.p)
+    const b = dominant(w)
+    // none where the skin is shared between bones (the chest into the neck, the hips into the legs): a flap rides its
+    // one bone rigidly, so as the neck bends down to graze it stands off the skin and floats in front of the chest
+    if (w[b]! < FLAP_SHARED) continue
     // the belly's underside: a clean edge between the legs
     if (b === 0 && f.n[1] < -0.5) continue
     if (b === HEAD_BONE || EAR_BONES.includes(b)) {
@@ -1237,11 +1323,11 @@ const LEG_TOE_BIAS = 0.6
 export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Llama {
   const parts = bodyParts()
   const plain = llamaField(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
-  const weights = skinner(parts)
+  const weights = skinner(parts, jawShare)
   const pos = body.attributes.position as THREE.BufferAttribute
   const nrm = body.attributes.normal as THREE.BufferAttribute
   const ink = new Float32Array(pos.count)
@@ -1358,6 +1444,9 @@ export interface LlamaPose {
   /** per leg FL, FR, BL, BR: hip swing (+ = forward) and knee bend (+ = foot back) */
   hip: [number, number, number, number]
   knee: [number, number, number, number]
+  /** the jaw: open (rad, + = the lower lip drops) and a sideways grind (rad, + = toward the llama's left) */
+  jaw: number
+  jawSide: number
 }
 
 /** A clean standing pose: square on its legs, head up, ears up, tail held over the rump. */
@@ -1376,6 +1465,8 @@ export const FROZEN: LlamaPose = {
   tailLift: 0,
   hip: [0, 0, 0, 0],
   knee: [0, 0, 0, 0],
+  jaw: 0,
+  jawSide: 0,
 }
 
 /** one stride (s): a stately walk */
@@ -1422,6 +1513,8 @@ export function walkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT):
     tailLift: a.tail * 0.08 * Math.sin(2 * ph),
     hip,
     knee,
+    jaw: 0,
+    jawSide: 0,
   }
 }
 
@@ -1497,6 +1590,8 @@ export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT)
     // stiff legs, splayed a touch fore and aft in the air
     hip: [a.legs * 0.14 * spread, a.legs * 0.14 * spread, -a.legs * 0.14 * spread, -a.legs * 0.14 * spread],
     knee: [0, 0, 0, 0],
+    jaw: 0,
+    jawSide: 0,
   }
 }
 
@@ -1506,6 +1601,8 @@ export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT)
  * neck is short for its height, so the natural graze reaches a clump of tall grass (see GRASS in ./LlamaStage.tsx),
  * not the ground: a flat neck or a stretched one read worse.
  */
+/** how wide the jaw opens (rad): for each bite, and while chewing */
+const JAW_OPEN = { bite: 0.45, chew: 0.24 }
 const EAT = { period: 8, down: [0, 1.2] as [number, number], up: [4.2, 5.3] as [number, number], bite: 0.55, chew: 2.6 }
 /** the graze: the neck well forward, its top turned down, the head nodded in so the face hangs near vertical */
 const GRAZE = { neckLow: -1.05, neckHigh: -0.6, nod: 0.7 }
@@ -1554,6 +1651,10 @@ export function eatPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): 
     tailLift: a.tail * 0.04,
     // the front legs brace a touch apart while it grazes
     hip: [a.legs * 0.07 * down, -a.legs * 0.04 * down, 0, 0],
+    // each bite: the mouth opens as the muzzle dips into the grass and snaps shut before the tug; chewing, it opens a
+    // little each time with a sideways grind
+    jaw: a.head * (JAW_OPEN.bite * bite + JAW_OPEN.chew * chewing * Math.max(0, chew)),
+    jawSide: a.head * 0.06 * chewing * Math.sin(2 * Math.PI * EAT.chew * t - Math.PI / 2),
   }
 }
 
@@ -1577,4 +1678,5 @@ export function applyPose(bones: THREE.Bone[], pose: LlamaPose) {
     bones[7 + i]!.rotation.set(0, 0, pose.hip[i]!)
     bones[11 + i]!.rotation.set(0, 0, -pose.knee[i]!)
   }
+  bones[JAW_BONE]!.rotation.set(0, pose.jawSide, JAW_SHUT - pose.jaw, 'YZX')
 }
