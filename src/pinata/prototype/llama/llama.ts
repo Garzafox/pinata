@@ -88,7 +88,7 @@ const BARREL_WIDE = 1.28
 /** the neck: long, thick and nearly upright, rising from the front of the chest with a slight forward lean, then
  * easing back a touch at the top (a gentle S) where it runs up under the back of the skull, so the jaw overhangs the
  * throat (a head on a neck, not a sock puppet) */
-const NECK_PTS: V3[] = [
+let NECK_PTS: V3[] = [
   [0.22, 0.72, 0],
   [0.3, 0.93, 0],
   [0.34, 1.12, 0],
@@ -100,10 +100,12 @@ const NECK_R = [0.19, 0.148, 0.132, 0.124]
 const NECK_WIDE = 1.15
 
 /** The head's frame: its centre (the cranium) and pitch (+ = muzzle up); the short muzzle points forward, a little down. */
-export const HEAD_C: V3 = [0.46, 1.48, 0]
+export let HEAD_C: V3 = [0.46, 1.48, 0]
 const HEAD_PITCH = -0.2
 /** the whole head is drawn this much bigger than its head-local numbers: toy-like */
-const HEAD_K = 1.27
+let HEAD_K = 1.27
+/** the skull's height (the cranium, the topknot's dome and tuft, the ears' roots) × this (PROTOTYPE: see HEADS) */
+let SKULL = 1
 const HC = Math.cos(HEAD_PITCH)
 const HS = Math.sin(HEAD_PITCH)
 /** head-local (x forward along the muzzle, y up, z left) → llama space */
@@ -119,25 +121,25 @@ const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
 /** the blunt muzzle (head-local): a softly tapered rounded box, short (it stands out from the cranium about half as
  * far as the burro's), narrowing toward its blunt front, its top easing down toward the nose; `round` is its corners'
  * radius, `half` its half-width at the back and the front */
-const MUZZLE = { x0: 0.0, x1: 0.3, top: 0.012, drop: 0.03, bottom: -0.165, half: [0.094, 0.064] as [number, number], round: 0.062 }
+let MUZZLE = { x0: 0.0, x1: 0.3, top: 0.012, drop: 0.03, bottom: -0.165, half: [0.094, 0.064] as [number, number], round: 0.062 }
 /** the stop's fill between the eyes (head-local centre, radii, blend) */
 const STOP = { c: [0.1, 0.035, 0] as V3, r: [0.085, 0.075, 0.1] as V3, k: 0.06 }
 /** how softly the muzzle grows out of the face: wide, so there's no ridge or crease round its top and sides */
 const MUZZLE_BLEND = 0.13
 /** a point in the muzzle's middle, near its front (the mouth's and nostrils' rays start here) */
-const MUZZLE_END: V3 = [0.2, -0.075, 0]
+let MUZZLE_END: V3 = [0.2, -0.075, 0]
 /** the topknot: the crown itself, one smooth rounded dome sitting low on the skull and melting into it all round (no
  * waist between the cheeks and the crown, no lumps), a little forward over the brow like bangs; its woolly look comes
  * from its cards (see paperCards), which fluff up and forward past its outline (head-local centre, radii) */
-const TOPKNOT_C: V3 = [0.02, 0.1, 0]
-const TOPKNOT_R: V3 = [0.15, 0.162, 0.14]
+let TOPKNOT_C: V3 = [0.02, 0.1, 0]
+let TOPKNOT_R: V3 = [0.15, 0.162, 0.14]
 /** how softly the dome melts into the skull */
 const TOPKNOT_BLEND = 0.07
 
 /** the tuft's own dome: a low round woolly cushion on the crown between the ears (head-local centre, radii, how softly
  * it melts into the crown), just proud of the skull's outline, so the crown stays round (not a peaked mitre) and the
  * ears' roots and inward curl show beside it; its curled cards (see TUFT_CARDS) cover its top and front */
-const TUFT_BALL = { c: [0.01, 0.2, 0] as V3, r: [0.082, 0.065, 0.068] as V3, k: 0.04 }
+let TUFT_BALL = { c: [0.01, 0.2, 0] as V3, r: [0.082, 0.065, 0.068] as V3, k: 0.04 }
 
 /** The topknot's dome and its tuft's ball as parts. */
 function topknotParts(): Part[] {
@@ -253,8 +255,8 @@ const PUFF_BLEND = 0.075
 
 /** bone pivots */
 export const NECK_LOW: V3 = [0.27, 0.82, 0]
-export const NECK_HIGH: V3 = [0.335, 1.08, 0]
-export const POLL: V3 = [0.38, 1.36, 0]
+export let NECK_HIGH: V3 = [0.335, 1.08, 0]
+export let POLL: V3 = [0.38, 1.36, 0]
 
 /** the cup's depth along the ear (0 root … 1 tip): none at the root and the tip */
 const earCupEnv = (u: number) => smooth(0.05, 0.3, u) * (1 - smooth(0.74, 0.95, u))
@@ -276,7 +278,7 @@ interface Ear {
 /** One ear: a round cone chain curling in at the top (a banana), flattened a little front to back, face cupped. */
 function earPart(side: 1 | -1): Ear {
   // on the top corners of the skull, the topknot between them
-  const base = hat([-0.07, 0.11, 0.105 * side])
+  const base = hat([-0.07, 0.11 * SKULL, 0.105 * side])
   const d = norm([-0.1, 1, 0.24 * side])
   // the cupped face looks forward, a little outward
   const fv = norm(tangent(norm([Math.cos(EAR_FACE), 0, Math.sin(EAR_FACE) * side]), d))
@@ -302,7 +304,7 @@ function earPart(side: 1 | -1): Ear {
   return { part: { ...solid, dist: (x, y, z) => -smin(-solid.dist(x, y, z), cup.dist(x, y, z), 0.012) }, solid, cup, base, dir: d, pts, radii, lat }
 }
 
-export const EARS = [earPart(1), earPart(-1)] as const
+export let EARS = [earPart(1), earPart(-1)] as const
 
 /** the notch between the toes: a thin upright lens cut into the foot's front, from the ground up over the toes */
 const TOE_NOTCH = { fwd: 0.1, r: [0.06, 0.075, 0.0085] as V3, k: 0.006 }
@@ -377,7 +379,7 @@ function bodyParts(): Part[] {
   parts.push(widened(tube('neck', NECK_PTS, NECK_R, 0.12), NECK_WIDE))
   // the rounded skull, blended wide into the neck's top so the throat and the nape are soft; broad side to side, so
   // head-on the eyes sit in the face, inside its outline
-  parts.push(ellipsoid('cranium', HEAD_C, hr([0.17, 0.162, 0.17]), 0.13, HEAD_AXES))
+  parts.push(ellipsoid('cranium', HEAD_C, hr([0.17, 0.162 * SKULL, 0.17]), 0.13, HEAD_AXES))
   // soft full cheeks at the back of the jaw
   parts.push(ellipsoid('cheek', hat([0.0, -0.075, 0]), hr([0.14, 0.115, 0.165]), 0.1, HEAD_AXES))
   // the short blunt muzzle; its rounded underside under the mouth is the one soft chin
@@ -501,9 +503,12 @@ function regionOf(name: string, info: PartInfo, p: V3, onTop: boolean): Region {
     return l[0] > maskEdge(l[1]) ? 'fawn' : 'wool'
   }
   if (BODY_PARTS.has(name)) {
+    // (a moved neck is painted where it was: PROTOTYPE, see setHead)
+    const q = name === 'neck' ? neckRest(p) : p
+    const [qx, qy] = q
     // the neck ribbon: whole rings (only on the neck, well above the back)
-    if (x > 0.1 && y >= RIBBON[0] && y < RIBBON[2]) return y < RIBBON[1] ? 'turquoise' : 'hotpink'
-    const s = y >= SARAPE.bottom ? sarapeAt(p, onTop) : null
+    if (qx > 0.1 && qy >= RIBBON[0] && qy < RIBBON[2]) return qy < RIBBON[1] ? 'turquoise' : 'hotpink'
+    const s = qy >= SARAPE.bottom ? sarapeAt(q, onTop) : null
     if (s) return s
   }
   return 'wool'
@@ -569,7 +574,7 @@ export const BONES = [
 ] as const
 export const BONE_PARENT: number[] = [-1, 0, 1, 2, 3, 3, 0, 0, 0, 0, 0, 7, 8, 9, 10]
 /** each bone's pivot, in rest-pose llama space */
-export const BONE_PIVOT: V3[] = [
+const bonePivots = (): V3[] => [
   [0, 0, 0],
   NECK_LOW,
   NECK_HIGH,
@@ -580,6 +585,7 @@ export const BONE_PIVOT: V3[] = [
   ...LEGS.map((k) => legPts(k)[0]!),
   ...LEGS.map((k) => legPts(k)[1]!),
 ]
+export let BONE_PIVOT: V3[] = bonePivots()
 export const HEAD_BONE = 3
 export const TAIL_BONE = 6
 const EAR_BONES = [4, 5]
@@ -606,7 +612,7 @@ const GROUPS = 10
 /** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
 const SKIN_TAU = 0.03
 /** the neck hands over from its low bone to its high one across this height */
-const NECK_SPLIT: [number, number] = [NECK_HIGH[1] - 0.07, NECK_HIGH[1] + 0.07]
+let NECK_SPLIT: [number, number] = [NECK_HIGH[1] - 0.07, NECK_HIGH[1] + 0.07]
 
 /** Bone weights (all 15) for a rest-pose point on the body. Only the nearest leg counts (no webs between legs). */
 function skinner(parts: Part[]) {
@@ -707,7 +713,7 @@ const SOCKET = { out: 0.004, across: 0.064, along: 0.042, nose: 0.0022, up: 0.00
  * `el`: each ray's angle below level (rad) at the front, along the side run, and at the corner (a soft upturn, a
  * faint content smile, not a smug climb); `r`: the groove's radius at the front, along the side and at the corner.
  */
-const MOUTH = { x: 0.235, side: 0.064, run: 0.065, el: [-0.62, -0.6, -0.55] as V3, r: [0.0048, 0.0066, 0.0052] as V3, steps: 40 }
+let MOUTH = { x: 0.235, side: 0.064, run: 0.065, el: [-0.62, -0.6, -0.55] as V3, r: [0.0048, 0.0066, 0.0052] as V3, steps: 40 }
 /** samples along the finished line, and its smoothing passes (enough to iron out where the side runs join the front
  * arc) */
 const MOUTH_STEPS = 72
@@ -1191,8 +1197,88 @@ const SARAPE_SEAM = { shift: 0.3, hold: 0.25, withers: 0.5 }
 /** the legs' tiles round the cocoa feet's top edge keep off the up-facing plane (its rows don't run round the leg) */
 const LEG_TOE_BIAS = 0.6
 
-/** `simplify`: null keeps the mesher's full grid. */
-export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Llama {
+// ── head variants (PROTOTYPE: ?variant= on /prototype/llama, to choose how high the head sits and how long its snout is) ──
+export type HeadKey = 'A' | 'B' | 'C' | 'D'
+/** One head placement and shape, as changes from the committed head (A). The body, the neck's base, the rig's other
+ * bones and the face's recipe stay the same in every variant. */
+interface HeadShape {
+  /** how far the head drops; the neck's top comes down with it, less and less toward its base */
+  drop: number
+  /** how far the head moves back over the neck, with the same falloff */
+  back: number
+  /** the skull's height × this (see SKULL) */
+  skull: number
+  /** how much longer the muzzle is (head-local; the nostrils, the mouth and the cleft move out with its front) */
+  snout: number
+  /** the whole head's size × this */
+  size: number
+}
+export const HEADS: Record<HeadKey, HeadShape> = {
+  A: { drop: 0, back: 0, skull: 1, snout: 0, size: 1 },
+  B: { drop: 0.16, back: 0.05, skull: 1, snout: 0.08, size: 1 },
+  C: { drop: 0.05, back: 0.06, skull: 0.78, snout: 0.11, size: 1 },
+  D: { drop: 0.13, back: 0.08, skull: 0.8, snout: 0.16, size: 0.9 },
+}
+const HEAD_0 = {
+  neck: NECK_PTS,
+  c: HEAD_C,
+  k: HEAD_K,
+  neckHigh: NECK_HIGH,
+  poll: POLL,
+  muzzle: MUZZLE,
+  muzzleEnd: MUZZLE_END,
+  mouth: MOUTH,
+  topknotC: TOPKNOT_C,
+  topknotR: TOPKNOT_R,
+  tuft: TUFT_BALL,
+}
+
+let HEAD_SHAPE = HEADS.A
+
+/** A point on the moved neck, back where it was on the committed one (the inverse of setHead's move), so the neck is
+ * painted the same in every variant: its ribbon moves with it and the sarape's border never climbs it. */
+function neckRest(p: V3): V3 {
+  const h = HEAD_SHAPE
+  if (!h.drop && !h.back) return p
+  const y0 = HEAD_0.neck[0]![1]
+  const span = HEAD_0.neck[HEAD_0.neck.length - 1]![1] - y0
+  const y = p[1] <= y0 ? p[1] : p[1] - y0 < span - h.drop ? y0 + (p[1] - y0) / (1 - h.drop / span) : p[1] + h.drop
+  const f = Math.min(1, Math.max(0, (y - y0) / span))
+  return [p[0] + h.back * f, y, p[2]]
+}
+
+/** Rebuilds the head-dependent shape (and the bone pivots the stage reads) for variant `key`. */
+export function setHead(key: HeadKey) {
+  const h = HEADS[key]
+  HEAD_SHAPE = h
+  const B = HEAD_0
+  // the neck's base stays put; its top, the poll and the head follow the head down and back
+  const y0 = B.neck[0]![1]
+  const y1 = B.neck[B.neck.length - 1]![1]
+  const move = (p: V3): V3 => {
+    const f = Math.min(1, Math.max(0, (p[1] - y0) / (y1 - y0)))
+    return [p[0] - h.back * f, p[1] - h.drop * f, p[2]]
+  }
+  NECK_PTS = B.neck.map(move)
+  NECK_HIGH = move(B.neckHigh)
+  POLL = move(B.poll)
+  HEAD_C = move(B.c)
+  HEAD_K = B.k * h.size
+  SKULL = h.skull
+  MUZZLE = { ...B.muzzle, x1: B.muzzle.x1 + h.snout }
+  MUZZLE_END = [B.muzzleEnd[0] + h.snout, B.muzzleEnd[1], B.muzzleEnd[2]]
+  MOUTH = { ...B.mouth, x: B.mouth.x + h.snout, side: B.mouth.side + h.snout * 0.5 }
+  TOPKNOT_C = [B.topknotC[0], B.topknotC[1] * h.skull, B.topknotC[2]]
+  TOPKNOT_R = [B.topknotR[0], B.topknotR[1] * h.skull, B.topknotR[2]]
+  TUFT_BALL = { ...B.tuft, c: [B.tuft.c[0], B.tuft.c[1] * h.skull, B.tuft.c[2]] }
+  EARS = [earPart(1), earPart(-1)] as const
+  BONE_PIVOT = bonePivots()
+  NECK_SPLIT = [NECK_HIGH[1] - 0.07, NECK_HIGH[1] + 0.07]
+}
+
+/** `simplify`: null keeps the mesher's full grid. `head`: PROTOTYPE, which head variant (see HEADS). */
+export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, head: HeadKey = 'A'): Llama {
+  setHead(head)
   const parts = bodyParts()
   const plain = llamaField(parts)
   const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
