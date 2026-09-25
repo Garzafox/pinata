@@ -296,6 +296,11 @@ Shape
   tubes (sausages, "inflated commas"). Keep a forelock narrow and clear of the eye rims (a wide one reads as a wig or
   cap); part a tail low (about 60% down) so it reads as one plume, not streamers; band each lock along its own length.
 - Horse ears: narrow and tapered to a point; a rounded oval tip reads as a rabbit or a mule.
+- Real anatomy in the silhouette, stylised only in the head, eyes and paper: check the side view against photos of
+  the real animal yourself (the image-only verifier missed it on the caballo). For hoofed animals: the neck leans
+  forward about 45° so the head carries in front of the chest (not perched upright on it), the fore legs stand under
+  the chest, the hind legs have a thigh mass down to the stifle and a hock angled back, and the tail falls from the
+  croup.
 - Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
   reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
   across the eye or face.
