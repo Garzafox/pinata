@@ -11,7 +11,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
-import { type AnimControls, type AnimSpec, type PinataKey, advance, useAnimControls } from '../paper/AnimPanel'
+import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -137,7 +137,7 @@ const VIEWS: Record<JaguarView, ViewConfig> = {
 /** The animation panel's sliders: how much of each motion (see walkPose), and the stride's length. */
 const JAGUAR_ANIM: AnimSpec = {
   // (not in the panel's piñata switcher yet: ../paper/AnimPanel.tsx's PINATAS lists the other studies)
-  pinata: 'jaguar' as PinataKey,
+  pinata: 'jaguar',
   clips: [{ key: 'prowl', label: 'Prowl' }],
   duration: STRIDE * 6,
   channels: [
