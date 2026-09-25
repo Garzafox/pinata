@@ -19,6 +19,7 @@ import {
   DEFAULT_CLIP,
   FOX_AMOUNT,
   type FoxClip,
+  MOUTH_INSIDE_RGB,
   VIEW_HEAD_YAW,
   isFoxClip,
   FOX_LOOP,
@@ -120,6 +121,7 @@ export const FOX_ANIM: AnimSpec = {
     { key: 'run', label: 'Run' },
     { key: 'float', label: 'Float' },
     { key: 'hop', label: 'Hop' },
+    { key: 'eat', label: 'Eat' },
   ],
   duration: FOX_LOOP,
   channels: [
@@ -132,6 +134,7 @@ export const FOX_ANIM: AnimSpec = {
     { key: 'gait', label: 'Gait', value: FOX_AMOUNT.gait, min: 0.5, max: 5, step: 0.1, unit: ' Hz', only: ['walk', 'run', 'float'] },
     { key: 'hop', label: 'Hop height', value: FOX_AMOUNT.hop, only: ['hop'] },
     { key: 'curl', label: 'Tail curl', value: FOX_AMOUNT.curl, only: ['float'] },
+    { key: 'jaw', label: 'Jaw', value: FOX_AMOUNT.jaw, only: ['eat'] },
   ],
 }
 
@@ -234,6 +237,9 @@ function FoxModel({
     }
     // the mouth is inked per fragment over the tiles (smooth edge, plain colour inside the groove)
     const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.ink, bias: true })
+    // both sides: where the mouth's groove pinches to less than a mesh cell under the lips, the mesher can leave a few
+    // inward-facing slivers, which would otherwise show the dark mouth through the closed line
+    material.side = THREE.DoubleSide
     return {
       material: material as THREE.Material,
       shells: [] as THREE.Material[],
@@ -243,10 +249,19 @@ function FoxModel({
       },
     }
   }, [fox, cfg, paper])
+  // the lower jaw: the same paper, its inside inked as the tongue
+  const jawSkin = useMemo(() => {
+    const { material, texture } = tileMaterial(fox.tiles, cfg.look, FOX_PAPER, { ink: fox.mouth.jawInk, bias: true })
+    material.side = THREE.DoubleSide
+    return { material, dispose: () => (material.dispose(), texture.dispose()) }
+  }, [fox, cfg, paper])
+  useEffect(() => () => jawSkin.dispose(), [jawSkin])
   useEffect(() => () => skin.dispose(), [skin])
   useEffect(
     () => () => {
       fox.body.dispose()
+      fox.jaw.dispose()
+      fox.cheeks.dispose()
       fox.nose.geometry.dispose()
       fox.strips?.geometry.dispose()
     },
@@ -279,6 +294,8 @@ function FoxModel({
 
   // the skeleton: bones at their pivots; the body (and its shells) skinned to it; everything else riding on a bone
   // sits in rest-pose coordinates under an offset group on it
+  const cheekMaterial = useMemo(mouthInsideMaterial, [])
+  useEffect(() => () => cheekMaterial.dispose(), [cheekMaterial])
   const rig = useMemo(() => {
     const bones = fox.bones.map(() => new THREE.Bone())
     fox.bones.forEach((b, i) => {
@@ -305,10 +322,18 @@ function FoxModel({
       bone.add(g)
       return g
     })
+    // the lower jaw rides its bone (rest-pose coordinates under the bone's offset group); the corners' cheeks stretch
+    // between the head and the jaw
+    const jaw = new THREE.Mesh(fox.jaw, jawSkin.material)
+    jaw.frustumCulled = false
+    attach[BONES.indexOf('jaw')]!.add(jaw)
+    const cheeks = new THREE.SkinnedMesh(fox.cheeks, cheekMaterial)
+    cheeks.bind(skeleton, body.bindMatrix)
+    cheeks.frustumCulled = false
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, cheeks, ...shells)
     return { group, bones, attach, rest: bones.map((b) => b.position.clone()) }
-  }, [fox, skin])
+  }, [fox, skin, jawSkin, cheekMaterial])
 
   const head = BONES.indexOf('head')
   useFrame(() => {
@@ -360,6 +385,12 @@ function FoxModel({
       </Fragment>
     </group>
   )
+}
+
+/** The mouth's corner cheeks: matte, dark, both sides. */
+function mouthInsideMaterial() {
+  const [r, g, b] = MOUTH_INSIDE_RGB
+  return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace), roughness: 1, side: THREE.DoubleSide })
 }
 
 /** Advances the panel's clock (the fox only reads it). */

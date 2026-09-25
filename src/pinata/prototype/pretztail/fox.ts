@@ -45,8 +45,6 @@ interface Pose {
   legs: Record<LegKey, V3[]>
   /** leg radius at each leg point */
   legR: number[]
-  /** mouth slightly open (pink inside) */
-  mouthOpen: boolean
   /** how far the upper lip swells over the mouth groove (radius of the lip's bead) */
   lip: number
   /** snout length multiplier */
@@ -82,7 +80,6 @@ const NEUTRAL: Pose = {
     BR: [[-0.18, 0.38, -0.085], [-0.19, 0.22, -0.09], [-0.2, 0.06, -0.09]],
   },
   legR: [0.066, 0.06, 0.06],
-  mouthOpen: true,
   lip: 0.011,
   snout: 1,
   earFace: 0.3,
@@ -90,14 +87,14 @@ const NEUTRAL: Pose = {
 }
 
 /** What a view changes on the rest body: its look (the face, proportions) — not its pose. */
-type ViewLook = Pick<Pose, 'mouthOpen' | 'lip' | 'snout' | 'earFace' | 'tailGirth'>
+type ViewLook = Pick<Pose, 'lip' | 'snout' | 'earFace' | 'tailGirth'>
 const LOOKS_BY_VIEW: Record<View, ViewLook> = {
-  // standing, seen from the front-right: mouth open
-  threequarter: { mouthOpen: true, lip: 0.011, snout: 1, earFace: 0.3, tailGirth: 1.12 },
+  // standing, seen from the front-right
+  threequarter: { lip: 0.011, snout: 1, earFace: 0.3, tailGirth: 1.12 },
   // leaping, seen from the fox's left: the ears' hearts turned to the camera
-  side: { mouthOpen: false, lip: 0.011, snout: 1, earFace: 0.85, tailGirth: 0.96 },
+  side: { lip: 0.011, snout: 1, earFace: 0.85, tailGirth: 0.96 },
   // flying, seen from the front-left: a longer snout
-  fringe: { mouthOpen: false, lip: 0.013, snout: 1.3, earFace: 0.55, tailGirth: 1 },
+  fringe: { lip: 0.013, snout: 1.3, earFace: 0.55, tailGirth: 1 },
 }
 /** Each view's head turn toward its camera (rad, + = toward the fox's left), and the animation it opens with. */
 export const VIEW_HEAD_YAW: Record<View, number> = { threequarter: 0.18, side: 0, fringe: 0.35 }
@@ -136,16 +133,20 @@ interface HeadFrame {
   /** head-local (x forward, y up, z left) → fox space */
   at(l: V3): V3
   dir(l: V3): V3
+  /** fox space → head-local */
+  local(p: V3): V3
 }
 function headFrame(p: Pose): HeadFrame {
   const c = new THREE.Vector3(...p.head)
   // yaw about y, then pitch about z
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -p.yaw, p.pitch, 'YZX'))
   const v = new THREE.Vector3()
+  const qi = q.clone().invert()
   return {
     c,
     at: (l) => v.set(...l).applyQuaternion(q).add(c).toArray() as V3,
     dir: (l) => v.set(...l).applyQuaternion(q).normalize().toArray() as V3,
+    local: (p) => v.set(...p).sub(c).applyQuaternion(qi).toArray() as V3,
   }
 }
 
@@ -208,8 +209,9 @@ function buildParts(p: Pose): { parts: Part[]; earTips: V3[]; bones: Bone[]; leg
   // the head sits straight on the chest: a short, thick join rather than a neck
   const neck: [V3, V3] = [[t.front[0] + 0.04, t.front[1] + 0.04, 0], H.at([-0.08, -0.12, 0])]
   parts.push(tube('neck', neck, [0.13, 0.14], 0.12))
-  // the head turns about the middle of the neck
+  // the head turns about the middle of the neck; the lower jaw hinges at the back of the mouth, under the eyes
   pivots.head = [(neck[0][0] + neck[1][0]) / 2, (neck[0][1] + neck[1][1]) / 2, (neck[0][2] + neck[1][2]) / 2]
+  pivots.jaw = H.at(JAW_PIVOT)
   for (const side of [1, -1] as const) {
     const i = side === 1 ? 0 : 1
     const back = p.earBack[i]!
@@ -277,6 +279,7 @@ const LEGS: readonly LegKey[] = ['FL', 'FR', 'BL', 'BR'] as const
 export const BONES = [
   'root',
   'head',
+  'jaw',
   'earL',
   'earR',
   'tail0',
@@ -292,6 +295,7 @@ export type BoneName = (typeof BONES)[number]
 const PARENT: Record<BoneName, BoneName | null> = {
   root: null,
   head: 'root',
+  jaw: 'head',
   earL: 'head',
   earR: 'head',
   tail0: 'root',
@@ -312,6 +316,16 @@ export interface Bone {
   parent: number
   pivot: V3
 }
+/** the jaw's hinge (head-local): at the back of the mouth, under the eyes */
+const JAW_PIVOT: V3 = [0.04, -0.12, 0]
+/** the lower jaw's back face (head-local x), just behind the mouth's corners (the jaw is meshed on its own, see buildFox) */
+const JAW_BACK = 0.075
+/** the fillet on the cut between the head and the jaw (fox units): along the sides, and at the U under the nose (where
+ * the two sides meet, rounded so the jaw's tip is a smooth U, not a wedge) */
+const JAW_FILLET = { side: 0.007, front: 0.007 }
+/** the tongue: an ellipsoid lying in the jaw's trough (head-local centre x, drop below the snout's axis, radii) */
+const TONGUE = { x: 0.34, drop: 0.012, r: [0.24, 0.032, 0.05] as V3 }
+
 /** where the tail's bones start, as fractions of its length */
 const TAIL_JOINTS = [0, 0.2, 0.4, 0.6, 0.8]
 /** how softly neighbouring parts share a point (fox units): wider = smoother bends at the joins */
@@ -425,7 +439,7 @@ export function boneAt(grid: Tiles, p: V3): number {
 
 // ── animation ───────────────────────────────────────────────────────────────
 /** The animations (clips): any of them plays on any view. */
-export const FOX_CLIPS = ['idle', 'walk', 'run', 'float', 'hop'] as const
+export const FOX_CLIPS = ['idle', 'walk', 'run', 'float', 'hop', 'eat'] as const
 export type FoxClip = (typeof FOX_CLIPS)[number]
 export const isFoxClip = (c: string): c is FoxClip => (FOX_CLIPS as readonly string[]).includes(c)
 
@@ -443,8 +457,12 @@ export interface FoxAmount {
   hop: number
   /** float: how far the tail curls up */
   curl: number
+  /** how wide the jaw opens (eat's bite; run's pant) */
+  jaw: number
 }
-export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, knees: 1, gait: 2.2, hop: 1, curl: 1 }
+export const FOX_AMOUNT: FoxAmount = { breathe: 1, head: 1, ears: 1, tail: 1, legs: 1, knees: 1, gait: 2.2, hop: 1, curl: 1, jaw: 1 }
+/** one eat cycle (s): lean down, open wide, bite, chew three times, swallow, pause */
+export const EAT_CYCLE = 3.4
 
 /** A pose: the body's offset (fox units) and scale (breathing, squash), and each bone's turn (rad; Euler x, y, z, YZX). */
 export interface FoxPose {
@@ -549,6 +567,8 @@ export function foxPose(clip: FoxClip, t: number, a: FoxAmount = FOX_AMOUNT, sti
   const offset: V3 = [0, a.breathe * 0.008 * breathe, 0]
   const scale: V3 = [1, 1, 1].map(() => 1 + a.breathe * 0.012 * breathe) as V3
   const root: V3 = [0, 0, 0]
+  /** how far the jaw is open (rad) */
+  let jaw = 0
   // head: looks around, and nods a touch with each breath
   const [yaw, pitch, tilt] = still ? [0, 0, 0] : lookAround(t)
   const head: V3 = [a.head * tilt, a.head * yaw, a.head * pitch + a.breathe * 0.015 * breathe]
@@ -618,6 +638,8 @@ export function foxPose(clip: FoxClip, t: number, a: FoxAmount = FOX_AMOUNT, sti
       ears[0]![2] += L * 0.2 * follow(1.3)
       ears[1]![2] += L * 0.2 * follow(1.5)
       tail.forEach((r, k) => (r[2] -= L * 0.08 * follow(1 + k * 0.5)))
+      // panting a little, twice a stride
+      jaw = m * a.jaw * (0.07 + 0.05 * Math.sin(2 * g - 0.8))
     } else {
       // an easy walk: a small bob twice a stride, a sway from side to side, the head nodding along
       offset[1] += m * L * 0.012 * Math.cos(2 * g)
@@ -671,6 +693,35 @@ export function foxPose(clip: FoxClip, t: number, a: FoxAmount = FOX_AMOUNT, sti
       r[1] *= 0.5
     })
     tail[0]![1] -= 0.15
+  } else if (clip === 'eat') {
+    // eat: lean down to the ground in front, open wide (a little pull-back first), snap shut on the bite, chew three
+    // times with a head bob, swallow with a lift and a satisfied squash, then a pause before the next bite
+    const u = still ? 0.85 : ((t % EAT_CYCLE) + EAT_CYCLE) % EAT_CYCLE
+    const bump = (a0: number, b0: number) => (u > a0 && u < b0 ? Math.sin((Math.PI * (u - a0)) / (b0 - a0)) : 0)
+    const lower = smooth(0.2, 0.85, u) - smooth(2.55, 3.1, u)
+    const bite = smooth(0.98, 1.06, u)
+    const chewing = u > 1.2 && u < 2.25 ? Math.sin((Math.PI * (u - 1.2)) / 0.35) ** 2 : 0
+    // the head: a small lift (anticipation), down to the food, a dip on the bite, bobbing as it chews, a lift to swallow
+    head[2] += a.head * (0.07 * bump(0, 0.35) - 0.36 * lower - 0.08 * bump(0.98, 1.25) + 0.05 * chewing + 0.22 * bump(2.25, 2.85))
+    head[1] *= 0.3
+    // the body leans in over the front legs, whose knees give; the ears tip back a little to keep level
+    root[2] = -0.12 * lower
+    ears.forEach((r) => (r[2] += 0.3 * lower))
+    offset[1] -= 0.03 * lower
+    for (const k of LEGS) {
+      const give = k[0] === 'F' ? 0.3 * lower : 0.08 * lower
+      bend(k, [give / 2, give, k[0] === 'B' ? give / 2 : -give / 2])
+    }
+    // the jaw: opens wide as the head comes down (pulling a touch shut first), snaps shut, three quick chews
+    jaw = a.jaw * (0.5 * smooth(0.5, 0.88, u) * (1 - bite) - 0.03 * bump(0.38, 0.52) + 0.14 * chewing)
+    // swallow: a little squash and rebound
+    const gulp = bump(2.35, 2.75)
+    scale[0] *= 1 + 0.035 * gulp
+    scale[1] *= 1 - 0.045 * gulp
+    scale[2] *= 1 + 0.03 * gulp
+    // ears perk up and forward on the bite; the tail wags quicker while it chews
+    ears.forEach((r) => (r[2] -= a.ears * 0.3 * bump(0.98, 1.6)))
+    tail.forEach((r, k) => (r[1] += m * a.tail * 0.22 * (u > 1.1 && u < 2.4 ? 1 : 0) * Math.sin(TAU * 2.6 * u - k * 0.7)))
   } else {
     // hop: crouch (anticipation), spring up stretched, tuck in the air, land in a squash and settle — about once a second
     const u = m * ((((t * 0.9) % 1) + 1) % 1)
@@ -699,6 +750,8 @@ export function foxPose(clip: FoxClip, t: number, a: FoxAmount = FOX_AMOUNT, sti
   }
   rot.root = root
   rot.head = head
+  // the jaw hinges down (about the head's lateral axis)
+  rot.jaw = [0, 0, -Math.max(0, jaw)]
   tail.forEach((r, k) => (rot[`tail${k}` as BoneName] = r))
   for (const k of LEGS) {
     rot[`leg${k}`] = legs[k][0]
@@ -862,13 +915,10 @@ const NOSE_RGB: Rgb = [140, 36, 46]
 const NOSTRIL_RGB: Rgb = [24, 4, 8]
 /** nostril dimples: half-length (slanting up and out), half-width, depth; and how far apart / forward they sit */
 const NOSTRIL = { r: [0.012, 0.008, 0.013] as V3, out: 0.31, up: 0.42 }
-/** mouth groove radius at each control point of its curve (corner curl → front), closed and open */
-const GROOVE_R = {
-  closed: [0.011, 0.013, 0.0155, 0.0155, 0.0155, 0.014, 0.012, 0.011, 0.0105],
-  open: [0.014, 0.022, 0.028, 0.028, 0.021, 0.014, 0.012, 0.012, 0.011],
-}
+/** mouth groove radius at each control point of its curve (corner curl → front) */
+const GROOVE_R = [0.011, 0.013, 0.0155, 0.0155, 0.0155, 0.014, 0.013, 0.013, 0.0135]
 /** the groove's radius where the two sides meet under the snout's front */
-const GROOVE_JOIN_R = 0.011
+const GROOVE_JOIN_R = 0.0135
 /** mouth curve control points, one side, corner curl → front: [head-local x, angle below the side direction] */
 const MOUTH_CTRL: [number, number][] = [
   [0.09, -0.1],
@@ -887,28 +937,30 @@ const MOUTH_JOIN_X = 0.66
 /** the inked line's half-width at the front (fox units; `corner`× that at the cheeks), and where it runs: on the
  * groove's wall, `at` radians from its bottom toward the lower lip (where the upper lip's overhang doesn't hide it) */
 const MOUTH_LINE = 0.006
-const MOUTH_LINE_CORNER = 1.3
+const MOUTH_LINE_CORNER = 1.7
 const MOUTH_LINE_AT = 0.15
 /** ink values: the line's darker core (toward the cheeks) and the groove's walls (plain paper colour, no tiles) */
 const MOUTH_CORE = 0.0025
 const MOUTH_WALL = 0.1
-/** sRGB mouth inks: the dark line, and the inside of an open mouth, darkening deeper in */
-const MOUTH_RGB: Rgb = [112, 18, 26]
+/** sRGB mouth inks: the dark line and its darker core */
+const MOUTH_RGB: Rgb = [92, 12, 20]
 const MOUTH_CORE_RGB: Rgb = [66, 8, 14]
 /** the groove's walls: the red paper, a little shaded */
 const GROOVE_RGB: Rgb = [200, 48, 14]
-const PINK_RGB: Rgb = [226, 112, 128]
-const PINK_DEEP_RGB: Rgb = [184, 64, 86]
-const CAVITY_RGB: Rgb = [118, 26, 44]
-/** an open mouth's ink thresholds (on its wall distance): pink inside `pink`, the thin dark rim out to `rim` */
-const OPEN_INK = { pink: 0.0045, rim: 0.0072 }
+/** sRGB: the mouth's inside (the palate, the jaw's floor, the cheeks) and the tongue; MOUTH_INSIDE / MOUTH_TONGUE are
+ * their ink values */
+const MOUTH_INSIDE = -1
+const MOUTH_TONGUE = -2
+export const MOUTH_INSIDE_RGB: Rgb = [58, 8, 14]
+export const TONGUE_RGB: Rgb = [214, 92, 110]
 
 export interface Mouth {
-  open: boolean
   /** points along the mouth grooves, so paper strips / shells can leave them visible */
   line: V3[]
-  /** the ink bands over the body's `ink` attribute (distance to the groove's wall), see tileMaterial's Ink */
+  /** the ink bands over the body's `ink` attribute (distance to the groove's wall), see tileMaterial's Ink; the palate */
   ink: Ink
+  /** the same for the lower jaw, with the tongue on its floor */
+  jawInk: Ink
 }
 
 /** The nose: a dark piece capping the ball on the snout's tip, with the nostrils sculpted into it (vertex-coloured). */
@@ -935,7 +987,6 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
     // the eyeball sits in a socket (carved below), flush with the surface (or mound) around it
     return { p: at(raise - EYE_SINK * S), n, up: H.dir([0, 1, 0]), fwd: H.dir([1, 0, 0]) }
   })
-  const open = pose.mouthOpen
   const k = pose.snout
   const SN = snoutOf(k)
 
@@ -959,10 +1010,10 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
 
   // mouth: one groove curving from a small upturned curl under one eye, along the lower snout, round under its front and
   // back up the other side, with the upper lip swelling over it and the lower lip raised under it, so it reads by its
-  // own shading too. Open, it gapes along the sides and narrows back to a line at the front.
+  // own shading too.
   // The curve is laid out in (x, angle round the snout from straight down) and sampled finely, each sample hit on the
   // surface, so the two sides meet smoothly.
-  const gr = open ? GROOVE_R.open : GROOVE_R.closed
+  const gr = GROOVE_R
   const half = MOUTH_CTRL.map(([x, ang], i) => ({ x, th: Math.PI / 2 + ang, r: gr[i]! }))
   const ctrl = [...half.map((c) => ({ ...c, th: -c.th })), { x: MOUTH_JOIN_X, th: 0, r: GROOVE_JOIN_R }, ...[...half].reverse()]
   const path = new THREE.CatmullRomCurve3(ctrl.map((c) => new THREE.Vector3(c.x, c.th, c.r)), false, 'centripetal')
@@ -975,8 +1026,7 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
     const from = H.at([xs, snoutAxisY(SN, Math.max(xs, SN[0]!.p[0])), 0])
     const { p, n } = hitSurface(f, from, H.dir([0, -Math.cos(q.y), Math.sin(q.y)]), 0.6)
     const nv = new THREE.Vector3(...n)
-    // an open mouth is sunk deeper than a closed one's line
-    pts.push(new THREE.Vector3(...p).addScaledVector(nv, -q.z * (open ? 0.35 : 0.3)).toArray() as V3)
+    pts.push(new THREE.Vector3(...p).addScaledVector(nv, -q.z * 0.3).toArray() as V3)
     radii.push(q.z)
     nrm.push(nv)
   }
@@ -1001,7 +1051,8 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   const grooves: Part[] = [tube('groove', pts, radii, 0)]
   const lips: Part[] = [
     tube('lip', upper, radii.map((r) => Math.max(pose.lip, r * 0.7)), 0),
-    tube('lip', lower, radii.map((r) => Math.max(pose.lip, r * 0.6) * 0.9), 0),
+    // the lower lip's bead fades out round the U, so the jaw's tip there is a smooth curve, not a peak
+    tube('lip', lower, radii.map((r, i) => Math.max(pose.lip, r * 0.6) * 0.9 * (1 - 0.45 * Math.exp(-(((i - M / 2) / 3.5) ** 2)))), 0),
   ]
   const near = (g: Part, x: number, y: number, z: number, m: number) => Math.hypot(x - g.bc[0], y - g.bc[1], z - g.bc[2]) - g.br < m
   const mouthDist = (x: number, y: number, z: number) => {
@@ -1013,7 +1064,7 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   const centre = pts.map((p) => new THREE.Vector3(...p))
   const seg = new THREE.Line3()
   const onSeg = new THREE.Vector3()
-  const lineAt = (x: number, y: number, z: number) => {
+  const lineAtGroove = (x: number, y: number, z: number) => {
     const V = new THREE.Vector3(x, y, z)
     let best = Infinity
     let i0 = 0
@@ -1035,46 +1086,123 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   /**
    * The body's ink (see the bands below). Closed: on the groove's wall, the distance to the line along it (scaled so the
    * line widens toward the cheeks, and offset so only there does it reach the darker core), so the ink is a thin line in
-   * the groove; the rest of the wall reads MOUTH_WALL, plain paper; off the wall it climbs on past that, into the tiles. Open, where it gapes: the distance to the groove's wall less how deep below the uncarved surface it is (pink
-   * inside, a thin dark rim, darker deeper in); where it narrows back to a line, the line's distance rescaled onto the
-   * rim band, blended by the groove's width.
+   * the groove; the rest of the wall reads MOUTH_WALL, plain paper; off the wall it climbs on past that, into the tiles.
    */
   const inkAt = (x: number, y: number, z: number) => {
+    const inside = insideMouth(x, y, z)
+    if (inside) return inside
     const d = mouthDist(x, y, z)
     if (d > 0.05) return 1
-    const b = lineAt(x, y, z)
-    if (!open) {
-      // the plain wall is only inside the groove (below the uncarved surface), not on the lips
-      const sunk = -f(x, y, z)
-      if (d > 0.004 || sunk < 0.003) return MOUTH_WALL + Math.max(d - 0.004, 0.003 - sunk) * 20
-      const off = (1 - b.corner) * 0.003
-      const v = (b.d / (1 + (MOUTH_LINE_CORNER - 1) * b.corner)) * ((MOUTH_LINE - off) / MOUTH_LINE) + off
-      return Math.min(v, MOUTH_WALL * 0.99)
-    }
-    // off the wall (on the lips and beyond) there's no line
-    if (d > 0.004) b.d = Math.max(b.d, MOUTH_LINE * (1 + (d - 0.004) / 0.002))
-    const gape = Math.min(1, Math.max(0, (b.r - 0.014) / 0.006))
-    const wall = d - Math.max(0, -f(x, y, z))
-    const lineInk = OPEN_INK.pink + 0.0001 + (b.d / MOUTH_LINE) * (OPEN_INK.rim - OPEN_INK.pink)
-    return wall * gape + lineInk * (1 - gape)
+    const b = lineAtGroove(x, y, z)
+    // the plain wall is only inside the groove (below the uncarved surface), not on the lips
+    const sunk = -f(x, y, z)
+    if (d > 0.004 || sunk < 0.003) return MOUTH_WALL + Math.max(d - 0.004, 0.003 - sunk) * 20
+    const off = (1 - b.corner) * 0.003
+    const v = (b.d / (1 + (MOUTH_LINE_CORNER - 1) * b.corner)) * ((MOUTH_LINE - off) / MOUTH_LINE) + off
+    return Math.min(v, MOUTH_WALL * 0.99)
   }
+  /**
+   * The lower jaw: the snout below the mouth line — in the snout's cross-section, the wedge from its axis out to the line
+   * on either side, from the mouth's corners forward to where the two sides meet in the U — cut off the head and meshed
+   * on its own (see buildFox). `jawRegion` is a signed distance (< 0 inside that region): the line's angle round the
+   * snout at each x, and inversely the x where the line reaches each angle, give the distance to the boundary along
+   * both, and the chord between those two boundary points is close to the boundary itself.
+   */
+  const edge = path
+    .getSpacedPoints(M)
+    .slice(0, M / 2 + 1)
+    .map((q) => [stretch(q.x, k), Math.abs(q.y)] as [number, number])
+  const joinX = stretch(MOUTH_JOIN_X, k)
+  /** the mouth line's angle from straight down at head-local x (past the U it keeps falling, below 0, so the region's
+   * distance ahead of the U grows, rather than reading as a sliver along the snout's underside) */
+  const lineAt = (lx: number) => {
+    if (lx >= joinX) return -(lx - joinX) * 30
+    if (lx <= edge[0]![0]) return edge[0]![1]
+    for (let i = 1; i < edge.length; i++) {
+      const [x1, t1] = edge[i]!
+      const [x0, t0] = edge[i - 1]!
+      if (lx <= x1) return t0 + ((t1 - t0) * (lx - x0)) / (x1 - x0 || 1)
+    }
+    return 0
+  }
+  /** where (head-local x) the line reaches angle th; before the corners past the corner's angle */
+  const xAt = (th: number) => {
+    if (th >= edge[0]![1]) return edge[0]![0] - (th - edge[0]![1])
+    for (let i = 1; i < edge.length; i++) {
+      const [x1, t1] = edge[i]!
+      const [x0, t0] = edge[i - 1]!
+      if (th >= t1) return x0 + ((x1 - x0) * (t0 - th)) / (t0 - t1 || 1)
+    }
+    return joinX
+  }
+  const reach = H.c.distanceTo(new THREE.Vector3(...H.at([0.4, -0.1, 0]))) + 0.5
+  const hc = H.at([0.4, -0.1, 0])
+  const jawRegion = (x: number, y: number, z: number) => {
+    if (Math.hypot(x - hc[0], y - hc[1], z - hc[2]) > reach) return 1
+    const [lx, ly, lz] = H.local([x, y, z])
+    const dy = ly - snoutAxisY(SN, Math.max(lx, SN[0]!.p[0]))
+    const rho = Math.hypot(dy, lz)
+    const th = Math.atan2(Math.abs(lz), -dy)
+    const dx = lx - xAt(th)
+    const da = (th - lineAt(lx)) * rho
+    const side =
+      dx > 0 === da > 0 ? (Math.sign(dx) * Math.abs(dx * da)) / Math.hypot(dx, da) || 0 : Math.sign(dx + da) * Math.min(Math.abs(dx), Math.abs(da))
+    return Math.max(side, JAW_BACK - lx)
+  }
+  // the tongue, lying in the jaw's trough (kept inside the snout, clear of the lips)
+  const tongue = ellipsoid('tongue', H.at([TONGUE.x, snoutAxisY(SN, TONGUE.x) - TONGUE.drop, 0]), TONGUE.r, 0, [
+    H.dir([1, 0, 0]),
+    H.dir([0, 1, 0]),
+    H.dir([0, 0, 1]),
+  ])
   // everything carved into the body: eye sockets, lips and mouth grooves, and the nose cut back under the nose piece
   const sockets = eyes.map((e) => {
     const o = (EYE_SINK + 0.035) * S
     return { c: [e.p[0] + e.n[0] * o, e.p[1] + e.n[1] * o, e.p[2] + e.n[2] * o] as V3, r: 0.078 * S }
   })
-  const carve =
+  /** the carved body, whole (the jaw not yet cut off) */
+  const sculpt =
     (base: Field): Field =>
     (x, y, z) => {
       let d = base(x, y, z)
       for (const m of mounds) d = smin(d, Math.hypot(x - m.c[0], y - m.c[1], z - m.c[2]) - m.r, 0.05 * S)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
       for (const l of lips) if (near(l, x, y, z, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
-      // an open mouth's rims are softer, so the lips' edges stay clean over the wider gape
-      for (const g of grooves) if (near(g, x, y, z, 0.05)) d = -smin(-d, g.dist(x, y, z), open ? 0.016 : 0.01)
+      for (const g of grooves) if (near(g, x, y, z, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.01)
       if (Math.hypot(x - nose.c[0], y - nose.c[1], z - nose.c[2]) < 0.2) d = -smin(-d, NOSE_TUCK - NOSE_BACK - ahead(x, y, z), 0.006)
       return d
     }
+  const filletAt = (x: number, y: number, z: number) =>
+    JAW_FILLET.side + (JAW_FILLET.front - JAW_FILLET.side) * smooth(joinX - 0.1, joinX, H.local([x, y, z])[0])
+  /** the head and body: the carved body with the lower jaw cut away (its cut face is the palate) */
+  const carve =
+    (base: Field): Field => {
+      const whole = sculpt(base)
+      // a small fillet on the cut, so its edge (the groove's bottom) meshes smooth rather than stepped
+      return (x, y, z) => -smin(-whole(x, y, z), jawRegion(x, y, z), filletAt(x, y, z))
+    }
+  /** the lower jaw on its own: the carved body inside the jaw's region, with the tongue in its trough */
+  const jawField =
+    (base: Field): Field => {
+      const whole = sculpt(base)
+      return (x, y, z) => {
+        const w = whole(x, y, z)
+        const jaw = -smin(-w, -jawRegion(x, y, z), filletAt(x, y, z))
+        return Math.min(jaw, Math.max(tongue.dist(x, y, z), w + 0.014, JAW_BACK + 0.03 - H.local([x, y, z])[0]))
+      }
+    }
+  /**
+   * inside the mouth: the faces the cut makes (inside the whole carved body: the palate, the jaw's top) and the tongue.
+   * Deep in, they're the dark mouth and the pink tongue; near the lips, plain groove paper (MOUTH_WALL: no tiles to
+   * sliver along the lips' edges), so the closed crevice shows only the groove and the inked line.
+   */
+  const wholeF = sculpt(f)
+  const insideMouth = (x: number, y: number, z: number) => {
+    const onTongue = Math.abs(tongue.dist(x, y, z)) < 0.006
+    if (!onTongue && (Math.abs(jawRegion(x, y, z)) > 0.02 || wholeF(x, y, z) > -0.0015)) return 0
+    if (f(x, y, z) >= -0.05) return MOUTH_WALL * 0.5
+    return onTongue ? MOUTH_TONGUE : MOUTH_INSIDE
+  }
 
   // the nose piece: the front of the ball (and the snout's end around it), a hair proud of the body, nostrils sunk in
   const noseField: Field = (x, y, z) => {
@@ -1100,19 +1228,33 @@ function face(f: Field, H: HeadFrame, pose: Pose, eyeScale: number, mound: boole
   const tip = nc.clone().addScaledVector(new THREE.Vector3(...nose.axis), nose.r)
   const noseOut: Nose = { p: tip.toArray() as V3, n: nose.axis, r: nose.r, geometry }
 
-  const ink: Ink = open
-    ? [
-        { below: OPEN_INK.rim, color: MOUTH_RGB },
-        { below: OPEN_INK.pink, color: PINK_RGB },
-        { below: -0.01, color: PINK_DEEP_RGB },
-        { below: -0.02, color: CAVITY_RGB },
-      ]
-    : [
-        { below: MOUTH_WALL, color: GROOVE_RGB },
-        { below: MOUTH_LINE, color: MOUTH_RGB },
-        { below: MOUTH_CORE, color: MOUTH_CORE_RGB },
-      ]
-  return { eyes, nose: noseOut, mouth: { open, line, ink } satisfies Mouth, carve, mouthDist, inkAt }
+  const lineInk: Ink = [
+    { below: MOUTH_WALL, color: GROOVE_RGB },
+    { below: MOUTH_LINE, color: MOUTH_RGB },
+    { below: MOUTH_CORE, color: MOUTH_CORE_RGB },
+  ]
+  const ink: Ink = [...lineInk, { below: MOUTH_INSIDE / 2, color: MOUTH_INSIDE_RGB }]
+  const jawInk: Ink = [...lineInk, { below: MOUTH_INSIDE / 2, color: MOUTH_INSIDE_RGB }, { below: (MOUTH_INSIDE + MOUTH_TONGUE) / 2, color: TONGUE_RGB }]
+  // the corners' cheeks: along the mouth line's first stretch from each corner, a strip at the groove's bottom with one
+  // edge on the head and one on the jaw — closed it has no width; open it's the dark wall at the back of the mouth
+  const cheek = { pts: [] as V3[], tris: [] as number[] }
+  // the last few points of the line at each corner
+  const CHEEK_N = 6
+  for (const range of [
+    [...Array(CHEEK_N).keys()],
+    [...Array(CHEEK_N).keys()].map((i) => M - i),
+  ]) {
+    const base = cheek.pts.length
+    for (const i of range) {
+      const b = centre[i]!.clone().addScaledVector(nrm[i]!, -radii[i]! * 0.9).toArray() as V3
+      cheek.pts.push(b, b)
+    }
+    for (let j = 0; j < CHEEK_N - 1; j++) {
+      const [a0, a1, b0, b1] = [base + 2 * j, base + 2 * j + 1, base + 2 * j + 2, base + 2 * j + 3]
+      cheek.tris.push(a0, b0, a1, a1, b0, b1)
+    }
+  }
+  return { eyes, nose: noseOut, mouth: { line, ink, jawInk } satisfies Mouth, carve, jawField, mouthDist, inkAt, cheek }
 }
 
 // ── strips ──────────────────────────────────────────────────────────────────
@@ -1216,6 +1358,33 @@ function strips(body: THREE.BufferGeometry, tiles: Tiles, bones: Tiles, s: Strip
 }
 
 // ── assemble ────────────────────────────────────────────────────────────────
+/** A mesh's paper attributes: the mouth's ink, and the tile plane bias around it (see buildFox). */
+function paperAttributes(
+  geo: THREE.BufferGeometry,
+  inkAt: (x: number, y: number, z: number) => number,
+  mouthDist: (x: number, y: number, z: number) => number,
+  plain: Field,
+) {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const ink = new Float32Array(pos.count)
+  for (let i = 0; i < pos.count; i++) ink[i] = inkAt(pos.getX(i), pos.getY(i), pos.getZ(i))
+  geo.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
+  // around the mouth the tiles keep to the plane the uncarved snout faces, so they don't flip plane (and shred) across
+  // the groove's steep walls and the lips (see tileMaterial's `bias`)
+  const bias = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    const w = 1 - Math.min(1, Math.max(0, (mouthDist(x, y, z) - 0.012) / 0.03))
+    if (w <= 0) continue
+    const n = gradient(plain, x, y, z)
+    const a = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2
+    bias[i * 3 + a] = 0.9 * w * w * (3 - 2 * w)
+  }
+  geo.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
+  // the mouth's ink is interpolated between vertices: around it they stay put when the mesh is simplified
+  return new Uint8Array(ink.map((v) => (v < 0.999 ? 1 : 0)))
+}
+
 /**
  * The body's field: everything but the legs blended as usual; the legs joined to each other with only a hair of blend
  * (LEG_UNION_K: enough to close slivers where they touch, far too little to grow a web between them), then that blended
@@ -1238,6 +1407,10 @@ function foxField(parts: Part[]): Field {
 }
 export interface Fox {
   body: THREE.BufferGeometry
+  /** the lower jaw, a solid of its own on the jaw bone (rest pose, fox space; not skinned) */
+  jaw: THREE.BufferGeometry
+  /** the mouth's corners: dark strips skinned between the head and the jaw */
+  cheeks: THREE.BufferGeometry
   tiles: Tiles
   eyes: EyeSpec[]
   nose: Nose
@@ -1257,7 +1430,7 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   const { parts, earTips, bones, legJoints } = buildParts(pose)
   const H = headFrame(pose)
   const plain = foxField(parts)
-  const { eyes, nose, mouth, carve, mouthDist, inkAt } = face(plain, H, pose, eyeScale, eyeMound)
+  const { eyes, nose, mouth, carve, jawField, mouthDist, inkAt, cheek } = face(plain, H, pose, eyeScale, eyeMound)
   const f = carve(plain)
   const min: V3 = [Infinity, Infinity, Infinity]
   const max: V3 = [-Infinity, -Infinity, -Infinity]
@@ -1267,23 +1440,7 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
       max[i] = Math.max(max[i]!, p.bc[i]! + p.br + 0.05)
     }
   const body = surfaceNets(f, min, max, MESH_H)
-  // the mouth is inked per fragment from this (see tileMaterial's Ink), so its edge is smooth, not tile-stepped
-  const pos = body.attributes.position as THREE.BufferAttribute
-  const ink = new Float32Array(pos.count)
-  for (let i = 0; i < pos.count; i++) ink[i] = inkAt(pos.getX(i), pos.getY(i), pos.getZ(i))
-  body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
-  // around the mouth the tiles keep to the plane the uncarved snout faces, so they don't flip plane (and shred) across
-  // the groove's steep walls and the lips (see tileMaterial's `bias`)
-  const bias = new Float32Array(pos.count * 3)
-  for (let i = 0; i < pos.count; i++) {
-    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    const w = 1 - Math.min(1, Math.max(0, (mouthDist(x, y, z) - 0.012) / 0.03))
-    if (w <= 0) continue
-    const n = gradient(plain, x, y, z)
-    const a = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2
-    bias[i * 3 + a] = 0.9 * w * w * (3 - 2 * w)
-  }
-  body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
+  const lock = paperAttributes(body, inkAt, mouthDist, plain)
   addSkin(body, parts, legJoints)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
   const { tiles, bones: boneGrid } = paint(parts, min, dims, legJoints)
@@ -1292,10 +1449,27 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   const clear = (p: THREE.Vector3) => !avoid.some((a) => Math.hypot(p.x - a.p[0], p.y - a.p[1], p.z - a.p[2]) < a.r) && mouthDist(p.x, p.y, p.z) > 0.04
   // the strips are scattered over the full mesh, so they sit the same with or without simplification
   const st = stripSettings ? strips(body, tiles, boneGrid, stripSettings, clear) : null
-  // the mouth's ink is interpolated between vertices: around it they stay put
-  const lock = ink.map((v) => (v < 0.999 ? 1 : 0))
+  const final = simplify ? simplifyMesh(body, simplify, lock) : body
+  // the lower jaw: its own solid, rigid on the jaw bone
+  const jawF = jawField(plain)
+  const corners = [0, 1].flatMap((i) => [0, 1].flatMap((j) => [0, 1].map((l) => H.at([i ? 0.78 : 0.03, j ? 0.02 : -0.32, l ? 0.26 : -0.26]))))
+  const jmin = [0, 1, 2].map((a) => Math.min(...corners.map((c) => c[a]!))) as V3
+  const jmax = [0, 1, 2].map((a) => Math.max(...corners.map((c) => c[a]!))) as V3
+  const jaw0 = surfaceNets(jawF, jmin, jmax, MESH_H)
+  const jawLock = paperAttributes(jaw0, inkAt, mouthDist, plain)
+  const jaw = simplify ? simplifyMesh(jaw0, simplify, jawLock) : jaw0
+  // the corner cheeks, skinned half to the head and half to the jaw
+  const cheeks = new THREE.BufferGeometry()
+  cheeks.setAttribute('position', new THREE.Float32BufferAttribute(cheek.pts.flat(), 3))
+  const [HEAD, JAW] = [BONES.indexOf('head'), BONES.indexOf('jaw')]
+  cheeks.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(cheek.pts.flatMap((_, i) => [i % 2 ? JAW : HEAD, 0, 0, 0]), 4))
+  cheeks.setAttribute('skinWeight', new THREE.Float32BufferAttribute(cheek.pts.flatMap(() => [1, 0, 0, 0]), 4))
+  cheeks.setIndex(cheek.tris)
+  cheeks.computeVertexNormals()
   return {
-    body: simplify ? simplifyMesh(body, simplify, new Uint8Array(lock)) : body,
+    body: final,
+    jaw,
+    cheeks,
     tiles,
     eyes,
     nose,
