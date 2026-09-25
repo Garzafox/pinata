@@ -335,6 +335,11 @@ Shape
   forward about 45° so the head carries in front of the chest (not perched upright on it), the fore legs stand under
   the chest, the hind legs have a thigh mass down to the stifle and a hock angled back, and the tail falls from the
   croup.
+- Use a ruler for big animals: the caballo's `?rider=1` (caballo/Rider.tsx) is a boxy person at real human scale
+  (1.1× the withers) seated on a saddle point the model reports, so it follows every reshape. With it the user's
+  "the neck is half the body, it needs a bigger butt" became measurable: neck base ≤ 1/3 of the body in profile, a
+  back long enough for the rider with room before the croup, the croup level with the withers, the quarters the
+  widest part from behind. Give the verifier those numbers, not just "real proportions".
 - Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
   reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
   across the eye or face.
