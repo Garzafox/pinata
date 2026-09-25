@@ -255,7 +255,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
   <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
 - Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4.
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4, monarca 6 → 6.5 in 4.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -299,6 +299,9 @@ Shape
 - Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
   reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
   across the eye or face.
+- Insects (the monarca): a dark round head needs a neck pinch before the thorax, or head, thorax and a ringed
+  abdomen merge into one sausage that reads as a bee. A coiled proboscis wound on a disc reads as a wheel: an open
+  coil, small, tucked under the chin. Wings are slabs meshed per side (forewing + hindwing in one field) and hinged.
 
 Texture
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
@@ -307,6 +310,10 @@ Texture
 - Watch plane seams: muzzle tops (≈65° up) and three-plane corners; fix with `planeBias`, and keep colour edges off
   seams.
 - Ring bands: no jitter, on tile-row edges.
+- Thin dark lines on a light field (wing veins): tile-painted they step into staircases and broken dashes; draw them
+  as per-fragment ink over the tiles (the monarca's `wingInk`), which reads as leaded piping. Keep a pattern's
+  signature ratio (a monarch's wing is ~60–65% orange; mostly black reads as a painted lady or a moth).
+- Don't build a small animal larger and shrink it (`MODEL_SCALE`): its tiles end up finer than the fox's.
 
 Eyes
 - Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the
