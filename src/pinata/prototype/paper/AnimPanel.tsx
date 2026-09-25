@@ -19,6 +19,7 @@ export const PINATAS = [
   { key: 'monarca', label: 'Monarca', to: '/prototype/monarca' },
   { key: 'llama', label: 'Llama', to: '/prototype/llama' },
   { key: 'carnero', label: 'Carnero', to: '/prototype/carnero' },
+  { key: 'cerdo', label: 'Cerdo', to: '/prototype/cerdo' },
   { key: 'conejo', label: 'Conejo', to: '/prototype/conejo' },
   { key: 'gallo', label: 'Gallo', to: '/prototype/gallo' },
   { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano' },
