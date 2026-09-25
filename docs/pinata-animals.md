@@ -286,16 +286,40 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   route: "/prototype/burro", routeFile: "prototype.burro.tsx",
   views: ["side", "threequarter", "front", "withfox"],
   scratch: "<scratchpad>/burro",
-  refs: ["<approved sibling renders>", "<game references>"],
-  brief: "<step 1>", lessons: ["<pitfalls>"], rounds: 8, target: 8 } })
+  refs: ["<approved sibling renders>", "<real-animal photos>"],
+  brief: "<step 1>", lessons: ["<pitfalls>"],
+  directions: ["<optional: what the round-1 variants should try>"] } })
 ```
 
-- Each round the builder: reads the previous verifier report and `builder-notes.md`, makes the changes, renders every
-  view (frozen), close-ups of the face, legs and anything flagged, and a walk strip with `shoot.mjs`; passes
-  `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
-  <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
-- Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4 then 8 after 2 head-only rounds (seeded with the last report: `seed`, `startRound`), monarca 6 → 6.5 in 4, conejo 6.3 → 6.5 in 4 (after a hand-built v0).
+Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
+
+- **Variant rounds.** The builder makes 2–3 genuinely different takes behind a `variant` build argument
+  (`?variant=A|B|C`, each baked separately), renders every view and the face per variant, and makes side-by-side
+  comparison sheets. The verifier compares them, recommends one and notes what to graft from the others. Round 1 of a
+  new animal is always a variant round, and the run **pauses** after it (`paused: true`, with `sheets` and the
+  verifier's `winner`): show the user the sheets, ask which variant and any notes, then relaunch with
+  `{ ...args, ...result.resumeArgs, pick: { variant, notes } }`. The user's pick and notes outrank the verifier.
+  `userPick: "always"` pauses after every variant round, `"never"` lets the verifier pick.
+- **Fix rounds.** The builder collapses to the winner (deletes the other variants and the switch), then fixes the
+  must-fix list: at most 5 items, each tagged `blocker` (broken, or a hard rule missed), `design` (a shape or
+  proportion choice) or `polish`. It renders every view (frozen), the face at the same framing every round, the mouth
+  open mid-eat, close-ups of anything flagged and a walk strip; passes `pnpm exec tsc --noEmit -p .`; appends to
+  `builder-notes.md`. The verifier sees the previous round's images as BEFORE, says `better`/`same`/`worse` and lists
+  regressions, which the next builder undoes first. When the top problem is a design choice that fixing in place
+  hasn't solved, it sets `next: "variants"` with 2–3 directions and the next round is a variant round (never the last
+  round: a run always ends on a fix round).
+- **Scoring is calibrated to the approved siblings**: they score about 7–7.5, so 7 means "as finished as them, show
+  the user"; polish items don't hold a score below 7. The old rule (8/10 with an empty must-fix list) was almost never
+  met: a fresh verifier always finds something, and scores wandered ±0.5 after round 2, so every run used all its
+  rounds.
+- **Stops** at `target` with no blocker left, on a **plateau** (the best of the last two rounds is under 0.5 above
+  the best before them), or after `rounds`. A revision starts from an earlier report: `seed` (the verify object),
+  `before` (its images), `scores` and `startRound`. Expect roughly 25 minutes and 400 k tokens per fix round; a
+  variant round costs more (an estimate: more renders, not 3× the code).
+- **History** (the old loop: 8/10 with no must-fix, no variants): burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox
+  5 → 7.5 in 3, ajolote 5 → 6.5 in 4, jaguar 5 → 6.5 in 4 and v2 6 → 6.5 in 4, llama 5.5 → 7 in 4 then 8 after 2
+  head-only rounds, caballo 5.5 → 7 in 4 and v2 6 → 6.5 in 4, monarca 6 → 6.5 in 4, carnero 6 → 7 in 4, conejo
+  6.3 → 6.5 in 4 (after a hand-built v0). Add each new run here with its round kinds and who picked.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).

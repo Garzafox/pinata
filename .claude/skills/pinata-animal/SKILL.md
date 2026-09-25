@@ -41,11 +41,19 @@ changing anything; this file is the short version.
 9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
    portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`, the animation panel).
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
-    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc). Builders
-    render and fix; an image-only verifier scores and lists must-fix items; stop at 8/10 or after 8 rounds.
-11. **Capture**: review the renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, commit only
-    your own files, show the user the sheet and score history, record their feedback in memory and in the doc's
-    pitfalls.
+    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc).
+    - Round 1 is a **variant round**: the builder makes 3 different takes (`?variant=A|B|C`) and comparison sheets,
+      the verifier recommends one, and the run **pauses** (`paused: true`). Show the user the `sheets` and the
+      verifier's pick, ask which variant (and any notes), then relaunch with
+      `{ ...args, ...result.resumeArgs, pick: { variant, notes } }`. The user's pick and notes outrank the verifier.
+    - Later rounds are **fix rounds**: the builder collapses to the winner and fixes at most 5 must-fix items
+      (tagged blocker / design / polish); the verifier compares against the previous round's images and names
+      regressions. It can ask for another variant round when a design choice is stuck.
+    - Stops at 7/10 with no blockers (7 = as finished as the approved siblings), on a plateau (the last two rounds
+      under 0.5 above the best before), or after 4 rounds. `userPick: 'never'` skips the pause.
+11. **Capture**: review the renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, check no
+    `variant` switch is left in the code, commit only your own files, show the user the sheet and score history,
+    add the run to the loop history in the doc, record their feedback in memory and in the doc's pitfalls.
 
 ## Ground rules
 
