@@ -380,6 +380,17 @@ function AjoloteModel({
 }
 
 /** A soft round shadow on the ground under the fox, so it stands on the same ground as the ajolote. */
+/**
+ * An ajolote standing at `at` (world), turned `yaw` about y, moving on its own clock `anim` (it advances it), its
+ * eyes toward the camera at `cam`: for scenes with many piñatas (/prototype/stress). Built with the three-quarter
+ * page's arguments, so it shares that page's baked model.
+ */
+export function AjolotePinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: AjoloteMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, ajolote: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <AjoloteBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 function FoxShadow() {
   const tex = useMemo(() => shadowTexture(), [])
   useEffect(() => () => tex.dispose(), [tex])

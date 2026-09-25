@@ -431,6 +431,19 @@ function ColibriModel({
   )
 }
 
+/**
+ * A colibrí hovering over the ground spot `at` (world), turned `yaw` about y, on its own clock `anim` (it advances
+ * it), its eyes toward the camera at `cam`: for scenes with many piñatas (/prototype/stress). Built with the
+ * three-quarter page's arguments, so it shares that page's baked model.
+ */
+export function ColibriPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: ColibriMesh }) {
+  const base = VIEWS.threequarter
+  // the view hovers the bird at its origin over ground at `ground`: lift it by as much over the spot
+  const cfg = useMemo<ViewConfig>(() => ({ ...base, cam, bird: { ...base.bird, pos: [at[0], at[1] - base.ground!, at[2]], yaw }, headYaw: 0 }), [base, at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <Colibri cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} look={STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 // the fox in its three-quarter pose; its eyes look at this stage's camera
 const FOX_WITH_BIRD = { ...FOX_VIEWS.threequarter, cam: VIEWS.withfox.cam }
 /** the fox gets the same silhouette flaps as the bird, at the fox's own tile size, so the paper matches */
