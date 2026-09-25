@@ -368,6 +368,10 @@ Shape
   hood's fillet tears a skin fin when the head moves; keep it clear.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
+- An opened jaw that swings the jowls reads as a hanging flap (a dewlap): give the jaw only the chin under the
+  mouth (the cerdo's `JAW.fade`) and bring the chin's tip to just behind the snout's end, so the open mouth is a
+  wedge under the snout. The slit's pocket reaches its depth from the line every way: clip it at the front
+  (`SLIT.front`) or it cracks the nose.
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - A heavy animal (the vaca) reads heavy from the barrel's depth, not the legs' length: when the legs look short,
   deepen the belly and brisket (body depth ≈ leg length for cattle) instead of stretching the legs, which reads as a calf.
