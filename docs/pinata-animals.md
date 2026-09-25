@@ -127,7 +127,9 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   ≈ 0.0105 at the lips (two mesher cells keep the lips apart; less and they fuse), growing with depth into a pocket,
   **cut off 0.05 under the surface** so the two sides' pockets never meet, and ending at the corners. The walls are
   inked by depth (plum just inside the lips, dark deeper: one extra rule in `inkAt`), so closed it reads as a dark
-  smile line and opened the stretched pocket floor is the dark back of the mouth. Keep the upper-lip bead.
+  smile line and opened the stretched pocket floor is the dark back of the mouth. That floor needs a **near-black**
+  ink band of its own (the burro's third `MOUTH_INK` band): opened, it is a big sheet facing the lights, and in plain
+  dark plum it reads as a grey object in the mouth rather than a hollow. Keep the upper-lip bead.
 
 ## 4. Texture: paint regions, paper, ink
 

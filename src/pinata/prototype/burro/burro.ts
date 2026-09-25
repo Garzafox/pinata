@@ -586,10 +586,12 @@ const SLIT_INK = 1.1
 const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.07, 0.19] as [number, number] }
 /** The mouth's and nostrils' ink: a dark crease along the groove's floor and the nostrils' insides, with a deeper
  * shade where they are sunk furthest (so the nostrils read as holes, not flat decals), smooth-edged (per fragment,
- * not per tile). */
+ * not per tile). The open mouth's back wall, deepest of all, is near black: it stretches into a big sheet as the jaw
+ * drops, and any lighter it catches the light and reads as something in the mouth rather than a hollow. */
 export const MOUTH_INK: Ink = [
   { below: 0.0028, color: [0x6e, 0x2c, 0x42] },
   { below: -0.0045, color: [0x2c, 0x10, 0x1a] },
+  { below: -0.022, color: [0x0c, 0x04, 0x07] },
 ]
 /**
  * The nostrils: commas carved into the upper front corners of the muzzle, splayed outward. Each is a round head low
