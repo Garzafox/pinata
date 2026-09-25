@@ -47,11 +47,31 @@
   color: var(--panel-muted);
 }
 
-.stats {
-  display: block;
+.statsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.stats {
+  min-width: 0;
   color: var(--panel-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--panel-accent);
 }
 
 .head {

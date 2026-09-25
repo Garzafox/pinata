@@ -1,10 +1,11 @@
 // PROTOTYPE — shared by the piñata studies: a small floating panel to drive a model's animation by hand.
 // Which piñata (links between the study pages), which animation, play / pause, speed, a time scrubber, and one
-// slider per motion (how much of it, 0 = off).
+// slider per motion (how much of it, 0 = off). "Mesh only" draws the scene as its triangles, white on black.
 // The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
 // never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
 import { useFrame, useThree } from '@react-three/fiber'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
 import s from './AnimPanel.module.css'
 
 /** The piñata study pages the panel switches between. */
@@ -57,19 +58,67 @@ export interface AnimControls {
   values: Record<string, number>
   /** what the last frame drew, written by <SceneStats> */
   stats: { triangles: number; calls: number }
+  /** draw only the triangles' edges (see <SceneStats>) */
+  wire: boolean
 }
 
 /**
- * Put inside the Canvas: copies the renderer's per-frame counts (triangles and draw calls, everything drawn:
- * the piñata, its eyes and flaps, the shadow) into the controls for the panel to show.
+ * Put inside the Canvas: draws the frame (after every other useFrame), as is or, with `controls.wire`, as the
+ * triangles' edges only, white on black, and copies the renderer's counts (triangles and draw calls, everything
+ * drawn: the piñata, its eyes and flaps, the shadow) into the controls for the panel to show.
  */
 export function SceneStats({ controls }: { controls: AnimControls }) {
   const gl = useThree((s) => s.gl)
-  // runs before this frame's render, so it reads the previous frame's totals (info resets each render)
-  useFrame(() => {
-    controls.stats.triangles = gl.info.render.triangles
-    controls.stats.calls = gl.info.render.calls
-  })
+  // the wire view in two passes over every mesh, whatever its own material: black faces pushed back a little in
+  // depth, then the edges over them, so only the edges facing the camera show (skinning and instancing still apply)
+  const wire = useMemo(() => {
+    const edges = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, wireframe: true, transparent: true, opacity: 0.6 })
+    // one pass (a transparent double-sided material is otherwise drawn twice, back faces then front)
+    edges.forceSinglePass = true
+    // plain white: the flaps' per-instance colours would tint it
+    edges.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
+    }
+    edges.customProgramCacheKey = () => 'pinata-wire'
+    return {
+      fill: new THREE.MeshBasicMaterial({ color: '#000', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      edges,
+      bg: new THREE.Color('#000'),
+    }
+  }, [])
+  useEffect(
+    () => () => {
+      wire.fill.dispose()
+      wire.edges.dispose()
+    },
+    [wire],
+  )
+  // a positive priority takes the render over from the canvas
+  useFrame(({ scene, camera }) => {
+    gl.info.autoReset = false
+    gl.info.reset()
+    if (!controls.wire) {
+      gl.render(scene, camera)
+      controls.stats.triangles = gl.info.render.triangles
+    } else {
+      const bg = scene.background
+      scene.background = wire.bg
+      scene.overrideMaterial = wire.fill
+      gl.render(scene, camera)
+      // no background on the second pass: a colour background clears the frame (and the fill's depth) regardless
+      scene.background = null
+      scene.overrideMaterial = wire.edges
+      const autoClear = gl.autoClear
+      gl.autoClear = false
+      gl.render(scene, camera)
+      gl.autoClear = autoClear
+      scene.background = bg
+      scene.overrideMaterial = null
+      // wireframes draw three lines per triangle, and count as lines; the fill pass drew each triangle once more
+      controls.stats.triangles = gl.info.render.lines / 3
+    }
+    controls.stats.calls = controls.wire ? gl.info.render.calls / 2 : gl.info.render.calls
+  }, 1)
   return null
 }
 
@@ -89,7 +138,7 @@ export function useAnimControls(
   { hidden = false, clip }: { hidden?: boolean; clip?: string } = {},
 ): { controls: AnimControls; panel: ReactNode } {
   const controls = useMemo<AnimControls>(
-    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec), stats: { triangles: 0, calls: 0 } }),
+    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec), stats: { triangles: 0, calls: 0 }, wire: false }),
     [spec, clip],
   )
   const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} />
@@ -104,6 +153,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
   const [values, setValues] = useState(controls.values)
   const [clip, setClip] = useState(controls.clip)
   const [open, setOpen] = useState(true)
+  const [wire, setWire] = useState(controls.wire)
   const scrub = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLOutputElement>(null)
   const tris = useRef<HTMLOutputElement>(null)
@@ -189,7 +239,20 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
           </label>
         )}
       </div>
-      <output ref={tris} className={s.stats} aria-live="off" />
+      <div className={s.statsRow}>
+        <output ref={tris} className={s.stats} aria-live="off" />
+        <label className={s.check}>
+          <input
+            type="checkbox"
+            checked={wire}
+            onChange={(e) => {
+              controls.wire = e.target.checked
+              setWire(e.target.checked)
+            }}
+          />
+          Mesh only
+        </label>
+      </div>
       <header className={s.head}>
         <button type="button" className={s.play} onClick={() => play(!playing)} aria-label={playing ? 'Pause' : 'Play'}>
           {playing ? '❚❚' : '▶'}

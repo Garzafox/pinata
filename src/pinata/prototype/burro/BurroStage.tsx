@@ -2,6 +2,8 @@
 // Same paper, lights and eye as the fox and the colibrí so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid); ?wire=1 draws the
+// body's triangle edges over the paper.
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -24,6 +26,7 @@ import {
   type Burro,
   FROZEN,
   HEAD_BONE,
+  MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
   TAIL_BONE,
@@ -160,8 +163,23 @@ const BURRO_ANIM: AnimSpec = {
 
 const CLIPS = { walk: walkPose, trot: trotPose, idle: idlePose } as const
 
-function BurroBody(props: { cfg: ViewConfig; freeze: boolean; paper: PaperMode; flaps: boolean; look: StripLook; tileLook: TileLook; anim: AnimControls }) {
-  const burro = useBaked('burro', bakers.burro, EYE.scale, OUTLINE)
+export type BurroMesh = 'simple' | 'full'
+
+function BurroBody({
+  mesh,
+  ...props
+}: {
+  cfg: ViewConfig
+  freeze: boolean
+  paper: PaperMode
+  flaps: boolean
+  mesh: BurroMesh
+  wire: boolean
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+}) {
+  const burro = useBaked('burro', bakers.burro, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return burro ? <BurroModel {...props} burro={burro} /> : null
 }
 
@@ -171,6 +189,7 @@ function BurroModel({
   burro,
   paper,
   flaps,
+  wire,
   look,
   tileLook,
   anim,
@@ -180,6 +199,7 @@ function BurroModel({
   burro: Burro
   paper: PaperMode
   flaps: boolean
+  wire: boolean
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
@@ -207,6 +227,14 @@ function BurroModel({
       sm.frustumCulled = false
       return sm
     })
+    // ?wire=1: the triangles' edges, riding the same skeleton
+    const wireMaterial = wire ? new THREE.MeshBasicMaterial({ color: '#2c2440', wireframe: true, transparent: true, opacity: 0.35 }) : null
+    if (wireMaterial) {
+      const wm = new THREE.SkinnedMesh(burro.body, wireMaterial)
+      wm.bind(skeleton, body.bindMatrix)
+      wm.frustumCulled = false
+      shells.push(wm)
+    }
     // things riding on a bone are placed in rest-pose coordinates under an offset group
     const attach = bones.map((bone, i) => {
       const g = new THREE.Group()
@@ -232,13 +260,14 @@ function BurroModel({
     group.add(body, ...shells)
     const dispose = () => {
       skin.dispose()
+      wireMaterial?.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
-  }, [burro, paper, flaps, look, tileLook])
+  }, [burro, paper, flaps, wire, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => burro.body.dispose(), [burro])
 
@@ -322,6 +351,8 @@ export function BurroStage({
   freeze,
   paper,
   flaps,
+  mesh = 'simple',
+  wire = false,
   knobs,
   clip,
 }: {
@@ -329,6 +360,8 @@ export function BurroStage({
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
+  mesh?: BurroMesh
+  wire?: boolean
   knobs?: string
   /** the animation to start with (walk | trot | idle) */
   clip?: string
@@ -352,7 +385,7 @@ export function BurroStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <BurroBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
+        <BurroBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

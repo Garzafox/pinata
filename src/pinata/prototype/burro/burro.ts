@@ -6,6 +6,8 @@
 //             groove from cheek to cheek round the lower muzzle under a small overhanging upper lip, with a thin ink
 //             line along it) and two comma nostrils on the muzzle's upper corners are carved into it.
 //             Burro space: +x forward (muzzle), +y up (the ground is y = 0), +z the burro's left.
+//             The mesher's even grid is then thinned (../paper/simplify.ts) to about a third of its triangles, with
+//             the mouth's and nostrils' ink and shading pinned at full resolution.
 //   regions — a 3D grid of band regions painted per part (lilac body, cream muzzle and belly, pink inner ears,
 //             striped mane and tassel, a collar across the chest, a girth band and hoof cuffs); ../paper/tileMaterial.ts lays paper tiles over
 //             it, one region per tile, so band edges step like cut paper. Hooves stay bare.
@@ -16,6 +18,7 @@
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
 
@@ -26,6 +29,14 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
+/**
+ * The body's simplification: the surface moves at most 0.002 (a fifth of a mesher cell), 117k → 43k triangles. The
+ * normals' weight is what the tiles need: at 1 (26k triangles) or 4 (35k) the paper along a band's edge on the flank
+ * picks up notches of the neighbouring plane's tiles; from 8 on it matches the full mesh.
+ */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
+const INK_KEEP = 0.03
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -891,7 +902,8 @@ const BELLY_BIAS = 0.3
  * point where all three planes meet (tiles of each, in shards) */
 const NECK_BIAS = 0.3
 
-export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings): Burro {
+/** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
+export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Burro {
   const core = bodyParts()
   const coreField = fieldOf(core)
   const { part: mane, len: maneLen } = manePart(coreField)
@@ -907,6 +919,8 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings):
   const inkLine = new Float32Array(pos.count * 4)
   const shade = new Float32Array(pos.count)
   const bias = new Float32Array(pos.count * 3)
+  // the ink bands and the baked shade are interpolated between vertices: where they are, the vertices stay put
+  const lock = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     // the mouth's crease and the nostrils, as ink (see MOUTH_INK)
@@ -927,6 +941,8 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings):
     // and the belly's sides keep theirs on the side plane (z) down to where it turns under, so its edge seen from the
     // side is a clean mosaic rather than a jumble of both planes
     bias[i * 3 + 2] = BELLY_BIAS * w[0]! * smooth(0.56, 0.46, p[1]) + NECK_BIAS * w[1]!
+    const line = inkLine.subarray(i * 4, i * 4 + 3)
+    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
@@ -940,7 +956,9 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings):
     { p: nose, r: 0.12 },
     ...mouth.map((p) => ({ p, r: 0.04 })),
   ]
-  return { body, tiles, eyes, flaps: bodyFlaps(body, tiles, flapSettings, weights, avoid, mane.dist), cards: paperCards(f, tiles, weights) }
+  // the flaps are scattered over the full mesh, so they sit the same with or without simplification
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, mane.dist)
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f, tiles, weights) }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
