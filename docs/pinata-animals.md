@@ -321,7 +321,8 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   head-only rounds, caballo 5.5 → 7 in 4 and v2 6 → 6.5 in 4, monarca 6 → 6.5 in 4, carnero 6 → 7 in 4, conejo
   6.3 → 6.5 in 4 (after a hand-built v0). Tortuga 5 → 6 → 6.5 → 7 in 4, then flat (7, 7, 6.5, 6.8) over 4 more: from
   round 4 each builder traded one defect for another. Cerdo (old loop) 5.5 → 6 → 6.5 → 6.5 → 7 → 7 → 7 → 6.5 in 8:
-  round 5's ears were the best and were lost chasing the must-fix list; restored by hand after the run. Add each new run here with its round kinds and who picked.
+  round 5's ears were the best and were lost chasing the must-fix list; restored by hand after the run. Vaca (old loop, from a burro rename) 5.5 → 6 → 7 → 7 → 7 → 7 → 6.5 → 6.8 in 8:
+  flat from round 3; round 8 lengthened the legs with a warp and read leggy and calf-like. Add each new run here with its round kinds and who picked.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -364,6 +365,8 @@ Shape
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
+- A heavy animal (the vaca) reads heavy from the barrel's depth, not the legs' length: when the legs look short,
+  deepen the belly and brisket (body depth ≈ leg length for cattle) instead of stretching the legs, which reads as a calf.
 - Ears need real volume and a real cup.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
   a crest that starts on the back must grow out of the body as a blended ridge, or it reads as a loose sheet with

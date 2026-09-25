@@ -16,6 +16,7 @@ import { buildMonarca } from '../monarca/monarca'
 import { buildLlama } from '../llama/llama'
 import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
 import { buildTortuga } from '../tortuga/tortuga'
+import { buildVaca } from '../vaca/vaca'
 import type { Baker } from './bake'
 
 type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Float32Array | null; count: number }
@@ -35,6 +36,7 @@ export const bakers = {
   humano: { build: buildHumano } satisfies Baker<Parameters<typeof buildHumano>, ReturnType<typeof buildHumano>>,
   mariachi: { build: buildMariachi } satisfies Baker<Parameters<typeof buildMariachi>, ReturnType<typeof buildMariachi>>,
   tortuga: { build: buildTortuga } satisfies Baker<Parameters<typeof buildTortuga>, ReturnType<typeof buildTortuga>>,
+  vaca: { build: buildVaca } satisfies Baker<Parameters<typeof buildVaca>, ReturnType<typeof buildVaca>>,
   fox: {
     build: buildFox,
     // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here
