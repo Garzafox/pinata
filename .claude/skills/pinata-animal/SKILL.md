@@ -1,6 +1,6 @@
 ---
 name: pinata-animal
-description: Make or revise a procedural 3D piñata animal (Viva Piñata–style) in the pinata prototype — SDF body, tile-mosaic paper with relief, eyes, outline flaps, rig, walk cycle, dev-server baking, and the builder/verifier agent loop. Use when the user asks for a new piñata animal (burro, monarca, gallo…), changes to the fox/colibrí/burro models or their paper, or to run the agentic loop.
+description: Make or revise a procedural 3D piñata animal (Viva Piñata–style) in the pinata prototype — SDF body, tile-mosaic paper with relief, eyes, outline flaps, rig, walk cycle, dev-server baking, and the builder/verifier agent loop. Use when the user asks for a new piñata animal (burro, monarca, gallo…), changes to the fox/colibrí/burro models or their paper, or to run the agentic loop. Not for humans (pinata-human).
 ---
 
 # Piñata animal
