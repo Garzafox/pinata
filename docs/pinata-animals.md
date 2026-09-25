@@ -227,9 +227,13 @@ tassel, wing tabs.
 - **Eat** (required, easy to miss): the mouth **visibly opens**. Head dips, the jaw opens wide enough that the dark
   interior reads from the side and three-quarter views, a few chews, back up. A groove that never parts fails; check
   it with a close-up at `?clip=eat` (with `?freeze=1&at=<s>` the route holds a key pose). The burro's `eatPose`: three
-  bites (open 0.34 rad, snap shut, tug), then chewing head-up (open 0.14 rad with a sideways grind), over a paper grass
-  tuft (`paper/grass.ts`, shown for this clip only). Check the reach on the skinned mesh first: the burro's neck folds
-  into its chest before the mouth reaches bare ground, so it crops a tall tuft; the carnero kneels instead.
+  bites (open 0.2 rad, snap shut, a short tug tearing sideways), then chewing head-up (open 0.09 rad with a sideways
+  grind), over a paper grass tuft (`paper/grass.ts`, shown for this clip only). Check the reach on the skinned mesh
+  first: the burro's neck folds into its chest before the mouth reaches bare ground, so it crops a tall tuft; the
+  carnero kneels instead. **Angle the head so the front of the mouth meets the food** (the burro's muzzle −0.9 rad,
+  down and forward): pointed straight down (−1.15), the opening turned back toward the chest and a wide jaw (0.34
+  rad) hung under the face like a sack. Bite as a nibble, not a gape, and keep the tug small enough that the mouth
+  stays in the grass.
 - **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
   piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
   `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so

@@ -1199,19 +1199,21 @@ const keyed = (tab: [number, number][], t: number) => {
 
 /** one graze (s): down, three bites, back up, chewing, and a moment's pause before the next */
 const EAT = 6.6
-/** the grazing reach: the neck lowered and the head nodded back up (rad), so the muzzle points down and a little
- * forward (−1.15 rad in all) and the mouth meets a tall tuft well ahead of the front legs. (Reaching the bare ground
- * takes the neck past −1.3, folding it into the chest.) The front legs splay a little, one ahead of the other. */
-const GRAZE = { neck: -1.0, nod: 0.35, hipF: [0.12, -0.08] as [number, number] }
-/** the grass tuft the burro grazes: its centre (x, burro space, on the ground) and its height (its tips reach into the
- * open mouth, which faces down and back at about (0.87, 0.21)) */
-export const GRASS = { x: 0.87, h: 0.24 }
-/** how wide the jaw opens (rad): for each bite, and while chewing */
-const JAW_OPEN = { bite: 0.34, chew: 0.14 }
+/** the grazing reach: the neck lowered and the head nodded back up (rad), so the muzzle points down and forward
+ * (−0.9 rad in all) and the front of the mouth, not its underside, meets a tall tuft well ahead of the front legs. A
+ * steeper head (−1.15) turned the opening back toward the chest, away from the grass, and hung the jaw under it like a
+ * sack. (Reaching the bare ground takes the neck past −1.3, folding it into the chest.) The front legs splay a little,
+ * one ahead of the other. */
+const GRAZE = { neck: -1.1, nod: 0.7, hipF: [0.12, -0.08] as [number, number] }
+/** the grass tuft the burro grazes: its centre (x, burro space, on the ground) and its height (its tips reach the front
+ * of the mouth, at about (1.01, 0.21)) */
+export const GRASS = { x: 1.0, h: 0.25 }
+/** how wide the jaw opens (rad): for each bite (a nibble, not a gape: wider balloons the lower face), and while chewing */
+const JAW_OPEN = { bite: 0.2, chew: 0.09 }
 
 /**
  * Grazing: the neck lowers and the head noses down into a tuft of grass (–0.8 s), the mouth opening as it arrives;
- * three bites, each a wide open, a snap shut and a tug up (–2.8 s); the head comes up with the mouthful (–3.5 s) and
+ * three bites, each an open, a snap shut and a short tug tearing to one side (–2.8 s); the head comes up with the mouthful (–3.5 s) and
  * chews with a sideways grind, the jaw opening a little each time (–5.9 s); ears relaxed, a tail swish.
  */
 export function eatPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): BurroPose {
@@ -1225,16 +1227,20 @@ export function eatPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): 
     ],
     u,
   )
-  // the bites: the jaw opens wide as the muzzle presses in, snaps shut, and the head tugs up a little
+  // the bites: the jaw opens as the muzzle presses in, snaps shut, and the head tugs, tearing the mouthful off to one
+  // side (a short pull, so the mouth stays in the tuft: a bigger one lifted it clear and read as bobbing)
   let bite = 0
   let tug = 0
-  for (const at of [0.65, 1.35, 2.05]) {
+  let tear = 0
+  ;[0.65, 1.35, 2.05].forEach((at, i) => {
     const x = u - at
-    if (x < 0 || x > 0.7) continue
+    if (x < 0 || x > 0.7) return
     // open over 0.3 s, shut in 0.1 s, then the tug
     bite = Math.max(bite, x < 0.3 ? smooth(0, 0.3, x) : 1 - smooth(0.3, 0.4, x))
-    tug = Math.max(tug, smooth(0.35, 0.45, x) * (1 - smooth(0.45, 0.7, x)))
-  }
+    const k = smooth(0.35, 0.45, x) * (1 - smooth(0.45, 0.7, x))
+    tug = Math.max(tug, k)
+    tear += k * (i % 2 ? -1 : 1)
+  })
   // chewing with the head up: the jaw opening a little and grinding sideways, about twice a second
   const chewOn = smooth(3.3, 3.6, u) * (1 - smooth(5.6, 5.9, u))
   const cp = 2 * Math.PI * 2.1 * (u - 3.3)
@@ -1246,9 +1252,9 @@ export function eatPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): 
     ...FROZEN,
     bob: a.bob * -0.006 * (1 - breath),
     breath: 1 + a.bob * 0.012 * breath,
-    neck: a.head * (GRAZE.neck * down + 0.07 * tug + 0.02 * chewOpen),
-    nod: a.head * (GRAZE.nod * down + 0.12 * tug - 0.03 * chewOpen + 0.05 * chewOn),
-    headYaw: headYaw * (1 - down) + a.head * 0.05 * grind,
+    neck: a.head * (GRAZE.neck * down + 0.025 * tug + 0.02 * chewOpen),
+    nod: a.head * (GRAZE.nod * down + 0.04 * tug - 0.03 * chewOpen + 0.05 * chewOn),
+    headYaw: headYaw * (1 - down) + a.head * (0.14 * tear + 0.05 * grind),
     // the ears droop back, relaxed, while it grazes, and twitch forward on each tug
     earBack: [0.04 + a.ears * (0.3 * down - 0.15 * tug), 0.04 + a.ears * (0.3 * down - 0.15 * tug)],
     earOut: [0.04 + a.ears * (0.18 * down + 0.05 * grind), 0.04 + a.ears * (0.18 * down - 0.05 * grind)],
