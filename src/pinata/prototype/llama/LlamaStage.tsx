@@ -86,6 +86,8 @@ const OUTLINE = LLAMA_OUTLINE
 /** the topknot's tuft of thin curled cards; the ear tassels' thin strips and the sarape's corner tassels' cards (round bunches, see
  * `tassel` in ./llama.ts); the tail puff's small curled cards */
 const TOPKNOT_LOOK: FlapLook = { width: 0.024, length: 0.036, curl: 0.35, silhouette: null }
+/** the topknot's hair: long thin strips, curling at the tips */
+const HAIR_LOOK: FlapLook = { width: 0.023, length: 0.07, curl: 0.65, silhouette: null }
 const TASSEL_LOOK: FlapLook = { width: 0.011, length: 0.095, curl: 0.45, silhouette: null }
 const CORNER_LOOK: FlapLook = { width: 0.022, length: 0.085, curl: 0.2, silhouette: null }
 const PUFF_LOOK: FlapLook = { width: 0.024, length: 0.042, curl: 0.4, silhouette: null }
@@ -265,6 +267,7 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
         for (const [list, flook] of [
           [llama.flaps[i]!, OUTLINE.look],
           [llama.cards[i]!, cardLook(i)],
+          [i === HEAD_BONE ? llama.hair : [], HAIR_LOOK],
         ] as const) {
           if (!list.length) continue
           const m = flapMesh(list, flook)

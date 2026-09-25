@@ -1061,6 +1061,40 @@ function tassel(root: V3, out: V3, t: TasselShape, rand: () => number): Flap[] {
  * its ball, an Andean tassel of thin stripe-coloured strips hanging from each ear's outer edge a third of the way up, a bunch
  * of thin strips at each of the sarape's four lower corners, and the tail puff's curled cards.
  */
+/** The topknot's hair (the user asked for "a bit of hair on top of its head": the close tuft alone read bald): `n`
+ * long thin curled strips rooted over the tuft ball's top and front (elevation `el`, rad, from its equator; `around`,
+ * rad, either side of straight ahead), standing well off it (`lift`, rad) and combed up and forward like a llama's
+ * forelock, so the crown's outline is woolly from every side; the front ones longest, falling over the brow. */
+const HAIR = { n: 72, el: [0.2, 1.45] as [number, number], around: 1.9, lift: [0.4, 0.85] as [number, number], scale: [0.8, 1.2] as [number, number] }
+
+function topknotHair(f: Field): Flap[] {
+  const out: Flap[] = []
+  const rand = seeded(41)
+  const B = hat(TUFT_BALL.c)
+  const hUp = hdir([0, 1, 0])
+  const hFwd = hdir([1, 0, 0])
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  for (let i = 0; i < HAIR.n; i++) {
+    // spread evenly (a golden spiral) over the cap between the two elevations, front half and sides only
+    const u = (i + 0.5) / HAIR.n
+    const el = HAIR.el[1] - (HAIR.el[1] - HAIR.el[0]) * Math.sqrt(u) + (rand() - 0.5) * 0.1
+    const th = ((((i * golden) % (2 * Math.PI)) / (2 * Math.PI)) * 2 - 1) * HAIR.around + (rand() - 0.5) * 0.15
+    const d = norm(add(mul(hUp, Math.sin(el)), add(mul(hFwd, Math.cos(el) * Math.cos(th)), [0, 0, Math.cos(el) * Math.sin(th)])))
+    const { p, n } = hitSurface(f, B, d, 0.4)
+    // the front: longer, more forward (bangs); the sides and top: up and out
+    const front = Math.max(0, Math.cos(th)) * (1 - smooth(0.9, 1.45, el))
+    out.push({
+      p: add(p, n, -0.006),
+      n,
+      dir: norm(add(add(mul(hUp, 0.55 - 0.45 * front), hFwd, 0.5 + 0.7 * front), d, 0.3)),
+      lift: HAIR.lift[0] + (HAIR.lift[1] - HAIR.lift[0]) * rand(),
+      color: tint(PALETTE.wool, 0.95 + rand() * 0.1),
+      scale: (HAIR.scale[0] + (HAIR.scale[1] - HAIR.scale[0]) * rand()) * (0.85 + 0.3 * front),
+    })
+  }
+  return out
+}
+
 function paperCards(f: Field): Flap[][] {
   const out: Flap[][] = BONES.map(() => [])
   const rand = seeded(29)
@@ -1145,6 +1179,8 @@ export interface Llama {
   flaps: Flap[][]
   /** topknot, ear-tassel, sarape-tassel and tail-puff cards per bone */
   cards: Flap[][]
+  /** the topknot's hair strips (on the head bone) */
+  hair: Flap[]
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1298,7 +1334,7 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f) }
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f), hair: topknotHair(f) }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
