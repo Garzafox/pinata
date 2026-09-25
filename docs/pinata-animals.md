@@ -473,6 +473,11 @@ Birds (the gallo)
 - Sickle tails: ribbons with a rounded-rectangle section (a stadium reads as sausages from behind), a pointed scimitar
   tip, the tip colour on each sickle's own length (a shared world height makes a stripe across the tail), and the
   falls fanned at clearly different angles; parallel falls read as a fence of fingers.
+- Wings that open: a plate sculpted into the body can't flap (lifting it tears the skin). Build each wing as rigid
+  pieces meshed on their own (the gallo's arm + hand, `wingPieces`), with their own paper grid; lay the folded arm onto
+  the flank's own curve (`foldedArm`: a flat plate either sinks into the breast or stands off the rump) and tuck the
+  hand under it; open them with a rig (`wingRig`) that also twists the open wing so its face, not its edge, shows
+  head-on.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
