@@ -396,10 +396,10 @@ Process
 - Many sessions in one worktree change the bake's source hash constantly: a render can show a stale or another
   session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
   into the server's cache key and re-shot when the server had baked its own copy).
-- The dev server (Vite 8) can keep running an edited builder: `ssrLoadModule` goes through the SSR environment's
-  module runner, whose own cache (`runner.evaluatedModules`) the bake plugin's change handler doesn't invalidate, so a
-  bake can come back from the old code (or fail on a name the old code lacks). Touching the file sometimes reloads it;
-  compare the served bake with a fresh one (a Vite SSR loader of your own) before trusting a render.
+- The dev server used to bake an edited builder from its old code when the request beat the file watcher's event
+  (edit, then fetch at once), and cache it under the new source hash. The bake plugin now reloads the builder's files
+  and runs each bake in a module runner of its own, and only caches a bake whose sources hash the same after it as
+  before, so the first request after an edit reflects it — no need to build with jiti and write the cache by hand.
 - The verifier sees images only; give it close-ups, or it can't judge faces.
 - The loop can plateau and regress (the conejo went 6.3 → 6.5 → 6.3 → 6.5; round 2's haunch and muzzle beat round
   4's): each builder chases the last must-fix list. Have builders compare with the best earlier round's renders,
