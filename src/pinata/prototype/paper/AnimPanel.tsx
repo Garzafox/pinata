@@ -22,13 +22,20 @@ export const PINATAS = [
   { key: 'cerdo', label: 'Cerdo', to: '/prototype/cerdo' },
   { key: 'conejo', label: 'Conejo', to: '/prototype/conejo' },
   { key: 'gallo', label: 'Gallo', to: '/prototype/gallo' },
-  { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano' },
-  { key: 'mariachi', label: 'Mariachi (look test)', to: '/prototype/mariachi' },
   { key: 'tortuga', label: 'Tortuga', to: '/prototype/tortuga' },
   { key: 'vaca', label: 'Vaca', to: '/prototype/vaca' },
   { key: 'cocodrilo', label: 'Cocodrilo', to: '/prototype/cocodrilo' },
+  // the people, listed apart from the animals (see PINATA_GROUPS)
+  { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano', human: true },
+  { key: 'mariachi', label: 'Mariachi', to: '/prototype/mariachi', human: true },
 ] as const
 export type PinataKey = (typeof PINATAS)[number]['key']
+
+/** the switcher's sections: the animals, then the people */
+const PINATA_GROUPS = [
+  { label: 'Animals', items: PINATAS.filter((p) => !('human' in p)) },
+  { label: 'Humans', items: PINATAS.filter((p) => 'human' in p) },
+]
 
 export interface AnimChannel {
   key: string
@@ -42,6 +49,11 @@ export interface AnimChannel {
   unit?: string
   /** only shown for these animations (default: all) */
   only?: string[]
+  /** a switch (0 off, 1 on), drawn as a checkbox instead of a slider */
+  toggle?: boolean
+  /** a switch shown but greyed out for these animations, with `lockedNote` saying why */
+  locked?: string[]
+  lockedNote?: string
 }
 
 export interface AnimClip {
@@ -277,10 +289,14 @@ function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: Ani
             // a full page load: each study page builds its own scene and its own search params
             onChange={(e) => window.location.assign(PINATAS.find((p) => p.key === e.target.value)!.to)}
           >
-            {PINATAS.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
+            {PINATA_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.items.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -359,7 +375,16 @@ function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: Ani
               rerender()
             }}
           />
-          {spec.channels.filter((ch) => !ch.only || ch.only.includes(clip)).map((ch) => (
+          {spec.channels.filter((ch) => !ch.only || ch.only.includes(clip)).map((ch) =>
+            ch.toggle ? (
+              <Switch
+                key={ch.key}
+                label={ch.label}
+                on={(values[ch.key] ?? ch.value) > 0.5}
+                locked={ch.locked?.includes(clip) ? (ch.lockedNote ?? '') : null}
+                onChange={(on) => setValue(ch.key, on ? 1 : 0)}
+              />
+            ) : (
             <Row
               key={ch.key}
               label={ch.label}
@@ -370,13 +395,26 @@ function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: Ani
               unit={ch.unit ?? '×'}
               onChange={(v) => setValue(ch.key, v)}
             />
-          ))}
+            ),
+          )}
           <button type="button" className={s.reset} onClick={reset}>
             Reset
           </button>
         </div>
       )}
     </section>
+  )
+}
+
+/** a channel that is on or off; `locked` (a note) greys it out for the current animation */
+function Switch(props: { label: string; on: boolean; locked: string | null; onChange: (on: boolean) => void }) {
+  const { label, on, locked, onChange } = props
+  return (
+    <label className={s.switchRow} title={locked ?? undefined}>
+      <input type="checkbox" checked={on} disabled={locked !== null} onChange={(e) => onChange(e.target.checked)} />
+      <span className={s.label}>{label}</span>
+      {locked !== null && <span className={s.note}>{locked}</span>}
+    </label>
   )
 }
 

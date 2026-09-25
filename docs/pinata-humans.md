@@ -233,7 +233,8 @@ exact state in a throwaway worktree. In zsh, never name a shell variable `path`:
 
 From the mariachi (`/prototype/mariachi`): hard props are three.js primitives in their own frame, placed by one matrix
 (a guitar is an `ExtrudeGeometry` of its outline plus a `ShapeGeometry` top, a sombrero a `LatheGeometry` profile), rigid
-on the bone that carries them: a slung guitar on `chest`, a trumpet on `handR`. Thin tubes built with `strands` (strings,
+on the bone that carries them: a slung guitar on its own bone off the chest, a trumpet on `handR` (the trumpet
+variant is in commit 1c309d1). Thin tubes built with `strands` (strings,
 threads, a tassel) need a `uv` attribute, or `Kit` thins them away. A clip that holds or plays a prop reaches it with the
 two-bone IK in `mariachi/pose.ts` (`reach`): wrist target, elbow pole and, for a prop in the hand, the hand's wanted
 rotation (solved from the prop's rest and playing frames), all in the chest's frame, so the torso may sway freely.

@@ -1,14 +1,13 @@
-// PROTOTYPE — throwaway look test (see ./mariachi.ts): one mariachi per variant on a plain stage, or all three in a row.
-// Copied from ../humano/HumanoStage.tsx.
-// ?variant=A|B|C (← / → or the bar at the bottom) · ?view=front|threequarter|side|face|torso|legs|back|top|withfox|lineup
+// PROTOTYPE — throwaway look test (see ./mariachi.ts): the mariachi on a plain stage. Copied from
+// ../humano/HumanoStage.tsx. ?view=front|threequarter|side|face|torso|legs|back|top|withfox
 // ?clip=idle|walk|wave|hands|play (also in the animation panel) · ?freeze=1 holds a relaxed standing pose (screenshots).
 // ?wire=1 starts in the panel's mesh-only view · ?bare=1 leaves the instrument off (to see the suit).
-// ?guitar=back starts with the guitar slung on the back (the panel's "Guitar on the back"); playing brings it round.
+// ?guitar=back starts with the guitar slung on the back (the panel's "Guitar on the back" switch); playing brings
+// it round to the front.
 // Same lights as the piñata stages, plus a small room reflection for the glossy paint and the tin.
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { flapMesh, type OutlineFlapSettings } from '../paper/flaps'
@@ -16,14 +15,13 @@ import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
-import sw from '../Switcher.module.css'
 import { FROZEN, applyPose, eyesAt } from '../humano/pose'
 import { type Mariachi, type MariachiVariant, VARIANTS } from './mariachi'
 import { materialsFor } from './paint'
 import { CLIP_KEYS, type MariachiClip, clipPose } from './pose'
 import s from './Mariachi.module.css'
 
-export type MariachiView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'top' | 'withfox' | 'lineup'
+export type MariachiView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'top' | 'withfox'
 
 interface ViewConfig {
   bg: string
@@ -42,11 +40,8 @@ const VIEWS: Record<MariachiView, ViewConfig> = {
   torso: { bg: '#f4efe6', cam: [1.9, 1.25, -1.3], target: [0.05, 0.98, 0], fov: 30 },
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
-  lineup: { bg: '#f4efe6', cam: [5.8, 1.9, -2.3], target: [0, 1.05, 0], fov: 32 },
 }
 
-/** in the lineup, variants stand a stride apart along z */
-const LINEUP_Z = [1.1, 0, -1.1]
 /** in profile, a stride behind the human and at the same depth, so their sizes compare */
 const FOX_AT: V3 = [-1.35, 0, 0]
 
@@ -125,8 +120,8 @@ const MARIACHI_ANIM: AnimSpec = {
     { key: 'hands', label: 'Hands & fingers', value: 1 },
     { key: 'eyes', label: 'Eyes', value: 1 },
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
-    // 0 slung in front, 1 on the back; the play clip always brings it round to the front
-    { key: 'back', label: 'Guitar on the back', value: 0, min: 0, max: 1, step: 1, only: ['idle', 'walk', 'wave', 'hands'] },
+    // a switch: slung in front or on the back; playing always brings it round to the front
+    { key: 'back', label: 'Guitar on the back', value: 0, toggle: true, locked: ['play'], lockedNote: 'Playing brings it to the front' },
   ],
 }
 
@@ -134,7 +129,8 @@ const INSTRUMENT = /^inst/
 const UP = new THREE.Vector3(0, 1, 0)
 const LIFT = new THREE.Vector3()
 
-function MariachiBody({ variant, anim, freeze, bare }: { variant: MariachiVariant; anim: AnimControls; freeze: boolean; bare: boolean }) {
+/** the mariachi, baked; `variant` is left from the look test's three (one now), for pages that list variants */
+export function MariachiBody({ variant = 'A', anim, freeze, bare }: { variant?: MariachiVariant; anim: AnimControls; freeze: boolean; bare: boolean }) {
   const h = useBaked('mariachi', bakers.mariachi, variant)
   return h ? <MariachiModel h={h} anim={anim} freeze={freeze} bare={bare} /> : null
 }
@@ -142,7 +138,7 @@ function MariachiBody({ variant, anim, freeze, bare }: { variant: MariachiVarian
 function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimControls; freeze: boolean; bare: boolean }) {
   const env = useRoomEnv()
   const group = useMemo(() => {
-    const { mats, eyes } = materialsFor(h.variant, env)
+    const { mats, eyes } = materialsFor(env)
     const g = new THREE.Group()
     // the bones, each at its pivot relative to its parent's, unrotated
     const byName = new Map(h.bones.map((b, i) => [b.name, i]))
@@ -198,7 +194,7 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     const v = anim.values
     const amounts = { arms: v.arms ?? 1, legs: v.legs ?? 1, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
     const clip = (CLIP_KEYS as string[]).includes(anim.clip) ? (anim.clip as MariachiClip) : 'play'
-    const pose = freeze ? FROZEN : clipPose(h.variant, clip, anim.time, amounts)
+    const pose = freeze ? FROZEN : clipPose(clip, anim.time, amounts)
     applyPose(group.bones, group.names, group.rest, pose, h.curl)
     if (group.guitar >= 0) {
       // the guitar swings round the torso between front (0) and back (1), lifted as it passes the side
@@ -240,37 +236,7 @@ const FOX_OUTLINE: OutlineFlapSettings = {
   look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
 }
 
-function VariantBar({ variant, view, anim }: { variant: MariachiVariant; view: MariachiView; anim: AnimControls }) {
-  const navigate = useNavigate()
-  const i = VARIANTS.findIndex((v) => v.key === variant)
-  const go = (d: number) => navigate({ to: '/prototype/mariachi', search: (prev) => ({ ...prev, variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!.key, view, clip: (CLIP_KEYS as string[]).includes(anim.clip) ? (anim.clip as MariachiClip) : undefined }), replace: true })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable) return
-      if (e.key === 'ArrowLeft') go(-1)
-      if (e.key === 'ArrowRight') go(1)
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  })
-  if (!import.meta.env.DEV) return null
-  return (
-    <div className={sw.bar}>
-      <button type="button" onClick={() => go(-1)} aria-label="Previous variant">
-        ◀
-      </button>
-      <span>
-        {variant} ({VARIANTS[i]!.name})
-      </span>
-      <button type="button" onClick={() => go(1)} aria-label="Next variant">
-        ▶
-      </button>
-    </div>
-  )
-}
-
-export function MariachiStage({ variant, view, bar = true, freeze = false, clip, wire = false, bare = false, guitar }: { variant: MariachiVariant; view: MariachiView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; bare?: boolean; guitar?: 'front' | 'back' }) {
+export function MariachiStage({ view, bar = true, freeze = false, clip, wire = false, bare = false, guitar }: { view: MariachiView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; bare?: boolean; guitar?: 'front' | 'back' }) {
   const cfg = VIEWS[view]
   const { controls: anim, panel } = useAnimControls(MARIACHI_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
@@ -292,15 +258,7 @@ export function MariachiStage({ variant, view, bar = true, freeze = false, clip,
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        {view === 'lineup' ? (
-          VARIANTS.map((v, i) => (
-            <group key={v.key} position={[0, 0, LINEUP_Z[i]!]}>
-              <MariachiBody variant={v.key} anim={anim} freeze={freeze} bare={bare} />
-            </group>
-          ))
-        ) : (
-          <MariachiBody variant={variant} anim={anim} freeze={freeze} bare={bare} />
-        )}
+        <MariachiBody anim={anim} freeze={freeze} bare={bare} />
         {view === 'withfox' && (
           <group position={FOX_AT}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper="relief" />
@@ -310,8 +268,7 @@ export function MariachiStage({ variant, view, bar = true, freeze = false, clip,
         <SceneStats controls={anim} />
       </Canvas>
       {panel}
-      <div className={s.label}>{view === 'lineup' ? 'A · B · C (left → right from the front)' : `${variant} · ${VARIANTS.find((v) => v.key === variant)!.name}`}</div>
-      {bar && view !== 'lineup' && <VariantBar variant={variant} view={view} anim={anim} />}
+      <div className={s.label}>Mariachi · {VARIANTS[0]!.name}</div>
     </div>
   )
 }

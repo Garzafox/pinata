@@ -140,6 +140,33 @@
   white-space: nowrap;
 }
 
+/* a channel that is on or off: a checkbox, its label, and why it's greyed out when it is */
+.switchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 2px 0;
+  cursor: pointer;
+}
+
+.switchRow input {
+  margin: 0;
+  accent-color: var(--panel-accent);
+}
+
+.switchRow:has(input:disabled) {
+  cursor: default;
+  color: var(--panel-muted);
+}
+
+.note {
+  flex-basis: 100%;
+  padding-left: 21px;
+  color: var(--panel-muted);
+  font-size: 11px;
+}
+
 .value {
   text-align: right;
 }

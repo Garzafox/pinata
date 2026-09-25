@@ -227,7 +227,7 @@ const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose, eat: eatPose }
  * blades rooted in a small disc of radius `r`, standing up and fanning out (`lift`, rad), in three greens. Only shown
  * while eating; it shivers when the llama tugs at it.
  */
-const GRASS = { at: [1.08, 0, 0] as V3, n: 46, r: 0.07, lift: [0.08, 0.42] as [number, number], height: [0.75, 1.1] as [number, number] }
+const GRASS = { at: [1.22, 0, 0] as V3, n: 52, r: 0.08, lift: [0.06, 0.4] as [number, number], height: [0.95, 1.25] as [number, number] }
 const GRASS_GREENS: Rgb[] = [
   [0x4c, 0xb0, 0x3a],
   [0x2f, 0x8c, 0x34],

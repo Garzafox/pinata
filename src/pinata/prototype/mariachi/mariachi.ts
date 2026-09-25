@@ -1,15 +1,10 @@
 // PROTOTYPE — throwaway look test on the prototype/pinata-animals branch: a mariachi in the piñata garden, wearing a
-// Tlaloc mask (the rain god: ring goggles, a lip bar with fangs, ear spools). Built on the humans' body kit
-// (../humano/body.ts, docs/pinata-humans.md). Every variant wears a traje de charro — a short open jacket, fitted
-// trousers with a row of silver conchos down the seam, a moño, a belt, pointed botines — and differs in the mask, the
-// topper, the suit's colours and the instrument, so parts can be picked across them:
-//   A · Mosaico — a turquoise-mosaic stone mask (the one place tiles belong on a person), a black suit with silver,
-//       a red moño, a charro sombrero; a guitar
-//   B · Madera — a painted-wood dance mask, cobalt with yellow serpent goggles; a white gala suit with gold; a rain
-//       cloud on a stalk; a trumpet
-//   C · Vasija — the Templo Mayor Tlaloc jar in pale blue clay; a burgundy suit; a maize plant growing from the jar's
-//       mouth; a guitarrón
-// Poses and clips: ./pose.ts (the play clip reaches the instrument with a two-bone IK). Node-safe: baked on the dev
+// turquoise-mosaic Tlaloc mask (the rain god: ring goggles, a lip bar with fangs, ear spools) under a charro sombrero.
+// Built on the humans' body kit (../humano/body.ts, docs/pinata-humans.md): a traje de charro — a short open jacket,
+// fitted trousers with a row of silver conchos down the seam, a moño, a belt, pointed botines — and a guitar on a
+// strap, slung in front or on the back (see GUITAR_BONE). Picked from three looks (A Mosaico over B Madera, a painted
+// wood mask with a trumpet, and C Vasija, the Templo Mayor jar with a guitarrón); all three are in commit 1c309d1.
+// Poses and clips: ./pose.ts (the play clip reaches the guitar with a two-bone IK). Node-safe: baked on the dev
 // server (see ../paper/bake.ts).
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../paper/sdf'
@@ -42,43 +37,14 @@ import {
   unionOf,
 } from '../humano/body'
 
-export type MariachiVariant = 'A' | 'B' | 'C'
+/** one look now (the others are in the history, see the header); kept as a variant so pages that list variants still work */
+export type MariachiVariant = 'A'
 
-export const VARIANTS: { key: MariachiVariant; name: string }[] = [
-  { key: 'A', name: 'Mosaico · turquoise, sombrero, guitar' },
-  { key: 'B', name: 'Madera · painted wood, rain cloud, trumpet' },
-  { key: 'C', name: 'Vasija · clay jar, maize, guitarrón' },
-]
+export const VARIANTS: { key: MariachiVariant; name: string }[] = [{ key: 'A', name: 'Mosaico · turquoise, sombrero, guitar' }]
 
 export type Mariachi = Figure<MariachiVariant>
 
 // ── shapes ───────────────────────────────────────────────────────────────────────────────────────────────────────
-/** a torus about the axis n through c (a goggle in relief) */
-function ringAt(name: string, c: V3, n: V3, R: number, r: number, k: number): Part {
-  const [nx, ny, nz] = norm(n)
-  return {
-    name,
-    k,
-    bc: c,
-    br: R + r,
-    dist(x, y, z) {
-      const dx = x - c[0]
-      const dy = y - c[1]
-      const dz = z - c[2]
-      const a = dx * nx + dy * ny + dz * nz
-      const rad = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a))
-      return Math.hypot(rad - R, a) - r
-    },
-    info: NO_INFO,
-  }
-}
-
-/** an orthonormal frame on a surface point: n out, up along the surface toward +y, side = up × n */
-function surfaceFrame(n: V3) {
-  const up = norm(sub([0, 1, 0], [n[0] * n[1], n[1] * n[1], n[2] * n[1]]))
-  return { n, up, side: cross(up, n) }
-}
-
 /** a three.js primitive laid in place: axis y of the primitive → dir, centred at c */
 function placed(geo: THREE.BufferGeometry, c: V3, dir: V3 = [0, 1, 0]) {
   geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...norm(dir))))
@@ -107,8 +73,6 @@ function onSurface(f: (x: number, y: number, z: number) => number, pts: V3[], fr
 export const OPEN_W = (y: number) => 0.03 + 0.3 * Math.max(0, 1.22 - y)
 /** the jacket's hem (it stops at the waist, over the belt) */
 export const JACKET_HEM = 0.905
-/** the trousers' conchos: down the outer seam, from the boot to the hip */
-export const CONCHO_Y = [0.17, 0.25, 0.33, 0.41, 0.49, 0.57, 0.65, 0.73]
 /** the jacket sleeves run to here on the forearm (see sleeve in ../humano/body.ts) */
 export const SLEEVE_UNTIL = 0.9
 
@@ -177,7 +141,7 @@ function eyeballs(K: Kit, eyes: { p: V3; n: V3 }[]) {
   for (const e of eyes) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 32, 20), add(e.p, e.n, -0.012)))
 }
 
-// ── A · Mosaico ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── the mask and the sombrero ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** A's sombrero: the brim's height and the crown's axis */
 export const HAT: V3 = [0.04, 1.705, 0]
 
@@ -212,7 +176,7 @@ function sombrero(): THREE.BufferGeometry {
   return geo
 }
 
-function buildA(): Mariachi {
+function build(): Mariachi {
   const K = new Kit([GUITAR_BONE])
   suit(K)
 
@@ -252,182 +216,14 @@ function buildA(): Mariachi {
   // the topper: a charro sombrero on the crown
   K.rigid('hat', sombrero())
   guitar(K, GUITAR)
-  return K.done('A')
+  return K.done('A' as const)
 }
 
-// ── B · Madera ───────────────────────────────────────────────────────────────────────────────────────────────────
-function buildB(): Mariachi {
-  const K = new Kit()
-  suit(K)
-
-  // an oval carved face, a little flat in front
-  const C0: V3 = [0.04, 1.54, 0]
-  const core: Part[] = [squashed(ellipsoid('face', C0, [0.172, 0.22, 0.17], 0), C0, [1, 0, 0], 0.92)]
-  const plain = fieldOf(core)
-  const eyes = SIDES.map((s) => hitSurface(plain, [0.6, EYE_Y, s * EYE_Z], [-1, 0, 0]))
-  const mouth = rbox('mouth', [0.21, 1.41, 0], [0.05, 0.028, 0.075], 0.012, 0)
-  const sockets = eyes.map((e) => ellipsoid('socket', add(e.p, e.n, 0.008), [0.042, 0.042, 0.042], 0))
-  K.rigid('mask', meshOf(core, { h: 0.006, holes: [...sockets, mouth], holeK: 0.006 }))
-  eyeballs(K, eyes)
-
-  // two serpents: each coils once round an eye, its head on the brow, their tails twisting together down the nose
-  const serpents: Part[] = []
-  for (const s of SIDES) {
-    const e = eyes[s > 0 ? 0 : 1]!
-    const f = surfaceFrame(e.n)
-    const toNose: V3 = [f.side[0] * s, f.side[1] * s, f.side[2] * s]
-    // the tail at the nose's foot, up beside the nose, then from the eye's inner lower side down, out, over the top,
-    // ending with the head on the brow, facing the other serpent's
-    const pts: V3[] = [[0.215, 1.47, s * 0.012], [0.205, 1.52, s * 0.024]]
-    for (let i = 0; i <= 20; i++) {
-      const a = -Math.PI / 4 - (i / 20) * (Math.PI * 1.25 + 0.3)
-      const r = 0.054 + 0.008 * (i / 20)
-      pts.push(add(add(e.p, toNose, Math.cos(a) * r), f.up, Math.sin(a) * r))
-    }
-    const path = onSurface(plain, pts, C0, 0.008)
-    serpents.push(tube('serpent', path, path.map((_, i) => 0.0125 + 0.003 * Math.min(1, i / 6)), 0.006))
-    const head = path[path.length - 1]!
-    serpents.push(ellipsoid('head', add(head, e.n, 0.004), [0.022, 0.02, 0.026], 0.012))
-  }
-  K.rigid('serpent', meshOf(serpents, { h: 0.0035 }))
-
-  // a thick red lip bar ending in curls, two fangs down from the corners and two small ones up from the lower lip
-  // across the upper lip, then each end rolls up and out into a small spiral
-  const half = (s: number): V3[] => {
-    const pts: V3[] = [[0.216, 1.456, s * 0.05], [0.2, 1.466, s * 0.095]]
-    for (let i = 0; i <= 12; i++) {
-      const t = (i / 12) * Math.PI * 1.6
-      const r = 0.024 * (1 - 0.5 * (i / 12))
-      pts.push([0.19, 1.49 - r * Math.cos(t), s * (0.115 + r * Math.sin(t))])
-    }
-    return pts
-  }
-  const lipPts: V3[] = [...half(-1).reverse(), [0.222, 1.452, 0], ...half(1)]
-  const lip = onSurface(plain, lipPts, C0, 0.012)
-  K.rigid('lip', meshOf([tube('lip', lip, lip.map((_, i) => 0.019 - 0.009 * (Math.abs(i - (lip.length - 1) / 2) / ((lip.length - 1) / 2)) ** 1.5), 0)], { h: 0.0035 }))
-  const teeth: Part[] = []
-  for (const s of SIDES) {
-    teeth.push(tube('fang', [[0.215, 1.44, s * 0.058], [0.222, 1.4, s * 0.057], [0.21, 1.36, s * 0.052]], [0.013, 0.009, 0.0025], 0))
-    teeth.push(tube('low', [[0.222, 1.384, s * 0.026], [0.226, 1.408, s * 0.026]], [0.009, 0.002], 0))
-  }
-  K.rigid('tooth', meshOf(teeth, { h: 0.003 }))
-
-  // round ear spools
-  for (const s of SIDES) {
-    const side = hitSurface(plain, [0.02, 1.49, s * 0.6], [0, 0, -s])
-    const at = add(side.p, [0, 0, s], 0.006)
-    K.rigid('spool', placed(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 40), at, [0, 0, s]))
-    K.rigid('goggle', placed(new THREE.CylinderGeometry(0.018, 0.022, 0.03, 24), add(at, [0, 0, s * 0.01]), [0, 0, s]))
-  }
-
-  // the topper: a rain cloud on a stalk, with drops hanging from it on threads
-  K.rigid('stalk', meshOf([tube('stalk', [[0.03, 1.72, 0], [0.02, 1.84, 0], [0.05, 1.95, 0]], [0.018, 0.013, 0.011], 0)], { h: 0.004 }))
-  const cc: V3 = [0.05, 2.02, 0]
-  const puffs: [V3, number][] = [
-    [[0, 0, 0], 0.075],
-    [[0.01, -0.005, 0.085], 0.058],
-    [[0.0, -0.01, -0.09], 0.055],
-    [[0.02, 0.045, 0.035], 0.062],
-    [[-0.01, 0.04, -0.04], 0.058],
-    [[0.035, 0.0, 0.0], 0.06],
-    [[-0.04, 0.005, 0.02], 0.058],
-  ]
-  const cloud = puffs.map(([o, r], i) => ellipsoid(`puff${i}`, add(cc, o), [r, r * 0.85, r], 0.03))
-  K.rigid('cloud', meshOf([cut(unionOf('cloud', cloud), add(cc, [0, -0.04, 0]), [0, -1, 0])], { h: 0.005 }))
-  const threads: V3[][] = []
-  const drops: Part[] = []
-  for (const [dx, dz, len] of [
-    [0.02, 0.07, 0.07],
-    [0.03, -0.02, 0.1],
-    [-0.02, -0.075, 0.06],
-  ] as const) {
-    const top = add(cc, [dx, -0.035, dz])
-    const tip = add(top, [0, -len, 0])
-    threads.push([top, add(top, [0, -len / 2, 0]), tip])
-    drops.push(tube('drop', [add(tip, [0, 0.004, 0]), add(tip, [0, -0.03, 0])], [0.0035, 0.016], 0.012))
-  }
-  K.rigid('thread', fine(threads, 0.0014))
-  K.rigid('drop', meshOf(drops, { h: 0.0025 }))
-  trumpet(K)
-  return K.done('B')
-}
-
-// ── C · Vasija ───────────────────────────────────────────────────────────────────────────────────────────────────
-/** the jar: its body's centre and the top of its neck */
-export const JAR = { c: [0.03, 1.5, 0] as V3, rim: 1.8 }
-
-function buildC(): Mariachi {
-  const K = new Kit([GUITAR_BONE])
-  suit(K)
-
-  // the Tlaloc jar: a round body on a foot ring, a waisted neck flaring to a rim, loop handles at the sides
-  const body: Part[] = [ellipsoid('body', JAR.c, [0.172, 0.182, 0.176], 0), ringY('base', [0.026, 1.335, 0], 0.118, 0.02, 0.03)]
-  const plain = fieldOf(body)
-  const jar: Part[] = [
-    ...body,
-    tube('neck', [[0.022, 1.63, 0], [0.02, 1.72, 0], [0.02, JAR.rim, 0]], [0.13, 0.108, 0.13], 0.05),
-    ringY('rim', [0.02, JAR.rim, 0], 0.126, 0.014, 0.012),
-  ]
-  for (const s of SIDES)
-    jar.push(tube('handle', [[0.02, 1.62, s * 0.14], [0.02, 1.64, s * 0.2], [0.02, 1.58, s * 0.228], [0.02, 1.52, s * 0.205], [0.02, 1.5, s * 0.16]], [0.018, 0.018, 0.018, 0.018, 0.018], 0.02))
-  // the face in relief, coils of clay laid on: ring goggles, a twisted nose, a lip bar curling up at the ends
-  const eyes = SIDES.map((s) => hitSurface(plain, [0.6, EYE_Y, s * EYE_Z], [-1, 0, 0]))
-  const relief: Part[] = eyes.map((e) => ringAt('goggle', add(e.p, e.n, 0.004), e.n, 0.05, 0.012, 0))
-  relief.push(tube('nose', onSurface(plain, [[0.2, 1.575, 0], [0.205, 1.52, 0], [0.21, 1.48, 0]], JAR.c, 0.004), [0.013, 0.017, 0.022], 0.012))
-  K.rigid('goggle', meshOf(relief, { h: 0.0035 }))
-  const lip = onSurface(plain, [[0.18, 1.49, -0.13], [0.2, 1.462, -0.11], [0.212, 1.45, -0.05], [0.215, 1.447, 0], [0.212, 1.45, 0.05], [0.2, 1.462, 0.11], [0.18, 1.49, 0.13]], JAR.c, 0.008)
-  K.rigid('lip', meshOf([tube('lip', lip, lip.map(() => 0.016), 0)], { h: 0.0035 }))
-  const mouth = rbox('mouth', [0.21, 1.405, 0], [0.04, 0.026, 0.078], 0.012, 0)
-  // open at the top, for the maize
-  const opening = ellipsoid('opening', [0.02, JAR.rim + 0.03, 0], [0.108, 0.07, 0.108], 0)
-  K.rigid('mask', meshOf(jar, { h: 0.006, holes: [opening, mouth], holeK: 0.008 }))
-  const teeth: Part[] = SIDES.map((s) => tube('fang', [[0.205, 1.44, s * 0.058], [0.212, 1.4, s * 0.057], [0.2, 1.365, s * 0.052]], [0.012, 0.009, 0.0025], 0))
-  K.rigid('tooth', meshOf(teeth, { h: 0.003 }))
-
-  // the topper: a maize plant growing out of the jar — a stalk, arching leaves, a cob in its husk, a tassel
-  const stalk: V3[] = [[0.02, 1.76, 0], [0.025, 1.9, 0.005], [0.03, 2.08, 0]]
-  const leaves: Part[] = [tube('stalk', stalk, [0.017, 0.014, 0.009], 0)]
-  const leaf = (at: V3, dir: V3, len: number, w: number, i: number) => {
-    const d = norm(dir)
-    const pts: V3[] = [at, add(add(at, d, len * 0.35), [0, 0.05, 0]), add(add(at, d, len * 0.7), [0, 0.04, 0]), add(add(at, d, len), [0, -0.03, 0])]
-    const mid = pts[2]!
-    leaves.push(squashed(tube(`leaf${i}`, pts, [0.01, w, w * 0.75, 0.004], 0.012), mid, [0, 1, 0], 0.22, { lateral: cross(d, [0, 1, 0]), amount: 4 }))
-  }
-  leaf([0.022, 1.83, 0], [0.3, 0.1, 1], 0.2, 0.034, 0)
-  leaf([0.024, 1.88, 0], [0.4, 0.15, -1], 0.21, 0.034, 1)
-  leaf([0.026, 1.95, 0], [-0.9, 0.2, 0.4], 0.18, 0.03, 2)
-  leaf([0.028, 2.01, 0], [0.7, 0.3, 0.5], 0.15, 0.026, 3)
-  const cobDir = norm([0.45, 1, -0.35])
-  const cobC = add([0.03, 1.9, 0], cobDir, 0.075)
-  const husk = (twist: number, i: number) => {
-    const side = norm(cross(cobDir, [Math.cos(twist), 0, Math.sin(twist)]))
-    leaves.push(squashed(tube(`husk${i}`, [add([0.03, 1.9, 0], cobDir, 0.02), add(add(cobC, side, 0.02), cobDir, -0.02), add(add(cobC, side, 0.028), cobDir, 0.05)], [0.012, 0.02, 0.006], 0.01), cobC, side, 0.35))
-  }
-  husk(0.4, 0)
-  husk(2.5, 1)
-  K.rigid('leaf', meshOf(leaves, { h: 0.0035 }))
-  K.rigid('cob', meshOf([ellipsoid('cob', add(cobC, cobDir, 0.012), [0.024, 0.062, 0.024], 0, [norm(cross(cobDir, [0, 0, 1])), cobDir, norm(cross(cross(cobDir, [0, 0, 1]), cobDir))])], { h: 0.003 }))
-  const top = stalk[stalk.length - 1]!
-  K.rigid(
-    'tassel',
-    fine(
-      [0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2 + 0.3
-        const o: V3 = [Math.cos(a), 0, Math.sin(a)]
-        return [top, add(add(top, o, 0.03), [0, 0.06, 0]), add(add(top, o, 0.07), [0, 0.06 - 0.02 * (i % 2), 0]), add(add(top, o, 0.1), [0, 0.02, 0])]
-      }),
-      0.0028,
-    ),
-  )
-  guitar(K, GUITARRON)
-  return K.done('C')
-}
-
-// ── instruments: the guitars ride a bone of their own (on the chest), the trumpet the right hand ─────────────────
+// ── the guitar: it rides a bone of its own, on the chest ───────────────────────────────────────────────────────
 /**
- * The guitar's bone: a child of the chest on the torso's vertical axis. The guitar and its strap are built slung in
- * front; turning this bone half round carries them to the back (the torso is near enough symmetric front to back that
- * the strap still lies on the jacket, over the other shoulder). The stage turns it (see MariachiStage).
+ * The guitar's bone: a child of the chest on the torso's vertical axis. The guitar is built slung in front; turning
+ * this bone half round carries it to the back. The stage turns it (see MariachiStage); the strap lies on the jacket,
+ * so there is one for each place, riding the chest (see guitar()).
  */
 export const GUITAR_BONE: BoneDef = { name: 'guitar', parent: 'chest', pivot: [-0.004, 1.02, 0] }
 export interface GuitarSpec {
@@ -446,7 +242,6 @@ export interface GuitarSpec {
 }
 
 export const GUITAR: GuitarSpec = { lower: 0.135, upper: 0.102, span: 0.168, depth: 0.08, neck: 0.28, at: [0.19, 0.88, 0.07], neckDir: [0.04, 0.52, -0.85], face: [1, 0.12, 0.12], hole: 0.038 }
-export const GUITARRON: GuitarSpec = { lower: 0.15, upper: 0.125, span: 0.17, depth: 0.13, neck: 0.22, at: [0.19, 0.92, 0.06], neckDir: [0.05, 0.62, -0.78], face: [1, 0.12, 0.14], hole: 0.045 }
 
 /** the guitar's frame: local x across the body, y up the neck, z out of the face; origin the lower bout's centre */
 export function guitarFrame(g: GuitarSpec) {
@@ -536,64 +331,6 @@ function guitar(K: Kit, g: GuitarSpec) {
   strap('instStrapBack', [behind(heel), behind(tail)], [[-0.1, 1.2, 0.12], [-0.01, 1.29, 0.13], [0.08, 1.21, 0.14], [0.14, 1.1, 0.07], [0.15, 0.98, -0.02], [0.12, 0.89, -0.1], [0.02, 0.86, -0.16], [-0.1, 0.85, -0.14]])
 }
 
-/** the trumpet's size against the hand: a toy's, as big as the figure's cartoon hands */
-const TRUMPET = 1.45
-
-/** the trumpet in the right hand: its frame at rest (x toward the bell, y up through the valves), and its mouthpiece */
-export function trumpetFrame() {
-  // held round the lower loop in the hanging hand: the bell forward, the valves up the arm
-  const j = joints(1)
-  const f = handGrip(1)
-  const x = new THREE.Vector3(...f.e2)
-  const y = new THREE.Vector3(...f.e1).negate()
-  const z = x.clone().cross(y)
-  const m = new THREE.Matrix4().makeBasis(x, y, z)
-  // the lower loop's middle (local 0.12, −0.045) sits in the fist
-  const grip = new THREE.Vector3(0.12 * TRUMPET, -0.045 * TRUMPET, 0).applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z))
-  const at = new THREE.Vector3(...f.fist).sub(grip)
-  m.setPosition(at)
-  return { m, wrist: j.wrist, mouthpiece: new THREE.Vector3(-0.012 * TRUMPET, 0, 0).applyMatrix4(m) }
-}
-
-/** the hand's frame at rest (see handFrame in ../humano/body.ts) and where a held rod sits in the closed fist */
-function handGrip(s: number) {
-  const j = joints(s)
-  const e1 = norm(sub(j.wrist, j.elbow))
-  let e3 = norm([0, 0, -s])
-  e3 = norm(add(e3, e1, -(e3[0] * e1[0] + e3[1] * e1[1] + e3[2] * e1[2])))
-  const curl = cross(e1, e3)
-  const e2: V3 = curl[0] < 0 ? [-curl[0], -curl[1], -curl[2]] : curl
-  const c = add(j.wrist, e1, 0.05)
-  return { e1, e2, e3, fist: add(add(c, e1, 0.035), e3, 0.026) }
-}
-
-function trumpet(K: Kit) {
-  const { m } = trumpetFrame()
-  const put = (key: string, geo: THREE.BufferGeometry) => {
-    geo.scale(TRUMPET, TRUMPET, TRUMPET).applyMatrix4(m)
-    K.rigid(key, geo, 'handR')
-  }
-  const pipe = (pts: V3[], r: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 40, r, 10, false)
-  // the leadpipe and the bell pipe along the top, the loop below, three valves between
-  put('instBrass', pipe([[0, 0, 0], [0.1, 0, 0], [0.2, 0, 0], [0.25, 0, 0]], 0.0065))
-  put('instBrass', pipe([[0.04, 0, 0.012], [0.02, -0.02, 0.012], [0.04, -0.045, 0.012], [0.12, -0.045, 0.012], [0.2, -0.045, 0.012], [0.225, -0.02, 0.012], [0.2, 0, 0.012]], 0.006))
-  for (let i = 0; i < 3; i++) {
-    const x = 0.1 + i * 0.022
-    put('instBrass', new THREE.CylinderGeometry(0.0095, 0.0095, 0.065, 16).translate(x, -0.022, 0.006))
-    put('instPearl', new THREE.CylinderGeometry(0.007, 0.007, 0.012, 14).translate(x, 0.016, 0.006))
-  }
-  // the bell: a flare turned about the pipe's axis
-  const bell: THREE.Vector2[] = []
-  for (let i = 0; i <= 16; i++) {
-    const t = i / 16
-    bell.push(new THREE.Vector2(0.0065 + 0.042 * t ** 3.2, 0.1 * t))
-  }
-  put('instBrass', new THREE.LatheGeometry(bell, 32).rotateZ(-Math.PI / 2).translate(0.25, 0, 0))
-  // the mouthpiece
-  const mp: THREE.Vector2[] = [new THREE.Vector2(0.004, 0), new THREE.Vector2(0.006, 0.02), new THREE.Vector2(0.011, 0.028), new THREE.Vector2(0.012, 0.033)]
-  put('instBrass', new THREE.LatheGeometry(mp, 20).rotateZ(Math.PI / 2).translate(0.0, 0, 0))
-}
-
-export function buildMariachi(variant: MariachiVariant): Mariachi {
-  return variant === 'B' ? buildB() : variant === 'C' ? buildC() : buildA()
+export function buildMariachi(_variant: MariachiVariant = 'A'): Mariachi {
+  return build()
 }

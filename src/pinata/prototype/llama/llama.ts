@@ -560,8 +560,8 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 const JAW_HINGE: V3 = [0.165, -0.11, 0]
 /** The jaw's rest: turned up this far (rad), so the lower lip presses up against the upper one and the slit's gap is
  * shut. Closed, the mouth then reads as the thin line it was before it could open (the user liked the head as it
- * was); the eat clip opens it from here. About 2 × SLIT.h over the hinge's distance to the front of the lips. */
-const JAW_SHUT = 0.089
+ * was); the eat clip opens it from here. A touch over 2 × SLIT.h over the hinge's distance to the lips' front (0.089), so no hairline gap shows the maroon. */
+const JAW_SHUT = 0.1
 
 /** root · neck (low, high) · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) · jaw */
 export const BONES = [
@@ -759,7 +759,7 @@ export const MOUTH_INK: Ink = [
   // dark one toward the throat, so it reads as a mouth, not a black gash (pure black read as a hole cut in the
   // muzzle); still dark at the back wall, or that stretched sheet catches the light and reads as a lump (the burro's
   // lesson). The mouth line, the cleft and the nostrils never reach these (their ink stays above −0.004).
-  { below: -0.016, color: [0x7a, 0x22, 0x30] },
+  { below: -0.008, color: [0x7a, 0x22, 0x30] },
   { below: -0.03, color: [0x36, 0x08, 0x12] },
 ]
 /**
@@ -1620,10 +1620,13 @@ export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT)
  * not the ground: a flat neck or a stretched one read worse.
  */
 /** how wide the jaw opens (rad): for each bite, and while chewing */
-const JAW_OPEN = { bite: 0.4, chew: 0.24 }
+const JAW_OPEN = { bite: 0.22, chew: 0.16 }
 const EAT = { period: 8, down: [0, 1.2] as [number, number], up: [4.2, 5.3] as [number, number], bite: 0.55, chew: 2.6 }
-/** the graze: the neck well forward, its top turned down, the head nodded in so the face hangs near vertical */
-const GRAZE = { neckLow: -1.05, neckHigh: -0.6, nod: 0.7 }
+/** the graze: the neck well forward, its top turned down, the head nodded in so the muzzle points down and forward
+ * (≈ −0.9 rad with the head's own pitch) and the front of the mouth meets the grass: pointed straight down (as it
+ * was, −1.15), the opening turned back toward the chest and the open jaw hung under the face like a notch cut in it
+ * (the user's catch; the burro's lesson). The lips reach about (1.18, 0.54): see GRASS in ./LlamaStage.tsx. */
+const GRAZE = { neckLow: -1.2, neckHigh: -0.45, nod: 0.95 }
 
 /** Where in the eat cycle `t` is: how far down (0 up … 1 grazing) and how hard the grass is being tugged (0 … 1). */
 export function eatPhase(t: number): { down: number; tug: number } {
@@ -1659,10 +1662,12 @@ export function eatPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): 
     bob: a.bob * (-0.005 * (1 - breath) - 0.012 * down),
     breath: 1 + a.bob * 0.01 * breath,
     pitch: -a.bob * 0.025 * down,
-    neckLow: a.neck * (GRAZE.neckLow * down + 0.03 * tug),
-    neckHigh: a.neck * (GRAZE.neckHigh * down + 0.07 * tug),
-    nod: a.head * (GRAZE.nod * down + 0.12 * bite - 0.05 * tug + chewing * (-0.06 + 0.025 * Math.sin(4 * Math.PI * EAT.chew * t))),
-    headYaw: headYaw + a.head * (0.1 * down * Math.sin(1.3 * t) + 0.04 * chewing * chew),
+    // each bite presses the muzzle a little further into the grass; each tug is a short pull tearing sideways, so the
+    // mouth stays in the grass
+    neckLow: a.neck * GRAZE.neckLow * down,
+    neckHigh: a.neck * (GRAZE.neckHigh * down + 0.025 * tug),
+    nod: a.head * (GRAZE.nod * down + 0.06 * bite - 0.02 * tug + chewing * (-0.06 + 0.025 * Math.sin(4 * Math.PI * EAT.chew * t))),
+    headYaw: headYaw + a.head * (0.07 * down * Math.sin(1.3 * t) + 0.08 * tug + 0.04 * chewing * chew),
     earBack: [a.ears * (0.08 + 0.1 * down + 0.5 * flick), a.ears * (0.08 + 0.1 * down)],
     earOut: [a.ears * (0.12 + 0.18 * down), a.ears * (0.12 + 0.18 * down)],
     tailSwing: a.tail * 0.2 * Math.sin(0.9 * t) * (0.5 + 0.5 * Math.sin(0.35 * t)),
