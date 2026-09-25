@@ -431,6 +431,19 @@ Face (the llama: the body was done by round 2; every later round went to the hea
   over the brow read as confetti, a straight row as a comb.
 - Keep a colour mask's edge (muzzle) curved and off plane seams; a straight edge on a seam tears.
 
+Birds (the gallo)
+- A beak that opens: a carved slit in the field meshes as a dark slot with lip-like edges, never a hairline. Mesh the
+  beak whole, then cut the mesh along the gape plane and double the cut's vertices (upper copy on the head, lower on
+  the jaw; the gallo's `splitBeak`); draw the closed gape with `line` ink; hinge the jaw just behind the gape so it
+  opens as a V, not two parallel sticks. The mouth interior is its own dark geometry and must stay inside both
+  mandibles when open (a slab poking past the lower tip reads as a flap).
+- Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
+  J-hook or a bib.
+- A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.
+- Sickle tails: ribbons with a rounded-rectangle section (a stadium reads as sausages from behind), a pointed scimitar
+  tip, the tip colour on each sickle's own length (a shared world height makes a stripe across the tail), and the
+  falls fanned at clearly different angles; parallel falls read as a fence of fingers.
+
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
 - Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
