@@ -5,6 +5,7 @@
 // ?knobs=stripTile:0.25,alpha:cutout,… — strip look overrides (see withKnobs in paper/stripPaper.ts).
 // ?cam=x,y,z,tx,ty,tz — camera position and look-at target (fox space), for close-ups.
 // ?clip=idle|walk|run|float|hop — the animation (default: the view's own: side → run, threequarter → idle, fringe → float);
+// ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison);
 // ?freeze=1 — that animation's still pose, no panel (screenshots); ?t=<s> — paused at that animation time, no panel.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/prototype/pretztail')({
     freeze: z.coerce.boolean().optional().catch(undefined),
     t: z.coerce.number().optional().catch(undefined),
     clip: z.enum(FOX_CLIPS).optional().catch(undefined),
+    mesh: z.enum(['simple', 'full']).catch('simple'),
   }),
   head: () => ({ meta: [{ title: 'Pretztail — prototype' }] }),
   ssr: false,
@@ -28,6 +30,6 @@ export const Route = createFileRoute('/prototype/pretztail')({
 })
 
 function Pretztail() {
-  const { view, paper, flaps, knobs, cam, freeze, t, clip } = Route.useSearch()
-  return <PretztailStage view={view} paper={paper} flaps={flaps} knobs={knobs} cam={cam} freeze={freeze ?? false} t={t} clip={clip} />
+  const { view, paper, flaps, knobs, cam, freeze, t, clip, mesh } = Route.useSearch()
+  return <PretztailStage view={view} paper={paper} flaps={flaps} knobs={knobs} cam={cam} freeze={freeze ?? false} t={t} clip={clip} mesh={mesh} />
 }

@@ -45,11 +45,13 @@ export function pinataBake(): Plugin {
     configureServer(server) {
       const root = server.config.root
       hash = sourceHash(root)
-      // any edit to a builder source invalidates the in-memory cache (disk entries are keyed by hash)
+      // any edit to a builder source invalidates the in-memory cache (disk entries are keyed by hash) and the builders
+      // loaded for baking: otherwise a module already imported keeps running its old code under the new hash
       server.watcher.on('change', (file) => {
         if (file.includes(SRC)) {
           hash = sourceHash(root)
           memory.clear()
+          server.environments.ssr.moduleGraph.invalidateAll()
         }
       })
       server.middlewares.use('/__pinata/bake', async (req, res) => {

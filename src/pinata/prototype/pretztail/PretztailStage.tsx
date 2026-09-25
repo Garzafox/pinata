@@ -1,6 +1,7 @@
 // PROTOTYPE — Pretztail on a plain stage, framed like each reference image (?view=side|threequarter|fringe).
 // ?paper=tiles (default: the tile mosaic) | strips (strip texture + shells, ../paper/stripPaper.ts); ?flaps=1|0 turns
-// the old fringe strips / silhouette flaps on or off (default: on with tiles, off with strips).
+// the old fringe strips / silhouette flaps on or off (default: on with tiles, off with strips); ?mesh=simple (default:
+// the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
 import { Fragment, useEffect, useMemo } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -22,6 +23,7 @@ import {
   isFoxClip,
   FOX_LOOP,
   type Fox as FoxData,
+  MESH_SIMPLIFY,
   type Nose,
   PALETTE,
   REGIONS,
@@ -155,6 +157,8 @@ function foxKeepOff(fox: FoxData, cfg: FoxViewConfig): NonNullable<StripOptions[
  * only: whoever owns the controls advances their clock; a clip or keys that aren't the fox's fall back to its
  * defaults: `clip`, else the view's own); without it the fox holds that clip's still pose.
  */
+export type FoxMesh = 'simple' | 'full'
+
 export function Fox({
   view,
   cfg,
@@ -163,6 +167,7 @@ export function Fox({
   flaps,
   anim,
   clip,
+  mesh = 'simple',
 }: {
   view: View
   cfg: FoxViewConfig
@@ -171,9 +176,11 @@ export function Fox({
   flaps?: boolean
   anim?: AnimControls
   clip?: FoxClip
+  /** the thinned body (default) or the mesher's whole grid */
+  mesh?: FoxMesh
 }) {
   // built once on the dev server and downloaded (see ../paper/bake.ts)
-  const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound)
+  const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound, mesh === 'full' ? null : MESH_SIMPLIFY)
   const showFlaps = flaps ?? (paper !== 'strips' || cfg.stripLook.flaps)
   return fox ? (
     <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} anim={anim} clip={clip ?? DEFAULT_CLIP[view]} />
@@ -381,6 +388,7 @@ export function PretztailStage({
   freeze = false,
   t,
   clip,
+  mesh,
 }: {
   view: View
   paper: PaperMode
@@ -390,6 +398,7 @@ export function PretztailStage({
   freeze?: boolean
   t?: number
   clip?: FoxClip
+  mesh?: FoxMesh
 }) {
   const { controls: anim, panel } = useAnimControls(FOX_ANIM, { hidden: freeze || t !== undefined, clip: clip ?? DEFAULT_CLIP[view] })
   useMemo(() => {
@@ -410,7 +419,7 @@ export function PretztailStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} clip={clip} />
+        <Fox view={view} cfg={cfg} paper={paper} flaps={flaps} anim={freeze ? undefined : anim} clip={clip} mesh={mesh} />
         {!freeze && <Clock anim={anim} />}
         <OrbitControls target={cfg.target} enableDamping />
         <SceneStats controls={anim} />

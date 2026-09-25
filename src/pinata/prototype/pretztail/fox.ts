@@ -1,7 +1,9 @@
 // PROTOTYPE — Pretztail, the piñata fox, built procedurally for one pose at a time.
 //   body    — one smooth implicit surface (sdf.ts), fox space: +x forward (nose), +y up, +z the fox's left.
 //             Eye sockets, the mouth (groove + lips) and the flat nose cut are carved into it; the nose is a
-//             separate finely meshed dark piece with the nostrils sunk in.
+//             separate finely meshed dark piece with the nostrils sunk in. The body's even grid is then thinned
+//             (../paper/simplify.ts) to about a quarter of its triangles, the mouth pinned at full resolution; the nose
+//             stays as it is.
 //   regions — a 3D grid of band regions (red / orange / yellow / white / heart) painted per part along each
 //             limb's axis; the body shader (tileMaterial.ts) lays shingled paper tiles over it
 //   strips  — for the fringe view: instanced paper strips lying down the surface, coloured from the same regions
@@ -10,6 +12,7 @@ import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.j
 import type { EyeSpec } from '../paper/Eye'
 import type { Ink } from '../paper/tileMaterial'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 
 export type View = 'side' | 'threequarter' | 'fringe'
 
@@ -20,6 +23,9 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.01
+/** The body's simplification: the burro's (the surface moves at most 0.002, the normals weigh 8, the mouth's tile
+ * plane bias 4), 176k → 44k triangles. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
 
 type LegKey = 'FL' | 'FR' | 'BL' | 'BR'
 interface Pose {
@@ -1245,7 +1251,8 @@ export interface Fox {
   boneGrid: Tiles
 }
 
-export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false): Fox {
+/** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
+export function buildFox(view: View, stripSettings: StripSettings | null, eyeScale = 1, eyeMound = false, simplify: SimplifySettings | null = null): Fox {
   const pose: Pose = { ...NEUTRAL, ...LOOKS_BY_VIEW[view] }
   const { parts, earTips, bones, legJoints } = buildParts(pose)
   const H = headFrame(pose)
@@ -1283,6 +1290,19 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
   // strips stay off the eyes, the nose, the ear tips and the mouth
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.07 }, ...earTips.map((p) => ({ p, r: 0.08 }))]
   const clear = (p: THREE.Vector3) => !avoid.some((a) => Math.hypot(p.x - a.p[0], p.y - a.p[1], p.z - a.p[2]) < a.r) && mouthDist(p.x, p.y, p.z) > 0.04
+  // the strips are scattered over the full mesh, so they sit the same with or without simplification
   const st = stripSettings ? strips(body, tiles, boneGrid, stripSettings, clear) : null
-  return { body, tiles, eyes, nose, mouth, strips: st?.mesh ?? null, stripBones: st?.bones ?? null, bones, boneGrid }
+  // the mouth's ink is interpolated between vertices: around it they stay put
+  const lock = ink.map((v) => (v < 0.999 ? 1 : 0))
+  return {
+    body: simplify ? simplifyMesh(body, simplify, new Uint8Array(lock)) : body,
+    tiles,
+    eyes,
+    nose,
+    mouth,
+    strips: st?.mesh ?? null,
+    stripBones: st?.bones ?? null,
+    bones,
+    boneGrid,
+  }
 }
