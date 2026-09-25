@@ -69,8 +69,13 @@ export interface EyeLid {
 
 export const EYEBALL = 0.058
 
+/** A lid's pose group (inside its tilt, outside its arch; identity unless a caller moves it), handed to `Eye`'s
+ * optional `lidRef` so a stage can animate the lids per frame without re-rendering: rotation.x > 0 closes the lid
+ * further over the eye (both lids), rotation.z slants it further (× `inner`, as `tilt`). */
+export type LidRef = (which: 'upper' | 'lower', g: THREE.Group | null, inner: number) => void
+
 /** `cam` is the camera position in the same space as the eye spec. */
-export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle }) {
+export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle; lidRef?: LidRef }) {
   const { quaternion, iris, inner } = useMemo(() => {
     const z = new THREE.Vector3(...e.n)
     const up = new THREE.Vector3(...e.up)
@@ -132,8 +137,8 @@ export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: 
           <meshBasicMaterial color="#ffffff" />
         </mesh>
       </group>
-      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} />}
-      {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower />}
+      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} lidRef={lidRef} />}
+      {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} />}
     </group>
   )
 }
@@ -147,12 +152,14 @@ function Lid({
   lid,
   inner,
   lower = false,
+  lidRef,
 }: {
   ir: number
   irisY: number
   lid: EyeLid
   inner: number
   lower?: boolean
+  lidRef?: LidRef
 }) {
   const r = EYEBALL * 1.04
   const edge = Math.min(r * 0.95, irisY + ir * (1 - 2 * lid.cover))
@@ -162,18 +169,20 @@ function Lid({
   const depth = lid.depth ?? 0.9
   return (
     <group scale={[1, 1, depth]} rotation-z={lower ? Math.PI + turn : turn}>
-      <group rotation-x={-(lid.arch ?? 0)}>
-        <mesh>
-          <sphereGeometry args={[r, 32, 10, 0, Math.PI * 2, 0, theta]} />
-          <meshStandardMaterial color={lid.color} roughness={0.9} />
-        </mesh>
-        {/* the lash line: a band just below the lid's edge, a hair under the lid so the lid covers all but that band */}
-        {lid.line && (
-          <mesh scale={0.992}>
-            <sphereGeometry args={[r, 32, 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05]} />
-            <meshStandardMaterial color={lid.line.color} roughness={0.9} />
+      <group ref={lidRef && ((g: THREE.Group | null) => lidRef(lower ? 'lower' : 'upper', g, inner))}>
+        <group rotation-x={-(lid.arch ?? 0)}>
+          <mesh>
+            <sphereGeometry args={[r, 32, 10, 0, Math.PI * 2, 0, theta]} />
+            <meshStandardMaterial color={lid.color} roughness={0.9} />
           </mesh>
-        )}
+          {/* the lash line: a band just below the lid's edge, a hair under the lid so the lid covers all but that band */}
+          {lid.line && (
+            <mesh scale={0.992}>
+              <sphereGeometry args={[r, 32, 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05]} />
+              <meshStandardMaterial color={lid.line.color} roughness={0.9} />
+            </mesh>
+          )}
+        </group>
       </group>
     </group>
   )

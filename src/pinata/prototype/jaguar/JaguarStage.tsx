@@ -1,7 +1,9 @@
-// PROTOTYPE — el jaguar prowling on a plain stage (?view=side|threequarter|front|withfox|rear|top, ?freeze=1, ?panel=0).
+// PROTOTYPE — el jaguar on a plain stage (?view=side|threequarter|front|withfox|attack|rear|top, ?clip=walk|idle|attack,
+// ?freeze=1, ?panel=0). At rest its face is calm (the mouth closed); the Attack clip bares the snarl (?view=attack
+// freezes at its peak).
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
 // to the fox. The collar is its own tile-paper piece on the same skeleton (see Collar in ./jaguar.ts); the nose pad and
-// the fangs are vertex-coloured pieces riding the head. ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
+// the teeth are vertex-coloured pieces riding the head (the upper ones) and the jaw (the lower ones). ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips);
 // ?knobs=relief:0.7,… look overrides. Not frozen, an animation panel (../paper/AnimPanel.tsx) drives the prowl (?panel=0
 // hides it, for clean walk captures).
@@ -9,9 +11,9 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { Eye, type EyeStyle } from '../paper/Eye'
+import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
 import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
-import { type AnimControls, type AnimSpec, advance, useAnimControls } from '../paper/AnimPanel'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -19,6 +21,8 @@ import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
+  ATTACK_PEAK,
+  ATTACK_T,
   BARE_REGIONS,
   BONE_PARENT,
   BONE_PIVOT,
@@ -27,17 +31,22 @@ import {
   FROZEN,
   HEAD_BONE,
   JAGUAR_PAPER,
+  JAGUAR_REV,
+  JAW_BONE,
   type Jaguar,
+  type JaguarPose,
   MOUTH_INK,
   REGIONS,
   STRIDE,
   WALK_AMOUNT,
   applyPose,
+  attackPose,
+  idlePose,
   walkPose,
 } from './jaguar'
 import s from './Jaguar.module.css'
 
-export type JaguarView = 'side' | 'threequarter' | 'front' | 'withfox' | 'rear' | 'top'
+export type JaguarView = 'side' | 'threequarter' | 'front' | 'withfox' | 'attack' | 'attackside' | 'rear' | 'top'
 
 interface ViewConfig {
   bg: string
@@ -50,6 +59,8 @@ interface ViewConfig {
   fox: V3 | null
   /** the frozen pose's head turn for this camera */
   headYaw: number
+  /** frozen, hold the attack's snarl instead of the standing pose */
+  attack?: boolean
 }
 
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
@@ -83,13 +94,13 @@ const EYE: EyeStyle = {
   glint: [0.28, 0.24],
   slide: 1.2,
   converge: 0.5,
-  // lids of the head's own golden coat: the upper one slanting down toward the nose (the frown, under the sculpted
-  // brow that overhangs it) with a thin dark lash line along its edge, the lower one rising toward the outer corner.
-  // Both are arched (see EyeLid), so they meet at the corners: an almond opening about half the eye's height, its
-  // corners on one slanting line (the tilt) — an intense stare, not a sleepy slit. (Just deep enough that the iris
-  // never pokes through them.)
-  lid: { color: LID_COLOR, cover: 0.28, tilt: 0.36, arch: 0.42, line: { color: '#2a1c14', width: 0.14 }, depth: 0.8 },
-  lowerLid: { color: LID_COLOR, cover: 0.22, tilt: 0.36, arch: 0.3, line: { color: '#2a1c14', width: 0.1 }, depth: 0.8 },
+  // lids of the head's own golden coat, open and alert: the upper one just over the iris's top (a lid cutting straight
+  // across its top third read as bored and sleepy), with a thin dark lash line along its edge; the lower one a little
+  // over its bottom. Both are arched well (see EyeLid), so their edges curve and meet at the corners: an almond, its
+  // outer corner lifted a little (the tilt, the same for both, turns the whole almond). The attack narrows and slants
+  // them per frame (see LID_ATTACK).
+  lid: { color: LID_COLOR, cover: 0.47, tilt: 0.15, arch: 0.42, line: { color: '#2a1c14', width: 0.08 }, depth: 0.8 },
+  lowerLid: { color: LID_COLOR, cover: 0.37, tilt: 0.15, arch: 0.38, line: { color: '#2a1c14', width: 0.07 }, depth: 0.8 },
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (see FLAP_KEEP in ./jaguar.ts for how few are kept). */
@@ -105,6 +116,11 @@ const OUTLINE: OutlineFlapSettings = {
 /** an eye shows while its facing · the direction to the camera is above this (the eyes face well forward, so the far
  * one is hidden before its rim can stick out past the head's outline in three-quarter views) */
 const EYE_HIDE = 0.18
+
+/** how the lids move per frame (rad of their pose group, see LidRef): at full snarl the upper one closes over the
+ * iris's top and slants down toward the nose (the frown), the lower one rises; a blink shuts both */
+const LID_ATTACK = { upper: 0.34, frown: 0.34, lower: 0.16 }
+const LID_BLINK = { upper: 1.05, lower: 0.5 }
 
 const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
 
@@ -128,28 +144,40 @@ const VIEWS: Record<JaguarView, ViewConfig> = {
     fox: [-2.25, 0, -1.0],
     headYaw: 0.32,
   },
+  // the attack's snarl, frozen at its peak (the lunge carries it forward), from the front-right a little above
+  attack: { bg: '#ffffff', cam: [2.75, 1.5, -2.55], target: [0.2, 0.66, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: -0.15, attack: true },
+  // the same, in profile (for checking the pose)
+  attackside: { bg: '#ffffff', cam: [-0.08, 0.82, 4.8], target: [-0.08, 0.58, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.32, attack: true },
   // from behind its left haunch, a little above: the ear backs' cream spots and the tail's S
   rear: { bg: '#ffffff', cam: [-3.3, 1.9, 2.7], target: [-0.15, 0.62, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.2 },
   // from above, for the tail's swing
   top: { bg: '#ffffff', cam: [-0.15, 5.6, 0.9], target: [-0.15, 0.5, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0 },
 }
 
-/** The animation panel's sliders: how much of each motion (see walkPose), and the stride's length. */
+/** The animation panel: which clip (the prowl, standing at ease, the attack) and how much of each motion. */
 const JAGUAR_ANIM: AnimSpec = {
-  // (not in the panel's piñata switcher yet: ../paper/AnimPanel.tsx's PINATAS lists the other studies)
   pinata: 'jaguar',
-  clips: [{ key: 'prowl', label: 'Prowl' }],
+  clips: [
+    { key: 'walk', label: 'Walk' },
+    { key: 'idle', label: 'Idle' },
+    { key: 'attack', label: 'Attack' },
+  ],
   duration: STRIDE * 6,
   channels: [
-    { key: 'breathe', label: 'Breathing', value: 1 },
+    { key: 'breathe', label: 'Breathing', value: 1, only: ['walk', 'idle'] },
     { key: 'head', label: 'Head', value: 1 },
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
-    { key: 'legs', label: 'Legs', value: 1 },
-    { key: 'knees', label: 'Knees', value: 1 },
-    { key: 'stride', label: 'Stride', value: STRIDE, min: 0.5, max: 3, step: 0.05, unit: ' s' },
+    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'attack'] },
+    { key: 'knees', label: 'Knees', value: 1, only: ['walk'] },
+    { key: 'face', label: 'Face (snarl, blinks)', value: 1 },
+    { key: 'stride', label: 'Stride', value: STRIDE, min: 0.5, max: 3, step: 0.05, unit: ' s', only: ['walk'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['idle', 'attack'] },
   ],
 }
+
+const CLIPS = { walk: walkPose, idle: idlePose, attack: attackPose } as const
+export type JaguarClip = keyof typeof CLIPS
 
 /** Soft round shadow texture (radial falloff). */
 function shadowTexture() {
@@ -197,7 +225,7 @@ interface ModelProps {
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function JaguarBody(props: ModelProps) {
-  const jaguar = useBaked('jaguar', bakers.jaguar, EYE.scale, OUTLINE)
+  const jaguar = useBaked('jaguar', bakers.jaguar, EYE.scale, OUTLINE, JAGUAR_REV)
   return jaguar ? <JaguarModel {...props} jaguar={jaguar} /> : null
 }
 
@@ -227,8 +255,15 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     })
     // the collar: its own paper piece in its own frame (so its tile rows run round the neck), riding the same
     // skeleton: the bind matrix takes its frame to the body's rest pose
-    // (its tiles' relief a little flatter than the coat's: round a ring, each row's lifted lip reads as a coiled hoop)
-    const collarMat = tileMaterial(jaguar.collar.tiles, { ...tileLook, lift: (tileLook.lift ?? 0) * 0.5 }, COLLAR_PAPER(), { bias: true })
+    // (its tiles' relief much flatter than the coat's: round a ring each row's lifted, shaded lip reads as a hoop, and
+    // the rows together as a raised ring standing off the neck; flat, the bands read as painted on)
+    const collarMat = tileMaterial(
+      jaguar.collar.tiles,
+      // (no lift or lip shadow at all: the band's trailing edge row stood up off the coat and cast a shadow onto it)
+      { ...tileLook, relief: (tileLook.relief ?? 0) * 0.2, lift: 0, lipShadow: 0 },
+      COLLAR_PAPER(),
+      { bias: true },
+    )
     const collar = new THREE.SkinnedMesh(jaguar.collar.geometry, collarMat.material)
     collar.bind(skeleton, new THREE.Matrix4().fromArray(jaguar.collar.frame))
     collar.frustumCulled = false
@@ -253,9 +288,12 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     // (a little glossy, so the domed pad catches a highlight)
     const nose = new THREE.Mesh(jaguar.nose.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }))
     attach[HEAD_BONE]!.add(nose)
-    // the fangs, cream-white and a little glossy
-    const teeth = new THREE.Mesh(jaguar.teeth.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }))
+    // the teeth, cream-white and a little glossy: the upper ones on the head, the lower ones on the jaw
+    const toothMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 })
+    const teeth = new THREE.Mesh(jaguar.teeth.geometry, toothMat)
     attach[HEAD_BONE]!.add(teeth)
+    const lowerTeeth = new THREE.Mesh(jaguar.lowerTeeth.geometry, toothMat)
+    attach[JAW_BONE]!.add(lowerTeeth)
     const group = new THREE.Group()
     group.add(body, collar, ...shells)
     const dispose = () => {
@@ -263,13 +301,13 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       collarMat.material.dispose()
       collarMat.texture.dispose()
       ;(nose.material as THREE.Material).dispose()
-      ;(teeth.material as THREE.Material).dispose()
+      toothMat.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, lowerTeeth, dispose }
   }, [jaguar, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -277,6 +315,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       jaguar.body.dispose()
       jaguar.nose.geometry.dispose()
       jaguar.teeth.geometry.dispose()
+      jaguar.lowerTeeth.geometry.dispose()
       jaguar.collar.geometry.dispose()
     },
     [jaguar],
@@ -310,23 +349,41 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     })
   }
 
+  // the lids' pose groups (see LidRef), per eye, driven every frame from the pose's lid and blink
+  const lids = useRef<{ upper: THREE.Group | null; lower: THREE.Group | null; inner: number }[]>([])
+  const lidRefs = useMemo(
+    () =>
+      jaguar.eyes.map((_, i): LidRef => (which, g, inner) => {
+        const l = (lids.current[i] ??= { upper: null, lower: null, inner })
+        l[which] = g
+        l.inner = inner
+      }),
+    [jaguar],
+  )
+  const updateLids = (pose: JaguarPose) => {
+    for (const l of lids.current) {
+      if (!l) continue
+      l.upper?.rotation.set(LID_ATTACK.upper * pose.lid + LID_BLINK.upper * pose.blink, 0, -LID_ATTACK.frown * pose.lid * l.inner, 'ZXY')
+      l.lower?.rotation.set(LID_ATTACK.lower * pose.lid + LID_BLINK.lower * pose.blink, 0, 0)
+    }
+  }
+
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state) => {
     const v = anim.values
+    const amount = Object.fromEntries(Object.entries(WALK_AMOUNT).map(([k, d]) => [k, v[k] ?? d])) as typeof WALK_AMOUNT
+    const clip: JaguarClip = anim.clip in CLIPS ? (anim.clip as JaguarClip) : 'walk'
     const pose = freeze
-      ? { ...FROZEN, headYaw: cfg.headYaw }
-      : walkPose(anim.time, cfg.headYaw, {
-          breathe: v.breathe ?? WALK_AMOUNT.breathe,
-          head: v.head ?? WALK_AMOUNT.head,
-          ears: v.ears ?? WALK_AMOUNT.ears,
-          tail: v.tail ?? WALK_AMOUNT.tail,
-          legs: v.legs ?? WALK_AMOUNT.legs,
-          knees: v.knees ?? WALK_AMOUNT.knees,
-          stride: v.stride ?? WALK_AMOUNT.stride,
-        })
+      ? cfg.attack
+        ? attackPose(ATTACK_PEAK * ATTACK_T, cfg.headYaw)
+        : { ...FROZEN, headYaw: cfg.headYaw }
+      : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
+    // the lower teeth only once the jaw is open: shut, the lower lip closes up over them
+    rig.lowerTeeth.visible = pose.jaw > 0.03
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    updateLids(pose)
     if (shadow.current) {
       // the shadow tightens a touch as the body dips
       const k = 1 + pose.bob * 2
@@ -346,7 +403,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
         {createPortal(
           jaguar.eyes.map((e, i) => (
             <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={EYE} />
+              <Eye e={e} cam={camLocal} style={EYE} lidRef={lidRefs[i]} />
             </group>
           )),
           rig.headAttach,
@@ -375,6 +432,7 @@ export function JaguarStage({
   paper,
   flaps,
   knobs,
+  clip,
   showPanel = true,
 }: {
   view: JaguarView
@@ -382,11 +440,12 @@ export function JaguarStage({
   paper: PaperMode
   flaps?: boolean
   knobs?: string
+  clip?: JaguarClip
   showPanel?: boolean
 }) {
   const cfg = VIEWS[view]
-  // frozen (screenshots): no panel, the fixed pose
-  const { controls: anim, panel } = useAnimControls(JAGUAR_ANIM, { hidden: freeze || !showPanel })
+  // frozen (screenshots): no panel, the fixed pose; the attack view starts on the attack clip
+  const { controls: anim, panel } = useAnimControls(JAGUAR_ANIM, { hidden: freeze || !showPanel, clip: clip ?? (cfg.attack ? 'attack' : undefined) })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its side pose (standing, not its run), seen from this stage's camera (in the fox's own space)
@@ -411,6 +470,7 @@ export function JaguarStage({
           </group>
         )}
         <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
       </Canvas>
       {panel}
     </div>
