@@ -28,7 +28,6 @@ import {
   FROZEN,
   HEAD_BONE,
   HEAD_K,
-  type HeadKey,
   MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
@@ -38,7 +37,6 @@ import {
   walkPose,
 } from './ajolote'
 import s from './Ajolote.module.css'
-import { HeadSwitcher } from './HeadSwitcher'
 
 export type AjoloteView = 'side' | 'threequarter' | 'front' | 'top' | 'withfox'
 
@@ -58,29 +56,23 @@ interface ViewConfig {
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 /** no paper on the gill stalks (the mouth and nostrils are ink: see MOUTH_INK) */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+/** Small shiny beads, nearly all dark iris with a sliver of white, set back toward the gills (see EYE_SPOT in
+ * ./ajolote.ts); they shrink with the head (HEAD_K). */
 const EYE: EyeStyle = {
-  // smaller than the burro's: bright, not bug-eyed, on the wide head
-  scale: 1.08,
+  scale: 0.62 * HEAD_K,
   mound: false,
-  iris: 0.66,
+  iris: 0.86,
   rim: 'pink',
   // looking where it goes, so orbiting never leaves the pupils rolled toward where the camera started
   gaze: 'forward',
   // one slim rim, a deep berry (the body's hue, darker), hugging the eyeball
   rimColors: ['#8a2458', '#f59cc8'],
-  rimTube: 0.0038,
-  rimRadius: 0.061,
+  rimTube: 0.0055,
+  rimRadius: 0.06,
   innerTube: 0,
-  irisColor: '#2a0e1c',
-  slide: 0.55,
+  irisColor: '#1c0a14',
+  slide: 0.25,
 }
-
-/** small shiny beads: nearly all dark iris, a sliver of white */
-const BEADY: EyeStyle = { ...EYE, scale: 0.62, iris: 0.86, irisColor: '#1c0a14', rimTube: 0.0055, rimRadius: 0.06, slide: 0.25 }
-
-/** PROTOTYPE — each head variant's eyes (see VARIANTS in ./ajolote.ts; ?variant= picks one): the same beads on both */
-const EYE_LOOKS: Record<HeadKey, EyeStyle> = { B: BEADY, B1: BEADY, B2: BEADY, E: BEADY, E1: BEADY, E2: BEADY }
-const EYES = Object.fromEntries(Object.entries(EYE_LOOKS).map(([k, e]) => [k, { ...e, scale: e.scale * HEAD_K }])) as Record<HeadKey, EyeStyle>
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */
 const OUTLINE: OutlineFlapSettings = {
@@ -238,10 +230,9 @@ function AjoloteBody({
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
-  head: HeadKey
   mesh: AjoloteMesh
 }) {
-  const ajolote = useBaked('ajolote', bakers.ajolote, EYES[props.head].scale, OUTLINE, props.head, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const ajolote = useBaked('ajolote', bakers.ajolote, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return ajolote ? <AjoloteModel {...props} ajolote={ajolote} /> : null
 }
 
@@ -254,7 +245,6 @@ function AjoloteModel({
   look,
   tileLook,
   anim,
-  head,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -264,11 +254,9 @@ function AjoloteModel({
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
-  head: HeadKey
 }) {
-  const eye = EYES[head]
   const rig = useMemo(() => {
-    const skin = ajoloteSkin(ajolote, paper, look, tileLook, eye.scale)
+    const skin = ajoloteSkin(ajolote, paper, look, tileLook, EYE.scale)
     // the bones, each at its pivot relative to its parent's
     const bones = BONES.map(() => new THREE.Bone())
     bones.forEach((b, i) => {
@@ -321,7 +309,7 @@ function AjoloteModel({
       }
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
-  }, [ajolote, paper, flaps, look, tileLook, eye.scale])
+  }, [ajolote, paper, flaps, look, tileLook, EYE.scale])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => ajolote.body.dispose(), [ajolote])
 
@@ -377,7 +365,7 @@ function AjoloteModel({
         {createPortal(
           ajolote.eyes.map((e, i) => (
             <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={eye} />
+              <Eye e={e} cam={camLocal} style={EYE} />
             </group>
           )),
           rig.headAttach,
@@ -413,7 +401,6 @@ export function AjoloteStage({
   flaps,
   knobs,
   clip,
-  variant = 'B',
   mesh = 'simple',
 }: {
   view: AjoloteView
@@ -424,8 +411,6 @@ export function AjoloteStage({
   knobs?: string
   /** the animation to start with (walk | swim | idle) */
   clip?: string
-  /** PROTOTYPE: which head and eyes (see HEADS) */
-  variant?: HeadKey
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the rest pose
@@ -441,12 +426,12 @@ export function AjoloteStage({
   const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={`${view}-${paper}-${knobs}-${variant}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} head={variant} mesh={mesh} />
+        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} mesh={mesh} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
@@ -457,7 +442,6 @@ export function AjoloteStage({
         <SceneStats controls={anim} />
       </Canvas>
       {panel}
-      <HeadSwitcher current={variant} />
     </div>
   )
 }

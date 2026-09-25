@@ -312,6 +312,9 @@ Eyes
   `gaze: 'forward'` with a small `slide`.
 - Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
   so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
+- Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
+  the ajolote the user picked a smaller, rounder dome head with small beady eyes set back on its sides toward the
+  gills, over big eyes on top or on the face.
 
 Rendering
 - Opaque canvas (`gl.alpha: false`). No `alphaToCoverage` (seams on Chrome/Metal).
