@@ -319,6 +319,8 @@ Texture
   as per-fragment ink over the tiles (the monarca's `wingInk`), which reads as leaded piping. Keep a pattern's
   signature ratio (a monarch's wing is ~60–65% orange; mostly black reads as a painted lady or a moth).
 - Don't build a small animal larger and shrink it (`MODEL_SCALE`): its tiles end up finer than the fox's.
+- Inked lines on a simplified mesh: weigh the `ink` attribute in the simplifier (the monarca's `WING_SIMPLIFY`,
+  `ink: 3`) rather than locking every vertex near the ink edge; locking kept 3× the triangles for the same line.
 
 Eyes
 - Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the
