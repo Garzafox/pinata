@@ -1198,7 +1198,7 @@ const SARAPE_SEAM = { shift: 0.3, hold: 0.25, withers: 0.5 }
 const LEG_TOE_BIAS = 0.6
 
 // ── head variants (PROTOTYPE: ?variant= on /prototype/llama, to choose how high the head sits and how long its snout is) ──
-export type HeadKey = 'A' | 'B' | 'C' | 'D'
+export type HeadKey = 'A' | 'C' | 'C1' | 'C2'
 /** One head placement and shape, as changes from the committed head (A). The body, the neck's base, the rig's other
  * bones and the face's recipe stay the same in every variant. */
 interface HeadShape {
@@ -1215,9 +1215,10 @@ interface HeadShape {
 }
 export const HEADS: Record<HeadKey, HeadShape> = {
   A: { drop: 0, back: 0, skull: 1, snout: 0, size: 1 },
-  B: { drop: 0.16, back: 0.05, skull: 1, snout: 0.08, size: 1 },
   C: { drop: 0.05, back: 0.06, skull: 0.78, snout: 0.11, size: 1 },
-  D: { drop: 0.13, back: 0.08, skull: 0.8, snout: 0.16, size: 0.9 },
+  // from C (the user's pick): a flatter skull, the snout a bit shorter, the whole head further back; a step and two
+  C1: { drop: 0.05, back: 0.1, skull: 0.66, snout: 0.08, size: 1 },
+  C2: { drop: 0.05, back: 0.14, skull: 0.56, snout: 0.05, size: 1 },
 }
 const HEAD_0 = {
   neck: NECK_PTS,
