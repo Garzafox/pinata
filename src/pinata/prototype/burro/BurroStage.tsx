@@ -1,4 +1,5 @@
-// PROTOTYPE — el burro on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|trot|idle, ?freeze=1), with the animation panel.
+// PROTOTYPE — el burro on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|trot|idle|eat, ?freeze=1,
+// ?at=<s>: with freeze, the clip held at that time), with the animation panel.
 // Same paper, lights and eye as the fox and the colibrí so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
@@ -15,6 +16,7 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
+import { grassTuft } from '../paper/grass'
 import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -25,12 +27,14 @@ import {
   BURRO_PAPER,
   type Burro,
   FROZEN,
+  GRASS,
   HEAD_BONE,
   MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
   TAIL_BONE,
   applyPose,
+  eatPose,
   idlePose,
   trotPose,
   walkPose,
@@ -142,13 +146,14 @@ function burroSkin(burro: Burro, paper: PaperMode, strips: StripLook, tiles: Til
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose). */
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose). */
 const BURRO_ANIM: AnimSpec = {
   pinata: 'burro',
   clips: [
     { key: 'walk', label: 'Walk' },
     { key: 'trot', label: 'Trot' },
     { key: 'idle', label: 'Idle' },
+    { key: 'eat', label: 'Eat' },
   ],
   duration: 6,
   channels: [
@@ -157,11 +162,11 @@ const BURRO_ANIM: AnimSpec = {
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'bob', label: 'Body bob', value: 1 },
-    { key: 'rate', label: 'Stride rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'trot'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'trot', 'eat'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, trot: trotPose, idle: idlePose } as const
+const CLIPS = { walk: walkPose, trot: trotPose, idle: idlePose, eat: eatPose } as const
 
 export type BurroMesh = 'simple' | 'full'
 
@@ -171,6 +176,7 @@ function BurroBody({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  at?: number
   paper: PaperMode
   flaps: boolean
   mesh: BurroMesh
@@ -186,6 +192,7 @@ function BurroBody({
 function BurroModel({
   cfg,
   freeze,
+  at,
   burro,
   paper,
   flaps,
@@ -196,6 +203,7 @@ function BurroModel({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  at?: number
   burro: Burro
   paper: PaperMode
   flaps: boolean
@@ -299,6 +307,9 @@ function BurroModel({
     })
   }
 
+  const grass = useMemo(() => grassTuft(GRASS), [])
+  useEffect(() => () => grass.dispose(), [grass])
+
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     // animation time and amounts from the panel (paused, scrubbed or sped up)
@@ -306,10 +317,13 @@ function BurroModel({
     const v = anim.values
     const amount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    // frozen: the standing pose, or the clip held at ?at= (key poses for screenshots)
+    const pose = freeze ? (at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)) : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    // the grass only grows for the eat clip (not under the frozen standing pose)
+    grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     if (shadow.current) {
       // the shadow tightens a touch as the body dips
       const k = 1 + pose.bob * 2
@@ -323,6 +337,7 @@ function BurroModel({
   return (
     <group position={cfg.burro.pos} rotation-y={cfg.burro.yaw}>
       <primitive object={rig.group} />
+      <primitive object={grass.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
           otherwise leave the eyes on the old, detached head */}
       <Fragment key={rig.group.uuid}>
@@ -366,6 +381,7 @@ export function BurroStage({
   wire = false,
   knobs,
   clip,
+  at,
 }: {
   view: BurroView
   freeze: boolean
@@ -374,8 +390,10 @@ export function BurroStage({
   mesh?: BurroMesh
   wire?: boolean
   knobs?: string
-  /** the animation to start with (walk | trot | idle) */
+  /** the animation to start with (walk | trot | idle | eat) */
   clip?: string
+  /** with freeze: hold the clip at this time (s) instead of the standing pose */
+  at?: number
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the standing pose
@@ -396,7 +414,7 @@ export function BurroStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <BurroBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
+        <BurroBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

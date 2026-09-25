@@ -121,9 +121,13 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   gaps) → a groove tube sunk slightly in (subtract, small k) plus **one upper-lip bead** just above (add). One
   continuous groove from cheek to cheek reads best; two side grooves or a wrap-around slash don't. The line itself is
   drawn with ink (`line`, step 4), not by painting tiles.
-- **The mouth must open** (for the eat clip, step 7; easy to miss). Plan it here: the groove is where the lips part,
-  so carve a dark **mouth interior** behind it (a pocket painted bare, dark red/charcoal) that stays hidden while the
-  lips are closed and shows when the jaw drops. No animal has one yet; the first one sets the recipe.
+- **The mouth must open** (for the eat clip, step 7; easy to miss). The burro's recipe (`SLIT` in `burro/burro.ts`):
+  the groove becomes a **slit**, a thin slab carved in whose mid-surface is the mouth line's own head-local height
+  (blended from its samples by nearness across x, z), so it breaks out of the muzzle exactly along the line. Half-height
+  ≈ 0.0105 at the lips (two mesher cells keep the lips apart; less and they fuse), growing with depth into a pocket,
+  **cut off 0.05 under the surface** so the two sides' pockets never meet, and ending at the corners. The walls are
+  inked by depth (plum just inside the lips, dark deeper: one extra rule in `inkAt`), so closed it reads as a dark
+  smile line and opened the stretched pocket floor is the dark back of the mouth. Keep the upper-lip bead.
 
 ## 4. Texture: paint regions, paper, ink
 
@@ -181,8 +185,11 @@ tassel, wing tabs.
   bone by a smoothstep across the knee → keep the top 4, renormalize (`skinIndex`, `skinWeight`). Special rules: the
   mane takes what it sits on (never an ear); only the nearest leg counts (no webs). The colibrí's analytic smoothsteps
   work for simple chains.
-- **Jaw** (required, for the eat clip): a jaw bone under the head, its pivot near the back of the mouth groove, with
-  the lower lip and chin as its own part group so the groove is where the skin splits between head and jaw.
+- **Jaw** (required, for the eat clip): a jaw bone, child of the head, hinged just behind the mouth's corners a little
+  above the slit (the burro's `JAW_HINGE`), so it opens wide at the front and hardly at the corners. It takes the
+  head's weight under the slit's mid-surface: a hard step across the slit (the walls are separate surfaces), widening
+  and fading out behind the corners so the cheek stretches rather than splits (`JAW`). Fade it out close behind the
+  corners: taking the jowls too swings a flap of throat down with every bite.
 - **Attach groups**: each bone gets a child `Group` at `−pivot`, so anything authored in rest-pose coordinates (eyes,
   flaps, cards, a nose piece) rides that bone exactly.
 - Rigid hinged parts (wings) can be plain meshes under a pivot group instead of skinned.
@@ -201,7 +208,10 @@ tassel, wing tabs.
   (the burro's trot, the ajolote's swim).
 - **Eat** (required, easy to miss): the mouth **visibly opens**. Head dips, the jaw opens wide enough that the dark
   interior reads from the side and three-quarter views, a few chews, back up. A groove that never parts fails; check
-  it with a close-up at `?clip=eat`.
+  it with a close-up at `?clip=eat` (with `?freeze=1&at=<s>` the route holds a key pose). The burro's `eatPose`: three
+  bites (open 0.34 rad, snap shut, tug), then chewing head-up (open 0.14 rad with a sideways grind), over a paper grass
+  tuft (`paper/grass.ts`, shown for this clip only). Check the reach on the skinned mesh first: the burro's neck folds
+  into its chest before the mouth reaches bare ground, so it crops a tall tuft; the carnero kneels instead.
 - **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
   piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
   `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so
@@ -298,6 +308,7 @@ Shape
 - Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
 - A mouth that can't open: a groove with no jaw bone and no interior behind it. Every animal must eat.
+- A mouth slit cut right through the muzzle shows the background from the side, closed; stop its pocket short.
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - Ears need real volume and a real cup.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;

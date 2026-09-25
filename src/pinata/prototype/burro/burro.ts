@@ -2,17 +2,19 @@
 //   body    — ONE smooth implicit surface (../paper/sdf.ts): a barrel body, a thick neck, a big head with a long
 //             rounded muzzle (round jowls, a soft chin), four short sturdy tapered legs ending in flat-soled hooves, tall
 //             cupped ears (the right tip flops), an upright mane crest from the withers to between the ears and a slim
-//             tail ending in a tassel bulb, all blended with smooth-min. Eye sockets, the mouth (one narrow closed
-//             groove from cheek to cheek round the lower muzzle under a small overhanging upper lip, with a thin ink
-//             line along it) and two comma nostrils on the muzzle's upper corners are carved into it.
+//             tail ending in a tassel bulb, all blended with smooth-min. Eye sockets, the mouth (one narrow slit from
+//             cheek to cheek round the lower muzzle under a small overhanging upper lip, with a thin ink line along it,
+//             opening onto a dark mouth pocket inside the muzzle) and two comma nostrils on the muzzle's upper corners
+//             are carved into it.
 //             Burro space: +x forward (muzzle), +y up (the ground is y = 0), +z the burro's left.
 //             The mesher's even grid is then thinned (../paper/simplify.ts) to about a third of its triangles, with
 //             the mouth's and nostrils' ink and shading pinned at full resolution.
 //   regions — a 3D grid of band regions painted per part (lilac body, cream muzzle and belly, pink inner ears,
 //             striped mane and tassel, a collar across the chest, a girth band and hoof cuffs); ../paper/tileMaterial.ts lays paper tiles over
 //             it, one region per tile, so band edges step like cut paper. Hooves stay bare.
-//   skin    — body vertices are weighted to 14 bones (root, neck, head, both ears, tail, and an upper and a lower
-//             bone per leg) by how near they are to each group of parts, so joints bend smoothly.
+//   skin    — body vertices are weighted to 15 bones (root, neck, head, both ears, tail, an upper and a lower bone
+//             per leg, and the jaw) by how near they are to each group of parts, so joints bend smoothly; the jaw
+//             takes what lies under the mouth's slit, so the lips part along it.
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), plus fixed paper
 //             cards: a fringe along the mane's crest, a forelock tuft between the ears and a hanging tassel on the tail.
 import type { EyeSpec } from '../paper/Eye'
@@ -418,9 +420,13 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** root · neck · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) */
-export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR'] as const
-export const BONE_PARENT: number[] = [-1, 0, 1, 2, 2, 0, 0, 0, 0, 0, 6, 7, 8, 9]
+/** the jaw's hinge (head-local): just behind the mouth's corners, a little above the slit, so as it drops the lower
+ * lip swings down and a touch back, and the mouth opens wide at the front and hardly at the corners */
+const JAW_HINGE: V3 = [0.1, -0.115, 0]
+
+/** root · neck · head · ears · tail · upper legs (at the hips) · lower legs (at the knees) · jaw */
+export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'jaw'] as const
+export const BONE_PARENT: number[] = [-1, 0, 1, 2, 2, 0, 0, 0, 0, 0, 6, 7, 8, 9, 2]
 /** each bone's pivot, in rest-pose burro space */
 export const BONE_PIVOT: V3[] = [
   [0, 0, 0],
@@ -431,9 +437,11 @@ export const BONE_PIVOT: V3[] = [
   TAIL_ROOT,
   ...LEGS.map((k) => legPts(k)[0]!),
   ...LEGS.map((k) => legPts(k)[1]!),
+  hat(JAW_HINGE),
 ]
 export const HEAD_BONE = 2
 export const TAIL_BONE = 5
+export const JAW_BONE = 14
 
 /** skinning groups: parts that move together (the mane is left out: it takes whatever it sits on) */
 const GROUP_OF: Record<string, number> = {
@@ -456,8 +464,9 @@ const GROUPS = 10
 /** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
 const SKIN_TAU = 0.03
 
-/** Bone weights (all 14) for a rest-pose point on the body. */
-function skinner(parts: Part[]) {
+/** Bone weights (all 15) for a rest-pose point on the body; `jawShare` is how much of the head's weight the jaw takes
+ * there (see face). */
+function skinner(parts: Part[], jawShare: (p: V3) => number) {
   const mane = parts.find((p) => p.name === 'mane')!
   const d = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
@@ -488,6 +497,12 @@ function skinner(parts: Part[]) {
       const low = smooth(KNEE_Y + 0.05, KNEE_Y - 0.05, p[1])
       w[6 + i] = lw * (1 - low)
       w[10 + i] = lw * low
+    }
+    // the jaw: whatever of the head lies under the mouth's slit
+    if (w[HEAD_BONE]! > 1e-4) {
+      const j = jawShare(p)
+      w[JAW_BONE] = w[HEAD_BONE]! * j
+      w[HEAD_BONE] = w[HEAD_BONE]! * (1 - j)
     }
     return w
   }
@@ -552,6 +567,23 @@ const MOUTH_STEPS = 72
 const MOUTH_LINE = { side: -0.008, front: -0.006 }
 /** the upper lip's bead radius (it swells a little over the groove, so the line reads by its own shading) */
 const LIP = 0.0085
+/**
+ * The mouth opens: a thin slab cut in along the mouth line, into a shallow pocket under the muzzle's skin. Its
+ * mid-surface runs through the line (head-local height, blended from the line's samples), so it breaks out of the
+ * muzzle exactly along it. `h` is its half-height where it leaves the surface (the mesher needs about two cells to
+ * keep the lips apart), growing by `grow` per unit of depth up to `hMax`; it reaches `depth` in under the surface (so
+ * the two sides' pockets never meet: a slit right through would show the background from the side) and ends at
+ * head-local x `back` (the corners), with its edges rounded by `k`. Opened, the pocket's floor stretches into the dark
+ * back of the mouth.
+ */
+const SLIT = { h: 0.0105, grow: 0.5, hMax: 0.032, depth: 0.05, back: 0.135, k: 0.01 }
+/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): plum just
+ * inside the lips, then the dark of the pocket */
+const SLIT_INK = 1.1
+/** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
+ * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
+ * behind the corners from head-local x `fade[1]` back to `fade[0]` */
+const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.07, 0.19] as [number, number] }
 /** The mouth's and nostrils' ink: a dark crease along the groove's floor and the nostrils' insides, with a deeper
  * shade where they are sunk furthest (so the nostrils read as holes, not flat decals), smooth-edged (per fragment,
  * not per tile). */
@@ -639,7 +671,18 @@ function face(f: Field, eyeScale: number) {
     line = line.map((p, i) => (i === 0 || i === line.length - 1 ? p : snap(add(mul(p, 0.5), add(line[i - 1]!, line[i + 1]!), 0.25))))
     for (let i = 1; i < radii.length - 1; i++) radii[i] = (radii[i - 1]! + 2 * radii[i]! + radii[i + 1]!) / 4
   }
-  const pts: V3[] = []
+  // the slit's mid-surface: the line's head-local height, blended by nearness across (x, z)
+  const lineLocal = line.map(hlocal)
+  const slitY = (x: number, z: number) => {
+    let sw = 0
+    let sy = 0
+    for (const q of lineLocal) {
+      const w = 1 / ((q[0] - x) ** 2 + (q[2] - z) ** 2 + 1e-4) ** 1.5
+      sw += w
+      sy += w * q[1]
+    }
+    return sy / sw
+  }
   const upper: V3[] = []
   const normals = line.map((p) => gradient(f, ...p))
   line.forEach((p, i) => {
@@ -647,12 +690,10 @@ function face(f: Field, eyeScale: number) {
     const r = radii[i]!
     const u = norm(tangent(up, n))
     const P = add(p, n, -r * 0.3)
-    pts.push(P)
     upper.push(add(add(P, u, r * 0.95), n, r * 0.25 - LIP * 0.3))
     // the ink runs a little under the groove's middle, on its lower wall, which still shows from above past the lip
     line[i] = add(p, u, -r * 0.35)
   })
-  const grooves: Part[] = [tube('groove', pts, radii, 0)]
   const lips: Part[] = [tube('lip', upper, radii.map((r) => Math.max(LIP, r * 0.8)), 0)]
   /** how much finer the mouth's ink line is at a point along it (0 one corner … 1 the other): a clean line down the
    * sides, finer round the front (a faint smile), fading out at the corners */
@@ -662,6 +703,22 @@ function face(f: Field, eyeScale: number) {
   }
   const mouthC: V3 = mul(line.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / line.length)
   const mouthR = Math.max(...line.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.06
+  /** the slit and its pocket: negative inside (burro units, roughly) */
+  const slit = (p: V3) => {
+    if (Math.hypot(...sub(p, mouthC)) > mouthR) return 1
+    const l = hlocal(p)
+    const depth = -f(...p)
+    const h = Math.min(SLIT.hMax, SLIT.h + SLIT.grow * Math.max(0, depth))
+    const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
+    // the largest of the three (a smooth max): inside only where all say inside
+    return -smin(smin(-dy, SLIT.depth - depth, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
+  }
+  /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
+  const jawShare = (p: V3) => {
+    const l = hlocal(p)
+    const ramp = JAW.ramp + (JAW.rampBack - JAW.ramp) * (1 - smooth(SLIT.back - 0.03, SLIT.back + 0.02, l[0]))
+    return smooth(-ramp, ramp, slitY(l[0], l[2]) - l[1]) * smooth(JAW.fade[0], JAW.fade[1], l[0])
+  }
   /**
    * The mouth's ink line at p (see tileMaterial's `line`): the offset to the nearest point of the line along the
    * surface (its part along the surface normal there dropped, so the groove's floor right under the line is on it) and
@@ -702,18 +759,20 @@ function face(f: Field, eyeScale: number) {
       let d = base(x, y, z)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
       for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
-      for (const g of grooves) if (near(g, p, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.008)
+      d = -smin(-d, slit(p), 0.006)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.008)
       return d
     }
   /**
    * The nostrils' ink: only past a little depth, so the rim still reads by shading, and darkest deepest in (see
-   * MOUTH_INK). The mouth's is its ink line (lineAt).
+   * MOUTH_INK). The slit's walls darken the same way, so the open mouth shows a dark pocket behind plum lips. The
+   * mouth's line is its own ink (lineAt).
    */
   const inkAt = (p: V3) => {
     const depth = Math.max(0, -f(...p))
     const o = nearest(nostrils, p, 0.03)
-    return o < 0.05 ? o + 0.007 - 1.5 * depth : 1
+    const nose = o < 0.05 ? o + 0.007 - 1.5 * depth : 1
+    return slit(p) < 0.008 ? Math.min(nose, 0.004 - SLIT_INK * depth) : nose
   }
   /** a baked darkening deep in the nostrils */
   const shadeAt = (p: V3) => {
@@ -722,14 +781,14 @@ function face(f: Field, eyeScale: number) {
     return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt }
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
 const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 /** the share of sampled flaps kept, per bone (BONES order): a sparse fringe, mostly on the tail; the body, legs and
  * ears keep a clean mosaic edge like the fox's and the colibrí's, the head nearly none */
-const FLAP_KEEP = [0.08, 0.06, 0.05, 0.12, 0.12, 0.3, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08]
+const FLAP_KEEP = [0.08, 0.06, 0.05, 0.12, 0.12, 0.3, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.08, 0.05]
 
 /**
  * Silhouette flaps over the body, grouped by the bone they ride on, thinned per bone (FLAP_KEEP). None on the stripes
@@ -909,11 +968,11 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const { part: mane, len: maneLen } = manePart(coreField)
   const parts = [...core, mane]
   const plain = fieldOf(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
-  const weights = skinner(parts)
+  const weights = skinner(parts, jawShare)
   const pos = body.attributes.position as THREE.BufferAttribute
   const ink = new Float32Array(pos.count)
   const inkLine = new Float32Array(pos.count * 4)
@@ -979,6 +1038,9 @@ export interface BurroPose {
   /** per leg FL, FR, BL, BR: hip swing (+ = forward) and knee bend (+ = hoof back) */
   hip: [number, number, number, number]
   knee: [number, number, number, number]
+  /** the jaw: open (rad, + = the lower lip drops) and a sideways grind (rad, + = toward the burro's left) */
+  jaw: number
+  jawSide: number
 }
 
 /** A clean standing pose: square on its legs, ears up, tail lifted just off the rump. */
@@ -994,6 +1056,8 @@ export const FROZEN: BurroPose = {
   tailLift: 0.12,
   hip: [0, 0, 0, 0],
   knee: [0, 0, 0, 0],
+  jaw: 0,
+  jawSide: 0,
 }
 
 /** one stride (s) */
@@ -1034,6 +1098,8 @@ export function walkPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT):
     tailLift: 0.16 + a.tail * 0.1 * Math.sin(2 * ph),
     hip,
     knee,
+    jaw: 0,
+    jawSide: 0,
   }
 }
 
@@ -1089,6 +1155,83 @@ export function idlePose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT):
   }
 }
 
+/** a keyframed value: [time, value] pairs, eased between them, held before the first and after the last */
+const keyed = (tab: [number, number][], t: number) => {
+  if (t <= tab[0]![0]) return tab[0]![1]
+  for (let i = 1; i < tab.length; i++) {
+    const [t1, v1] = tab[i]!
+    const [t0, v0] = tab[i - 1]!
+    if (t <= t1) {
+      const k = (t - t0) / (t1 - t0)
+      return v0 + (v1 - v0) * k * k * (3 - 2 * k)
+    }
+  }
+  return tab[tab.length - 1]![1]
+}
+
+/** one graze (s): down, three bites, back up, chewing, and a moment's pause before the next */
+const EAT = 6.6
+/** the grazing reach: the neck lowered and the head nodded back up (rad), so the muzzle points down and a little
+ * forward (−1.15 rad in all) and the mouth meets a tall tuft well ahead of the front legs. (Reaching the bare ground
+ * takes the neck past −1.3, folding it into the chest.) The front legs splay a little, one ahead of the other. */
+const GRAZE = { neck: -1.0, nod: 0.35, hipF: [0.12, -0.08] as [number, number] }
+/** the grass tuft the burro grazes: its centre (x, burro space, on the ground) and its height (its tips reach into the
+ * open mouth, which faces down and back at about (0.87, 0.21)) */
+export const GRASS = { x: 0.87, h: 0.24 }
+/** how wide the jaw opens (rad): for each bite, and while chewing */
+const JAW_OPEN = { bite: 0.34, chew: 0.14 }
+
+/**
+ * Grazing: the neck lowers and the head noses down into a tuft of grass (–0.8 s), the mouth opening as it arrives;
+ * three bites, each a wide open, a snap shut and a tug up (–2.8 s); the head comes up with the mouthful (–3.5 s) and
+ * chews with a sideways grind, the jaw opening a little each time (–5.9 s); ears relaxed, a tail swish.
+ */
+export function eatPose(t: number, headYaw = 0, a: BurroAmount = BURRO_AMOUNT): BurroPose {
+  const u = (t * a.rate) % EAT
+  const down = keyed(
+    [
+      [0, 0],
+      [0.8, 1],
+      [2.85, 1],
+      [3.5, 0],
+    ],
+    u,
+  )
+  // the bites: the jaw opens wide as the muzzle presses in, snaps shut, and the head tugs up a little
+  let bite = 0
+  let tug = 0
+  for (const at of [0.65, 1.35, 2.05]) {
+    const x = u - at
+    if (x < 0 || x > 0.7) continue
+    // open over 0.3 s, shut in 0.1 s, then the tug
+    bite = Math.max(bite, x < 0.3 ? smooth(0, 0.3, x) : 1 - smooth(0.3, 0.4, x))
+    tug = Math.max(tug, smooth(0.35, 0.45, x) * (1 - smooth(0.45, 0.7, x)))
+  }
+  // chewing with the head up: the jaw opening a little and grinding sideways, about twice a second
+  const chewOn = smooth(3.3, 3.6, u) * (1 - smooth(5.6, 5.9, u))
+  const cp = 2 * Math.PI * 2.1 * (u - 3.3)
+  const chewOpen = chewOn * (0.5 - 0.5 * Math.cos(cp))
+  const grind = chewOn * Math.sin(cp - 0.8)
+  const wg = smooth(4.6, 4.7, u) * (1 - smooth(5.3, 5.5, u))
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    bob: a.bob * -0.006 * (1 - breath),
+    breath: 1 + a.bob * 0.012 * breath,
+    neck: a.head * (GRAZE.neck * down + 0.07 * tug + 0.02 * chewOpen),
+    nod: a.head * (GRAZE.nod * down + 0.12 * tug - 0.03 * chewOpen + 0.05 * chewOn),
+    headYaw: headYaw * (1 - down) + a.head * 0.05 * grind,
+    // the ears droop back, relaxed, while it grazes, and twitch forward on each tug
+    earBack: [0.04 + a.ears * (0.3 * down - 0.15 * tug), 0.04 + a.ears * (0.3 * down - 0.15 * tug)],
+    earOut: [0.04 + a.ears * (0.18 * down + 0.05 * grind), 0.04 + a.ears * (0.18 * down - 0.05 * grind)],
+    tailSwing: a.tail * 0.5 * wg * Math.sin(2 * Math.PI * 4 * u),
+    tailLift: 0.12 + a.tail * 0.08 * wg,
+    hip: [a.legs * GRAZE.hipF[0] * down, a.legs * GRAZE.hipF[1] * down, 0, 0],
+    jaw: a.head * (JAW_OPEN.bite * bite + JAW_OPEN.chew * chewOpen),
+    jawSide: a.head * 0.06 * grind,
+  }
+}
+
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: BurroPose) {
   const [root, neck, head, earL, earR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
@@ -1105,4 +1248,6 @@ export function applyPose(bones: THREE.Bone[], pose: BurroPose) {
     bones[6 + i]!.rotation.set(0, 0, pose.hip[i]!)
     bones[10 + i]!.rotation.set(0, 0, -pose.knee[i]!)
   }
+  // − about z drops the lower lip
+  bones[JAW_BONE]!.rotation.set(0, pose.jawSide, -pose.jaw, 'YZX')
 }
