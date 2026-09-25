@@ -4,7 +4,7 @@
 // The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
 // never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
 import { useFrame, useThree } from '@react-three/fiber'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as THREE from 'three'
 import s from './AnimPanel.module.css'
 
@@ -138,28 +138,83 @@ export function advance(c: AnimControls, dt: number) {
 
 const defaults = (spec: AnimSpec) => Object.fromEntries(spec.channels.map((ch) => [ch.key, ch.value]))
 
-/** The controls object (stable for the page's lifetime) and the panel to render next to the canvas. */
+// The panel's choices survive a remount or a reload of the tab (a dev-server hot reload that can't patch in place
+// remounts the page): kept per piñata in sessionStorage, with the ?clip= they were made under, so following a link
+// with a different ?clip= still starts on that clip. Storage may be unavailable (private mode): then it just resets.
+interface Saved {
+  clip: string
+  values: Record<string, number>
+  speed: number
+  urlClip: string | null
+}
+const storeKey = (spec: AnimSpec) => `pinata-anim:${spec.pinata}`
+function load(spec: AnimSpec, urlClip: string | undefined): Saved | null {
+  try {
+    const raw = sessionStorage.getItem(storeKey(spec))
+    const saved = raw ? (JSON.parse(raw) as Saved) : null
+    return saved && saved.urlClip === (urlClip ?? null) ? saved : null
+  } catch {
+    return null
+  }
+}
+function save(spec: AnimSpec, c: AnimControls, urlClip: string | undefined) {
+  try {
+    const saved: Saved = { clip: c.clip, values: c.values, speed: c.speed, urlClip: urlClip ?? null }
+    sessionStorage.setItem(storeKey(spec), JSON.stringify(saved))
+  } catch {
+    // no storage: nothing to keep
+  }
+}
+
+/**
+ * The controls object and the panel to render next to the canvas. The object lives as long as the page: useState
+ * keeps it through re-renders and hot reloads. (A useMemo is rebuilt on a hot reload, which handed the scene fresh
+ * defaults, back on the first clip, while the panel still showed the old choices.) A new spec (a hot-reloaded page)
+ * or a new ?clip= updates it in place, keeping whatever has been set in the panel.
+ */
 export function useAnimControls(
   spec: AnimSpec,
   { hidden = false, clip }: { hidden?: boolean; clip?: string } = {},
 ): { controls: AnimControls; panel: ReactNode } {
-  const controls = useMemo<AnimControls>(
-    () => ({ playing: true, speed: 1, time: 0, clip: clip ?? spec.clips[0]?.key ?? '', values: defaults(spec), stats: { triangles: 0, calls: 0 }, wire: false }),
-    [spec, clip],
-  )
-  const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} />
+  const [controls] = useState<AnimControls>(() => {
+    const saved = load(spec, clip)
+    return {
+      playing: true,
+      speed: saved?.speed ?? 1,
+      time: 0,
+      clip: saved && spec.clips.some((c) => c.key === saved.clip) ? saved.clip : (clip ?? spec.clips[0]?.key ?? ''),
+      values: { ...defaults(spec), ...Object.fromEntries(Object.entries(saved?.values ?? {}).filter(([k]) => spec.channels.some((ch) => ch.key === k))) },
+      stats: { triangles: 0, calls: 0 },
+      wire: false,
+    }
+  })
+  const seen = useRef({ spec, clip })
+  if (seen.current.spec !== spec) {
+    if (spec.clips.length && !spec.clips.some((c) => c.key === controls.clip)) controls.clip = spec.clips[0]!.key
+    const kept = Object.entries(controls.values).filter(([k]) => spec.channels.some((ch) => ch.key === k))
+    controls.values = { ...defaults(spec), ...Object.fromEntries(kept) }
+  }
+  if (seen.current.clip !== clip && clip) {
+    controls.clip = clip
+    controls.time = 0
+  }
+  seen.current = { spec, clip }
+  const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} onChange={() => save(spec, controls, clip)} />
   return { controls, panel }
 }
 
 const fmt = (v: number, step = 0.01) => v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2)
 
-function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls }) {
-  const [playing, setPlaying] = useState(controls.playing)
-  const [speed, setSpeed] = useState(controls.speed)
-  const [values, setValues] = useState(controls.values)
-  const [clip, setClip] = useState(controls.clip)
+/** Reads everything it shows from `controls` (no copies in state that could drift from what the scene plays). */
+function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: AnimControls; onChange: () => void }) {
+  const [, bump] = useReducer((n: number) => n + 1, 0)
+  // every change: show it, and keep it for a remount
+  const rerender = () => {
+    bump()
+    onChange()
+  }
   const [open, setOpen] = useState(true)
-  const [wire, setWire] = useState(controls.wire)
+  const { playing, speed, values, clip, wire } = controls
   const scrub = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLOutputElement>(null)
   const tris = useRef<HTMLOutputElement>(null)
@@ -180,7 +235,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
 
   const play = (on: boolean) => {
     controls.playing = on
-    setPlaying(on)
+    rerender()
   }
   // space toggles play, unless typing in a field
   useEffect(() => {
@@ -196,14 +251,12 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
 
   const setValue = (key: string, v: number) => {
     controls.values = { ...controls.values, [key]: v }
-    setValues(controls.values)
+    rerender()
   }
   const reset = () => {
     controls.values = defaults(spec)
     controls.speed = 1
     controls.time = 0
-    setValues(controls.values)
-    setSpeed(1)
     play(true)
   }
 
@@ -233,7 +286,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
                 // a new clip starts from its beginning
                 controls.clip = e.target.value
                 controls.time = 0
-                setClip(e.target.value)
+                rerender()
               }}
             >
               {spec.clips.map((c) => (
@@ -253,7 +306,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
             checked={wire}
             onChange={(e) => {
               controls.wire = e.target.checked
-              setWire(e.target.checked)
+              rerender()
             }}
           />
           Mesh only
@@ -296,7 +349,7 @@ function AnimPanel({ spec, controls }: { spec: AnimSpec; controls: AnimControls 
             unit="×"
             onChange={(v) => {
               controls.speed = v
-              setSpeed(v)
+              rerender()
             }}
           />
           {spec.channels.filter((ch) => !ch.only || ch.only.includes(clip)).map((ch) => (
