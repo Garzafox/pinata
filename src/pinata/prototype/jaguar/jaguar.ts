@@ -804,6 +804,9 @@ const SEEN = { stretch: 1.5 }
 const SLANT = { thin: 0.6, aspect: 1.8, z: 0.045, y: 0.075 }
 /** see viewClear */
 const VIEW_GAP = 0.036
+/** the back's top spots (see markSites): from the rump (x) to the withers, how far apart (past their widths), and how
+ * thin, drawn out and sheared the three-quarter view may see one (see tileSeen) */
+const BACK_SPOTS = { from: -0.66, to: 0.4, gap: 0.022, thin: 0.12, aspect: 5, shear: 0.9 }
 function markSites(
   f: Field,
   skip: (p: V3) => boolean,
@@ -963,6 +966,30 @@ function markSites(
     const m = spot(p, rows, A)
     // (none a view sees edge-on at the body's outline: head-on, a column of those down the shoulder read as stripes)
     if (seenWell(m.c, m.n, m.plane, false, false, extent(m))) keep(m, p, 0.028 + A)
+  }
+  // the back's top, withers to rump: round spots of mixed sizes on the top plane's tiles (a jaguar's back is as spotted
+  // as its flanks; bare, it read as a plain orange saddle from above and behind). The side view sees the top face
+  // edge-on, so it is left out of the test: there they show only as the odd dark tick along the back line. The
+  // three-quarter view sees the top face low (about 12° up), so there it allows a spot drawn out and sheared
+  // (flattened, as a real cat's back is from that angle), only not a sliver (BACK_SPOTS).
+  const seenFromAbove = (m: Mark) =>
+    [MARK_CAMS[0]!, MARK_CAMS[2]!].every(({ p: cam }) =>
+      [1, -1].every((s) => tileSeen(m.c, m.n, m.plane, [cam[0], cam[1], cam[2] * s], BACK_SPOTS.thin, BACK_SPOTS.aspect, extent(m), BACK_SPOTS.shear)),
+    )
+  for (let i = 0; i < 2000; i++) {
+    const x = BACK_SPOTS.from + rand() * (BACK_SPOTS.to - BACK_SPOTS.from)
+    const th = rand() * Math.PI * 0.3
+    const { p, n } = hitSurface(f, [x, axisY, 0], [0, Math.cos(th), Math.sin(th) * (rand() < 0.5 ? 1 : -1)], 0.6)
+    const u = rand()
+    const rows = u < 0.2 ? 3 : 2
+    const A = rows === 3 ? 0.038 + rand() * 0.005 : 0.027 + rand() * 0.004
+    // (where the paper picks the top plane clearly, and on its tiles only: across the seam down to the flank a spot
+    // split into an 'L')
+    const plane = planeOf(p, n, HEAD_DOTS.margin, 0.55)
+    if (n[1] <= 0.7 || plane !== 1 || skip(p) || !offCollar(p, A * 1.5) || !far(p, BACK_SPOTS.gap + A)) continue
+    const m = spot(p, rows, A, 1)
+    m.strict = true
+    if (seenFromAbove(m)) keep(m, p, BACK_SPOTS.gap + A)
   }
   // the legs' outer, front and back faces: small round spots from the thigh down to above the paw — two rows and
   // about two tiles on the upper leg, single tiles below the knee — thinning out toward the cream paw
@@ -2309,7 +2336,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 58
+export const JAGUAR_REV = 61
 
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, rev = JAGUAR_REV): Jaguar {
   void rev
