@@ -1,24 +1,34 @@
-// PROTOTYPE — el jaguar, a stocky young piñata jaguar, built procedurally once, standing, then posed by bones.
-//   body    — ONE smooth implicit surface (../paper/sdf.ts): a long low barrel with a deep chest and a breast pushed
-//             forward under the head, round shoulders and haunches, a thick short neck, a big round head (a broad
-//             flat-topped skull, wide cheek ruffs, a soft brow,
-//             a short muzzle of two plump whisker pads over a round chin, a domed nose), small round cupped ears on the
-//             top corners of the skull, four short sturdy legs ending in big round paws (flat soles, three toe lobes)
-//             and a long thick tail curving up and back in a gentle S, all blended with smooth-min. Eye sockets, the
-//             cat mouth (a short groove down from the nose splitting into one smiling groove along both whisker pads,
-//             under an upper-lip bead, with a thin ink line), whisker-dot pits and the pocket under the nose piece are
-//             carved into it, and the pocket under the collar.
+// PROTOTYPE — el jaguar, a powerful low-slung piñata jaguar with a snarl, built procedurally once, standing, then posed
+// by bones.
+//   body    — ONE smooth implicit surface (../paper/sdf.ts): a long barrel carried a little higher at the shoulders, a
+//             moderate chest running back into a belly that tucks up toward the hind legs, shoulder and haunch masses
+//             of about the same bulk round a slightly narrower waist, a thick muscular neck, a broad head about 30% of
+//             the body's length (a low domed skull, flared cheek ruffs, a heavy brow ridge over each eye slanting down
+//             to a short broad nose bridge, a short square muzzle of two tall whisker pads under the nose, the lower
+//             jaw with a strong chin, a domed nose), small round cupped ears set wide, four sturdy legs (the front ones
+//             long and thick under the lifted shoulders, set inboard of them, with an elbow and a wrist; the hind ones
+//             with a stifle and an angled hock) ending in big round paws (flat soles, three toe lobes) and a long thick
+//             tail curving up and back in a gentle S,
+//             all blended with smooth-min. Eye sockets, the snarling mouth (a cavity cut between the upper lip, drawn
+//             up and back over the fangs, and the lower jaw, with a tongue on its floor and the throat's back wall), the
+//             philtrum, whisker-dot pits, the pocket under the nose piece and the pocket under the collar are carved
+//             into it; the brows are added over the sockets so they overhang the eyes. Ink (tileMaterial's `ink` and
+//             `line`) draws the dark lip line round the mouth, its rose walls and tongue, the philtrum, the tear marks
+//             and the whisker dots.
 //             Jaguar space: +x forward (muzzle), +y up (the ground is y = 0), +z the jaguar's left.
 //   nose    — a separately meshed domed nose pad (a rounded triangle, dusty rose, nostrils sculpted into it), riding the
 //             head; the body is cut back under it, as the fox's nose.
+//   teeth   — the four fangs (two upper, two lower), one separately meshed cream-white piece rooted in the cavity's
+//             roof and floor, riding the head.
 //   collar  — the one festive accent, a ring of three stepped bands round the base of the neck: its own paper piece
 //             in its own frame, so its tile rows run round the ring (the body's rows run along the model's axes, and a
 //             slanted band across them steps like a staircase); skinned to the same bones, the body cut back under it.
 //   regions — a 3D grid of band regions painted per part: golden orange coat, cream muzzle, chin, throat, belly, inner
-//             legs and paw fronts, and the signature rosettes (broken rings of kidney-shaped dark arcs round a deeper
-//             orange centre) over the back, flanks, shoulders and haunches, solid oval spots of mixed sizes on the
-//             flanks, head and legs, broken rings of spots toward the tail's dark tip, dark ear backs with a cream spot,
-//             cream-pink ear cups. Marks are laid on the tiles' rows (see Mark), so at tile size they read as ovals.
+//             legs and paw fronts, and the signature rosettes (broken rings of small dark spots round a deeper orange
+//             disc) over the flanks, shoulders and haunches, solid oval spots of mixed sizes on the flanks, back, legs
+//             and the back of the head, small spots scattered toward the tail's dark tip, dark ear backs with a cream
+//             spot, cream-pink ear cups. Marks are laid on the tiles' rows (see Mark), so at tile size they read as
+//             ovals; spots, never stripes or bars.
 //             ../paper/tileMaterial.ts lays paper tiles over it, one region per tile, so every edge steps like cut
 //             paper.
 //   skin    — body vertices are weighted to 17 bones (root, neck, head, both ears, a chain of four tail bones, and an
@@ -71,31 +81,37 @@ const lerpTable = (tab: [number, number][], t: number) => {
 }
 
 // ── shape ───────────────────────────────────────────────────────────────────
-/** the barrel: chest → waist → rump, slimmer at the waist (the tucked belly) under a barely dipping back; a deep chest
- * hangs under its front, behind the front legs, and shoulder and haunch masses round out both ends */
+/** the barrel: shoulders → waist → rump, the front carried a little higher than the back (the withers the highest
+ * point, the back line level behind them); a moderate chest under its front, between the front legs (never hanging
+ * below their elbows), and strong shoulder and haunch masses of about the same bulk at both ends */
 const TORSO_PTS: V3[] = [
-  [0.3, 0.53, 0],
-  [-0.1, 0.57, 0],
-  [-0.4, 0.56, 0],
+  [0.28, 0.63, 0],
+  [-0.1, 0.628, 0],
+  [-0.38, 0.625, 0],
 ]
-const TORSO_R = [0.245, 0.205, 0.225]
-/** the thick short neck rises steeply from the withers into the back of the head (so the collar round it is nearly
- * level) */
+const TORSO_R = [0.222, 0.182, 0.19]
+/** the chest and belly: one tapering tube under the barrel from between the front legs back to the waist, so the
+ * underline runs in one smooth line from the deep chest and tucks up toward the hind legs (no lump behind the elbows) */
+const BELLY_PTS: V3[] = [
+  [0.19, 0.51, 0],
+  [-0.16, 0.575, 0],
+]
+const BELLY_R = [0.168, 0.118]
+/** the thick muscular neck, rising forward from the withers into the back of the head */
 const NECK_PTS: V3[] = [
-  [0.4, 0.64, 0],
-  [0.58, 0.82, 0],
+  [0.4, 0.68, 0],
+  [0.665, 0.885, 0],
 ]
-const NECK_R = [0.22, 0.195]
-/** the breast: a deep swell forward of the front legs, up under the jaw, its front nearly upright (so the collar's
- * front lies on a face looking forward, not down the chest) */
-const BREAST_C: V3 = [0.52, 0.52, 0]
-const BREAST_R: V3 = [0.18, 0.26, 0.17]
+const NECK_R = [0.18, 0.16]
+/** the breast: the front of the chest, forward of the front legs and up under the neck, no deeper than the barrel */
+const BREAST_C: V3 = [0.51, 0.65, 0]
+const BREAST_R: V3 = [0.13, 0.155, 0.13]
 
 /** The head's frame: its centre (the cranium) and pitch (+ = muzzle up). */
-export const HEAD_C: V3 = [0.77, 0.855, 0]
-const HEAD_PITCH = -0.06
-/** the whole head is drawn this much bigger than its head-local numbers: a big toy head */
-const HEAD_K = 1.17
+export const HEAD_C: V3 = [0.835, 0.94, 0]
+const HEAD_PITCH = -0.1
+/** the whole head is drawn this much bigger than its head-local numbers (a toy's head, but not a kitten's) */
+const HEAD_K = 0.86
 const HC = Math.cos(HEAD_PITCH)
 const HS = Math.sin(HEAD_PITCH)
 /** head-local (x forward along the muzzle, y up, z left) → jaguar space */
@@ -108,78 +124,166 @@ const hlocal = (p: V3): V3 => {
   return [q[0] * HC + q[1] * HS, -q[0] * HS + q[1] * HC, q[2]]
 }
 const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
-/** the skull's top is flattened (head-local y), the flattening rounded over SKULL_ROUND: wide, so the top and front run
- * into one continuous dome instead of ending at an edge (a tight rounding read as a cap's brim) */
-const SKULL_TOP = 0.215
-const SKULL_ROUND = 0.13
-/** the whisker pads (head-local centre, z per side, and radii) and the chin under them */
-const PAD_C: V3 = [0.225, -0.085, 0.06]
-const PAD_R: V3 = [0.086, 0.078, 0.088]
-const CHIN_C: V3 = [0.17, -0.17, 0]
-const CHIN_R: V3 = [0.08, 0.058, 0.08]
-/** the nose dome, on top of the muzzle between the pads' tops */
-const NOSE_DOME_C: V3 = [0.24, -0.015, 0]
-const NOSE_DOME_R: V3 = [0.055, 0.042, 0.066]
-/** a soft brow over each eye (head-local centre, z per side, and radii): two small low swells blended wide, not a
- * ledge across the forehead (one read as a visor) */
-const BROW_C: V3 = [0.15, 0.12, 0.115]
-const BROW_R: V3 = [0.07, 0.042, 0.08]
-const BROW_BLEND = 0.08
+/** the skull: broad and fairly low (a big cat's, not a kitten's dome), one round dome from the forehead over the
+ * crown into the sides (a flat top cut into it left a brim across the forehead) */
+const CRANIUM_R: V3 = [0.215, 0.172, 0.21]
+/** the whisker pads (head-local centre, z per side, and radii): broad, tall and square in front, a big cat's blunt
+ * upper lip hanging below the nose (their fronts flush with the nose pad, so the muzzle ends in a near-vertical plane,
+ * not a wedge) */
+const PAD_C: V3 = [0.252, -0.088, 0.064]
+const PAD_R: V3 = [0.074, 0.08, 0.086]
+/** the lower jaw, open only a little (the snarl is the upper lip drawn up off the fangs), and the strong square chin at
+ * its front, set back behind the upper lip (a jaw hanging forward read as a yawn) */
+const JAW_C: V3 = [0.12, -0.165, 0]
+const JAW_R: V3 = [0.16, 0.056, 0.118]
+const CHIN_C: V3 = [0.215, -0.2, 0]
+const CHIN_R: V3 = [0.07, 0.048, 0.074]
+/** the jaw's lower edge: a firm ridge per side from the jaw's angle to the chin (head-local, z per side), so in
+ * profile the lower jaw has a line under it instead of one soft bulb */
+const MANDIBLE = { pts: [[-0.04, -0.19, 0.11], [0.11, -0.21, 0.085], [0.215, -0.218, 0.04]] as V3[], r: [0.034, 0.03, 0.028], blend: 0.03 }
+/** the cheek ruffs: the jowl, and the ruff flaring out and back behind the jaw's corners (head-local centre, z per
+ * side, radii), so head-on the head is widest low and angular rather than a round ball */
+const JOWL = { c: [-0.04, -0.08, 0.135] as V3, r: [0.14, 0.12, 0.1] as V3 }
+const RUFF = { c: [-0.105, -0.13, 0.188] as V3, r: [0.085, 0.08, 0.062] as V3, blend: 0.05 }
+/** the nose dome, on top of the muzzle's tip between the pads' tops */
+const NOSE_DOME_C: V3 = [0.238, -0.012, 0]
+const NOSE_DOME_R: V3 = [0.05, 0.042, 0.07]
+/** the heavy brow: a ridge over each eye from the temple down to the top of the nose bridge (head-local, z per
+ * side: outer end, middle, inner end, and their radii), so it slants down toward the nose in a frown and juts out
+ * over the eye (it is added after the eye sockets are carved, see BROW_OVER, so the socket doesn't cut it away) */
+const BROW = {
+  pts: [
+    [0.13, 0.11, 0.195],
+    [0.215, 0.068, 0.115],
+    [0.262, 0.045, 0.035],
+  ] as V3[],
+  r: [0.028, 0.036, 0.026],
+  blend: 0.04,
+}
+/** the brow ridge's middle line head-on (head-local |z| → y), for the shadow under it */
+const BROW_LINE: [number, number][] = [...BROW.pts].reverse().map((p) => [p[2], p[1]])
+/** the shadow under the brows: how dark, how far down under the ridge's middle line it reaches (head-local), and
+ * over what head-local x it fades in (the front of the face only) */
+const BROW_SHADE = { dark: 0.42, reach: 0.06, x: [0.08, 0.14] as [number, number] }
+/** the brow's overhang is blended over the carved socket this softly */
+const BROW_OVER = 0.03
+/** the forehead: a low dome between the brows and the ears, rising above the nose bridge (so there is a stop where the
+ * bridge meets it, as in a big cat) */
+const FOREHEAD_C: V3 = [0.075, 0.105, 0]
+const FOREHEAD_R: V3 = [0.12, 0.065, 0.12]
+/** the short, broad, nearly level nose bridge, from the stop down to the nose */
+const BRIDGE = { from: [0.17, 0.035, 0] as V3, to: [0.258, 0.03, 0] as V3, r: [0.058, 0.054] as [number, number], blend: 0.04 }
 
 /** the face plate: the broad front of the face round the eyes (head-local centre and radii), flatter than the cranium
  * so the eyes on it look forward */
-const FACE_C: V3 = [0.05, 0.02, 0]
-const FACE_R: V3 = [0.16, 0.1, 0.24]
+const FACE_C: V3 = [0.06, 0.02, 0]
+const FACE_R: V3 = [0.15, 0.09, 0.22]
 /** blended wide, so the face runs into the cranium as one dome with no crease along its top */
-const FACE_BLEND = 0.13
+const FACE_BLEND = 0.12
 
-/** leg keys, and each leg's hip → knee → ankle (left legs at +z) */
+/**
+ * The snarl: the mouth cut open between the upper lip (the pads' lower edge) and the dropped lower jaw, as a cavity
+ * carved into the head (head-local ellipsoids: its middle, and a lobe at each side, higher, where the upper lip is
+ * drawn up off the fangs, and a slit back along each side, the gape). Its walls are inked dark rose (MOUTH_INK).
+ */
+const MOUTH_CUT: { c: V3; r: V3; side?: boolean }[] = [
+  // the middle, deepest at the front (the lower jaw dropped), so head-on the opening is taller between the fangs than
+  // at its corners
+  { c: [0.28, -0.152, 0], r: [0.1, 0.032, 0.07] },
+  // the snarl's lift: the upper lip drawn up highest right over each upper fang (head-on an 'M', not a grin's 'D')…
+  { c: [0.275, -0.112, 0.05], r: [0.07, 0.046, 0.036], side: true },
+  // …peeling up and back behind it, so in profile the lip's line arcs up behind the fang
+  { c: [0.225, -0.116, 0.098], r: [0.062, 0.038, 0.042], side: true },
+  // the corners: a slit back along each side, a little lower than the middle (drawn back and down, never up)
+  { c: [0.19, -0.158, 0.085], r: [0.1, 0.02, 0.042], side: true },
+]
+const MOUTH_BLEND = 0.03
+/** the tongue, lying on the cavity's floor between the lower fangs (head-local centre and radii), inked a lighter rose */
+const TONGUE_C: V3 = [0.215, -0.186, 0]
+const TONGUE_R: V3 = [0.08, 0.02, 0.04]
+/** the four fangs (head-local, z per side): where along the cavity's roof (upper) or floor (lower) each roots, how
+ * long it is and its root radius (world units); they curve a little inward and back toward the tip */
+const FANGS: { at: [number, number]; upper: boolean; len: number; r: number }[] = [
+  { at: [0.29, 0.056], upper: true, len: 0.09, r: 0.023 },
+  // (the lower ones about 60% of the uppers' showing length: longer, they read as tusks)
+  { at: [0.27, 0.03], upper: false, len: 0.034, r: 0.014 },
+]
+
+/** leg keys, and each leg's hip → knee (elbow, hock) → ankle (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
 type LegKey = (typeof LEGS)[number]
-const LEG_Z = 0.16
-export const HIP_Y = 0.47
-export const KNEE_Y = 0.23
+const LEG_Z = 0.185
 const legSide = (k: LegKey) => (k === 'FL' || k === 'BL' ? 1 : -1)
+/** the front legs long under the lifted shoulders, set a little inboard of the shoulders' outer bulge: the upper arm
+ * back to an elbow standing a touch out and back at the chest's floor, the forearm forward down to a narrower wrist,
+ * then the short pastern to the paw (a cat's leg with joints, not a toy's straight post); the hind legs from the
+ * haunches forward to the stifle, back down to an angled hock, then nearly straight down to the paw. The last point
+ * is the ankle, over the paw. */
 const legPts = (k: LegKey): V3[] => {
   const z = LEG_Z * legSide(k)
   return k[0] === 'F'
     ? [
-        [0.36, HIP_Y, z],
-        [0.37, KNEE_Y, z * 1.02],
-        [0.38, 0.1, z * 1.03],
+        [0.325, 0.6, z * 0.88],
+        [0.25, 0.37, z * 0.98],
+        [0.34, 0.16, z * 0.86],
+        [0.35, 0.095, z * 0.89],
       ]
     : [
-        [-0.42, HIP_Y + 0.02, z],
-        [-0.45, KNEE_Y, z * 1.02],
-        [-0.42, 0.1, z * 1.03],
+        [-0.4, 0.57, z * 0.76],
+        [-0.34, 0.4, z * 0.82],
+        [-0.5, 0.215, z * 0.86],
+        [-0.45, 0.095, z * 0.88],
       ]
 }
-/** a sturdy taper from the thigh to the ankle (the hind legs thicker at the thigh) */
-const legR = (k: LegKey) => (k[0] === 'B' ? [0.125, 0.09, 0.082] : [0.112, 0.088, 0.082])
+/** which of legPts is the knee (where the leg's upper and lower bones meet): the elbow in front, the hock behind */
+const kneeIdx = (k: LegKey) => (k[0] === 'F' ? 1 : 2)
+const kneeY = (k: LegKey) => legPts(k)[kneeIdx(k)]![1]
+/** the ankle (the paw sits under it) */
+const ankle = (k: LegKey) => legPts(k)[3]!
+/** a sturdy taper from the thigh to the ankle: the front legs thick all the way down (they carry the chest), a little
+ * narrower at the wrist; the hind legs thicker at the thigh and stifle, lean at the hock */
+const legR = (k: LegKey) => (k[0] === 'B' ? [0.13, 0.105, 0.072, 0.078] : [0.112, 0.1, 0.078, 0.084])
+/** the z of a leg's axis at height y (its inner side is measured from there: the legs' joints step in and out) */
+const legAxisZ = (k: LegKey, y: number) => {
+  const pts = legPts(k)
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1]!, pts[i]!]
+    if (y >= b[1]) return a[2] + ((b[2] - a[2]) * (a[1] - y)) / (a[1] - b[1] || 1)
+  }
+  return pts[pts.length - 1]![2]
+}
+/** a point along a leg's polyline, t 0 (hip) … 1 (ankle), evenly by segment */
+const legAt = (k: LegKey, t: number): V3 => {
+  const pts = legPts(k)
+  const g = Math.min(pts.length - 1.001, Math.max(0, t * (pts.length - 1)))
+  const i = Math.floor(g)
+  return add(mul(pts[i]!, 1 - (g - i)), pts[i + 1]!, g - i)
+}
 /** the paw: a big soft dome a little forward of the ankle, its sole cut flat on the ground; below `top` is paw. The
  * ankle is thick and the blend wide, so the paw swells out of the leg rather than hanging off it like a bulb. */
-const PAW = { fwd: 0.03, y: 0.06, r: [0.098, 0.072, 0.09] as V3, top: 0.125, blend: 0.065 }
-/** three soft toe lobes along the paw's front edge: how far forward of the paw's centre, their height, spacing (z),
- * radius and blend (wide, so they are gentle bumps, not beads) */
-const TOES = { fwd: 0.066, y: 0.05, dz: 0.052, r: 0.037, blend: 0.02 }
+const PAW = { fwd: 0.025, y: 0.06, r: [0.088, 0.07, 0.09] as V3, top: 0.125, blend: 0.065 }
+/** three soft toe lobes along the paw's front edge, standing a little out of the paw's dome so its front is scalloped
+ * in profile too: how far forward of the paw's centre, their height, spacing (z), radius and blend (gentle bumps,
+ * not beads) */
+const TOES = { fwd: 0.08, y: 0.046, dz: 0.05, r: 0.038, back: 0.022, blend: 0.014 }
 /** legs are unioned with each other this softly (enough to close slivers, far too little to grow a web between
  * them), and only then blended onto the body with their own fillet */
 const LEG_UNION_K = 0.008
 const LEG_BLEND = 0.07
 
 /** the ears: short round tubes, fullest low, with a soft round tip */
-const EAR_LEN = 0.12
+const EAR_LEN = 0.1
 const EAR_R: [number, number][] = [
-  [0, 0.062],
-  [0.3, 0.07],
-  [0.6, 0.064],
-  [0.85, 0.046],
-  [1, 0.026],
+  [0, 0.054],
+  [0.3, 0.06],
+  [0.6, 0.055],
+  [0.85, 0.04],
+  [1, 0.023],
 ]
 /** front-to-back thickness as a fraction of the width: only a little flattened */
 const EAR_FLAT = 0.72
 /** how softly the ear blends into the skull */
-const EAR_BLEND = 0.085
+const EAR_BLEND = 0.07
 /** the cupped front (see the burro): a narrower tube just in front of the face, sunk in (fractions of the ear's radius) */
 const EAR_CUP = { r: 0.62, depth: 0.6 }
 const EAR_CUP_SHADE = { dark: 0.45, depth: 0.03 }
@@ -192,13 +296,13 @@ const earCupEnv = (u: number) => smooth(0.05, 0.35, u) * (1 - smooth(0.75, 0.97,
  * the tip turning back again. These are the control points of a Catmull-Rom curve, sampled densely (TAIL_PTS) so the
  * tube bends smoothly: a few long straight cones kink where they meet. */
 const TAIL_CTRL: V3[] = [
-  [-0.5, 0.67, 0],
-  [-0.72, 0.6, 0],
-  [-0.93, 0.585, 0],
+  [-0.54, 0.71, 0],
+  [-0.72, 0.73, 0],
+  [-0.92, 0.65, 0],
   [-1.08, 0.66, 0],
-  [-1.16, 0.8, 0],
-  [-1.19, 0.95, 0],
-  [-1.25, 1.06, 0],
+  [-1.18, 0.78, 0],
+  [-1.21, 0.94, 0],
+  [-1.16, 1.06, 0],
 ]
 /** the tail's radius along its length (0 root … 1 tip): thick, tapering gently, and narrowing at the end into a round
  * tip (a round cone's end is a sphere) */
@@ -240,8 +344,8 @@ const TAIL_R = TAIL_U.map((u) => lerpTable(TAIL_PROFILE, u))
 const TAIL_JOINTS = [0, 7, 13, 18]
 
 /** bone pivots */
-export const NECK_PIVOT: V3 = [0.42, 0.7, 0]
-export const POLL: V3 = [0.62, 0.86, 0]
+export const NECK_PIVOT: V3 = [0.42, 0.75, 0]
+export const POLL: V3 = [0.69, 0.925, 0]
 
 interface Ear {
   part: Part
@@ -256,8 +360,8 @@ interface Ear {
 /** One round cat ear: a short round cone chain, flattened front to back, its face cupped. */
 function earPart(side: 1 | -1): Ear {
   // on the top corners of the broad skull, well apart
-  const base = hat([-0.035, 0.19, 0.175 * side])
-  const d = norm([-0.12, 1, 0.5 * side])
+  const base = hat([-0.07, 0.15, 0.18 * side])
+  const d = norm([-0.15, 1, 0.62 * side])
   // the cupped face looks forward and a little outward
   const fv = norm(tangent(norm([Math.cos(EAR_FACE), 0, Math.sin(EAR_FACE) * side]), d))
   const n = 8
@@ -283,65 +387,100 @@ export const EARS = [earPart(1), earPart(-1)] as const
 function legPart(k: LegKey): Part {
   const pts = legPts(k)
   const leg = tube(`leg${k}`, pts, legR(k), LEG_BLEND)
-  const [x, , z] = pts[2]!
+  const [x, , z] = pts[pts.length - 1]!
   const paw = ellipsoid('paw', [x + PAW.fwd, PAW.y, z], PAW.r, 0)
-  const toes = [-1, 0, 1].map((i) => ellipsoid('toe', [x + PAW.fwd + TOES.fwd - Math.abs(i) * 0.012, TOES.y, z + i * TOES.dz], [TOES.r, TOES.r * 0.9, TOES.r * 0.95], 0))
+  // (the outer toes set back a little behind the middle one, so the front steps in profile)
+  const toes = [-1, 0, 1].map((i) => ellipsoid('toe', [x + PAW.fwd + TOES.fwd - Math.abs(i) * TOES.back, TOES.y, z + i * TOES.dz], [TOES.r, TOES.r * 0.9, TOES.r * 0.95], 0))
   const pawDist = (px: number, py: number, pz: number) => {
     let d = paw.dist(px, py, pz)
     for (const t of toes) d = smin(d, t.dist(px, py, pz), TOES.blend)
     return d
   }
-  const bc: V3 = [x, 0.25, z]
+  // the bounding sphere takes in the whole leg, hip to sole (one too small cut the leg off abruptly where the field's
+  // culling skipped it, and the mesh folded there: a seam along the flank at that height)
+  const bc: V3 = [(pts[0]![0] + x) / 2, 0.33, z]
+  const br = Math.max(...pts.map((q, i) => len(sub(q, bc)) + legR(k)[i]!), len(sub([x + PAW.fwd, PAW.y, z], bc)) + PAW.r[0] + TOES.fwd) + 0.01
   return {
     ...leg,
     bc,
-    br: 0.34,
+    br,
     // the paw swells out of the ankle, its sole cut flat on the ground with a rounded edge
     dist: (px, py, pz) => smax(smin(leg.dist(px, py, pz), pawDist(px, py, pz), PAW.blend), -py, 0.014),
   }
 }
 
-function bodyParts(): Part[] {
+export function bodyParts(): Part[] {
   const parts: Part[] = []
   parts.push(tube('torso', TORSO_PTS, TORSO_R, 0))
-  // a deep barrel chest, hanging below the belly line just behind the front legs, and the breast pushed forward of
-  // them, up under the head, so the head sits on the chest instead of hanging off the front of a tube
-  parts.push(ellipsoid('chest', [0.2, 0.455, 0], [0.26, 0.235, 0.25], 0.1))
+  // the deep chest between the front legs (its floor at the elbows) running back into the belly, and the breast
+  // forward of the legs, up under the neck
+  parts.push(tube('chest', BELLY_PTS, BELLY_R, 0.1))
   parts.push(ellipsoid('breast', BREAST_C, BREAST_R, 0.1))
-  // the flanks fill out the waist's sides (the belly tucks up under them, but the barrel stays broad from above)
-  parts.push(ellipsoid('flank', [-0.08, 0.59, 0], [0.36, 0.16, 0.25], 0.1))
+  // the flanks fill out the waist's sides a little (the waist stays narrower than the shoulders and haunches)
+  parts.push(ellipsoid('flank', [-0.08, 0.6, 0], [0.34, 0.16, 0.22], 0.1))
   for (const side of [1, -1]) {
-    // shoulder blades that just break the back line, and round haunches standing out of the flanks
-    parts.push(ellipsoid('shoulder', [0.32, 0.6, 0.115 * side], [0.17, 0.22, 0.15], 0.08))
-    parts.push(ellipsoid('haunch', [-0.42, 0.575, 0.115 * side], [0.215, 0.24, 0.155], 0.08))
+    // shoulder blades standing up at the withers (the back line's high point), broad enough that the body isn't
+    // narrower than the head head-on, and strong round haunches of about the same mass at the back
+    // (blended wide, so head-on their tops slope into the neck instead of standing up as square shoulder pads)
+    // (wider than the legs under them and than the cheeks, so head-on the body isn't a box with the legs down its
+    // sides, and the elbows show under the shoulders' bulge)
+    parts.push(ellipsoid('shoulder', [0.29, 0.67, 0.158 * side], [0.17, 0.19, 0.15], 0.12))
+    // the shoulder blades: a long, low ridge under the skin at the withers, sloping back into the back line (the front
+    // lifted), blended wide so it has no notch behind it (a round dome read as a ball stuck on the back)
+    parts.push(ellipsoid('blade', [0.2, 0.785, 0.09 * side], [0.21, 0.075, 0.08], 0.13))
+    // (a little narrower than the shoulders: head-on the hips don't show round the forelegs as a box)
+    parts.push(ellipsoid('haunch', [-0.42, 0.6, 0.1 * side], [0.22, 0.225, 0.15], 0.08))
   }
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.12))
-  // the broad cranium, its top cut flat (rounded at the edge), blended wide into the neck
-  const cr = ellipsoid('cranium', HEAD_C, hr([0.22, 0.26, 0.25]), 0.13, HEAD_AXES)
-  parts.push({ ...cr, dist: (x, y, z) => smax(cr.dist(x, y, z), hlocal([x, y, z])[1] - SKULL_TOP, SKULL_ROUND) })
-  // the cheek ruffs make the lower head wide and round
-  for (const side of [1, -1]) parts.push(ellipsoid('cheek', hat([-0.03, -0.075, 0.155 * side]), hr([0.15, 0.14, 0.12]), 0.1, HEAD_AXES))
-  // a soft brow ledge over the eyes, and a broad bridge between them, so the eyes sit in the face, not on it
-  for (const side of [1, -1]) parts.push(ellipsoid('brow', hat([BROW_C[0], BROW_C[1], BROW_C[2] * side]), hr(BROW_R), BROW_BLEND, HEAD_AXES))
-  parts.push(ellipsoid('bridge', hat([0.15, 0.03, 0]), hr([0.075, 0.075, 0.075]), 0.07, HEAD_AXES))
-  // the face's broad, gently rounded front, where the eyes sit looking forward (a cat's flat face)
+  // the broad, low cranium, blended wide into the neck
+  parts.push(ellipsoid('cranium', HEAD_C, hr(CRANIUM_R), 0.13, HEAD_AXES))
+  // the cheek ruffs make the lower head wide, flaring back behind the jaw
+  for (const side of [1, -1]) {
+    parts.push(ellipsoid('cheek', hat([JOWL.c[0], JOWL.c[1], JOWL.c[2] * side]), hr(JOWL.r), 0.1, HEAD_AXES))
+    parts.push(ellipsoid('cheek', hat([RUFF.c[0], RUFF.c[1], RUFF.c[2] * side]), hr(RUFF.r), RUFF.blend, HEAD_AXES))
+  }
+  // the face's broad front, where the eyes sit looking forward, and the domed forehead above it
   parts.push(ellipsoid('face', hat(FACE_C), hr(FACE_R), FACE_BLEND, HEAD_AXES))
-  // the short muzzle, two plump whisker pads, a round chin and the nose dome
-  parts.push(ellipsoid('muzzle', hat([0.14, -0.06, 0]), hr([0.12, 0.1, 0.14]), 0.08, HEAD_AXES))
+  parts.push(ellipsoid('forehead', hat(FOREHEAD_C), hr(FOREHEAD_R), 0.11, HEAD_AXES))
+  // the short broad nose bridge (the heavy brows are added over the carved sockets: see browParts)
+  parts.push(tube('bridge', [hat(BRIDGE.from), hat(BRIDGE.to)], [BRIDGE.r[0] * HEAD_K, BRIDGE.r[1] * HEAD_K], BRIDGE.blend))
+  // the short square muzzle, two tall whisker pads, the lower jaw with its strong chin, and the nose dome
+  parts.push(ellipsoid('muzzle', hat([0.17, -0.06, 0]), hr([0.15, 0.1, 0.15]), 0.08, HEAD_AXES))
   for (const side of [1, -1]) parts.push(ellipsoid('pad', hat([PAD_C[0], PAD_C[1], PAD_C[2] * side]), hr(PAD_R), 0.035, HEAD_AXES))
-  parts.push(ellipsoid('chin', hat(CHIN_C), hr(CHIN_R), 0.05, HEAD_AXES))
+  parts.push(ellipsoid('jaw', hat(JAW_C), hr(JAW_R), 0.08, HEAD_AXES))
+  parts.push(ellipsoid('chin', hat(CHIN_C), hr(CHIN_R), 0.04, HEAD_AXES))
+  for (const side of [1, -1])
+    parts.push(
+      tube(
+        'jaw',
+        MANDIBLE.pts.map((v) => hat([v[0], v[1], v[2] * side])),
+        MANDIBLE.r.map((r) => r * HEAD_K),
+        MANDIBLE.blend,
+      ),
+    )
   parts.push(ellipsoid('noseDome', hat(NOSE_DOME_C), hr(NOSE_DOME_R), 0.03, HEAD_AXES))
   for (const e of EARS) parts.push(e.part)
   // a soft swell under the tail's root, so it grows out of the rump without a notch
-  parts.push(ellipsoid('tailRoot', [-0.52, 0.64, 0], [0.11, 0.095, 0.085], 0.07))
+  parts.push(ellipsoid('tailRoot', [-0.56, 0.68, 0], [0.11, 0.095, 0.085], 0.07))
   parts.push(tube('tail', TAIL_PTS, TAIL_R, 0.06))
   for (const k of LEGS) parts.push(legPart(k))
   return parts
 }
 
+/** The heavy frowning brows, one per side (added over the carved eye sockets, see face's carve). */
+const browParts = (): Part[] =>
+  [1, -1].map((side) =>
+    tube(
+      'brow',
+      BROW.pts.map((v) => hat([v[0], v[1], v[2] * side])),
+      BROW.r.map((r) => r * HEAD_K),
+      0,
+    ),
+  )
+
 /** The body's field: everything but the legs blended in order, the legs unioned with each other (LEG_UNION_K), then
  * that blended onto the body with the legs' own fillet. */
-function jaguarField(parts: Part[]): Field {
+export function jaguarField(parts: Part[]): Field {
   const legs = parts.filter((p) => p.name.startsWith('leg'))
   const body = fieldOf(parts.filter((p) => !p.name.startsWith('leg')))
   return (x, y, z) => {
@@ -391,25 +530,34 @@ const hash = (i: number, j: number, k: number, s: number) => {
  * steps like a staircase; the collar is built in its own frame instead (collar-local y along the ring's axis `dir`,
  * z the jaguar's z), so its rows run round the ring and each of its three bands is whole tile rows: magenta next to
  * the head, turquoise, yellow next to the body. It stands a little proud of the coat, fullest along its middle, so
- * it reads as a real band round the neck, and across the chest it hangs a little off the breast (`hang`). `from`:
+ * it reads as a real band round the neck, its edges dipping under the coat so it lies flush (no rim). `from`:
  * where its body-side edge crosses the neck (along `dir`); `reach`: how far from its axis it goes (the whole neck,
  * never the jaw); the pocket under it, as the nose's.
  */
 const COLLAR = {
-  dir: norm([0.84, 0.54, 0]),
-  from: 0.75,
-  rows: 2,
-  reach: 0.36,
-  proud: 0.004,
-  bulge: 0.006,
-  round: 0.02,
-  hang: 0.028,
-  tuck: 0.008,
+  dir: norm([0.88, 0.47, 0]),
+  // (low enough on the neck that head-on a little throat shows between the chin and the collar)
+  from: 0.765,
+  /** tile rows per band, body side first */
+  rows: [2, 2, 2],
+  // (well past the neck's surface all round, so the ring closes on the neck and the breast and is never cut off
+  // short over the shoulder)
+  reach: 0.34,
+  // a band of paper lying flush on the neck, not a hoop standing off it: along its edges it dips `dip` under the coat
+  // and rises over `edge` to `proud` above it (a hair more, `bulge`, along its middle), so the coat closes over its
+  // edges in one clean line — no rim, no side face, and no coat tiles poking through a band that only just covers
+  // them (a sawtooth along both edges)
+  dip: 0.003,
+  edge: 0.01,
+  proud: 0.0015,
+  bulge: 0.001,
+  round: 0.03,
+  tuck: 0.014,
   pocket: 0.02,
   depth: 0.03,
 }
 /** the collar's height along its axis: three bands of whole tile rows */
-const COLLAR_H = 3 * COLLAR.rows * TILE_H
+const COLLAR_H = COLLAR.rows.reduce((a, b) => a + b, 0) * TILE_H
 const COLLAR_BANDS: Region[] = ['yellow', 'turquoise', 'magenta']
 /** the collar's frame: its origin on the neck's axis at the body-side edge, x (forward, square to the axis), y (the
  * axis), z (the jaguar's left) */
@@ -436,18 +584,17 @@ const collarS = (p: V3) => collarLocal(p)[1] - COLLAR_H
  * slow wave along it so its edge isn't ruler-straight */
 const BELLY_H = 0.085
 const bellyWave = (x: number) => 0.022 * Math.sin(x * 17 + 0.6) + 0.01 * Math.sin(x * 41 + 2.1)
-/** the tail: plain coat along its root and middle, then two broken dark rings in its last third (where along it,
- * 0 root … 1 tip: each a ring of TAIL_RING_SPOTS round spots, a jaguar's tail rings being chains of spots rather than
- * solid bands) and a dark tip past TAIL_TIP; the rings sit where the tail stands up */
+/** the tail: plain coat along its root and middle, then round spots scattered over its last part (where along it,
+ * 0 root … 1 tip, and how many) and a dark tip past TAIL_TIP */
 const TAIL_TIP = 0.915
-const TAIL_RINGS = [0.72, 0.835]
-const TAIL_RING_SPOTS = 4
+const TAIL_SPOTS = { from: 0.5, to: 0.87, n: 9 }
 
 /**
- * A mark on the coat: a solid spot (one or two overlapping ovals) or a rosette (a broken ring of kidney-shaped arcs
- * round a deeper centre), laid in the surface's tangent plane at `c`. Its frame follows the paper's tile rows there:
- * `u` along a row, `v` up the stack of rows, and its centre sits on a row edge (see snapToRows), so at tile size a
- * spot fills whole rows symmetrically — a soft oval, never a '+' or a 'T' of four tiles.
+ * A mark on the coat: a solid spot (one or two overlapping ovals), laid in the surface's tangent plane at `c`, dark
+ * (or the rosettes' deeper orange: a rosette is a disc of it with small dark spots round it, see markSites). Its frame
+ * follows the paper's tile rows there: `u` along a row, `v` up the stack of rows, and its centre sits on a row edge
+ * (see snapToRows), so at tile size a spot fills whole rows symmetrically — a soft oval, never a '+' or a 'T' of four
+ * tiles.
  */
 interface Mark {
   c: V3
@@ -456,23 +603,16 @@ interface Mark {
   v: V3
   /** the tile plane it lies on (0 x, 1 y, 2 z) */
   plane: 0 | 1 | 2
-  /** the region it paints (the rosettes' near-black, or cream for the spots over the eyes) */
+  /** the region it paints (the near-black, or the rosettes' deeper orange) */
   region: Region
-  /** a spot's ovals: offset (u, v) and semi-axes (u, v); empty for a rosette */
+  /** its ovals: offset (u, v) and semi-axes (u, v) */
   lobes: [number, number, number, number][]
-  /** a rosette's ring radius (0 for a spot) */
-  r: number
-  /** a rosette's small dot inside it (semi-axes; 0 = none), and where (u, v) */
-  dot: number
-  dotAt: [number, number]
-  /** rosette arcs: angle round the ring (from u), half-length along it, half-width across it */
-  blobs: [number, number, number][]
 }
 
 /** how far off its tangent plane a mark still paints: enough for its ovals to wrap a leg's curve */
 const MARK_DEPTH = 0.035
 /** how far a mark reaches from its centre */
-const markReach = (m: Mark) => (m.lobes.length ? Math.max(...m.lobes.map(([a, b, A, B]) => Math.hypot(a, b) + Math.max(A, B))) : m.r + Math.max(...m.blobs.map((x) => x[2])))
+const markReach = (m: Mark) => Math.max(...m.lobes.map(([a, b, A, B]) => Math.hypot(a, b) + Math.max(A, B)))
 
 /** The region a mark paints at p, or null. */
 function markRegion(marks: Mark[], p: V3): Region | null {
@@ -483,28 +623,16 @@ function markRegion(marks: Mark[], p: V3): Region | null {
     // measured after sliding p along its tile plane's axis onto the mark's tangent plane, as the paper lifts a tile's
     // centre (see tileMaterial's paperLift): so the mark is the same at every depth along that axis, and a tile whose
     // lifted centre wobbles across a grid cell by a hair never splits between two regions
-    const o = o0.slice() as V3
-    o[m.plane] -= dot(o0, m.n) / m.n[m.plane]!
     // only near its own surface: this side of a thin part (not the far side of a leg or the tail), and not a
-    // neighbouring surface facing another way that its ellipse's extrusion would cut (a tile's centre, lifted to the
-    // tangent plane of a curved surface, can dip into that and pick up a stray sliver)
-    if (Math.abs(dot(o, m.n)) > MARK_DEPTH) continue
+    // neighbouring surface facing another way that its ellipse's extrusion would cut (a mark on the rump's back,
+    // extruded along x, would paint a band down the side of the hind leg)
+    const off = dot(o0, m.n)
+    if (Math.abs(off) > MARK_DEPTH) continue
+    const o = o0.slice() as V3
+    o[m.plane] -= off / m.n[m.plane]!
     const a = dot(o, m.u)
     const b = dot(o, m.v)
-    if (m.lobes.length) {
-      if (m.lobes.some(([du, dv, A, B]) => ((a - du) / A) ** 2 + ((b - dv) / B) ** 2 < 1)) return m.region
-      continue
-    }
-    // each arc follows the ring, fattest in its middle (a kidney)
-    const rho = Math.hypot(a, b)
-    const phi = Math.atan2(b, a)
-    for (const [th, hl, hw] of m.blobs) {
-      const dphi = Math.atan2(Math.sin(phi - th), Math.cos(phi - th))
-      if (((dphi * m.r) / hl) ** 2 + ((rho - m.r) / hw) ** 2 < 1) return m.region
-    }
-    if (m.dot && ((a - m.dotAt[0]) / m.dot) ** 2 + ((b - m.dotAt[1]) / (m.dot * 0.85)) ** 2 < 1) return m.region
-    // the deeper orange fills the ring up to its arcs' inner edges, so it also shows in the gaps between them
-    if (rho < m.r - 0.2 * (m.blobs[0]?.[2] ?? 0)) return 'deep'
+    if (m.lobes.some(([du, dv, A, B]) => ((a - du) / A) ** 2 + ((b - dv) / B) ** 2 < 1)) return m.region
   }
   return null
 }
@@ -555,24 +683,24 @@ function underline(f: Field) {
   }
 }
 
-/** The rosettes: where along the body (x), how far round from the spine (rad; π/2 = straight out to the side; 0 = on
- * the spine, placed once) and the ring's radius. Per side (+z; the other side mirrors them, shifted a little): four
- * big ones along the flank — shoulder, mid-flank high, mid-flank low, haunch — staggered in height, and two on the
- * spine between them, so they read from the side, from above and in three-quarter. */
+/** The rosettes: where along the body (x), how far round from the spine (rad; π/2 = straight out to the side) and
+ * the ring's radius. Per side (+z; the other side mirrors them, shifted a little): four big ones along the flank —
+ * shoulder, mid-flank high, mid-flank low, haunch — staggered in height and spaced so their rings never touch (none
+ * on the spine: seen from the side, a ring or a spot on top foreshortens into dashes). */
 const ROSETTES: [number, number, number][] = [
-  [0.27, 1.62, 0.1],
-  [0.01, 1.08, 0.105],
-  [-0.25, 1.55, 0.105],
-  [-0.53, 1.12, 0.1],
-  [-0.1, 0, 0.1],
-  [-0.4, 0, 0.095],
+  [0.2, 1.64, 0.098],
+  [-0.04, 1.04, 0.1],
+  [-0.27, 1.62, 0.1],
+  [-0.52, 1.08, 0.098],
 ]
 /** the other side's rosettes sit this much further back */
 const ROSETTE_SHIFT = -0.025
-/** a rosette's arcs: their half-width across the ring (about two tile rows thick) and the gap between them (about a
- * tile and a half); four arcs, turned so they sit near the ring's top, bottom and sides, where they lie along the
- * tile rows or across them (an arc at 45° steps into a diamond) */
-const BLOB = { hw: 0.027, gap: 0.046 }
+/** a rosette's fragments: ROSETTE_BLOBS small dark marks right round the ring (so from every side it reads as a
+ * broken ring, never a lone bar or a 'T'), a gap of about a tile between them, each lying along the ring (half-widths
+ * of those over and under the centre, between, and at its sides; see rosette); hw: how far in from the ring the
+ * deeper centre stops, so it fills right up to the fragments */
+const BLOB = { hw: 0.016, top: 0.03, diag: 0.027, side: 0.021 }
+const ROSETTE_BLOBS = 6
 
 /**
  * The coat's marks: the big rosettes (ROSETTES) and, round them, solid spots of mixed sizes scattered on the flanks,
@@ -584,6 +712,11 @@ function markSites(f: Field, skip: (p: V3) => boolean, under: (x: number) => num
   const rand = seeded(43)
   const marks: Mark[] = []
   const far = (p: V3, d: number) => marks.every((m) => len(sub(m.c, p)) > d + markReach(m))
+  /** keeps a mark only if snapping it onto its rows left it near where it was thrown (on a crease the snap can slide
+   * it along the surface, and several would pile up there) and still clear of the others by `d` */
+  const keep = (m: Mark, p: V3, d: number) => {
+    if (len(sub(m.c, p)) < 0.03 && far(m.c, d)) marks.push(m)
+  }
   // clear of the collar, by the mark's whole reach
   const offCollar = (p: V3, r: number) => {
     const l = collarLocal(p)
@@ -599,38 +732,47 @@ function markSites(f: Field, skip: (p: V3) => boolean, under: (x: number) => num
     return { c, n, ...rowFrame(n) }
   }
   /** a solid spot of `rows` tile rows (2, 3 or 4) and about A wide (wide enough that even its outer rows are two
-   * tiles, so it never steps into a '+'): an oval, sometimes `bean`-shaped (a second, smaller oval overlapping one
-   * end on the same rows) */
-  const spot = (p0: V3, rows: 2 | 3 | 4, A: number, bean = true): Mark => {
+   * tiles, so it never steps into a '+'): one plain oval (a second oval overlapping one end, a bean, read as a bar) */
+  const spot = (p0: V3, rows: 2 | 3 | 4, A: number): Mark => {
     const { c, n, u, v, plane } = frame(p0, rows === 3)
     // tall enough to take in its outer rows' middles well inside the oval
     const B = rows * TILE_H * 0.5 + 0.008
     const lobes: Mark['lobes'] = [[0, 0, A, B]]
-    if (bean && rows > 2 && rand() < 0.35) lobes.push([(rand() < 0.5 ? 1 : -1) * A * 0.55, 0, A * 0.8, B * 0.8])
-    return { c, n, u, v, plane, region: 'rosette', lobes, r: 0, dot: 0, dotAt: [0, 0], blobs: [] }
+    return { c, n, u, v, plane, region: 'rosette', lobes }
   }
-  const rosette = (p0: V3, r: number): Mark => {
+  /** a rosette: ROSETTE_BLOBS small dark fragments right round a deeper orange disc, and often a dot inside. Each
+   * fragment is its own small mark, dropped onto the surface where it lies and laid on the rows there: a ring drawn
+   * in one tangent plane leaves the surface as the barrel curves away, and lost its top or bottom arcs */
+  const rosette = (p0: V3, r: number): Mark[] => {
     const { c, n, u, v, plane } = frame(p0)
-    const count = 4
-    const start = (rand() - 0.5) * 0.3
-    const blobs: Mark['blobs'] = []
-    for (let i = 0; i < count; i++) {
-      const th = start + (i * Math.PI * 2) / count + (rand() - 0.5) * 0.2
-      blobs.push([th, (Math.PI * r) / count - BLOB.gap / 2 - rand() * 0.012, BLOB.hw + rand() * 0.004])
+    const out: Mark[] = []
+    const start = (rand() - 0.5) * 0.5
+    for (let i = 0; i < ROSETTE_BLOBS; i++) {
+      const th = start + (i * Math.PI * 2) / ROSETTE_BLOBS + (rand() - 0.5) * 0.25
+      const rr = r * (0.96 + rand() * 0.08)
+      const q = add(add(c, u, rr * Math.cos(th)), v, rr * Math.sin(th))
+      const { p } = hitSurface(f, add(q, n, 0.12), mul(n, -1), 0.3)
+      // each lies along the ring: over and under the centre two rows tall and wide, at its sides three rows tall and
+      // narrow, between them two rows and a little narrower
+      const side = Math.abs(Math.cos(th))
+      if (side > 0.8) out.push(spot(p, 3, BLOB.side + rand() * 0.004))
+      else out.push(spot(p, 2, (side > 0.45 ? BLOB.diag : BLOB.top) + rand() * 0.005))
     }
     // many jaguar rosettes hold a dot, a little off centre
-    const pip = rand() < 0.6
-    return { c, n, u, v, plane, region: 'rosette', lobes: [], r, dot: pip ? 0.032 : 0, dotAt: [(rand() - 0.5) * 0.03, 0], blobs }
+    if (rand() < 0.6) out.push(spot(add(c, u, (rand() - 0.5) * 0.03), 2, 0.026))
+    const R = r - BLOB.hw
+    out.push({ c, n, u, v, plane, region: 'deep', lobes: [[0, 0, R, R * 0.92]] })
+    return out
   }
   const axisY = 0.55
   for (const side of [1, -1])
     for (const [x0, th, r] of ROSETTES) {
-      if (th === 0 && side < 0) continue
       const x = x0 + (side < 0 ? ROSETTE_SHIFT : 0)
       const { p } = hitSurface(f, [x, axisY, 0], [0, Math.cos(th), Math.sin(th) * side], 0.6)
-      const reach = r + BLOB.hw + 0.004
-      if (!offCollar(p, reach) || !far(p, 0.01 + reach)) continue
-      marks.push(rosette(p, r))
+      const reach = r + BLOB.top
+      // (clear of the rosettes already placed by their centres: the fixed list keeps them apart)
+      if (!offCollar(p, reach) || marks.some((m) => m.region === 'deep' && len(sub(m.c, p)) < 2 * (r + 0.025))) continue
+      marks.push(...rosette(p, r))
     }
   // spots of mixed sizes scattered over the flanks, the back between the rosettes, the shoulders and the rump, down
   // to the belly's cream
@@ -640,27 +782,30 @@ function markSites(f: Field, skip: (p: V3) => boolean, under: (x: number) => num
     const { p, n } = hitSurface(f, [x, axisY, 0], [0, Math.cos(th), Math.sin(th) * (rand() < 0.5 ? 1 : -1)], 0.6)
     const u = rand()
     const rows = u < 0.3 ? 4 : u < 0.9 ? 3 : 2
-    const A = rows === 4 ? 0.06 + rand() * 0.01 : rows === 3 ? 0.05 + rand() * 0.008 : 0.04 + rand() * 0.006
-    if (p[1] < under(p[0]) + BELLY_H + 0.04 || !onPlane(n) || skip(p) || !offCollar(p, A * 1.5) || !far(p, 0.028 + A)) continue
-    marks.push(spot(p, rows, A))
+    // about as wide as tall, so none reads as a bar
+    const A = rows === 4 ? 0.05 + rand() * 0.006 : rows === 3 ? 0.042 + rand() * 0.005 : 0.032 + rand() * 0.004
+    // (none on the back's top face: seen from the side it foreshortens them into bars)
+    if (p[1] < under(p[0]) + BELLY_H + 0.04 || n[1] > 0.7 || !onPlane(n) || skip(p) || !offCollar(p, A * 1.5) || !far(p, 0.028 + A)) continue
+    keep(spot(p, rows, A), p, 0.028 + A)
   }
   // the legs' outer, front and back faces: spots from the thigh down to above the paw, smaller toward the paw
   for (const k of LEGS) {
-    const pts = legPts(k)
     for (let i = 0; i < 300; i++) {
       const t = 0.05 + rand() * 0.8
-      const q = t < 0.5 ? add(mul(pts[0]!, 1 - 2 * t), pts[1]!, 2 * t) : add(mul(pts[1]!, 2 - 2 * t), pts[2]!, 2 * t - 1)
+      const q = legAt(k, t)
       // outward, forward or back, never the inner (cream) side
       const th = (rand() - 0.5) * 2.6
       const { p, n } = hitSurface(f, q, [Math.sin(th), 0, Math.cos(th) * legSide(k)], 0.3)
       const rows = t < 0.45 && rand() < 0.6 ? 3 : 2
-      const A = rows === 3 ? 0.05 + rand() * 0.004 : 0.04 + rand() * 0.004
+      const A = rows === 3 ? 0.044 + rand() * 0.004 : 0.034 + rand() * 0.004
       if (p[1] < PAW.top + 0.05 || !onPlane(n, 0.75) || skip(p) || !offCollar(p, A * 1.5) || !far(p, 0.035 + A)) continue
-      marks.push(spot(p, rows, A))
+      keep(spot(p, rows, A), p, 0.035 + A)
     }
   }
-  // the tail's broken rings: spots round it, square to its length, each ring turned a little from the last
-  TAIL_RINGS.forEach((u, ri) => {
+  // the tail: round spots scattered along its last part, each turned round it from the last by the golden angle (so
+  // they never line up into rings, which read as a tiger's bands)
+  for (let j = 0; j < TAIL_SPOTS.n; j++) {
+    const u = TAIL_SPOTS.from + ((TAIL_SPOTS.to - TAIL_SPOTS.from) * j) / (TAIL_SPOTS.n - 1)
     let i = 1
     while (i < TAIL_U.length - 1 && TAIL_U[i]! < u) i++
     const k = (u - TAIL_U[i - 1]!) / (TAIL_U[i]! - TAIL_U[i - 1]!)
@@ -668,51 +813,67 @@ function markSites(f: Field, skip: (p: V3) => boolean, under: (x: number) => num
     const t = norm(sub(TAIL_PTS[i]!, TAIL_PTS[i - 1]!))
     const side: V3 = [0, 0, 1]
     const out = norm(cross(t, side))
-    for (let j = 0; j < TAIL_RING_SPOTS; j++) {
-      const a = ((j + 0.5 * ri + 0.25) * 2 * Math.PI) / TAIL_RING_SPOTS
-      const { p } = hitSurface(f, q, add(mul(side, Math.cos(a)), out, Math.sin(a)), 0.2)
-      marks.push(spot(p, 3, 0.046, false))
-    }
-  })
-  // the head: small round spots on the cheeks and temples (facing the side plane) and the crown (facing up), none
-  // on the back of the head or across a seam (where they foreshorten into dashes)
-  for (let i = 0; i < 1200; i++) {
-    const dl = norm([rand() * 1.4 - 0.55, rand() * 1.4 - 0.4, (rand() * 2 - 1) * 1.3])
+    const a = 0.6 + j * 2.4
+    const { p } = hitSurface(f, q, add(mul(side, Math.cos(a)), out, Math.sin(a)), 0.2)
+    // (small: on a thin tail a wider spot spans all of it that shows, and reads as a band)
+    if (far(p, 0.02)) marks.push(spot(p, 2, 0.026))
+  }
+  // the head: small round dark dots, two tile rows tall and about two tiles wide (at that size a dot can't step into a
+  // 'T', a '+' or a dash) — the jaguar's signature, as in the photos — only where no view sees them at a grazing angle
+  // (there a dot foreshortens into a thin sliver, and a line of them reads as a tiger's stripe): on the forehead above
+  // the brows, which faces forward, and on the sides of the head and the cheek ruffs where they turn back a little from
+  // the face (hidden head-on, square to the camera in profile and in three-quarter). None on the crown (seen at a
+  // slant from every side), across the forehead's seam (see FOREHEAD_SEAM), on the brows, down the bridge or on the
+  // cream.
+  const headUp = hdir([0, 1, 0])
+  const headFwd = hdir([1, 0, 0])
+  for (let i = 0; i < 5000; i++) {
+    const dl = norm([rand() * 1.7 - 0.7, rand() * 1.5 - 0.35, (rand() * 2 - 1) * 1.3])
     const { p, n } = hitSurface(f, HEAD_C, hdir(dl), 0.6)
-    // three rows (a two-row spot reads as a dash at full view, and dashes on the head read as tabby stripes)
-    const rows = 3
-    const A = 0.05 + rand() * 0.006
+    const A = HEAD_DOT[0] + rand() * (HEAD_DOT[1] - HEAD_DOT[0])
     const l = hlocal(p)
-    if (l[0] < -0.08 || !onPlane(n, 0.82) || skip(p) || !offCollar(p, A * 1.5) || !far(p, 0.05 + A)) continue
-    marks.push(spot(p, rows, A, false))
+    const nf = dot(n, headFwd)
+    const front = nf > HEAD_FRONT && l[1] > FOREHEAD_SEAM.y - 0.07
+    const side = nf < HEAD_SIDE
+    // (and not on the back of the head behind the cheeks, where the side turns into the neck: seen in three-quarter
+    // they line up down that curve like a stripe)
+    if (l[0] < -0.12 || dot(n, headUp) > 0.5 || !(front || side) || Math.abs(l[1] - FOREHEAD_SEAM.y) < 0.03) continue
+    if (!onPlane(n, 0.75) || skip(p) || !offCollar(p, 0.05) || !far(p, HEAD_GAP * (front ? 1.4 : 1))) continue
+    keep(spot(p, 2, A), p, HEAD_GAP * (front ? 1.4 : 1))
   }
   return marks
 }
 
-/** The cream spots over the eyes: a rounded patch each, two rows tall and two to three tiles wide. */
-function eyeSpotMarks(f: Field, at: V3[]): Mark[] {
-  return at.map((p0) => {
-    const { stack } = rowFrame(gradient(f, ...p0))
-    const c = snapToRows(f, p0, stack)
-    const n = gradient(f, ...c)
-    return { c, n, ...rowFrame(n), region: 'cream', lobes: [[0, 0, EYE_SPOT.a, EYE_SPOT.b]], r: 0, dot: 0, dotAt: [0, 0], blobs: [] }
-  })
-}
+/** the head's dots: half-width along their row (a tile is TILE_W wide: about a tile and a half to two), and how far
+ * apart they keep (past their own reach) */
+const HEAD_DOT: [number, number] = [0.03, 0.034]
+const HEAD_GAP = 0.04
+/** where the head takes dots (its normal · the head's forward): above this, the forehead facing forward; below the
+ * other, the sides turning back from the face */
+const HEAD_FRONT = 0.55
+const HEAD_SIDE = -0.03
 
-const HEAD_PARTS = new Set(['cranium', 'cheek', 'brow', 'bridge', 'face', 'muzzle', 'pad', 'chin', 'noseDome'])
-const BODY_PARTS = new Set(['torso', 'chest', 'breast', 'flank', 'shoulder', 'haunch', 'neck', 'tailRoot'])
+const HEAD_PARTS = new Set(['cranium', 'cheek', 'brow', 'bridge', 'face', 'forehead', 'muzzle', 'pad', 'jaw', 'chin', 'noseDome'])
+const BODY_PARTS = new Set(['torso', 'chest', 'breast', 'flank', 'shoulder', 'blade', 'haunch', 'neck', 'tailRoot'])
 
 interface PaintCtx {
   marks: Mark[]
-  /** the small cream spots above the eyes */
-  eyeSpots: Mark[]
   under: (x: number) => number
 }
 
 /** The cream on the lower cheeks and under the jaw (head-local): below a line that follows the jaw's curve, from
  * the mouth's corners back and down round the cheek, tapering into the throat (no ruler-straight top or back edge). */
+// (nearly level along the jowls and the ruffs, where the head's side is seen edge-on head-on: a sloping edge there
+// steps across its rows into diagonal stripes; it drops toward the throat only well down the neck)
 const creamJaw = (l: V3, jit: number) =>
-  l[1] < -0.118 + 0.022 * Math.exp(-(((l[0] + 0.02) / 0.08) ** 2)) - 0.13 * smooth(-0.07, -0.18, l[0]) + jit * 0.4
+  l[1] < -0.12 + 0.012 * Math.exp(-(((l[0] + 0.02) / 0.08) ** 2)) - 0.1 * smooth(-0.2, -0.34, l[0]) + jit * 0.4
+
+/** The cream muzzle (head-local): an ellipsoid round the whisker pads and the nose's lower half, clear of the eyes. */
+const MUZZLE_CREAM = { c: [0.27, -0.09, 0] as V3, r: [0.15, 0.09, 0.16] as V3 }
+const creamMuzzle = (l: V3, jit: number) => {
+  const { c, r } = MUZZLE_CREAM
+  return ((l[0] - c[0]) / r[0]) ** 2 + ((l[1] - c[1]) / r[1]) ** 2 + ((l[2] - c[2]) / r[2]) ** 2 < 1 + jit * 8
+}
 
 /** The belly's underside, between the legs, its edge following the underline (thinning out toward the hind legs,
  * where the underline rises into the thighs, so no cream tooth pokes up there). */
@@ -728,17 +889,17 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCt
   const [x, y, z] = p
   if (name.startsWith('leg')) {
     const k = name.slice(3) as LegKey
-    const [ax, , az] = legPts(k)[2]!
+    const [ax] = ankle(k)
     const side = legSide(k)
     // the paw's front, a cream toe cap
     if (y < PAW.top + jit * 0.3 && x > ax - 0.005 + jit * 0.5) return 'cream'
     // the inner side (toward the other leg of the pair), up into the belly's cream (the hind legs only up to the
     // underline, so the thigh's cream doesn't poke up over the belly line as a tooth)
-    if ((z - az) * side < -0.045 + jit * 0.6 && (k[0] === 'F' || y < ctx.under(x) + 0.02)) return 'cream'
+    if ((z - legAxisZ(k, y)) * side < -0.045 + jit * 0.6 && (k[0] === 'F' || y < ctx.under(x) + 0.02)) return 'cream'
     // the belly's cream where the leg's top runs into it: the body's own rule, so a cell whose nearest part is the leg
     // and the one beside it whose nearest part is the belly agree (else a tile's centre, lifted a hair deeper, can pick
     // up the other's colour)
-    if ((z - az) * side < 0 && y > ctx.under(x) - 0.03 && bellyCream(x, y, jit, ctx)) return 'cream'
+    if ((z - legAxisZ(k, y)) * side < 0 && y > ctx.under(x) - 0.03 && bellyCream(x, y, jit, ctx)) return 'cream'
     return markRegion(ctx.marks, p) ?? 'body'
   }
   if (name === 'tail') {
@@ -754,34 +915,33 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCt
     const lateral = info.r * Math.sin(info.a)
     // the cup's hollow is cream-pink; the raised rim round it stays golden
     if (front > -0.3 * R && Math.abs(lateral) < halfWidth * 0.95) return 'pink'
-    // the back: dark, with the jaguar's cream ear spot in the middle
-    if (front < -0.15 * R && info.t > 0.2) {
-      if (info.t > 0.32 && info.t < 0.74 && Math.abs(lateral) < R * 0.42) return 'cream'
+    // the back: dark all over (round to the golden rim of the cup), with the jaguar's cream ear spot in its middle
+    if (front < 0.05 * R && info.t > 0.12) {
+      if (info.t > 0.3 && info.t < 0.72 && Math.abs(lateral) < R * 0.5 && front < -0.35 * R) return 'cream'
       return 'rosette'
     }
     return 'body'
   }
   if (HEAD_PARTS.has(name)) {
     const l = hlocal(p)
-    // the cream muzzle: the whisker pads and chin whole (their edge runs along the crease where they meet the
-    // cheeks, so it is a clean line), the muzzle's lower front between them, and under the jaw
-    if (name === 'pad' || name === 'chin') return 'cream'
-    // (up round the nose piece's lower half, so no coat shows between it and the pads)
-    if ((name === 'muzzle' || name === 'noseDome') && l[1] < -0.012 + jit * 0.3) return 'cream'
-    if (creamJaw(l, jit)) return 'cream'
-    // small cream spots just above the eyes
-    const spot = markRegion(ctx.eyeSpots, p)
-    if (spot) return spot
+    // the cream muzzle: inside one smooth mask round the whisker pads, up round the nose piece's lower half (so no
+    // coat shows between it and the pads) and back along the jowls, and under the jaw. (The pads painted whole put the
+    // edge on the crease where they meet the jowls, which runs along the side tiles' columns: head-on it stepped into
+    // diagonal stripes; so did the jaw's parts painted whole, along the mandibles' ridge.)
+    if (creamMuzzle(l, jit) || creamJaw(l, jit)) return 'cream'
     return markRegion(ctx.marks, p) ?? 'body'
   }
   if (BODY_PARTS.has(name)) {
     const s = collarS(p)
-    // the throat, between the collar and the jaw
+    // the throat, between the collar and the jaw (the jaw's cream runs on down the neck's sides under the cheek ruffs,
+    // so head-on the ruffs' cream lower halves aren't thin slivers between orange)
     if (s > 0 && creamJaw(hlocal(p), jit)) return 'cream'
     // the chest front, under the collar
     if (s < -COLLAR_H && x > 0.44 && y < 0.6 && Math.abs(z) < 0.13 + jit) return 'cream'
-    if (bellyCream(x, y, jit, ctx)) return 'cream'
-    return markRegion(ctx.marks, p) ?? 'body'
+    // (a mark reaching the belly's edge keeps its tiles there: the edge's jitter would drop a lone cream tile into it)
+    const m = markRegion(ctx.marks, p)
+    if (bellyCream(x, y, m ? 0 : jit, ctx)) return 'cream'
+    return m ?? 'body'
   }
   return 'body'
 }
@@ -883,7 +1043,7 @@ export const BONE_PIVOT: V3[] = [
   EARS[1].base,
   ...TAIL_JOINTS.map((i) => TAIL_PTS[i]!),
   ...LEGS.map((k) => legPts(k)[0]!),
-  ...LEGS.map((k) => legPts(k)[1]!),
+  ...LEGS.map((k) => legPts(k)[kneeIdx(k)]!),
 ]
 
 /** how far along the tail (0 … 1) each tail bone's pivot sits */
@@ -900,6 +1060,7 @@ const GROUP_OF: Record<string, number> = {
   breast: 0,
   flank: 0,
   shoulder: 0,
+  blade: 0,
   haunch: 0,
   tailRoot: 0,
   neck: 1,
@@ -909,8 +1070,10 @@ const GROUP_OF: Record<string, number> = {
   muzzle: 2,
   pad: 2,
   chin: 2,
+  jaw: 2,
   bridge: 2,
   face: 2,
+  forehead: 2,
   noseDome: 2,
   earL: 3,
   earR: 4,
@@ -918,12 +1081,15 @@ const GROUP_OF: Record<string, number> = {
   ...Object.fromEntries(LEGS.map((k, i) => [`leg${k}`, 6 + i] as const)),
 }
 const GROUPS = 10
+/** how much of the shoulder blades' weight their foreleg's upper bone takes (the rest stays on the body) */
+const BLADE_RIDE = 0.5
 /** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
 const SKIN_TAU = 0.03
 
 /** Bone weights (all 17) for a rest-pose point on the body. */
 function skinner(parts: Part[]) {
   const tail = parts.find((p) => p.name === 'tail')!
+  const blades = parts.filter((p) => p.name === 'blade')
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const d = new Float64Array(GROUPS)
   const e = new Float64Array(GROUPS)
@@ -957,9 +1123,20 @@ function skinner(parts: Part[]) {
     // each leg splits between its upper and lower bone at the knee
     for (let i = 0; i < 4; i++) {
       const lw = e[6 + i]! / sum
-      const low = smooth(KNEE_Y + 0.05, KNEE_Y - 0.05, p[1])
+      const ky = kneeY(LEGS[i]!)
+      const low = smooth(ky + 0.05, ky - 0.05, p[1])
       w[UP_BONE + i] = lw * (1 - low)
       w[LOW_BONE + i] = lw * low
+    }
+    // the shoulder blades ride partly on their foreleg's upper bone (it turns about the elbow's hip pivot below them),
+    // so their tops roll back and forth above the back line as the legs swing
+    for (const b of blades) {
+      const k = BLADE_RIDE * (1 - smooth(-0.02, 0.05, b.dist(...p))) * smooth(0.68, 0.76, p[1])
+      if (k <= 0) continue
+      const up = UP_BONE + (b.bc[2] > 0 ? 0 : 1)
+      const moved = w[0]! * k
+      w[0] = w[0]! - moved
+      w[up] = w[up]! + moved
     }
     return w
   }
@@ -993,82 +1170,98 @@ const dominant = (w: Float64Array) => {
 }
 
 // ── face ────────────────────────────────────────────────────────────────────
-/** where the eyes sit: rays from inside the head (head-local) out to the face, between the brow ledge and the whisker
- * pads, turned forward enough that both show head-on and set in from the head's outline in every view */
-const EYE_FROM: V3 = [0.02, 0.05, 0]
-const EYE_DIR: V3 = [0.74, 0.0, 0.64]
-/** each eye looks this much further forward than the face's surface there (head-local x added to the normal): a cat's
- * eyes look ahead, so from the front both pupils look at you rather than off to the sides */
-const EYE_FWD = 0.15
-/** how deep the eye sits in its socket; with the socket below, the eyeball's visible edge lands right under the slim
- * rim (EyeStyle rimRadius − rimTube in JaguarStage), so no coat shows between the rim and the white */
+/** where the eyes sit: rays from inside the head (head-local) out to the face plate, just under the heavy brow and
+ * above the muzzle, turned forward enough that both show head-on and set in from the head's outline in every view */
+const EYE_FROM: V3 = [0.02, 0.04, 0]
+const EYE_DIR: V3 = [0.8, -0.04, 0.52]
+/** each eye looks this much further forward than the face's surface there (head-local x added to the normal): a big
+ * cat's eyes look ahead, so from the front both pupils look at you rather than off to the sides */
+const EYE_FWD = 0.42
+/** how deep the eye sits in its socket (× eye scale) */
 const EYE_SINK = 0.034
-/** the crater's sphere centre sits this far out from the surface (× eye scale) */
-const SOCKET_OUT = 0.035
-/** the cream spot over each eye: how far from the eye's centre (× eye scale: just clear of the rim), the arc searched
- * (degrees from straight up toward the middle), and its semi-axes (a patch two rows tall, two to three tiles wide) */
-const EYE_SPOT = { d: 0.092, arc: [0, 70] as [number, number], a: 0.033, b: 0.033 }
-/** a soft baked shadow in each eye's socket round the rim, deeper under the lid (top), so the eyes sit in the face */
-const SOCKET_SHADE = { dark: 0.5, width: 0.05, lid: 0.55 }
+/** the crater: its sphere's centre sits this far out from the surface and its radius (× eye scale); it is a little
+ * narrower than the lids (EyeStyle.lid in JaguarStage, radius ≈ 0.06 × scale), so the face's surface closes over the
+ * lids' outer edge and the eye reads as an almond opening in the face, not a ball sitting in a crater */
+const SOCKET_OUT = 0.0294
+const SOCKET_R = 0.06
+/** the orbit: a low disc of face round each eye, square to its gaze (× eye scale: how far out along it its centre
+ * sits, and its radii across, up and along the gaze), so where the face curves back behind the forward-looking eye
+ * the surface still closes flush round the lids instead of the eye standing out of the head like a ball */
+const ORBIT = { out: 0.015, r: [0.1, 0.085, 0.0375] as V3, blend: 0.025 }
+/** a soft baked shadow in each eye's socket round the rim, deeper under the brow (top), so the eyes sit in the face */
+const SOCKET_SHADE = { dark: 0.55, width: 0.05, lid: 0.7 }
 /** the whole eye, socket and all, sits this much deeper in the head (the rim and eyeball keep their fit, see EYE_SINK),
  * so the eyes sit in the face under the brow instead of standing out of it */
-const EYE_DEEP = 0.02
+const EYE_DEEP = 0.022
 
-/** The nose pad: a rounded triangle (point down) in the plane across NOSE_AXIS, on the nose dome. Corners (across,
- * up) before rounding, and the rounding. */
-const NOSE_AXIS = norm(hdir([1, 0.35, 0]))
+/** The nose pad: a broad rounded triangle (point down) in the plane across NOSE_AXIS, on the nose dome. Corners
+ * (across, up) before rounding, and the rounding. */
+// (facing nearly straight ahead, so the pad lies on the muzzle's front plane and doesn't stand up over the bridge like
+// a bulb in profile)
+const NOSE_AXIS = norm(hdir([1, 0.08, 0]))
 const NOSE_TRI: [number, number][] = [
-  [-0.045, 0.014],
-  [0.045, 0.014],
-  [0, -0.028],
+  [-0.045, 0.0135],
+  [0.045, 0.0135],
+  [0, -0.0235],
 ]
-const NOSE_ROUND = 0.02
+const NOSE_ROUND = 0.0155
 /** the nose piece stands this far proud of the body at its edge, domed up by NOSE_DOME more over its middle
  * (NOSE_DOME_W in from the edge), so it reads as a plump pad in profile; the body is cut back under it from NOSE_TUCK
  * inside its edge, NOSE_POCKET deep (the piece itself reaches NOSE_DEPTH down, below the pocket's floor) */
-const NOSE_PROUD = 0.003
-const NOSE_DOME = 0.012
-const NOSE_DOME_W = 0.034
+const NOSE_PROUD = 0.0015
+const NOSE_DOME = 0.005
+const NOSE_DOME_W = 0.03
 const NOSE_TUCK = 0.008
 const NOSE_POCKET = 0.02
 const NOSE_DEPTH = 0.03
 /** the nose piece's mesh cell (much finer than the body's, for the nostrils and a clean edge) */
 const NOSE_H = 0.0028
-/** sRGB: the nose, and the inside of its nostrils */
-const NOSE_RGB: Rgb = [0xb5, 0x48, 0x5a]
-const NOSTRIL_RGB: Rgb = [0x4a, 0x14, 0x20]
+/** sRGB: the nose (a dusty dark rose), and the inside of its nostrils */
+const NOSE_RGB: Rgb = [0x8e, 0x3a, 0x44]
+const NOSTRIL_RGB: Rgb = [0x2e, 0x0e, 0x14]
 /** the nostrils: small commas at the pad's lower corners, [across, up] in the nose's plane, and radii along / across / deep */
-const NOSTRIL_AT: [number, number] = [0.02, -0.021]
-const NOSTRIL_R: V3 = [0.011, 0.0045, 0.008]
+const NOSTRIL_AT: [number, number] = [0.018, -0.011]
+const NOSTRIL_R: V3 = [0.012, 0.005, 0.006]
 
-/**
- * The mouth's smile: per whisker pad, an arc round its lower front, traced by rays from the pad's centre turning
- * (in the face's plane) from the middle, down under the pad and out and up to the corner: [from, to] (rad from
- * straight down, + = outward), how far forward the rays lean (so it stays on the pad's visible front), samples.
- */
-const SMILE = { from: -0.95, to: 1.25, fwd: 1.7, steps: 26 }
-/** groove radii: the smile (fine at the corners) and the philtrum */
-const GROOVE_R = { smile: 0.0095, corner: 0.007, philtrum: 0.008 }
-const MOUTH_STEPS = 64
-/** the ink line (see tileMaterial's `line`: more negative = wider) along the smile and the philtrum */
-const MOUTH_LINE = { smile: -0.0065, philtrum: -0.0055 }
-const LIP = 0.0085
-/** the mouth's and whisker dots' ink: a dark line along the groove's floor, deeper where sunk furthest */
+/** the philtrum groove from under the nose's point down to the upper lip */
+const PHILTRUM_R = 0.008
+const PHILTRUM_LINE = -0.0055
+/** the mouth's ink (see inkAt): outside the cavity a dark lip line round its rim, LIP_W wide, and inside it the
+ * cavity's walls a plain dark rose; the whisker dots and the tear lines take the lip's dark */
+const LIP_W = 0.014
+const LIP_ROLL = 0.01
 export const MOUTH_INK: Ink = [
-  { below: 0.0028, color: [0x4e, 0x22, 0x1a] },
-  { below: -0.0045, color: [0x26, 0x12, 0x0c] },
+  { below: 0, color: [0x2a, 0x12, 0x0e] },
+  { below: -0.009, color: [0x8a, 0x2c, 0x3c] },
+  { below: -0.035, color: [0xc4, 0x52, 0x68] },
 ]
+/** a dark ink mark never reaches the cavity's rose band */
+const DARK_FLOOR = -0.006
 /** whisker-dot pits on each pad: directions from the pad's centre (head-local, z per side), their pit and ink radii */
 const WHISKER_DOTS: V3[] = [
-  [0.66, 0.42, 0.62],
-  [0.5, 0.2, 0.84],
-  [0.78, 0.1, 0.62],
+  [0.62, 0.5, 0.62],
+  [0.48, 0.28, 0.84],
+  [0.74, 0.18, 0.66],
 ]
-const WHISKER_PIT = 0.0045
+const WHISKER_PIT = 0.004
+const WHISKER_INK = 0.0048
+/** the tear lines: from each eye's inner corner down the side of the muzzle to the top of the whisker pad (head-local
+ * x, y: each point is where a ray out from the middle of the muzzle, sideways and a little forward, meets the
+ * surface), their half-width tapering along them */
+const TEAR = { pts: [[0.203, -0.006], [0.214, -0.028], [0.226, -0.05]] as [number, number][], w: [0.0085, 0.0015] as [number, number] }
+/** the back of the throat: a soft wall closing the cavity behind the fangs (head-local centre and radii), so the open
+ * mouth is never a hole right through the head in profile; it is shaded dark (MOUTH_BACK_SHADE) for depth */
+const PALATE_C: V3 = [0.18, -0.155, 0]
+const PALATE_R: V3 = [0.075, 0.05, 0.04]
+const MOUTH_BACK_SHADE = 0.7
 /** the paw's toe creases: radii along the crease, and how far outside the surface its centre runs (a soft shallow
  * groove: sharp narrow ones shattered the tiles on the paw fronts) */
 const TOE = { r: [0.01, 0.012, 0.01], out: -0.002 }
-const WHISKER_INK = 0.0062
+
+/** the teeth's mesh cell, and their colour (sRGB): cream-white, a little warmer at the root */
+const TEETH_H = 0.0024
+const FANG_RGB: Rgb = [0xfb, 0xf4, 0xe2]
+const FANG_ROOT_RGB: Rgb = [0xe8, 0xd8, 0xb8]
 
 /** A 2D triangle's signed distance (iq). */
 function sdTri(p: [number, number], v: [number, number][]): number {
@@ -1091,15 +1284,32 @@ function sdTri(p: [number, number], v: [number, number][]): number {
   return s * d
 }
 
-/** The nose piece (vertex-coloured, rides the head). */
+/** A separately meshed, vertex-coloured piece riding the head (the nose pad, the fangs). */
 export interface Nose {
   p: V3
   geometry: THREE.BufferGeometry
 }
 
-/** Eyes, nose, mouth and whisker dots, placed on the plain body field `f`; `carve` cuts them in, `inkAt`, `lineAt` and
- * `shadeAt` colour them. */
-function face(f: Field, eyeScale: number) {
+const srgb = ([r, g, b]: Rgb) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
+
+/** `src` resampled to n + 1 points evenly spaced along it */
+function resample(src: V3[], n: number) {
+  const cum = [0]
+  for (let i = 1; i < src.length; i++) cum.push(cum[i - 1]! + len(sub(src[i]!, src[i - 1]!)))
+  const total = cum[cum.length - 1]!
+  const out: V3[] = []
+  for (let i = 0, j = 0; i <= n; i++) {
+    const s = (i / n) * total
+    while (j < src.length - 2 && cum[j + 1]! < s) j++
+    const k = (s - cum[j]!) / (cum[j + 1]! - cum[j]! || 1)
+    out.push(add(mul(src[j]!, 1 - k), src[j + 1]!, k))
+  }
+  return out
+}
+
+/** Eyes, nose, snarl, fangs, tear lines and whisker dots, placed on the plain body field `f`; `carve` cuts them in,
+ * `inkAt`, `lineAt` and `shadeAt` colour them. */
+export function face(f: Field, eyeScale: number) {
   const S = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
     // on the front of the broad face, under the brow: both show head-on
@@ -1107,28 +1317,33 @@ function face(f: Field, eyeScale: number) {
     const n = norm(add(hit.n, hdir([1, 0, 0]), EYE_FWD))
     return { p: add(hit.p, n, -EYE_SINK * S - EYE_DEEP), n, up: hdir([0, 1, 0]), fwd: hdir([1, 0, 0]) }
   })
-  const sockets = eyes.map((e) => ({ c: add(e.p, e.n, (EYE_SINK + SOCKET_OUT) * S), r: 0.078 * S }))
-  // the cream spots over each eye: on the arc just clear of the rim, from straight up round toward the middle, where
-  // the face looks most squarely forward (so the whole patch lies on the forward tile plane, not stretched over the
-  // brow's turn onto the skull): rays from inside the head through the arc
-  const eyeSpots = eyes.map((e, i) => {
-    const inward: V3 = [0, 0, i === 0 ? -1 : 1]
-    let best: V3 = e.p
-    let score = -Infinity
-    for (let k = 0; k <= 12; k++) {
-      const a = (EYE_SPOT.arc[0] + ((EYE_SPOT.arc[1] - EYE_SPOT.arc[0]) * k) / 12) * (Math.PI / 180)
-      const over = add(add(e.p, e.up, Math.cos(a) * EYE_SPOT.d * S), inward, Math.sin(a) * EYE_SPOT.d * S)
-      const hit = hitSurface(f, hat(EYE_FROM), sub(over, hat(EYE_FROM)), 0.6)
-      if (hit.n[0] > score) {
-        score = hit.n[0]
-        best = hit.p
-      }
-    }
-    return best
+  const sockets = eyes.map((e) => ({ c: add(e.p, e.n, (EYE_SINK + SOCKET_OUT) * S), r: SOCKET_R * S }))
+  const orbits = eyes.map((e) => {
+    const ax = norm(cross(e.up, e.n))
+    return ellipsoid('orbit', add(e.p, e.n, ORBIT.out * S), mul(ORBIT.r, S), 0, [ax, cross(e.n, ax), e.n])
   })
+  const brows = browParts()
 
-  // nose: a rounded triangle on the dome, in its own frame (across, up, out along NOSE_AXIS)
-  const nc = hitSurface(f, hat([0.05, -0.095, 0]), NOSE_AXIS).p
+  // the snarl's cavity, and the head with it cut open (for the fangs' roots and the philtrum's end)
+  const mouthParts = MOUTH_CUT.flatMap(({ c, r, side }) => (side ? [1, -1] : [1]).map((sd) => ellipsoid('mouth', hat([c[0], c[1], c[2] * sd]), hr(r), 0, HEAD_AXES)))
+  const mouthC = hat([0.25, -0.16, 0])
+  const MOUTH_REACH = 0.26
+  const mouthCut = (x: number, y: number, z: number) => {
+    let d = Infinity
+    for (const m of mouthParts) d = smin(d, m.dist(x, y, z), 0.028)
+    return d
+  }
+  const open: Field = (x, y, z) => {
+    const d = f(x, y, z)
+    return Math.hypot(x - mouthC[0], y - mouthC[1], z - mouthC[2]) > MOUTH_REACH ? d : smax(d, -mouthCut(x, y, z), MOUTH_BLEND)
+  }
+  const up = hdir([0, 1, 0])
+  const fwd = hdir([1, 0, 0])
+  const tongue = ellipsoid('tongue', hat(TONGUE_C), hr(TONGUE_R), 0, HEAD_AXES)
+  const palate = ellipsoid('palate', hat(PALATE_C), hr(PALATE_R), 0, HEAD_AXES)
+
+  // nose: a broad rounded triangle on the dome, in its own frame (across, up, out along NOSE_AXIS)
+  const nc = hitSurface(f, hat([0.12, -0.04, 0]), NOSE_AXIS).p
   const across: V3 = [0, 0, 1]
   const nup = norm(cross(across, NOSE_AXIS))
   const ahead = (q: V3) => dot(sub(q, nc), NOSE_AXIS)
@@ -1144,97 +1359,102 @@ function face(f: Field, eyeScale: number) {
     return ellipsoid('nostril', add(p, n, 0.002), NOSTRIL_R, 0, [along, cross(n, along), n])
   })
 
-  // the mouth: one smile from corner to corner round the muzzle's front, along the lower edge of both whisker pads
-  // (a soft 'w', its middle up under the philtrum), then smoothed and dropped back onto the surface
-  const padArc = (side: number) => {
-    const out: V3[] = []
-    for (let i = 0; i <= SMILE.steps; i++) {
-      const phi = SMILE.from + ((SMILE.to - SMILE.from) * i) / SMILE.steps
-      out.push(hitSurface(f, hat([PAD_C[0] - 0.03, PAD_C[1], PAD_C[2] * side]), hdir([SMILE.fwd, -Math.cos(phi), Math.sin(phi) * side]), 0.4).p)
-    }
-    return out
-  }
-  // corner → middle along the left pad, then middle → corner along the right
-  const rough: V3[] = [...padArc(1).reverse(), ...padArc(-1)]
-  const snap = (p: V3): V3 => {
+  const snap = (g: Field, p: V3): V3 => {
     let q = p
-    for (let it = 0; it < 6; it++) q = add(q, gradient(f, ...q), -f(...q))
+    for (let it = 0; it < 6; it++) q = add(q, gradient(g, ...q), -g(...q))
     return q
   }
-  const resample = (src: V3[], n: number) => {
-    const cum = [0]
-    for (let i = 1; i < src.length; i++) cum.push(cum[i - 1]! + len(sub(src[i]!, src[i - 1]!)))
-    const total = cum[cum.length - 1]!
-    const out: V3[] = []
-    for (let i = 0, j = 0; i <= n; i++) {
-      const s = (i / n) * total
-      while (j < src.length - 2 && cum[j + 1]! < s) j++
-      const k = (s - cum[j]!) / (cum[j + 1]! - cum[j]! || 1)
-      out.push(add(mul(src[j]!, 1 - k), src[j + 1]!, k))
-    }
-    return out
-  }
-  let smile = resample(rough, MOUTH_STEPS)
-  for (let pass = 0; pass < 5; pass++)
-    smile = smile.map((p, i) => (i === 0 || i === smile.length - 1 ? p : snap(add(mul(p, 0.5), add(smile[i - 1]!, smile[i + 1]!), 0.25))))
-  const mid = smile[MOUTH_STEPS / 2]!
-  // the philtrum: straight down from under the nose's point to the smile's middle
+  // the philtrum: down the muzzle's front from under the nose's point to the upper lip's edge (found by stepping
+  // down the front until the rays fall into the mouth)
   const top = noseAt(0, NOSE_TRI[2]![1] - NOSE_ROUND - 0.006).p
-  const philtrum = resample([top, mid], 12).map(snap)
-  const up = hdir([0, 1, 0])
-  const smileR = smile.map((_, i) => {
-    const u = Math.abs((2 * i) / MOUTH_STEPS - 1)
-    return GROOVE_R.smile + (GROOVE_R.corner - GROOVE_R.smile) * smooth(0.7, 1, u)
+  const lt = hlocal(top)
+  let lip = top
+  for (let y = lt[1]; y > -0.2; y -= 0.004) {
+    const h = hitSurface(open, hat([0.15, y, 0]), fwd, 0.4).p
+    if (hlocal(h)[0] < hlocal(lip)[0] - 0.02) break
+    lip = h
+  }
+  const philtrum = resample([top, add(lip, up, 0.006)], 12).map((q) => snap(f, q))
+  const philR = philtrum.map(() => PHILTRUM_R)
+  const grooves: Part[] = [tube('groove', philtrum.map((q) => add(q, gradient(f, ...q), -PHILTRUM_R * 0.3)), philR, 0)]
+  // the fangs: each roots in the cavity's roof (upper) or floor (lower), found by a ray from the cavity's middle, and
+  // hangs (or rises) from there, curving a little back and in toward its point
+  const fangs: Part[] = []
+  for (const g of FANGS)
+    for (const side of [1, -1]) {
+      const dir = g.upper ? up : mul(up, -1)
+      const root = hitSurface(open, hat([g.at[0], -0.165, g.at[1] * side]), dir, 0.2).p
+      const inward: V3 = [0, 0, -side]
+      const tip = add(add(add(root, dir, -g.len), fwd, -0.008), inward, 0.004)
+      const mid = add(add(root, dir, -g.len * 0.5), fwd, 0.001)
+      fangs.push(tube('fang', [add(root, dir, 0.014), mid, tip], [g.r, g.r * 0.72, 0.0022], 0))
+    }
+  const teethField: Field = (x, y, z) => {
+    let d = Infinity
+    for (const t of fangs) d = Math.min(d, t.dist(x, y, z))
+    return d
+  }
+  const tb = bounds(fangs, 0.01)
+  const teethGeo = surfaceNets(teethField, tb.min, tb.max, TEETH_H)
+  {
+    const tp = teethGeo.attributes.position as THREE.BufferAttribute
+    const col = new Float32Array(tp.count * 3)
+    const [cw, cr] = [srgb(FANG_RGB), srgb(FANG_ROOT_RGB)]
+    const c = new THREE.Color()
+    for (let i = 0; i < tp.count; i++) {
+      // warmer where it sinks into the gum
+      const q: V3 = [tp.getX(i), tp.getY(i), tp.getZ(i)]
+      c.copy(cw).lerp(cr, smooth(0.004, -0.006, open(...q))).toArray(col, i * 3)
+    }
+    teethGeo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  }
+  const teeth: Nose = { p: mouthC, geometry: teethGeo }
+
+  // the tear lines: from each eye's inner corner down the side of the muzzle, dropped onto the surface
+  // (on the surface with the eye sockets cut, so the line runs down into the socket's edge under the eye)
+  const socketed: Field = (x, y, z) => {
+    let d = f(x, y, z)
+    for (const o of orbits) d = smin(d, o.dist(x, y, z), ORBIT.blend)
+    for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
+    for (const b of brows) d = smin(d, b.dist(x, y, z), BROW_OVER)
+    return d
+  }
+  const tears = [1, -1].map((side) => {
+    const onto = ([x, y]: [number, number]) => hitSurface(socketed, hat([x, y, 0]), hdir([0.35, 0, side]), 0.4).p
+    let line = resample(TEAR.pts.map(onto), 16)
+    for (let pass = 0; pass < 3; pass++) line = line.map((q, j) => (j === 0 || j === line.length - 1 ? q : snap(socketed, add(mul(q, 0.5), add(line[j - 1]!, line[j + 1]!), 0.25))))
+    return line
   })
-  const sunk = (line: V3[], radii: number[]) => line.map((p, i) => add(p, gradient(f, ...p), -radii[i]! * 0.3))
-  const philR = philtrum.map(() => GROOVE_R.philtrum)
-  const grooves: Part[] = [tube('groove', sunk(smile, smileR), smileR, 0), tube('groove', sunk(philtrum, philR), philR, 0)]
-  // the upper-lip bead: along the smile, just above it (the pads' lower edge swells over the groove)
-  const bead = smile.map((p, i) => {
-    const n = gradient(f, ...p)
-    const r = smileR[i]!
-    return add(add(add(p, n, -r * 0.3), norm(tangent(up, n)), r * 0.95), n, r * 0.25 - LIP * 0.3)
-  })
-  const lips: Part[] = [tube('lip', bead, smileR.map((r) => Math.max(LIP, r * 0.8)), 0)]
-  // the ink runs a little under the groove's middle, on its lower wall, which still shows from above past the lip
-  const inkLines: { pts: V3[]; normals: V3[]; w: (t: number) => number }[] = [
-    {
-      pts: smile.map((p, i) => add(p, norm(tangent(up, gradient(f, ...p))), -smileR[i]! * 0.35)),
-      normals: smile.map((p) => gradient(f, ...p)),
-      // a clean line along the pads, fading out at the corners
-      w: (t) => MOUTH_LINE.smile + 0.004 * smooth(0.9, 1, Math.abs(2 * t - 1)),
-    },
-    {
-      // the philtrum's line stops just short of the nose
-      pts: philtrum,
-      normals: philtrum.map((p) => gradient(f, ...p)),
-      w: (t) => MOUTH_LINE.philtrum + 0.004 * (1 - smooth(0, 0.2, t)),
-    },
-  ]
-  const mouthC = mul(
-    smile.reduce((a, q) => add(a, q), [0, 0, 0] as V3),
-    1 / smile.length,
-  )
-  const mouthR = Math.max(...smile.map((q) => len(sub(q, mouthC))), ...philtrum.map((q) => len(sub(q, mouthC)))) + 0.05
-  /** the mouth's ink line at p (see tileMaterial's `line`): the offset along the surface to the nearest line point,
-   * and its taper there */
+
+
+  /** the inked lines (see tileMaterial's `line`): the philtrum and the tear marks, each a polyline on the surface with
+   * its half-width along it (0 … 1). (No furrow or inked creases between the brows: at tile size they read as cracked,
+   * broken tiles; the frown is the brows' sculpted V.) */
+  const inkLines = [
+    // the philtrum stops just short of the nose
+    { pts: philtrum, w: (u: number) => -PHILTRUM_LINE - 0.004 * (1 - smooth(0, 0.2, u)) },
+    // the tear marks: bold at the eye's inner corner, tapering to a point at the top of the whisker pad
+    ...tears.map((pts) => ({ pts, w: (u: number) => TEAR.w[0] + (TEAR.w[1] - TEAR.w[0]) * smooth(0, 1, u) })),
+  ].map((l) => ({ ...l, n: l.pts.map((q) => gradient(f, ...q)), c: l.pts[Math.floor(l.pts.length / 2)]! }))
+  /** the offset along the surface from p to the nearest inked line, and that line's half-width there (negated) */
   const lineAt = (p: V3): [number, number, number, number] => {
-    if (len(sub(p, mouthC)) > mouthR) return [0.1, 0, 0, 0]
     let best: [number, number, number, number] = [0.1, 0, 0, 0]
     let bd = Infinity
-    for (const L of inkLines)
-      for (let i = 0; i < L.pts.length - 1; i++) {
-        const a = L.pts[i]!
-        const ab = sub(L.pts[i + 1]!, a)
+    for (const l of inkLines) {
+      if (len(sub(p, l.c)) > 0.15) continue
+      for (let i = 0; i < l.pts.length - 1; i++) {
+        const a = l.pts[i]!
+        const ab = sub(l.pts[i + 1]!, a)
         const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
         const off = sub(add(a, ab, k), p)
         const dd = dot(off, off)
         if (dd >= bd) continue
         bd = dd
-        const n = norm(add(mul(L.normals[i]!, 1 - k), L.normals[i + 1]!, k))
+        const n = norm(add(mul(l.n[i]!, 1 - k), l.n[i + 1]!, k))
         const t = tangent(off, n)
-        best = [t[0], t[1], t[2], L.w((i + k) / (L.pts.length - 1))]
+        best = [t[0], t[1], t[2], -l.w((i + k) / (l.pts.length - 1))]
       }
+    }
     return best
   }
 
@@ -1246,10 +1466,11 @@ function face(f: Field, eyeScale: number) {
   // paw toe creases: two short soft grooves down the front of each paw
   const toes: Part[] = []
   for (const k of LEGS) {
-    const [x, , z] = legPts(k)[2]!
+    const [x, , z] = ankle(k)
     for (const o of [-TOES.dz / 2, TOES.dz / 2]) {
       // from the top of the paw (on its cream, below the ankle) down its front
-      const a = hitSurface(f, [x + PAW.fwd, 0.095, z + o], [0.5, 1, 0], 0.2).p
+      // (starting below the ankle's orange, so the crease never crumples its tiles)
+      const a = hitSurface(f, [x + PAW.fwd, 0.075, z + o], [1, 0.6, 0], 0.2).p
       const b = hitSurface(f, [x + PAW.fwd, 0.04, z + o], [1, 0.15, 0], 0.2).p
       // a soft, shallow crease: a wide tube centred a little outside the surface
       const out = (q: V3) => add(q, gradient(f, ...q), TOE.out)
@@ -1264,14 +1485,18 @@ function face(f: Field, eyeScale: number) {
     return d
   }
 
-  /** the face carved into a field (`plain`: the same field before carving, for the nose pocket's depth) */
+  /** the face carved into a field */
   const carve =
     (base: Field): Field =>
     (x, y, z) => {
       const p: V3 = [x, y, z]
       let d = base(x, y, z)
+      for (const o of orbits) if (near(o, p, ORBIT.blend)) d = smin(d, o.dist(x, y, z), ORBIT.blend)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
-      for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), 0.014)
+      // the heavy brows over the sockets, jutting out over the tops of the eyes
+      for (const b of brows) if (near(b, p, BROW_OVER)) d = smin(d, b.dist(x, y, z), BROW_OVER)
+      if (Math.hypot(x - mouthC[0], y - mouthC[1], z - mouthC[2]) < MOUTH_REACH)
+        d = smin(smin(smax(d, -mouthCut(x, y, z), MOUTH_BLEND), tongue.dist(x, y, z), 0.01), palate.dist(x, y, z), 0.02)
       for (const g of grooves) if (near(g, p, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.008)
       for (const q of dots) {
         const r = len(sub(p, q))
@@ -1293,11 +1518,10 @@ function face(f: Field, eyeScale: number) {
     for (const o of nostrils) d = -smin(-d, o.dist(x, y, z), 0.004)
     return Math.max(d, tri(p), -b - NOSE_DEPTH, -ahead(p) - 0.06)
   }
-  const box = 0.075
+  const box = 0.085
   const geometry = surfaceNets(noseField, sub(nc, [box, box, box]), add(nc, [box, box, box]), NOSE_H)
   const npos = geometry.attributes.position as THREE.BufferAttribute
   const colors = new Float32Array(npos.count * 3)
-  const srgb = ([r, g, b]: Rgb) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
   const [cn, cd] = [srgb(NOSE_RGB), srgb(NOSTRIL_RGB)]
   const c = new THREE.Color()
   for (let i = 0; i < npos.count; i++) {
@@ -1309,13 +1533,26 @@ function face(f: Field, eyeScale: number) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const nose: Nose = { p: nc, geometry }
 
-  /** the whisker dots' ink (the mouth's is its line, lineAt) */
+  /** the ink at p (see MOUTH_INK): the whisker dots, the tear lines, and round the mouth its dark lip line (the
+   * cavity's distance, less its width) turning to the rose of its walls (the depth below the uncut surface) */
   const inkAt = (p: V3) => {
     let d = 1
     for (const q of dots) d = Math.min(d, len(sub(p, q)) - WHISKER_INK)
+    d = Math.max(d, DARK_FLOOR)
+    const mc = len(sub(p, mouthC)) < MOUTH_REACH ? mouthCut(...p) : 1
+    // (gated well outside the lip line's edge, so the ink is continuous where it crosses zero: a gate just past LIP_W
+    // made it jump from 1 to ~0 between neighbouring vertices, and the line's edge snapped to the mesh — a sawtooth)
+    if (mc < 0.045) {
+      // (the depth term only near the cavity: the carved eye sockets are below the uncut surface too)
+      // (the depth counted from a little under the uncut surface: the lip's rounded edge dips under it, and stays dark)
+      d = Math.min(d, Math.max(-0.03, mc - LIP_W + 2 * Math.min(0, f(...p) + LIP_ROLL)))
+      // the tongue's top, lighter
+      const td = tongue.dist(...p)
+      if (td < 0.01) d = Math.min(d, -0.035 + (td - 0.002) * 3)
+    }
     return d < 0.05 ? d : 1
   }
-  /** a baked darkening in the toe creases and round the eyes, in their sockets */
+  /** a baked darkening in the toe creases, round the eyes in their sockets, and deep in the mouth */
   const shadeAt = (p: V3) => {
     const d = nearest(toes, p, 0.02)
     let sh = d > 0.01 ? 1 : 1 - 0.5 * (1 - smooth(-0.004, 0.01, d))
@@ -1327,15 +1564,28 @@ function face(f: Field, eyeScale: number) {
       const k = 1 - smooth(so.r - 0.004, so.r + SOCKET_SHADE.width, r)
       sh = Math.min(sh, 1 - SOCKET_SHADE.dark * k * (1 - SOCKET_SHADE.lid + SOCKET_SHADE.lid * lid))
     })
+    if (len(sub(p, mouthC)) < MOUTH_REACH && mouthCut(...p) < 0.04) sh = Math.min(sh, 1 - MOUTH_BACK_SHADE * smooth(0.01, 0.06, -f(...p)))
+    // the shadow under each heavy brow, over the eye: the frown's 'V' reads head-on in any light
+    const l = hlocal(p)
+    const az = Math.abs(l[2])
+    if (l[0] > BROW_SHADE.x[0] && az > 0.02 && az < 0.21) {
+      const below = lerpTable(BROW_LINE, az) - l[1]
+      const k = smooth(0, 0.014, below) * (1 - smooth(BROW_SHADE.reach * 0.5, BROW_SHADE.reach, below)) * smooth(BROW_SHADE.x[0], BROW_SHADE.x[1], l[0])
+      sh = Math.min(sh, 1 - BROW_SHADE.dark * k)
+    }
     return sh
   }
-  return { eyes, eyeSpots, nose, mouth: [...smile, ...philtrum], carve, inkAt, lineAt, shadeAt }
+  const mouth = [...philtrum, ...resample([hat([0.36, -0.165, 0]), hat([0.2, -0.165, 0.12])], 8), ...resample([hat([0.36, -0.165, 0]), hat([0.2, -0.165, -0.12])], 8)]
+  return { eyes, nose, teeth, mouth, tears, carve, inkAt, lineAt, shadeAt }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
 /** the share of sampled flaps kept, per bone (BONES order): a sparse fringe on the back line and the cheek ruffs; none on
  * the ears, legs or tail (single flat tiles along the round tail read as debris) */
-const FLAP_KEEP = [0.06, 0.06, 0.18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const FLAP_KEEP = [0.5, 0.5, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/** the back's fringe: a tab every this far along the spine (x), an even run rather than a few loose tiles */
+const SPINE_FLAPS = 0.07
 
 /**
  * Silhouette flaps, grouped by the bone they ride on, thinned per bone (FLAP_KEEP). Only on the back line (body and
@@ -1361,8 +1611,10 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
         // the cheek ruffs only, framing the face: their outer sides, behind the eyes (so none stick out of the face
         // head-on), below the ears and in front of the back of the skull; sampled on the left cheek only and
         // mirrored (below), so the two ruffs match
-        if (p[2] < 0 || l[2] < 0.2 || l[0] > 0.02 || l[0] < -0.14 || l[1] > -0.02 || l[1] < -0.2) return null
+        if (p[2] < 0 || l[2] < 0.2 || l[0] > -0.07 || l[0] < -0.17 || l[1] > -0.02 || l[1] < -0.2) return null
       } else if (len(l) < 0.34) return null
+      // the back's fringe: a sparse run right along the spine (a few tiles off to its sides read as damage)
+      else if ((b === 0 || b === 1) && (Math.abs(p[2]) > 0.025 || ((p[0] / SPINE_FLAPS) % 1 + 1) % 1 > 0.22)) return null
       return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? PALETTE[r] : null
     },
     (p) => {
@@ -1377,10 +1629,15 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
     const b = dominant(weights(f.p))
     // the body's and neck's: only along the top line
     if ((b === 0 || b === 1) && f.n[1] < 0.45) continue
+    if (b === HEAD_BONE) {
+      // the cheek ruffs' fringe small and lying back, so it frames the face without sticking out of it as tabs
+      f.scale *= 0.75
+      f.lift *= 0.6
+    }
     if (f.n[1] > 0.6) {
       // small and nearly flat on top, so the back line stays smooth
-      f.scale *= 0.7
-      f.lift *= 0.55
+      f.scale *= 0.6
+      f.lift *= 0.4
     }
     out[b]!.push(f)
     // the right cheek's ruff mirrors the left's
@@ -1418,18 +1675,15 @@ const collarPocket =
   }
 
 function collarPiece(plain: Field, weights: (p: V3) => Float64Array): Collar {
-  // the coat's surface a little proud (fuller along the band's middle), inside the slab and the reach, a slab down
-  // into the body
+  // the coat's surface a little proud (fuller along the band's middle, dipping under the coat at its edges), inside the
+  // slab and the reach, a slab down into the body
   const field: Field = (x, y, z) => {
     const l: V3 = [x, y, z]
     const sl = collarSlab(l)
     const out = Math.max(sl, collarRadial(l))
     if (out > 0.02) return out
     const b = plain(...collarWorld(l))
-    // across the chest it hangs off the breast a little, thickest along its lower (body-side) edge, as a real collar
-    // does, so its lower bands face forward instead of down the breast's slope (seen head-on, all three are even)
-    const hang = COLLAR.hang * smooth(0.04, 0.24, x) * (1 - y / COLLAR_H) * smooth(0, COLLAR.round, -sl)
-    const proud = COLLAR.proud + COLLAR.bulge * smooth(0, COLLAR.round, -sl) ** 0.7 + hang
+    const proud = -COLLAR.dip + (COLLAR.dip + COLLAR.proud) * smooth(0, COLLAR.edge, -sl) + COLLAR.bulge * smooth(0, COLLAR.round, -sl) ** 0.7
     return Math.max(b - proud, sl, -b - COLLAR.depth, collarRadial(l))
   }
   const R = COLLAR.reach + 0.02
@@ -1446,7 +1700,8 @@ function collarPiece(plain: Field, weights: (p: V3) => Float64Array): Collar {
   const data = new Uint8Array(dims[0] * dims[1] * dims[2])
   for (let j = 0; j < dims[1]; j++) {
     const y = min[1] + (j + 0.5) * COLLAR_VOX
-    const band = COLLAR_BANDS[Math.min(2, Math.max(0, Math.floor(y / (COLLAR.rows * TILE_H))))]!
+    const row = Math.floor(y / TILE_H)
+    const band = COLLAR_BANDS[row < COLLAR.rows[0]! ? 0 : row < COLLAR.rows[0]! + COLLAR.rows[1]! ? 1 : 2]!
     const r = REGIONS.indexOf(band)
     for (let k = 0; k < dims[2]; k++) for (let i = 0; i < dims[0]; i++) data[i + dims[0] * (j + dims[1] * k)] = r
   }
@@ -1463,6 +1718,8 @@ export interface Jaguar {
   tiles: Tiles
   eyes: EyeSpec[]
   nose: Nose
+  /** the four fangs, one vertex-coloured piece riding the head */
+  teeth: Nose
   collar: Collar
   /** silhouette flaps per bone */
   flaps: Flap[][]
@@ -1494,15 +1751,32 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
  */
 const FACE_BIAS = 0.35
 const FACE_SPAN: [number, number] = [0.1, 0.16]
-const FACE_UP: [number, number] = [0.42, 0.66]
+const FACE_UP: [number, number] = [0.66, 0.84]
+/** …and further back over the forehead above the eyes (FOREHEAD_SPAN, from head-local y FOREHEAD_Y up), so the
+ * face's rows run on up the forehead and the seam where they turn onto the crown lies high on the dome, not across
+ * the brow (the cheeks keep FACE_SPAN: forward-plane tiles on their sides stretch) */
+const FOREHEAD_SPAN: [number, number] = [0.02, 0.1]
+const FOREHEAD_Y: [number, number] = [0.03, 0.08]
+const faceSpan = (hx: number, hy: number) => {
+  const k = smooth(FOREHEAD_Y[0], FOREHEAD_Y[1], hy)
+  return smooth(FACE_SPAN[0], FACE_SPAN[1], hx) * (1 - k) + smooth(FOREHEAD_SPAN[0], FOREHEAD_SPAN[1], hx) * k
+}
 /** …except on the muzzle (head-local x past MUZZLE_ZONE[0], y below MUZZLE_ZONE[1]): the whisker pads' tops beside
  * the nose keep the forward plane while they face it at all (BIAS_FACING), so their tiles lie in the rows of the
  * muzzle's front instead of standing up there in a tie between the forward and the upward plane */
 const MUZZLE_ZONE: [number, number] = [0.14, 0.0]
+/** the forehead's one seam: below this head-local height the face's tiles (the forward plane), above it the crown's
+ * (the upward plane), pinned by a strong bias with a sharp step (w) across the front of the head (head-local |z| under
+ * z[0], fading out by z[1]), so the two fields of rows meet on one clean line instead of flipping tile by tile over
+ * the lumpy brows */
+const FOREHEAD_SEAM = { y: 0.135, w: 0.006, k: 0.45, z: [0.13, 0.19] as [number, number] }
+/** the seam's bias counts where the surface faces its plane at least this much (so the temples, facing the side, keep
+ * the side plane: forward-plane tiles there stretch into glassy smears) */
+const SEAM_FACING: [number, number] = [0.4, 0.6]
 const PAW_BIAS = 0.4
 const NECK_BIAS = 0.25
 const BELLY_BIAS = 0.25
-const BACK_BIAS = 0.1
+const BACK_BIAS = 0.22
 const TAIL_BIAS = 0.18
 
 /** a plane's bias only counts where the surface faces that plane at least this much (|n| component, faded over the
@@ -1522,7 +1796,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings): Jaguar {
   const parts = bodyParts()
   const plain = jaguarField(parts)
-  const { eyes, eyeSpots, nose, mouth, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
+  const { eyes, nose, teeth, mouth, tears, carve, inkAt, lineAt, shadeAt } = face(plain, eyeScale)
   const f = collarPocket(carve(plain))
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
@@ -1549,7 +1823,7 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings)
     shade[i] = sh
     const w = weights(p)
     const n: V3 = [nrm.getX(i), nrm.getY(i), nrm.getZ(i)]
-    const [hx, hy] = hlocal(p)
+    const [hx, hy, hz] = hlocal(p)
     let legs = 0
     for (let j = 0; j < 4; j++) legs += w[UP_BONE + j]! + w[LOW_BONE + j]!
     const tail = w[TAIL_BONE]! + w[TAIL_BONE + 1]! + w[TAIL_BONE + 2]! + w[TAIL_BONE + 3]!
@@ -1560,7 +1834,7 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings)
       facing(0) *
       (FACE_BIAS *
         w[HEAD_BONE]! *
-        smooth(FACE_SPAN[0], FACE_SPAN[1], hx) *
+        faceSpan(hx, hy) *
         (1 - smooth(FACE_UP[0], FACE_UP[1], nu) * (1 - smooth(MUZZLE_ZONE[0] - 0.02, MUZZLE_ZONE[0] + 0.02, hx) * smooth(MUZZLE_ZONE[1] + 0.02, MUZZLE_ZONE[1] - 0.02, hy))) *
         (1 - smooth(FACE_DOWN[0], FACE_DOWN[1], -nu)) +
         PAW_BIAS * legs * smooth(PAW.top + 0.03, PAW.top - 0.01, p[1]) * smooth(0, 0.3, n[0]))
@@ -1575,6 +1849,11 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings)
     // …and the chin's underside, nearer the middle, on the ground plane (y): one calm field of rows under the chin
     // rather than a tie with the forward plane
     bias[i * 3 + 1] = CHIN_BIAS * w[HEAD_BONE]! * smooth(CHIN_DOWN[0], CHIN_DOWN[1], -n[1]!) * smooth(JAW_SIDE[1], JAW_SIDE[0], Math.abs(n[2]!))
+    // the forehead's seam: the face's plane below the line, the crown's above
+    const seam = FOREHEAD_SEAM.k * w[HEAD_BONE]! * smooth(FOREHEAD_SEAM.z[1], FOREHEAD_SEAM.z[0], Math.abs(hz)) * smooth(-0.04, 0.02, hx)
+    const above = smooth(FOREHEAD_SEAM.y - FOREHEAD_SEAM.w, FOREHEAD_SEAM.y + FOREHEAD_SEAM.w, hy)
+    bias[i * 3] = bias[i * 3]! + seam * (1 - above) * smooth(SEAM_FACING[0], SEAM_FACING[1], Math.abs(n[0]))
+    bias[i * 3 + 1] = bias[i * 3 + 1]! + seam * above * smooth(SEAM_FACING[0], SEAM_FACING[1], Math.abs(n[1]))
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
@@ -1583,26 +1862,28 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings)
   addSkin(body, weights)
   // marks keep off the face's features and the ears
   // (well clear of the eyes: on the brow ledge over them a spot foreshortens into an eyebrow-like dash)
-  const keepOff = [...eyes.map((e) => ({ p: e.p, r: 0.13 * eyeScale })), ...eyeSpots.map((p) => ({ p, r: 0.05 })), { p: nose.p, r: 0.09 }]
+  const brows = browParts()
+  const keepOff = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.09 }, ...tears.flat().map((p) => ({ p, r: 0.03 }))]
   const skip = (p: V3) => {
     if (keepOff.some((a) => len(sub(p, a.p)) < a.r)) return true
     const l = hlocal(p)
     // the head's marks: not on the cream muzzle, the lower cheeks or the ears
-    // (nor between the eyes and brows, where the brick grid's stagger turns a small spot into a 'T' right in the face)
-    if (
-      len(sub(p, HEAD_C)) < 0.42 &&
-      (l[1] < -0.04 || l[1] > SKULL_TOP - 0.01 || (l[0] > 0.12 && l[1] < 0.02) || (l[0] > 0.1 && Math.abs(l[2]) < 0.1 && l[1] < 0.17))
-    )
+    // (nor between the eyes, where the brick grid's stagger turns a small spot into a 'T' right in the face, nor down
+    // the nose bridge)
+    // (the crown and forehead take the head's small dots: see markSites)
+    if (len(sub(p, HEAD_C)) < 0.42 && (l[1] < -0.04 || l[0] > 0.24 || (l[0] > 0.12 && l[1] < 0.02) || (l[0] > 0.1 && Math.abs(l[2]) < 0.06 && l[1] < 0.16)))
       return true
+    // (nor on the heavy brows, where a dot reads as an eyebrow)
+    if (brows.some((b) => b.dist(...p) < 0.022)) return true
     return EARS.some((e) => e.solid.dist(...p) < 0.02)
   }
   const marks = markSites(plain, skip, under)
   // the grid's cells centred on multiples of VOX
   const gmin = b.min.map((v) => (Math.floor(v / VOX) - 0.5) * VOX) as V3
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - gmin[i]!) / VOX) + 1) as V3
-  const tiles = paint(parts, plain, gmin, dims, { marks, eyeSpots: eyeSpotMarks(plain, eyeSpots), under })
+  const tiles = paint(parts, plain, gmin, dims, { marks, under })
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.05 }))]
-  return { body, tiles, eyes, nose, collar: collarPiece(plain, weights), flaps: bodyFlaps(body, tiles, flapSettings, weights, avoid) }
+  return { body, tiles, eyes, nose, teeth, collar: collarPiece(plain, weights), flaps: bodyFlaps(body, tiles, flapSettings, weights, avoid) }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1668,7 +1949,7 @@ const twitch = (t: number, period: number, at: number, w = 0.28) => {
 /** The relaxed prowl on the spot, with a slow breath, twitching ears and a slow S-swinging tail. */
 export function walkPose(t: number, headYaw = 0, a: WalkAmount = WALK_AMOUNT): JaguarPose {
   const ph = (2 * Math.PI * t) / a.stride
-  const hip = LEG_PHASE.map((o, i) => a.legs * (i < 2 ? 0.34 : 0.3) * Math.sin(ph + o)) as JaguarPose['hip']
+  const hip = LEG_PHASE.map((o, i) => a.legs * (i < 2 ? 0.4 : 0.36) * Math.sin(ph + o)) as JaguarPose['hip']
   // the knee folds while the leg swings forward, lifting the paw clear
   const knee = LEG_PHASE.map((o) => a.knees * 0.8 * Math.max(0, Math.cos(ph + o)) ** 1.3) as JaguarPose['knee']
   // the tail swings in a slow S (one swing per two strides), each bone lagging the one before
@@ -1680,7 +1961,7 @@ export function walkPose(t: number, headYaw = 0, a: WalkAmount = WALK_AMOUNT): J
     bob: -0.012 * a.legs * (1 - Math.cos(2 * ph)),
     breath: 1 + a.breathe * 0.01 * Math.sin((2 * Math.PI * t) / 3.6),
     // the shoulders roll a little with each step
-    roll: a.legs * 0.055 * Math.sin(ph),
+    roll: a.legs * 0.08 * Math.sin(ph),
     // the head low and steady, a slight nod
     neck: a.head * 0.03 * Math.sin(2 * ph + 1.1),
     nod: a.head * 0.075 * Math.sin(2 * ph + 0.4),

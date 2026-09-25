@@ -1,6 +1,7 @@
 // PROTOTYPE — el jaguar prowling on a plain stage (?view=side|threequarter|front|withfox|rear|top, ?freeze=1, ?panel=0).
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
-// to the fox. The collar is its own tile-paper piece on the same skeleton (see Collar in ./jaguar.ts). ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
+// to the fox. The collar is its own tile-paper piece on the same skeleton (see Collar in ./jaguar.ts); the nose pad and
+// the fangs are vertex-coloured pieces riding the head. ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips);
 // ?knobs=relief:0.7,… look overrides. Not frozen, an animation panel (../paper/AnimPanel.tsx) drives the prowl (?panel=0
 // hides it, for clean walk captures).
@@ -54,22 +55,41 @@ interface ViewConfig {
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 /** no paper on the bare regions (the nose is its own piece; the mouth and whisker dots are ink: see MOUTH_INK) */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+/** the lids: the coat's golden orange, a touch deeper than the paper's so it matches the lit tiles */
+const LID_COLOR = '#e8962a'
 const EYE: EyeStyle = {
-  scale: 1.3,
+  // smaller than a baby-faced cartoon's
+  scale: 0.8,
   mound: false,
-  iris: 0.64,
+  // the iris fills almost the whole opening between the lids, and round it the eyeball is a deeper amber, not white:
+  // no white shows (an intense stare, not a googly eye)
+  iris: 0.72,
+  ball: '#c7801a',
   rim: 'pink',
   gaze: 'camera',
   // one slim rim, a deep brown (the rosettes' colour), lying right on the eyeball's visible edge in its socket (see
   // EYE_SINK in ./jaguar.ts), like a lid, with no coat showing between them
-  rimColors: ['#3e2616', '#f4c4b8'],
+  // (the coat's orange: the almond's lash lines outline the eye, not a round dark ring)
+  rimColors: [LID_COLOR, '#f4c4b8'],
   rimTube: 0.0032,
   rimRadius: 0.0555,
   innerTube: 0,
-  // a golden amber iris, round pupil
-  irisColor: '#c98612',
+  // a golden-yellow iris with a clear dark pupil (≈40% of the iris, a touch taller than wide, lifted in front of the
+  // domed iris so all of it shows), the glint inside the iris at the pupil's upper edge (clear of both lids)
+  irisColor: '#f5c61c',
+  pupil: 0.4,
+  pupilLift: 0.015,
+  pupilAspect: 1.15,
+  glint: [0.28, 0.24],
   slide: 1.2,
   converge: 0.5,
+  // lids of the head's own golden coat: the upper one slanting down toward the nose (the frown, under the sculpted
+  // brow that overhangs it) with a thin dark lash line along its edge, the lower one rising toward the outer corner.
+  // Both are arched (see EyeLid), so they meet at the corners: an almond opening about half the eye's height, its
+  // corners on one slanting line (the tilt) — an intense stare, not a sleepy slit. (Just deep enough that the iris
+  // never pokes through them.)
+  lid: { color: LID_COLOR, cover: 0.28, tilt: 0.36, arch: 0.42, line: { color: '#2a1c14', width: 0.14 }, depth: 0.8 },
+  lowerLid: { color: LID_COLOR, cover: 0.22, tilt: 0.36, arch: 0.3, line: { color: '#2a1c14', width: 0.1 }, depth: 0.8 },
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (see FLAP_KEEP in ./jaguar.ts for how few are kept). */
@@ -89,21 +109,24 @@ const EYE_HIDE = 0.18
 const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
 
 const VIEWS: Record<JaguarView, ViewConfig> = {
-  side: { bg: '#ffffff', cam: [-0.08, 0.82, 4.8], target: [-0.08, 0.58, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.22 },
+  // (the head turned a little toward the camera, so the forward-looking eye shows under its brow in profile)
+  side: { bg: '#ffffff', cam: [-0.08, 0.82, 4.8], target: [-0.08, 0.58, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.32 },
   threequarter: { bg: '#ffffff', cam: [3.05, 1.72, -2.9], target: [-0.02, 0.62, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: -0.15 },
-  // head-on at about the eyes' height, so the collar's front under the chin isn't seen edge-on from above
-  front: { bg: '#ffffff', cam: [3.4, 0.9, 0], target: [0, 0.62, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0 },
+  // head-on at about the eyes' height, so the collar's front under the chin isn't seen edge-on from above; from further
+  // off with a longer lens, so the head (well forward of the legs) isn't blown up by the perspective
+  front: { bg: '#ffffff', cam: [5.4, 0.92, 0], target: [0, 0.6, 0], fov: 19, jaguar: AT_ORIGIN, fox: null, headYaw: 0 },
   withfox: {
     bg: '#8ec9f0',
-    // from their right and a little above, square on to the line they stand on and centred between them, so both are
-    // the same distance from the camera
-    cam: [-1.0, 2.0, -7.9],
-    target: [-1.0, 0.62, -1.0],
-    fov: 40,
-    // side by side at the same depth, both facing the same way: the fox a body length behind the jaguar's tail
+    // in profile from their left, as the side view, square on to the line they stand on and centred between them, so
+    // both are the same distance from the camera
+    cam: [-1.3, 1.3, 7.2],
+    target: [-1.3, 0.7, -1.0],
+    fov: 34,
+    // side by side at the same depth, both facing the same way (right): the fox, in its own side pose, a body length
+    // behind the jaguar's tail
     jaguar: { pos: [0.45, 0, -1.0], yaw: 0 },
     fox: [-2.25, 0, -1.0],
-    headYaw: -0.3,
+    headYaw: 0.32,
   },
   // from behind its left haunch, a little above: the ear backs' cream spots and the tail's S
   rear: { bg: '#ffffff', cam: [-3.3, 1.9, 2.7], target: [-0.15, 0.62, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.2 },
@@ -204,7 +227,8 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     })
     // the collar: its own paper piece in its own frame (so its tile rows run round the neck), riding the same
     // skeleton: the bind matrix takes its frame to the body's rest pose
-    const collarMat = tileMaterial(jaguar.collar.tiles, tileLook, COLLAR_PAPER(), { bias: true })
+    // (its tiles' relief a little flatter than the coat's: round a ring, each row's lifted lip reads as a coiled hoop)
+    const collarMat = tileMaterial(jaguar.collar.tiles, { ...tileLook, lift: (tileLook.lift ?? 0) * 0.5 }, COLLAR_PAPER(), { bias: true })
     const collar = new THREE.SkinnedMesh(jaguar.collar.geometry, collarMat.material)
     collar.bind(skeleton, new THREE.Matrix4().fromArray(jaguar.collar.frame))
     collar.frustumCulled = false
@@ -229,6 +253,9 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     // (a little glossy, so the domed pad catches a highlight)
     const nose = new THREE.Mesh(jaguar.nose.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }))
     attach[HEAD_BONE]!.add(nose)
+    // the fangs, cream-white and a little glossy
+    const teeth = new THREE.Mesh(jaguar.teeth.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }))
+    attach[HEAD_BONE]!.add(teeth)
     const group = new THREE.Group()
     group.add(body, collar, ...shells)
     const dispose = () => {
@@ -236,6 +263,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       collarMat.material.dispose()
       collarMat.texture.dispose()
       ;(nose.material as THREE.Material).dispose()
+      ;(teeth.material as THREE.Material).dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
@@ -248,6 +276,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     () => () => {
       jaguar.body.dispose()
       jaguar.nose.geometry.dispose()
+      jaguar.teeth.geometry.dispose()
       jaguar.collar.geometry.dispose()
     },
     [jaguar],
@@ -360,11 +389,11 @@ export function JaguarStage({
   const { controls: anim, panel } = useAnimControls(JAGUAR_ANIM, { hidden: freeze || !showPanel })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
-  // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
+  // the fox in its side pose (standing, not its run), seen from this stage's camera (in the fox's own space)
   const foxCfg = useMemo(() => {
     const at = cfg.fox ?? [0, 0, 0]
     const cam: [number, number, number] = [cfg.cam[0] - at[0], cfg.cam[1] - at[1], cfg.cam[2] - at[2]]
-    return withPaper({ ...FOX_VIEWS.threequarter, cam }, paper, knobs)
+    return withPaper({ ...FOX_VIEWS.side, cam }, paper, knobs)
   }, [cfg, paper, knobs])
   const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
   return (
@@ -378,7 +407,7 @@ export function JaguarStage({
         {!freeze && <Clock anim={anim} />}
         {cfg.fox && (
           <group position={cfg.fox}>
-            <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} />
+            <Fox view="side" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} clip="idle" />
           </group>
         )}
         <OrbitControls target={cfg.target} enableDamping />

@@ -37,15 +37,41 @@ export interface EyeStyle {
   slide?: number
   /** bias the gaze toward the head's forward (pupils turn in toward the beak/snout from the front) */
   converge?: number
-  /** an upper lid in this colour, covering `cover` of the iris's height */
-  lid?: { color: string; cover: number }
+  /** an upper lid in this colour, covering `cover` of the iris's height; `tilt` (rad) slants its edge down toward the
+   * head's front (the inner corner, for a frown: see Lid); `line`: a thin lash line of that colour along its edge,
+   * `width` rad of the cap wide; `depth`: the cap's depth scale (default 0.9; smaller lies flatter on the eye);
+   * `arch` (rad): tips the cap's axis back, away from the viewer, so its edge bows up in the middle and down at the
+   * corners (with a lower lid arched the same way, an almond whose corners meet; default 0, a straight edge) */
+  lid?: EyeLid
+  /** a lower lid, the same from below (with the upper lid, an almond eye) */
+  lowerLid?: EyeLid
+  /** the pupil's radius as a fraction of the iris's (default 0.5) */
+  pupil?: number
+  /** how far the pupil stands in front of the iris's centre (default 0.009: at a small `pupil` it sinks inside the
+   * domed iris and doesn't show; ~0.015 keeps a small pupil whole) and its height over its width (default 1: round;
+   * above 1, a slightly vertical cat's pupil) */
+  pupilLift?: number
+  pupilAspect?: number
+  /** the glint's centre, as fractions of the iris radius (default [0.32, 0.36]: upper right) */
+  glint?: [number, number]
+  /** the eyeball's colour round the iris (default white; a big cat's eye shows no white: a darker iris colour) */
+  ball?: string
+}
+
+export interface EyeLid {
+  color: string
+  cover: number
+  tilt?: number
+  line?: { color: string; width: number }
+  depth?: number
+  arch?: number
 }
 
 export const EYEBALL = 0.058
 
 /** `cam` is the camera position in the same space as the eye spec. */
 export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle }) {
-  const { quaternion, iris } = useMemo(() => {
+  const { quaternion, iris, inner } = useMemo(() => {
     const z = new THREE.Vector3(...e.n)
     const up = new THREE.Vector3(...e.up)
     const x = new THREE.Vector3().crossVectors(up, z).normalize()
@@ -56,7 +82,9 @@ export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: 
     // iris slides across the eyeball toward where it's looking
     const slide = EYEBALL * (1 - style.iris) * 0.9 * (style.slide ?? 1)
     const iris: [number, number] = [target.dot(x) * slide, target.dot(y) * slide]
-    return { quaternion, iris }
+    // which way the eye's x runs relative to the head's front (the eyes' frames mirror each other)
+    const inner = x.dot(new THREE.Vector3(...e.fwd)) >= 0 ? 1 : -1
+    return { quaternion, iris, inner }
   }, [e, cam, style])
   const ir = EYEBALL * style.iris
   return (
@@ -88,36 +116,65 @@ export function Eye({ e, cam, style }: { e: EyeSpec; cam: THREE.Vector3; style: 
       )}
       <mesh scale={[1, 1, 0.5]}>
         <sphereGeometry args={[EYEBALL, 32, 16]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.5} />
+        <meshStandardMaterial color={style.ball ?? '#ffffff'} roughness={0.5} />
       </mesh>
       <group position={[iris[0], iris[1], 0.024]}>
         <mesh scale={[1, 1, 0.35]}>
           <sphereGeometry args={[ir, 32, 16]} />
           <meshStandardMaterial color={style.irisColor ?? '#5b2410'} roughness={0.45} />
         </mesh>
-        <mesh position-z={0.009} scale={[1, 1, 0.35]}>
-          <sphereGeometry args={[ir * 0.5, 24, 12]} />
+        <mesh position-z={style.pupilLift ?? 0.009} scale={[1, style.pupilAspect ?? 1, 0.35]}>
+          <sphereGeometry args={[ir * (style.pupil ?? 0.5), 24, 12]} />
           <meshStandardMaterial color="#0c0605" roughness={0.4} />
         </mesh>
-        <mesh position={[ir * 0.32, ir * 0.36, 0.017]}>
+        <mesh position={[ir * (style.glint?.[0] ?? 0.32), ir * (style.glint?.[1] ?? 0.36), 0.017]}>
           <sphereGeometry args={[ir * 0.2, 12, 8]} />
           <meshBasicMaterial color="#ffffff" />
         </mesh>
       </group>
-      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} />}
+      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} />}
+      {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower />}
     </group>
   )
 }
 
-/** A cap over the top of the eyeball, its lower edge across the top of the iris. */
-function Lid({ ir, irisY, lid }: { ir: number; irisY: number; lid: { color: string; cover: number } }) {
+/** A cap over the top of the eyeball, its lower edge across the top of the iris (`lower`: over the bottom, its upper
+ * edge across the iris's bottom), turned by `tilt` about the eye's axis so its edge slants down toward the head's
+ * front (`inner`: +1 when the eye's x runs forward, −1 when it runs back). */
+function Lid({
+  ir,
+  irisY,
+  lid,
+  inner,
+  lower = false,
+}: {
+  ir: number
+  irisY: number
+  lid: EyeLid
+  inner: number
+  lower?: boolean
+}) {
   const r = EYEBALL * 1.04
   const edge = Math.min(r * 0.95, irisY + ir * (1 - 2 * lid.cover))
   const theta = Math.acos(edge / r)
+  // the cap's axis leans toward the front for the upper lid (its edge dips there), away for the lower one
+  const turn = -(lid.tilt ?? 0) * inner
+  const depth = lid.depth ?? 0.9
   return (
-    <mesh scale={[1, 1, 0.9]}>
-      <sphereGeometry args={[r, 32, 10, 0, Math.PI * 2, 0, theta]} />
-      <meshStandardMaterial color={lid.color} roughness={0.9} />
-    </mesh>
+    <group scale={[1, 1, depth]} rotation-z={lower ? Math.PI + turn : turn}>
+      <group rotation-x={-(lid.arch ?? 0)}>
+        <mesh>
+          <sphereGeometry args={[r, 32, 10, 0, Math.PI * 2, 0, theta]} />
+          <meshStandardMaterial color={lid.color} roughness={0.9} />
+        </mesh>
+        {/* the lash line: a band just below the lid's edge, a hair under the lid so the lid covers all but that band */}
+        {lid.line && (
+          <mesh scale={0.992}>
+            <sphereGeometry args={[r, 32, 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05]} />
+            <meshStandardMaterial color={lid.line.color} roughness={0.9} />
+          </mesh>
+        )}
+      </group>
+    </group>
   )
 }
