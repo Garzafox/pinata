@@ -372,6 +372,11 @@ Shape
   mouth (the cerdo's `JAW.fade`) and bring the chin's tip to just behind the snout's end, so the open mouth is a
   wedge under the snout. The slit's pocket reaches its depth from the line every way: clip it at the front
   (`SLIT.front`) or it cracks the nose.
+- A separate jaw that swings off a throat that stays put leaves a step under the chin, and the chin's underside turns
+  to face forward (a boot, the tortuga). Give the throat's skin a share of the jaw bone under the mouth's surface,
+  fading back along the neck, and the same share on the jaw's back face so the seam holds (the tortuga's `THROAT`).
+  One flat unlit colour for the mouth's side walls reads as a cardboard wedge from the side: shade them darker toward
+  the corners and up under the upper lip (`MEMBRANE_SHADE`).
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - A heavy animal (the vaca) reads heavy from the barrel's depth, not the legs' length: when the legs look short,
   deepen the belly and brisket (body depth ≈ leg length for cattle) instead of stretching the legs, which reads as a calf.
