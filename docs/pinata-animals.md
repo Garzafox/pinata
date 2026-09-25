@@ -220,6 +220,10 @@ tassel, wing tabs.
   it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
   template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
 - Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
+- An eat clip needs the mouth to reach the food: check it with forward kinematics on the pivots before posing. A
+  toy's neck is short for its height (the llama's natural graze stops ~0.5 above the ground; lying the neck flat or
+  stretching it read worse), so bring the food up to the mouth: the llama grazes a clump of tall paper grass shown
+  only while eating. Scrub exact frames with the animation panel's time input (it pauses).
 
 ## 8. Baking
 
@@ -390,6 +394,10 @@ Process
 - Many sessions in one worktree change the bake's source hash constantly: a render can show a stale or another
   session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
   into the server's cache key and re-shot when the server had baked its own copy).
+- The dev server (Vite 8) can keep running an edited builder: `ssrLoadModule` goes through the SSR environment's
+  module runner, whose own cache (`runner.evaluatedModules`) the bake plugin's change handler doesn't invalidate, so a
+  bake can come back from the old code (or fail on a name the old code lacks). Touching the file sometimes reloads it;
+  compare the served bake with a fresh one (a Vite SSR loader of your own) before trusting a render.
 - The verifier sees images only; give it close-ups, or it can't judge faces.
 - The loop can plateau and regress (the conejo went 6.3 → 6.5 → 6.3 → 6.5; round 2's haunch and muzzle beat round
   4's): each builder chases the last must-fix list. Have builders compare with the best earlier round's renders,
