@@ -130,6 +130,10 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   smile line and opened the stretched pocket floor is the dark back of the mouth. That floor needs a **near-black**
   ink band of its own (the burro's third `MOUTH_INK` band): opened, it is a big sheet facing the lights, and in plain
   dark plum it reads as a grey object in the mouth rather than a hollow. Keep the upper-lip bead.
+- **Keep the closed mouth thin** (the llama, whose head the user had already approved): the slit's two-cell gap reads
+  as a half-open grin at rest. Turn the jaw's rest pose up just enough to press the lower lip against the upper
+  (`JAW_SHUT` ≈ 2 × `SLIT.h` / the hinge's distance to the lips' front), and narrow the slit toward the corners, where
+  the jaw hardly moves (`SLIT.corner`), so the shut pose closes it all along; the eat clip opens it from there.
 
 ## 4. Texture: paint regions, paper, ink
 
@@ -175,6 +179,8 @@ tassel, wing tabs.
 - Thin curled surface cards for a crest; chunky flaps there read as blocks. A forelock must grow from the crest, not
   sit on a stem.
 - Flaps and cards ride their **dominant bone** (step 6).
+- No outline flaps where the skin is shared between bones (the llama keeps them only where one bone holds ≥ 95%):
+  riding one bone rigidly, they float off the skin as a joint bends far (the chest as the neck lowers to graze).
 
 ## 6. Rigging
 
