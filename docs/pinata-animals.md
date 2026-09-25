@@ -319,7 +319,8 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
 - **History** (the old loop: 8/10 with no must-fix, no variants): burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox
   5 → 7.5 in 3, ajolote 5 → 6.5 in 4, jaguar 5 → 6.5 in 4 and v2 6 → 6.5 in 4, llama 5.5 → 7 in 4 then 8 after 2
   head-only rounds, caballo 5.5 → 7 in 4 and v2 6 → 6.5 in 4, monarca 6 → 6.5 in 4, carnero 6 → 7 in 4, conejo
-  6.3 → 6.5 in 4 (after a hand-built v0). Add each new run here with its round kinds and who picked.
+  6.3 → 6.5 in 4 (after a hand-built v0). Tortuga 5 → 6 → 6.5 → 7 in 4, then flat (7, 7, 6.5, 6.8) over 4 more: from
+  round 4 each builder traded one defect for another. Add each new run here with its round kinds and who picked.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -354,6 +355,11 @@ Shape
 - Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
 - A mouth that can't open: a groove with no jaw bone and no interior behind it. Every animal must eat.
+- A hard shell over a soft body (the tortuga): cut the dome flat under the rim with a smooth max against a plane, so the
+  lip overhangs with a real undercut, and blend the neck, legs and tail into the soft body under it with a small k.
+  Pin the rim's vertices near the cut when simplifying, or its underside shreds. Keep the hood over the neck thin, and
+  paint its underside light: head-on, a dark underside either side of the head reads as fins. A neck raised into the
+  hood's fillet tears a skin fin when the head moves; keep it clear.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
@@ -397,6 +403,9 @@ Texture
 - Watch plane seams: muzzle tops (≈65° up) and three-plane corners; fix with `planeBias`, and keep colour edges off
   seams.
 - Ring bands: no jitter, on tile-row edges.
+- Plates (tortoise scutes): tile-painted seams tore into shards on the dome's 45–65° slopes; per-fragment seam ink
+  (the tortuga's `SEAM_INK`) over the plane changes hides them. A round areola in a thin ink ring reads as a porthole,
+  and its stepped fill as an arrow; make the rings follow the scute's own polygon.
 - Thin dark lines on a light field (wing veins): tile-painted they step into staircases and broken dashes; draw them
   as per-fragment ink over the tiles (the monarca's `wingInk`), which reads as leaded piping. Keep a pattern's
   signature ratio (a monarch's wing is ~60–65% orange; mostly black reads as a painted lady or a moth).
