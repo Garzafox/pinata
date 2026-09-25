@@ -26,7 +26,6 @@ import {
   MESH_SIMPLIFY,
   MODEL_SCALE,
   MONARCA_PAPER,
-  MOUTH_INK,
   type Monarca,
   type MonarcaPose,
   NECK,
@@ -62,7 +61,7 @@ interface ViewConfig {
 }
 
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
-/** no paper on the legs and proboscis (the mouth is ink: see MOUTH_INK) */
+/** no paper on the legs and proboscis */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
 const EYE: EyeStyle = {
   scale: 1.08,
@@ -211,7 +210,7 @@ function monarcaSkin(m: Monarca, cfg: ViewConfig, paper: PaperMode, strips: Stri
   }
   // the body's charcoal tiles with a lighter grout (dark edges on dark paper read as a stone ball)
   const bodyLook: TileLook = { ...tiles, shingle: Math.max(tiles.shingle, BODY_GROUT), lipShadow: (tiles.lipShadow ?? 0.15) * 0.6 }
-  const { material, texture } = tileMaterial(m.tiles, bodyLook, MONARCA_PAPER(cfg.tileScale), { bare: BARE, ink: MOUTH_INK, line: true, bias: true })
+  const { material, texture } = tileMaterial(m.tiles, bodyLook, MONARCA_PAPER(cfg.tileScale), { bare: BARE, bias: true })
   // the wings: the same mosaic with a gentler relief, so a wing seen edge-on stays a clean slab (no tile lips
   // catching the light as shards)
   const wingLook: TileLook = tiles.relief ? { ...tiles, relief: tiles.relief * WING_RELIEF, lift: (tiles.lift ?? 0.35) * WING_RELIEF, tilt: tiles.tilt * WING_RELIEF } : tiles

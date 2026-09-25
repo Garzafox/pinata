@@ -1,8 +1,8 @@
 // PROTOTYPE — la monarca: a piñata monarch butterfly, built procedurally once, in a rest pose, then posed by bones.
 //   body    — ONE smooth implicit surface (../paper/sdf.ts): a big round head, a plump thorax, a short chubby abdomen
 //             in soft segments and six short bent legs (unioned with a tiny blend, then blended on), all smooth-min'd.
-//             Eye sockets and a closed smile (one groove, an upper-lip bead and an ink line) are carved in, on a softly
-//             raised peach pad. The coiled proboscis is a swept tube on a thin disc, merged into the same mesh.
+//             Eye sockets are carved in (no mouth: a plain charcoal face). The coiled proboscis is a swept tube on a
+//             thin disc, merged into the same mesh.
 //             Space: +x forward (head), +y up, +z the butterfly's left. Model units: the butterfly is built ~1.7× its
 //             size next to the fox (MODEL_SCALE), its paper tile scaled to match, so in the world the tiles are the fox's.
 //   wings   — one piece per side: forewing and hindwing outlines (2D, smooth closed curves) blended into one field,
@@ -13,7 +13,7 @@
 //             border, pale spots in the apex, the pale orange underside; a charcoal body with white polka dots and pale
 //             abdomen rings (each one tile row, in the abdomen's own paper frame: see ABD_PAPER).
 //             ../paper/tileMaterial.ts lays one tile per region cell. Inked per fragment over the tiles (smooth edges):
-//             the wings' veins (black piping on raised ridges, WING_INK), the peach muzzle pad and the mouth (MOUTH_INK).
+//             the wings' veins (black piping on raised ridges, WING_INK).
 //   antennae— two swept tubes ending in round clubs, bare charcoal, meshed apart and hinged on the head.
 //   skin    — body vertices are weighted to three bones: root, head (neck pivot) and abdomen (waist pivot, rigid).
 //   flaps   — outline mode (they show at the silhouette only): a charcoal-and-white ruff on the thorax, a few tufts
@@ -45,8 +45,6 @@ const WING_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal: 1.5 }
 const UNDER_LIFT = 2.1
 /** the wings' tile-plane bias toward their faces' plane (see the wings' paper in buildMonarca) */
 const WING_PLANE_BIAS = 0.45
-/** Vertices this close to the mouth's ink line keep the fine mesh's spacing. */
-const INK_KEEP = 0.025
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -217,11 +215,8 @@ function abdomenPart(): Part {
   return tube('abdomen', pts, radii, 0.06, [0, -1, 0])
 }
 
-/** the round head, with the peach pad round the mouth raised a touch (see PAD) */
-function headPart(): Part {
-  const e = ellipsoid('head', HEAD_C, HEAD_R, 0.07)
-  return { ...e, br: e.br + PAD.h, dist: (x, y, z) => e.dist(x, y, z) - padBump([x, y, z]) }
-}
+/** the round head */
+const headPart = (): Part => ellipsoid('head', HEAD_C, HEAD_R, 0.07)
 
 export function bodyParts(): Part[] {
   return [
@@ -816,7 +811,7 @@ function wingBounds(side: 1 | -1): { min: V3; max: V3 } {
 
 // ── paint ───────────────────────────────────────────────────────────────────
 // 'body' first: a tile whose centre falls in an unpainted cell reads as charcoal
-export const REGIONS = ['body', 'orange', 'burnt', 'ochre', 'black', 'white', 'apricot', 'cream', 'pale', 'bare'] as const
+export const REGIONS = ['body', 'orange', 'burnt', 'ochre', 'black', 'white', 'apricot', 'pale', 'bare'] as const
 export type Region = (typeof REGIONS)[number]
 export const PALETTE: Record<Region, Rgb> = {
   // the wings' panes: a warm amber-orange (more yellow than the fox's red-orange), burnt by the roots
@@ -830,8 +825,6 @@ export const PALETTE: Record<Region, Rgb> = {
   apricot: [0xf9, 0xc7, 0x7e],
   // the body: a touch lighter than the wings' black
   body: [0x36, 0x2e, 0x2a],
-  // the muzzle's warm peach (the pad itself is inked: see MOUTH_INK)
-  cream: [0xf6, 0xc4, 0x9c],
   // the abdomen's rings: a warm grey-cream close to the body's value, so they mark the segments without a bee's stripes
   pale: [0xa8, 0x96, 0x80],
   bare: [0x2b, 0x25, 0x22],
@@ -867,34 +860,18 @@ export function wingRegion(m: WingMap, x: number, s: number, upper: boolean): Re
   return rd < 0.3 ? 'burnt' : 'orange'
 }
 
-/** the smile: head-centre yaw span (rad, each way), pitch at the middle, how much the corners rise (they curl up and
- * round the cheeks, so the smile still reads from three-quarters), groove radius */
-const MOUTH = { yaw: 0.54, pitch: -0.33, rise: 0.25, r: 0.013 }
-/**
- * The peach cheek-and-mouth pad: a soft oval round the smile, in the head's own angles (yaw from the front, pitch),
- * raised a touch proud of the head (`h`, falling off softly to its rim) and inked peach inside `edge` of its extent.
- */
-const PAD = { yaw: 0.68, pitch: -0.19, pitchR: 0.36, h: 0.011, edge: 0.86 }
-/** where p lies in the pad's oval: 0 at its middle, 1 at its rim */
-function padE(p: V3) {
+/** The face: an oval on the lower front of the head, in the head's own angles (yaw from the front, pitch). */
+const FACE = { yaw: 0.68, pitch: -0.19, pitchR: 0.36 }
+/** where p lies in the face's oval: 0 at its middle, 1 at its rim */
+function faceE(p: V3) {
   const dx = p[0] - HEAD_C[0]
   if (dx <= 0) return 9
   const yaw = Math.atan2(p[2], dx)
   const pitch = Math.atan2(p[1] - HEAD_C[1], Math.hypot(dx, p[2]))
-  return (yaw / PAD.yaw) ** 2 + ((pitch - PAD.pitch) / PAD.pitchR) ** 2
+  return (yaw / FACE.yaw) ** 2 + ((pitch - FACE.pitch) / FACE.pitchR) ** 2
 }
-const padBump = (p: V3) => PAD.h * (1 - smooth(0.25, 1.05, padE(p)))
-/**
- * The pad's peach is ink, not tiles, so its edge is one smooth oval (a stepped oval this small, four tiles across, reads
- * as a block): the ink below PAD_INK inside it, rising steadily out past its edge (roughly this many units per unit
- * of distance) to 1, clear of every band.
- */
-function padInk(p: V3) {
-  const sd = (Math.sqrt(padE(p)) - Math.sqrt(PAD.edge)) * HEAD_R[0] * PAD.pitchR
-  return Math.max(0.004, Math.min(1, PAD_INK + 5 * sd))
-}
-/** where the face's tiles are kept on its front plane: the pad and a margin round it */
-const inFaceBias = (p: V3) => padE(p) < 1.1
+/** where the face's tiles are kept on its front plane: the face and a margin round it */
+const inFaceBias = (p: V3) => faceE(p) < 1.1
 
 interface Spot {
   c: V3
@@ -912,7 +889,6 @@ function regionOf(name: string, p: V3, m: WingMap, spots: Spot[]): Region {
   }
   // the abdomen's rings are painted in its own paper frame (paintAbdomen)
   if (name === 'abdomen') return 'body'
-  // (the peach pad is ink over charcoal tiles: see padInk)
   for (const s of spots) if (Math.hypot(p[0] - s.c[0], p[1] - s.c[1], p[2] - s.c[2]) < s.r) return 'white'
   return 'body'
 }
@@ -1117,20 +1093,6 @@ const FACE_BIAS = 0.1
 const EYE_SINK = 0.03
 /** the crater's sphere centre sits this far out from the surface (× eye scale) */
 const SOCKET_OUT = 0.035
-const MOUTH_STEPS = 90
-/** the mouth's ink line: the amount added to the distance from it (more negative = wider), middle and corners */
-const MOUTH_LINE = { mid: -0.0068, corner: -0.0035 }
-/** the upper lip's bead radius */
-const LIP = 0.012
-/** the pad's ink (see padInk): below this, peach */
-const PAD_INK = 0.05
-/** The face's ink (per fragment, not per tile): the peach pad, smooth-edged, and over it the mouth, a dark crease along
- * the groove's floor, deeper in the middle. */
-export const MOUTH_INK: Ink = [
-  { below: PAD_INK, color: PALETTE.cream },
-  { below: 0.0026, color: [0x6a, 0x2a, 0x1c] },
-  { below: -0.0045, color: [0x2c, 0x12, 0x0c] },
-]
 /** the head's and thorax's white polka dots, each a round cluster of about 2×2 tiles: [direction from the centre, radius] */
 const HEAD_SPOTS: [V3, number][] = []
 const THORAX_SPOTS: [V3, number][] = [
@@ -1138,7 +1100,7 @@ const THORAX_SPOTS: [V3, number][] = [
   [[0.18, 0.95, -0.27], 0.037],
 ]
 
-/** Eyes, mouth, polka dots and antenna roots, placed on the plain body field `f`; `carve` cuts the face in. */
+/** Eyes, polka dots and antenna roots, placed on the plain body field `f`; `carve` cuts the face in. */
 function face(f: Field, eyeScale: number) {
   const S = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
@@ -1148,79 +1110,6 @@ function face(f: Field, eyeScale: number) {
   })
   const sockets = eyes.map((e) => ({ c: add(e.p, e.n, (EYE_SINK + SOCKET_OUT) * S), r: 0.078 * S }))
 
-  // the smile: a shallow upturned arc across the lower face, sampled from the head's centre, resampled evenly,
-  // smoothed and dropped back onto the surface
-  const rough: { p: V3; r: number }[] = []
-  for (let i = 0; i <= 16; i++) {
-    const u = (i / 16) * 2 - 1
-    const yaw = u * MOUTH.yaw
-    const pitch = MOUTH.pitch + MOUTH.rise * u * u
-    const { p } = hitSurface(f, HEAD_C, [Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)], 0.6)
-    rough.push({ p, r: MOUTH.r * (1 - 0.3 * u ** 4) })
-  }
-  const cum = [0]
-  for (let i = 1; i < rough.length; i++) cum.push(cum[i - 1]! + Math.hypot(...sub(rough[i]!.p, rough[i - 1]!.p)))
-  const total = cum[cum.length - 1]!
-  let line: V3[] = []
-  const radii: number[] = []
-  for (let i = 0, j = 0; i <= MOUTH_STEPS; i++) {
-    const s = (i / MOUTH_STEPS) * total
-    while (j < rough.length - 2 && cum[j + 1]! < s) j++
-    const k = (s - cum[j]!) / (cum[j + 1]! - cum[j]! || 1)
-    line.push(add(mul(rough[j]!.p, 1 - k), rough[j + 1]!.p, k))
-    radii.push(rough[j]!.r * (1 - k) + rough[j + 1]!.r * k)
-  }
-  const snap = (p: V3): V3 => {
-    let q = p
-    for (let it = 0; it < 6; it++) q = add(q, gradient(f, ...q), -f(...q))
-    return q
-  }
-  for (let pass = 0; pass < 6; pass++)
-    line = line.map((p, i) => (i === 0 || i === line.length - 1 ? p : snap(add(mul(p, 0.5), add(line[i - 1]!, line[i + 1]!), 0.25))))
-  const up: V3 = [0, 1, 0]
-  const pts: V3[] = []
-  const upper: V3[] = []
-  const normals = line.map((p) => gradient(f, ...p))
-  line.forEach((p, i) => {
-    const n = normals[i]!
-    const r = radii[i]!
-    const u = norm(tangent(up, n))
-    const P = add(p, n, -r * 0.3)
-    pts.push(P)
-    // the bead sits just above the groove, its foot meeting the groove's upper wall (an overhang folds the mesh into a
-    // ragged crease)
-    upper.push(add(add(P, u, r * 1.7), n, r * 0.3 - LIP * 0.35))
-    // the ink runs a little under the groove's middle, on its lower wall
-    line[i] = add(p, u, -r * 0.3)
-  })
-  const groove = tube('groove', pts, radii, 0)
-  const lip = tube('lip', upper, radii.map((r) => Math.max(LIP, r * 0.8)), 0)
-  const lineTaper = (t: number) => {
-    const mid = Math.abs(t - 0.5) * 2
-    return MOUTH_LINE.mid + (MOUTH_LINE.corner - MOUTH_LINE.mid) * smooth(0.55, 1, mid)
-  }
-  const mouthC: V3 = mul(line.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / line.length)
-  const mouthR = Math.max(...line.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.05
-  /** the mouth's ink line at p (see tileMaterial's `line`): the offset to the line along the surface, and its taper */
-  const lineAt = (p: V3): [number, number, number, number] => {
-    if (Math.hypot(...sub(p, mouthC)) > mouthR) return [0.1, 0, 0, 0]
-    let best: [number, number, number, number] = [0.1, 0, 0, 0]
-    let bd = Infinity
-    for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i]!
-      const ab = sub(line[i + 1]!, a)
-      const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
-      const c = add(a, ab, k)
-      const off = sub(c, p)
-      const d = dot(off, off)
-      if (d >= bd) continue
-      bd = d
-      const n = norm(add(mul(normals[i]!, 1 - k), normals[i + 1]!, k))
-      const t = tangent(off, n)
-      best = [t[0], t[1], t[2], lineTaper((i + k) / (line.length - 1))]
-    }
-    return best
-  }
   const antennae = [1, -1].map((side) => {
     const { p, n } = hitSurface(f, HEAD_C, [0.34, 0.88, 0.3 * side])
     return { root: p, n, side }
@@ -1235,8 +1124,6 @@ function face(f: Field, eyeScale: number) {
       let d = base(x, y, z)
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
       for (const b of bosses) d = smin(d, Math.hypot(x - b[0], y - b[1], z - b[2]) - ANTENNA_BOSS, 0.018)
-      if (near(lip, p, 0.04)) d = smin(d, lip.dist(x, y, z), 0.014)
-      if (near(groove, p, 0.04)) d = -smin(-d, groove.dist(x, y, z), 0.008)
       return d
     }
 
@@ -1244,7 +1131,7 @@ function face(f: Field, eyeScale: number) {
     ...HEAD_SPOTS.map(([dir, r]) => ({ c: hitSurface(f, HEAD_C, dir).p, r })),
     ...THORAX_SPOTS.map(([dir, r]) => ({ c: hitSurface(f, THORAX_C, dir).p, r })),
   ]
-  return { eyes, carve, lineAt, mouth: line, spots, antennae }
+  return { eyes, carve, spots, antennae }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1330,7 +1217,7 @@ function wingFlaps(wing: THREE.BufferGeometry, m: WingMap, s: OutlineFlapSetting
 
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Monarca {
-  /** head, thorax, abdomen, legs and proboscis: skinned to [root, head, abdomen]; carries `ink`, `inkLine` (the mouth)
+  /** head, thorax, abdomen, legs and proboscis: skinned to [root, head, abdomen]; carries `ink` (unused: constant)
    * and `planeBias` for tileMaterial */
   body: THREE.BufferGeometry
   /** rest-pose wings (left, right), hinged at ±SHOULDER; they carry the same (constant) paper attributes */
@@ -1357,13 +1244,10 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
   return { min, max }
 }
 
-/** constant paper attributes (no ink, no line, no plane bias) on a piece meshed apart */
+/** constant paper attributes (no ink, no plane bias) on a piece meshed apart */
 function plainPaper(g: THREE.BufferGeometry) {
   const n = (g.attributes.position as THREE.BufferAttribute).count
-  const line = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) line[i * 4] = 0.1
   g.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1))
-  g.setAttribute('inkLine', new THREE.BufferAttribute(line, 4))
   g.setAttribute('planeBias', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
   return g
 }
@@ -1391,25 +1275,18 @@ export function buildMonarca(eyeScale: number, flapSettings: OutlineFlapSettings
   const parts = bodyParts()
   const legs = parts[3]!
   const plain = fieldOf(parts)
-  const { eyes, carve, lineAt, mouth, spots, antennae } = face(plain, eyeScale)
+  const { eyes, carve, spots, antennae } = face(plain, eyeScale)
   const b = bounds(parts.slice(0, 3), 0.04)
   b.min[1] = Math.min(b.min[1]!, -0.36)
   const mesh = surfaceNets(carve(plain), b.min, b.max, MESH_H)
-  // the pad's and the mouth's ink; everything else plain paper
   plainPaper(mesh)
-  const inkLine = mesh.attributes.inkLine as THREE.BufferAttribute
-  const ink = mesh.attributes.ink as THREE.BufferAttribute
   const pos = mesh.attributes.position as THREE.BufferAttribute
   const lock = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
-    const l = lineAt([pos.getX(i), pos.getY(i), pos.getZ(i)])
-    inkLine.setXYZW(i, ...l)
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    const pad = padInk(p)
-    ink.setX(i, pad)
-    // the fine mesh is kept round the mouth, round the pad's edge, and round the waist's cut between the body's and the
-    // abdomen's paper frames, so the triangles spanning it stay small
-    lock[i] = Math.hypot(l[0], l[1], l[2]) < INK_KEEP || (pad > 0.005 && pad < 0.1) || (Math.abs(abdAxial(p) - ABD_SPLIT) < 0.02 && legs.dist(...p) > 0.02) ? 1 : 0
+    // the fine mesh is kept round the waist's cut between the body's and the abdomen's paper frames, so the triangles
+    // spanning it stay small
+    lock[i] = (Math.abs(abdAxial(p) - ABD_SPLIT) < 0.02 && legs.dist(...p) > 0.02) ? 1 : 0
   }
   const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify, lock) : mesh, plainPaper(proboscisGeometry())])
   addSkin(body, legs)
@@ -1459,7 +1336,6 @@ export function buildMonarca(eyeScale: number, flapSettings: OutlineFlapSettings
   }
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((pb.max[i]! - pb.min[i]!) / VOX) + 1) as V3
   const tiles = paint(all, fieldOf(parts.slice(0, 3)), wm, spots, pb.min, dims)
-  void mouth
   // on the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(mesh, flapSettings, legs)
   const wingTabs = wingFlaps(wingFine, wm, { ...flapSettings, density: flapSettings.density * 1.6, lift: 0.15, liftJitter: 0.08 })
