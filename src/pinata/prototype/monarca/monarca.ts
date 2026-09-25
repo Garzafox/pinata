@@ -36,10 +36,12 @@ export const VOX = 0.02
 /** Mesher cell size: the body, and the wings (finer, so even their rim is 5+ cells thick). */
 const MESH_H = 0.009
 const WING_MESH_H = 0.0075
-/** The body's and wings' simplification (the burro's): the surface moves at most 0.002, the normals weigh 8. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8 } }
-/** The wings' (whenever the body is simplified): their faces are nearly flat, so a looser fit, 70k → ~12k triangles each. */
-const WING_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal: 1.5 } }
+/** The body's simplification: the surface moves at most 0.004 (the tiles and relief are per pixel, so a small insect's
+ * round parts need few triangles), the normals weigh 5; about 9k triangles. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal: 5 } }
+/** The wings' (whenever the body is simplified): their faces are nearly flat, so a looser fit, and the veins' ink
+ * weighs 3, so the triangles line up along each ink edge instead of pinning every vertex near it; 70k → ~4.7k each. */
+const WING_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 1.5, ink: 3 } }
 /** the wings' underside, which faces away from the key light, lifted this much so its pale orange stays orange (the
  * tile material's `shade`) */
 const UNDER_LIFT = 2.1
@@ -317,11 +319,11 @@ const proboscisRadius = (u: number) => PROBOSCIS_R[0] + (PROBOSCIS_R[1] - PROBOS
 /** the coil, wound on a thin disc filling it (so no daylight shows between its turns from any side) */
 function proboscisGeometry() {
   const { c, u, v, w } = coilFrame()
-  const disc = new THREE.SphereGeometry(1, 24, 12)
+  const disc = new THREE.SphereGeometry(1, 16, 8)
   disc.deleteAttribute('uv')
   disc.scale(COIL.r * 0.96, COIL.r * 0.96, PROBOSCIS_R[1] * 0.55)
   disc.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...u), new THREE.Vector3(...v), new THREE.Vector3(...w)).setPosition(...c))
-  return mergeGeometries([sweep(proboscisPath(), proboscisRadius, 120, 9), disc])
+  return mergeGeometries([sweep(proboscisPath(), proboscisRadius, 72, 6), disc])
 }
 /** its paint-only part (the region grid marks it bare) */
 function proboscisPart(): Part {
@@ -356,8 +358,8 @@ function antennaGeometry(root: V3, n: V3, side: number) {
   const tip = path[path.length - 1]!
   const back = path[path.length - 2]!
   const dir = norm(sub(tip, back))
-  const shaft = sweep(path, antennaRadius, 64, 10)
-  const knob = new THREE.SphereGeometry(ANTENNA_KNOB, 16, 12)
+  const shaft = sweep(path, antennaRadius, 26, 7)
+  const knob = new THREE.SphereGeometry(ANTENNA_KNOB, 10, 8)
   knob.deleteAttribute('uv')
   // the knob's centre a little past the shaft's end, a touch longer than round along it
   knob.scale(1, 1.15, 1)
@@ -518,10 +520,8 @@ const VEIN_W = 0.019
 const VEIN_W_UNDER = 0.016
 const VEIN_H = 0.014
 const RIDGE_W = 0.042
-/** the vein ink's signed distance is clamped to this (the ink edge is all that matters: see the simplifier's lock) */
+/** the vein ink's signed distance is clamped to this (the ink edge is all that matters: see WING_SIMPLIFY) */
 const INK_CLAMP = 0.012
-/** wing vertices this close to a vein's ink edge keep the fine mesh's spacing */
-const INK_LOCK = 0.005
 /** The veins' ink (see tileMaterial's Ink): the soft charcoal of the tiled black. */
 export const WING_INK: Ink = [{ below: 0, color: [0x2b, 0x25, 0x22] }]
 /** the rounded rim's width, kept black */
@@ -1294,21 +1294,19 @@ export function buildMonarca(eyeScale: number, flapSettings: OutlineFlapSettings
   const wl = wingPart(wm, 1)
   const wb = wingBounds(1)
   const wingFine = plainPaper(surfaceNets(fieldOf([wl]), wb.min, wb.max, WING_MESH_H))
-  // the veins' ink, and the underside's lift (see UNDER_LIFT); the fine mesh is kept round each ink edge, so it runs smooth
+  // the veins' ink, and the underside's lift (see UNDER_LIFT)
   const wpos = wingFine.attributes.position as THREE.BufferAttribute
   const wink = wingFine.attributes.ink as THREE.BufferAttribute
   const wshade = new Float32Array(wpos.count)
-  const wlock = new Uint8Array(wpos.count)
   for (let i = 0; i < wpos.count; i++) {
     const [x, y, z] = [wpos.getX(i), wpos.getY(i), wpos.getZ(i)]
     const mid = wingMid(x, z)
     const ink = wingInk(wm, x, z, y > mid)
     wink.setX(i, ink)
-    wlock[i] = Math.abs(ink) < INK_LOCK ? 1 : 0
     wshade[i] = UNDER_LIFT + (1 - UNDER_LIFT) * smooth(-0.6, 0.6, (y - mid) / wingHalf(wm, x, z))
   }
   wingFine.setAttribute('shade', new THREE.BufferAttribute(wshade, 1))
-  const left = simplify ? simplifyMesh(wingFine, WING_SIMPLIFY, wlock) : wingFine
+  const left = simplify ? simplifyMesh(wingFine, WING_SIMPLIFY) : wingFine
   // the wing's tiles stay on its flat faces' plane (y) over the veins' piping and the camber, so no seam crosses a
   // face; only the rim's outer edge takes the side planes
   const wbias = left.attributes.planeBias as THREE.BufferAttribute
