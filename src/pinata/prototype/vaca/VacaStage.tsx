@@ -41,6 +41,7 @@ import {
   idlePose,
   mooPose,
   walkPose,
+  vacaHeadScale,
 } from './vaca'
 import s from './Vaca.module.css'
 
@@ -173,10 +174,10 @@ const BELL_SIZE = 1.45
 /** the pendulum: its length (s), gravity (a toy's, slower than real), damping, and how far it may swing from the
  * throat's normal: back toward the dewlap, forward (less since the face grew longer: the bell swung up under the chin at
  * the walk's lowest nod), and to either side (rad) */
-const SWING = { len: 0.1 * BELL_SIZE * VACA_SCALE, g: 4.5, damp: 2.6, back: 0.45, fwd: 0.38, side: 0.55 }
+const SWING = { len: 0.1 * BELL_SIZE * VACA_SCALE, g: 4.5, damp: 2.6, back: 0.2, fwd: 0.38, side: 0.55 }
 /** as the neck lowers to graze, the forward swing's limit closes to this (rad from the throat's normal) by `neck`
  * (rad, lowered): the bell then lies back along the throat, clear of the lowered jaw */
-const GRAZE_SWING = { fwd: -0.12, neck: -0.6 }
+const GRAZE_SWING = { fwd: 0.35, neck: -0.6 }
 
 /** A flared bell (a lathe of its wall, out and back in, so its mouth is open), its clapper and its loop. */
 function bellMesh() {
@@ -290,6 +291,7 @@ function VacaModel({
   tileLook: TileLook
   anim: AnimControls
 }) {
+  const eyeStyle = useMemo(() => ({ ...EYE, scale: EYE.scale * vacaHeadScale() }), [vaca])
   const rig = useMemo(() => {
     const skin = vacaSkin(vaca, paper, look, tileLook)
     // the bones, each at its pivot relative to its parent's
@@ -508,7 +510,7 @@ function VacaModel({
         {createPortal(
           vaca.eyes.map((e, i) => (
             <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={EYE} />
+              <Eye e={e} cam={camLocal} style={eyeStyle} />
             </group>
           )),
           rig.headAttach,
@@ -537,6 +539,17 @@ function FoxShadow() {
 
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 export const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
+
+/**
+ * A vaca standing at `at` (world), turned `yaw` about y, moving on its own clock `anim` (it advances it), its eyes
+ * toward the camera at `cam`: for scenes with many piñatas (/prototype/zoo). Built with the three-quarter page's
+ * arguments, so it shares that page's baked model.
+ */
+export function VacaPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: VacaMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, vaca: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <VacaBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
 
 export function VacaStage({
   view,

@@ -186,6 +186,7 @@ const NECK_PTS: V3[] = [
   [0.87, 1.01, 0],
 ]
 const NECK_R = [0.245, 0.21, 0.18]
+const BASE_NECK_R = [...NECK_R]
 /** the dewlap: a soft fold of skin hanging under the neck in one continuous drape from under the jaw down to the
  * brisket: a long ellipsoid (thinner side to side than the neck) lying along the chord from the back of the jaw to the
  * brisket, its upper end filling the throat behind the jaw (without it the throat was a deep notch between jaw and neck)
@@ -206,19 +207,38 @@ const THROAT_FILL = { c: [0.85, 0.78, 0] as V3, r: [0.15, 0.12, 0.165] as V3, k:
 /** The head's frame: its centre (the cranium) and pitch (+ = muzzle up); the face slopes down ~46° from the poll to the
  * nose, a cow's wedge (level, the round pad read as a pig's snout pointing ahead). */
 const HEAD_C: V3 = [1.03, 1.12, 0]
-const HEAD_PITCH = -0.8
+const HEAD_C0: V3 = [...HEAD_C]
+let HEAD_PITCH = -0.8
 /** the whole head is drawn this much bigger than its head-local numbers: cute, not realistic */
-const HEAD_K = 1.16
-const HC = Math.cos(HEAD_PITCH)
-const HS = Math.sin(HEAD_PITCH)
+let HEAD_K = 1.16
+/** the shape's settings over BASE_V (v2 r4's chosen B): `pitch` extra nose-down about the poll (rad), `neckDy` the
+ * neck's end lower, `wedge` the cattle-wedge resculpt (0..1), `frame` the thick neck, dewlap and deep brisket (0..1) */
+const SHAPE = { pitch: 0, neckDy: 0, wedge: 1, frame: 0 }
+/** v2 r3 baseline = r2's A (carriage: pitch −0.22, neck end −0.08 → now −0.12 for a level crest, head +0.04 forward)
+ * on r1's B head (0.8, face ×0.78, dy −0.05) and C's barrel; plus B's eyes (wedge's eye numbers) and C's brisket/throat */
+const BASE_V = { skull: 0.8, grass: [1.03, 0.3] as const, head: 0.8, face: 0.78, dy: -0.05, belly: 0.08, breast: 0.048, udder: 0.042, legs: 0.06, pitch: -0.22, neckDy: -0.12, headDx: 0.04, collar: [0.74, 0.835, 0.99, 0.08] as const, eyeW: 1, mass: 0.6 }
+/** the head size (vs the old head) and face shortening */
+let HR = 1
+/** the r2 head-shape resculpt (0..1) */
+let WEDGE = 0
+let FACE_F = 1
+const FACE_X0 = 0.05
+/** the eyes' and the mouth's scale (r3 A keeps them at the r2 size on a smaller skull) */
+let FEAT = 1
+/** r3 B: the skull's width and depth factors (a long narrow wedge) */
+const SLIM = { w: 1, d: 1 }
+export const vacaHeadScale = () => FEAT
+let HC = Math.cos(HEAD_PITCH)
+let HS = Math.sin(HEAD_PITCH)
 /** head-local (x forward along the face, y up off the face, z left) → vaca space */
 const hdir = (l: V3): V3 => [l[0] * HC - l[1] * HS, l[0] * HS + l[1] * HC, l[2]]
-const hat = (l: V3): V3 => add(HEAD_C, hdir(l), HEAD_K)
+const hat = (l: V3): V3 => add(HEAD_C, hdir([l[0] > FACE_X0 ? FACE_X0 + (l[0] - FACE_X0) * FACE_F : l[0], l[1], l[2]]), HEAD_K)
 const hr = (r: V3): V3 => mul(r, HEAD_K)
 /** vaca space → head-local */
 const hlocal = (p: V3): V3 => {
   const q = mul(sub(p, HEAD_C), 1 / HEAD_K)
-  return [q[0] * HC + q[1] * HS, -q[0] * HS + q[1] * HC, q[2]]
+  const x = q[0] * HC + q[1] * HS
+  return [x > FACE_X0 ? FACE_X0 + (x - FACE_X0) / FACE_F : x, -q[0] * HS + q[1] * HC, q[2]]
 }
 const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
 /** how much further (head-local) the face runs from under the eyes to the nose pad than the first drafts had: a cow's
@@ -235,7 +255,7 @@ const MUZZLE_R: V3 = [0.11, 0.128, 0.165]
 const FLARE = { c: [0.425 + SNOUT, 0.0, 0] as V3, r: [0.085, 0.09, 0.19] as V3 }
 /** the face tube and the jaw are squeezed side to side to this much of their round width, so under the eyes the head
  * is narrower than the forehead above and the pad below */
-const FACE_SQUEEZE = 0.8
+let FACE_SQUEEZE = 0.8
 /** the jaw only a little (squeezed as much, the lower lip was a thin sliver of the pad's underside either side of the
  * open mouth, a shell's wall) */
 const JAW_SQUEEZE = 0.92
@@ -263,15 +283,15 @@ const CHIN = { c: [0.43 + SNOUT, -0.205, 0] as V3, r: [0.095, 0.055, 0.085] as V
 const MASK = { pad: 0.02 }
 /** the lower lip's pink (head-local centre and radii): the front of the jaw just under the mouth line */
 const LIPS = { c: [0.43 + SNOUT, -0.17, 0] as V3, r: [0.085, 0.035, 0.12] as V3 }
-const MUZZLE = ellipsoid('muzzleEnd', hat(MUZZLE_END), hr(MUZZLE_R), 0.095, HEAD_AXES)
-const MUZZLE_FLARE = ellipsoid('muzzleEnd', hat(FLARE.c), hr(FLARE.r), 0.08, HEAD_AXES)
-const LIPS_MASK = ellipsoid('lips', hat(LIPS.c), hr(LIPS.r), 0, HEAD_AXES)
+let MUZZLE = ellipsoid('muzzleEnd', hat(MUZZLE_END), hr(MUZZLE_R), 0.095, HEAD_AXES)
+let MUZZLE_FLARE = ellipsoid('muzzleEnd', hat(FLARE.c), hr(FLARE.r), 0.08, HEAD_AXES)
+let LIPS_MASK = ellipsoid('lips', hat(LIPS.c), hr(LIPS.r), 0, HEAD_AXES)
 /** (`name`: the part the paint found nearest; wherever the pad itself is nearest it is pink, whatever the blends did to
  * the surface there) */
 const inMask = (name: string, p: V3, jit: number) =>
   name === 'muzzleEnd' || Math.min(MUZZLE.dist(...p), MUZZLE_FLARE.dist(...p), LIPS_MASK.dist(...p)) + jit * 0.5 < MASK.pad
 /** the nose pad's deeper-pink centre: the front of the pad, round the nostrils */
-const PAD_CENTRE = ellipsoid('padCentre', hat([0.47 + SNOUT, -0.01, 0]), hr([0.075, 0.085, 0.115]), 0, HEAD_AXES)
+let PAD_CENTRE = ellipsoid('padCentre', hat([0.47 + SNOUT, -0.01, 0]), hr([0.075, 0.085, 0.115]), 0, HEAD_AXES)
 
 /** leg keys, and each leg's hip → … → pastern (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
@@ -425,6 +445,7 @@ const NECK_PIVOT: V3 = [0.46, 0.86, 0]
 /** the head's pivot: the atlas, behind the skull at about the ears' height (at the poll's top, nodding up swung the
  * throat and jaw far forward and the skin under the jaw stretched into slivers) */
 const POLL: V3 = [0.89, 1.07, 0]
+const POLL0: V3 = [...POLL]
 
 /** the cup's depth along the ear (0 root … 1 tip): none at the root and the tip */
 const earCupEnv = (u: number) => smooth(0.12, 0.35, u) * (1 - smooth(0.78, 0.97, u))
@@ -452,8 +473,8 @@ function earPart(side: 1 | -1): Ear {
   for (let s = 0; s <= n; s++) {
     const u = s / n
     // the leaf droops a little more toward its tip
-    pts.push(add(add(base, d, EAR_LEN * u), [0, -0.035 * u * u, 0]))
-    radii.push(lerpTable(EAR_R, u))
+    pts.push(add(add(base, d, EAR_LEN * FEAT * u), [0, -0.035 * FEAT * u * u, 0]))
+    radii.push(lerpTable(EAR_R, u) * FEAT)
   }
   const solid = squashed(tube(side === 1 ? 'earL' : 'earR', pts, radii, 0.05, fv), base, fv, EAR_FLAT)
   // the cup: a tube a little narrower than the ear, just in front of its face and sunk into it, deepest mid-ear and
@@ -464,16 +485,16 @@ function earPart(side: 1 | -1): Ear {
   return { part: { ...solid, dist: (x, y, z) => -smin(-solid.dist(x, y, z), cup.dist(x, y, z), 0.014) }, solid, cup, base, dir: d }
 }
 
-const EARS = [earPart(1), earPart(-1)] as const
+let EARS = [earPart(1), earPart(-1)] as const
 
 /** the height (drawn) above which the horns are tan */
-const HORN_TIP_Y = hat(HORN_ROOT)[1] + HORN_TIP.y
+let HORN_TIP_Y = hat(HORN_ROOT)[1] + HORN_TIP.y * FEAT
 
 /** One horn: a tapering tube out of the poll's corner, curving up. */
 function hornPart(side: 1 | -1): Part {
   const root = hat([HORN_ROOT[0], HORN_ROOT[1], HORN_ROOT[2] * side])
-  const pts = HORN_PTS.map(([o]) => add(root, [o[0], o[1], o[2] * side]))
-  return tube(side === 1 ? 'hornL' : 'hornR', pts, HORN_PTS.map(([, r]) => r), HORN_K)
+  const pts = HORN_PTS.map(([o]) => add(root, [o[0], o[1], o[2] * side], FEAT))
+  return tube(side === 1 ? 'hornL' : 'hornR', pts, HORN_PTS.map(([, r]) => r * FEAT), HORN_K)
 }
 
 /** A leg: the tapered tube with its knee (hock) swelling, the hind leg's thigh and stifle, and its hoof blended on, the
@@ -525,18 +546,18 @@ function bodyParts(): Part[] {
   parts.push(ellipsoid('dewlap', THROAT.c, THROAT.r, THROAT.k, [THROAT.along, [-THROAT.along[1], THROAT.along[0], 0], [0, 0, 1]]))
   parts.push(ellipsoid('dewlap', THROAT_FILL.c, THROAT_FILL.r, THROAT_FILL.k))
   // (blended wide into the neck, so the throat and the poll are soft, not a pinched crease)
-  parts.push(ellipsoid('cranium', HEAD_C, hr([0.19, 0.17, 0.19]), 0.14, HEAD_AXES))
+  parts.push(ellipsoid('cranium', HEAD_C, hr([0.19, 0.17 * SLIM.d, 0.19 * SLIM.w]), 0.14, HEAD_AXES))
   // the wide flat poll between the horns
-  parts.push(ellipsoid('poll', hat([-0.08, 0.09, 0]), hr([0.1, 0.09, 0.2]), 0.08, HEAD_AXES))
+  parts.push(ellipsoid('poll', hat([-0.08 + 0.02 * WEDGE, 0.09 + 0.01 * WEDGE, 0]), hr([0.1 + 0.02 * WEDGE, 0.09 - 0.015 * WEDGE, (0.2 + 0.07 * WEDGE) * SLIM.w]), 0.08 - 0.03 * WEDGE, HEAD_AXES))
   // round deep jowls at the back of the jaw: deep from the side, but pulled in side to side, so head-on the head
   // narrows under the eyes (a wide jowl there made the head a straight-walled can from the poll to the jaw)
   parts.push(ellipsoid('jowl', hat(JOWL.c), hr(JOWL.r), JOWL.k, HEAD_AXES))
   // the face narrows under the eyes (a round tube squeezed side to side), then flares into the wide nose pad
-  const faceTube = tube('face', [hat([0.06, 0.0, 0]), hat([0.3 + SNOUT, -0.015, 0])], [0.15 * HEAD_K, 0.108 * HEAD_K], 0.07, hdir([0, 1, 0]))
+  const faceTube = tube('face', [hat([0.06, 0.0, 0]), hat([0.3 + SNOUT, -0.015, 0])], [0.15 * HEAD_K * SLIM.d, 0.108 * HEAD_K * SLIM.d], 0.07, hdir([0, 1, 0]))
   parts.push(squashed(faceTube, HEAD_C, [0, 0, 1], FACE_SQUEEZE))
   parts.push(MUZZLE, MUZZLE_FLARE)
   // the lower jaw: full at the jowls, tapering to a tight chin tucked under the pad, blended into both
-  const jaw = tube('chin', JAW_TUBE.map(([x, y]) => hat([x, y, 0])), JAW_TUBE.map(([, , r]) => r * HEAD_K), JAW_K, hdir([0, 1, 0]))
+  const jaw = tube('chin', JAW_TUBE.map(([x, y]) => hat([x, y, 0])), JAW_TUBE.map(([, , r], i) => r * HEAD_K * (i === 0 ? SLIM.d : 1)), JAW_K, hdir([0, 1, 0]))
   parts.push(squashed(jaw, HEAD_C, [0, 0, 1], JAW_SQUEEZE))
   parts.push(ellipsoid('chin', hat(CHIN.c), hr(CHIN.r), CHIN.k, HEAD_AXES))
   parts.push(hornPart(1), hornPart(-1))
@@ -607,7 +628,7 @@ const hash = (i: number, j: number, k: number, s: number) => {
  * big one round the eye and ear, the shoulder and the flank; on the right the shoulder, the rear flank and the thigh;
  * one over the rump crossing the tailhead and one across the back.
  */
-const PATCHES: { c: V3; r: number }[][] = ([
+const patchesNow = () => ([
   // round the left eye, up onto the brow and back to the ear's root: one patch with the chocolate ear (apart, with a
   // cream gap between them, they read as two blobs)
   [{ c: hat([-0.02, 0.04, 0.2]), r: 0.1 }, { c: hat([0.06, 0.04, 0.2]), r: 0.1 }, { c: hat([0.08, 0.1, 0.19]), r: 0.12 }, { c: hat([0.09, 0.14, 0.13]), r: 0.11 }, { c: hat([-0.1, 0.05, 0.18]), r: 0.1 }, { c: hat([-0.05, -0.02, 0.19]), r: 0.08 }],
@@ -627,8 +648,9 @@ const PATCHES: { c: V3; r: number }[][] = ([
   [{ c: [-0.56, 0.52, -0.25], r: 0.12 }, { c: [-0.48, 0.44, -0.24], r: 0.08 }],
 ] as { c: V3; r: number }[][]).map((lobes, i) =>
   // (the body's were placed on a narrower barrel: pushed out with its sides)
-  i === 0 ? lobes : lobes.map((b) => ({ ...b, c: [b.c[0], b.c[1], b.c[2] * 1.26] as V3 })),
+  i === 0 ? lobes.map((b) => ({ ...b, r: b.r * HR })) : lobes.map((b) => ({ ...b, c: [b.c[0], b.c[1], b.c[2] * 1.26] as V3 })),
 )
+let PATCHES = patchesNow()
 /** a slow wobble (about ±0.15) for the patches' edges */
 const wobble = (p: V3) =>
   0.07 * Math.sin(9.1 * p[0] + 1.7) * Math.sin(8.3 * p[1] + 0.4) + 0.05 * Math.sin(7.3 * p[2] + 2.1 + 5.1 * p[0]) + 0.035 * Math.sin(11.7 * p[1] - 6.3 * p[2])
@@ -646,10 +668,10 @@ const patched = (p: V3, jit: number) => {
 /** the collar: bands across this direction (the neck's own axis, forward and up), starting past the point `c` on the
  * neck's axis a little behind the jowls, each `band` wide: a ring round the neck (tilted further forward, its lower
  * edge ran under the jaw's back, and where the throat's crease under the jowl crossed it the bands jogged: an S-step) */
-const COLLAR = { c: [0.54, 0.857, 0] as V3, dir: norm([0.88, 0.47, 0]), band: 0.042 }
+const COLLAR = { c: [0.54, 0.857, 0] as V3, dir: norm([0.88, 0.47, 0]), band: 0.042, under: 0.2 }
 /** (four bands, each over two tiles wide: five of barely more than a tile stepped into each other across the neck's
  * diagonal and read as chevrons, scrambled where the neck lowers) */
-const COLLAR_BANDS: Region[] = ['turquoise', 'hotpink', 'yellow', 'turquoise']
+const COLLAR_BANDS: Region[] = ['turquoise', 'hotpink']
 const collarS = (p: V3) => dot(sub(p, COLLAR.c), COLLAR.dir)
 const COLLAR_PARTS = new Set(['neck', 'dewlap', 'jowl', 'cranium', 'poll'])
 
@@ -682,7 +704,8 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
   // the collar: whole bands round the neck just behind the head (no jitter: clean rings)
   if (COLLAR_PARTS.has(name)) {
     const s = collarS(p)
-    if (s > 0 && s < COLLAR_BANDS.length * COLLAR.band) return COLLAR_BANDS[Math.floor(s / COLLAR.band)]!
+    // (r4: a strap round the neck only, not down the dewlap's drape: a sash)
+    if (s > 0 && s < COLLAR_BANDS.length * COLLAR.band && p[1] > COLLAR.c[1] - COLLAR.under) return COLLAR_BANDS[Math.floor(s / COLLAR.band)]!
   }
   return patched(p, jit) ? 'choc' : 'cream'
 }
@@ -740,13 +763,13 @@ const JAW_HINGE: V3 = [0.15 + SNOUT / 2, -0.1, 0]
 /** The jaw's rest: slid up (head-local, drawn units) by the slit's whole gap, so the lower lip presses against the
  * upper all along and the mouth reads closed as a fine line (turning it up, as the llama does, shuts only the front of
  * the cow's long mouth: the sides stayed a dark slot); the eat and moo clips open it from there. */
-const JAW_SHUT = 0.021
+let JAW_SHUT = 0.021
 
 /** root · neck · head · ears · tail · upper legs (at the hips) · lower legs (at the knees / hocks) · jaw */
 export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'jaw'] as const
 export const BONE_PARENT: number[] = [-1, 0, 1, 2, 2, 0, 0, 0, 0, 0, 6, 7, 8, 9, 2]
 /** each bone's pivot, in rest-pose vaca space (drawn numbers; BONE_PIVOT is the built size) */
-const PIVOTS: V3[] = [
+const pivotsNow = (): V3[] => [
   [0, 0, 0],
   NECK_PIVOT,
   POLL,
@@ -758,7 +781,7 @@ const PIVOTS: V3[] = [
   hat(JAW_HINGE),
 ]
 /** each bone's pivot, in rest-pose world space */
-export const BONE_PIVOT: V3[] = PIVOTS.map(toWorld)
+export let BONE_PIVOT: V3[] = pivotsNow().map(toWorld)
 export const NECK_BONE = 1
 export const HEAD_BONE = 2
 export const TAIL_BONE = 5
@@ -921,7 +944,7 @@ const MOUTH_STEPS = 72
  * that, spilling a fine dark edge onto both lips where they meet shut (narrower, it only inked the hidden walls) */
 const MOUTH_LINE = { side: -0.0185, front: -0.019 }
 /** the upper lip's bead radius */
-const LIP = 0.0105
+let LIP = 0.0105
 /** the lower lip's bead: its radius, and how far under the slit's edge its centre sits */
 const LOWER_LIP = { r: 0.0115, drop: 0.004 }
 /** the upper lip's rolled edge: a bead laid along the slit's top edge after the slit is cut (the bead above is cut by
@@ -1329,7 +1352,7 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
       const b = dominant(w)
       // none on the face or the cheeks: nothing the head or jaw moves, nor the neck just behind the jowls (the ears
       // keep theirs)
-      if (b !== 3 && b !== 4 && (w[HEAD_BONE]! + w[JAW_BONE]! > 0.02 || dist3(...p, toWorld(HEAD_C)) < HEAD_CLEAR * VACA_SCALE)) return null
+      if (b !== 3 && b !== 4 && (w[HEAD_BONE]! + w[JAW_BONE]! > 0.02 || dist3(...p, toWorld(HEAD_C)) < HEAD_CLEAR * HR * VACA_SCALE)) return null
       if (b !== 3 && b !== 4 && p[0] > FRONT_CLEAR * VACA_SCALE && p[1] > liftY(FRONT_CLEAR_Y) * VACA_SCALE) return null
       return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? PALETTE[r] : null
     },
@@ -1441,7 +1464,8 @@ const EAR_BIAS = 0.25
 const NECK_BIAS = 0.3
 
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
-export function buildVaca(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Vaca {
+export function buildVaca(eyeScale0: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Vaca {
+  const eyeScale = eyeScale0 * FEAT
   const core = bodyParts()
   const legs = LEGS.map(legPart)
   const tail = tailPart()
@@ -1832,7 +1856,7 @@ export function mooPose(t: number, headYaw = 0, a: VacaAmount = VACA_AMOUNT): Va
 }
 
 /** the jaw bone's rest position under the head's, slid up to shut the mouth (JAW_SHUT) */
-const JAW_REST: V3 = add(sub(BONE_PIVOT[JAW_BONE]!, BONE_PIVOT[HEAD_BONE]!), hdir([0, 1, 0]), JAW_SHUT * VACA_SCALE)
+let JAW_REST: V3 = add(sub(BONE_PIVOT[JAW_BONE]!, BONE_PIVOT[HEAD_BONE]!), hdir([0, 1, 0]), JAW_SHUT * VACA_SCALE)
 
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: VacaPose) {
@@ -1855,3 +1879,127 @@ export function applyPose(bones: THREE.Bone[], pose: VacaPose) {
   bones[JAW_BONE]!.position.set(...JAW_REST)
   bones[JAW_BONE]!.rotation.set(0, pose.jawSide, -pose.jaw, 'YZX')
 }
+
+// ── the head and body numbers ──────────────────────────────────────────────────────
+const cp = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T
+const BASE = {
+  neckEnd: [...NECK_PTS[2]!] as V3,
+  neckMid: [...NECK_PTS[1]!] as V3,
+  throat: { c: [...THROAT.c] as V3, r: [...THROAT.r] as V3 },
+  belly: BELLY.c[1],
+  breast: cp({ c: BREAST.c, r: BREAST.r }),
+  udder: UDDER.c[1],
+  teat: [TEAT.top, TEAT.bottom] as const,
+  dewlap: cp({ c: DEWLAP.c, r: DEWLAP.r }),
+  fill: cp({ c: THROAT_FILL.c, r: THROAT_FILL.r }),
+  mouth: cp({ SLIT: { h: SLIT.h, hMax: SLIT.hMax, k: SLIT.k }, ROLL, LOW_ROLL, LOWER_LIP, MOUTH_LINE, LIP, JAW_SHUT }),
+  face: cp({ MUZZLE_R, FLARE: FLARE.r, JOWL: { c: JOWL.c, r: JOWL.r }, EYE_FROM, EYE_DIR, HORN_ROOT, FACE_SQUEEZE }),
+  collar: cp({ c: COLLAR.c, dir: COLLAR.dir }),
+  bellyR: [...BELLY.r] as V3,
+  barrelSz: BARREL.sz,
+  rumpZ: RUMP.r[2],
+  rumpY: RUMP.r[1],
+  hookZ: HOOK.c[2],
+  pinZ: PIN.c[2],
+  legZ: { ...LEG_Z },
+}
+const put = (dst: number[], src: number[]) => src.forEach((v, i) => (dst[i] = v))
+/** Sets the module's head and body numbers (once, at load). */
+function applyShape() {
+  const t = SHAPE
+  const b = BASE_V
+  HR = b.head * b.skull
+  FEAT = b.head
+  // B: a longer nasal bridge (face ×0.78 → ×1.0) on a shorter, flat-polled cranium
+  FACE_F = b.face + 0.24 * t.wedge
+  HEAD_K = 1.16 * HR
+  WEDGE = t.wedge
+  SLIM.w = 1
+  SLIM.d = 1 - 0.15 * t.wedge
+  const dy = b.dy + b.neckDy + t.neckDy
+  POLL[0] = POLL0[0] + b.headDx
+  POLL[1] = POLL0[1] + dy
+  put(NECK_PTS[2]!, [BASE.neckEnd[0] + b.headDx, BASE.neckEnd[1] + dy, 0])
+  // the crest level from the withers to the poll: the mid point down with the end, the upper neck a little slimmer
+  put(NECK_PTS[1]!, [BASE.neckMid[0], BASE.neckMid[1] + (b.neckDy + t.neckDy) * 0.75, 0])
+  // the head scaled about the poll, then pitched nose-down about it
+  const pitch = b.pitch + t.pitch
+  HEAD_PITCH = -0.8 + pitch
+  HC = Math.cos(HEAD_PITCH)
+  HS = Math.sin(HEAD_PITCH)
+  const rel = [(HEAD_C0[0] - POLL0[0]) * HR, (HEAD_C0[1] - POLL0[1]) * HR]
+  const [pc, ps] = [Math.cos(pitch), Math.sin(pitch)]
+  HEAD_C[0] = POLL[0] + rel[0]! * pc - rel[1]! * ps
+  HEAD_C[1] = POLL[1] + rel[0]! * ps + rel[1]! * pc
+  put(HEAD_AXES[0], hdir([1, 0, 0]))
+  put(HEAD_AXES[1], hdir([0, 1, 0]))
+  for (const i of [0, 1] as const) THROAT.c[i] = HEAD_C[i] + (BASE.throat.c[i] - HEAD_C0[i]) * (0.5 + 0.5 * b.head)
+  for (let i = 0; i < 3; i++) THROAT.r[i] = BASE.throat.r[i]! * (0.5 + 0.5 * b.head)
+  // the barrel (r1's C, deeper); r3 C: deeper still and much wider (ribs, chest, hips, rump), legs set wider
+  const g = 0
+  const fr = t.frame
+  BELLY.c[1] = BASE.belly - b.belly - 0.06 * fr
+  put(BELLY.r, [BASE.bellyR[0], BASE.bellyR[1] + 0.02 * g, BASE.bellyR[2] + 0.14 * g])
+  BARREL.sz = BASE.barrelSz + 0.4 * g
+  RUMP.r[2] = BASE.rumpZ + 0.11 * g
+  RUMP.r[1] = BASE.rumpY + 0.02 * g
+  HOOK.c[2] = BASE.hookZ + 0.06 * g
+  PIN.c[2] = BASE.pinZ + 0.03 * g
+  LEG_Z.F = BASE.legZ.F + 0.05 * g
+  LEG_Z.B = BASE.legZ.B + 0.06 * g
+  UDDER.c[1] = BASE.udder - b.udder - 0.02 * g
+  TEAT.top = BASE.teat[0] - b.udder - 0.02 * g
+  TEAT.bottom = BASE.teat[1] - b.udder - 0.02 * g
+  LEG_STRETCH.by = b.legs - 0.04 * fr
+  // A's nose-down head: the graze nods it up as much more, so the open mouth still meets the grass
+  GRAZE.nod = 0.62 - 0.9 * t.pitch
+  // the mouth's fine detail at the features' scale (r3 A: not shrunk with the skull)
+  const m = BASE.mouth
+  // r4: the mouth's line and lips at the skull's scale (a thin soft smile); the opening's reach at the features'
+  const MS = HR
+  SLIT.h = m.SLIT.h * MS
+  SLIT.hMax = m.SLIT.hMax * FEAT
+  SLIT.k = m.SLIT.k * MS
+  for (const [dst, src] of [[ROLL, m.ROLL], [LOW_ROLL, m.LOW_ROLL], [LOWER_LIP, m.LOWER_LIP], [MOUTH_LINE, m.MOUTH_LINE]] as const)
+    for (const k of Object.keys(src)) (dst as Record<string, number>)[k] = (src as Record<string, number>)[k]! * MS
+  LIP = m.LIP * MS
+  JAW_SHUT = m.JAW_SHUT * MS
+  // B's eyes (up, forward, turned ~15° to the front) and poll corners as horn roots (without its width); r3 B slims the
+  // face below the eyes and the jowls (the pad stays wide)
+  const f = BASE.face
+  const w = b.eyeW
+  const sl = 0
+  const wd = t.wedge
+  // B: the face narrows under the eyes, then flares into a wide deep muzzle; deep round jowls at the jaw's back
+  FACE_SQUEEZE = f.FACE_SQUEEZE - 0.2 * wd
+  put(MUZZLE_R, [f.MUZZLE_R[0] * (1 + 0.1 * wd), f.MUZZLE_R[1] * (1 + 0.18 * wd), f.MUZZLE_R[2] * (1 + 0.15 * wd)])
+  put(FLARE.r, [f.FLARE[0], f.FLARE[1] * (1 + 0.1 * wd), f.FLARE[2] * (1 + 0.15 * wd)])
+  put(JOWL.c, [f.JOWL.c[0] - 0.02 * wd, f.JOWL.c[1] - 0.03 * wd, 0])
+  put(JOWL.r, [f.JOWL.r[0] * (1 + 0.1 * wd), f.JOWL.r[1] * (1 + 0.15 * wd), f.JOWL.r[2] * (1 - 0.1 * wd)])
+  put(EYE_FROM, [f.EYE_FROM[0] + 0.04 * w, f.EYE_FROM[1] + 0.04 * w, 0])
+  // (r3 B's slightly more forward eye yaw grafted into the baseline; A's pitch turns them down, so a touch up)
+  put(EYE_DIR, [f.EYE_DIR[0] + 0.28 * w, f.EYE_DIR[1] + 0.05 * w - t.pitch * 0.35, f.EYE_DIR[2] - 0.1 * w - 0.06])
+  put(HORN_ROOT, [f.HORN_ROOT[0], f.HORN_ROOT[1] + 0.01 + 0.01 * wd, f.HORN_ROOT[2] + 0.02 + 0.04 * wd])
+  // C's deeper brisket and fuller throat; r4 C: a thick short neck widening into the shoulders, a big dewlap
+  const s2 = b.mass + 0.9 * fr
+  put(NECK_R, [BASE_NECK_R[0]! + 0.07 * fr, BASE_NECK_R[1]! - 0.01 + 0.05 * fr, BASE_NECK_R[2]! - 0.015 + 0.025 * fr])
+  put(BREAST.c, [BASE.breast.c[0] + 0.02 * s2, BASE.breast.c[1] - b.breast - 0.02 * s2 - 0.03 * fr, 0])
+  put(BREAST.r, [BASE.breast.r[0] + 0.04 * s2 + 0.02 * g, BASE.breast.r[1] + 0.04 * s2 + 0.02 * g, BASE.breast.r[2] + 0.02 * s2 + 0.12 * g])
+  put(DEWLAP.c, [BASE.dewlap.c[0] + 0.02 * s2, BASE.dewlap.c[1] - 0.05 * s2 - 0.03 * fr, 0])
+  put(DEWLAP.r, [BASE.dewlap.r[0] + 0.03 * s2, BASE.dewlap.r[1] + 0.06 * s2 + 0.04 * fr, BASE.dewlap.r[2] + 0.015 * s2])
+  put(THROAT_FILL.r, [BASE.fill.r[0] + 0.03 * s2, BASE.fill.r[1] + 0.03 * s2, BASE.fill.r[2] + 0.04 * s2])
+  put(COLLAR.c, [b.collar[0], b.collar[1], 0])
+  put(COLLAR.dir, norm([b.collar[2], b.collar[3], 0]))
+  GRASS.x = b.grass[0] * VACA_SCALE
+  GRASS.h = b.grass[1] * VACA_SCALE
+  MUZZLE = ellipsoid('muzzleEnd', hat(MUZZLE_END), hr(MUZZLE_R), 0.095, HEAD_AXES)
+  MUZZLE_FLARE = ellipsoid('muzzleEnd', hat(FLARE.c), hr(FLARE.r), 0.08, HEAD_AXES)
+  LIPS_MASK = ellipsoid('lips', hat(LIPS.c), hr(LIPS.r), 0, HEAD_AXES)
+  PAD_CENTRE = ellipsoid('padCentre', hat([0.47 + SNOUT, -0.01, 0]), hr([0.075, 0.085, 0.115]), 0, HEAD_AXES)
+  EARS = [earPart(1), earPart(-1)] as const
+  HORN_TIP_Y = hat(HORN_ROOT)[1] + HORN_TIP.y * FEAT
+  PATCHES = patchesNow()
+  BONE_PIVOT = pivotsNow().map(toWorld)
+  JAW_REST = add(sub(BONE_PIVOT[JAW_BONE]!, BONE_PIVOT[HEAD_BONE]!), hdir([0, 1, 0]), JAW_SHUT * VACA_SCALE)
+}
+applyShape()
