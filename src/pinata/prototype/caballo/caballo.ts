@@ -307,33 +307,49 @@ function polyNearest(pts: V3[], p: V3) {
 }
 
 // ── shape ───────────────────────────────────────────────────────────────────
+/**
+ * The neck leans forward off the withers like a real horse's (about 45°, not straight up): its points (and the mane's
+ * and the gullet's) are authored upright and swung forward by NECK_LEAN about NECK_BASE; the head rides along with the
+ * poll without turning (its own pitch stays HEAD_PITCH), so it carries out in front of the chest.
+ */
+const NECK_BASE: V3 = [0.2, 0.9, 0]
+const NECK_LEAN = 0.3
+const lean = (p: V3): V3 => {
+  const c = Math.cos(NECK_LEAN)
+  const sn = Math.sin(NECK_LEAN)
+  const [dx, dy] = [p[0] - NECK_BASE[0], p[1] - NECK_BASE[1]]
+  return [NECK_BASE[0] + dx * c + dy * sn, NECK_BASE[1] - dx * sn + dy * c, p[2]]
+}
+/** the poll as authored (upright), and where the lean takes it: everything on the head moves by that */
+const POLL_UPRIGHT: V3 = [0.52, 1.47, 0]
+const HEAD_SHIFT = sub(lean(POLL_UPRIGHT), POLL_UPRIGHT)
+const onHead = (p: V3): V3 => add(p, HEAD_SHIFT)
 /** the barrel: a trim capsule, chest → rump, held well off the ground by the long legs */
 const CHEST: V3 = [0.24, 0.8, 0]
 const RUMP: V3 = [-0.25, 0.82, 0]
 const BARREL_R: [number, number] = [0.205, 0.2]
 /** the arched neck: rising steeply off the withers, bending forward under the head (a crest curving up) */
-const NECK_PTS: V3[] = [
-  [0.2, 0.9, 0],
-  [0.25, 1.13, 0],
-  [0.355, 1.345, 0],
-  [0.49, 1.46, 0],
-]
+const NECK_PTS: V3[] = (
+  [
+    [0.2, 0.9, 0],
+    [0.25, 1.13, 0],
+    [0.355, 1.345, 0],
+    [0.49, 1.46, 0],
+  ] as V3[]
+).map(lean)
 /** broad where it meets the withers and the chest, slimming toward the throat latch */
 const NECK_R = [0.2, 0.158, 0.13, 0.116]
 /** the underside of the neck (the gullet): from the breast up to under the jaw, so the underline runs as one gentle
  * curve from the jaw to the chest instead of curving in under the head */
-const GULLET_PTS: V3[] = [
-  [0.33, 0.95, 0],
-  [0.42, 1.14, 0],
-  [0.5, 1.28, 0],
-]
+const GULLET_PTS: V3[] = [lean([0.33, 0.95, 0]), lean([0.42, 1.14, 0]), onHead([0.5, 1.28, 0])]
 const GULLET_R = [0.115, 0.085, 0.066]
 
 /** The head's frame: its centre (the cranium) and pitch (+ = muzzle up); the face runs down and forward, fairly upright. */
-export const HEAD_C: V3 = [0.6, 1.5, 0]
+export const HEAD_C: V3 = onHead([0.6, 1.5, 0])
 const HEAD_PITCH = -0.88
-/** the whole head is drawn this much bigger than its head-local numbers */
-const HEAD_K = 1.1
+/** the whole head is drawn this much bigger than its head-local numbers (1: a little over a real horse's head for the
+ * body, so it stays a toy without the head swamping the chest head-on) */
+const HEAD_K = 1.0
 const HC = Math.cos(HEAD_PITCH)
 const HS = Math.sin(HEAD_PITCH)
 /** head-local (x forward along the face, y up off the forehead, z left) → caballo space */
@@ -355,12 +371,12 @@ const CHIN: V3 = [0.37, -0.15, 0]
 /** leg keys, and each leg's hip → knee (hock) → fetlock (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
 type LegKey = (typeof LEGS)[number]
-const LEG_X: Record<LegKey, number> = { FL: 0.24, FR: 0.24, BL: -0.24, BR: -0.24 }
+const LEG_X: Record<LegKey, number> = { FL: 0.3, FR: 0.3, BL: -0.24, BR: -0.24 }
 /** how far out each pair stands (the fores a little wider, under the broad chest) */
-const LEG_Z = { F: 0.13, B: 0.112 }
+const LEG_Z = { F: 0.155, B: 0.115 }
 export const HIP_Y = 0.7
 /** the knee's height (the hind legs' hock sits a little higher, and back) */
-const kneeY = (k: LegKey) => (k[0] === 'B' ? 0.4 : 0.34)
+const kneeY = (k: LegKey) => (k[0] === 'B' ? 0.37 : 0.34)
 /** the hoof: a short, slightly flared cone under each leg, its sole cut flat on the ground and its toe a little
  * forward; its top edge (3 tile rows) is where the bare hoof starts */
 const HOOF = { top: 0.075, rTop: 0.044, rSole: 0.058, toe: 0.014 }
@@ -376,7 +392,7 @@ const LEG_SHAPE: Record<'F' | 'B', [number, number, number][]> = {
   // [x offset, y, radius]
   F: [
     [0, HIP_Y, 0.085],
-    [0.012, 0.5, 0.068],
+    [0.012, 0.5, 0.072],
     [0.012, 0.34, 0.052],
     [0.008, 0.2, 0.042],
     [0.01, 0.118, 0.047],
@@ -384,11 +400,11 @@ const LEG_SHAPE: Record<'F' | 'B', [number, number, number][]> = {
   ],
   B: [
     [0, HIP_Y, 0.1],
-    [-0.02, 0.53, 0.074],
-    [-0.058, 0.4, 0.052],
-    [-0.042, 0.22, 0.042],
-    [-0.034, 0.118, 0.047],
-    [-0.024, 0.085, 0.04],
+    [-0.045, 0.52, 0.078],
+    [-0.09, 0.37, 0.054],
+    [-0.075, 0.22, 0.042],
+    [-0.066, 0.118, 0.047],
+    [-0.056, 0.085, 0.04],
   ],
 }
 const legPts = (k: LegKey): V3[] => LEG_SHAPE[k[0] as 'F' | 'B'].map(([dx, y]): V3 => [LEG_X[k] + dx, y, LEG_Z[k[0] as 'F' | 'B'] * legSide(k)])
@@ -400,6 +416,9 @@ const JOINT: Record<'F' | 'B', { at: V3; r: V3 }> = {
   B: { at: [-0.022, 0.012, 0], r: [0.05, 0.062, 0.05] },
 }
 const FETLOCK = { r: [0.05, 0.034, 0.05] as V3, back: -0.008 }
+/** the hind leg's thigh (offset from its hip point, radii): the hindquarters' mass, carrying the body's outline down
+ * behind to the gaskin and in front to the stifle, so the hind leg isn't a stick under a round barrel */
+const THIGH = { at: [-0.035, -0.07, 0] as V3, r: [0.165, 0.16, 0.09] as V3, k: 0.06 }
 /** legs are unioned with each other this softly (the fox's: enough to close slivers, far too little to grow a web),
  * and that union is blended onto the body by LEG_K */
 const LEG_UNION_K = 0.008
@@ -429,41 +448,41 @@ const EAR_FACE = 0.3
 export const TAIL_ROOT: V3 = [-0.38, 0.98, 0]
 const DOCK_PTS: V3[] = [
   [-0.36, 0.97, 0],
-  [-0.45, 1.0, 0],
-  [-0.53, 0.98, 0],
+  [-0.45, 0.985, 0],
+  [-0.51, 0.94, 0],
 ]
-const DOCK_R = [0.062, 0.058, 0.055]
+const DOCK_R = [0.062, 0.057, 0.052]
 /** the plume's locks (control points): the middle one, one in front of it (a little to the left) and one behind it (a
  * little to the right), together off the dock, then parting from about half-way down, each in its own soft S, so from
  * the side the plume is three wavy strands fanning back, ending at different heights (a spray of ends, not a blunt
  * cut) */
 const TAIL_CTRL: V3[][] = [
   [
-    [-0.5, 0.99, 0],
-    [-0.61, 0.95, 0],
-    [-0.68, 0.84, 0],
-    [-0.7, 0.71, 0],
-    [-0.75, 0.58, 0],
-    [-0.8, 0.47, 0],
-    [-0.83, 0.37, 0],
+    [-0.49, 0.96, 0],
+    [-0.555, 0.88, 0],
+    [-0.595, 0.77, 0],
+    [-0.615, 0.66, 0],
+    [-0.64, 0.55, 0],
+    [-0.665, 0.45, 0],
+    [-0.69, 0.36, 0],
   ],
   [
-    [-0.5, 0.99, 0.012],
-    [-0.6, 0.94, 0.024],
-    [-0.655, 0.82, 0.03],
-    [-0.645, 0.69, 0.036],
-    [-0.625, 0.57, 0.042],
-    [-0.645, 0.47, 0.046],
-    [-0.68, 0.4, 0.05],
+    [-0.49, 0.96, 0.012],
+    [-0.55, 0.87, 0.022],
+    [-0.58, 0.76, 0.028],
+    [-0.585, 0.65, 0.034],
+    [-0.58, 0.55, 0.04],
+    [-0.595, 0.46, 0.044],
+    [-0.62, 0.39, 0.048],
   ],
   [
-    [-0.5, 0.99, -0.012],
-    [-0.62, 0.96, -0.024],
-    [-0.71, 0.86, -0.03],
-    [-0.77, 0.74, -0.036],
-    [-0.86, 0.63, -0.042],
-    [-0.94, 0.55, -0.046],
-    [-0.99, 0.47, -0.05],
+    [-0.49, 0.96, -0.012],
+    [-0.56, 0.89, -0.022],
+    [-0.615, 0.79, -0.028],
+    [-0.65, 0.68, -0.034],
+    [-0.69, 0.58, -0.04],
+    [-0.73, 0.5, -0.044],
+    [-0.76, 0.43, -0.048],
   ],
 ]
 /** a lock's half-width along it (it lies flat, facing sideways, TAIL_FLAT as thick): slim at the dock, slimmer still
@@ -485,13 +504,7 @@ const TAIL2_T = 0.42
 /** the side the mane falls on (−z: the horse's right; head-on it hangs on the viewer's right) */
 const MANE_Z = -1
 /** The mane's spine: a line through the neck's core from the withers to the poll; the locks are laid round it. */
-const MANE_AXIS: V3[] = [
-  [0.12, 0.88, 0],
-  [0.195, 1.11, 0],
-  [0.305, 1.335, 0],
-  [0.46, 1.48, 0],
-  [0.56, 1.54, 0],
-]
+const MANE_AXIS: V3[] = [lean([0.12, 0.88, 0]), lean([0.195, 1.11, 0]), lean([0.305, 1.335, 0]), lean([0.46, 1.48, 0]), onHead([0.56, 1.54, 0])]
 /**
  * The mane, as one continuous mass: the neck's surface lifted by a thickness and cut to the mane's outline, in
  * coordinates round the spine (u along it, withers 0 … poll 1; θ round the neck from the crest's top, + toward the
@@ -521,7 +534,7 @@ const MANE_OFF = 0.012
 
 /** bone pivots */
 export const NECK_PIVOT: V3 = [0.22, 0.95, 0]
-export const POLL: V3 = [0.52, 1.47, 0]
+export const POLL: V3 = onHead(POLL_UPRIGHT)
 
 /** the cup's depth along the ear (0 root … 1 tip): none at the root and the tip */
 const earCupEnv = (u: number) => smooth(0.05, 0.3, u) * (1 - smooth(0.68, 0.92, u))
@@ -590,6 +603,7 @@ function legPart(k: LegKey): Part {
   const knee = ellipsoid('knee', add(pts[KNEE_I]!, j.at), j.r, 0)
   const fet = pts[pts.length - 2]!
   const fetlock = ellipsoid('fetlock', add(fet, [FETLOCK.back, 0, 0]), FETLOCK.r, 0)
+  const thigh = k[0] === 'B' ? ellipsoid('thigh', add(pts[0]!, THIGH.at), THIGH.r, 0) : null
   const [x, , z] = pts[pts.length - 1]!
   const hoof = tube('hoof', [[x + HOOF.toe, 0.03, z], [x, HOOF.top, z]], [HOOF.rSole, HOOF.rTop], 0)
   return {
@@ -597,6 +611,7 @@ function legPart(k: LegKey): Part {
     br: leg.br + 0.1,
     dist: (px, py, pz) => {
       let d = smin(leg.dist(px, py, pz), knee.dist(px, py, pz), 0.035)
+      if (thigh) d = smin(d, thigh.dist(px, py, pz), THIGH.k)
       d = smin(d, fetlock.dist(px, py, pz), 0.025)
       d = smin(d, hoof.dist(px, py, pz), 0.022)
       return -smin(-d, py, 0.01)
@@ -610,10 +625,10 @@ function bodyParts(): Part[] {
   parts.push(tube('torso', [CHEST, RUMP], BARREL_R, 0))
   parts.push(ellipsoid('belly', [-0.01, 0.78, 0], [0.33, 0.19, 0.2], 0.08))
   // a deep rounded chest, and a round croup a little higher than the withers' back
-  parts.push(ellipsoid('breast', [0.28, 0.82, 0], [0.14, 0.18, 0.15], 0.08))
+  parts.push(ellipsoid('breast', [0.28, 0.82, 0], [0.14, 0.18, 0.18], 0.08))
   // the chest's two rounded muscles in front, over the fore legs: from the front, a broad chest with a soft V where the
   // neck comes down between them
-  for (const side of [1, -1]) parts.push(ellipsoid('breast', [0.35, 0.79, 0.1 * side], [0.1, 0.13, 0.1], 0.045))
+  for (const side of [1, -1]) parts.push(ellipsoid('breast', [0.35, 0.79, 0.13 * side], [0.095, 0.13, 0.105], 0.045))
   parts.push(ellipsoid('croup', [-0.27, 0.86, 0], [0.2, 0.18, 0.19], 0.08))
   parts.push(ellipsoid('withers', [0.13, 0.98, 0], [0.13, 0.08, 0.1], 0.08))
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.1))
@@ -945,7 +960,7 @@ const SOCK: Record<LegKey, number> = { FL: 0.225, FR: 0.2, BL: 0.275, BR: 0.15 }
  * down the flanks by height, on whole tile rows (rows are TILE_H tall from y = 0) with no jitter, so every band is clean
  * and all are two rows. Above `seam` the back's tiles lie flat on the back (see SARAPE_BIAS), below it the flanks'.
  */
-const SARAPE = { x0: -0.28, x1: -0.05, edge: 0.7, th: 0.012, seam: 0.95 }
+const SARAPE = { x0: -0.3, x1: 0.05, edge: 0.7, th: 0.012, seam: 0.95 }
 /** every band two tile rows (so none reads wider than the rest at the ends): red over the back and down to two rows
  * below the seam (so the tiles either side of the plane change are all one colour), white, orange, green, and red
  * again along the hem */
@@ -959,7 +974,7 @@ const SARAPE_BANDS: [number, Region][] = [
 const SARAPE_PAD = 0.01
 /** the diamond on the back (half-lengths along and across the spine, and its rings from the centre out) */
 const SARAPE_DIAMOND: { a: number; b: number; rings: [number, Region][] } = {
-  a: 0.105,
+  a: 0.15,
   b: 0.16,
   rings: [
     [0.3, 'green'],
@@ -968,7 +983,7 @@ const SARAPE_DIAMOND: { a: number; b: number; rings: [number, Region][] } = {
   ],
 }
 /** fringe strips per side */
-const SARAPE_FRINGE_N = 14
+const SARAPE_FRINGE_N = 20
 /** the sarape's fringe colours */
 const SARAPE_FRINGE: Region[] = ['red', 'orange', 'green', 'white']
 
@@ -1087,8 +1102,8 @@ export const MANE_BONE = 7
 const UP_BONE = 8
 const LOW_BONE = 12
 /** the mane bone turns about the crest (this line, through its pivot) */
-export const MANE_PIVOT: V3 = [0.2, 1.24, 0]
-export const MANE_CREST_DIR: V3 = norm([0.42, 1, 0])
+export const MANE_PIVOT: V3 = lean([0.2, 1.24, 0])
+export const MANE_CREST_DIR: V3 = norm(sub(lean([0.42, 1, 0]), lean([0, 0, 0])))
 /** the plume's bone starts TAIL2_T down its middle lock */
 const TAIL2_PIVOT: V3 = polyAt(spline(TAIL_CTRL[0]!, 5), TAIL2_T).c
 /** each bone's pivot, in rest-pose caballo space */
@@ -1232,7 +1247,7 @@ const MOUTH_CTRL: [number, number, number][] = [
 ]
 /** the front arc: rays level from a point inside the muzzle (x, y), turning `th` each way from straight ahead (a
  * little down, `drop`) */
-const MOUTH_FRONT = { x: 0.8, y: 1.068, th: 1.35, drop: -0.08, steps: 12, r: 0.006 }
+const MOUTH_FRONT = { at: [0.419, -0.11, 0] as V3, th: 1.35, drop: -0.08, steps: 12, r: 0.006 }
 /** samples along the finished line (smoothed and dropped back onto the surface) */
 const MOUTH_STEPS = 72
 /** the mouth's ink line: the amount added to the distance from it (see tileMaterial's `line`) */
@@ -1284,7 +1299,7 @@ function face(f: Field, eyeScale: number) {
   rough.push(...sideLine(1))
   for (let i = 1; i < MOUTH_FRONT.steps; i++) {
     const th = MOUTH_FRONT.th * (1 - (2 * i) / MOUTH_FRONT.steps)
-    const { p } = hitSurface(f, [MOUTH_FRONT.x, MOUTH_FRONT.y, 0], norm([Math.cos(th), MOUTH_FRONT.drop, Math.sin(th)]), 0.6)
+    const { p } = hitSurface(f, hat(MOUTH_FRONT.at), norm([Math.cos(th), MOUTH_FRONT.drop, Math.sin(th)]), 0.6)
     rough.push({ p, r: MOUTH_FRONT.r })
   }
   rough.push(...sideLine(-1).reverse())
