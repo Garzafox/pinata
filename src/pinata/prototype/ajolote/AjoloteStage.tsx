@@ -3,6 +3,7 @@
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` sets it next to
 // the fox. ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -28,6 +29,7 @@ import {
   HEAD_BONE,
   HEAD_K,
   type HeadKey,
+  MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
   applyPose,
@@ -223,7 +225,12 @@ function ajoloteSkin(ajolote: Ajolote, paper: PaperMode, strips: StripLook, tile
 }
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
-function AjoloteBody(props: {
+export type AjoloteMesh = 'simple' | 'full'
+
+function AjoloteBody({
+  mesh,
+  ...props
+}: {
   cfg: ViewConfig
   freeze: boolean
   paper: PaperMode
@@ -232,8 +239,9 @@ function AjoloteBody(props: {
   tileLook: TileLook
   anim: AnimControls
   head: HeadKey
+  mesh: AjoloteMesh
 }) {
-  const ajolote = useBaked('ajolote', bakers.ajolote, EYES[props.head].scale, OUTLINE, props.head)
+  const ajolote = useBaked('ajolote', bakers.ajolote, EYES[props.head].scale, OUTLINE, props.head, mesh === 'full' ? null : MESH_SIMPLIFY)
   return ajolote ? <AjoloteModel {...props} ajolote={ajolote} /> : null
 }
 
@@ -406,11 +414,13 @@ export function AjoloteStage({
   knobs,
   clip,
   variant = 'B',
+  mesh = 'simple',
 }: {
   view: AjoloteView
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
+  mesh?: AjoloteMesh
   knobs?: string
   /** the animation to start with (walk | swim | idle) */
   clip?: string
@@ -436,7 +446,7 @@ export function AjoloteStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} head={variant} />
+        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} head={variant} mesh={mesh} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

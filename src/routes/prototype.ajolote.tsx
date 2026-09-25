@@ -8,6 +8,7 @@
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default) | swim | idle — the animation to start with (also picked in the panel).
 // ?variant=B (default) | B1 | B2 | E | E1 | E2 — PROTOTYPE: which head, and the eyes at the corners or moved back (see HEADS in ajolote.ts; ← / → or the bar at the bottom).
+// ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
 // ?freeze=1 holds a still pose (a slight S through the body) for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/prototype/ajolote')({
     knobs: z.string().optional().catch(undefined),
     clip: z.enum(['walk', 'swim', 'idle']).optional().catch(undefined),
     variant: z.enum(['B', 'B1', 'B2', 'E', 'E1', 'E2']).optional().catch(undefined),
+    mesh: z.enum(['simple', 'full']).catch('simple'),
   }),
   head: () => ({ meta: [{ title: 'Ajolote — prototype' }] }),
   ssr: false,
@@ -29,6 +31,6 @@ export const Route = createFileRoute('/prototype/ajolote')({
 })
 
 function Ajolote() {
-  const { view, freeze, paper, flaps, knobs, clip, variant } = Route.useSearch()
-  return <AjoloteStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} variant={variant} />
+  const { view, freeze, paper, flaps, knobs, clip, variant, mesh } = Route.useSearch()
+  return <AjoloteStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} variant={variant} mesh={mesh} />
 }

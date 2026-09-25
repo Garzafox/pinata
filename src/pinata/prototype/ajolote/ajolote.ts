@@ -7,6 +7,8 @@
 //             groove round the front of the head from jaw corner to jaw corner, corners curling up, under an upper-lip
 //             bead, with a thin ink line along it) and two comma nostrils are carved into it.
 //             Ajolote space: +x forward (snout), +y up (the ground is y = 0), +z the ajolote's left. Fox units.
+//             The mesher's even grid is then thinned (../paper/simplify.ts) to about two thirds of its triangles, the
+//             smile's ink line and the nostrils' shading pinned at full resolution.
 //   regions — a 3D grid of band regions painted per part (rosa mexicano body, cream-pink belly and chin, magenta
 //             gills, a turquoise and yellow collar, two rings across the tail, a violet fin edge, rose toes, a few
 //             freckles and a blush); ../paper/tileMaterial.ts lays paper tiles over it, one region per tile, so band
@@ -20,6 +22,7 @@
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
 
@@ -30,6 +33,11 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
+/** The body's simplification: the burro's (the surface moves at most 0.002, the normals weigh 8, the tile planes' bias
+ * 4), 37k → 24k triangles (a small, curvy body: less of it is flat enough to thin). */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/** Vertices this close to the smile's ink line keep the fine mesh's spacing. */
+const INK_KEEP = 0.03
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -1182,7 +1190,8 @@ const FOOT_Y = 0.05
 const FOOT_BIAS = 0.35
 const SPINE_BONES = [1, 2, 4, 5, 6]
 
-export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'B'): Ajolote {
+/** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
+export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, head: HeadKey = 'B', simplify: SimplifySettings | null = null): Ajolote {
   const h: HeadShape = HEADS[VARIANTS[head].head]
   const spot = EYE_SPOTS[VARIANTS[head].eye]!
   const core = coreParts(h)
@@ -1204,6 +1213,8 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const inkLine = new Float32Array(pos.count * 4)
   const shade = new Float32Array(pos.count)
   const bias = new Float32Array(pos.count * 3)
+  // the ink line and the baked shade are interpolated between vertices: where they are, the vertices stay put
+  const lock = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     ink[i] = inkAt(p)
@@ -1239,6 +1250,8 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
     }
     // the feet's tops and toe bumps keep to the ground plane's tiles (small bumps would otherwise break into shards)
     if (legW > 0.5 && p[1] < FOOT_Y) bias[i * 3 + 1]! += FOOT_BIAS
+    const line = inkLine.subarray(i * 4, i * 4 + 3)
+    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
@@ -1248,7 +1261,9 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
   const tiles = paint(parts, b.min, dims, noGills, h)
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
-  return { body, tiles, eyes, flaps: bodyFlaps(body, tiles, flapSettings, weights, avoid), cards: gillFilaments() }
+  // the flaps are scattered over the full mesh, so they sit the same with or without simplification
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: gillFilaments() }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
