@@ -307,6 +307,12 @@ Shape
 - Insects (the monarca): a dark round head needs a neck pinch before the thorax, or head, thorax and a ringed
   abdomen merge into one sausage that reads as a bee. A coiled proboscis wound on a disc reads as a wheel: an open
   coil, small, tucked under the chin. Wings are slabs meshed per side (forewing + hindwing in one field) and hinged.
+- Coiled horns (the carnero): an explicit helix whose coil moves outward and whose axis turns forward, so head-on
+  it opens like a nautilus rather than reading as ear-muffs. Blend only the stem into the skull: the horn's first
+  ring painted over a buried stem makes a red dome, and the fillet there shards; keep skull cells the skull's
+  colour. Don't thread an ear through the coil: from the side it hides in the hole and reads as a button.
+- Wool as blended lumps (k ≈ 0.03) scallops the outline only where the lumps are broad and seeded along the
+  topline first; small even lumps leave the flanks a smooth mass with sliver tiles in the creases.
 
 Texture
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
