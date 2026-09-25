@@ -9,10 +9,13 @@ export const meta = {
 }
 
 // args: { animal, repo, route, routeFile, views[], scratch, refs[] (reference image paths: approved sibling renders,
-//   game references), brief, lessons[], rounds = 4, target = 8 } — see docs/pinata-animals.md
+//   game references), brief, lessons[], rounds = 4, target = 8, seed?, startRound = 1 } — see docs/pinata-animals.md
+// seed: a previous verifier report (a revision: the first round fixes its must-fix list instead of building from
+// scratch); startRound numbers the rounds (and their renders) on from an earlier run.
 const A = args
 const ROUNDS = A.rounds ?? 4
 const TARGET = A.target ?? 8
+const START = A.startRound ?? 1
 
 const BUILD_SCHEMA = {
   type: 'object',
@@ -57,10 +60,10 @@ ${A.brief}
 ${A.lessons.map((l) => '- ' + l).join('\n')}
 `
 
-const history = []
+const history = A.seed ? [{ round: START - 1, build: null, verify: A.seed }] : []
 let approved = false
 
-for (let round = 1; round <= ROUNDS && !approved; round++) {
+for (let round = START; round < START + ROUNDS && !approved; round++) {
   const last = history[history.length - 1]
   const feedback = last
     ? `
@@ -115,5 +118,6 @@ Be demanding and specific, like an art director. Score each view 1–10 and over
   approved = verify.score >= TARGET && verify.mustFix.length === 0
 }
 
-if (!approved) log(`stopped after ${history.length} rounds without reaching ${TARGET}/10 with no must-fix items`)
-return { approved, rounds: history }
+const rounds = history.filter((h) => h.build)
+if (!approved) log(`stopped after ${rounds.length} rounds without reaching ${TARGET}/10 with no must-fix items`)
+return { approved, rounds }
