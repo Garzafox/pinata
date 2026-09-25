@@ -17,7 +17,7 @@
 //   skin    — body vertices are weighted to 15 bones (root, a two-bone neck, head, both ears, tail, and an upper and a
 //             lower bone per leg) by how near they are to each group of parts; the neck splits between its two bones.
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), a little denser on the
-//             woolly body, neck and tail, plus fixed paper cards: the topknot's fan, Andean tassels on the ears, a tassel
+//             woolly body, neck and tail, plus fixed paper cards: the topknot's woolly tuft, Andean tassels on the ears, a tassel
 //             at each of the sarape's four corners and the tail's puff.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
@@ -134,9 +134,17 @@ const TOPKNOT_R: V3 = [0.15, 0.162, 0.14]
 /** how softly the dome melts into the skull */
 const TOPKNOT_BLEND = 0.07
 
-/** The topknot's dome as a part. */
-function topknotPart(): Part {
-  return ellipsoid('topknot', hat(TOPKNOT_C), hr(TOPKNOT_R), TOPKNOT_BLEND, HEAD_AXES)
+/** the tuft's own dome: a low round woolly cushion on the crown between the ears (head-local centre, radii, how softly
+ * it melts into the crown), just proud of the skull's outline, so the crown stays round (not a peaked mitre) and the
+ * ears' roots and inward curl show beside it; its curled cards (see TUFT_CARDS) cover its top and front */
+const TUFT_BALL = { c: [0.01, 0.2, 0] as V3, r: [0.082, 0.065, 0.068] as V3, k: 0.04 }
+
+/** The topknot's dome and its tuft's ball as parts. */
+function topknotParts(): Part[] {
+  return [
+    ellipsoid('topknot', hat(TOPKNOT_C), hr(TOPKNOT_R), TOPKNOT_BLEND, HEAD_AXES),
+    ellipsoid('topknot', hat(TUFT_BALL.c), hr(TUFT_BALL.r), TUFT_BALL.k, HEAD_AXES),
+  ]
 }
 
 /** The muzzle's rounded box as a part (see MUZZLE). */
@@ -331,7 +339,12 @@ function legPart(k: LegKey): Part {
 
 /** The sarape: a woven blanket over the back, draped down both flanks to below mid-barrel, square-ish corners. Its
  * edges (x front and back, y the lower edge on a tile row's boundary), its border's width and its raised pad. */
-const SARAPE = { front: 0.14, back: -0.29, bottom: 0.5, border: 0.045, pad: 0.01, soft: 0.016 }
+const SARAPE = { front: 0.15, back: -0.29, bottom: 0.5, border: 0.045, pad: 0.01, soft: 0.016 }
+/** The front border along the withers: two whole tiles wide. Over the top of the back its tiles lie on the up-facing
+ * plane, whose rows run across the back at constant x (TILE_H apart from x = 0), so its edges are row boundaries there
+ * (SARAPE.front is one: 6 rows); down the flanks it's two tile widths (TILE_W columns). `side` tells the flank from
+ * the top as the tiles pick their plane (see SARAPE_SEAM: the side plane wins until the back faces up `shift` more). */
+const FRONT_BORDER = { top: 2 * TILE_H, side: 2 * TILE_W }
 /** The sarape's rows up each flank from its lower edge, in tile rows (TILE_H, counted from y = 0 like the flanks' tiles,
  * so every band edge falls on a row boundary): the violet border, then turquoise, yellow and orange; the hot pink runs
  * on from there up over the top of the back and across the spine. Over the sarape the flank's side-plane rows reach up
@@ -373,7 +386,7 @@ function bodyParts(): Part[] {
   // and head-on: the eyes sit in the face, their sockets carved into it
   parts.push(ellipsoid('stop', hat(STOP.c), hr(STOP.r), STOP.k, HEAD_AXES))
   // the topknot's dome on the crown
-  parts.push(topknotPart())
+  parts.push(...topknotParts())
   for (const e of EARS) parts.push(e.part)
   // a soft swell under the tail's root, so it grows out of the rump without a notch
   parts.push(ellipsoid('tailRoot', [-0.45, 0.74, 0], [0.08, 0.075, 0.065], 0.06))
@@ -439,18 +452,22 @@ const hash = (i: number, j: number, k: number, s: number) => {
  * TILE_H tall from y = 0; no jitter), so both are clean rings */
 const RIBBON: [number, number, number] = [1.0, 1.05, 1.1]
 
-/** where the fawn mask starts on the muzzle's top (head-local x) */
-const MASK_EDGE = 0.2
+/** the fawn mask's edge (head-local): one soft arc, x = x0 + rise·((y − y0) / span)², from the stop in front of the
+ * eyes (x ≈ 0.2 level with the muzzle's top, rising steeply above it so the mask never climbs the forehead) back to its
+ * furthest point well behind the mouth's corner (x0 at y0), then forward again under the jaw. Curved, so it never lies
+ * along a tile plane's seam, and the mouth's corner ends a couple of tiles inside the fawn */
+const MASK_ARC = { x0: 0.118, y0: -0.1, span: 0.11, rise: 0.088 }
+const maskEdge = (y: number) => MASK_ARC.x0 + MASK_ARC.rise * ((y - MASK_ARC.y0) / MASK_ARC.span) ** 2
 const HEAD_PARTS = new Set(['cranium', 'cheek', 'muzzle', 'topknot', 'stop'])
 const BODY_PARTS = new Set(['torso', 'belly', 'rump', 'neck', 'tailRoot'])
 
 /** The sarape's region at p (null: not on it): its bands run front to back up each flank by whole tile rows (see
  * SARAPE_ROWS), the hot pink over the top, a violet border round all four edges. No jitter: the rows and the tiles' own
  * steps make the edges. */
-function sarapeAt(p: V3): Region | null {
+function sarapeAt(p: V3, onTop: boolean): Region | null {
   const [x, y] = p
   if (y < SARAPE.bottom || x > SARAPE.front || x < SARAPE.back) return null
-  if (x > SARAPE.front - SARAPE.border || x < SARAPE.back + SARAPE.border) return 'violet'
+  if (x > SARAPE.front - (onTop ? FRONT_BORDER.top : FRONT_BORDER.side) || x < SARAPE.back + SARAPE.border) return 'violet'
   let row = Math.floor((y - SARAPE.bottom) / TILE_H + 1e-6)
   for (const [r, k] of SARAPE_ROWS) {
     if (row < k) return r
@@ -463,7 +480,7 @@ function sarapeAt(p: V3): Region | null {
  * Band layout. No jitter anywhere: every edge is stepped by the tiles themselves (one region per tile).
  * Body, neck and head are painted by position; ears and legs by their own coordinates.
  */
-function regionOf(name: string, info: PartInfo, p: V3): Region {
+function regionOf(name: string, info: PartInfo, p: V3, onTop: boolean): Region {
   const [x, y] = p
   if (name.startsWith('leg')) return y < TOE_TOP ? 'toe' : 'wool'
   if (name === 'earL' || name === 'earR') {
@@ -477,22 +494,23 @@ function regionOf(name: string, info: PartInfo, p: V3): Region {
     return 'wool'
   }
   if (HEAD_PARTS.has(name)) {
-    // a fawn face mask on the muzzle, starting in front of and below the eyes: its edge crosses the muzzle's top
-    // square (rows there run across it) and slants a little back under the cheek; it never climbs the forehead. No
-    // jitter: the tiles' own steps make its edge (jittered, stray fawn tiles sat on the ivory brow)
+    // a fawn face mask on the muzzle, starting in front of and below the eyes, its edge one soft arc (MASK_ARC) down
+    // behind the mouth's corner; it never climbs the forehead. No jitter: the tiles' own steps make its edge (jittered,
+    // stray fawn tiles sat on the ivory brow)
     const l = hlocal(p)
-    return l[0] - 0.3 * Math.min(l[1] - MUZZLE.top, 0) - 3 * Math.max(l[1] - MUZZLE.top, 0) > MASK_EDGE ? 'fawn' : 'wool'
+    return l[0] > maskEdge(l[1]) ? 'fawn' : 'wool'
   }
   if (BODY_PARTS.has(name)) {
     // the neck ribbon: whole rings (only on the neck, well above the back)
     if (x > 0.1 && y >= RIBBON[0] && y < RIBBON[2]) return y < RIBBON[1] ? 'turquoise' : 'hotpink'
-    const s = y >= SARAPE.bottom ? sarapeAt(p) : null
+    const s = y >= SARAPE.bottom ? sarapeAt(p, onTop) : null
     if (s) return s
   }
   return 'wool'
 }
 
-function paint(parts: Part[], min: V3, dims: V3): Tiles {
+/** `f`: the plain body field (whether a point near the sarape's front border lies on the back's top or its flank). */
+function paint(parts: Part[], f: Field, min: V3, dims: V3): Tiles {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
   const info: PartInfo = { t: 0, a: 0, r: 0 }
@@ -512,7 +530,12 @@ function paint(parts: Part[], min: V3, dims: V3): Tiles {
         }
         if (!part) continue
         part.info(...p, info)
-        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, p))
+        let onTop = false
+        if (p[0] > SARAPE.front - FRONT_BORDER.side - VOX && p[0] < SARAPE.front + VOX && p[1] > SARAPE.bottom) {
+          const n = gradient(f, ...p)
+          onTop = Math.abs(n[2]) <= Math.abs(n[1]) - SARAPE_SEAM.shift
+        }
+        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, p, onTop))
       }
   return { data, min, dims }
 }
@@ -654,46 +677,56 @@ const dominant = (w: Float64Array) => {
 
 // ── face ────────────────────────────────────────────────────────────────────
 /** the eye is drawn flattened along its facing to this (the stage squashes the whole Eye): a low dome, so its heavy
- * lid's cap never spills past the rim seen from the front, and the eye doesn't bulge */
-export const EYE_DEPTH = 0.45
+ * lid's cap never spills past the rim seen from the front, the eye doesn't bulge, and the rim (which stands a little in
+ * front of the eyeball's rim) stays on the white seen at an angle: no band of socket between them */
+export const EYE_DEPTH = 0.3
 /** which way the eyes face (head-local, z per side): on the sides of the face, turned forward enough that both show
  * head-on and their outer rims stay inside the cheeks' outline */
 const EYE_DIR: V3 = [0.8, 0.2, 0.58]
-/** how deep the eye's centre sits under the surface (× eye scale): its rim just at the surface, a full thin ring */
-const EYE_SINK = 0.024
+/** how deep the eye's centre sits under the surface (× eye scale): its rim just at the surface, a full thin ring, and
+ * in profile the eye stays inside the forehead's outline (shallower, it bulged past it) */
+const EYE_SINK = 0.034
 /** how far the eyes' `up` leans back (toward the nape): leaning back, the lid's level edge droops at the outer corner
  * seen head-on (sleepy); leaning forward, it slopes down toward the front in the three-quarter views (stern). Nearly
  * upright: calm, faintly unimpressed */
 const EYE_UP_BACK = 0.03
 /** the socket: a shallow pocket round the eye, an ellipsoid along its facing (× eye scale): its centre this far out
  * from the eye's, its radii across and along; its lip hugs the rim, so head-on the rim reads as a whole thin ring and
- * no face tiles cut into the eye white */
-const SOCKET = { out: 0.004, across: 0.064, along: 0.042 }
+ * no face tiles cut into the eye white. Its centre also sits `nose` toward the muzzle and `up` toward the brow: the eyes
+ * face out to the sides, so head-on the face rises in front of their nasal and upper rims and fell away from the
+ * outer ones (the rim read thick at the temple, thin at the top and the nose); shifted, the pocket clears the rim
+ * evenly all round */
+const SOCKET = { out: 0.004, across: 0.064, along: 0.042, nose: 0.0022, up: 0.002, k: 0.04 }
 /**
- * The mouth, per side: [head-local x, angle below the side direction (rad), groove radius] from the small upturned
- * corner just behind the fawn mask's edge (a llama's mouth is short, under the blunt muzzle: it never runs back over
- * the ivory cheek) forward along the lower third of the muzzle.
+ * The mouth: ONE family of rays, so the line has no joint (a front arc and separate side runs met in a V-kink). Each
+ * ray leaves the muzzle's middle (head-local y MUZZLE_END[1]) and turns `yaw` (0 straight ahead … π/2 straight out to
+ * the side) round the front from its centre at head-local x `x`; past π/2 it keeps pointing straight out to the side
+ * while its origin slides back along the muzzle, `run` per radian, so the side run carries on from the arc at the
+ * same speed (no corner) back to the small corner at x − `side`, a couple of tiles inside the fawn mask (a llama's
+ * mouth is short, under the blunt muzzle: it never reaches the mask's edge or runs back over the ivory cheek).
+ * `el`: each ray's angle below level (rad) at the front, along the side run, and at the corner (a soft upturn, a
+ * faint content smile, not a smug climb); `r`: the groove's radius at the front, along the side and at the corner.
  */
-const MOUTH_CTRL: [number, number, number][] = [
-  [0.166, -0.2, 0.0058],
-  [0.178, -0.5, 0.0072],
-  [0.194, -0.7, 0.0075],
-  [0.212, -0.7, 0.0074],
-  [0.23, -0.68, 0.0072],
-  [0.246, -0.64, 0.007],
-]
-/** the front arc round the lower front of the muzzle: [head-local x of the centre the rays leave from, how far round
- * it turns (rad, each way), ray drop] */
-const MOUTH_FRONT = { x: 0.19, th: 1.0, drop: -0.52, steps: 10, r: 0.0045 }
-/** samples along the finished line */
+const MOUTH = { x: 0.235, side: 0.064, run: 0.065, el: [-0.62, -0.6, -0.55] as V3, r: [0.0048, 0.0066, 0.0052] as V3, steps: 40 }
+/** samples along the finished line, and its smoothing passes (enough to iron out where the side runs join the front
+ * arc) */
 const MOUTH_STEPS = 72
+const MOUTH_SMOOTH = 40
 /** the mouth's ink line: the amount added to the distance from it (see tileMaterial's `line`) */
-const MOUTH_LINE = { side: -0.0046, front: -0.0042 }
-/** the split lip: a short thin ink line from the middle of the mouth up toward between the nostrils, `reach` of the
- * way there, fading out at its top (ink only: carved, it tore the lip bead's tiles) */
-const CLEFT = { reach: 0.3, steps: 12, w: -0.0032, fade: 0.0044 }
-/** the upper lip's bead radius */
-const LIP = 0.0058
+const MOUTH_LINE = { side: -0.0037, front: -0.0035 }
+/** the split lip: a short thin ink line up the middle of the muzzle's front toward between the nostrils, from `from`
+ * to `to` of the way from the mouth's middle there (it starts a tile above the mouth's groove and the lip bead, so
+ * head-on it never meets the mouth: touching, it read as a tooth gap), tapering to a point at both ends (ink only:
+ * carved, it tore the lip bead's tiles) */
+const CLEFT = { from: 0.22, to: 0.5, steps: 12, w: -0.0014, fade: 0.0032 }
+/** The groove and the upper lip's bead are soft bell-shaped profiles across the line (a Gaussian of the distance to it),
+ * not tubes: a tube's sharp rim was finer than the mesher's cells, so it came out stair-stepped, a zigzag of pits and
+ * dark slots along the line. The groove: `wide` × the line's radius across (MOUTH.r), `depth` × it deep, fading out
+ * over the last `ends` of the line at each corner, with the ink line along it (`ink` × the radius below its middle)
+ * drawing the mouth. The bead rides `lip` × the radius above the line, `bead.w` × it across and `bead.h` × it high:
+ * a broad soft swell over the front arc only (it flattens out between `lipSides` of the way from the middle to a
+ * corner: along the sides, seen from above, it hid the line) */
+const GROOVE = { wide: 1.7, depth: 0.32, ends: 0.12, ink: 0.25, lip: 2.4, bead: { w: 1.3, h: 0.22 }, lipSides: [0.3, 0.9] as [number, number] }
 /** The ink lines' colours (the mouth, its cleft, the nostrils): a dark core with a thin warm-brown edge. */
 export const MOUTH_INK: Ink = [
   { below: 0.0012, color: [0x6a, 0x3a, 0x2a] },
@@ -722,7 +755,9 @@ function face(f: Field, eyeScale: number) {
   })
   const sockets = eyes.map((e) => {
     const u = norm(cross(e.n, [0, 1, 0]))
-    return ellipsoid('socket', add(e.p, e.n, SOCKET.out * S), [SOCKET.along * S, SOCKET.across * S, SOCKET.across * S], 0, [e.n, u, cross(e.n, u)])
+    const shift = add(mul(norm(tangent(hdir([1, 0, 0]), e.n)), SOCKET.nose), norm(tangent([0, 1, 0], e.n)), SOCKET.up)
+    const c = add(add(e.p, e.n, SOCKET.out * S), shift, S)
+    return ellipsoid('socket', c, [SOCKET.along * S, SOCKET.across * S, SOCKET.across * S], 0, [e.n, u, cross(e.n, u)])
   })
 
   // nostrils: on the muzzle's top front, the tails slanting up and outward (so from the front the pair splay)
@@ -751,30 +786,25 @@ function face(f: Field, eyeScale: number) {
   }
 
   // mouth: one groove from a small upturned corner under one cheek, forward along the lower muzzle, round its lower
-  // front and back to the other corner, the upper lip swelling just over it (the burro's recipe)
-  const ctrl = (k: number, t: number) => {
-    const u = t * (MOUTH_CTRL.length - 1)
-    const i = Math.min(MOUTH_CTRL.length - 2, Math.floor(u))
-    return MOUTH_CTRL[i]![k]! + (MOUTH_CTRL[i + 1]![k]! - MOUTH_CTRL[i]![k]!) * (u - i)
-  }
+  // front and back to the other corner, the upper lip swelling just over it (see MOUTH and GROOVE)
+  const M = MOUTH
+  const sweep = Math.PI / 2 + M.side / M.run
   const rough: { p: V3; r: number }[] = []
-  const sideLine = (side: number) => {
-    const out: { p: V3; r: number }[] = []
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12
-      const ang = ctrl(1, t)
-      const { p } = hitSurface(f, hat([ctrl(0, t), MUZZLE_END[1], 0]), hdir([0, Math.sin(ang), Math.cos(ang) * side]), 0.6)
-      out.push({ p, r: ctrl(2, t) })
-    }
-    return out
+  for (let i = 0; i <= M.steps; i++) {
+    // −1 one corner … 0 the front's middle … 1 the other corner
+    const u = (2 * i) / M.steps - 1
+    const side = u < 0 ? -1 : 1
+    const psi = Math.abs(u) * sweep
+    const yaw = Math.min(psi, Math.PI / 2)
+    const back = Math.max(0, psi - Math.PI / 2) * M.run
+    // along the side run: 0 where it leaves the arc … 1 at the corner
+    const k = back / M.side
+    const el = M.el[0] + (M.el[1] - M.el[0]) * smooth(0.6, 1.0, psi / (Math.PI / 2)) + (M.el[2] - M.el[1]) * smooth(0.35, 1, k)
+    const r = M.r[0] + (M.r[1] - M.r[0]) * smooth(0.5, 1.0, psi / (Math.PI / 2)) + (M.r[2] - M.r[1]) * smooth(0.5, 1, k)
+    const d = hdir([Math.cos(yaw) * Math.cos(el), Math.sin(el), Math.sin(yaw) * Math.cos(el) * side])
+    const { p } = hitSurface(f, hat([M.x - back, MUZZLE_END[1], 0]), d, 0.6)
+    rough.push({ p, r })
   }
-  rough.push(...sideLine(1))
-  for (let i = 1; i < MOUTH_FRONT.steps; i++) {
-    const th = MOUTH_FRONT.th * (1 - (2 * i) / MOUTH_FRONT.steps)
-    const { p } = hitSurface(f, hat([MOUTH_FRONT.x, MUZZLE_END[1], 0]), hdir(norm([Math.cos(th), MOUTH_FRONT.drop, Math.sin(th)])), 0.6)
-    rough.push({ p, r: MOUTH_FRONT.r })
-  }
-  rough.push(...sideLine(-1).reverse())
   // resampled evenly by length, smoothed and dropped back onto the surface
   const cum = [0]
   for (let i = 1; i < rough.length; i++) cum.push(cum[i - 1]! + Math.hypot(...sub(rough[i]!.p, rough[i - 1]!.p)))
@@ -793,25 +823,56 @@ function face(f: Field, eyeScale: number) {
     for (let it = 0; it < 6; it++) q = add(q, gradient(f, ...q), -f(...q))
     return q
   }
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < MOUTH_SMOOTH; pass++) {
     line = line.map((p, i) => (i === 0 || i === line.length - 1 ? p : snap(add(mul(p, 0.5), add(line[i - 1]!, line[i + 1]!), 0.25))))
     for (let i = 1; i < radii.length - 1; i++) radii[i] = (radii[i - 1]! + 2 * radii[i]! + radii[i + 1]!) / 4
   }
-  const pts: V3[] = []
   const upper: V3[] = []
+  const surf = line.slice()
   const normals = line.map((p) => gradient(f, ...p))
   line.forEach((p, i) => {
-    const n = normals[i]!
-    const r = radii[i]!
-    const u = norm(tangent(up, n))
-    const P = add(p, n, -r * 0.66)
-    pts.push(P)
-    upper.push(add(add(P, u, r * 0.95), n, r * 0.25 - LIP * 0.3))
-    // the ink runs along the groove's middle, so it shows from the front and from above
-    line[i] = add(p, u, -r * 0.1)
+    const u = norm(tangent(up, normals[i]!))
+    upper.push(snap(add(p, u, radii[i]! * GROOVE.lip)))
+    // the ink runs a little below the groove's middle, on its lower wall, which faces out and up: it shows from the
+    // front and from above, clear of the lip's bead
+    line[i] = add(p, u, -radii[i]! * GROOVE.ink)
   })
-  const grooves: Part[] = [tube('groove', pts, radii, 0)]
-  const lips: Part[] = [tube('lip', upper, radii.map((r) => Math.max(LIP, r * 0.8)), 0)]
+  /** the groove's and the bead's profiles at p: how far they push the surface in (+) and out (−) */
+  const mouthBox = surf.reduce((a, q) => add(a, q, 1 / surf.length), [0, 0, 0] as V3)
+  const mouthBoxR = Math.max(...surf.map((q) => Math.hypot(...sub(q, mouthBox)))) + 0.05
+  const nearestOn = (P: V3[], p: V3): [number, number] => {
+    let bd = Infinity
+    let bt = 0
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i]!
+      const ab = sub(P[i + 1]!, a)
+      const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
+      const dd = Math.hypot(...sub(add(a, ab, k), p))
+      if (dd < bd) {
+        bd = dd
+        bt = i + k
+      }
+    }
+    return [bd, bt]
+  }
+  const radiusAt = (t: number) => {
+    const i = Math.min(radii.length - 2, Math.floor(t))
+    return radii[i]! + (radii[i + 1]! - radii[i]!) * (t - i)
+  }
+  const mouthCarve = (p: V3) => {
+    if (Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return 0
+    const [dg, tg] = nearestOn(surf, p)
+    const rg = radiusAt(tg)
+    const t = tg / MOUTH_STEPS
+    // the groove and the lip's bead fade out at the corners
+    const env = smooth(0, GROOVE.ends, t) * smooth(1, 1 - GROOVE.ends, t)
+    let d = GROOVE.depth * rg * env * Math.exp(-((dg / (GROOVE.wide * rg)) ** 2))
+    const [db, tb] = nearestOn(upper, p)
+    const rb = radiusAt(tb)
+    const lipEnv = smooth(GROOVE.lipSides[1], GROOVE.lipSides[0], Math.abs(tb / MOUTH_STEPS - 0.5) * 2) * env
+    d -= GROOVE.bead.h * rb * lipEnv * Math.exp(-((db / (GROOVE.bead.w * rb)) ** 2))
+    return d
+  }
 
   /** how much finer the mouth's ink line is at a point along it (0 one corner … 1 the other) */
   const mouthTaper = (t: number) => {
@@ -821,10 +882,10 @@ function face(f: Field, eyeScale: number) {
   // the split lip's cleft: from the middle of the mouth's line straight up the muzzle's front toward the nostrils
   const lipMid = line[Math.round(MOUTH_STEPS / 2)]!
   const cleft: V3[] = []
-  for (let i = 0; i <= CLEFT.steps; i++) cleft.push(snap(add(lipMid, sub(nosMid, lipMid), (CLEFT.reach * i) / CLEFT.steps)))
+  for (let i = 0; i <= CLEFT.steps; i++) cleft.push(snap(add(lipMid, sub(nosMid, lipMid), CLEFT.from + ((CLEFT.to - CLEFT.from) * i) / CLEFT.steps)))
   const inkLines = [
     { pts: line, normals, taper: mouthTaper },
-    { pts: cleft, normals: cleft.map((p) => gradient(f, ...p)), taper: (t: number) => CLEFT.w + CLEFT.fade * smooth(0.75, 1, t) },
+    { pts: cleft, normals: cleft.map((p) => gradient(f, ...p)), taper: (t: number) => CLEFT.w + CLEFT.fade * (1 - smooth(0, 0.22, t) * smooth(1, 0.72, t)) },
     ...nostrilLines,
   ]
   const allInk = inkLines.flatMap((L) => L.pts)
@@ -865,9 +926,8 @@ function face(f: Field, eyeScale: number) {
     (x, y, z) => {
       const p: V3 = [x, y, z]
       let d = base(x, y, z)
-      for (const s of sockets) if (near(s, p, 0.05)) d = -smin(-d, s.dist(x, y, z), 0.03)
-      for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), 0.016)
-      for (const g of grooves) if (near(g, p, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.008)
+      for (const s of sockets) if (near(s, p, 0.05)) d = -smin(-d, s.dist(x, y, z), SOCKET.k)
+      d += mouthCarve(p)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.004)
       return d
     }
@@ -890,6 +950,8 @@ const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 const FLAP_KEEP = [0.14, 0.15, 0.13, 0.05, 0.06, 0.06, 0.34, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02]
 /** the head below this (head-local y), or in front of `back` (head-local x), within `r` of its centre, gets no fringe */
 const FACE_FLAPS = { below: 0.1, back: -0.1, r: 0.34 }
+/** how far round the sarape the fringe stays off */
+const SARAPE_CLEAR = 0.065
 /** regions that never get fringe: the face mask, ear cups, the sarape and ribbon bands, the toe pads */
 const NO_FLAPS = new Set<Region>(['fawn', 'pink', 'toe', 'violet', ...STRIPES])
 
@@ -910,6 +972,8 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
       if (hl[1] < FACE_FLAPS.below && Math.hypot(...hl) < FACE_FLAPS.r) return null
       // nor on the brow or the topknot (its own cards dress it): only the back of the head gets a few
       if (hl[0] > FACE_FLAPS.back && Math.hypot(...hl) < FACE_FLAPS.r) return null
+      // nor over the sarape or within a couple of tiles of its edges (ivory fringe lay over its violet border)
+      if (p[1] > SARAPE.bottom - SARAPE_CLEAR && p[0] > SARAPE.back - SARAPE_CLEAR && p[0] < SARAPE.front + SARAPE_CLEAR) return null
       const r = regionAt(tiles, p)
       if (NO_FLAPS.has(r)) return null
       const b = dominant(weights(p))
@@ -942,16 +1006,13 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
   return out
 }
 
-/** the topknot's wool: rings of short curled cards over the upper dome, from its crown down round its front and sides
- * to just above the brow (el: the ring's elevation from the dome's centre, n: cards round it, spread: the arc they
- * cover, rad, centred on the front) */
-const TOPKNOT_RINGS = [
-  { el: 1.45, n: 6, spread: 6.28 },
-  { el: 1.15, n: 11, spread: 6.28 },
-  { el: 0.86, n: 13, spread: 4.2 },
-  { el: 0.6, n: 12, spread: 2.9 },
-  { el: 0.4, n: 9, spread: 2.0 },
-]
+/** the tuft's cards: `n` curled cards spread evenly (a golden spiral) over its ball's cap, down to `low` (the lowest
+ * elevation from the ball's centre, rad) at its front and `lowBack` at its back and sides, so they cover its top and
+ * front but never its underside where it sits on the crown, nor the brow below it (cards scattered over the brow read
+ * as confetti). They lie close and overlap, combed forward and down over the ball like the tail puff's (`lift`: how
+ * far their free ends stand off it, rad: from … to at its rim, up to `top` on its crown, so it fluffs up on top): stood
+ * up round its rim, edge-on, they read as spikes or a crown */
+const TUFT_CARDS = { n: 160, low: -0.02, lowBack: 0.3, lift: [0.02, 0.12] as [number, number], top: 0.18 }
 
 /** a tassel: `n` cards round a ring of radius `r`, flaring out by `flare` as they hang, lifted `lift` off their
  * facing (jittered), sized `scale` (jittered ±15%) */
@@ -962,7 +1023,9 @@ interface TasselShape {
   lift: number
   scale: number
 }
-const TASSEL_EAR: TasselShape = { n: 12, r: 0.007, flare: 0.28, lift: 0.08, scale: 1.2 }
+/** the ear's: a slim bunch of thin strips (see TASSEL_LOOK in ./LlamaStage.tsx) close round one hanging line, barely
+ * flaring, so it droops as a tassel (wide cards round a wide ring read as one flat slab or a flag) */
+const TASSEL_EAR: TasselShape = { n: 18, r: 0.004, flare: 0.12, lift: 0.05, scale: 1.0 }
 const TASSEL_CORNER: TasselShape = { n: 12, r: 0.008, flare: 0.22, lift: 0.06, scale: 1.0 }
 const TASSEL_COLORS: Region[] = ['hotpink', 'orange', 'yellow', 'turquoise', 'violet']
 
@@ -988,42 +1051,50 @@ function tassel(root: V3, out: V3, t: TasselShape, rand: () => number): Flap[] {
 }
 
 /**
- * Fixed paper cards (../paper/flaps.ts surface mode), grouped by bone: the topknot's short curled bangs hugging the
- * mound, an Andean tassel of stripe-coloured strips hanging from each ear's outer edge a third of the way up, a bunch
+ * Fixed paper cards (../paper/flaps.ts surface mode), grouped by bone: the topknot's curled cards combed forward over
+ * its ball, an Andean tassel of thin stripe-coloured strips hanging from each ear's outer edge a third of the way up, a bunch
  * of thin strips at each of the sarape's four lower corners, and the tail puff's curled cards.
  */
 function paperCards(f: Field): Flap[][] {
   const out: Flap[][] = BONES.map(() => [])
   const rand = seeded(29)
-  // the topknot: short curled cards all over the upper dome, standing off it and fluffing up and forward (the front
-  // ones over the brow, like bangs), so they break its outline from the side and head-on
-  const T = hat(TOPKNOT_C)
+  // the topknot: curled cards over its ball's top and front, lying close and overlapping, combed forward and a little
+  // down so the front ones fall over the brow's top like bangs: one round woolly tuft
+  const B = hat(TUFT_BALL.c)
   const hUp = hdir([0, 1, 0])
   const hFwd = hdir([1, 0, 0])
-  for (const ring of TOPKNOT_RINGS) {
-    for (let i = 0; i < ring.n; i++) {
-      const th = ((i + 0.5) / ring.n - 0.5) * ring.spread + (rand() - 0.5) * 0.25
-      const el = ring.el + (rand() - 0.5) * 0.1
-      const out3: V3 = norm(add(mul(hUp, Math.sin(el)), add(mul(hFwd, Math.cos(el) * Math.cos(th)), [0, 0, Math.cos(el) * Math.sin(th)])))
-      const { p, n } = hitSurface(f, T, out3, 0.4)
-      out[HEAD_BONE]!.push({
-        p: add(p, n, -0.005),
-        n,
-        // out from the dome and forward, a little up: each card fluffs out over the brow or the sides
-        dir: norm(add(add(out3, hFwd, 0.8), hUp, 0.15)),
-        lift: 0.14 + rand() * 0.22,
-        color: tint(PALETTE.wool, 1.02 + rand() * 0.08),
-        scale: 0.8 + rand() * 0.25,
-      })
-    }
+  const T = TUFT_CARDS
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  for (let i = 0; i < T.n; i++) {
+    // evenly over the cap (equal areas), from the top down to the lowest ring, then trimmed per side
+    const sinEl = 1 - ((i + 0.5) / T.n) * (1 - Math.sin(T.low))
+    const el = Math.asin(sinEl) + (rand() - 0.5) * 0.08
+    const th = i * golden + (rand() - 0.5) * 0.2
+    // the back and sides stop higher than the front (0 at the front, 1 at the back)
+    const back = (1 - Math.cos(th)) / 2
+    if (el < T.low + (T.lowBack - T.low) * Math.min(1, back * 1.6)) continue
+    const d = norm(add(mul(hUp, Math.sin(el)), add(mul(hFwd, Math.cos(el) * Math.cos(th)), [0, 0, Math.cos(el) * Math.sin(th)])))
+    const { p, n } = hitSurface(f, B, d, 0.4)
+    out[HEAD_BONE]!.push({
+      p: add(p, n, -0.004),
+      n,
+      // outward along the ball, forward and down: draped over it
+      dir: norm(add(add(mul(d, 0.6), hUp, -0.6), hFwd, 0.3)),
+      lift: T.lift[0] + (T.lift[1] + (T.top - T.lift[1]) * smooth(0.6, 1.2, el) - T.lift[0]) * rand(),
+      color: tint(PALETTE.wool, 0.97 + rand() * 0.09),
+      scale: 0.8 + rand() * 0.3,
+    })
   }
   // the ear tassels: a round bunch of stripe-coloured cards hanging from each ear's outer edge a third of the way up
   // what shows, fanned all round its hanging line (so it reads as a full tassel from any side, not a flat fringe)
   EARS.forEach((e, ei) => {
-    // (the ear's first few segments are inside the skull: this is about a third of the way up what shows)
-    const j = 6
-    const root = add(e.pts[j]!, e.lat, e.radii[j]! * 1.0)
-    out[EAR_BONES[ei]!]!.push(...tassel(root, e.lat, TASSEL_EAR, rand))
+    // (the ear's first few segments are inside the skull: this is about a third of the way up what shows), on its
+    // outer edge a little toward the back, so the bunch hangs down beside the ear, not out from it
+    const j = 5
+    const back = norm(cross(e.lat, e.dir))
+    const at = norm(add(e.lat, back, back[0] < 0 ? 0.45 : -0.45))
+    const root = add(e.pts[j]!, at, e.radii[j]! * 0.9)
+    out[EAR_BONES[ei]!]!.push(...tassel(root, at, TASSEL_EAR, rand))
   })
   // the sarape's corner tassels: the same round bunch hanging from each lower corner
   for (const x of [SARAPE.front - 0.014, SARAPE.back + 0.014])
@@ -1042,6 +1113,8 @@ function paperCards(f: Field): Flap[][] {
       // skip where the puff meets the rump (low and toward the front)
       if (d[1] < -0.2 && d[0] > -0.3) continue
       const { p, n } = hitSurface(f, PUFF_C, d, 0.4)
+      // (a ray run forward through the rump came out on the sarape's top: two stray ivory cards on the pink)
+      if (p[0] > SARAPE.back - 0.03) continue
       out[TAIL_BONE]!.push({
         p: add(p, n, -0.006),
         n,
@@ -1096,10 +1169,25 @@ const MUZZLE_SEAM_BIAS = 0.3
 /** how much the muzzle's up-facing plane gives way to the forward one where the surface also faces forward */
 const MUZZLE_UP_PENALTY = 0.35
 const MUZZLE_SEAM: [number, number] = [0.08, 0.14]
+/** The cheeks below the eyes (from head-local x back[0], fully by back[1]; below y top[0], fully by top[1]) hold their
+ * tiles to one plane the same way, so behind the mouth's corner the tiles don't mix planes (smeared, stretched tiles). */
+const CHEEK_HOLD = { back: [-0.14, -0.06] as [number, number], top: [0.06, 0.0] as [number, number] }
+/** Round each eye (from its centre, × eye scale: fully within [0], fading out by [1]) the tiles hold their plane the
+ * same way. */
+const EYE_HOLD: [number, number] = [0.085, 0.11]
+/** On the muzzle's and cheeks' lower sides the side plane (and round the muzzle's lower front the forward plane) wins
+ * until the surface faces this much more down than out (about 55° below level), so the seam with the underside runs
+ * under the jaw and the chin, below the mouth, not along it (the mouth sits ~40° below level: on the seam, its tiles
+ * flipped plane to and fro in a zigzag and broke its line into dashes) */
+const LOW_SIDE = 0.25
+/** Round the ink features (the mouth, the cleft, the nostrils: within `near` of their lines, fading out over `fade`)
+ * each tile keeps the plane the uncarved face faces, this firmly: the grooves' steep walls never flip it (torn flaps) */
+const FEATURE_HOLD = { k: 0.9, near: 0.012, fade: 0.03 }
 const BELLY_BIAS = 0.3
 /** over the sarape the side plane wins until the back faces up more than `shift` more than out, each tile then held
- * to its plane by `hold` (beyond the tiles' jitter) */
-const SARAPE_SEAM = { shift: 0.3, hold: 0.25 }
+ * to its plane by `hold` (beyond the tiles' jitter); over the withers the forward-facing plane is held off by
+ * `withers` */
+const SARAPE_SEAM = { shift: 0.3, hold: 0.25, withers: 0.5 }
 /** the legs' tiles round the cocoa feet's top edge keep off the up-facing plane (its rows don't run round the leg) */
 const LEG_TOE_BIAS = 0.6
 
@@ -1136,26 +1224,56 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
     const [hx, hy] = hlocal(p)
     // (the brow only: over the topknot's dome, forward-plane rows would ring its crown seen from above)
     bias[i * 3] = FACE_BIAS * w[HEAD_BONE]! * smooth(FACE_SPAN[0], FACE_SPAN[1], hx) * (1 - smooth(FACE_SPAN[2], FACE_SPAN[3], hx)) * smooth(0.2, 0.13, hy!)
-    // the muzzle keeps each tile on one plane (no jumble over the bridge): its round front, up over the top's front
-    // rounding, on the forward plane (rows straight across head-on, no bullseye of up-facing rows on the dome), the
-    // flat of the bridge further back on the up-facing one, the sides on theirs
     const an = [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))]
-    const onMuzzle = w[HEAD_BONE]! * smooth(MUZZLE_SEAM[0], MUZZLE_SEAM[1], hx)
-    const upPen = nrm.getY(i) > 0 ? MUZZLE_UP_PENALTY * smooth(0, 0.25, nrm.getX(i)) : 0
-    const sy = an[1]! - upPen
-    const top = an[0]! >= sy && an[0]! >= an[2]! ? 0 : sy >= an[2]! ? 1 : 2
-    bias[i * 3 + top] = bias[i * 3 + top]! + MUZZLE_SEAM_BIAS * onMuzzle
-    bias[i * 3 + 1] = bias[i * 3 + 1]! - upPen * onMuzzle
+    if (w[HEAD_BONE]! > 0.02) {
+      // the lower face keeps each tile on one plane, the one the UNCARVED face faces (so the mouth's groove, the cleft
+      // and the nostrils never flip it): the muzzle's round front, up over the top's front rounding, on the forward
+      // plane (rows straight across head-on, no bullseye of up-facing rows on the dome), the flat of the bridge further
+      // back on the up-facing one, the sides and cheeks on theirs down to well under the jaw (LOW_SIDE)
+      const g = gradient(plain, ...p)
+      const onMuzzle = w[HEAD_BONE]! * smooth(MUZZLE_SEAM[0], MUZZLE_SEAM[1], hx)
+      const onCheek = w[HEAD_BONE]! * smooth(CHEEK_HOLD.back[0], CHEEK_HOLD.back[1], hx) * smooth(CHEEK_HOLD.top[0], CHEEK_HOLD.top[1], hy!)
+      // round the eyes too: the sockets' walls and their crease with the face keep the face's plane (tiles flipping
+      // plane there tore into shards under the lower rims)
+      let onEye = 0
+      for (const e of eyes) onEye = Math.max(onEye, 1 - smooth(EYE_HOLD[0] * eyeScale, EYE_HOLD[1] * eyeScale, Math.hypot(...sub(p, e.p))))
+      const onFace = Math.max(onMuzzle, onCheek, w[HEAD_BONE]! * onEye)
+      const upPen = g[1] > 0 ? MUZZLE_UP_PENALTY * smooth(0, 0.25, g[0]) : 0
+      const low = g[1] < 0 ? LOW_SIDE * onFace : 0
+      // (the same for the forward plane round the muzzle's lower front: its seam with the underside runs under the
+      // chin, not along the mouth's front arc)
+      const lowFront = g[1] < 0 ? LOW_SIDE * onMuzzle : 0
+      const sx = Math.abs(g[0]) + lowFront
+      const sy = Math.abs(g[1]) - upPen
+      const sz = Math.abs(g[2]) + low
+      const top = sx >= sy && sx >= sz ? 0 : sy >= sz ? 1 : 2
+      const off = inkLine.subarray(i * 4, i * 4 + 3)
+      const near = 1 - smooth(FEATURE_HOLD.near, FEATURE_HOLD.near + FEATURE_HOLD.fade, Math.hypot(off[0]!, off[1]!, off[2]!))
+      bias[i * 3 + top] = bias[i * 3 + top]! + MUZZLE_SEAM_BIAS * onFace + FEATURE_HOLD.k * w[HEAD_BONE]! * near
+      bias[i * 3 + 1] = bias[i * 3 + 1]! - upPen * onMuzzle
+      bias[i * 3] = bias[i * 3]! + lowFront
+      bias[i * 3 + 2] = bias[i * 3 + 2]! + low
+    }
     // the belly's sides keep theirs on the side plane (z) down to where it turns under, and up past the sarape's lower
     // edge (its violet border's rows stay whole rows)
-    bias[i * 3 + 2] = BELLY_BIAS * w[0]! * Math.max(smooth(0.52, 0.44, p[1]), smooth(0.66, 0.58, p[1]) * smooth(0.35, 0.5, an[2]!))
+    bias[i * 3 + 2] = bias[i * 3 + 2]! + BELLY_BIAS * w[0]! * Math.max(smooth(0.52, 0.44, p[1]), smooth(0.66, 0.58, p[1]) * smooth(0.35, 0.5, an[2]!))
     // the sarape's back: the flank's side-plane rows run on up past the usual seam (to where the back faces about 33°
     // from straight up), so the orange band and its edge with the pink lie on whole rows; above, the top plane; each
     // tile held to its plane, so the seam between them is one clean line inside the pink
     if (p[1] > 0.62 && p[0] > SARAPE.back - 0.05 && p[0] < SARAPE.front + 0.05) {
-      const k = SARAPE_SEAM.hold * w[0]!
-      if (an[2]! > an[1]! - SARAPE_SEAM.shift) bias[i * 3 + 2] = bias[i * 3 + 2]! + k + SARAPE_SEAM.shift * w[0]!
+      // (the body's and, up to the sarape's front edge, the neck's bones both: over the withers the neck's base takes
+      // much of the weight, and with the body's alone the holds faded there and the front border's tiles jumbled among
+      // three planes)
+      const wb = w[0]! + (w[1]! + w[2]!) * smooth(SARAPE.front + 0.03, SARAPE.front, p[0])
+      const k = SARAPE_SEAM.hold * wb
+      // the plain body's facing, as paint's onTop test uses (the pad and the carving don't flip a tile's side)
+      const g = gradient(plain, ...p)
+      const flank = Math.abs(g[2]) > Math.abs(g[1]) - SARAPE_SEAM.shift
+      if (flank) bias[i * 3 + 2] = bias[i * 3 + 2]! + k + SARAPE_SEAM.shift * wb
       else bias[i * 3 + 1] = bias[i * 3 + 1]! + k
+      // over the withers, where the back rises into the neck, the forward-facing plane never takes the front border's
+      // tiles (it jumbled them among the other two): its rows would cross the border's edges
+      bias[i * 3] = bias[i * 3]! - SARAPE_SEAM.withers * wb * smooth(SARAPE.front - 0.12, SARAPE.front - 0.07, p[0]) * smooth(SARAPE.front + 0.05, SARAPE.front + 0.01, p[0])
     }
     // the feet: no up-facing tiles round the cocoa's top edge
     let legW = 0
@@ -1170,7 +1288,7 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
   body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
   addSkin(body, weights)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
-  const tiles = paint(parts, b.min, dims)
+  const tiles = paint(parts, plain, b.min, dims)
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)

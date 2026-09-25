@@ -69,22 +69,24 @@ const EYE: EyeStyle = {
   // one slim rim, a warm cocoa, hugging the eyeball
   rimColors: ['#5a3a2a', '#f59cc8'],
   rimTube: 0.0036,
-  // a touch wider than the eyeball and its lid, so seen at an angle neither shows past the rim
-  rimRadius: 0.066,
+  // its inner edge just inside the eyeball's (0.058), so the rim lies on the white all round: wider, a shadowed band of
+  // socket showed between them (the eyes are squashed flat, EYE_DEPTH, so the lid stays inside it at an angle too)
+  rimRadius: 0.0595,
   innerTube: 0,
   irisColor: '#3a1c10',
   slide: 1.15,
   // a heavy upper lid in the lit wool's colour: calm, faintly unimpressed (its edge levelled by the eyes' `up`, see
   // EYE_UP_BACK in ./llama.ts)
-  lid: { color: '#f8eedb', cover: 0.24 },
+  // (the cap stands in front of the iris, so from the front it looks about half again its cover)
+  lid: { color: '#f8eedb', cover: 0.21 },
 }
 
 /** the silhouette flaps (see LLAMA_OUTLINE in ./llama.ts, a bake argument) */
 const OUTLINE = LLAMA_OUTLINE
-/** the topknot's short curled bangs; the ear tassels' and the sarape's corner tassels' cards (round bunches, see
+/** the topknot's tuft of thin curled cards; the ear tassels' thin strips and the sarape's corner tassels' cards (round bunches, see
  * `tassel` in ./llama.ts); the tail puff's small curled cards */
-const TOPKNOT_LOOK: FlapLook = { width: 0.028, length: 0.05, curl: 0.5, silhouette: null }
-const TASSEL_LOOK: FlapLook = { width: 0.024, length: 0.075, curl: 0.18, silhouette: null }
+const TOPKNOT_LOOK: FlapLook = { width: 0.024, length: 0.036, curl: 0.35, silhouette: null }
+const TASSEL_LOOK: FlapLook = { width: 0.011, length: 0.095, curl: 0.45, silhouette: null }
 const CORNER_LOOK: FlapLook = { width: 0.022, length: 0.085, curl: 0.2, silhouette: null }
 const PUFF_LOOK: FlapLook = { width: 0.024, length: 0.042, curl: 0.4, silhouette: null }
 const cardLook = (bone: number) => (bone === HEAD_BONE ? TOPKNOT_LOOK : bone === TAIL_BONE ? PUFF_LOOK : bone === 0 ? CORNER_LOOK : TASSEL_LOOK)
