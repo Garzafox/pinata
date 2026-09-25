@@ -1,4 +1,5 @@
-// PROTOTYPE — el caballo on a plain stage (?view=side|threequarter|front|rear|behind|withfox, ?clip=walk|canter|idle, ?freeze=1), with the animation panel.
+// PROTOTYPE — el caballo on a plain stage (?view=side|threequarter|front|rear|behind|graze|withfox, ?clip=walk|canter|idle|eat, ?freeze=1
+// [&at=<s>: the clip held at that time]), with the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
 // to the fox. The side and three-quarter views look at the horse's right side (−z), where its mane falls.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
@@ -17,6 +18,7 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { bakers } from '../paper/bakers'
+import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -27,19 +29,21 @@ import {
   type Caballo,
   type CardKind,
   FROZEN,
+  GRASS,
   HEAD_BONE,
   MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
   applyPose,
   canterPose,
+  eatPose,
   idlePose,
   walkPose,
 } from './caballo'
 import { useRider } from './Rider'
 import s from './Caballo.module.css'
 
-export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'withfox'
+export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'graze' | 'withfox'
 
 interface ViewConfig {
   bg: string
@@ -57,6 +61,9 @@ interface ViewConfig {
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 /** no paper on the hooves (the mouth and nostrils are ink: see MOUTH_INK) */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+/** the eyes' size: 30% smaller than the old 1.15, which the user found too big. (Never 1.05 exactly on these flaps:
+ * every frame came out a solid dark screen.) */
+const EYE_SCALE = 0.805
 const EYE: EyeStyle = {
   scale: 1.15,
   mound: false,
@@ -79,8 +86,8 @@ const EYE: EyeStyle = {
  * forward, the right's back): the raised glint shifts forward and up past the iris in profile and outward head-on, and
  * here it stays inside the iris both ways. */
 const EYES: [EyeStyle, EyeStyle] = [
-  { ...EYE, glint: [0.1, 0.28] },
-  { ...EYE, glint: [-0.1, 0.28] },
+  { ...EYE, scale: EYE_SCALE, glint: [0.1, 0.28] },
+  { ...EYE, scale: EYE_SCALE, glint: [-0.1, 0.28] },
 ]
 
 /** Square, tile-sized paper flaps at the silhouette only — the colibrí's, at the fox's tile size, but lying closer
@@ -117,6 +124,8 @@ const VIEWS: Record<CaballoView, ViewConfig> = {
   // straight from behind, level with the croup: the hindquarters against the chest (wider), the two round quarters and
   // the crease between them under the tail
   behind: { bg: '#ffffff', cam: [-4.8, 1.15, 0], target: [0, 0.9, 0], fov: 30, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
+  // low and close in front and to the right of the grazing muzzle (the eat clip's open mouth over the grass tuft)
+  graze: { bg: '#ffffff', cam: [1.95, 0.14, -0.7], target: [0.86, 0.19, 0], fov: 26, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   withfox: {
     bg: '#8ec9f0',
     // square on to the pair, level with the fox's back, and centred on the two (the fox's long tail included): both at
@@ -161,9 +170,9 @@ function GroundShadow({ size }: { size: [number, number] }) {
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
-function caballoSkin(caballo: Caballo, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+function caballoSkin(caballo: Caballo, paper: PaperMode, strips: StripLook, tiles: TileLook, eyeScale: number) {
   if (paper === 'strips') {
-    const keepOff = caballo.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
+    const keepOff = caballo.eyes.map((e) => ({ p: e.p, r: 0.085 * eyeScale }))
     const p = stripPaper(caballo.tiles, strips, CABALLO_PAPER(), { keepOff, bare: BARE })
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
@@ -178,15 +187,16 @@ function caballoSkin(caballo: Caballo, paper: PaperMode, strips: StripLook, tile
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see walkPose / canterPose / idlePose). */
+/** The animation panel: which clip, and how much of each motion (see walkPose / canterPose / idlePose / eatPose). */
 const CABALLO_ANIM: AnimSpec = {
   pinata: 'caballo',
   clips: [
     { key: 'walk', label: 'Walk' },
     { key: 'canter', label: 'Canter' },
     { key: 'idle', label: 'Idle' },
+    { key: 'eat', label: 'Eat' },
   ],
-  duration: 6,
+  duration: 6.6,
   channels: [
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'head', label: 'Head', value: 1 },
@@ -194,11 +204,11 @@ const CABALLO_ANIM: AnimSpec = {
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'mane', label: 'Mane', value: 1 },
     { key: 'bob', label: 'Body bob', value: 1 },
-    { key: 'rate', label: 'Stride rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'canter'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'canter', 'eat'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, canter: canterPose, idle: idlePose } as const
+const CLIPS = { walk: walkPose, canter: canterPose, idle: idlePose, eat: eatPose } as const
 
 export type CaballoMesh = 'simple' | 'full'
 
@@ -209,6 +219,7 @@ function CaballoBody({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  at?: number
   paper: PaperMode
   flaps: boolean
   mesh: CaballoMesh
@@ -218,13 +229,14 @@ function CaballoBody({
   anim: AnimControls
   rider: boolean
 }) {
-  const caballo = useBaked('caballo', bakers.caballo, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const caballo = useBaked('caballo', bakers.caballo, EYE_SCALE, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return caballo ? <CaballoModel {...props} caballo={caballo} /> : null
 }
 
 function CaballoModel({
   cfg,
   freeze,
+  at,
   caballo,
   paper,
   flaps,
@@ -236,6 +248,7 @@ function CaballoModel({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  at?: number
   caballo: Caballo
   paper: PaperMode
   flaps: boolean
@@ -246,13 +259,14 @@ function CaballoModel({
   rider: boolean
 }) {
   const rig = useMemo(() => {
-    const skin = caballoSkin(caballo, paper, look, tileLook)
+    const skin = caballoSkin(caballo, paper, look, tileLook, EYE_SCALE)
     // the bones, each at its pivot relative to its parent's
+    const pivots = BONE_PIVOT
     const bones = BONES.map(() => new THREE.Bone())
     bones.forEach((b, i) => {
       const parent = BONE_PARENT[i]!
-      const pv = BONE_PIVOT[i]!
-      const pp: V3 = parent < 0 ? [0, 0, 0] : BONE_PIVOT[parent]!
+      const pv = pivots[i]!
+      const pp: V3 = parent < 0 ? [0, 0, 0] : pivots[parent]!
       b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2])
       if (parent >= 0) bones[parent]!.add(b)
     })
@@ -279,7 +293,7 @@ function CaballoModel({
     // things riding on a bone are placed in rest-pose coordinates under an offset group
     const attach = bones.map((bone, i) => {
       const g = new THREE.Group()
-      const pv = BONE_PIVOT[i]!
+      const pv = pivots[i]!
       g.position.set(-pv[0], -pv[1], -pv[2])
       bone.add(g)
       return g
@@ -342,6 +356,9 @@ function CaballoModel({
     })
   }
 
+  const grass = useMemo(() => grassTuft(GRASS), [])
+  useEffect(() => () => grass.dispose(), [grass])
+
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     // animation time and amounts from the panel (paused, scrubbed or sped up)
@@ -349,8 +366,11 @@ function CaballoModel({
     const v = anim.values
     const amount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, mane: v.mane ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    // frozen: the standing pose, or the clip held at ?at= (key poses for screenshots)
+    const pose = freeze ? (at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)) : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
+    // the grass only grows for the eat clip (not under the frozen standing pose)
+    grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     ride(pose.pitch, pose.bob)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
@@ -367,6 +387,7 @@ function CaballoModel({
   return (
     <group position={cfg.caballo.pos} rotation-y={cfg.caballo.yaw}>
       <primitive object={rig.group} />
+      <primitive object={grass.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
           otherwise leave the eyes on the old, detached head */}
       <Fragment key={rig.group.uuid}>
@@ -393,6 +414,7 @@ const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0
 export function CaballoStage({
   view,
   freeze,
+  at,
   paper,
   flaps,
   mesh = 'simple',
@@ -403,12 +425,14 @@ export function CaballoStage({
 }: {
   view: CaballoView
   freeze: boolean
+  /** with freeze: hold the clip at this time (s) instead of the standing pose */
+  at?: number
   paper: PaperMode
   flaps?: boolean
   mesh?: CaballoMesh
   wire?: boolean
   knobs?: string
-  /** the animation to start with (walk | canter | idle) */
+  /** the animation to start with (walk | canter | idle | eat) */
   clip?: string
   /** a plain boxy rider on its back, for scale */
   rider?: boolean
@@ -432,7 +456,7 @@ export function CaballoStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <CaballoBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} rider={rider} />
+        <CaballoBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} rider={rider} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
