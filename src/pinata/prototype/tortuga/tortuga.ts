@@ -1048,11 +1048,19 @@ const GROOVE = { depth: 0.005, w: 0.008 }
  * from straight ahead (a little past straight down): as the jaw turns open its back edge swings back up into the
  * throat, inside the head's, with no chin corner hanging out below it.
  */
-const JAW = { back: 1.68, fillet: 0.006, filletBack: 0, behind: 0.055, below: 0.034, bend: 0.03, rearSteps: 8 }
+const JAW = { back: 1.68, fillet: 0.006, filletBack: 0, behind: 0.025, below: 0.006, bend: 0.06, rearSteps: 8 }
 /** The jaw bone's share of a lower-jaw point: none at the back face, all of it `JAW.bend` in front of it (tortuga
  * units). The jaw's back bends open rather than turning as a rigid block: the throat's skin stretches into it with no
  * cut face or step at the back, and the mouth closes to its corners like a real mouth. */
 const jawShare = (front: number) => smooth(0, JAW.bend, front)
+/**
+ * The throat stretches with the opening jaw: under the mouth's surface, the jaw bone's share fades from all of it at
+ * the jaw's back face to none `len` behind it, and from none at the mouth's surface to all of it `depth` under it
+ * (tortuga units). Without it the chin swung down off a throat that stayed put: a step under the jaw and the chin's
+ * underside turned to face forward, like the toe of a boot. Both the body and the jaw's back take it, so their seam
+ * at the back face stays closed.
+ */
+const THROAT = { len: 0.16, depth: 0.04 }
 /** the mouth's side walls when open: dark membranes along the line, `side` in from the lips along the sides and
  * `front` in behind the front lips (so the tongue's tip shows in front of them), stretched from the palate to the jaw */
 const MEMBRANE = { side: 0.01, front: 0.024, frontW: 0.14 }
@@ -1067,6 +1075,15 @@ const MOUTH_TONGUE = -2
  * open mouth reads as a red pocket, not a black hole) */
 export const MOUTH_INSIDE_RGB: Rgb = [0x5a, 0x1a, 0x24]
 export const MEMBRANE_RGB: Rgb = [0x4a, 0x12, 0x1e]
+/** the membranes' shading, sRGB: the mouth's red just behind the front lips, darkening back toward the corners and
+ * nearly black down the runs to the hinge, and `top` of the way to that under the beak, so the open mouth reads as a
+ * pocket going back into the head (one flat colour read, from the side, as a cardboard wedge) */
+const MEMBRANE_SHADE: { front: Rgb; corner: Rgb; hinge: Rgb; top: number } = { front: [0x7a, 0x22, 0x30], corner: MEMBRANE_RGB, hinge: [0x22, 0x06, 0x0c], top: 0.7 }
+/** sRGB bytes → linear 0–1 (a vertex colour) */
+const linear = (c: number) => {
+  const v = c / 255
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
 /** The face's ink: the mouth's line (dark red, a deeper core) and the nostrils; the mouth's inside dark red with a
  * darker rim at the lips; the tongue pink. */
 export const MOUTH_INK: Ink = [
@@ -1339,7 +1356,7 @@ function face(f: Field, eyeScale: number) {
   // z), onto the mouth's surface; closed they have no height (top and bottom rows together), open the top row stays on
   // the head and the bottom goes with the jaw (at the hinge they close to nothing)
   const cx = lineLocal.reduce((a, q) => a + q[0], 0) / lineLocal.length
-  const cheek = { pts: [] as V3[], tris: [] as number[] }
+  const cheek = { pts: [] as V3[], tris: [] as number[], colors: [] as number[] }
   for (let i = 0; i < slitLocal.length; i++) {
     const q = slitLocal[i]!
     const a = slitLocal[Math.max(0, i - 1)]!
@@ -1359,6 +1376,16 @@ function face(f: Field, eyeScale: number) {
     const z = q[2] + nz * inset
     const p = hat([x, slitY(x, z), z])
     cheek.pts.push(p, p)
+    // its shade: from the front (t 0.5) back to the corners (t 0, 1), then on down the runs to the hinge
+    const S = MEMBRANE_SHADE
+    const rearT = t < 0 ? -t * (lineLocal.length - 1) / rearL.length : t > 1 ? (t - 1) * (lineLocal.length - 1) / rearL.length : 0
+    const k = t < 0 || t > 1 ? 0 : 1 - smooth(0.04, 0.4, Math.abs(t - 0.5))
+    const c = [0, 1, 2].map((i) => {
+      const toCorner = S.corner[i]! + (S.front[i]! - S.corner[i]!) * k
+      return toCorner + (S.hinge[i]! - toCorner) * smooth(0, 0.8, rearT)
+    })
+    // and darker up under the beak (the top row, on the head) than down by the tongue (the bottom row, on the jaw)
+    cheek.colors.push(...c.map((v, i) => linear(v + (S.hinge[i]! - v) * S.top)), ...c.map(linear))
   }
   for (let j = 0; j < slitLocal.length - 1; j++) {
     const [a0, a1, b0, b1] = [2 * j, 2 * j + 1, 2 * j + 2, 2 * j + 3]
@@ -1366,8 +1393,18 @@ function face(f: Field, eyeScale: number) {
   }
   const hinge = hat([hingeL[0], hingeL[1], 0])
   const nose = hitSurface(f, snoutC, hdir([1, 0.2, 0])).p
-  /** the jaw bone's share at a rest-pose point of the lower jaw (see jawShare) */
-  const jawWeight = (p: V3) => jawShare(jawDepths(p)[1] * HEAD_K)
+  /** the jaw bone's share at a rest-pose point of the body's throat (see THROAT): none above the mouth's surface */
+  const throatWeight = (p: V3) => {
+    if (Math.hypot(p[0] - HEAD_C[0], p[1] - HEAD_C[1], p[2] - HEAD_C[2]) > 0.5) return 0
+    const [under, front] = jawDepths(p)
+    return smooth(-THROAT.len, 0, front * HEAD_K) * smooth(0, THROAT.depth, under * HEAD_K)
+  }
+  /** the jaw bone's share at a rest-pose point of the lower jaw: all of it past `JAW.bend` in front of the back face
+   * (see jawShare), and toward the back face as much as the throat's there, so the two meet */
+  const jawWeight = (p: V3) => {
+    const [under, front] = jawDepths(p)
+    return Math.max(jawShare(front * HEAD_K), smooth(0, THROAT.depth, under * HEAD_K))
+  }
   /** how deep p is under the slit (model units), and how deep the cream starts there (see JAW_CREAM); null off the
    * head and neck */
   const jawUnder = (p: V3) => {
@@ -1380,7 +1417,7 @@ function face(f: Field, eyeScale: number) {
     // two tile rows at once)
     return { under: (blendY(lineLocal, l[0], l[2]) - l[1]) * HEAD_K, thr }
   }
-  return { eyes, nose, mouth: line, head, jaw, inkAt, lineAt, shadeAt, mouthDist, cheek, hinge, corner, jawWeight, jawUnder }
+  return { eyes, nose, mouth: line, head, jaw, inkAt, lineAt, shadeAt, mouthDist, cheek, hinge, corner, jawWeight, throatWeight, jawUnder }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1698,7 +1735,16 @@ export function buildTortuga(eyeScale: number, flapSettings: OutlineFlapSettings
     return moved > TUCK_MOVED || (p[0] < TUCK_NECK_X && w[NECK_BONE]! + w[HEAD_BONE]! > TUCK_MOVED)
   }
   const lock = paperAttributes(body, F, plain, shellOf, nailOf, softOf, tuckOf)
-  addSkin(body, weights)
+  // (the throat's skin stretches with the jaw: the head's share there goes to the jaw bone, its child)
+  addSkin(body, (p) => {
+    const w = weights(p)
+    const k = F.throatWeight(p)
+    if (k > 0) {
+      w[JAW_BONE] = w[JAW_BONE]! + k * w[HEAD_BONE]!
+      w[HEAD_BONE] = w[HEAD_BONE]! * (1 - k)
+    }
+    return w
+  })
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
   const tiles = paint(parts, b.min, dims, F.jawUnder)
   const avoid = [...F.eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: F.nose, r: 0.1 }, ...F.mouth.map((p) => ({ p, r: 0.045 }))]
@@ -1729,6 +1775,7 @@ export function buildTortuga(eyeScale: number, flapSettings: OutlineFlapSettings
   cheeks.setAttribute('position', new THREE.Float32BufferAttribute(F.cheek.pts.flat(), 3))
   cheeks.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(F.cheek.pts.flatMap(() => [JAW_BONE, HEAD_BONE, 0, 0]), 4))
   cheeks.setAttribute('skinWeight', new THREE.Float32BufferAttribute(F.cheek.pts.flatMap((p, i) => (i % 2 ? [F.jawWeight(p), 1 - F.jawWeight(p), 0, 0] : [0, 1, 0, 0])), 4))
+  cheeks.setAttribute('color', new THREE.Float32BufferAttribute(F.cheek.colors, 3))
   cheeks.setIndex(F.cheek.tris)
   cheeks.computeVertexNormals()
   return { body: final, jaw, cheeks, tiles, eyes: F.eyes, flaps, hinge: F.hinge }
@@ -1906,9 +1953,9 @@ const EAT = 6.4
 const GRAZE = { neck: -0.44, reach: 0.06, nod: 0.08, pitch: -0.03, bite: 0.2 }
 /** the grass tuft it eats: its centre (x, on the ground) and height */
 export const GRASS = { x: 1.1, h: 0.12 }
-/** how wide the beak opens at the jaw bone (rad): the bite (about 37°: the jaw's back bends, so the gape at the lips
- * reads about 30°), and while chewing */
-const JAW_OPEN = { bite: 0.55, chew: 0.24 }
+/** how wide the beak opens at the jaw bone (rad): the bite (about 41°: the hinge sits at the mouth's corners and the
+ * jaw's back bends into the stretching throat, so the gape at the lips reads about 30°), and while chewing */
+const JAW_OPEN = { bite: 0.72, chew: 0.3 }
 /** the time (s into the meal) the beak is wide open: the key pose for close-ups */
 export const EAT_OPEN_AT = 1.3
 

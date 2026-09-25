@@ -27,7 +27,6 @@ import {
   FROZEN,
   GRASS,
   HEAD_BONE,
-  MEMBRANE_RGB,
   MESH_SIMPLIFY,
   MOUTH_INK,
   NAIL_RGB,
@@ -285,7 +284,8 @@ function TortugaModel({ cfg, freeze, at, tortuga, paper, flaps, wire, look, tile
     jaw.frustumCulled = false
     // unlit: closed the membranes have no area (no normals to light), open they're the mouth's dark sides; their faces
     // face in, so the near one is culled and you look past it into the mouth (the tongue, the floor) at the far one
-    const cheekMaterial = new THREE.MeshBasicMaterial({ color: srgb(MEMBRANE_RGB), side: THREE.FrontSide })
+    // (shaded darker toward the back of the mouth: see MEMBRANE_SHADE)
+    const cheekMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide })
     const cheeks = new THREE.SkinnedMesh(tortuga.cheeks, cheekMaterial)
     cheeks.bind(skeleton, body.bindMatrix)
     cheeks.frustumCulled = false
