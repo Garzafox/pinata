@@ -68,7 +68,7 @@ Write it before any code; it's also the loop's input. Pin down:
   y = 0, or hovering).
 - **Palette as named regions**: one body colour, a lighter muzzle/belly, 2–4 bright band colours, bare parts (hooves,
   beak). Say where bands go (collar, cuffs, girth).
-- **Face**: eye size and rim, nostrils, mouth (closed smile or open).
+- **Face**: eye size and rim, nostrils, mouth (its rest shape, and how it opens to eat: every animal must).
 - **Fringe**: where fluff is allowed (outline only; mane, tassel).
 - **Motion**: walk/hover/idle cycle and secondary motion (ears, tail, head).
 - **Views** for review: `side`, `threequarter`, `front`, `withfox` (scale), plus anything special.
@@ -121,6 +121,9 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   gaps) → a groove tube sunk slightly in (subtract, small k) plus **one upper-lip bead** just above (add). One
   continuous groove from cheek to cheek reads best; two side grooves or a wrap-around slash don't. The line itself is
   drawn with ink (`line`, step 4), not by painting tiles.
+- **The mouth must open** (for the eat clip, step 7; easy to miss). Plan it here: the groove is where the lips part,
+  so carve a dark **mouth interior** behind it (a pocket painted bare, dark red/charcoal) that stays hidden while the
+  lips are closed and shows when the jaw drops. No animal has one yet; the first one sets the recipe.
 
 ## 4. Texture: paint regions, paper, ink
 
@@ -178,6 +181,8 @@ tassel, wing tabs.
   bone by a smoothstep across the knee → keep the top 4, renormalize (`skinIndex`, `skinWeight`). Special rules: the
   mane takes what it sits on (never an ear); only the nearest leg counts (no webs). The colibrí's analytic smoothsteps
   work for simple chains.
+- **Jaw** (required, for the eat clip): a jaw bone under the head, its pivot near the back of the mouth groove, with
+  the lower lip and chin as its own part group so the groove is where the skin splits between head and jaw.
 - **Attach groups**: each bone gets a child `Group` at `−pivot`, so anything authored in rest-pose coordinates (eyes,
   flaps, cards, a nose piece) rides that bone exactly.
 - Rigid hinged parts (wings) can be plain meshes under a pivot group instead of skinned.
@@ -192,8 +197,11 @@ tassel, wing tabs.
 - Fox specifics: legs turn out as they fold so none passes through another (check numerically); anticipation on
   head turns; an S-swing tail.
 - **Clips**: each is a pure `clipPose(t, headYaw, amount)`; `amount` holds one number per motion (legs, head, tail,
-  bob…, 1 = as designed) and a `rate`. Give every animal a walk, an idle and one clip that suits it (the burro's trot,
-  the ajolote's swim).
+  bob…, 1 = as designed) and a `rate`. Give every animal a walk, an idle, an **eat** clip and one clip that suits it
+  (the burro's trot, the ajolote's swim).
+- **Eat** (required, easy to miss): the mouth **visibly opens**. Head dips, the jaw opens wide enough that the dark
+  interior reads from the side and three-quarter views, a few chews, back up. A groove that never parts fails; check
+  it with a close-up at `?clip=eat`.
 - **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
   piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
   `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so
@@ -277,7 +285,7 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
 - **Runtime format**: ship baked geometry as static files at build time (the bake is dev-only today), or export glTF.
 - **Game scale and footprint**: one world scale for all animals, a ground plane, a physics collider (a capsule per
   body) for `@react-three/rapier`.
-- **Animation states**: idle, walk, run, eat, react/happy, with blends between them; walk speed matched to stride so
+- **Animation states**: idle, walk, run, eat (the clip is already required, step 7), react/happy, with blends between them; walk speed matched to stride so
   feet don't slide.
 - **Performance budget**: triangles per animal (finer `MESH_H` costs), one material per animal, flaps instanced, many
   animals on screen (LOD: coarser mesh and no flaps far away).
@@ -289,6 +297,7 @@ Shape
   raised ellipsoid reads as a flat coin stuck on the flank.
 - Not boxy: soft continuous forms. Nothing floats, nothing clips; limbs blend into the body.
 - Features sculpted in (nostrils, mouth), never stuck-on meshes. Build on the plain field, then carve.
+- A mouth that can't open: a groove with no jaw bone and no interior behind it. Every animal must eat.
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
 - Ears need real volume and a real cup.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;

@@ -21,7 +21,7 @@ changing anything; this file is the short version.
    matter), features placed with `hitSurface` on the plain field then carved, `surfaceNets` at `MESH_H` ≈ 0.011.
    Template: `burro/burro.ts`.
 3. **Face**: eye specs + sockets, comma nostrils carved and inked, one smoothed mouth groove with an upper-lip bead
-   and an ink line. Never stuck-on meshes.
+   and an ink line. Never stuck-on meshes. The mouth must be able to **open** (see the eat clip in step 7).
 4. **Texture**: regions painted into the voxel grid (one region per tile, bands stepped), `tileMaterial` with
    `RELIEF` (default `?paper=relief`), `bare`/`ink`/`line`/`shade`/`bias` attributes as needed; move plane seams with
    `planeBias`.
@@ -30,6 +30,9 @@ changing anything; this file is the short version.
    `−pivot` for eyes, flaps and cards.
 7. **Animation**: a pose type, clips as pure functions of time and amounts (`walkPose(t, headYaw, amount)`, plus an
    idle and one more that suits the animal: trot, swim…), `FROZEN`, `applyPose`.
+   **Every animal gets an eat clip, and its mouth visibly opens** (required, easy to miss): a jaw bone in the rig
+   weighted to the lower lip and chin, a dark mouth interior behind the lips so the gap reads as open, then head
+   dips, jaw opens wide, a few chews, back up. A mouth groove that never parts fails the step.
    **Every animal gets the animation panel** (`paper/AnimPanel.tsx`, required, the user checks motion with it):
    an `AnimSpec` (clips + one slider per motion), `useAnimControls(spec, { hidden: freeze, clip })`, `advance()` in
    `useFrame`, `<SceneStats>` in the Canvas, `{panel}` after it, `?clip=` on the route, and the animal added to
