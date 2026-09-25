@@ -4,7 +4,7 @@
 // height (object units) that tilts the normal.
 import * as THREE from 'three'
 import type { V3 } from '../paper/sdf'
-import { sleeveEnd } from './humano'
+import { sleeveEnd } from './body'
 
 const LIB = /* glsl */ `
 varying vec3 vObj;
@@ -119,7 +119,7 @@ export function plainMaterial(color: string, roughness: number, metalness = 0, e
 const v3 = (p: V3) => `vec3(${p.map((x) => x.toFixed(4)).join(', ')})`
 
 /** a band just inside a sleeve's cut end: (1 inside, u around the arm, v 0 at the hem … 1), else 0 */
-function sleeveBand(until: number, width: number) {
+export function sleeveBand(until: number, width: number) {
   const ends = [1, -1].map((s) => sleeveEnd(s, until))
   return /* glsl */ `
   vec3 sleeveBand(vec3 p) {

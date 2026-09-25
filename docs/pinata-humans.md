@@ -52,9 +52,10 @@ and `sheet.mjs`. Files for a character `<name>`:
 | `src/pinata/prototype/<name>/<Name>Stage.tsx` + `.module.css` | the scene, views, animation panel, variant bar |
 | `src/routes/prototype.<name>.tsx` | the route, `ssr: false` |
 
-Template: `humano/`. Its body kit (joints, hands, feet, sleeves, `Kit`, `skin`, proxies, `SIMPLIFY`) is private to
-`humano.ts`. **`humano/body.ts` does not exist until the second character**: its first step is to move the kit there
-and export it (check `/prototype/humano` still bakes the same pieces), rather than copying it.
+Templates: `humano/` and `mariachi/`. The body kit (joints, hands, feet, sleeves, `Kit`, `skin`, proxies, `SIMPLIFY`,
+`Figure<V>`) is `humano/body.ts`, moved out of `humano.ts` for the mariachi (the humano bakes byte-identical). Import it;
+don't copy it. The humans' clips (`humano/pose.ts`) and `paintMaterial` / `sleeveBand` (`humano/paint.ts`) are shared the
+same way: the mariachi adds only its own clip.
 
 ## 1. Brief and references
 
@@ -227,6 +228,15 @@ Commit only your own files. The shared files (`paper/bakers.ts`, `PINATAS` in `p
 `src/routeTree.gen.ts`) usually hold other sessions' uncommitted entries: stage `HEAD` plus your lines only
 (`git show HEAD:<file>` → add your lines → `git hash-object -w` → `git update-index --cacheinfo`), and typecheck that
 exact state in a throwaway worktree. In zsh, never name a shell variable `path`: it is `$PATH`.
+
+## Props and instruments
+
+From the mariachi (`/prototype/mariachi`): hard props are three.js primitives in their own frame, placed by one matrix
+(a guitar is an `ExtrudeGeometry` of its outline plus a `ShapeGeometry` top, a sombrero a `LatheGeometry` profile), rigid
+on the bone that carries them: a slung guitar on `chest`, a trumpet on `handR`. Thin tubes built with `strands` (strings,
+threads, a tassel) need a `uv` attribute, or `Kit` thins them away. A clip that holds or plays a prop reaches it with the
+two-bone IK in `mariachi/pose.ts` (`reach`): wrist target, elbow pole and, for a prop in the hand, the hand's wanted
+rotation (solved from the prop's rest and playing frames), all in the chest's frame, so the torso may sway freely.
 
 ## Pitfalls
 

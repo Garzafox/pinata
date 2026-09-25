@@ -17,9 +17,9 @@ is the character: calm face, few colours, one accent. Paper only where it's real
 
 ## Steps
 
-0. **Shared kit**: the body kit (joints, hands, feet, `sleeve`/`shoulders`, `Kit`, `skin`, proxies, `SIMPLIFY`) is
-   still private to `humano/humano.ts`. If `humano/body.ts` doesn't exist yet, create it by moving the kit there and
-   exporting it (humano keeps working), then build on it. Don't copy the kit into the new character.
+0. **Shared kit**: build on `humano/body.ts` (joints, hands, feet, `sleeve`/`shoulders`, `Kit`, `skin`, proxies,
+   `SIMPLIFY`), the clips in `humano/pose.ts` and `paintMaterial` in `humano/paint.ts`. Don't copy them. Props and
+   instruments: primitives on a bone, IK to hold them (`mariachi/`, doc §Props).
 1. **Brief + references**: mask, topper, garments, hair/hands/feet, motion. Unsure? Build 2–3 `?variant=`s and show a
    labelled grid.
 2. **Body**: rest in a slight A-pose (arms out from the sides); big cartoon hands; feet with five flattened toe tubes,
