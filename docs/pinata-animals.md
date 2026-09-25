@@ -255,7 +255,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   `pnpm exec tsc --noEmit -p .`; appends its notes. The verifier scores each view and overall 1–10 ("an appealing
   <animal> that belongs in Viva Piñata and meets the brief"), with concrete, located must-fix items.
 - Stops at `target` with no must-fix items, or after `rounds`. Expect about 1¾ hours and 1.5 M tokens for four
-  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4, monarca 6 → 6.5 in 4, conejo 6.3 → 6.5 in 4 (after a hand-built v0).
+  rounds. So far: burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox 5 → 7.5 in 3, ajolote 5 → 6.5 in 4, llama 5.5 → 7 in 4 then 8 after 2 head-only rounds (seeded with the last report: `seed`, `startRound`), monarca 6 → 6.5 in 4, conejo 6.3 → 6.5 in 4 (after a hand-built v0).
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -350,6 +350,10 @@ Eyes
 
 Face (the llama: the body was done by round 2; every later round went to the head)
 - The mouth stops at the muzzle mask's edge; a groove running on across the cheek reads as a duck grin.
+- A groove or lip bead built as a tube thinner than the mesher's cells meshes as a zigzag with a dark slot and
+  chipped corners; carve them as smooth cross-profiles along the line (the llama's `mouthCarve`) instead.
+- Once the body is right, spend the extra rounds on the head alone: re-shoot the same face close-ups at the same
+  framing each round and pass the previous round's as BEFORE images, so the verifier compares like with like.
 - A split-lip cleft must stop a tile above the mouth groove, or head-on it reads as a tooth gap.
 - Tufts (topknot, forelock): a sculpted dome with cards rooted in it standing up and forward; cards scattered flat
   over the brow read as confetti, a straight row as a comb.
