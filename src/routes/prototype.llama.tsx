@@ -8,7 +8,7 @@
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default) | idle | pronk — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
-// ?variant=A|C|C1|C2 — PROTOTYPE: how high the head sits and how long its snout is (see HEADS in llama.ts; ← / → or the bar).
+// ?variant=A|C2|C3|C4 — PROTOTYPE: how high the head sits and how long its snout is (see HEADS in llama.ts; ← / → or the bar).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/prototype/llama')({
     knobs: z.string().optional().catch(undefined),
     clip: z.enum(['walk', 'idle', 'pronk']).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
-    variant: z.enum(['A', 'C', 'C1', 'C2']).optional().catch(undefined),
+    variant: z.enum(['A', 'C2', 'C3', 'C4']).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Llama — prototype' }] }),
   ssr: false,

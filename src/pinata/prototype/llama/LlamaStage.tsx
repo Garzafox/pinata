@@ -5,7 +5,7 @@
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
 // ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
-// ?variant=A|C|C1|C2 — PROTOTYPE: how high the head sits and how long its snout is (see HEADS in ./llama.ts; ← / → or the
+// ?variant=A|C2|C3|C4 — PROTOTYPE: how high the head sits and how long its snout is (see HEADS in ./llama.ts; ← / → or the
 // bar at the bottom).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'

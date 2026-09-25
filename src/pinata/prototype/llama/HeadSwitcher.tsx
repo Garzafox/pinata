@@ -1,4 +1,4 @@
-// PROTOTYPE — how high the llama's head sits and how long its snout is (?variant=A|C|C1|C2, see HEADS in ./llama.ts);
+// PROTOTYPE — how high the llama's head sits and how long its snout is (?variant=A|C2|C3|C4, see HEADS in ./llama.ts);
 // ← / → cycle. Throwaway: once a head is picked it becomes the only one and this goes. Dev builds only.
 import { useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
@@ -7,9 +7,9 @@ import s from '../Switcher.module.css'
 
 export const HEAD_VARIANTS: { key: HeadKey; name: string }[] = [
   { key: 'A', name: 'Now' },
-  { key: 'C', name: 'Flatter skull, back, a long snout' },
-  { key: 'C1', name: 'C, flatter, snout a bit shorter, head further back' },
-  { key: 'C2', name: 'C1 again: flatter, shorter snout, further back' },
+  { key: 'C2', name: 'Flat skull, head back, a medium snout' },
+  { key: 'C3', name: 'C2 on a longer neck' },
+  { key: 'C4', name: 'C2 on a longer neck still' },
 ]
 
 export function HeadSwitcher({ current }: { current: HeadKey }) {
