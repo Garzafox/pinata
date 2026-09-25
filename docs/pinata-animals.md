@@ -322,7 +322,7 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   variant round costs more (an estimate: more renders, not 3× the code).
 - **History** (the old loop: 8/10 with no must-fix, no variants): burro 6 → 7 in 4 rounds, colibrí 6 → 7.5 in 3, fox
   5 → 7.5 in 3, ajolote 5 → 6.5 in 4, jaguar 5 → 6.5 in 4 and v2 6 → 6.5 in 4, llama 5.5 → 7 in 4 then 8 after 2
-  head-only rounds, caballo 5.5 → 7 in 4 and v2 6 → 6.5 in 4, monarca 6 → 6.5 in 4, carnero 6 → 7 in 4, conejo
+  head-only rounds, caballo 5.5 → 7 in 4, v2 6 → 6.5 in 4 and v3 (a revision: variants, the user picked B + C's tail, then fixes) 6.5 → 7 in 4, monarca 6 → 6.5 in 4, carnero 6 → 7 in 4, conejo
   6.3 → 6.5 in 4 (after a hand-built v0). Tortuga 5 → 6 → 6.5 → 7 in 4, then flat (7, 7, 6.5, 6.8) over 4 more: from
   round 4 each builder traded one defect for another. Cerdo (old loop) 5.5 → 6 → 6.5 → 6.5 → 7 → 7 → 7 → 6.5 in 8:
   round 5's ears were the best and were lost chasing the must-fix list; restored by hand after the run. Vaca (old loop, from a burro rename) 5.5 → 6 → 7 → 7 → 7 → 7 → 6.5 → 6.8 in 8:
