@@ -9,11 +9,11 @@ export const meta = {
 }
 
 // args: { animal, repo, route, routeFile, views[], scratch, refs[] (reference image paths: approved sibling renders,
-//   game references), brief, lessons[], rounds = 4, target = 8, seed?, startRound = 1 } — see docs/pinata-animals.md
+//   game references), brief, lessons[], rounds = 8, target = 8, seed?, startRound = 1 } — see docs/pinata-animals.md
 // seed: a previous verifier report (a revision: the first round fixes its must-fix list instead of building from
 // scratch); startRound numbers the rounds (and their renders) on from an earlier run.
 const A = args
-const ROUNDS = A.rounds ?? 4
+const ROUNDS = A.rounds ?? 8
 const TARGET = A.target ?? 8
 const START = A.startRound ?? 1
 

@@ -13,6 +13,10 @@ changing anything; this file is the short version.
 1. **Brief** (the loop's input): concept as an original garden creature, silhouette and signature feature, scale vs
    the fox, palette as named regions (body, light muzzle/belly, 2–4 bands, bare parts), face, where fringe is allowed,
    motion, views (`side`, `threequarter`, `front`, `withfox`), and the hard rules from the doc's pitfalls.
+   **References before geometry**: search the web for photos of the real animal and save 4–8 of them to
+   `docs/reference/animals/<name>/` (side, front, three-quarter, head close-up, plus one in motion). Study proportions,
+   head and ear shape, markings and gait from them, write what you took from each into the brief, and pass the paths
+   to the loop's builders. Don't start `<name>.ts` until the folder exists.
 2. **Geometry**: `src/pinata/prototype/<name>/<name>.ts`, Node-safe. Blended parts from `paper/sdf.ts` (order and `k`
    matter), features placed with `hitSurface` on the plain field then carved, `surfaceNets` at `MESH_H` ≈ 0.011.
    Template: `burro/burro.ts`.
@@ -35,7 +39,7 @@ changing anything; this file is the short version.
    portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`, the animation panel).
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc). Builders
-    render and fix; an image-only verifier scores and lists must-fix items; stop at 8/10 or after the round limit.
+    render and fix; an image-only verifier scores and lists must-fix items; stop at 8/10 or after 8 rounds.
 11. **Capture**: review the renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, commit only
     your own files, show the user the sheet and score history, record their feedback in memory and in the doc's
     pitfalls.

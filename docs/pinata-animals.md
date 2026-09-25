@@ -247,7 +247,7 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   views: ["side", "threequarter", "front", "withfox"],
   scratch: "<scratchpad>/burro",
   refs: ["<approved sibling renders>", "<game references>"],
-  brief: "<step 1>", lessons: ["<pitfalls>"], rounds: 4, target: 8 } })
+  brief: "<step 1>", lessons: ["<pitfalls>"], rounds: 8, target: 8 } })
 ```
 
 - Each round the builder: reads the previous verifier report and `builder-notes.md`, makes the changes, renders every
