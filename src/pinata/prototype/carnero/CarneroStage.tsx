@@ -1,4 +1,4 @@
-// PROTOTYPE — el carnero on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|butt, ?freeze=1,
+// PROTOTYPE — el carnero on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|butt|eat, ?freeze=1,
 // ?at=<s>: with freeze, the clip held at that time), with the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
 // to the fox. Copied from ../burro/BurroStage.tsx.
@@ -28,6 +28,7 @@ import {
   CARNERO_PAPER,
   type Carnero,
   FROZEN,
+  GRASS,
   HEAD_BONE,
   HORN_FRAME,
   MESH_SIMPLIFY,
@@ -35,6 +36,7 @@ import {
   REGIONS,
   applyPose,
   buttPose,
+  eatPose,
   idlePose,
   walkPose,
 } from './carnero'
@@ -110,6 +112,48 @@ const VIEWS: Record<CarneroView, ViewConfig> = {
   },
 }
 
+/** the grass tuft's blade colours: the horns' green, a lighter one and a lime */
+const GRASS_COLORS = ['#3cb44a', '#2e9a45', '#62c85a', '#9ad34a']
+
+/**
+ * A tuft of paper grass for the eat clip: thin tapered blades, each bent a little outward, in a clump centred on
+ * GRASS.x (the muzzle crops its top). Plain paper colour, both faces, one draw call.
+ */
+function grassTuft() {
+  const pos: number[] = []
+  const col: number[] = []
+  const c = new THREE.Color()
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const blades = 22
+  for (let i = 0; i < blades; i++) {
+    const th = (i / blades) * Math.PI * 2 + rand() * 0.5
+    const r = 0.012 + rand() * 0.045
+    const base = new THREE.Vector3(GRASS.x + Math.cos(th) * r, 0, Math.sin(th) * r * 1.3)
+    // leaning outward from the clump's middle, taller in the middle
+    const out = new THREE.Vector3(Math.cos(th), 0, Math.sin(th))
+    const h = GRASS.h * (0.65 + 0.35 * (1 - r / 0.057)) * (0.85 + rand() * 0.2)
+    const lean = 0.25 + rand() * 0.35
+    const side = new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.011 + rand() * 0.004)
+    const at = (k: number) => base.clone().add(out.clone().multiplyScalar(h * lean * k * k)).setY(h * k)
+    const mid = at(0.55)
+    const tip = at(1)
+    const quad = [base.clone().sub(side), base.clone().add(side), mid.clone().add(side.clone().multiplyScalar(0.6)), mid.clone().sub(side.clone().multiplyScalar(0.6))]
+    const tris = [quad[0]!, quad[1]!, quad[2]!, quad[0]!, quad[2]!, quad[3]!, quad[3]!, quad[2]!, tip]
+    c.set(GRASS_COLORS[i % GRASS_COLORS.length]!).multiplyScalar(0.92 + rand() * 0.14)
+    for (const v of tris) {
+      pos.push(v.x, v.y, v.z)
+      col.push(c.r, c.g, c.b)
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  geo.computeVertexNormals()
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, flatShading: true })
+  return { mesh: new THREE.Mesh(geo, material), dispose: () => (geo.dispose(), material.dispose()) }
+}
+
 /** Soft round shadow texture (radial falloff). */
 function shadowTexture() {
   const c = document.createElement('canvas')
@@ -144,13 +188,14 @@ function carneroSkin(carnero: Carnero, paper: PaperMode, strips: StripLook, tile
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / buttPose). */
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / buttPose / eatPose). */
 const CARNERO_ANIM: AnimSpec = {
   pinata: 'carnero',
   clips: [
     { key: 'walk', label: 'Walk' },
     { key: 'idle', label: 'Idle' },
     { key: 'butt', label: 'Head-butt' },
+    { key: 'eat', label: 'Eat' },
   ],
   duration: 6.6,
   channels: [
@@ -159,11 +204,11 @@ const CARNERO_ANIM: AnimSpec = {
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'bob', label: 'Body bob', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'butt'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'butt', 'eat'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, butt: buttPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, butt: buttPose, eat: eatPose } as const
 
 export type CarneroMesh = 'simple' | 'full'
 
@@ -305,6 +350,9 @@ function CarneroModel({
     })
   }
 
+  const grass = useMemo(() => grassTuft(), [])
+  useEffect(() => () => grass.dispose(), [grass])
+
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     // animation time and amounts from the panel (paused, scrubbed or sped up)
@@ -317,6 +365,8 @@ function CarneroModel({
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    // the grass only grows for the eat clip (not under the frozen standing pose)
+    grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     if (shadow.current) {
       // the shadow follows the body's surge and tightens a touch as it dips
       const k = 1 + pose.bob * 2
@@ -331,6 +381,7 @@ function CarneroModel({
   return (
     <group position={cfg.carnero.pos} rotation-y={cfg.carnero.yaw}>
       <primitive object={rig.group} />
+      <primitive object={grass.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
           otherwise leave the eyes on the old, detached head */}
       <Fragment key={rig.group.uuid}>
@@ -372,7 +423,7 @@ export function CarneroStage({
   mesh?: CarneroMesh
   wire?: boolean
   knobs?: string
-  /** the animation to start with (walk | idle | butt) */
+  /** the animation to start with (walk | idle | butt | eat) */
   clip?: string
   /** with `freeze`: hold the clip at this time (s) instead of the standing pose */
   at?: number

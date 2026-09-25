@@ -1459,6 +1459,93 @@ export function buttPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOU
   }
 }
 
+/** the grazing loop (s) */
+const EAT = 6.5
+/**
+ * Kneeling to graze (the neck is too short to reach the grass standing): the body pitches forward about the hind hips
+ * (`lean`), the front legs fold under it onto their knees (`kneeF`, the hips swinging a little back while they fold, so
+ * the toes clear the ground) and the neck and head reach down. Checked on the baked mesh: the knees rest on the ground,
+ * the hooves stay above it (the toes touch it for a moment as the fold starts) and the nose comes down to about
+ * (0.63, 0.1), face down and forward (a deeper nod only tucks the muzzle back into the chest), into the grass tuft the
+ * stage shows (see GRASS).
+ */
+const KNEEL = { lean: -0.34, hipF: 0.3, tuck: -0.3, kneeF: 1.9, neck: -0.8, nod: -0.1 }
+/** where the grass tuft grows, in rest-pose carnero space, and its height: the muzzle crops its top */
+export const GRASS = { x: 0.6, h: 0.15 }
+
+/**
+ * Grazing: it lowers its head and kneels onto its front knees (0–1 s), crops the grass with three quick tugs, each
+ * tearing a little to one side (–2.9 s), gets up with the mouthful (–3.6 s) and chews it with a sideways grind, ears
+ * relaxed, a tail wag near the end (–5.9 s), then stands a moment, every 6.5 s.
+ */
+export function eatPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOUNT): CarneroPose {
+  const u = (t * a.rate) % EAT
+  // the head goes down first and comes up last; the knees fold a little behind it and unfold first
+  const down = keyed(
+    [
+      [0, 0],
+      [0.7, 1],
+      [3.0, 1],
+      [3.6, 0],
+    ],
+    u,
+  )
+  const fold = Math.min(1, a.legs) * keyed(
+    [
+      [0.25, 0],
+      [1.0, 1],
+      [2.9, 1],
+      [3.5, 0],
+    ],
+    u,
+  )
+  // the body only lowers once the knees are well folded (so the hooves never go through the ground)
+  const lower = fold * fold
+  const lean = KNEEL.lean * lower
+  const px = HIND_X
+  const py = HIP_Y
+  // the tugs: a sharp pull up, then easing back down into the grass, three of them
+  let tug = 0
+  let tear = 0
+  ;[1.3, 1.85, 2.4].forEach((at, i) => {
+    const x = u - at
+    if (x < 0 || x > 0.45) return
+    const k = x < 0.08 ? x / 0.08 : Math.exp(-(x - 0.08) * 9)
+    tug = Math.max(tug, k)
+    tear += k * (i % 2 ? -1 : 1)
+  })
+  // chewing with the head up: a sideways grind with a small bob, fading in and out
+  const chewOn = smooth(3.4, 3.7, u) * (1 - smooth(5.6, 5.9, u))
+  const grind = chewOn * Math.sin(2 * Math.PI * 1.8 * (u - 3.4))
+  const chewBob = chewOn * Math.abs(Math.sin(2 * Math.PI * 1.8 * (u - 3.4)))
+  const wg = smooth(5.0, 5.1, u) * (1 - smooth(5.7, 5.9, u))
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    // the body pitches about the hind hips, so they (and the hind hooves under them) stay put
+    bob: a.bob * -0.005 * (1 - breath) + py - (px * Math.sin(lean) + py * Math.cos(lean)),
+    surge: px - (px * Math.cos(lean) - py * Math.sin(lean)),
+    lean,
+    breath: 1 + a.bob * 0.01 * breath,
+    neck: a.head * (KNEEL.neck * down + 0.1 * tug + 0.02 * chewBob),
+    nod: a.head * (KNEEL.nod * down + 0.1 * tug - 0.05 * chewBob + 0.06 * chewOn),
+    headYaw: headYaw + a.head * (0.12 * tear + 0.07 * grind),
+    // the ears droop, relaxed, while it grazes, and twitch on each tug
+    earBack: [a.ears * (0.1 * down + 0.2 * tug), a.ears * (0.1 * down + 0.2 * tug)],
+    earDroop: [a.ears * (0.25 * down + 0.08 * grind), a.ears * (0.25 * down - 0.08 * grind)],
+    tailSwing: a.tail * 0.5 * wg * Math.sin(2 * Math.PI * 4 * u),
+    tailLift: 0.05 + a.tail * 0.1 * wg,
+    // the hind legs stay upright under the pitched body; the front ones fold onto their knees
+    hip: [
+      KNEEL.hipF * lower + KNEEL.tuck * Math.sin(Math.PI * fold),
+      KNEEL.hipF * lower + KNEEL.tuck * Math.sin(Math.PI * fold),
+      -lean,
+      -lean,
+    ],
+    knee: [KNEEL.kneeF * fold, KNEEL.kneeF * fold, 0, 0],
+  }
+}
+
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: CarneroPose) {
   const [root, neck, head, earL, earR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
