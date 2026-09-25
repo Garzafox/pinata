@@ -807,6 +807,12 @@ const VIEW_GAP = 0.036
 /** the back's top spots (see markSites): from the rump (x) to the withers, how far apart (past their widths), and how
  * thin, drawn out and sheared the three-quarter view may see one (see tileSeen) */
 const BACK_SPOTS = { from: -0.66, to: 0.4, gap: 0.022, thin: 0.12, aspect: 5, shear: 0.9 }
+/** the two big solid spots (see markSites): on the top of the upper back behind the collar (x, rows, half-width), and
+ * on the crown between the ears (head-local direction from the head's centre, rows, half-width, the dots' clearance) */
+const BIG_SPOTS = {
+  back: { x: 0.28, rows: 4 as const, A: 0.06 },
+  crown: { dir: [0.12, 1, 0] as V3, rows: 3 as const, A: 0.045, gap: 0.03 },
+}
 function markSites(
   f: Field,
   skip: (p: V3) => boolean,
@@ -950,6 +956,14 @@ function markSites(
       if (!offCollar(p, reach) || marks.some((m) => m.region === 'deep' && len(sub(m.c, p)) < 2 * (r + 0.025))) continue
       marks.push(...rosette(p, r))
     }
+  // one big spot on the top of the upper back, just behind the collar: seen from above and behind, the withers
+  // otherwise read as a plain orange yoke under the collar (placed before the scattered spots, which keep clear of it)
+  {
+    const { p } = hitSurface(f, [BIG_SPOTS.back.x, axisY, 0], [0, 1, 0], 0.6)
+    const m = spot(p, BIG_SPOTS.back.rows, BIG_SPOTS.back.A, 1)
+    m.strict = true
+    if (offCollar(m.c, BIG_SPOTS.back.A)) marks.push(m)
+  }
   // spots of mixed sizes scattered over the flanks, the back between the rosettes, the shoulders and the rump, down
   // to the belly's cream
   for (let i = 0; i < 3000; i++) {
@@ -1033,8 +1047,9 @@ function markSites(
   }
   // the head: the jaguar's dense small round dark dots, as in the photo — clusters over the forehead and between the
   // eyes, a ring round each eye (clear of the lids by a tile, so none reads as a brow), rows across the cheeks under
-  // and behind the eyes and down the jaw's side to the cream, the crown and the sides of the head: single tiles, laid
-  // out on one side and mirrored (a face reads as calm and designed when its two sides match), scattered with an
+  // and behind the eyes and down the jaw's side to the cream, the crown and the sides of the head: single tiles, a
+  // share of them mirrored across the middle (HEAD_DOTS.twin: enough for the face to feel balanced, not so many that it
+  // reads as a stamped pattern), round one big crown spot, scattered with an
   // uneven spacing (a fixed one lined up into a crossword grid) and staggered (never two on a row close together;
   // across the rows at most a diagonal pair, never one over the other, which reads as a bar). None on the cream, the
   // nose bridge's lower middle, the tear marks, right on the forehead's seam (see FOREHEAD_SEAM) or the ears. Each is
@@ -1093,10 +1108,26 @@ function markSites(
     return !skip(p) && offCollar(p, 0.05) ? (plane as 0 | 1 | 2) : null
   }
   const mirror = (m: Mark): Mark => ({ ...m, c: [m.c[0], m.c[1], -m.c[2]], n: [m.n[0], m.n[1], -m.n[2]], u: [m.u[0], m.u[1], -m.u[2]], v: [m.v[0], m.v[1], -m.v[2]] })
+  // one big spot on the crown, between the ears (seen from above and in front, the crown was bare); the dots keep clear
+  // of it
+  const big: Mark[] = []
+  {
+    const { p, n } = hitSurface(f, HEAD_C, hdir(norm(BIG_SPOTS.crown.dir)), 0.6)
+    const plane = planeOf(p, n, HEAD_DOTS.margin, 0.55)
+    if (plane >= 0 && !skip(p)) {
+      const m = spot(p, BIG_SPOTS.crown.rows, BIG_SPOTS.crown.A, plane as 0 | 1 | 2)
+      m.depth = HEAD_MARK_DEPTH
+      m.strict = true
+      marks.push(m)
+      big.push(m)
+    }
+  }
+  const bigClear = (m: Mark) => big.every((b) => len(sub(b.c, m.c)) > markReach(b) + BIG_SPOTS.crown.gap)
   for (let i = 0; i < 40000; i++) {
-    // (the face first, sampled densely: every view sees it; then all round the head) — on the left side (+z), each
-    // mirrored onto the right
+    // (the face first, sampled densely: every view sees it; then all round the head) — on either side, only some
+    // mirrored onto the other (HEAD_DOTS.twin: all mirrored, the face read as a stamped pattern, too neat for a cat)
     const dl = i < 20000 ? norm([1, rand() * 1.1 - 0.45, rand() * 1.2]) : norm([rand() * 1.8 - 0.8, rand() * 1.6 - 0.5, rand() * 1.3])
+    if (rand() < 0.5) dl[2] = -dl[2]
     const { p, n } = hitSurface(f, HEAD_C, hdir(dl), 0.6)
     const plane = dotOk(p, n)
     if (plane === null) continue
@@ -1113,12 +1144,13 @@ function markSites(
     const gap: [number, number] = [HEAD_DOTS.row[0] + (HEAD_DOTS.row[1] - HEAD_DOTS.row[0]) * r * r, HEAD_DOTS.next[0] + (HEAD_DOTS.next[1] - HEAD_DOTS.next[0]) * rand()]
     const slant = !tileSeen(m.c, m.n, m.plane, MARK_CAMS[0]!.p, SLANT.thin, SLANT.aspect)
     const d = { m, rows: 1, gap, slant }
-    if (!rowClear(m, gap, dots) || (slant && !slantClear(m)) || !viewClear(m)) continue
-    // its mirror image, unless it sits on the middle line
-    const mm = Math.abs(m.c[2]) < 0.02 ? null : mirror(m)
-    if (mm && (dotOk(mm.c, mm.n) !== m.plane || !rowClear(mm, gap, [...dots, d]) || !viewClear(mm))) continue
-    // (last, the costly part: every frozen view sees it as a tile, on this side and mirrored)
-    if (!seenWell(m.c, m.n, m.plane, true, mm !== null)) continue
+    if (!bigClear(m) || !rowClear(m, gap, dots) || (slant && !slantClear(m)) || !viewClear(m)) continue
+    // its mirror image, for some, unless it sits on the middle line
+    const mm = Math.abs(m.c[2]) < 0.02 || rand() > HEAD_DOTS.twin ? null : mirror(m)
+    if (mm && (dotOk(mm.c, mm.n) !== m.plane || !bigClear(mm) || !rowClear(mm, gap, [...dots, d]) || !viewClear(mm))) continue
+    // (last, the costly part: every frozen view sees it as a tile, from either side: a lone dot can be seen from
+    // both, like a mirrored pair)
+    if (!seenWell(m.c, m.n, m.plane, true, true)) continue
     marks.push(m)
     dots.push(d)
     if (mm) {
@@ -1132,8 +1164,10 @@ function markSites(
 /** the head's dots: a single tile (half-width along the row under one tile's width, so it never takes two); along the
  * rows how far apart two keep on one row and on the next row (centre to centre: on the next row a diagonal pair at the
  * closest, never one over the other); on different planes `cross` apart; the plane's pick (see planeOf: its margin and
- * facing; the frozen views' test does the rest); the band of coat kept clear over each eye (across, up) */
+ * facing; the frozen views' test does the rest); the band of coat kept clear over each eye (across, up); `twin`: the
+ * share of dots that get a mirror image on the other side (the rest are placed on either side on their own) */
 const HEAD_DOTS = {
+  twin: 0.35,
   A: 0.0125,
   row: [0.04, 0.068] as [number, number],
   next: [0.026, 0.038] as [number, number],
@@ -2336,7 +2370,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 61
+export const JAGUAR_REV = 64
 
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, rev = JAGUAR_REV): Jaguar {
   void rev
