@@ -1,4 +1,4 @@
-// PROTOTYPE — la llama on a plain stage (?view=side|threequarter|front|withfox, plus close-up views, ?clip=walk|idle|pronk,
+// PROTOTYPE — la llama on a plain stage (?view=side|threequarter|front|withfox, plus close-up views, ?clip=walk|idle|pronk|eat,
 // ?freeze=1), with the animation panel. Same paper, lights and eye as the burro, the fox and the colibrí so they read as
 // one world; `withfox` stands it next to the fox. The views' background is a pale sky tint (the ivory wool would vanish
 // on white).
@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeSpec, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type Flap, type FlapLook, type OutlineFlapSettings, type Rgb, flapMesh, seeded } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -35,6 +35,8 @@ import {
   REGIONS,
   TAIL_BONE,
   applyPose,
+  eatPhase,
+  eatPose,
   idlePose,
   pronkPose,
   walkPose,
@@ -196,8 +198,9 @@ const LLAMA_ANIM: AnimSpec = {
     { key: 'walk', label: 'Walk' },
     { key: 'idle', label: 'Idle' },
     { key: 'pronk', label: 'Pronk' },
+    { key: 'eat', label: 'Eat' },
   ],
-  duration: 7,
+  duration: 8,
   channels: [
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'neck', label: 'Neck', value: 1 },
@@ -209,7 +212,37 @@ const LLAMA_ANIM: AnimSpec = {
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose, eat: eatPose } as const
+
+/**
+ * The eat clip's clump of tall grass, in front of the llama where its grazing mouth reaches (llama space): `n` paper
+ * blades rooted in a small disc of radius `r`, standing up and fanning out (`lift`, rad), in three greens. Only shown
+ * while eating; it shivers when the llama tugs at it.
+ */
+const GRASS = { at: [1.08, 0, 0] as V3, n: 46, r: 0.07, lift: [0.08, 0.42] as [number, number], height: [0.75, 1.1] as [number, number] }
+const GRASS_GREENS: Rgb[] = [
+  [0x4c, 0xb0, 0x3a],
+  [0x2f, 0x8c, 0x34],
+  [0x8c, 0xcf, 0x4c],
+]
+const GRASS_LOOK: FlapLook = { width: 0.034, length: 0.5, curl: 0.22, silhouette: null }
+
+function grassBlades(): Flap[] {
+  const rand = seeded(53)
+  return Array.from({ length: GRASS.n }, (_, i) => {
+    const th = (i / GRASS.n) * Math.PI * 2 * 7.3 + rand() * 0.4
+    const rr = GRASS.r * Math.sqrt(rand())
+    const out: V3 = [Math.cos(th), 0, Math.sin(th)]
+    return {
+      p: [GRASS.at[0] + out[0] * rr, 0, GRASS.at[2] + out[2] * rr],
+      n: out,
+      dir: [0, 1, 0],
+      lift: GRASS.lift[0] + (GRASS.lift[1] - GRASS.lift[0]) * rand(),
+      color: GRASS_GREENS[i % GRASS_GREENS.length]!,
+      scale: GRASS.height[0] + (GRASS.height[1] - GRASS.height[0]) * rand(),
+    }
+  })
+}
 
 export type LlamaMesh = 'simple' | 'full'
 
@@ -329,6 +362,15 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    if (grass.current) {
+      // the grass: only while eating; it shivers as the llama tugs at it
+      const eating = !freeze && clip === 'eat'
+      grass.current.visible = eating
+      if (eating) {
+        const tug = eatPhase(anim.time).tug
+        grass.current.rotation.set(0.05 * tug * Math.sin(anim.time * 40), 0, -0.06 * tug)
+      }
+    }
     if (shadow.current) {
       // the shadow shrinks as the body lifts off (the pronk) and tightens a touch as it dips
       const k = 1 - Math.max(-0.05, Math.min(0.35, pose.bob * 2.5))
@@ -338,6 +380,15 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
 
   const shadowTex = useMemo(() => shadowTexture(), [])
   useEffect(() => () => shadowTex.dispose(), [shadowTex])
+  const grass = useRef<THREE.Group>(null)
+  const grassMesh = useMemo(() => flapMesh(grassBlades(), GRASS_LOOK), [])
+  useEffect(
+    () => () => {
+      grassMesh.geometry.dispose()
+      ;(grassMesh.material as THREE.Material).dispose()
+    },
+    [grassMesh],
+  )
 
   return (
     <group position={cfg.llama.pos} rotation-y={cfg.llama.yaw}>
@@ -362,6 +413,10 @@ function LlamaModel({ cfg, freeze, llama, paper, flaps, look, tileLook, anim }: 
           rig.headAttach,
         )}
       </Fragment>
+      {/* the grass pivots about its root, so it bends rather than slides */}
+      <group ref={grass} position={GRASS.at} visible={false}>
+        <primitive object={grassMesh} position={[-GRASS.at[0], 0, -GRASS.at[2]]} />
+      </group>
       <mesh ref={shadow} position={[-0.02, 0.003, 0]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[1.8, 1.0]} />
         <meshBasicMaterial map={shadowTex} transparent opacity={0.22} depthWrite={false} color="#2c3a48" />

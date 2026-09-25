@@ -1500,6 +1500,63 @@ export function pronkPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT)
   }
 }
 
+/**
+ * The eat cycle (s from its start): lower the head into the grass clump in front (`down`), graze there with quick
+ * bite-and-tug nibbles every `bite` s, raise it (`up`), then chew with the head up until the cycle ends. The toy's
+ * neck is short for its height, so the natural graze reaches a clump of tall grass (see GRASS in ./LlamaStage.tsx),
+ * not the ground: a flat neck or a stretched one read worse.
+ */
+const EAT = { period: 8, down: [0, 1.2] as [number, number], up: [4.2, 5.3] as [number, number], bite: 0.55, chew: 2.6 }
+/** the graze: the neck well forward, its top turned down, the head nodded in so the face hangs near vertical */
+const GRAZE = { neckLow: -1.05, neckHigh: -0.6, nod: 0.7 }
+
+/** Where in the eat cycle `t` is: how far down (0 up … 1 grazing) and how hard the grass is being tugged (0 … 1). */
+export function eatPhase(t: number): { down: number; tug: number } {
+  const u = ((t % EAT.period) + EAT.period) % EAT.period
+  const down = smooth(EAT.down[0], EAT.down[1], u) * (1 - smooth(EAT.up[0], EAT.up[1], u))
+  // each nibble: a bite (the head dips in) then a tug (a quick pull back up)
+  const b = ((u - EAT.down[1]) % EAT.bite) / EAT.bite
+  const grazing = u > EAT.down[1] + 0.1 && u < EAT.up[0] - 0.1
+  const tug = grazing ? Math.max(0, Math.sin(Math.PI * (b - 0.45) / 0.55)) * (b > 0.45 ? 1 : 0) : 0
+  return { down, tug }
+}
+
+/**
+ * Eating: the head goes down to the grass clump in front, nibbles and tugs at it (searching a little from side to
+ * side), comes back up and chews: a quick side-to-side sway of the head with a little nod, the ears relaxed out, a
+ * flick of one ear and a lazy tail swish.
+ */
+export function eatPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): LlamaPose {
+  const u = ((t % EAT.period) + EAT.period) % EAT.period
+  const { down, tug } = eatPhase(t)
+  const b = ((u - EAT.down[1]) % EAT.bite) / EAT.bite
+  const bite = down > 0.99 ? Math.max(0, Math.sin(Math.PI * b / 0.45)) * (b < 0.45 ? 1 : 0) : 0
+  // chewing once the head is back up
+  const chewing = smooth(EAT.up[1] - 0.2, EAT.up[1] + 0.2, u)
+  const chew = Math.sin(2 * Math.PI * EAT.chew * t)
+  const breath = Math.sin((2 * Math.PI * t) / 3.4)
+  const flick = (() => {
+    const x = u - 6.4
+    return x > 0 ? Math.exp(-x * 5) * Math.min(1, x * 18) : 0
+  })()
+  return {
+    ...FROZEN,
+    bob: a.bob * (-0.005 * (1 - breath) - 0.012 * down),
+    breath: 1 + a.bob * 0.01 * breath,
+    pitch: -a.bob * 0.025 * down,
+    neckLow: a.neck * (GRAZE.neckLow * down + 0.03 * tug),
+    neckHigh: a.neck * (GRAZE.neckHigh * down + 0.07 * tug),
+    nod: a.head * (GRAZE.nod * down + 0.12 * bite - 0.05 * tug + chewing * (-0.06 + 0.025 * Math.sin(4 * Math.PI * EAT.chew * t))),
+    headYaw: headYaw + a.head * (0.1 * down * Math.sin(1.3 * t) + 0.04 * chewing * chew),
+    earBack: [a.ears * (0.08 + 0.1 * down + 0.5 * flick), a.ears * (0.08 + 0.1 * down)],
+    earOut: [a.ears * (0.12 + 0.18 * down), a.ears * (0.12 + 0.18 * down)],
+    tailSwing: a.tail * 0.2 * Math.sin(0.9 * t) * (0.5 + 0.5 * Math.sin(0.35 * t)),
+    tailLift: a.tail * 0.04,
+    // the front legs brace a touch apart while it grazes
+    hip: [a.legs * 0.07 * down, -a.legs * 0.04 * down, 0, 0],
+  }
+}
+
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: LlamaPose) {
   const [root, neckLow, neckHigh, head, earL, earR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]

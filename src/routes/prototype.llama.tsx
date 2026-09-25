@@ -6,7 +6,7 @@
 //   the feet, the sarape from above)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps and paper cards on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
-// ?clip=walk (default) | idle | pronk — the animation to start with (also picked in the panel).
+// ?clip=walk (default) | idle | pronk | eat — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots.
 import { createFileRoute } from '@tanstack/react-router'
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/prototype/llama')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
-    clip: z.enum(['walk', 'idle', 'pronk']).optional().catch(undefined),
+    clip: z.enum(['walk', 'idle', 'pronk', 'eat']).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
   }),
   head: () => ({ meta: [{ title: 'Llama — prototype' }] }),
