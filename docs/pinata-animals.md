@@ -372,6 +372,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   a mesh of their own seated under the lips.
   Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
   picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
+  Gorila (a silverback knuckle-walker) 5.5 → 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier and
+  the user picked A, the user asked for more muscle in the forearms, triceps and quads, a smaller belly, colour options
+  (`?palette=`) and a chest-beat → 4 fix rounds); about 1.9 M tokens, ~1 h 50 min of loop.
   Murciélago (a fruit bat) 5.5 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier picked A, the user
   picked A with B's pointed ears made bigger → fix → hang-only variants the verifier asked for, A → fix); about 1.8 M
   tokens, ~2 h 10 min of loop. The flight views were done by round 2; rounds 3–4 all went to the hanging pose.
@@ -480,6 +483,12 @@ Shape
   forward about 45° so the head carries in front of the chest (not perched upright on it), the fore legs stand under
   the chest, the hind legs have a thigh mass down to the stifle and a hock angled back, and the tail falls from the
   croup.
+- A brow shelf over big cartoon eyes (the gorila): each round that grew the eyes lost the brow (a pug or a lemur),
+  and each that built a shelf over them read as a cap's visor. Keep the eyes ~1.14, level, sunk under the brow (its
+  front ~0.06 ahead of the eyes' front), and make the brow a roll in the mask's colour, not a rim.
+- A crown in a cap colour reads as a hat in every shape (a cone as a party hat, a dome as a beanie, a flat top as a
+  beret) while its edge runs straight across the forehead: bring the edge down to the brow in a V and back toward the
+  nape.
 - Use a ruler for big animals: the caballo's `?rider=1` (caballo/Rider.tsx) is a boxy person at real human scale
   (1.1× the withers) seated on a saddle point the model reports, so it follows every reshape. With it the user's
   "the neck is half the body, it needs a bigger butt" became measurable: neck base ≤ 1/3 of the body in profile, a
