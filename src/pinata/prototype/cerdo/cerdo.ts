@@ -904,14 +904,18 @@ const MOUTH_LINE = { side: -0.022, front: -0.022 }
  * it across and `bead.h` × it high, fading out between `lipSides` of the way from the middle to a corner. */
 const GROOVE = { wide: 1.7, depth: 0.34, ends: 0.14, ink: 0, lip: 2.2, bead: { w: 1.3, h: 0.3 }, lipSides: [0.55, 0.95] as [number, number] }
 /**
- * The mouth opens: a thin slab cut in along the mouth line, into a shallow pocket under the snout's skin. Its
- * mid-surface runs through the line (head-local height, blended from the line's samples), so it breaks out exactly
- * along it. `h` is its half-height where it leaves the surface (the mesher needs about two cells to keep the lips
- * apart), growing by `grow` per unit of depth up to `hMax`; it reaches `depth` in under the surface (so the two sides'
- * pockets never meet: a slit right through would show the background from the side) and ends at head-local x `back`
- * (the corners), closing over `close` before them, with its edges rounded by `k`. Opened, the pocket's floor stretches into the dark back of the mouth.
+ * The mouth opens: a slab cut right through the snout between the two sides of the mouth line, so the upper jaw (the
+ * snout) and the lower one (the chin) are apart everywhere inside the line and joined only at the corners; opened,
+ * the gap between them shows what is behind the head, like a real open mouth seen from the side. (A shallow pocket
+ * under the lips, its floor stretched across the open mouth, read as a dark object in there, whatever its shading.)
+ * Its mid-surface runs through the line (head-local height, blended from the line's samples), so it breaks out exactly
+ * along it; it covers what the line encloses seen from above (head-local x, z; the corners' chord closes it at the
+ * back). `h` is its half-height at the lips (the mesher needs about two cells to keep them apart), closing over `close`
+ * toward the corners at `back`, and it grows by `grow` per unit it reaches in (cerdo units), up to `hMax` into the
+ * snout and `hMaxDown` into the thin chin, so the jaws part cleanly rather than fusing in places. Its edges are
+ * rounded by `k`. Closed (JAW_LIFT), the lips press together and nothing shows through.
  */
-const SLIT = { h: 0.0098, grow: 0.5, hMax: 0.03, depth: 0.04, back: 0.132, close: 0.025, k: 0.01 }
+const SLIT = { h: 0.0098, grow: 0.4, hMax: 0.03, hMaxDown: 0.012, back: 0.132, close: 0.025, k: 0.01 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK) */
 const SLIT_INK = 3
 /** the slit's walls' ink right at the lips: just clear of the first band, so the lips' skin stays paper */
@@ -1090,29 +1094,38 @@ function face(f: Field, eyeScale: number) {
     d -= GROOVE.bead.h * rb * lipEnv * Math.exp(-((db / (GROOVE.bead.w * rb)) ** 2))
     return d
   }
-  /** how far p is from the mouth's line */
-  const lineDist = (p: V3) => {
-    let bd = Infinity
-    for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i]!
-      const ab = sub(line[i + 1]!, a)
-      const k = Math.min(1, Math.max(0, dot(sub(p, a), ab) / (dot(ab, ab) || 1)))
-      bd = Math.min(bd, Math.hypot(...sub(p, add(a, ab, k))))
+  /** the signed distance (head-local x, z; negative inside) to what the mouth line encloses seen from above, closed at
+   * the back by the chord between the corners */
+  const inside = (x: number, z: number) => {
+    let d = Infinity
+    let sign = 1
+    const n = lineLocal.length
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const a = lineLocal[j]!
+      const b = lineLocal[i]!
+      const ex = b[0] - a[0]
+      const ez = b[2] - a[2]
+      const wx = x - a[0]
+      const wz = z - a[2]
+      const k = Math.min(1, Math.max(0, (wx * ex + wz * ez) / (ex * ex + ez * ez || 1)))
+      d = Math.min(d, Math.hypot(wx - ex * k, wz - ez * k))
+      // (crossings of a ray along +x: an odd count is inside)
+      if (a[2] > z !== b[2] > z && x < a[0] + ((z - a[2]) * ex) / (ez || 1e-9)) sign = -sign
     }
-    return bd
+    return sign * d
   }
-  /** the slit and its pocket: negative inside (cerdo units, roughly). The pocket reaches SLIT.depth from the mouth's
-   * line (not from any surface: under the narrow snout that would cut a slot right through from side to side, and the
-   * open mouth would show the background) */
+  /** the slit: negative inside (cerdo units, roughly) */
   const slit = (p: V3) => {
     if (Math.hypot(...sub(p, mouthC)) > mouthR) return 1
     const l = hlocal(p)
-    const depth = -f(...p)
+    const s = inside(l[0], l[2]) * HEAD_K
+    const inward = Math.max(0, -s)
     // (it closes toward the corners, so they stay a fine crease rather than a gash seen into from the side)
-    const h = Math.min(SLIT.hMax, SLIT.h * smooth(SLIT.back, SLIT.back + SLIT.close, l[0]) + SLIT.grow * Math.max(0, depth))
-    const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
-    // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, SLIT.depth - lineDist(p), SLIT.k), (l[0] - SLIT.back) * HEAD_K, SLIT.k)
+    const lips = SLIT.h * smooth(SLIT.back, SLIT.back + SLIT.close, l[0])
+    const up = (l[1] - slitY(l[0], l[2])) * HEAD_K
+    const dy = Math.abs(up) - Math.min(up > 0 ? SLIT.hMax : SLIT.hMaxDown, lips + SLIT.grow * inward)
+    // the larger of the two (a smooth max): inside only where both say inside
+    return -smin(-dy, -s, SLIT.k)
   }
   /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
   const jawShare = (p: V3) => {
