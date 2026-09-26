@@ -86,6 +86,10 @@ const EYE: EyeStyle = {
   // EYE_UP_BACK in ./llama.ts)
   // (the cap stands in front of the iris, so from the front it looks about half again its cover)
   lid: { color: '#f8eedb', cover: 0.21 },
+  // half the segments, and only the front halves of the eyeball, iris, pupil and glint (the backs are in the socket):
+  // the same eye for about a quarter of the triangles
+  detail: 0.5,
+  front: true,
 }
 
 /** the silhouette flaps (see LLAMA_OUTLINE in ./llama.ts, a bake argument) */

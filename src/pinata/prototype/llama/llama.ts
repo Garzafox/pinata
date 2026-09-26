@@ -33,9 +33,11 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
-/** The body's simplification (the burro's): the surface moves at most 0.002, the normals weighed so band edges on
- * the flanks keep their tiles' plane. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/** The body's simplification: the surface moves at most 0.006, the normals weighed 3.5 (the guide's setting since
+ * the cerdo and the carnero; the burro's 0.002 / 8 kept far more than a piñata needs), the tile planes' bias so band
+ * edges keep their plane, and the slit's depth ink and the baked shade so the open mouth and the ear cups keep their
+ * colour (see LINE_KEEP): 97k → 41.5k → 14.7k triangles, pixel-diffed against ?mesh=full (only tile edges shift). */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3.5, planeBias: 4, ink: 3, shade: 2 } }
 /** The bake's arguments, kept here (plain data) so the model and the stage agree: the eye's scale (the sockets grow
  * with it) and the silhouette flaps — square, tile-sized paper flaps at the silhouette only (the burro's): a sparse,
  * aligned fringe. */
@@ -48,8 +50,10 @@ export const LLAMA_OUTLINE: OutlineFlapSettings = {
   tilt: [0.55, 1.0],
   look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
 }
-/** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
-const INK_KEEP = 0.03
+/** Vertices this close to an ink line (the mouth's, the cleft's, the nostrils') keep the fine mesh's spacing: a thin
+ * line needs the surface right under it. The broad ink (the slit's walls by depth) and the baked shade are weighed in
+ * the simplifier instead (MESH_SIMPLIFY): locked, they kept thousands of triangles for nothing. */
+const LINE_KEEP = 0.012
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -1434,7 +1438,10 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
     for (let k = 7; k < 15; k++) legW += w[k]!
     bias[i * 3 + 1] = bias[i * 3 + 1]! - LEG_TOE_BIAS * legW * smooth(TOE_TOP + 0.07, TOE_TOP + 0.03, p[1])
     const line = inkLine.subarray(i * 4, i * 4 + 3)
-    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+    // and where the jaw's skin hands over to the head's (the mouth's corners, the slit's walls), so the lips part
+    // exactly as they were weighted
+    const jaw = w[JAW_BONE]!
+    lock[i] = Math.hypot(line[0]!, line[1]!, line[2]!) < LINE_KEEP || (jaw > 0.02 && jaw < 0.98) ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
