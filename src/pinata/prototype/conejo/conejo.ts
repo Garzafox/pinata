@@ -709,6 +709,10 @@ const NOSE_TUCK = 0.006
 const NOSE_POCKET = 0.016
 const NOSE_DEPTH = 0.025
 const NOSE_H = 0.0026
+/** The nose piece's simplification: its grid is finer (NOSE_H), so the error is too (about a seventh of a cell); the
+ * normals weigh heavily (it's glossy: a bent normal shows as a wobble in the highlight) and so do the nostrils'
+ * vertex colours, so their dark edge stays where it was. */
+const NOSE_SIMPLIFY: SimplifySettings = { error: 0.0004, weights: { normal: 8, color: 4 } }
 /** sRGB: the nose (a warm pink), and the inside of its nostrils */
 const NOSE_RGB: Rgb = [0xf0, 0x6e, 0x9a]
 const NOSTRIL_RGB: Rgb = [0x7a, 0x1c, 0x3c]
@@ -1083,7 +1087,14 @@ export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings,
   const tiles = paint(each, b.min, dims)
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.1 }, ...mouth.map((p) => ({ p, r: 0.04 })), { p: TAIL_C, r: 0.17 }]
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, crease)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, nose, flaps, cards: paperCards() }
+  return {
+    body: simplify ? simplifyMesh(body, simplify, lock) : body,
+    tiles,
+    eyes,
+    nose: simplify ? { ...nose, geometry: simplifyMesh(nose.geometry, NOSE_SIMPLIFY) } : nose,
+    flaps,
+    cards: paperCards(),
+  }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

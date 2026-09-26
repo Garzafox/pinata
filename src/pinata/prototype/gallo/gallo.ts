@@ -1324,6 +1324,9 @@ const HAND_TUCK = 0.07
 const WING_TH = 0.011
 const WING_RIM = 0.008
 const WING_H = 0.006
+/** The wings' simplification: tighter than the body's (a plate 0.011 thick with a 0.008 rim), the normals weighing as
+ * much, since the wings carry the same tile paper. */
+const WING_SIMPLIFY: SimplifySettings = { error: 0.0015, weights: { normal: 8 } }
 /** the folded wing's slope along the flank (rad: its front higher than its back) */
 const WING_TILT = 0.12
 const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -1532,12 +1535,13 @@ export interface Wings {
   tiles: Tiles
 }
 
-/** The wings, fitted to the body's flanks (`body`: the plain field). */
-function wingPieces(body: Field): Wings {
+/** The wings, fitted to the body's flanks (`body`: the plain field); `simplify`: thinned like the body (WING_SIMPLIFY). */
+function wingPieces(body: Field, simplify: boolean): Wings {
   const arm = wingField(armOutline(), armMid)
   const hand = wingField(handOutline(), handMid)
-  const { geo: armGeo, fold } = foldedArm(surfaceNets(arm, [-0.21, -0.07, -0.02], [0.07, 0.03, WING_ARM + 0.02], WING_H), body)
-  const handGeo = surfaceNets(hand, [-0.18, -0.06, WING_ARM - HAND_TUCK - 0.02], [0.06, 0.03, WING_ARM + WING_HAND + 0.02], WING_H)
+  const { geo: armFine, fold } = foldedArm(surfaceNets(arm, [-0.21, -0.07, -0.02], [0.07, 0.03, WING_ARM + 0.02], WING_H), body)
+  const handFine = surfaceNets(hand, [-0.18, -0.06, WING_ARM - HAND_TUCK - 0.02], [0.06, 0.03, WING_ARM + WING_HAND + 0.02], WING_H)
+  const [armGeo, handGeo] = [armFine, handFine].map((g) => (simplify ? simplifyMesh(g, WING_SIMPLIFY) : g)) as [THREE.BufferGeometry, THREE.BufferGeometry]
   const pieces = [armGeo, handGeo, mirrored(armGeo), mirrored(handGeo)]
   const min: V3 = [Infinity, Infinity, Infinity]
   const max: V3 = [-Infinity, -Infinity, -Infinity]
@@ -1704,7 +1708,7 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: HEAD_C, r: 0.2 }]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain) }
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

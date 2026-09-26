@@ -910,6 +910,10 @@ const NOSE_BACK = 0.004
 const NOSE_TUCK = 0.008
 /** the nose piece's mesh cell (much finer than the body's, for the nostrils) */
 const NOSE_H = 0.003
+/** The nose piece's simplification: its grid is finer (NOSE_H), so the error is too (about a seventh of a cell); the
+ * normals weigh heavily (it's glossy: a bent normal shows as a wobble in the highlight) and so do the nostrils'
+ * vertex colours, so their dark edge stays where it was. */
+const NOSE_SIMPLIFY: SimplifySettings = { error: 0.0004, weights: { normal: 8, color: 4 } }
 /** sRGB: the nose, and the inside of its nostrils */
 const NOSE_RGB: Rgb = [140, 36, 46]
 const NOSTRIL_RGB: Rgb = [24, 4, 8]
@@ -1472,7 +1476,7 @@ export function buildFox(view: View, stripSettings: StripSettings | null, eyeSca
     cheeks,
     tiles,
     eyes,
-    nose,
+    nose: simplify ? { ...nose, geometry: simplifyMesh(nose.geometry, NOSE_SIMPLIFY) } : nose,
     mouth,
     strips: st?.mesh ?? null,
     stripBones: st?.bones ?? null,
