@@ -94,6 +94,33 @@ const eyeStyle = (scale: number, lidMap: THREE.Texture): EyeStyle => ({
 const LOOK = 0.02
 const IRIS_REST = -0.005
 const IRIS_FLAT = 0.4
+/** the iris never slides further from the eyeball's centre than this (eye units): its edge stays on the ball */
+const IRIS_REACH = 0.022
+/** how far the iris's base sits under the ball's tangent plane where it rests (eye units): the rest pose's 0.024 under
+ * the ball's front (0.029), which its flattened dome just fills */
+const IRIS_SINK = 0.005
+
+/**
+ * Seats the iris on the eyeball at a slide of (x, y) from the eye's centre: the ball is a dome squashed to half its
+ * depth, so an iris slid across a flat plane sank into it on the side toward the middle (the ball rises there). It
+ * stands on the ball's surface at that point instead, turned to the surface's normal: the dome is convex, so it lies
+ * under its tangent plane everywhere and can't come up through the iris. At rest this is the old seat (z ≈ 0.024).
+ */
+function seatIris(g: THREE.Group, x: number, y: number, t: { n: THREE.Vector3; z: THREE.Vector3 }) {
+  const d = Math.hypot(x, y)
+  if (d > IRIS_REACH) {
+    x *= IRIS_REACH / d
+    y *= IRIS_REACH / d
+  }
+  const a = EYEBALL
+  const c = EYEBALL * 0.5
+  const z = c * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (a * a)))
+  // the ellipsoid's normal there
+  t.n.set(x / (a * a), y / (a * a), z / (c * c)).normalize()
+  g.position.set(x, y, z).addScaledVector(t.n, -IRIS_SINK)
+  g.quaternion.setFromUnitVectors(t.z, t.n)
+  g.scale.set(1, 1, IRIS_FLAT)
+}
 /** how far each lid cap is turned back, open (rad): a blink turns it down to meet the other, and a hair past (so no
  * seam of the eyeball shows between them) */
 const LID_OPEN = 1.35
@@ -535,6 +562,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
   // moved per frame (the look and the blink)
   const eyeGroups = useRef<(THREE.Group | null)[]>([])
   const iris = useRef<THREE.Group | null>(null)
+  const irisTmp = useMemo(() => ({ n: new THREE.Vector3(), z: new THREE.Vector3(0, 0, 1) }), [])
   const lids = useRef<{ upper: THREE.Group | null; lower: THREE.Group | null }>({ upper: null, lower: null })
   const w = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
   // the Eye's slim rim rings (found once): hidden while the lids are closed, which they would stand through
@@ -568,10 +596,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
     const pose = freeze ? (at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)) : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, model.rig, model.jawShut, pose)
-    if (iris.current) {
-      iris.current.position.set(-pose.look[0] * LOOK, IRIS_REST + pose.look[1] * LOOK, 0.024)
-      iris.current.scale.z = IRIS_FLAT
-    }
+    if (iris.current) seatIris(iris.current, -pose.look[0] * LOOK, IRIS_REST + pose.look[1] * LOOK, irisTmp)
     const lidTurn = -LID_OPEN * (1 - pose.blink) + LID_PAST * pose.blink
     if (lids.current.upper) lids.current.upper.rotation.x = lidTurn
     if (lids.current.lower) lids.current.lower.rotation.x = lidTurn

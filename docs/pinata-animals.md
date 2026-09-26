@@ -525,6 +525,10 @@ Cyclops eye (the cíclope)
   at the corners, the ball's front dome no further forward than the rolls.
 - A forward-facing single eye disappears in the pure side view (the head reads as a dome with a visor): let the ball's
   front curve and the iris edge show past the lid line in profile.
+- An iris that slides to look around must ride the eyeball's dome, not a flat plane in front of it: slid sideways on a
+  plane, its side toward the middle sank under the ball (the user saw it "go behind the rest of the eye"). The
+  cíclope's `seatIris` stands it on the ball's surface at the slide, turned to the surface normal (a convex dome lies
+  under its tangent plane, so it can't come through), and clamps the slide so the iris stays on the ball.
 
 Birds (the gallo)
 - A beak that opens: a carved slit in the field meshes as a dark slot with lip-like edges, never a hairline. Mesh the
