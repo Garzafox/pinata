@@ -49,11 +49,12 @@ export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.012
 /**
- * The body's simplification: the surface moves at most 0.003 (a quarter of a mesher cell; 0.0026 before the lips were
- * meshed finer, see LIP_REFINE). The normals' weight is what the tiles need: lower, the paper along a band's edge picks
- * up notches of the neighbouring plane's tiles.
+ * The body's simplification: the surface moves at most 0.0036 (under a third of a mesher cell; 0.003 before the mane
+ * stood off the neck, whose hollow under the locks costs triangles, 0.0026 before the lips were meshed finer, see
+ * LIP_REFINE). The normals' weight is what the tiles need: lower, the paper along a band's edge picks up notches of the
+ * neighbouring plane's tiles.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.003, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0036, weights: { normal: 8, planeBias: 4 } }
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -343,7 +344,9 @@ const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
 const MUZZLE_END: V3 = [0.39, -0.07, 0]
 /** the round cheek at the back of the jaw, and the chin under the upper lip (head-local) */
 const JOWL: V3 = [0.0, -0.15, 0]
-const CHIN: V3 = [0.37, -0.15, 0]
+// (tucked back and up under the muzzle's front and smaller, so head-on the lower lip is a small soft roll under the
+// smile, not a round cup as big as the upper lip)
+const CHIN: V3 = [0.357, -0.14, 0]
 
 /** The head's shape (head-local): the cranium's radii and how far its centre drops (a lower dome, a flatter forehead:
  * the user asked for a flatter head), the face's top line (the muzzle tube's start: x, y, radius; higher = a straighter
@@ -362,6 +365,13 @@ const chinOf = (h: HeadSpec): V3 => [CHIN[0] + h.long, CHIN[1], 0]
  * the slit, so the lower lip swings down and a touch back, and the mouth opens wide at the front and hardly at the
  * corners */
 const JAW_HINGE: V3 = [0.338, -0.148, 0]
+/** how far (world y) the mouth sits under where it was first drawn: low on the muzzle's front, just above where it
+ * turns under into the lower lip (the user: it sat just under the nostrils; lower still, on the turn, the lips met
+ * with the lower one tucked behind the upper and its dark inner wall showed as a ragged band). The hinge stays where it
+ * was, a little further over the lips. */
+const MOUTH_LOWER = 0.007
+/** the jaw's hinge in caballo space */
+const jawHinge = (h: HeadSpec): V3 => hat([JAW_HINGE[0] + h.long, JAW_HINGE[1], 0])
 
 /** leg keys, and each leg's hip → knee (hock) → fetlock (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
@@ -659,7 +669,7 @@ function bodyParts(h: HeadSpec): Part[] {
   // line reads), and the chin a soft swell under the upper lip, blended wide into the jaw and the muzzle (blended
   // less, it was a knob with a crease round it: head-on a separate cup stuck under the muzzle)
   parts.push(tube('jaw', [hat(CHIN), hat([JOWL[0] + 0.06, JOWL[1] - 0.075, 0])], [0.05 * HEAD_K, 0.07 * HEAD_K], 0.035))
-  parts.push(ellipsoid('chin', hat(CHIN), hr([0.058, 0.046, 0.056]), 0.06, HEAD_AXES))
+  parts.push(ellipsoid('chin', hat(CHIN), hr([0.051, 0.034, 0.047]), 0.06, HEAD_AXES))
   for (const e of EARS) parts.push(e.part)
   parts.push(tube('dock', DOCK_PTS, DOCK_R, 0.05))
   // last, and blended on only a little, so its edge stays a crisp cloth edge
@@ -938,13 +948,17 @@ function hangingLock(cast: NeckCast, neck: Field, h: HangSpec, prof: [number, nu
 }
 
 /**
- * The mane: long heavy hair falling down the neck's right side like a curtain (the user: it stuck to the body and
- * should be bigger): `locks` locks rooted along the crest
- * under a low `ridge`, round the neck to the widest point of its side, then hanging straight down (long and short in
- * turn), their hems hanging free of the neck with a gap and a shadow under them (see HangSpec); the short locks lie a
- * `layer` over the long ones. Pink over the crest, the locks turquoise and yellow in turn.
+ * The mane: long heavy hair falling down the neck's right side like a curtain (the user, twice: it stuck to the body;
+ * it must have its own volume): `locks` locks springing from inside a raised crest `ridge` (one smooth roll of hair
+ * `ridgeUp` + `ridge` over the neck's top line, fuller toward the poll, tapering into the withers; the locks' roots are
+ * buried in it, `root` off the neck at `th0` under its top: rooted over its top, each lock's end stood on it as a bulb,
+ * a row of vertebrae from behind), arching over the neck `root` …
+ * `lift` off it to the widest point of its side (a hood with a hollow under it), then hanging straight down (long and
+ * short in turn), swinging `hang` out and held at least `clear` off the neck and shoulder, so their lower halves hang
+ * free with daylight and a shadow between them and the neck (see HangSpec); the short locks lie a `layer` over the
+ * long ones. Pink over the crest, the locks turquoise and yellow in turn.
  */
-const FLOWING = { from: 0.2, to: 0.97, locks: 8, th0: 0.12, eq: 1.4, lift: 0.016, fall: [0.3, 0.23] as [number, number], drift: 0.012, hang: 0.035, clear: 0.022, w: 0.06, flat: 0.45, ridge: 0.05, layer: 0.014 }
+const FLOWING = { from: 0.2, to: 0.97, locks: 8, th0: 0.1, eq: 1.35, root: 0.03, lift: 0.058, fall: [0.3, 0.23] as [number, number], drift: 0.012, hang: 0.07, clear: 0.06, w: 0.06, flat: 0.47, ridge: 0.052, ridgeUp: 0.036, ridgeEnds: 0.35, layer: 0.014 }
 const FLOWING_LOCK_W: [number, number][] = [
   [0, 0.72],
   [0.15, 1],
@@ -952,26 +966,41 @@ const FLOWING_LOCK_W: [number, number][] = [
   [0.88, 0.78],
   [1, 0.34],
 ]
+/** where along the mane's spine (0 withers … 1 poll) lock i is rooted */
+const maneLockU = (i: number) => FLOWING.from + ((FLOWING.to - FLOWING.from) * (i + 0.5)) / FLOWING.locks
+/** the mane: its hair, and where along each lock (0 root … 1 tip) it bends over the neck's side to hang */
+interface ManeHair extends Hair {
+  bend: number[]
+  /** each lock's bend's x (they run from the withers to the poll) */
+  bendX: number[]
+}
 /** the mane, laid on the neck's field */
-function maneHair(neck: Field): Hair {
+function maneHair(neck: Field): ManeHair {
   const cast = neckCaster(neck)
   const F = FLOWING
   const locks: Lock[] = []
   for (let i = 0; i < F.locks; i++) {
-    const u0 = F.from + ((F.to - F.from) * (i + 0.5)) / F.locks
+    const u0 = maneLockU(i)
     const long = i % 2 === 0
     const layer = long ? 0 : F.layer
-    const spec: HangSpec = { u0, th0: F.th0, root: -F.w * F.flat * 0.55, eq: F.eq, lift: F.lift + layer, fall: F.fall[long ? 0 : 1]! * (i === 0 ? 0.55 : i === F.locks - 1 ? 0.8 : 1), drift: F.drift, hang: F.hang, clear: F.clear + layer, curl: 0, w: F.w, flat: F.flat }
+    const spec: HangSpec = { u0, th0: F.th0, root: F.root + layer * 0.5, eq: F.eq, lift: F.lift + layer, fall: F.fall[long ? 0 : 1]! * (i === 0 ? 0.55 : i === F.locks - 1 ? 0.8 : 1), drift: F.drift, hang: F.hang, clear: F.clear + layer, curl: 0, w: F.w, flat: F.flat }
     locks.push(hangingLock(cast, neck, spec, FLOWING_LOCK_W, banded2('hotpink', 0.14, long ? 'turquoise' : 'yellow')))
   }
-  // the ridge along the crest's top, joining the locks' roots into one mass
+  // the raised ridge along the crest's top, joining the locks' roots into one mass standing over the neck (fuller at
+  // both ends)
   const ridgePts: V3[] = []
+  const ridgeR: number[] = []
   for (let s = 0; s <= 16; s++) {
     const hit = cast(F.from + 0.02 + ((F.to - F.from - 0.04) * s) / 16, 0.1)
-    ridgePts.push(add(hit.p, hit.n, -F.ridge * 0.25))
+    ridgePts.push(add(hit.p, hit.n, F.ridgeUp * (0.3 + 0.7 * smooth(0, 6, s))))
+    // (fuller toward the poll; at the withers it tapers away under the last lock, or it stood on the withers as a
+    // pink knob of its own)
+    ridgeR.push(F.ridge * (0.85 + F.ridgeEnds * Math.max(0, (2 * s) / 16 - 1) ** 2) * (0.25 + 0.75 * smooth(0, 7, s)) * (0.75 + 0.25 * smooth(16, 13, s)))
   }
-  const ridge = tube('ridge', ridgePts, ridgePts.map((_, s) => F.ridge * (0.7 + 0.3 * Math.sin((Math.PI * s) / 16))), 0)
-  return hairOf('mane', locks, 0.01, 0.014, [{ part: ridge, color: 'hotpink' }])
+  const ridge = tube('ridge', ridgePts, ridgeR, 0)
+  // (hangingLock's first 8 points run round the neck to the bend)
+  const bend = locks.map((l) => polyLen(l.pts.slice(0, 8)) / polyLen(l.pts))
+  return { ...hairOf('mane', locks, 0.01, 0.014, [{ part: ridge, color: 'hotpink' }]), bend, bendX: locks.map((l) => l.pts[7]![0]) }
 }
 
 // ── the tail ────────────────────────────────────────────────────────────────
@@ -979,7 +1008,7 @@ function maneHair(neck: Field): Hair {
  * hanging off it at `at` along it, like a real Mexican horse piñata's tassel (the burro's language): each tier `n`
  * tongues spread `spread` rad round its back and sides (not toward the rump), leaning `out` off the core, `len` long,
  * one colour a tier, so the tiers stack in tidy scalloped bands. */
-const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 8, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
+const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 7, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
 const TONGUE_W: [number, number][] = [
   [0, 0.02],
   [0.4, 0.031],
@@ -1030,14 +1059,14 @@ interface ForelockSpec {
  * flat on it and read as a painted stripe): a long middle one to between the eyes, one either side of it parting toward
  * the eyes (clear of their rims), and a short one over their roots, each its own colour. */
 const FORELOCK_LOCKS: ForelockSpec[] = [
-  { from: -0.5, to: 0.86, z: [0.0, 0.03], w: 1, lift: 0.034, curl: 0.045, side: 1, color: 'hotpink' },
-  { from: -0.44, to: 0.6, z: [0.07, 0.26], w: 0.85, lift: 0.026, curl: 0.034, side: 1, color: 'yellow' },
-  { from: -0.44, to: 0.62, z: [-0.07, -0.24], w: 0.85, lift: 0.026, curl: 0.034, side: -1, color: 'turquoise' },
-  { from: -0.56, to: 0.3, z: [-0.02, -0.1], w: 0.8, lift: 0.036, curl: 0.035, side: -1, color: 'yellow' },
+  { from: -0.5, to: 0.86, z: [0.0, 0.03], w: 1, lift: 0.05, curl: 0.045, side: 1, color: 'hotpink' },
+  { from: -0.44, to: 0.6, z: [0.07, 0.26], w: 0.85, lift: 0.04, curl: 0.034, side: 1, color: 'yellow' },
+  { from: -0.44, to: 0.62, z: [-0.07, -0.24], w: 0.85, lift: 0.04, curl: 0.034, side: -1, color: 'turquoise' },
+  { from: -0.56, to: 0.3, z: [-0.02, -0.1], w: 0.8, lift: 0.05, curl: 0.035, side: -1, color: 'yellow' },
 ]
 /** the locks' section (`flat` × width thick: round enough to have volume), their half-width, and how soon past the
  * root they lift off the head (0 root … 1 tip) */
-const FORELOCK = { flat: 0.5, w: 0.04, root: 0.004, rise: 0.5, hook: 1.7 }
+const FORELOCK = { flat: 0.68, w: 0.042, root: 0.006, rise: 0.4, hook: 1.7 }
 /** the forelock's locks' half-width along them (0 root … 1 tip, the hook included): narrow at the root between the ears
  * (no knot there), fullest over the brow, then tapering to the point of its comma */
 const FORELOCK_W: [number, number][] = [
@@ -1083,7 +1112,7 @@ function forelockHair(f: Field): Hair {
 }
 /** How much darker the hair gets in the groove or the shadow between two of its locks (and how near the other must be),
  * and the coat under and beside it (and how far the shadow reaches: lifted locks cast theirs on the neck) */
-const HAIR_SHADE = { groove: 0.62, gap: 0.022, coat: 0.5, reach: 0.055 }
+const HAIR_SHADE = { groove: 0.62, gap: 0.022, coat: 0.5, reach: 0.075 }
 /** the hair's tiles keep the plane of their lock's flat face this firmly */
 const HAIR_PLANE_BIAS = 1.2
 
@@ -1154,8 +1183,10 @@ const SARAPE_FRINGE_N = 20
 const SARAPE_FRINGE: Region[] = ['red', 'orange', 'green', 'white']
 
 /** the cream muzzle's edge (head-local x where it crosses the muzzle's middle, and how far back it slants per unit up
- * the face) */
-const MUZZLE_CREAM = { at: 0.315, slant: 0.45 }
+ * the face; under the muzzle's middle it slants forward `under` per unit down, so the cream takes the lower lip and the
+ * chin's front but not the jaw's underside behind it: head-on that underside, seen past the chin, read as a big cream
+ * cup under the smile) */
+const MUZZLE_CREAM = { at: 0.315, slant: 0.45, under: 2.4 }
 /** the coat this close to the forelock stays chestnut */
 const FORELOCK_COAT = 0.012
 /** a paint cell over the head takes the forelock's colour where the forelock covers the head's surface under it, to
@@ -1207,7 +1238,8 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, c: PaintCtx)
     // a cream muzzle and lips only: in front of one clean edge across the muzzle, reaching back a little further on
     // the front of the face (where the blaze flows into it) than underneath, so the jaw and the round cheek stay
     // chestnut (calm edges: little jitter, so no stray chips of one colour in the other)
-    if (l[0] + MUZZLE_CREAM.slant * (l[1] - MUZZLE_END[1]) + jit * 0.2 > MUZZLE_CREAM.at + c.head.long) return 'cream'
+    const up = l[1] - MUZZLE_END[1]
+    if (l[0] + (up > 0 ? MUZZLE_CREAM.slant : MUZZLE_CREAM.under) * up + jit * 0.2 > MUZZLE_CREAM.at + c.head.long) return 'cream'
     // the blaze: a cream stripe down the middle of the face from a star between the eyes to the muzzle, widening as
     // it goes and flaring into the muzzle (no jitter: its edges step only with the tiles, no chips)
     const lx = l[0] - c.head.long * smooth(0.1, 0.3, l[0])
@@ -1275,11 +1307,13 @@ function paint(parts: Part[], min: V3, dims: V3, c: PaintCtx, body: Field): Tile
         }
         part.info(...p, info)
         const jit = (hash(i, j, k, 1) - 0.5) * TILE_H
-        // (the forelock's and the tail's locks overlap: the colour that shows from outside, off the head / the tail's
-        // middle)
+        // (the forelock's, the mane's and the tail's locks overlap: the colour that shows from outside, off the head or
+        // the neck / the tail's middle)
         const region =
-          part === c.forelock.part
-            ? outerColor(c.forelock, p, norm(gradient(c.bare, ...p)))
+          part === c.forelock.part || part === c.mane.part
+            ? part === c.mane.part
+              ? outerColor(c.mane, p, norm(gradient(c.mane.part.dist, ...p)))
+              : outerColor(c.forelock, p, norm(gradient(c.forelock.part.dist, ...p)))
             : part === c.tail.part
               ? outerColor(c.tail, p, norm(sub(p, polyAt(TAIL_MID, polyNearest(TAIL_MID, p)).c)))
               : regionOf(part.name, info, jit, p, c)
@@ -1297,18 +1331,44 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** root · neck · head · ears · tail (dock, plume) · mane · upper legs (at the hips) · lower legs (at the knees) · jaw */
-export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'tail2', 'mane', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'jaw'] as const
-export const BONE_PARENT: number[] = [-1, 0, 1, 2, 2, 0, 5, 1, 0, 0, 0, 0, 8, 9, 10, 11, 2]
+/** root · neck · head · ears · tail (dock, plume) · mane (its first lock) · upper legs (at the hips) · lower legs (at
+ * the knees) · jaw · the mane's other locks (withers → poll) */
+export const BONES = ['root', 'neck', 'head', 'earL', 'earR', 'tail', 'tail2', 'mane', 'upFL', 'upFR', 'upBL', 'upBR', 'lowFL', 'lowFR', 'lowBL', 'lowBR', 'jaw', 'mane2', 'mane3', 'mane4', 'mane5', 'mane6', 'mane7', 'mane8'] as const
+export const BONE_PARENT: number[] = [-1, 0, 1, 2, 2, 0, 5, 1, 0, 0, 0, 0, 8, 9, 10, 11, 2, 1, 1, 1, 1, 1, 1, 1]
 export const JAW_BONE = 16
 export const HEAD_BONE = 2
 export const TAIL_BONE = 5
-export const MANE_BONE = 7
 const UP_BONE = 8
 const LOW_BONE = 12
-/** the mane bone turns about the crest (this line, through its pivot) */
-export const MANE_PIVOT: V3 = neckUp([0.2, 1.24, 0], 0.5)
+/**
+ * The mane's hanging hair rides its own bones, one per lock, each turning where its lock bends over the neck's side to
+ * hang (under the crest, `bend` round from the spine toward the crest): about the crest line to lift the lock off the
+ * neck, and about z to keep it hanging toward the ground as the neck lowers (maneGravity of the neck's turn: least at the
+ * poll, where the locks would swing onto the face; with one bone for several locks their bends sat off the pivot and
+ * the locks slid along the neck). Turning about z keeps each vertex's z, and the hanging locks stand further out than
+ * the neck is wide, so they never pass through it.
+ */
+export const MANE_BONES = [7, 17, 18, 19, 20, 21, 22, 23]
+const MANE_BEND = 0.03
+const maneGravity = (u: number) => 0.95 - 0.5 * smooth(0.7, 0.95, u)
+const MANE_PIVOTS: V3[] = MANE_BONES.map((_, i) => {
+  const { c, a } = polyAt(MANE_AXIS, maneLockU(i) - 0.02)
+  return add(c, [-a[1], a[0], 0], MANE_BEND)
+})
 export const MANE_CREST_DIR: V3 = norm(sub(lean([0.42, 1, 0]), lean([0, 0, 0])))
+/** the hanging hair hands over from the neck to its lock's bone from a little before the lock's bend to this far past
+ * it (fractions of the lock's length): none on the crest's ridge or the hood arching over the neck, all of it once it
+ * hangs */
+const MANE_HANG: [number, number] = [-0.02, 0.1]
+/** the two locks whose bends (x along the neck, `bx`) straddle x, and how far x lies from the first to the second */
+function maneStrand(bx: number[], x: number): [number, number, number] {
+  const last = bx.length - 1
+  if (x <= bx[0]!) return [0, 0, 0]
+  if (x >= bx[last]!) return [last, last, 0]
+  let i = 0
+  while (i < last - 1 && x > bx[i + 1]!) i++
+  return [i, i + 1, Math.min(1, Math.max(0, (x - bx[i]!) / (bx[i + 1]! - bx[i]!)))]
+}
 /** the plume's bone starts TAIL2_T down its middle lock */
 const TAIL2_PIVOT: V3 = polyAt(spline(TAIL_CTRL[0]!, 5), TAIL2_T).c
 /** each bone's pivot, in rest-pose caballo space */
@@ -1320,10 +1380,11 @@ export const BONE_PIVOT: V3[] = [
   EARS[1].base,
   TAIL_ROOT,
   TAIL2_PIVOT,
-  MANE_PIVOT,
+  MANE_PIVOTS[0]!,
   ...LEGS.map((k) => legPts(k)[0]!),
   ...LEGS.map((k) => legPts(k)[KNEE_I]!),
-  hat([JAW_HINGE[0] + HEAD.long, JAW_HINGE[1], 0]),
+  jawHinge(HEAD),
+  ...MANE_PIVOTS.slice(1),
 ]
 
 /** skinning groups: parts that move together (the mane is left out: it takes whatever it sits on) */
@@ -1360,9 +1421,9 @@ const SKIN_TAU = 0.03
 /** the tail's middle path: its second bone takes what lies past TAIL2_T along it */
 const TAIL_MID = spline(TAIL_CTRL[0]!, 5)
 
-/** Bone weights (all 17) for a rest-pose point on the body; `neck` is the field the mane stands off (its parts that
+/** Bone weights (all of BONES) for a rest-pose point on the body; `neck` is the field the mane stands off (its parts that
  * stand off it ride the mane's bone), `jawShare` how much of the head's weight the jaw takes there (see face). */
-function skinner(parts: Part[], mane: Hair, tail: Hair, neck: Field, jawShare: (p: V3) => number) {
+function skinner(parts: Part[], mane: ManeHair, tail: Hair, neck: Field, jawShare: (p: V3) => number) {
   const d = new Float64Array(GROUPS)
   const e = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
@@ -1406,12 +1467,21 @@ function skinner(parts: Part[], mane: Hair, tail: Hair, neck: Field, jawShare: (
       w[UP_BONE + i] = lw * (1 - low)
       w[LOW_BONE + i] = lw * low
     }
-    // the mane hands over to its own bone where it stands off the neck (the lifted tips, the crest's top, a tier's free
-    // edge; not where it lies on the head)
+    // the mane's hanging hair hands over to its lock's bone where it stands off the neck and hangs (not the crest's ridge
+    // or the hood over the neck, and not where it lies on the head)
     if (onMane) {
-      const k = smooth(0.012, 0.07, neck(...p)) * (1 - w[HEAD_BONE]!)
-      for (let b = 0; b < w.length; b++) w[b] = w[b]! * (1 - k)
-      w[MANE_BONE] = k
+      const { i, t } = mane.at(p)
+      if (i < MANE_BONES.length) {
+        const k = smooth(0.012, 0.04, neck(...p)) * smooth(mane.bend[i]! + MANE_HANG[0], mane.bend[i]! + MANE_HANG[1], t) * (1 - w[HEAD_BONE]!)
+        for (let b = 0; b < w.length; b++) w[b] = w[b]! * (1 - k)
+        // (shared by the two locks whose bends straddle it along the neck, by x: a strand hangs from the bend above it,
+        // so the curtain turns as one sheet, each strand about its own point of the bend line. One bone per lock, all
+        // or nothing, slid each lock ≈ 0.08 against its neighbours when grazing, the grooves between them stretched
+        // into shards and slivers of the neighbour's colour.)
+        const [a, b, f] = maneStrand(mane.bendX, p[0])
+        w[MANE_BONES[a]!] = k * (1 - f)
+        w[MANE_BONES[b]!] = w[MANE_BONES[b]!]! + k * f
+      }
     }
     // the jaw: whatever of the head lies under the mouth's slit
     if (w[HEAD_BONE]! > 1e-4) {
@@ -1465,10 +1535,12 @@ const MOUTH_CTRL: [number, number, number][] = [
   [-0.028, 0.006, 0.0052],
   [-0.013, 0.002, 0.0058],
 ]
-/** the front arc: rays from a point inside the muzzle (head-local x, y), turning `th` each way from straight ahead,
- * a little down (`drop`, world up) in the middle and rising up to `smile` at the front's corners, so head-on the line is a smile across the
- * front of the muzzle, under the nostrils, where the camera sees it (lower, it hid under the upper lip) */
-const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, th: 1.35, drop: -0.13, smile: 0.3, steps: 14, r: 0.006 }
+/** the front arc: rays from a point inside the muzzle (head-local x, y, then `lower` down in world y), turning `th`
+ * each way from straight ahead, a little down (`drop`, world up) in the middle and rising up to `smile` at the front's
+ * corners, so head-on the line is a smile across the front of the muzzle where the camera sees it. (The user: it sat
+ * just under the nostrils; `lower` puts it at the foot of the muzzle's front, where it turns under into the lower lip,
+ * with a band of cream as tall as a nostril between them.) */
+const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, lower: MOUTH_LOWER, th: 1.35, drop: -0.13, smile: 0.3, steps: 14, r: 0.006 }
 /**
  * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts, with the llama's narrower corners),
  * a thin slab cut in along the mouth line into a pocket under the muzzle's skin, its mid-surface the line's own
@@ -1480,7 +1552,7 @@ const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, th: 1.35, drop: -0.13, smile
  * solid core stays between the sides and nothing shows through from the side), and ends just behind the corners
  * (`back` past the line's rearmost point), its edges rounded by `k`.
  */
-const SLIT = { h: 0.008, corner: 0.4, shut: 0.97, taper: 0.06, grow: 0.3, hMax: 0.03, rise: 0.2, depth: 0.08, depthMid: 0.03, core: [0.03, 0.06] as [number, number], back: 0.004, k: 0.01 }
+const SLIT = { h: 0.008, corner: 0.25, shut: 0.97, taper: 0.08, grow: 0.3, hMax: 0.03, rise: 0.2, depth: 0.08, depthMid: 0.03, core: [0.03, 0.06] as [number, number], back: 0.004, k: 0.01 }
 /** The slit's ink (see MOUTH_INK): the lips' band (`lip`) on the rim, easing out to no ink over `rim` off the slit (the
  * rolled lips; narrower, the lower lip's rim showed as white tile chips under the closed smile); inside, from `from` to
  * `to` under the plain surface, a thin rose rim and then the mouth's dark red-brown (`throat`), turning the pocket's
@@ -1525,14 +1597,16 @@ export const MOUTH_INK: Ink = [
  * The nostrils: soft teardrops carved into the front corners of the muzzle, the tail up and a little outward:
  * [direction from the muzzle's end (head-local, z per side)].
  */
-const NOSTRIL_AT: V3 = [0.6, 0.66, 0.74]
+const NOSTRIL_AT: V3 = [0.6, 0.66, 0.85]
 /** how far up the muzzle (head-local) the nostrils sit over where NOSTRIL_AT lands (a band of cream between them and
- * the smile: round 2's nostrils sat on the mouth line and read as fangs); the teardrop, a chain of round cones (one
+ * the smile, a full nostril tall: round 2's nostrils sat on the mouth line and read as fangs, and the user found the
+ * mouth just under them), `apart` each side of the middle (cast from higher up, where the muzzle is narrower, they
+ * met in the middle); the teardrop, a chain of round cones (one
  * smooth outline: round 3's head and tail ellipsoids met in corners, a faceted kite with a hook at its point): the round
  * head's radius, the tail's `len` and end radius, curling `curl` outward at its end (a comma), seen head-on leaning
  * `slant` outward per unit up (nearly upright: slanted more, the pair read as scowling eyes), its centre line `lift` out of the surface at the
  * head, mid and tail (sinking toward the tail, so the thin tail still carves a groove) */
-const NOSTRIL = { up: 0.026, head: 0.0145, mid: 0.0095, tail: 0.0042, len: 0.026, curl: 0.005, slant: 0.2, lift: [0.002, 0.0005, -0.001] }
+const NOSTRIL = { up: 0.078, apart: 0.02, head: 0.0145, mid: 0.0095, tail: 0.0042, len: 0.026, curl: 0.005, slant: 0.2, lift: [0.002, 0.0005, -0.001] }
 /** how much darker the nostrils' insides get (baked `shade`) */
 const NOSTRIL_SHADE = { dark: 0.45, depth: 0.014 }
 
@@ -1550,7 +1624,7 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   // nostrils: on the muzzle's front corners, the tail running up and a touch outward
   const nostrils: Part[] = []
   for (const side of [1, -1]) {
-    const { p, n } = hitSurface(f, hat([MUZZLE_END[0], MUZZLE_END[1] + NOSTRIL.up, 0]), hdir(norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side])))
+    const { p, n } = hitSurface(f, hat([MUZZLE_END[0], MUZZLE_END[1] + NOSTRIL.up, side * NOSTRIL.apart]), hdir(norm([NOSTRIL_AT[0], NOSTRIL_AT[1], NOSTRIL_AT[2] * side])))
     // (set by how it looks head-on: up, leaning `slant` outward per unit up; on the muzzle's curved corner a direction
     // built from the head's own up leaned inward, the pair a scowl)
     const along = norm([-(n[1] - n[2] * side * NOSTRIL.slant) / n[0], 1, -side * NOSTRIL.slant])
@@ -1567,7 +1641,7 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   // mouth: one narrow groove from a small lifted corner at the back of the muzzle on one side, forward nearly level
   // along the lower lip, round the muzzle's lower front and back to the other corner, the upper lip swelling over it
   const rough: { p: V3; r: number }[] = []
-  const front = hat([MOUTH_FRONT.at[0] + h.long, MOUTH_FRONT.at[1], 0])
+  const front = add(hat([MOUTH_FRONT.at[0] + h.long, MOUTH_FRONT.at[1], 0]), [0, -MOUTH_FRONT.lower, 0])
   const sideLine = (side: number) => MOUTH_CTRL.map(([x, y, r]) => ({ p: hitSurface(f, [front[0] + x, front[1] + y, 0], [0, 0, side], 0.6).p, r }))
   rough.push(...sideLine(1))
   for (let i = 1; i < MOUTH_FRONT.steps; i++) {
@@ -1661,7 +1735,7 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
     return inward * HEAD_K
   }
   const back = rearmost - SLIT.back
-  const hingeX = mloc(hat([JAW_HINGE[0] + h.long, JAW_HINGE[1], 0]))[0]
+  const hingeX = mloc(jawHinge(h))[0]
   /** the slit's half-height at the lips, at head rest-frame x (see mloc) */
   const lipGap = (x: number) => Math.max(SLIT.h * SLIT.corner, 0.5 * JAW_SHUT * Math.max(0, x - hingeX) * SLIT.shut) * smooth(back - 0.01, back + SLIT.taper * 0.5, x)
   // the ink line where the lips meet once the jaw rests shut: the lower lip rises the slit's whole gap to the upper
@@ -1786,7 +1860,7 @@ const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 /** the share of sampled flaps kept, per bone (BONES order): a few along the neck's crest side only; none on the body
  * (along the croup's top line a lone flap read as a stray tile or a stub), the face, the ears, the mane, the tail or the
  * legs (on a slim leg's edge a flap reads as a spike, not fluff) */
-const FLAP_KEEP = [0, 0.04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const FLAP_KEEP = [0, 0.04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 /** the chest's front (head-on, both edges of the neck and chest) keeps this share of the body's */
 const FLAP_CHEST = 0
 
@@ -2496,7 +2570,7 @@ const Z = new THREE.Vector3(0, 0, 1)
 
 /** Sets the rig's bones (in BONES order) to a pose. */
 export function applyPose(bones: THREE.Bone[], pose: CaballoPose) {
-  const [root, neck, head, earL, earR, tail, tail2, mane] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
+  const [root, neck, head, earL, earR, tail, tail2] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
   const c = Math.cos(pose.pitch)
   const s = Math.sin(pose.pitch)
   // pitch about the barrel's middle, not the ground
@@ -2511,8 +2585,10 @@ export function applyPose(bones: THREE.Bone[], pose: CaballoPose) {
   // the tail hangs below its pivots: − about z lifts it back off the rump
   tail.rotation.set(pose.tailSwing[0], 0, -pose.tailLift[0])
   tail2.rotation.set(pose.tailSwing[1], 0, -pose.tailLift[1])
-  // the mane: turning about the crest lifts its locks off the neck (toward its side); − about z streams them back
-  mane.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, -pose.maneBack), q2.setFromAxisAngle(maneAxis, -MANE_Z * pose.maneLift))
+  // the mane: turning about the crest lifts its locks off the neck (toward its side); − about z streams them back, and
+  // + about z turns them back toward the ground as far as the neck (and body) lowers them (see MANE_BONES)
+  const lowered = -(pose.neck + pose.pitch)
+  MANE_BONES.forEach((b, i) => bones[b]!.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, maneGravity(maneLockU(i)) * lowered - pose.maneBack), q2.setFromAxisAngle(maneAxis, -MANE_Z * pose.maneLift)))
   for (let i = 0; i < 4; i++) {
     bones[UP_BONE + i]!.rotation.set(0, 0, pose.hip[i]!)
     bones[LOW_BONE + i]!.rotation.set(0, 0, -pose.knee[i]!)
