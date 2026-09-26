@@ -4,7 +4,7 @@
 //             tail as long as head and body together, flattened side to side and tapering to a point, and a big flat
 //             head: a wide, flat-topped skull with two domed eye turrets standing up out of it (a low ridge between
 //             them), a long flat snout ending in a nostril dome, and a lower jaw under it running back past the eyes.
-//             Rows of scute lumps grow out of the topline from the shoulders back: two rows down the back and the tail
+//             Rows of scute lumps grow out of the topline from just behind the collar: two rows down the back and the tail
 //             that merge into one tall ridge-like crest toward the tip. All blended with smooth-min. Eye sockets in the
 //             turrets, two comma nostrils on the dome and the mouth's line (from the snout's tip back under each eye,
 //             kinking up into a smile at the corner, under an upper-lip bead) are carved in.
@@ -38,7 +38,7 @@ export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
 /** The body's simplification: the burro's (the surface moves at most 0.002, the normals weigh 8, the planes' bias 4). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.005, weights: { normal: 4, planeBias: 4 } }
 /** Vertices this close to an ink feature (the nostrils, the mouth's line and inside, round the teeth) keep the fine
  * mesh's spacing. */
 const INK_KEEP = 0.03
@@ -340,8 +340,8 @@ function coreParts(s: Shape, h: Head): Part[] {
 
 /** The scutes: broad lumps grown out of the topline (dropped onto the core from above). Each is an ellipsoid whose
  * widest part is buried under the skin (so above it the lump only narrows: no undercut, no mushroom cap), blended
- * `CREST_K` into the back so it rises out of it on soft shoulders. Two rows from the shoulders down the back and the
- * tail (none on the neck, so head-on nothing pink stands over the skull), drawing together on the tail and merging
+ * `CREST_K` into the back so it rises out of it on soft shoulders. Two rows from behind the collar down the back and
+ * the tail, drawing together on the tail and merging
  * into one row of tall, close-set lumps that blend into each other: a scalloped ridge, tallest two thirds of the way
  * down and easing off at the tip. */
 const CREST_K = 0.02
@@ -351,12 +351,12 @@ const SCUTE = {
   tail2: { step: 0.08, len: 0.029, h: 0.036, w: 0.025 },
   tail1: { step: 0.072, len: 0.03, h: 0.058, w: 0.021 },
 }
-/** the back rows' first lump's height (× theirs), growing to full height four lumps back: the first stands under
- * CREST_OFF (a green bump) and the next is low, so head-on the rows seen end-on don't stack into a pink block behind
- * the eyes (the rows start behind the shoulders) */
-const SCUTE_GRADE = 0.1
-/** a back lump graded under this is a green bump, not painted pink */
-const SCUTE_PINK = 0.5
+/** the back rows run from just behind the collar (`SCUTE_FROM`); the first lump stands this high (× theirs), growing to
+ * full height by the middle of the back, all pink: the user wanted the spikes to carry on into the upper back (with
+ * green bumps there the crest seemed to start halfway down it); small in front, so head-on they peek over the crown as
+ * a row of little pink points rather than a block */
+const SCUTE_GRADE = 0.62
+const SCUTE_FROM = 0.31
 /** the tail's two rows start this low (× theirs) over the hips, full height three lumps on: head-on (seen end-on over
  * the crown from the high camera) their first, tallest lumps stacked into a pink block behind the eyes */
 const TAIL_GRADE = 0.6
@@ -372,16 +372,12 @@ function crestParts(f: Field, s: Shape): Part[] {
     // the centre a little under the skin (its widest part buried), its top H over it
     out.push(ellipsoid(name, add(p, n, -H * 0.15), [len, H * 1.15, width], k, [along, n, side]))
   }
-  // the back: two rows from the shoulders, growing to full height over the first few; each lump shorter than the
+  // the back: two rows from just behind the collar, growing to full height down the back; each lump shorter than the
   // step between them, so a gap of green skin stays between one scute and the next (lumps that touch paint as one
-  // jagged pink band)
-  // from behind the shoulders (none on the neck: head-on, lumps there stood up between the eyes like a bow), as tall
-  // and broad as the tail's first lumps (on the wide back smaller ones read as nothing); graded up from low at the collar
-  // over the first six, so head-on the two rows seen end-on don't stack into a tall pink block behind the eyes
-  for (let x = 0.18; x > -0.12; x -= SCUTE.back.step) {
-    const g = SCUTE_GRADE + (1 - SCUTE_GRADE) * smooth(0.14, -0.14, x) ** 1.5
-    // (the low ones are green bumps: their tops just over CREST_OFF painted as thin pink shards on the crown)
-    for (const z of [0.062, -0.062]) lump(x, z, SCUTE.back.len, SCUTE.back.h * g, SCUTE.back.w, CREST_K, g < SCUTE_PINK ? 'bump' : 'scute')
+  // jagged pink band); as tall and broad as the tail's first lumps (on the wide back smaller ones read as nothing)
+  for (let x = SCUTE_FROM; x > -0.12; x -= SCUTE.back.step) {
+    const g = SCUTE_GRADE + (1 - SCUTE_GRADE) * smooth(SCUTE_FROM, 0.02, x) ** 1.3
+    for (const z of [0.062, -0.062]) lump(x, z, SCUTE.back.len, SCUTE.back.h * g, SCUTE.back.w)
   }
   // the tail's two rows drawing together; then one row, the tall crest
   for (let x = -0.16; x > -0.58; x -= SCUTE.tail2.step) {
@@ -822,8 +818,11 @@ const TEETH = {
   rimGap: 0.002,
   splay: 0.006,
   splayLower: 0.002,
-  segs: 14,
-  rings: 12,
+  // (small cones: 8 sides and 5 rings up the shaft and 2 round the tip read the same as 14 × 17 at a sixth of the
+  // triangles; the gum tint fades over the first ring)
+  segs: 8,
+  rings: 5,
+  tipRings: 2,
 }
 /** The lower jaw is narrower than the upper (a crocodile's upper jaw overhangs it): in front of the mouth's corners it
  * is drawn in across the plan (its shape kept, moved in, so its floor stays level with the palate) by the upper teeth's
@@ -848,7 +847,7 @@ const TONGUE = { x: 0.17, r: [0.13, 0.016, 0.05] as V3, rise: 0.01 }
  * side. Unlit, a dark plum that recedes: lighter where it joins the palate and the floor (`edge`, a rose `front` along
  * the strips reaching forward: the jaws' inner lining), darkest down the fold (`fold`) and toward the hinge, `top` of
  * the way darker under the palate. */
-const MEMBRANE = { inset: 0.062, reach: 0.36, notch: 0.68, fold: 0.025, off: 0.004, start: 0.4, cols: 40, rows: 10 }
+const MEMBRANE = { inset: 0.062, reach: 0.36, notch: 0.68, fold: 0.025, off: 0.004, start: 0.4, cols: 20, rows: 6 }
 const MEMBRANE_SHADE: { edge: Rgb; front: Rgb; fold: Rgb; hinge: Rgb; top: number } = {
   edge: [0x8a, 0x3a, 0x56],
   front: [0xd0, 0x80, 0x90],
@@ -1415,8 +1414,8 @@ function toothGeometry(teeth: { root: V3; gum: V3; tip: V3; r: number; upper: bo
       const flare = 1 + T.flare * (1 - smooth(0, 0.3, s))
       rings.push([s * len, cone * flare, 1 - smooth(0, TOOTH_GUM.len, s)])
     }
-    for (let i = 1; i < 5; i++) {
-      const a = (i / 5) * (Math.PI / 2)
+    for (let i = 1; i <= T.tipRings; i++) {
+      const a = (i / (T.tipRings + 1)) * (Math.PI / 2)
       rings.push([len + rt * Math.sin(a), rt * Math.cos(a), 0])
     }
     const base = pos.length / 3

@@ -79,6 +79,11 @@ const EYE: EyeStyle = {
   // the eyes look out and up, so seen from above the front an untilted edge sloped down to the outside (sleepy): tilted
   // back a little it reads level head-on and nearly level from three-quarter
   lid: { color: '#2e9e5c', cover: 0.12, tilt: -0.1 },
+  // small eyes, seated in their turrets: half the segments and the front halves only look the same; merged into one
+  // lit mesh + the glint (the lids ride their own groups, hidden per frame: see LID_HIDE)
+  detail: 0.5,
+  front: true,
+  merge: true,
 }
 /** the lid shows only while the camera is on its eye's side of the head (or nearly head-on: this much the other side
  * of the head's midplane, · the head's side axis): the far eye's lid, from three-quarter, stood over the crown as a
