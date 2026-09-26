@@ -1840,21 +1840,23 @@ const EYE_SINK = 0.03
 const SOCKET_OUT = 0.035
 /**
  * The mouth: a small closed smile on the cream muzzle only (the user: it must not reach the cheek). Per side, in
- * caballo space relative to the front arc's centre (MOUTH_FRONT), [dx, dy, groove radius] from the corner, a little
- * lifted at the back of the muzzle's end, well inside the cream (never on the chestnut), forward nearly level along the
- * lower lip into the front arc. Each is cast sideways onto the muzzle.
+ * caballo space relative to the front arc's centre (MOUTH_FRONT), [dx, dy, groove radius] from the corner, rising up and
+ * back along the muzzle from the front arc (about 40°, near the jaw's line), well inside the cream (never on the
+ * chestnut). Each is cast sideways onto the muzzle.
  */
 const MOUTH_CTRL: [number, number, number][] = [
-  [-0.043, 0.012, 0.0042],
-  [-0.028, 0.006, 0.0052],
-  [-0.013, 0.002, 0.0058],
+  // (angled up and back along the muzzle, about parallel to the jaw, the user's red line: laid nearly level in world
+  // space, with the head pitched nose-down the line cut across the muzzle)
+  [-0.036, 0.04, 0.0042],
+  [-0.025, 0.026, 0.0052],
+  [-0.013, 0.012, 0.0058],
 ]
 /** the front arc: rays from a point inside the muzzle (head-local x, y, then `lower` down in world y), turning `th`
  * each way from straight ahead, a little down (`drop`, world up) in the middle and rising up to `smile` at the front's
  * corners, so head-on the line is a smile across the front of the muzzle where the camera sees it. (The user: it sat
  * just under the nostrils; `lower` puts it at the foot of the muzzle's front, where it turns under into the lower lip,
  * with a band of cream as tall as a nostril between them.) */
-const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, lower: MOUTH_LOWER, th: 1.35, drop: -0.13, smile: 0.3, steps: 14, r: 0.006 }
+const MOUTH_FRONT = { at: [0.419, -0.075, 0] as V3, lower: MOUTH_LOWER, th: 1.0, drop: -0.16, smile: 0.3, steps: 14, r: 0.006 }
 /**
  * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts, with the llama's narrower corners),
  * a thin slab cut in along the mouth line into a pocket under the muzzle's skin, its mid-surface the line's own
