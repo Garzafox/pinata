@@ -8,12 +8,13 @@
 // It flies straight to its spots, or walks the ground (never into water, stepping round pieces), or walks and swims.
 // The chip is a row of icons, a few dozen pixels wide at any distance; tapping it (or the piñata) asks for its details,
 // which the page shows in its panel rather than over the garden.
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { Facts } from './facts'
+import type { GardenerState } from './gardener'
 import { type Species, allMet, met } from './species'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
 import s from './Jardin.module.css'
@@ -33,6 +34,7 @@ export function Visitor({
   onPhase,
   onMoveIn,
   onSelect,
+  gardener,
 }: {
   species: Species
   facts: React.RefObject<Facts | null>
@@ -43,7 +45,10 @@ export function Visitor({
   onPhase: (p: Phase) => void
   onMoveIn: (at: THREE.Vector3) => void
   onSelect: () => void
+  /** exploring: the gardener, so walking up to a piñata that lives here shows who it is */
+  gardener?: GardenerState | null
 }) {
+  const [near, setNear] = useState(false)
   const group = useRef<THREE.Group>(null)
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: species.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [species])
   const st = useRef({
@@ -190,6 +195,8 @@ export function Visitor({
     if (species.move !== 'fly') m.pos.y += (y - m.pos.y) * Math.min(1, dt * 8)
     g.position.set(m.pos.x, species.move === 'fly' ? y : m.pos.y, m.pos.z)
     g.rotation.y = m.yaw
+    const close = !!gardener && Math.hypot(gardener.pos.x - m.pos.x, gardener.pos.z - m.pos.z) < 3
+    if (close !== near) setNear(close)
   })
 
   const f = facts.current
@@ -200,6 +207,13 @@ export function Visitor({
   return (
     <group ref={group} visible={false} onClick={pick}>
       <species.Model anim={anim} />
+      {phase === 'resident' && near && (
+        <Html position={[0, species.chipAt, 0]} center zIndexRange={[5, 0]}>
+          <button type="button" className={s.chip2} onClick={onSelect}>
+            {species.icon} {species.name} ♥
+          </button>
+        </Html>
+      )}
       {phase === 'visiting' && f && (
         <Html position={[0, species.chipAt, 0]} center zIndexRange={[5, 0]}>
           <button type="button" className={s.chip2} onClick={onSelect} aria-label={`${species.name}: what it wants`}>

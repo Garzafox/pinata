@@ -8,6 +8,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { AdaptiveDpr, Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
+import { Follow, Gardener, newGardener } from './gardener'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
@@ -227,6 +228,19 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   // every piñata's standing, which one's details the panel shows, and what the garden is like (read twice a second)
   const [phases, setPhases] = useState<Record<string, Phase>>(() => Object.fromEntries(SPECIES.map((sp) => [sp.key, 'away'])))
   const [selected, setSelected] = useState<string | null>(null)
+  // exploring (you're the gardener) or editing the garden (you're the cursor); B switches
+  const [mode, setMode] = useState<'explore' | 'edit'>(() => (bench ? 'edit' : 'explore'))
+  const explore = mode === 'explore'
+  const gardener = useMemo(newGardener, [])
+  const blockedTile = (x: number, z: number) => {
+    const tx = Math.floor(x + HALF)
+    const tz = Math.floor(z + HALF)
+    return tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1
+  }
+  const walkTo = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return
+    gardener.goal = e.point.clone()
+  }
   const facts = useRef<Facts | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [, setTick] = useState(0)
@@ -277,7 +291,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const walkers = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector4()), [])
   const confetti = useConfetti()
   const tool = TOOLS[toolIdx]!.tool
-  brush.current.kind = tool.kind === 'brush' ? tool.brush : null
+  brush.current.kind = !explore && tool.kind === 'brush' ? tool.brush : null
 
   // build the pieces ahead of the first click (the tree takes a moment)
   useEffect(() => {
@@ -312,6 +326,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   }, [])
 
   useHotkeys((k) => {
+    if (k === 'b' && !bench) setMode((m) => (m === 'explore' ? 'edit' : 'explore'))
+    if (explore) return
     const i = TOOLS.findIndex((t) => t.key === k)
     if (i >= 0) setToolIdx(i)
     if (k === 'r') setRot((r) => (r + 1) % 4)
@@ -373,11 +389,19 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
       <Canvas flat shadows dpr={[1, 2]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
-        <Lights shadows={shadows} />
+        <Lights shadows={shadows} follow={explore ? gardener : null} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />
         {/* the land round the shaped ground, out to the horizon, in the same leaves */}
-        <mesh geometry={skirt} material={leaf.material} receiveShadow raycast={() => null} userData={{ perf: 'ground' }} />
+        <mesh
+          geometry={skirt}
+          material={leaf.material}
+          receiveShadow
+          // exploring, the land beyond the plot can be walked to as well
+          raycast={explore ? THREE.Mesh.prototype.raycast : () => null}
+          onClick={(e) => explore && walkTo(e)}
+          userData={{ perf: 'ground' }}
+        />
         <mesh
           geometry={field.geometry}
           material={leaf.material}
@@ -388,8 +412,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             brush.current.z = e.point.z
             brush.current.show = inPlot(e.point.x, e.point.z)
             walkers[2]!.set(e.point.x, e.point.z, 0.45, 0.8)
-            // a finger has no hover: only a mouse gets the tile ghost (and its re-render)
-            if (e.pointerType === 'touch') return
+            // a finger has no hover: only a mouse gets the tile ghost (and its re-render); exploring has none
+            if (e.pointerType === 'touch' || explore) return
             const t = tileOf(e)
             if (!hover || hover[0] !== t[0] || hover[1] !== t[1]) setHover(t)
           }}
@@ -399,11 +423,12 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             setHover(null)
           }}
           onPointerDown={(e) => {
-            if (e.button !== 0 || tool.kind !== 'brush' || !inPlot(e.point.x, e.point.z)) return
+            if (explore || e.button !== 0 || tool.kind !== 'brush' || !inPlot(e.point.x, e.point.z)) return
             brush.current.on = true
             if (controls.current) controls.current.enabled = false
           }}
           onClick={(e) => {
+            if (explore) return walkTo(e)
             if (e.delta > 4 || tool.kind !== 'piece') return
             const [tx, tz] = tileOf(e)
             if (!free(tx, tz)) return
@@ -427,7 +452,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             if (e.nativeEvent.type === 'contextmenu' || (tool.kind === 'remove' && e.delta <= 4)) remove(p)
           }}
         />
-        {hover && tool.kind === 'piece' && (
+        {hover && !explore && tool.kind === 'piece' && (
           <mesh position={[tileCentre(hover[0]), field.at(tileCentre(hover[0]), tileCentre(hover[1])) + 0.04, tileCentre(hover[1])]} rotation-x={-Math.PI / 2} raycast={() => null}>
             <planeGeometry args={[0.96, 0.96]} />
             <meshBasicMaterial color={ghostOk ? '#fff6e0' : '#ff5a5a'} transparent opacity={0.45} depthWrite={false} />
@@ -440,17 +465,15 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <Sculptor field={field} brush={brush} ring={ring} sim={benchSculpt} />
         <Shadowed tag="piñatas">
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
+          <Gardener state={gardener} field={field} blocked={blockedTile} active={explore} />
           {SPECIES.map((sp) => (
             <Visitor
               key={sp.key}
               species={sp}
               facts={facts}
               field={field}
-              blocked={(x, z) => {
-                const tx = Math.floor(x + HALF)
-                const tz = Math.floor(z + HALF)
-                return tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1
-              }}
+              blocked={blockedTile}
+              gardener={explore ? gardener : null}
               phase={phases[sp.key] ?? 'away'}
               onPhase={(p) => setPhases((ps) => ({ ...ps, [sp.key]: p }))}
               onMoveIn={(at) => {
@@ -467,6 +490,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         </Shadowed>
         <Confetti c={confetti} />
         <Camera controls={controls} />
+        <Follow state={gardener} explore={explore} controls={controls as never} />
         <AdaptiveDpr />
         <ShadowPacer />
         <PerfProbe perf={perf} />
@@ -487,7 +511,12 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
       </Canvas>
       {bench && <p ref={benchOut} className={s.benchPill} />}
       <div className={s.bar} role="toolbar" aria-label="Pieces and tools" hidden={!!bench}>
-        {TOOLS.map((t, i) => (
+        <button type="button" className={s.slot} data-mode onClick={() => setMode(explore ? 'edit' : 'explore')}>
+          <span className={s.swatch}>{explore ? '✎' : '🚶'}</span>
+          {explore ? 'Editar jardín' : 'Explorar'}
+          <span className={s.key}>B</span>
+        </button>
+        {!explore && TOOLS.map((t, i) => (
           <button key={t.key} type="button" className={s.slot} aria-pressed={i === toolIdx} onClick={() => setToolIdx(i)}>
             <span className={s.swatch} style={{ background: t.color }} />
             {t.label}
@@ -504,7 +533,9 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         {panelOpen && (
           <>
         <Hint>
-          {tool.kind === 'brush'
+          {explore
+            ? 'Tap the ground to walk there (WASD too, shift runs) · walk up to a piñata to see who it is · B: edit the garden'
+            : tool.kind === 'brush'
             ? tool.brush === 'cantera' || tool.brush === 'tierra'
               ? `Hold and drag over slopes to face them with ${tool.brush} · drag off the plot: orbit`
               : 'Hold and drag on the plot to sculpt · drag off it: orbit'

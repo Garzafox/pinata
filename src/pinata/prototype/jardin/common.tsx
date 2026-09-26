@@ -53,7 +53,19 @@ export function Horizon({ distance = 420, horno = true }: { distance?: number; h
 
 /** Sky, haze and light. The sun sits fairly low (long shadows give the garden its depth); with `shadows` it casts
  * them over the plot and the ground around it. */
-export function Lights({ shadows = false }: { shadows?: boolean }) {
+export function Lights({ shadows = false, follow }: { shadows?: boolean; follow?: { pos: THREE.Vector3 } | null }) {
+  // exploring, the sun (and the patch its shadows cover) goes with the gardener
+  const sun = useRef<THREE.DirectionalLight>(null)
+  useFrame(() => {
+    const l = sun.current
+    const f = follow?.pos
+    if (!l) return
+    const x = f ? Math.round(f.x / 4) * 4 : 0
+    const z = f ? Math.round(f.z / 4) * 4 : 0
+    l.position.set(x + 22, 26, z + 14)
+    l.target.position.set(x, 0, z)
+    l.target.updateMatrixWorld()
+  })
   return (
     <>
       <color attach="background" args={[SKY]} />
@@ -61,6 +73,7 @@ export function Lights({ shadows = false }: { shadows?: boolean }) {
       <ambientLight intensity={0.38} />
       <hemisphereLight args={['#ffffff', '#ffc8a8', 0.6]} />
       <directionalLight
+        ref={sun}
         position={[22, 26, 14]}
         intensity={2.3}
         castShadow={shadows}

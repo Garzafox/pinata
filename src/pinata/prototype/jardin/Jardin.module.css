@@ -345,3 +345,9 @@ button.title {
 .species [data-met='true'] {
   color: #2e8a3e;
 }
+
+/* the mode switch: always first on the bar, pink so it reads apart from the tools */
+.slot[data-mode] {
+  border-color: #e8488a;
+  background: rgb(232 72 138 / 0.28);
+}
