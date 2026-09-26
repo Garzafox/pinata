@@ -1,5 +1,5 @@
 // PROTOTYPE — a benchmark that runs itself, for testing the garden on a phone (?bench=1). The page builds a busy garden,
-// orbits the camera round it and steps through the settings that cost the most (shadows, grass), timing every frame;
+// orbits the camera round it and steps through the settings that cost the most (shadows, grass, sculpting), timing every frame;
 // the route runs it once per flat pattern and ends on a results table to copy. Nothing to tap while it runs.
 import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -10,11 +10,14 @@ export interface BenchPhase {
   name: string
   shadows: boolean
   grass: number
+  /** hold a brush the whole phase, raising then digging, round and round (what a finger does) */
+  sculpt?: boolean
 }
 export const BENCH_PHASES: BenchPhase[] = [
   { name: 'full', shadows: true, grass: 0.7 },
   { name: 'no shadows', shadows: false, grass: 0.7 },
   { name: 'no grass', shadows: true, grass: 0 },
+  { name: 'sculpting', shadows: true, grass: 0.7, sculpt: true },
 ]
 /** seconds to let a phase settle (shaders compile, models arrive) before timing it, and to time it */
 const WARM_S = 1.5

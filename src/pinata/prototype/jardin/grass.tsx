@@ -76,22 +76,35 @@ export function Grass({ field, density }: { field: Heightfield; density: number 
 
   // on the shaped ground within its span, on the hills beyond it
   const groundY = (x: number, z: number) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? field.at(x, z) : hills(x, z))
+  // re-seat only what stands in the changed patch, at most five times a second while the ground keeps changing (every
+  // tuft every frame was ~1,700 matrices recomputed and re-sent while a brush was held)
   const seen = useRef(-1)
-  useFrame(() => {
-    if (seen.current === field.version) return
+  const since = useRef(1)
+  const m = useMemo(() => new THREE.Matrix4(), [])
+  const q = useMemo(() => new THREE.Quaternion(), [])
+  const at = useMemo(() => new THREE.Vector3(), [])
+  const sc = useMemo(() => new THREE.Vector3(), [])
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), [])
+  useFrame((_, dt) => {
+    since.current += dt
+    if (seen.current === field.version || (seen.current >= 0 && since.current < 0.2)) return
+    const all = seen.current < 0
     seen.current = field.version
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
-    const up = new THREE.Vector3(0, 1, 0)
+    since.current = 0
+    const c = field.takeChanged()
+    if (!all && !c) return
     const place = (mesh: THREE.InstancedMesh, list: Spot[], lift: number) => {
+      let touched = false
       list.forEach((p, i) => {
+        if (!all && c && (p.x < c.x0 - 0.3 || p.x > c.x1 + 0.3 || p.z < c.z0 - 0.3 || p.z > c.z1 + 0.3)) return
         const y = groundY(p.x, p.z)
         const inField = Math.abs(p.x) < HALF && Math.abs(p.z) < HALF
-        const sc = y < WATER + 0.05 || (inField && field.dugAt(p.x, p.z) > 0.04) ? 0 : p.s
-        m.compose(new THREE.Vector3(p.x, y + lift, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(sc, sc, sc))
+        const s = y < WATER + 0.05 || (inField && field.dugAt(p.x, p.z) > 0.04) ? 0 : p.s
+        m.compose(at.set(p.x, y + lift, p.z), q.setFromAxisAngle(up, p.r), sc.set(s, s, s))
         mesh.setMatrixAt(i, m)
+        touched = true
       })
-      mesh.instanceMatrix.needsUpdate = true
+      if (touched) mesh.instanceMatrix.needsUpdate = true
     }
     place(tufts, spots.tufts, -0.01)
     place(blooms, spots.blooms, 0.1)

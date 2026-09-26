@@ -8,11 +8,11 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { AdaptiveDpr, Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
-import { buildCards, crepeMaterial, pompomCards } from './crepe'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
+import { FLOWERS, GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
 import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
 import { skirtGeometry } from './skirt'
 import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
@@ -20,7 +20,6 @@ import { Confetti, Monarca, type Perch, type Phase, WANTED, type Wants, useConfe
 import s from './Jardin.module.css'
 
 const HALF = PLOT / 2
-const GROW_S = 40
 const BRUSH_R = 1.4
 
 type Tool = { kind: 'piece'; key: PropKey } | { kind: 'brush'; brush: Brush } | { kind: 'remove' }
@@ -37,118 +36,6 @@ const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
   { key: 'c', label: 'Cantera', color: '#d9b98f', tool: { kind: 'brush', brush: 'cantera' } },
   { key: 'x', label: 'Quitar', color: '#d9412b', tool: { kind: 'remove' } },
 ]
-
-interface Placed {
-  id: number
-  key: PropKey
-  tx: number
-  tz: number
-  rot: number
-  /** game time it went in (the cempasúchil grows from then) */
-  at: number
-}
-const tileCentre = (t: number) => t - HALF + 0.5
-
-// ── the cempasúchil: five stems that sprout, bud and burst into crepe pompoms ───────────────────────────────────────
-
-const FLOWERS: [number, number, number][] = [
-  [0, 0, 0.44],
-  [0.14, 0.08, 0.36],
-  [-0.13, 0.1, 0.34],
-  [0.07, -0.15, 0.32],
-  [-0.09, -0.12, 0.38],
-]
-const flowerParts = (() => {
-  let cache: { pompom: THREE.BufferGeometry; leaf: THREE.BufferGeometry; crepe: THREE.Material; stem: THREE.BufferGeometry; stemMat: THREE.Material; bud: THREE.BufferGeometry } | null = null
-  return () => {
-    if (cache) return cache
-    const pompom = buildCards(pompomCards(0.1, 80, ['#ffa31a', '#ffb733', '#ff8a00', '#ffc94a'], 2)).geometry
-    const leaf = buildCards(
-      [0, 2.1, 4.2].map((a) => ({
-        p: [0, 0, 0] as [number, number, number],
-        up: [Math.cos(a), 0, Math.sin(a)] as [number, number, number],
-        dir: [0, 1, 0] as [number, number, number],
-        lift: 0.6,
-        len: 0.16,
-        wid: 0.07,
-        color: new THREE.Color('#3f9a45'),
-      })),
-    ).geometry
-    const stem = new THREE.CylinderGeometry(0.012, 0.016, 1, 5).translate(0, 0.5, 0)
-    cache = {
-      pompom,
-      leaf,
-      crepe: crepeMaterial().material,
-      stem,
-      stemMat: new THREE.MeshStandardMaterial({ color: '#3a8a3c', roughness: 1 }),
-      bud: new THREE.IcosahedronGeometry(0.045, 1),
-    }
-    return cache
-  }
-})()
-
-const growthOf = (p: Placed, now: number) => THREE.MathUtils.clamp((now - p.at) / GROW_S, 0, 1)
-
-function Flowers({ placed, clock }: { placed: Placed; clock: React.RefObject<number> }) {
-  const f = flowerParts()
-  const stems = useRef<(THREE.Object3D | null)[]>([])
-  const buds = useRef<(THREE.Object3D | null)[]>([])
-  const heads = useRef<(THREE.Object3D | null)[]>([])
-  const leaves = useRef<(THREE.Object3D | null)[]>([])
-  useFrame(() => {
-    const g = growthOf(placed, clock.current)
-    FLOWERS.forEach(([, , h], i) => {
-      const stemH = h * THREE.MathUtils.smoothstep(g, 0.05, 0.6)
-      stems.current[i]?.scale.set(1, Math.max(stemH, 0.001), 1)
-      leaves.current[i]?.scale.setScalar(THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2)
-      const bud = buds.current[i]
-      if (bud) {
-        bud.position.y = stemH
-        bud.scale.setScalar(g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : 0.001)
-      }
-      const head = heads.current[i]
-      if (head) {
-        head.position.y = stemH + 0.04
-        head.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(g, 0.62, 1)))
-      }
-    })
-  })
-  return (
-    <group position={[0, POT_TOP - 0.01, 0]}>
-      {FLOWERS.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          <mesh ref={(o) => void (stems.current[i] = o)} geometry={f.stem} material={f.stemMat} />
-          <mesh ref={(o) => void (leaves.current[i] = o)} geometry={f.leaf} material={f.crepe} />
-          <mesh ref={(o) => void (buds.current[i] = o)} geometry={f.bud} material={f.stemMat} />
-          <mesh ref={(o) => void (heads.current[i] = o)} geometry={f.pompom} material={f.crepe} rotation-y={i} />
-        </group>
-      ))}
-    </group>
-  )
-}
-
-function Piece({ placed, y, clock, onRemove, removing }: { placed: Placed; y: number; clock: React.RefObject<number>; onRemove: () => void; removing: boolean }) {
-  const built = prop(placed.key)
-  return (
-    <group
-      position={[tileCentre(placed.tx), y, tileCentre(placed.tz)]}
-      rotation-y={(-placed.rot * Math.PI) / 2}
-      onClick={(e) => {
-        e.stopPropagation()
-        if (e.delta <= 4 && removing) onRemove()
-      }}
-      onContextMenu={(e) => {
-        e.stopPropagation()
-        onRemove()
-      }}
-    >
-      {built.meshes.map((m, i) => (
-        <mesh key={i} geometry={m.geometry} material={m.material} />
-      ))}
-      {placed.key === 'maceta' && <Flowers placed={placed} clock={clock} />}
-    </group>
-  )
-}
 
 // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -191,12 +78,123 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
   )
 }
 
-/** Sculpts under the held brush every frame and draws the brush's ring. */
-function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>; ring: React.RefObject<THREE.Mesh | null> }) {
+/** The shadow map redrawn 20 times a second rather than every frame: what casts shadows is mostly still (only the
+ * piñatas move), and on a phone the shadow pass is a second drawing of every caster. */
+function ShadowPacer({ hz = 20 }: { hz?: number }) {
+  const gl = useThree((st) => st.gl)
+  const t = useRef(0)
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    return () => void (gl.shadowMap.autoUpdate = true)
+  }, [gl])
+  useFrame((_, dt) => {
+    t.current += dt
+    if (t.current < 1 / hz) return
+    t.current = 0
+    gl.shadowMap.needsUpdate = true
+  })
+  return null
+}
+
+/** where a ray from the camera meets the ground: stepped along until it's below the ground, then narrowed down (no
+ * triangles tested, unlike a raycast against the mesh) */
+function groundHit(field: Heightfield, ray: THREE.Ray): THREE.Vector3 | null {
+  const p = new THREE.Vector3()
+  const below = (t: number) => {
+    ray.at(t, p)
+    return p.y <= field.at(p.x, p.z)
+  }
+  let prev = 0
+  for (let t = 0.5; t < 150; t += 0.5) {
+    if (!below(t)) {
+      prev = t
+      continue
+    }
+    let lo = prev
+    let hi = t
+    for (let k = 0; k < 10; k++) {
+      const mid = (lo + hi) / 2
+      if (below(mid)) hi = mid
+      else lo = mid
+    }
+    ray.at(hi, p)
+    return p
+  }
+  return null
+}
+
+/**
+ * Sculpts under the held brush every frame and draws the brush's ring. During a stroke the scene's own pointer events
+ * are off (no raycast of the ground's triangles, or of every piece's, per finger movement): the brush follows the
+ * pointer by `groundHit` instead. The heights change every frame; the mesh is sent to the GPU at most 30 times a
+ * second (see Heightfield.flush), and once more when the stroke ends.
+ */
+function Sculptor({
+  field,
+  brush,
+  ring,
+  sim,
+}: {
+  field: Heightfield
+  brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>
+  ring: React.RefObject<THREE.Mesh | null>
+  /** the benchmark's sculpting phase: a brush held and circled, raising then digging */
+  sim: React.RefObject<boolean>
+}) {
+  const camera = useThree((st) => st.camera)
+  const setEvents = useThree((st) => st.setEvents)
+  const canvas = useThree((st) => st.gl.domElement)
+  const simT = useRef(0)
+  const sinceFlush = useRef(0)
+  const stroking = useRef(false)
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const ray = useMemo(() => new THREE.Raycaster(), [])
+  const ndc = useMemo(() => new THREE.Vector2(), [])
+  useEffect(() => {
+    const move = (e: PointerEvent) => void (pointer.current = { x: e.clientX, y: e.clientY })
+    addEventListener('pointermove', move)
+    addEventListener('pointerdown', move)
+    return () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerdown', move)
+    }
+  }, [])
   useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05)
     const b = brush.current
-    if (b.on && b.kind) {
-      field.sculpt(b.kind, b.x, b.z, BRUSH_R, Math.min(raw, 0.05))
+    const on = sim.current || (b.on && !!b.kind)
+    if (on !== stroking.current) {
+      stroking.current = on
+      setEvents({ enabled: !on })
+    }
+    if (sim.current) {
+      // where a finger circling the middle of the screen would be
+      simT.current += dt
+      const t = simT.current
+      ndc.set(Math.cos(t) * 0.25, -0.15 + Math.sin(t) * 0.12)
+      ray.setFromCamera(ndc, camera)
+      const hit = groundHit(field, ray.ray)
+      if (hit && inPlot(hit.x, hit.z)) field.sculpt(t % 2.4 < 1.2 ? 'raise' : 'dig', hit.x, hit.z, BRUSH_R, dt)
+    } else if (on && b.kind) {
+      const pt = pointer.current
+      if (pt) {
+        const r = canvas.getBoundingClientRect()
+        ndc.set(((pt.x - r.left) / r.width) * 2 - 1, -((pt.y - r.top) / r.height) * 2 + 1)
+        ray.setFromCamera(ndc, camera)
+        const hit = groundHit(field, ray.ray)
+        if (hit) {
+          b.x = hit.x
+          b.z = hit.z
+          b.show = inPlot(hit.x, hit.z)
+        }
+      }
+      field.sculpt(b.kind, b.x, b.z, BRUSH_R, dt)
+    }
+    sinceFlush.current += raw
+    if (field.pending && (sinceFlush.current >= 1 / 30 || !on)) {
+      field.flush()
+      sinceFlush.current = 0
     }
     const r = ring.current
     if (r) {
@@ -269,6 +267,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const controls = useRef<{ enabled: boolean } | null>(null)
   const brush = useRef({ on: false, kind: null as Brush | null, x: 0, z: 0, show: false })
   const ring = useRef<THREE.Mesh>(null)
+  const benchSculpt = useRef(false)
   const walkers = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector4()), [])
   const confetti = useConfetti()
   const tool = TOOLS[toolIdx]!.tool
@@ -425,11 +424,16 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         </mesh>
         <Grass field={field} density={grass} />
         <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} userData={{ perf: 'fx' }} />
-        <Shadowed tag="pieces" receive>
-          {pieces.map((p) => (
-            <Piece key={p.id} placed={p} y={field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03} clock={clock} removing={tool.kind === 'remove'} onRemove={() => remove(p)} />
-          ))}
-        </Shadowed>
+        <Pieces
+          pieces={pieces}
+          field={field}
+          clock={clock}
+          onPick={(p, e) => {
+            // a tap on a piece is for the piece, not the ground behind it
+            e.stopPropagation()
+            if (e.nativeEvent.type === 'contextmenu' || (tool.kind === 'remove' && e.delta <= 4)) remove(p)
+          }}
+        />
         {hover && tool.kind === 'piece' && (
           <mesh position={[tileCentre(hover[0]), field.at(tileCentre(hover[0]), tileCentre(hover[1])) + 0.04, tileCentre(hover[1])]} rotation-x={-Math.PI / 2} raycast={() => null}>
             <planeGeometry args={[0.96, 0.96]} />
@@ -440,7 +444,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           <ringGeometry args={[BRUSH_R - 0.08, BRUSH_R, 48]} />
           <meshBasicMaterial color="#fff6e0" transparent opacity={0.8} depthWrite={false} />
         </mesh>
-        <Sculptor field={field} brush={brush} ring={ring} />
+        <Sculptor field={field} brush={brush} ring={ring} sim={benchSculpt} />
         <Shadowed tag="piñatas">
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
           <Monarca
@@ -459,6 +463,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <Confetti c={confetti} />
         <Camera controls={controls} />
         <AdaptiveDpr />
+        <ShadowPacer />
         <PerfProbe perf={perf} />
         {bench && (
           <BenchDriver
@@ -467,6 +472,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             apply={(p) => {
               setShadows(p.shadows)
               setGrass(p.grass)
+              benchSculpt.current = !!p.sculpt
             }}
             onDone={bench.onDone}
             out={benchOut}

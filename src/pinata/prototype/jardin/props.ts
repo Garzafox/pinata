@@ -1,6 +1,7 @@
 // PROTOTYPE — the garden's pieces, made the way the piñatas are: a shape (an implicit surface of blended round parts,
 // or a lathe for the pot), wrapped in the same tile-mosaic paper with relief, and crepe fringe where it helps. Each is
-// built once, the first time it's needed, and shared by every copy placed.
+// built once, the first time it's needed, and shared by every copy placed. The meshed ones are simplified as the
+// piñatas are (the paper's tiles and relief are per pixel, so flat stretches don't need the mesher's even grid).
 //   maceta     a Talavera pot (blue and white band, yellow rows), its cempasúchil grown separately (see Flowers)
 //   árbol      a crepe-paper tree: a tiled trunk and canopy, fringed with hanging green cards
 //   nopal      three pads with pale areoles and magenta tunas
@@ -9,6 +10,7 @@ import * as THREE from 'three'
 import { type Part, type PartInfo, type V3, ellipsoid, fieldOf, surfaceNets, tube } from '../paper/sdf'
 import { type Paper, RELIEF, type TileLook, type Tiles, tileMaterial } from '../paper/tileMaterial'
 import { sampleSurface, seeded } from '../paper/flaps'
+import { simplifyMesh } from '../paper/simplify'
 import { type Card, buildCards, crepeMaterial } from './crepe'
 
 export type Rgb = [number, number, number]
@@ -111,7 +113,8 @@ function arbol(): Built {
   const f = fieldOf(parts)
   const min: V3 = [-1.2, -0.05, -1.3]
   const max: V3 = [1.25, 3.0, 1.2]
-  const geometry = surfaceNets(f, min, max, 0.045)
+  const fine = surfaceNets(f, min, max, 0.045)
+  const geometry = simplifyMesh(fine, { error: 0.012, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.05
   const tiles = paint(min, max, vox, TREE_REGIONS, (p) => {
@@ -125,15 +128,15 @@ function arbol(): Built {
   // crepe fringe hanging off the canopy
   const rand = seeded(5)
   const greens = ['#3cb44a', '#2e9a45', '#62c85a', '#9ad34a'].map((c) => new THREE.Color(c))
-  const cards: Card[] = sampleSurface(geometry, 55, rand)
+  const cards: Card[] = sampleSurface(fine, 12, rand)
     .filter(({ p }) => p[1] > 1.35)
     .map(({ p, n }) => ({
       p,
       up: n,
       dir: [0, -1, 0],
       lift: 0.25 + rand() * 0.35,
-      len: 0.2 + rand() * 0.1,
-      wid: 0.08,
+      len: 0.26 + rand() * 0.12,
+      wid: 0.11,
       color: greens[Math.floor(rand() * greens.length)]!.clone().multiplyScalar(0.9 + rand() * 0.2),
     }))
   const fringe = buildCards(cards)
@@ -162,7 +165,7 @@ function nopal(): Built {
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.16]
   const max: V3 = [0.55, 1.32, 0.18]
-  const geometry = surfaceNets(f, min, max, 0.018)
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.018), { error: 0.004, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, NOPAL_REGIONS, (p) => {
@@ -192,7 +195,7 @@ function comedero(): Built {
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.32]
   const max: V3 = [0.55, 0.62, 0.32]
-  const geometry = surfaceNets(f, min, max, 0.016)
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.016), { error: 0.004, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, FEED_REGIONS, (p) => {
