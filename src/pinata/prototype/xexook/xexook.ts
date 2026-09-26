@@ -1510,6 +1510,8 @@ export function eatPose(t: number, a: XexookAmount = XEXOOK_AMOUNT, dips: Dip[] 
   return { ...base, bend, lean, nod, yaw, jaw, thrust }
 }
 
+/** the peeking neck's bend forward, per bone (rad, − = forward) */
+const PEEK_BEND = [-1.0, -0.3, 0.2, 0.35]
 /** one hide (s): duck in, hold, peek, duck again, burst back out, look round */
 export const HIDE_T = 8.4
 /** a hidden neck: how much it shrinks about its foot and how far its bones telescope into each other */
@@ -1534,7 +1536,7 @@ export function hidePose(t: number, a: XexookAmount = XEXOOK_AMOUNT): XexookPose
     const peek = i === 1 ? keyed([[3.3, 0], [3.75, 0.5], [4.95, 0.5], [5.2, 0]], u) : 0
     return u < 5.9 ? down - peek : out
   }) as Three
-  const shut = keyed([[0.55, 0], [0.9, 1], [1.0, 0.86], [1.12, 1], [3.1, 1], [3.35, 0.72], [5.0, 0.72], [5.25, 1], [5.75, 1], [6.05, 0]], u)
+  const shut = keyed([[0.55, 0], [0.9, 1], [1.0, 0.86], [1.12, 1], [3.1, 1], [3.35, 0.6], [5.0, 0.6], [5.25, 1], [5.75, 1], [6.05, 0]], u)
   const tuck = keyed([[0.4, 0], [0.8, 1], [5.8, 1], [6.3, 0]], u)
   const shiver = smooth(1.1, 1.2, u) * (1 - smooth(1.7, 1.9, u)) * Math.sin(2 * Math.PI * 11 * u)
   // the peeking head looks left, then right
@@ -1542,13 +1544,17 @@ export function hidePose(t: number, a: XexookAmount = XEXOOK_AMOUNT): XexookPose
   // the weave, faded while hidden; the heads come level as they go in
   const fade = (i: number) => 1 - Math.min(1, Math.abs(hide[i]!))
   const bend = base.bend.map((b, i) => b.map((v, j) => v * fade(i) + a.necks * 0.18 * start * (j === 0 ? 0.3 : 1))) as XexookPose['bend']
+  // the peeking neck leans forward from its foot (bent before it rises), so it comes out through the crack at the
+  // front; straight up it went through the valve lying over it. Its head nods back up level.
+  const lunge = keyed([[3.15, 0], [3.5, 1], [5.05, 1], [5.3, 0]], u)
+  bend[1] = bend[1].map((v, j) => v + a.necks * lunge * PEEK_BEND[j]!) as Four
   const lean = base.lean.map((b, i) => b.map((v) => v * fade(i))) as XexookPose['lean']
   return {
     ...base,
     rock: a.bob * 0.004 * shiver,
     bend,
     lean,
-    nod: base.nod.map((v, i) => v * fade(i) + a.heads * (0.25 * start + (i === 1 ? 0.15 * (1 - fade(1)) * smooth(3.3, 3.75, u) : 0))) as Three,
+    nod: base.nod.map((v, i) => v * fade(i) + a.heads * 0.25 * start + (i === 1 ? -a.necks * lunge * (PEEK_BEND[0]! + PEEK_BEND[1]! + PEEK_BEND[2]! + PEEK_BEND[3]!) : 0)) as Three,
     yaw: base.yaw.map((v, i) => v * fade(i) + (i === 1 ? a.heads * look : 0)) as Three,
     jaw: [0, 1, 2].map(() => a.jaws * 0.35 * start) as Three,
     cock: [a.claws * 0.7 * tuck, a.claws * 0.7 * tuck],
