@@ -23,6 +23,8 @@ export interface PerfStats {
   geometries: number
   textures: number
   programs: number
+  /** the canvas's pixel ratio right now (it drops while the camera moves) */
+  dpr: number
   rows: Map<string, Row>
 }
 
@@ -79,6 +81,7 @@ export function PerfProbe({ perf }: { perf: { current: PerfStats | null } }) {
       geometries: gl.info.memory.geometries,
       textures: gl.info.memory.textures,
       programs: gl.info.programs?.length ?? 0,
+      dpr: gl.getPixelRatio(),
       rows,
     }
   })
@@ -130,6 +133,8 @@ export function PerfPanel({ perf }: { perf: { current: PerfStats | null } }) {
             <dd data-bad={p.triangles > 500_000}>{fmt(p.triangles)}</dd>
             <dt>draw calls</dt>
             <dd data-bad={p.calls > 200}>{fmt(p.calls)}</dd>
+            <dt>pixel ratio</dt>
+            <dd>{p.dpr.toFixed(2)}× (drops while the camera moves)</dd>
             <dt>memory</dt>
             <dd>
               {p.geometries} geometries · {p.textures} textures · {p.programs} shaders

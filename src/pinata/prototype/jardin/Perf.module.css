@@ -174,3 +174,19 @@
     font-size: 10px;
   }
 }
+
+/* a phone on its side: just the headline numbers, not the breakdown */
+@media (max-height: 520px) {
+  .perf {
+    right: 8px;
+    bottom: 6px;
+    width: 210px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .perf table,
+  .perf .note {
+    display: none;
+  }
+}

@@ -236,3 +236,45 @@ button.title {
     left: 8px;
   }
 }
+
+/* a phone on its side: short rather than narrow, the same one swipeable row */
+@media (max-height: 520px) {
+  .bar {
+    top: 6px;
+    right: 8px;
+    left: 8px;
+    transform: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-width: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 4px;
+  }
+
+  .slot {
+    flex: none;
+    min-width: 52px;
+    padding: 3px 5px;
+    font-size: 9px;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+  }
+
+  .panel {
+    bottom: 6px;
+    left: 8px;
+    max-height: calc(100vh - 70px);
+    overflow-y: auto;
+  }
+}
+
+/* a finger: the keyboard shortcuts on the buttons mean nothing */
+@media (pointer: coarse) {
+  .key {
+    display: none;
+  }
+}

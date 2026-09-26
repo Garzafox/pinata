@@ -4,8 +4,8 @@
 // flattens or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
 // grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber'
-import { Line, OrbitControls } from '@react-three/drei'
+import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
+import { AdaptiveDpr, Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
@@ -152,6 +152,45 @@ function Piece({ placed, y, clock, onRemove, removing }: { placed: Placed; y: nu
 
 // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The camera's controls, made for phones: while a drag or pinch is actually moving the camera, the scene stops
+ * raycasting every finger movement against the ground (and re-rendering the page each time the tile under it changes),
+ * and the canvas drops its resolution (`regress`, with <AdaptiveDpr>), sharpening again as soon as it stops. A tap that
+ * doesn't move the camera still reaches the scene, so tap-to-place works.
+ */
+function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } | null> }) {
+  const setEvents = useThree((st) => st.setEvents)
+  const dragging = useRef(false)
+  const muted = useRef(false)
+  return (
+    <OrbitControls
+      ref={controls as never}
+      makeDefault
+      target={[0, 0, 0]}
+      maxPolarAngle={1.42}
+      minDistance={4}
+      maxDistance={60}
+      enableDamping
+      dampingFactor={0.15}
+      regress
+      onStart={() => void (dragging.current = true)}
+      onChange={() => {
+        if (dragging.current && !muted.current) {
+          muted.current = true
+          setEvents({ enabled: false })
+        }
+      }}
+      onEnd={() => {
+        dragging.current = false
+        if (muted.current) {
+          muted.current = false
+          setEvents({ enabled: true })
+        }
+      }}
+    />
+  )
+}
+
 /** Sculpts under the held brush every frame and draws the brush's ring. */
 function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>; ring: React.RefObject<THREE.Mesh | null> }) {
   useFrame((_, raw) => {
@@ -188,7 +227,14 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const [toast, setToast] = useState<string | null>(null)
   const [, setTick] = useState(0)
   // on a phone the panel starts folded, so the garden isn't hidden behind it
-  const [panelOpen, setPanelOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 700)
+  const [panelOpen, setPanelOpen] = useState(() => typeof window === 'undefined' || (window.innerWidth > 700 && window.innerHeight > 520))
+  // Safari's own pinch-to-zoom the page, which fights the camera's pinch: off here
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault()
+    const kinds = ['gesturestart', 'gesturechange', 'gestureend'] as const
+    for (const k of kinds) document.addEventListener(k, stop, { passive: false })
+    return () => kinds.forEach((k) => document.removeEventListener(k, stop))
+  }, [])
   const [benchReady, setBenchReady] = useState(false)
   const benchOut = useRef<HTMLParagraphElement>(null)
   const occ = useMemo(() => new Int32Array(PLOT * PLOT).fill(-1), [])
@@ -334,7 +380,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
 
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
-      <Canvas flat shadows dpr={[1, 2]} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
+      <Canvas flat shadows dpr={[1, 2]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
         <Lights shadows={shadows} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />
@@ -350,6 +396,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             brush.current.z = e.point.z
             brush.current.show = inPlot(e.point.x, e.point.z)
             walkers[2]!.set(e.point.x, e.point.z, 0.45, 0.8)
+            // a finger has no hover: only a mouse gets the tile ghost (and its re-render)
+            if (e.pointerType === 'touch') return
             const t = tileOf(e)
             if (!hover || hover[0] !== t[0] || hover[1] !== t[1]) setHover(t)
           }}
@@ -409,7 +457,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           />
         </Shadowed>
         <Confetti c={confetti} />
-        <OrbitControls ref={controls as never} makeDefault target={[0, 0, 0]} maxPolarAngle={1.42} minDistance={4} maxDistance={60} enableDamping />
+        <Camera controls={controls} />
+        <AdaptiveDpr />
         <PerfProbe perf={perf} />
         {bench && (
           <BenchDriver
