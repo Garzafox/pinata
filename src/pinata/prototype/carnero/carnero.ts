@@ -1288,6 +1288,9 @@ export interface CarneroPose {
   /** tail: swing to the side (rad) and lift back (rad) */
   tailSwing: number
   tailLift: number
+  /** the glare (0 calm … 1): the upper lids come down over the irises' tops, slanted toward the nose (a frown); the
+   * stage draws it (see LID_GLARE in ./CarneroStage.tsx) */
+  glare: number
   /** per leg FL, FR, BL, BR: hip swing (+ = forward) and knee bend (+ = hoof back) */
   hip: [number, number, number, number]
   knee: [number, number, number, number]
@@ -1305,6 +1308,7 @@ export const FROZEN: CarneroPose = {
   earDroop: [0, 0],
   tailSwing: 0,
   tailLift: 0.05,
+  glare: 0,
   hip: [0, 0, 0, 0],
   knee: [0, 0, 0, 0],
 }
@@ -1429,9 +1433,9 @@ const during = (u: number, a: number, b: number, e: number) => smooth(a, a + e, 
 
 /**
  * The ram's charge: it lifts its head at its target (0.3 s), backs off a few steps (–2.1 s), paws the ground twice
- * with a front hoof while its head goes down (–2.8 s), sinks onto its hind legs (–3 s), gallops in horns first,
- * speeding up (–3.7 s), rears on the last stride and slams down into the butt (4.1 s), shakes its head on the impact
- * and recoils, walks back to its mark (–5.6 s) and stands, blowing. The steps are driven by how far the body moves, so
+ * with a front hoof while its neck goes low and it glares (–2.8 s), sinks onto its hind legs (–3 s), gallops in horns
+ * first, speeding up (–3.7 s), rears on the last stride and slams down into the butt (4.1 s), shakes its head on the
+ * impact and recoils, walks back to its mark (–5.6 s) and stands, blowing. The steps are driven by how far the body moves, so
  * the hooves don't skate.
  */
 export function buttPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOUNT): CarneroPose {
@@ -1461,9 +1465,10 @@ export function buttPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOU
   const sink = a.bob * (T([0, 0, 0, 0, 0, -0.03, 0, -0.045, -0.01, 0, 0, 0]) + gallop * 0.03 * (0.5 + 0.5 * Math.cos(phG)))
   // rock about the hooves that stay down: the hind pair while it rears, the front pair while it lunges
   const px = lean > 0 ? HIND_X : FRONT_X
-  const neck = a.head * T([0, 0.08, -0.05, -0.12, -0.2, -0.22, -0.2, -0.1, -0.26, -0.2, 0, 0])
+  // the neck goes low as it squares up and stays low through the charge (the head lifts a little in the rear)
+  const neck = a.head * T([0, 0.08, -0.08, -0.22, -0.32, -0.36, -0.36, -0.2, -0.4, -0.3, 0, 0])
   // head down and steady through the gallop (a little counter-nod keeps the horns level), a nod with each scrape
-  const nod = a.head * (T([0, 0.05, -0.15, -0.3, -0.45, -0.5, -0.5, -0.4, -0.56, -0.45, 0, 0]) - gallop * 0.06 * Math.sin(phG) + paw * 0.05 * Math.sin(pp))
+  const nod = a.head * (T([0, 0.05, -0.13, -0.25, -0.38, -0.42, -0.42, -0.35, -0.48, -0.38, 0, 0]) - gallop * 0.06 * Math.sin(phG) + paw * 0.05 * Math.sin(pp))
   // the shake after the impact, dying away
   const shake = u > 4.1 ? Math.sin((u - 4.1) * 2 * Math.PI * 4.5) * Math.exp(-(u - 4.1) * 4) : 0
   // blowing after the charge
@@ -1502,6 +1507,8 @@ export function buttPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOU
     earDroop: [a.ears * 0.25 * shake, -a.ears * 0.25 * shake],
     tailSwing: a.tail * (0.35 * shake + 0.2 * paw * Math.sin(pp * 0.5)),
     tailLift: 0.05 + a.tail * T([0, 0.05, 0.05, 0.15, 0.2, 0.25, 0.4, 0.3, 0.4, 0.2, 0.05, 0]),
+    // glaring (slightly: the lids over the irises' tops) from the moment it has backed off until the shake is over
+    glare: T([0, 0, 0.45, 0.8, 0.85, 0.85, 0.85, 0.85, 0.85, 0.6, 0, 0]),
     hip,
     knee,
   }

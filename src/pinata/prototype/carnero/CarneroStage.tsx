@@ -11,7 +11,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { Eye, type EyeStyle } from '../paper/Eye'
+import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
@@ -77,7 +77,14 @@ const EYE: EyeStyle = {
   rimRadius: 0.0595,
   innerTube: 0,
   irisColor: '#3a1c10',
+  // an upper lid of the face's blue, only for the glare (see LID_GLARE): at rest it's hidden
+  lid: { color: '#3f6fe0', cover: 0, line: { color: '#1d2f7a', width: 0.07 }, depth: 1 },
 }
+
+/** how the upper lids move with the pose's glare (rad of their pose group, see LidRef): calm, rolled up out of sight
+ * behind the rim; at full glare down over the iris's top and slanted toward the nose (the frown). Below `shown` the lid
+ * is hidden. */
+const LID_GLARE = { open: -0.5, shut: 0.6, frown: 0.4, shown: 0.02 }
 
 /** The burro's sparse outline flaps (see FLAP_KEEP in ./carnero.ts for how many are kept where). */
 const OUTLINE: OutlineFlapSettings = {
@@ -311,6 +318,34 @@ function CarneroModel({
     })
   }
 
+  // the upper lids' pose groups (see LidRef), per eye, driven every frame from the pose's glare. The eye's own frame is
+  // turned to place its glint (glintUp in ./carnero.ts), so each lid is spun about the eye's axis (`spin`) until it
+  // comes down from the head's real up; its frown turns it toward the nose (`side`: which side of the head it's on).
+  const lids = useRef<{ upper: THREE.Group | null; side: number; spin: number }[]>([])
+  const lidRefs = useMemo(
+    () =>
+      carnero.eyes.map((e, i): LidRef => {
+        const n = new THREE.Vector3(...e.n)
+        const x = new THREE.Vector3(...e.up).cross(n).normalize()
+        const y = new THREE.Vector3().crossVectors(n, x)
+        const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize()
+        const spin = Math.atan2(-up.dot(x), up.dot(y))
+        const side = Math.sign(e.n[2])
+        return (which, g) => {
+          if (which !== 'upper') return
+          lids.current[i] = { upper: g, side, spin }
+        }
+      }),
+    [carnero],
+  )
+  const updateLids = (glare: number) => {
+    for (const l of lids.current) {
+      if (!l?.upper) continue
+      l.upper.visible = glare > LID_GLARE.shown
+      l.upper.rotation.set(LID_GLARE.open + (LID_GLARE.shut - LID_GLARE.open) * glare, 0, l.spin - LID_GLARE.frown * glare * l.side, 'ZXY')
+    }
+  }
+
   const grass = useMemo(() => grassTuft(GRASS), [])
   useEffect(() => () => grass.dispose(), [grass])
 
@@ -326,6 +361,7 @@ function CarneroModel({
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    updateLids(pose.glare)
     // the grass only grows for the eat clip (not under the frozen standing pose)
     grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     if (shadow.current) {
@@ -349,7 +385,7 @@ function CarneroModel({
         {createPortal(
           carnero.eyes.map((e, i) => (
             <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={EYE} />
+              <Eye e={e} cam={camLocal} style={EYE} lidRef={lidRefs[i]} />
             </group>
           )),
           rig.headAttach,
