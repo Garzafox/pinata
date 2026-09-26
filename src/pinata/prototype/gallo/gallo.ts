@@ -40,19 +40,21 @@ export const VOX = 0.02
  * stays a thin line. */
 const MESH_H = 0.008
 /**
- * The body's simplification, in two passes (see simplifyGallo): 102k → 32k triangles. The tail on its own first: the
- * sickles are thin plates whose normals turn right round at every rim, so the burro's normal weight (8) kept 30k of
- * their 41k triangles; their tiles stay on the side plane anyway (TAIL_BIAS), which is what that weight protects
- * elsewhere, so the tail's is light (0.5: 10k, the rims and paper as the full mesh's). Then everything else at the
- * burro's weights with the tail pinned, at twice its error (0.004, half a cell): comb, beak slit, lobes unchanged.
+ * The body's simplification, in two passes (see simplifyGallo): 102k → 16.5k triangles. LIGHT_BONES on their own first:
+ * the sickles are thin plates whose normals turn right round at every rim, so the burro's normal weight (8) kept 30k
+ * of their 41k triangles; their tiles stay on the side plane anyway (TAIL_BIAS), which is what that weight protects
+ * elsewhere, and the shanks and feet are bare horn, so theirs is light (0.5), the error looser (0.006) and the sickles'
+ * baked seams weigh 1: tail 5k, legs 1.3k, the rims, seams and toes as the full mesh's. Then everything else at the
+ * burro's weights with those pinned, at twice its error (0.004, half a cell): comb, beak slit, lobes unchanged.
  */
 export interface GalloSimplify {
   body: SimplifySettings
-  tail: SimplifySettings
+  /** the tail, and the shanks and feet (bare horn, no tiles at all: see LIGHT_BONES) */
+  light: SimplifySettings
 }
 export const MESH_SIMPLIFY: GalloSimplify = {
   body: { error: 0.004, weights: { normal: 8, planeBias: 4, shade: 6 } },
-  tail: { error: 0.004, weights: { normal: 0.5, shade: 3 } },
+  light: { error: 0.006, weights: { normal: 0.5, shade: 1 } },
 }
 /** Vertices this close to ink (the beak and its slit, the ear lobes) keep the fine mesh's spacing. */
 const INK_KEEP = 0.025
@@ -1017,6 +1019,10 @@ const BEAK_LINE_W = 0.0028 - 0.0016
  * it changes across the edge: slowly, so the whole oval falls in the window and its edge is one smooth ramp */
 const LOBE_INK = 0.0125
 const LOBE_INK_SLOPE = 0.025
+/** past this far outside a lobe's oval its ink is none (1), like the beak's past its reach: it's over the cream window
+ * by then, and at that slope it would otherwise stay under INK_KEEP right across the neck and chest (in the slab
+ * through each lobe's plane), pinning thousands of vertices the simplifier could thin */
+const LOBE_REACH = 0.02
 /** how fast the ink rises across the horn's root line (per unit) */
 const BEAK_INK_SLOPE = 3
 
@@ -1094,6 +1100,7 @@ function face(f: Field, eyeScale: number, beak: Part[], lobes: Lobe[]) {
       const q = sub(p, b.c)
       if (Math.abs(dot(q, b.axes[2])) > 0.03) continue
       const e = (Math.hypot(dot(q, b.axes[0]) / LOBE_R[0], dot(q, b.axes[1]) / LOBE_R[1]) - 1) * Math.min(...LOBE_R)
+      if (e > LOBE_REACH) continue
       ink = Math.min(ink, Math.max(0.01202, LOBE_INK + LOBE_INK_SLOPE * e))
     }
     return ink
@@ -1724,22 +1731,26 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   return { body: simplify ? simplifyGallo(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
 }
 
-/** each vertex's share of the tail bone (from its skin) */
-function tailShare(geo: THREE.BufferGeometry) {
+/** the bones whose paper doesn't need the heavy normal weight: the tail (its tiles held on the side plane by TAIL_BIAS)
+ * and the shanks and feet (bare horn) */
+const LIGHT_BONES = new Set(['tail', 'shankL', 'shankR', 'footL', 'footR'].map((b) => BONES.indexOf(b as (typeof BONES)[number])))
+
+/** each vertex's share of LIGHT_BONES (from its skin) */
+function lightShare(geo: THREE.BufferGeometry) {
   const si = geo.attributes.skinIndex!.array
   const sw = geo.attributes.skinWeight!.array
   const out = new Float32Array(si.length / 4)
-  for (let v = 0; v < out.length; v++) for (let j = 0; j < 4; j++) if (si[v * 4 + j] === TAIL_BONE) out[v] = out[v]! + sw[v * 4 + j]!
+  for (let v = 0; v < out.length; v++) for (let j = 0; j < 4; j++) if (LIGHT_BONES.has(si[v * 4 + j]!)) out[v] = out[v]! + sw[v * 4 + j]!
   return out
 }
 
-/** The tail thinned at its own settings with the rest pinned, then the rest with the tail pinned; `lock` (the ink) in both. */
+/** LIGHT_BONES thinned at their own settings with the rest pinned, then the rest with them pinned; `lock` (the ink) in both. */
 function simplifyGallo(body: THREE.BufferGeometry, s: GalloSimplify, lock: Uint8Array) {
-  const tail0 = tailShare(body)
-  const first = simplifyMesh(body, s.tail, lock.map((l, v) => (l || tail0[v]! < 0.5 ? 1 : 0)))
-  const tail1 = tailShare(first)
+  const light0 = lightShare(body)
+  const first = simplifyMesh(body, s.light, lock.map((l, v) => (l || light0[v]! < 0.5 ? 1 : 0)))
+  const light1 = lightShare(first)
   const ink = first.attributes.ink!.array
-  return simplifyMesh(first, s.body, Uint8Array.from(tail1, (t, v) => (t >= 0.5 || ink[v]! < INK_KEEP ? 1 : 0)))
+  return simplifyMesh(first, s.body, Uint8Array.from(light1, (t, v) => (t >= 0.5 || ink[v]! < INK_KEEP ? 1 : 0)))
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
