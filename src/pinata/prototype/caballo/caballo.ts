@@ -1157,17 +1157,19 @@ const PAPER_STRIPS = {
   bunch: 3,
   gather: 0.3,
   colors: ['hotpink', 'yellow', 'turquoise'] as Region[],
-  jitter: 0.35,
+  jitter: 0.6,
   th0: 0.06,
   gap: 0.004,
-  long: [0.85, 1.15] as [number, number],
+  long: [0.7, 1.25] as [number, number],
+  /** each strip's width against its tier's pick (cut by hand: some fat, some skinny) */
+  wide: [0.75, 1.3] as [number, number],
   th: 0.0035,
-  twist: [0.3, 0.9] as [number, number],
-  wave: 0.007,
-  drift: [-0.012, 0.03] as [number, number],
-  hang: [0.004, 0.026] as [number, number],
-  curl: [0.012, 0.02] as [number, number],
-  turn: [1.5, 2.4] as [number, number],
+  twist: [0.2, 1.1] as [number, number],
+  wave: [0.003, 0.014] as [number, number],
+  drift: [-0.02, 0.045] as [number, number],
+  hang: [0.002, 0.04] as [number, number],
+  curl: [0.009, 0.024] as [number, number],
+  turn: [1.2, 2.6] as [number, number],
   /** the hang's samples (long, short); a short strip's twist, tip curl */
   n: [8, 4] as [number, number],
   shortTwist: [0.05, 0.25] as [number, number],
@@ -1237,7 +1239,7 @@ function freeHair(c: FreeCtx): FreeHairBuild {
       const g = Math.floor((i + j) / S.bunch)
       const centre = at(g * S.bunch - j + (S.bunch - 1) / 2 + (j % 3) / 3)
       const root = centre + (u0 - centre) * S.gather
-      const hw = pick(rand, tier.w)
+      const hw = pick(rand, tier.w) * pick(rand, S.wide)
       const hug = 1 - (1 - S.hugK) * smooth(S.hug[0], S.hug[1], u0)
       const slope = pick(rand, CREST_PATH.slope)
       const bendU = u0 - slope
@@ -1262,7 +1264,8 @@ function freeHair(c: FreeCtx): FreeHairBuild {
       // the twist (held to the tip) and the wave, past the bend; the tip curls toward the twisted face
       const twist = pick(rand, short ? S.shortTwist : S.twist) * (rand() < 0.5 ? -1 : 1)
       const phase = rand() * Math.PI * 2
-      const pts = path.pts.map((p, k): V3 => (k <= bi ? p : [p[0] + S.wave * Math.sin(phase + 1.6 * Math.PI * ((k - bi) / H)) * ((k - bi) / H), p[1], p[2]]))
+      const waveAmp = pick(rand, S.wave)
+      const pts = path.pts.map((p, k): V3 => (k <= bi ? p : [p[0] + waveAmp * Math.sin(phase + 1.6 * Math.PI * ((k - bi) / H)) * ((k - bi) / H), p[1], p[2]]))
       const face = path.ns.map((nn, k) => (k <= bi ? nn : aboutY(nn, twist * smooth(0, 0.6, (k - bi) / H) * (1 - 0.5 * smooth(0.7, 1, (k - bi) / H)))))
       if (short) curlTip(pts, face, pick(rand, S.shortCurl), pick(rand, S.shortTurn), 5)
       else curlTip(pts, face, pick(rand, S.curl), pick(rand, S.turn), 6)
@@ -2910,6 +2913,14 @@ export function eatPose(t: number, headYaw = 0, a: CaballoAmount = CABALLO_AMOUN
 /** the mane's ripple: this many waves along the crest at once, and how much more of it the strips' lower bones take */
 const RIPPLE = 1.3
 const TIP_WHIP = 1.6
+/** each strip also flutters on its own (the user: the strands still, only the tips flowing): this share of the ripple,
+ * at its own speed (FLUTTER_RATE, × the ripple's) and phase, and the upper bone at the bend takes ROOT_SWAY × the
+ * ripple, so the whole hang moves, not just the tips */
+const FLUTTER = 0.55
+const FLUTTER_RATE: [number, number] = [0.7, 1.45]
+const ROOT_SWAY = 1.3
+/** how much of the stream-back and ripple the strips at the withers take (full from half-way up the neck) */
+const WITHERS_FLOW = 0.4
 /** the body pitches about this point (the barrel's middle) */
 const PITCH_C: V3 = [-0.12, 0.8, 0]
 const maneAxis = new THREE.Vector3(...MANE_CREST_DIR)
@@ -2944,10 +2955,16 @@ export function applyPose(bones: THREE.Bone[], pose: CaballoPose, rig: CaballoRi
   for (const m of rig.mane) {
     const vary = 0.75 + 0.5 * m.phase
     const off = (m.phase - 0.5) * lowered
-    // (the lower bone takes more of the ripple, a beat later: the tips whip after the roots)
-    const wave = (m.level ? TIP_WHIP : 1) * pose.maneWave * Math.sin(pose.maneTime + 2 * Math.PI * RIPPLE * m.u + 1.2 * m.phase - (m.level === 1 ? 1.1 : 0))
-    const swing = (m.level ? -0.5 * pose.maneBack * vary + 0.16 * off : maneGravity(m.u) * lowered * (1 + 0.24 * (m.phase - 0.5)) - pose.maneBack * (1 + 0.25 * m.tier) * vary) + wave
-    const lift = (m.level ? 0.4 : 1 - 0.2 * m.tier) * pose.maneLift * vary + (m.level ? 0 : 0.5 * (Math.abs(pose.maneWave) + wave))
+    // (the lower bone takes more of the ripple, a beat later: the tips whip after the roots; each strip flutters on its
+    // own besides, so neighbours never move in lockstep)
+    const rate = FLUTTER_RATE[0] + (FLUTTER_RATE[1] - FLUTTER_RATE[0]) * ((m.phase * 7.31) % 1)
+    const flutter = FLUTTER * Math.sin(pose.maneTime * rate + 2 * Math.PI * ((m.phase * 3.7) % 1))
+    const wave = (m.level ? TIP_WHIP : ROOT_SWAY) * pose.maneWave * (Math.sin(pose.maneTime + 2 * Math.PI * RIPPLE * m.u + 1.2 * m.phase - (m.level === 1 ? 1.1 : 0)) + flutter)
+    // (toward the withers the strips stream back and ripple less: there they would fly into the rider's hands and knees)
+    const flow = WITHERS_FLOW + (1 - WITHERS_FLOW) * smooth(0.3, 0.6, m.u)
+    const back = pose.maneBack * flow
+    const swing = (m.level ? -0.5 * back * vary + 0.16 * off : maneGravity(m.u) * lowered * (1 + 0.24 * (m.phase - 0.5)) - back * (1 + 0.25 * m.tier) * vary) + wave * flow
+    const lift = (m.level ? 0.4 : 1 - 0.2 * m.tier) * pose.maneLift * vary + (m.level ? 0 : 0.5 * (Math.abs(pose.maneWave) + wave) * flow)
     bones[m.bone]!.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, swing), q2.setFromAxisAngle(maneAxis, -MANE_Z * lift))
   }
   for (let i = 0; i < 4; i++) {
