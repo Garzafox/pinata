@@ -66,7 +66,7 @@
   },
   {
     "name": "ciclope",
-    "args": "[{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.0024,\"weights\":{\"normal\":8,\"decal\":6,\"wash\":3}}]",
+    "args": "[{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"body\":{\"error\":0.006,\"weights\":{\"normal\":3.5,\"decal\":6,\"wash\":3}},\"crest\":{\"error\":0.004,\"weights\":{\"normal\":1,\"decal\":6,\"ink\":3}}}]",
     "from": [
       "/prototype/ciclope?view=side",
       "/prototype/ciclope?view=threequarter",

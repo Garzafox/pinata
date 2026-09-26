@@ -35,9 +35,25 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
-/** The body's simplification (see the burro's): the decals' ids weigh heavily, so a triangle never spans two decals;
- * the washes keep enough vertices to hold their edges. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0024, weights: { normal: 8, decal: 6, wash: 3 } }
+/**
+ * The body's simplification, in two passes (the gallo's, see simplifyCiclope). The crest on its own first: the leaves
+ * are thin plates whose normals turn right round at every rim, so a heavy normal weight keeps them dense for nothing;
+ * theirs is light, with the rim's ink weighed so its line holds. Then everything else with the crest pinned, at the
+ * guide's error (about half a mesher cell) and normal weight. In both the decals' ids weigh heavily, so a triangle never
+ * spans two decals, and the washes keep enough vertices to hold their edges; the mouth, the socket and the wave rings
+ * stay pinned (`keep`).
+ */
+/** the wave rings' vertices this close to a ring's edge (its per-vertex distance) stay pinned: their line is that
+ * distance interpolated, so it needs the fine mesh's spacing right at the edge, not a wide band round it */
+const RING_KEEP = 0.012
+export interface CiclopeSimplify {
+  body: SimplifySettings
+  crest: SimplifySettings
+}
+export const MESH_SIMPLIFY: CiclopeSimplify = {
+  body: { error: 0.006, weights: { normal: 3.5, decal: 6, wash: 3 } },
+  crest: { error: 0.004, weights: { normal: 1, decal: 6, ink: 3 } },
+}
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -363,7 +379,7 @@ const SKIN_TAU = 0.03
 /** the painted motifs' size */
 const MOTIF = 1
 
-export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Ciclope {
+export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: CiclopeSimplify | null): Ciclope {
   const R = HEAD.R
   const H = HEAD.c
   const HC = Math.cos(HEAD.pitch)
@@ -975,7 +991,7 @@ export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: Simpli
               }
             }
           }
-          if (dec[2] && decals[dec[2]]!.a[0] === DECAL.dist && Math.abs(dec[0]) < 0.025) lock[i] = 1
+          if (dec[2] && decals[dec[2]]!.a[0] === DECAL.dist && Math.abs(dec[0]) < RING_KEEP) lock[i] = 1
         }
       }
     }
@@ -1031,7 +1047,7 @@ export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: Simpli
     curl: T.dir,
   }
   return {
-    body: simplify ? simplifyMesh(body, simplify, lock) : body,
+    body: simplify ? simplifyCiclope(body, simplify, lock, leafBone0) : body,
     tiles,
     eyes,
     eyeScale: re / 0.058,
@@ -1157,6 +1173,29 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 /** The four biggest weights, renormalised, as skinIndex / skinWeight. */
+/** each vertex's share of the leaves' bones (the last ones, from `leaf0` on) */
+function crestShare(geo: THREE.BufferGeometry, leaf0: number) {
+  const si = geo.attributes.skinIndex!.array
+  const sw = geo.attributes.skinWeight!.array
+  const out = new Float32Array(si.length / 4)
+  for (let v = 0; v < out.length; v++) for (let j = 0; j < 4; j++) if (si[v * 4 + j]! >= leaf0) out[v] = out[v]! + sw[v * 4 + j]!
+  return out
+}
+
+/** The crest thinned at its own settings with the rest pinned, then the rest with the crest pinned; `lock` (mouth,
+ * socket, wave rings) in both, carried through the first pass as a `keep` attribute and dropped after. */
+function simplifyCiclope(body: THREE.BufferGeometry, s: CiclopeSimplify, lock: Uint8Array, leaf0: number) {
+  body.setAttribute('keep', new THREE.BufferAttribute(Float32Array.from(lock), 1))
+  const crest0 = crestShare(body, leaf0)
+  const first = simplifyMesh(body, s.crest, lock.map((l, v) => (l || crest0[v]! < 0.5 ? 1 : 0)))
+  const crest1 = crestShare(first, leaf0)
+  const keep = first.attributes.keep!.array
+  const out = simplifyMesh(first, s.body, Uint8Array.from(crest1, (c, v) => (c >= 0.5 || keep[v]! > 0.5 ? 1 : 0)))
+  body.deleteAttribute('keep')
+  out.deleteAttribute('keep')
+  return out
+}
+
 function addSkin(geo: THREE.BufferGeometry, weights: (p: V3) => Float64Array, n: number) {
   const pos = geo.attributes.position as THREE.BufferAttribute
   const idx = new Uint16Array(pos.count * 4)

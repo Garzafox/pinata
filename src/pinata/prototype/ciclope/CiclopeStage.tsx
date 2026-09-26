@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { EYEBALL, Eye, type EyeStyle } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
@@ -78,6 +79,10 @@ const eyeStyle = (scale: number, lidMap: THREE.Texture): EyeStyle => ({
   // (the caps flat like the ball's dome: closed, they lie on it instead of standing out as a beak)
   lid: { color: '#9b4dff', map: lidMap, cover: 0.5, depth: 0.72 },
   lowerLid: { color: '#9b4dff', map: lidMap, cover: 0.5, depth: 0.72 },
+  // half the segments, and only the front halves of the eyeball, iris, pupil and glint (the backs are in the socket;
+  // the llama's and the vaca's): the same eye in far fewer triangles
+  detail: 0.5,
+  front: true,
   spokes: {
     iris: { color: '#2fe0ff', count: 24, width: 0.0034, from: 0.5, to: 0.94 },
     ball: { color: '#ffd31f', count: 32, width: 0.0014, from: 0.66, to: 0.97 },
@@ -373,15 +378,20 @@ function paperFlower({ x, h }: { x: number; h: number }) {
   head.position.set(x, h, FLOWER_Z)
   // facing up and a little toward the cíclope
   head.rotation.set(0, 0, 0.5)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2
-    const petal = new THREE.Mesh(petalGeo, petalMat)
-    petal.position.set(Math.cos(a) * 0.036, 0.004, Math.sin(a) * 0.036)
-    petal.rotation.set(-Math.PI / 2 + 0.25 * Math.sin(a), 0, 0)
-    petal.scale.set(1, 0.6, 1)
-    petal.rotateZ(a)
-    head.add(petal)
-  }
+  // the six petals merged into one mesh (one draw call, not six)
+  const petal = new THREE.Object3D()
+  const petalsGeo = mergeGeometries(
+    Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * Math.PI * 2
+      petal.position.set(Math.cos(a) * 0.036, 0.004, Math.sin(a) * 0.036)
+      petal.rotation.set(-Math.PI / 2 + 0.25 * Math.sin(a), 0, 0)
+      petal.scale.set(1, 0.6, 1)
+      petal.rotateZ(a)
+      petal.updateMatrix()
+      return petalGeo.clone().applyMatrix4(petal.matrix)
+    }),
+  )
+  head.add(new THREE.Mesh(petalsGeo, petalMat))
   const heart = new THREE.Mesh(heartGeo, heartMat)
   heart.scale.set(1, 0.6, 1)
   head.add(heart)
@@ -389,7 +399,7 @@ function paperFlower({ x, h }: { x: number; h: number }) {
   return {
     mesh: group,
     dispose: () => {
-      for (const g of [stemGeo, petalGeo, heartGeo]) g.dispose()
+      for (const g of [stemGeo, petalGeo, petalsGeo, heartGeo]) g.dispose()
       for (const m of [stemMat, petalMat, heartMat]) m.dispose()
     },
   }
