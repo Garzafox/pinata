@@ -256,11 +256,15 @@ tassel, wing tabs.
   it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
   template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
 - Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
-- **Climbing** (the cíclope's `climbPose`): pitch the root a quarter turn nose-up about a pivot at the belly (the root's
-  own pivot is on the ground), which lays the feet on a vertical plane; stand the trunk (a stage prop, shown for this
-  clip only) touching that plane where the feet are. Reuse the walk's gait, and lift the body only by the planted
-  pair's swing (the total change of sin(hip) × the leg's reach), so the feet stay put on the bark; come down by
-  rewinding the way up, and let the legs settle at the pauses.
+- **Climbing** (the cíclope's `climbPose`): the walk's gait pitched upright read as "walking up a wall" (the user).
+  What reads as climbing: the chest hugging the bark (pitch a little short of upright, the hind end out), one limb at
+  a time reaching up to a hold round the trunk's side, the body waiting, then hauling up in a surge with a roll, the
+  elbows and knees bent out. Each foot holds a point on the bark and stays exactly there while the body moves:
+  two-bone IK per leg (`reachFeet`, a pole per leg for the bend; front elbows down the trunk, hind knees up). Place the
+  trunk from the pitched mesh (it just clears the chest and haunches) and check the holds are within ~75% of a leg's
+  length. Make the trunk thin so the hands wrap round it, and turn the animal and its tree so the main camera sees it
+  from its side and a little behind: straight from behind the body hides the limbs, and with the tree in front the
+  trunk hides the animal. Come down by rewinding the way up.
 - An eat clip needs the mouth to reach the food: check it with forward kinematics on the pivots before posing. A
   toy's neck is short for its height (the llama's natural graze stops ~0.5 above the ground; lying the neck flat or
   stretching it read worse), so bring the food up to the mouth: the llama grazes a clump of tall paper grass shown

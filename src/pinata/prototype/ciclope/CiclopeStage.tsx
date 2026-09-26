@@ -33,6 +33,7 @@ import {
   WASH,
   CLIMB,
   CLIMB_LENGTH,
+  CLIMB_YAW,
   TREE_X,
   applyPose,
   climbPose,
@@ -647,6 +648,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
   const flower = useMemo(() => paperFlower(model.food), [model])
   useEffect(() => () => flower.dispose(), [flower])
   const tree = useMemo(() => paperTree(), [])
+  const turn = useRef<THREE.Group>(null)
   useEffect(() => () => tree.dispose(), [tree])
 
   const shadow = useRef<THREE.Mesh>(null)
@@ -666,10 +668,11 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     const tl = model.tongue.len + (model.tongue.reach - model.tongue.len) * pose.tongue
     rig.tongue.body.scale.set(tl, 1, 1)
     rig.tongue.tip.position.set(tl, 0, 0)
-    rig.group.updateMatrixWorld()
+    tree.mesh.visible = clip === 'climb' && !(freeze && at === undefined)
+    if (turn.current) turn.current.rotation.y = tree.mesh.visible ? CLIMB_YAW : 0
+    ;(turn.current ?? rig.group).updateMatrixWorld()
     updateEyes(state.camera, pose.blink)
     flower.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
-    tree.mesh.visible = clip === 'climb' && !(freeze && at === undefined)
     if (shadow.current) {
       const k = 1 + pose.bob * 2
       shadow.current.scale.set(k, k, k)
@@ -681,9 +684,12 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
 
   return (
     <group position={cfg.at.pos} rotation-y={cfg.at.yaw}>
-      <primitive object={rig.group} />
+      {/* turned with its tree while climbing (CLIMB_YAW) */}
+      <group ref={turn}>
+        <primitive object={rig.group} />
+        <primitive object={tree.mesh} />
+      </group>
       <primitive object={flower.mesh} />
-      <primitive object={tree.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig would strand the eye on the old head */}
       <Fragment key={rig.group.uuid}>
         {createPortal(
