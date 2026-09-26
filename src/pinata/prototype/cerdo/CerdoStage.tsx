@@ -187,12 +187,14 @@ function paperApple() {
 }
 
 /**
- * The deepest band of MOUTH_INK (the back of the open mouth) drawn flat, after the lights (the burro's): when the jaw
- * drops, that part of the skin stretches into sheets across the mouth, and any shading on them (even near black) reads
- * as a shape in there. Flat, it is just the dark of a hollow.
+ * Inside the lips (MOUTH_INK's plum band and below) drawn flat in the deepest band's dark, after the lights (the
+ * burro's, one band wider): when the jaw drops, that skin stretches into sheets across the mouth, and any shading on
+ * them, or the plum band lit on the jaw's inner wall, reads as a shape in there (a tongue, an object). Flat, it is just
+ * the dark of a hollow.
  */
 function flatMouth(material: THREE.Material) {
   const deepest = MOUTH_INK.length - 1
+  const inside = MOUTH_INK.length - 2
   const compile = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer)
@@ -201,7 +203,7 @@ function flatMouth(material: THREE.Material) {
       `#include <opaque_fragment>
       {
         float aa = fwidth(vInk) * 0.75 + 1e-5;
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${deepest}] - aa, uInkBelow[${deepest}] + aa, vInk));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${inside}] - aa, uInkBelow[${inside}] + aa, vInk));
       }`,
     )
   }
