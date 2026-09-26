@@ -364,6 +364,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   a mesh of their own seated under the lips.
   Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
   picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
+  Murciélago (a fruit bat) 5.5 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier picked A, the user
+  picked A with B's pointed ears made bigger → fix → hang-only variants the verifier asked for, A → fix); about 1.8 M
+  tokens, ~2 h 10 min of loop. The flight views were done by round 2; rounds 3–4 all went to the hanging pose.
   Tecolote (great horned owl) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier picked A, the user
   picked C, asked for a flatter face and doubted the orange → fix → tuft variants the verifier asked for → fix); about
   1.7 M tokens, ~2 h 5 min of loop. The last round still failed the open beak from front-low; fixed by hand after the
@@ -554,6 +557,18 @@ Cyclops eye (the cíclope)
   plane, its side toward the middle sank under the ball (the user saw it "go behind the rest of the eye"). The
   cíclope's `seatIris` stands it on the ball's surface at the slide, turned to the surface normal (a convex dome lies
   under its tangent plane, so it can't come through), and clamps the slide so the iris stays on the ball.
+
+Bats (the murciélago)
+- The wing reads as a bat hand only with the whole skeleton inked: the forearm along the leading edge to a wrist
+  knuckle with the thumb claw (about 45% of the half-span), fingers III, IV and V fanning from that wrist to the
+  scallop points, V reaching the trailing edge halfway between the wrist and the body. Two stray bars near the tip
+  read as a scalloped banner. Ink on the leading edge's tube broke into dashes when simplified; lock its vertices.
+  Keep the forearm's ink as thin as the fingers' (a thick one reads as a rod).
+- Ear cups painted with tiles tore into pink shards and a floating rim; colour the cup with per-fragment ink by the
+  hollow's depth (one smooth rose hollow with a thin lip line) and keep the cup's floor ≥ 3 mesh cells.
+- A wing folded rigidly in its own plane can't wrap the body for the hanging pose: it stands off the flanks as two
+  rods, and narrowing it gave a bib stuck on the belly. The cloak needs a membrane that bends round the body (finger
+  bones folding it, or a hang shape of its own), closing up to the chin with the hem's V at the throat.
 
 Birds (the gallo)
 - A beak that opens: a carved slit in the field meshes as a dark slot with lip-like edges, never a hairline. Mesh the
