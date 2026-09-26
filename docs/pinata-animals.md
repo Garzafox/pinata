@@ -395,6 +395,13 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   5-tine rack hung with ribbons, bolder bands, a fringed flag tail) → the user liked B as a *female* deer without
   antlers and wanted a male as well, from C's body but with a less feminine head and a thicker, more muscular neck →
   one final pass that made both (a permanent `sex` build argument, two routes). About 0.67 M tokens, ~46 min of loop.
+  Manta (a manta ray flying through the garden air) in 3 passes: variants A Gigante oceánico (long sickle wings,
+  curled horns, chevrons along the leading edge), B Reef glider (broader, blunter wings, a chunkier head and wider
+  mouth, long straight horns, a round cream collar, rings stepped along the wing), C Arrowhead (narrow dart wings,
+  scroll horns) → the user picked B and asked for colour variations with spots on the back → paint-only variants on
+  B (Noche charcoal with cream spots, Cobalto, Rosa mexicano) → the user kept Noche's charcoal, dropped the wing
+  rings, and asked for more spots in three colours (final: 48 spots in cream, marigold and turquoise, `SPOT_COLORS`).
+  About 0.76 M tokens, ~63 min of loop; the two paint passes took under 10 minutes each.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -531,6 +538,10 @@ Texture
 - A face patch (a cream muzzle) cut by planes or rows reads as a flat band or rectangle head-on at this tile size
   (the conejo): paint it from the sculpted pads' own distance so its edge follows their lobes.
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
+- Spots on the mosaic (the manta's back): radius ≥ 0.05 (≥ 2×2 tiles; at 0.046 the region grid, finer than a tile,
+  turns them into crosses), a seeded scatter with a minimum gap, kept off the rim seam and band edges; spots between
+  narrow rings barely fit, so plan the gaps for them. Colours dealt from a short list (`SPOT_COLORS`), each spot the
+  colour its nearest neighbours have least, so no colour clumps. Fuchsia reads too dark on charcoal.
 - A patch ringed in bands on a curved back (the gorila's saddle): lay its oval in the back's own slope frame and measure
   its side edge round the flank (the skin's turn from the back's up × the back's radius), so the rings keep their
   width. A slice of a 3D ellipsoid, or a normal-angle test alone, smeared the ring down the rump and the flanks.

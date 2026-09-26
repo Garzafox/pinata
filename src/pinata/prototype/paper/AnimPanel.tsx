@@ -31,6 +31,7 @@ export const PINATAS = [
   { key: 'xexook', label: 'Xexook', to: '/prototype/xexook' },
   { key: 'gorila', label: 'Gorila', to: '/prototype/gorila' },
   { key: 'cascabel', label: 'Cascabel', to: '/prototype/cascabel' },
+  { key: 'manta', label: 'Manta', to: '/prototype/manta' },
   { key: 'venado', label: 'Venado', to: '/prototype/venado' },
   { key: 'cierva', label: 'Cierva', to: '/prototype/cierva' },
   { key: 'oso', label: 'Oso', to: '/prototype/oso' },
