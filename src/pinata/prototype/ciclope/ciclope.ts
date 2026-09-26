@@ -347,8 +347,9 @@ export interface Ciclope {
   decals: Decal[]
   flaps: Flap[][]
   rig: CiclopeRig
-  /** the tongue (rest pose, riding the jaw): its root, direction forward, length and its root's radius */
-  tongue: { p: V3; dir: V3; len: number; r: number }
+  /** the tongue (rest pose, riding the jaw): its root, direction forward, length at rest and flicked out, and its root's
+   * radius */
+  tongue: { p: V3; dir: V3; len: number; reach: number; r: number }
   /** where the eat clip's flower stands (on the ground) and how tall */
   food: { x: number; h: number }
   /** how far the jaw is raised at rest (model units, along the head's up) to press the lips together: the slab's whole
@@ -371,6 +372,8 @@ const TAIL_N = 8
 const LEG_UP = TAIL0 + 1 + TAIL_N
 const LEG_LOW = LEG_UP + 4
 
+/** how far the flicked tongue reaches from its root (× the head's radius): the old rest length (0.8R less the root) × 2.1 */
+const TONGUE_REACH = 0.82
 /** the slab's half-height at the lips (two mesher cells keep them apart) */
 const SLAB_H = 0.0105
 /** τ for the skin weights' falloff */
@@ -1035,9 +1038,10 @@ export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: Ciclop
     flaps[bi]!.push(fl)
   }
 
-  // ── the tongue: lying on the floor of the mouth, sunk half into it, well short of the lips at rest ──
-  const tongueRoot = hat([MOUTH.hinge + 0.01, mouthY(MOUTH.hinge + 0.01, 0) - SLAB_H - 0.004, 0])
-  const tongueTip = hat([0.8 * R, mouthY(0.8 * R, 0) - SLAB_H - 0.004, 0])
+  // ── the tongue: lying on the floor of the mouth, sunk half into it, well short of the lips at rest (its tip at 0.8R
+  // came up through the lower lip's rounded front while the jaw hardly opened to chew; the flick keeps its reach) ──
+  const tongueRoot = hat([MOUTH.hinge + 0.01, mouthY(MOUTH.hinge + 0.01, 0) - SLAB_H - 0.007, 0])
+  const tongueTip = hat([0.65 * R, mouthY(0.65 * R, 0) - SLAB_H - 0.007, 0])
 
   const rig: CiclopeRig = {
     bones,
@@ -1054,7 +1058,7 @@ export function buildCiclope(flapSettings: OutlineFlapSettings, simplify: Ciclop
     decals,
     flaps,
     rig,
-    tongue: { p: tongueRoot, dir: norm(sub(tongueTip, tongueRoot)), len: len(sub(tongueTip, tongueRoot)), r: 0.019 },
+    tongue: { p: tongueRoot, dir: norm(sub(tongueTip, tongueRoot)), len: len(sub(tongueTip, tongueRoot)), reach: TONGUE_REACH * R, r: 0.019 },
     food: { x: H[0] + 1.25 * R + 0.03, h: Math.max(0.2, H[1] + FACE.mouth * R - 0.2) },
     // the slab's gap (a hair more: the lips press into each other, a seam line with no dark showing)
     jawShut: 2.1 * SLAB_H,

@@ -602,7 +602,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     if (lids.current.lower) lids.current.lower.rotation.x = lidTurn
     // the tongue only when the mouth is open, flicking out along its length (its tip riding the end)
     rig.tongue.group.visible = pose.jaw > 0.04
-    const tl = model.tongue.len * (1 + 1.1 * pose.tongue)
+    const tl = model.tongue.len + (model.tongue.reach - model.tongue.len) * pose.tongue
     rig.tongue.body.scale.set(tl, 1, 1)
     rig.tongue.tip.position.set(tl, 0, 0)
     rig.group.updateMatrixWorld()
