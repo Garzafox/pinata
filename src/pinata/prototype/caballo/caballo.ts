@@ -66,12 +66,24 @@ export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0036, weights: { norma
 const TAIL_SIMPLIFY = 2.5
 /** and its normals weigh this (the body's 8 holds every curl of the thin tongues) */
 const TAIL_NORMAL = 2
-function simplifyTail(geo: THREE.BufferGeometry, s: SimplifySettings, tail: Field): THREE.BufferGeometry {
+/** The groin (between the hind legs, under the rump, inner thighs: hardly ever seen, and away from any band or ink)
+ * gets a coarser pass too: this box, GROIN_SIMPLIFY × the error */
+const GROIN = { x: [-0.68, -0.12] as [number, number], y: [0.36, 0.74] as [number, number], z: 0.1 }
+const GROIN_SIMPLIFY = 2.5
+/** A second, coarser pass over one region of the body (`inside`), every other vertex pinned. */
+function simplifyRegion(geo: THREE.BufferGeometry, s: SimplifySettings, inside: (x: number, y: number, z: number) => boolean, k: number, normal: number) {
   const pos = geo.attributes.position as THREE.BufferAttribute
   const lock = new Uint8Array(pos.count)
+  for (let v = 0; v < pos.count; v++) lock[v] = inside(pos.getX(v), pos.getY(v), pos.getZ(v)) ? 0 : 1
+  return simplifyMesh(geo, { error: s.error * k, weights: { ...s.weights, normal } }, lock)
+}
+function simplifyTail(geo: THREE.BufferGeometry, s: SimplifySettings, tail: Field): THREE.BufferGeometry {
   // (vertices off the tail stay put, and so does a thin band round the tail's root, so the seam onto the rump holds)
-  for (let v = 0; v < pos.count; v++) lock[v] = tail(pos.getX(v), pos.getY(v), pos.getZ(v)) > 0.004 || pos.getX(v) > -0.48 ? 1 : 0
-  return simplifyMesh(geo, { error: s.error * TAIL_SIMPLIFY, weights: { ...s.weights, normal: TAIL_NORMAL } }, lock)
+  const tailed = simplifyRegion(geo, s, (x, y, z) => tail(x, y, z) <= 0.004 && x <= -0.48, TAIL_SIMPLIFY, TAIL_NORMAL)
+  // (inside the box, and not the tail: its tongues hang through it)
+  const inGroin = (x: number, y: number, z: number) =>
+    x > GROIN.x[0] && x < GROIN.x[1] && y > GROIN.y[0] && y < GROIN.y[1] && Math.abs(z) < GROIN.z && tail(x, y, z) > 0.02
+  return simplifyRegion(tailed, s, inGroin, GROIN_SIMPLIFY, s.weights.normal ?? 8)
 }
 
 // ── vectors ─────────────────────────────────────────────────────────────────

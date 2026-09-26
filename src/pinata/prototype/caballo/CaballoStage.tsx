@@ -40,7 +40,7 @@ import {
 import { useRider } from './Rider'
 import s from './Caballo.module.css'
 
-export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'graze' | 'mouth' | 'withfox'
+export type CaballoView = 'side' | 'threequarter' | 'front' | 'rear' | 'behind' | 'under' | 'graze' | 'mouth' | 'withfox'
 
 interface ViewConfig {
   bg: string
@@ -78,6 +78,10 @@ const EYE: EyeStyle = {
   irisColor: '#3a1c10',
   // the iris slid well forward, toward the nose: from the front the eyes look ahead, not out to the sides
   slide: 1.0,
+  // half the segments, and only the front halves of the eyeball, iris, pupil and glint (the backs are in the socket):
+  // the same eye for about a quarter of the triangles, like the other animals'
+  detail: 0.5,
+  front: true,
 }
 /** Each eye's glint a touch back of centre and not too high (the eyes' frames mirror each other: the left eye's x runs
  * forward, the right's back): the raised glint shifts forward and up past the iris in profile and outward head-on, and
@@ -118,6 +122,8 @@ const VIEWS: Record<CaballoView, ViewConfig> = {
   rear: { bg: '#ffffff', cam: [-3.6, 1.9, 2.6], target: [-0.12, 0.88, 0], fov: 30, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   // straight from behind, level with the croup: the hindquarters against the chest (wider), the two round quarters and
   // the crease between them under the tail
+  // low, from behind and to the side: the groin between the hind legs and under the belly
+  under: { bg: '#ffffff', cam: [-1.7, 0.3, -0.45], target: [-0.35, 0.58, 0], fov: 30, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   behind: { bg: '#ffffff', cam: [-4.8, 1.15, 0], target: [0, 0.9, 0], fov: 30, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
   // low and close in front and to the right of the grazing muzzle (the eat clip's open mouth over the grass tuft)
   graze: { bg: '#ffffff', cam: [1.95, 0.14, -0.7], target: [0.86, 0.19, 0], fov: 26, caballo: AT_ORIGIN, fox: null, headYaw: 0 },
