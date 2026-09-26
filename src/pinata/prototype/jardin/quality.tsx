@@ -34,6 +34,9 @@ export function Resolution({ max }: { max: number }) {
  * ground reshaped: read every frame, as the ground changes without a re-render), when the sun moves (it follows the
  * gardener while exploring), a few times a second while `live()` (flowers growing), and when shadows are switched on.
  */
+/** how many times the shadow map has been redrawn (the perf panel shows it per second) */
+export const shadowStats = { redraws: 0 }
+
 export function ShadowMap({ enabled, stamp, live }: { enabled: boolean; stamp: () => unknown[]; live: () => boolean }) {
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
@@ -74,6 +77,7 @@ export function ShadowMap({ enabled, stamp, live }: { enabled: boolean; stamp: (
     l.dirty = false
     l.t = 0
     gl.shadowMap.needsUpdate = true
+    shadowStats.redraws++
   })
   return null
 }

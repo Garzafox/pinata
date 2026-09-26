@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import s from './Perf.module.css'
+import { shadowStats } from './quality'
 
 export type PerfTag = 'ground' | 'grass' | 'water' | 'pieces' | 'piñatas' | 'fx' | 'horizon'
 
@@ -25,6 +26,8 @@ export interface PerfStats {
   programs: number
   /** the canvas's pixel ratio right now (it drops while the camera moves) */
   dpr: number
+  /** shadow-map redraws a second */
+  shadows: number
   rows: Map<string, Row>
 }
 
@@ -47,6 +50,7 @@ export function PerfProbe({ perf }: { perf: { current: PerfStats | null } }) {
   const frames = useRef<number[]>([])
   const last = useRef(performance.now())
   const since = useRef(0)
+  const redraws = useRef(0)
   useFrame(() => {
     const now = performance.now()
     const ms = now - last.current
@@ -72,6 +76,8 @@ export function PerfProbe({ perf }: { perf: { current: PerfStats | null } }) {
       rows.set(tag, r)
     })
     const avg = f.reduce((a, b) => a + b, 0) / f.length
+    const drawnBefore = redraws.current
+    redraws.current = shadowStats.redraws
     perf.current = {
       fps: 1000 / avg,
       msAvg: avg,
@@ -82,6 +88,7 @@ export function PerfProbe({ perf }: { perf: { current: PerfStats | null } }) {
       textures: gl.info.memory.textures,
       programs: gl.info.programs?.length ?? 0,
       dpr: gl.getPixelRatio(),
+      shadows: (shadowStats.redraws - drawnBefore) / 0.5,
       rows,
     }
   })
@@ -133,6 +140,8 @@ export function PerfPanel({ perf }: { perf: { current: PerfStats | null } }) {
             <dd data-bad={p.triangles > 500_000}>{fmt(p.triangles)}</dd>
             <dt>draw calls</dt>
             <dd data-bad={p.calls > 200}>{fmt(p.calls)}</dd>
+            <dt>shadow map</dt>
+            <dd>{p.shadows.toFixed(0)} redraws/s</dd>
             <dt>pixel ratio</dt>
             <dd>{p.dpr.toFixed(2)}× (drops while the camera moves)</dd>
             <dt>memory</dt>

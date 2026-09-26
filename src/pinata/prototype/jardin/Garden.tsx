@@ -13,7 +13,7 @@ import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
-import { BlobShadows, type Quality, Resolution, ShadowMap, defaultQuality } from './quality'
+import { BlobShadows, type Quality, Resolution, ShadowMap, defaultQuality, isPhone } from './quality'
 import { GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
 import { type PropKey, prop } from './props'
 import { skirtGeometry } from './skirt'
@@ -47,13 +47,18 @@ const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
 /**
  * The camera's controls, made for phones: while a drag or pinch is actually moving the camera, the scene stops
  * raycasting every finger movement against the ground (and re-rendering the page each time the tile under it changes),
- * and the canvas drops its resolution (`regress`, with <Resolution>), sharpening again as soon as it stops. A tap that
- * doesn't move the camera still reaches the scene, so tap-to-place works.
+ * and the canvas drops its resolution (with <Resolution>), sharpening again as soon as it stops. Only a camera the
+ * player is moving (a drag, a pinch, and its easing out) drops it: the camera following the gardener changes every
+ * frame, and with OrbitControls' own `regress` a walk kept the garden blurred the whole way. A tap that doesn't move the
+ * camera still reaches the scene, so tap-to-place works.
  */
 function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } | null> }) {
   const setEvents = useThree((st) => st.setEvents)
+  const regress = useThree((st) => st.performance.regress)
   const dragging = useRef(false)
   const muted = useRef(false)
+  /** when the player last let go (the camera eases on a little after) */
+  const released = useRef(-Infinity)
   return (
     <OrbitControls
       ref={controls as never}
@@ -64,9 +69,9 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       maxDistance={60}
       enableDamping
       dampingFactor={0.15}
-      regress
       onStart={() => void (dragging.current = true)}
       onChange={() => {
+        if (dragging.current || performance.now() - released.current < 400) regress()
         if (dragging.current && !muted.current) {
           muted.current = true
           setEvents({ enabled: false })
@@ -74,6 +79,7 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       }}
       onEnd={() => {
         dragging.current = false
+        released.current = performance.now()
         if (muted.current) {
           muted.current = false
           setEvents({ enabled: true })
@@ -81,6 +87,15 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       }}
     />
   )
+}
+
+/**
+ * Antialiasing (smoothing the edges of shapes) costs a phone a lot of pixel work, and the paper look hides jagged edges
+ * well: off on phones, on elsewhere. ?aa=1 or ?aa=0 overrides, to compare (the canvas only takes it when it's made).
+ */
+function smoothEdges() {
+  const aa = new URLSearchParams(location.search).get('aa')
+  return aa === '1' ? true : aa === '0' ? false : !isPhone()
 }
 
 /** where a ray from the camera meets the ground: stepped along until it's below the ground, then narrowed down (no
@@ -371,7 +386,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
 
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
-      <Canvas flat shadows dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
+      <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
         <Lights shadows={shadows} follow={explore ? gardener : null} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />

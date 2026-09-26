@@ -121,13 +121,26 @@ WASD, into the hills round the plot; B switches to editing with the cursor. Walk
 
 ## 6. Performance
 
-The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`). The garden prototype has a
-performance panel (P): fps, frame times, triangles, draw calls (shadow pass included), GPU memory, and a breakdown by
-what's drawn. A full garden is about 69k triangles and 17–21 draw calls at 60 fps on desktop, the piñatas now the biggest
-share.
+The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`), but in practice pixels,
+draw calls and shadows run out first.
 
-Not measured yet: a phone. The ground's patterns are worked out per pixel, so on a phone the pixel work will likely
-matter more than triangles (Briznas checks up to 18 candidate pieces per pixel, Flecos 3).
+**Testing on a phone:** `pnpm test:phoneLAN` starts a dev server the phone can reach over the Wi-Fi (port 3004) and
+prints the addresses to open on it. The garden has a performance panel (P, or its × on a phone): fps, frame times,
+triangles, draw calls (shadow pass included), shadow-map redraws a second, pixel ratio, GPU memory, and a breakdown by
+what's drawn. `?bench=1` runs a benchmark by itself (a busy garden, the camera orbiting it, each setting timed including
+sculpting) and ends on results to copy.
+
+**What the phone taught us** (iPhone, September 2026):
+
+- A floor of ~37–40 fps however few objects: the pixels. The ground's pattern is worked out per pixel, so the canvas
+  is capped at 1.5× on phones (Pixels 1×/1.5×/2× under Look) and antialiasing is off there (`?aa=1` to compare).
+- Sculpting fell to 10–15 fps when every brush frame rebuilt and re-sent the whole ground and all the grass; now only
+  the touched patch goes to the GPU, at most 30 times a second.
+- A full garden fell to 27–33 fps from draw calls and shadows: pieces are instanced (one draw per kind), only pieces
+  cast into the shadow map, which redraws only when something changes, and the piñatas and the gardener get blob
+  shadows. A filled garden is now ~45–48 fps in walk mode.
+- The piñatas are now the biggest cost (~60% of the triangles once the visitors come): simpler models for far or small
+  piñatas are the next win when more of them are on screen.
 
 ## 7. Open questions
 
