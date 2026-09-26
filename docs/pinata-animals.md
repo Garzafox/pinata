@@ -464,6 +464,10 @@ Texture
   they came to ~2100 (8 triangles each, ten times the burro's), so its builder keeps half (`FLAP_KEEP`).
 - Inked lines on a simplified mesh: weigh the `ink` attribute in the simplifier (the monarca's `WING_SIMPLIFY`,
   `ink: 3`) rather than locking every vertex near the ink edge; locking kept 3× the triangles for the same line.
+- The burro's 0.002 / normals 8 keeps far more than a piñata needs: 0.006 with the normals at 3–4 halves the body
+  and looks the same (the cerdo 34k → 16k, the carnero 51k → 23k), plus eyes at `detail: 0.5`. Parts with their own
+  tile frame (the carnero's horns) need `tileFrame` weighed too (2), or the seam where the world tiles hand over to
+  the tube's rows flattens and jumbles.
 
 Eyes
 - Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the
