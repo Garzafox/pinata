@@ -1,7 +1,7 @@
 // PROTOTYPE — throwaway look test (see ./head.ts): the head's materials, a carved figure in matte folk paint. The face
-// warm peach-ochre with round rosy spots on the cheeks and a red lip; the wood in the relief (bump): grain lines along
-// the face, ring bands, long chisel cuts, gouges and pores, fading with distance, the colour following the grain and
-// the paint worn paler on the ridges; the grey carving (hair, brows, moustache, beard) with a darker wash sinking into
+// warm peach-ochre with round rosy spots on the cheeks (no red lip: under the moustache it read as a tongue); the
+// wood in the relief (bump): grain lines along the face, ring bands, long chisel cuts, gouges and pores, fading with
+// distance, the colour following the grain and the paint worn paler on the ridges; the grey carving (hair, brows, moustache, beard) with a darker wash sinking into
 // its grooves, grained faintly; big painted eyes, a thin black outline round each, glancing and blinking; a dark mouth
 // with painted teeth behind the jaw; the basin in punched tin, dented and worn.
 import * as THREE from 'three'
@@ -15,7 +15,6 @@ const v3 = (p: readonly number[]) => `vec3(${p.map(f).join(', ')})`
 
 const OCHRE = '#d99c66'
 const ROSY = '#d65a4c'
-const LIP = '#b0413a'
 const GREY = '#bdb8ae'
 const WOOD = '#a4703e'
 /** bare wood where the paint wears thin */
@@ -49,7 +48,7 @@ float woodBump(vec3 p) {
 }
 `
 
-/** the face: peach-ochre, folk rosy spots, a red lip, a grey scalp under the basin; sockets and creases a little darker */
+/** the face: peach-ochre, folk rosy spots, a grey scalp under the basin; sockets and creases a little darker */
 const MASK: PaintSpec = {
   paint: /* glsl */ `
   ${CARVE}
@@ -61,12 +60,10 @@ const MASK: PaintSpec = {
     // round rosy spots on the cheekbones, soft-edged like a brush dab
     float ck = 1.0 - smoothstep(0.019, 0.027, length(vec2(p.y - 1.497, abs(p.z) - 0.072)));
     col = mix(col, ${vec3(ROSY)}, 0.7 * front * ck);
-    // the nose's tip a touch rosy, the lower lip red
+    // the nose's tip a touch rosy
     // (whatever nose it has: the front of anything on the middle line between the eyes and the moustache)
     float nz = smoothstep(0.215, 0.25, p.x) * (1.0 - smoothstep(0.012, 0.028, abs(p.z))) * (1.0 - smoothstep(1.5, 1.53, p.y)) * step(1.4, p.y);
     col = mix(col, ${vec3(ROSY)}, 0.3 * nz);
-    float lip = 1.0 - smoothstep(0.7, 1.0, length(vec3(p.x - 0.18, p.y - 1.392, p.z) / vec3(0.03, 0.016, 0.03)));
-    col = mix(col, ${vec3(LIP)}, lip * step(0.162, p.x));
     // deep-set eyes: a soft brown wash in the sockets under the brow
     vec2 eo = vec2(p.y - ${f(B_EYE.y)}, abs(p.z) - ${f(B_EYE.z)});
     float sock = 1.0 - smoothstep(0.5, 1.1, length(eo / vec2(0.036, 0.05)));

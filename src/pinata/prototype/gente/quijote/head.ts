@@ -3,7 +3,7 @@
 // carvings sold in Guanajuato: the face cut in long, angular planes, a heavy carved brow over big deep-set painted eyes,
 // a short nose carved as a clean pyramid (two flat sides and a flat underside meeting at a crisp ridge and a point),
 // high cheekbone planes with gentle dips under them, the moustache carved as two big upturned hooks of three strands
-// each, and a long wavy beard in deep grooved locks to the chest. The chin, lower lip and beard are one piece hinged
+// each, and a long wavy beard in deep grooved locks to the chest. The chin and the beard are one piece hinged
 // under the ears (the 'jaw' bone), so he can talk (the recite clip). Grey hair in grooved locks round the back, all of
 // it under Mambrino's basin: punched tin like his breastplate, no plume, fitted to his skull. Paint (matte folk colours,
 // the wood's grain and chisel marks in the relief): ./headPaint.ts. Everything here is in the kit's coordinates (facing
@@ -53,7 +53,7 @@ export function hairCrest(x: number, y: number, z: number) {
 
 /**
  * The carved jaw (a marionette's): everything of the face under this seam, in front of x = JAW_CUT.back, hangs on the
- * jaw bone with the lower lip and the beard. The seam runs just under the moustache in front and dips under the beard
+ * jaw bone with the chin and the beard. The seam runs just under the moustache in front and dips under the beard
  * toward the sides, rising toward the back (so the jaw swings clear of the head as it opens about the hinge by the
  * ears), and never above the hinge
  */
@@ -72,6 +72,55 @@ const perpTo = (hint: V3, axis: V3) => norm(sub(hint, scale(axis, dot(hint, axis
 function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z: number) => number, k = 0): Part {
   return { name, k, bc, br, dist, info: NO_INFO }
 }
+/**
+ * One eyelid: the cap of a shell (radius r + 0.0075) round an eyeball at c about axis, down to where the axis
+ * component of the direction is edge, the part behind the ball (along −fwd, past a quarter of its radius) left
+ * off; its edge rolled back in to the ball. A uv'd grid, so Kit leaves it as built.
+ */
+function lidSheet(c: V3, axis: V3, fwd: V3, side: V3, r: number, edge: number): THREE.BufferGeometry {
+  const Ro = r + 0.0075
+  const Ri = r + 0.001
+  const th0 = Math.acos(edge)
+  const ROWS = 5
+  const RIM = 3
+  const COLS = 12
+  const pos: number[] = []
+  const uv: number[] = []
+  const idx: number[] = []
+  for (let i = 0; i <= ROWS + RIM; i++) {
+    const rim = Math.max(0, i - ROWS) / RIM
+    const th = i <= ROWS ? (th0 * i) / ROWS : th0 + 0.05 * Math.sin(Math.PI * rim)
+    const rad = Ro - (Ro - Ri) * (0.5 - 0.5 * Math.cos(Math.PI * rim))
+    const st = Math.max(1e-4, Math.sin(th))
+    const phiMax = Math.acos(Math.min(1, Math.max(-1, -0.25 / st)))
+    for (let j = 0; j <= COLS; j++) {
+      const ph = phiMax * ((2 * j) / COLS - 1)
+      const d = add(scale(axis, Math.cos(th)), add(scale(fwd, Math.cos(ph)), side, Math.sin(ph)), Math.sin(th))
+      pos.push(...add(c, d, rad))
+      uv.push(j / COLS, i / (ROWS + RIM))
+    }
+  }
+  for (let i = 0; i < ROWS + RIM; i++)
+    for (let j = 0; j < COLS; j++) {
+      const a = i * (COLS + 1) + j
+      idx.push(a, a + COLS + 1, a + 1, a + 1, a + COLS + 1, a + COLS + 2)
+    }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  // (faces outward: flip if the grid's winding came out inward)
+  const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal as THREE.BufferAttribute, COLS + 1 + COLS / 2)
+  const p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position as THREE.BufferAttribute, COLS + 1 + COLS / 2).sub(new THREE.Vector3(...c))
+  if (n0.dot(p0) < 0) {
+    for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2]!, idx[k + 1]!]
+    g.setIndex(idx)
+    g.computeVertexNormals()
+  }
+  return g
+}
+
 /** thinned a little harder than Kit's own pass, for the grooved carving (the grooves are painted too) */
 function lean(geo: THREE.BufferGeometry, error: number) {
   const out = simplifyMesh(geo, { error, weights: { normal: 1.8 } })
@@ -285,7 +334,7 @@ export interface HeadContext {
   jawBone: string
 }
 
-/** the head: face, eyes, hair, moustache on the head; chin, lower lip and beard on the jaw; the basin on its bone */
+/** the head: face, eyes, hair, moustache on the head; chin and beard on the jaw; the basin on its bone */
 export function buildHead(K: Kit, ctx: HeadContext) {
   build(K, ctx, NOSE)
 }
@@ -312,9 +361,8 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
       return { s, p, n: nn, c: add(p, nn, -0.042) }
     })
 
-    // ── the face: the carved block, the brow, the nose, a lower lip, the ears; sockets and dips carved out ──
+    // ── the face: the carved block, the brow, the nose, the ears; sockets and dips carved out (no lip: it read as a tongue) ──
     const core: Part[] = [carvedCore(spec), BROW(), ...nose(spec)]
-    core.push(ellipsoid('lip', [0.174, 1.392, 0], [0.014, 0.011, 0.026], 0.012))
     for (const s of SIDES) core.push(squashed(ellipsoid('ear', [0.0, 1.525, s * 0.128], [0.028, 0.048, 0.02], 0.015), [0.0, 1.525, s * 0.128], [0, 0, 1], 0.8))
     const holes: Part[] = []
     for (const e of EYES) {
@@ -326,7 +374,7 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
     for (const s of SIDES) holes.push(ellipsoid('cup', [0.008, 1.525, s * 0.142], [0.015, 0.031, 0.009], 0))
     // nothing of the head above the brim outside the basin's bowl
     holes.push(region('outsideBasin', B_BASIN.c, 0.5, (x, y, z) => -keepInBasin(x, y, z)))
-    // split at the jaw's seam: the face above rides the head, the chin, the lower lip and the cheeks under the beard ride
+    // split at the jaw's seam: the face above rides the head, the chin and the cheeks under the beard ride
     // the jaw; a cavity carved behind the lips across the seam, so an open mouth shows a dark inside
     holes.push(ellipsoid('mouth', MOUTH.c, MOUTH.r, 0))
     const faceF = fieldWith(core, holes, 0.014)
@@ -336,25 +384,20 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
     // (the jaw's piece reaching a hair above the seam, under the head's: at rest its skin covers the seam's edge, so
     // no sliver of the inside shows along it)
     const lower: Part = { ...all, k: 0, dist: (x, y, z) => Math.max(faceF(x, y, z), jawD(x, y, z, JAW_CUT.over)) }
-    K.rigid('bMask', lean(meshOf([upper], { h: 0.0042 }), 0.0028))
-    K.rigid('bMask', lean(meshOf([lower], { h: 0.0042 }), 0.0028), ctx.jawBone)
+    K.rigid('bMask', lean(meshOf([upper], { h: 0.0045 }), 0.0048))
+    K.rigid('bMask', lean(meshOf([lower], { h: 0.0045 }), 0.0048), ctx.jawBone)
 
-    // carved lids wrapping the eyeballs: a heavy upper lid, a thin lower one
-    const lids: Part[] = []
+    // carved lids wrapping the eyeballs, a heavy upper lid and a thin lower one: each a cap of a shell round the ball,
+    // cut level at the opening with a rolled edge and cut behind (hidden in the socket); built as a parametric sheet
     for (const e of EYES) {
-      const u = perpTo([0, 1, 0], e.n)
-      const R = B_EYE.r
-      const rel = (x: number, y: number, z: number): V3 => [x - e.c[0], y - e.c[1], z - e.c[2]]
-      const shell = region('lidShell', e.c, R + 0.02, (x, y, z) => {
-        const d = Math.hypot(...rel(x, y, z))
-        return Math.max(d - (R + 0.0075), R + 0.001 - d)
-      })
-      const front = (q: V3) => -0.25 * R - dot(q, e.n)
-      lids.push(within(shell, region('upper', e.c, R + 0.02, (x, y, z) => { const q = rel(x, y, z); return Math.max(B_LIDS.upper * R - dot(q, u), front(q)) })))
-      lids.push(within(shell, region('lower', e.c, R + 0.02, (x, y, z) => { const q = rel(x, y, z); return Math.max(dot(q, u) - B_LIDS.lower * R, front(q)) })))
+      const up = perpTo([0, 1, 0], e.n)
+      const w = cross(e.n, up)
+      for (const [sgn, edge] of [
+        [1, B_LIDS.upper],
+        [-1, -B_LIDS.lower],
+      ] as [number, number][]) K.rigid('bLid', lidSheet(e.c, scale(up, sgn), e.n, scale(w, sgn), B_EYE.r, edge))
     }
-    K.rigid('bLid', lean(meshOf(lids, { h: 0.0042 }), 0.0026))
-    for (const e of EYES) K.rigid('bEye', placed(new THREE.SphereGeometry(B_EYE.r, 18, 12), e.c))
+    for (const e of EYES) K.rigid('bEye', placed(new THREE.SphereGeometry(B_EYE.r, 16, 11), e.c))
 
     // ── the grey carving: brows, moustache hooks, the long beard in locks ──
     const grey: Part[] = []
@@ -363,7 +406,7 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
       const bp = ([[1.607, 0.02], [1.614, 0.048], [1.614, 0.078], [1.604, 0.104], [1.59, 0.118]] as [number, number][]).map(([y, z]) => onFace(y, s * z, 0.006).p)
       grey.push(squashed(tube('brow', bp, [0.011, 0.016, 0.016, 0.012, 0.006], 0.01), bp[2]!, [0, 1, 0], 0.7))
     }
-    K.rigid('bBrow', meshOf(grey, { h: 0.0034 }))
+    K.rigid('bBrow', lean(meshOf(grey, { h: 0.0034 }), 0.003))
 
     // the moustache: two big hooks, each three carved strands lying on the face, from under the nose out along the lip
     // and curling up over the cheeks at the ends
@@ -424,7 +467,7 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
       0.03,
     )
     const grooves = (x: number, y: number, z: number) => 0.0065 * (1 - lockCrest(y, z)) * Math.min(1, Math.max(0, (x - 0.08) / 0.05))
-    K.rigid('bBeard', lean(meshOf([beardBase, hanging], { h: 0.0042, bumps: grooves }), 0.0062), ctx.jawBone)
+    K.rigid('bBeard', lean(meshOf([beardBase, hanging], { h: 0.0045, bumps: grooves }), 0.0085), ctx.jawBone)
 
     // ── the hair: grey, carved in grooved locks round the back and over the ears' tops, all under the basin ──
     const skull = unionOf('skull', SKULL())
@@ -438,7 +481,7 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
     })
     const shell = grown(skull, 0.017)
     const hair: Part = { ...shell, dist: (x, y, z) => smax(smax(shell.dist(x, y, z), hairR.dist(x, y, z), 0.012), basinLocal(x, y, z).y + 0.02, 0.006) }
-    K.rigid('bHair', lean(meshOf([hair], { h: 0.0058, bumps: (x, y, z) => 0.005 * (1 - hairCrest(x, y, z)) }), 0.007))
+    K.rigid('bHair', lean(meshOf([hair], { h: 0.0065, bumps: (x, y, z) => 0.005 * (1 - hairCrest(x, y, z)) }), 0.013))
 
     // ── Mambrino's basin, carved in facets and painted ──
     basin(K, ctx.hatBone)
@@ -463,14 +506,14 @@ function basin(K: Kit, bone: string) {
   ]
   const bowl = new THREE.LatheGeometry(
     prof.map(([r, y]) => new THREE.Vector2(r, y)),
-    40,
+    28,
   )
   K.rigid('bHelmet', bowl.scale(1, 1, sz).applyMatrix4(M), bone)
 
   // the brim: a flat ring with the half-moon notch bitten out of its front
   const shape = new THREE.Shape()
   const a0 = Math.acos(1 - (notchR * notchR) / (2 * brimR * brimR))
-  const N = 44
+  const N = 32
   for (let i = 0; i <= N; i++) {
     const a = a0 + ((2 * Math.PI - 2 * a0) * i) / N
     if (i === 0) shape.moveTo(brimR * Math.cos(a), brimR * Math.sin(a))
@@ -486,7 +529,7 @@ function basin(K: Kit, bone: string) {
   const hole = new THREE.Path()
   hole.absarc(0, 0, holeR, 0, Math.PI * 2, true)
   shape.holes.push(hole)
-  const brim = new THREE.ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.005, bevelSegments: 1, curveSegments: 40 })
+  const brim = new THREE.ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.005, bevelSegments: 1, curveSegments: 20 })
   brim.rotateX(-Math.PI / 2)
   brim.translate(0, -0.008, 0)
   brim.rotateY(B_BASIN.notchYaw)

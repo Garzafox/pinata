@@ -37,6 +37,7 @@ import {
   ringY,
   shoulders,
   side,
+  sleeve,
   sleeveEnd,
   smax,
   sub,
@@ -66,7 +67,7 @@ export const plateTop = (z: number) => {
 export const RUFF = { c: [0.014, 1.274, 0] as V3, R: 0.082, pleats: 22 }
 /** Mambrino's basin rides its own bone off the head (the clips wobble it): pivot at its base's centre */
 export const BASIN_BONE: BoneDef = { name: 'basin', parent: 'head', pivot: B_BASIN.c }
-/** the jaw's hinge, under the ears: the carved chin, lower lip and beard hang on it (./head.ts), and the recite clip
+/** the jaw's hinge, under the ears: the carved chin and beard hang on it (./head.ts), and the recite clip
  * opens it on the syllables */
 export const JAW_BONE: BoneDef = { name: 'jaw', parent: 'head', pivot: [0.0, 1.47, 0] }
 
@@ -141,8 +142,8 @@ function laceFrill(c: V3, axis: V3): THREE.BufferGeometry {
   const t1 = perpTo([0, 1, 0], ax)
   const t2 = cross(ax, t1)
   const PLEATS = 12
-  const N = PLEATS * 12
-  const ROWS = 6
+  const N = PLEATS * 7
+  const ROWS = 5
   const pos: number[] = []
   const uv: number[] = []
   const idx: number[] = []
@@ -210,7 +211,8 @@ function clothes(K: Kit) {
   K.cloth('doublet', lean(meshOf(doublet, { h: 0.0085, holes: [neckHole(1.27, 0.064)] }), 0.0065), TORSO)
 
   // puffed sleeves on their own (the cap stands proud of the shoulder), lace cuffs at the wrists
-  K.sleeves('sleeve', UNTIL, [0.07, 0.05, 0.043])
+  // (each thinned a little harder than Kit.sleeves would: the quilting is paint)
+  for (const s of SIDES) K.cloth('sleeve', lean(meshOf([sleeve(s, UNTIL, [0.07, 0.05, 0.043])], { h: 0.007 }), 0.0055), side(s, 'upperarm', 'forearm'))
   for (const s of SIDES) {
     const end = sleeveEnd(s, UNTIL)
     // a lace frill flaring from under the sleeve's hem over the wrist, and the band that gathers it; both ride the
@@ -218,11 +220,11 @@ function clothes(K: Kit) {
     const fore = s > 0 ? 'forearmR' : 'forearmL'
     K.rigid('lace', laceFrill(add(end.at, end.dir, -0.008), end.dir), fore)
     // the sleeve's open end closed by a linen lining round the wrist, so no dark gap shows between frill and arm
-    const lining = new THREE.RingGeometry(0.028, 0.045, 40, 1)
+    const lining = new THREE.RingGeometry(0.028, 0.045, 30, 1)
     lining.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
     lining.setAttribute('uv', lining.attributes.uv!)
     K.rigid('lace', lining.translate(...add(end.at, end.dir, -0.002)), fore)
-    const band = new THREE.TorusGeometry(0.043, 0.0075, 10, 40)
+    const band = new THREE.TorusGeometry(0.043, 0.0075, 8, 28)
     band.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
     K.rigid('cuff', band.translate(...add(end.at, end.dir, -0.006)), fore)
   }
@@ -251,10 +253,10 @@ function clothes(K: Kit) {
     return add(p, n, -0.004)
   })
   const plateParts: Part[] = [plate, topEdge, botEdge, tube('ridge', ridge, [0.012, 0.014, 0.014, 0.012, 0.008], 0.02)]
-  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0055 }), 0.0035), TORSO)
+  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0055 }), 0.0062), TORSO)
 
   // the ruff (gorguera): a pleated white ring round the neck
-  K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.05, 0.028, RUFF.pleats, 0.3, 4, 10), ['chest', 'neck'])
+  K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.05, 0.028, RUFF.pleats, 0.3, 4, 6), ['chest', 'neck'])
 
   // paned, puffed breeches (greguescos) in one piece, the legs parting below the crotch; pumpkin ribs between panes
   // (tucked under the plate: nothing above its hem that could come through it)
@@ -270,7 +272,7 @@ function clothes(K: Kit) {
     const on = Math.min(1, Math.max(0, (0.8 - y) / 0.06)) * Math.min(1, Math.max(0, (y - BREECH_HEM - 0.03) / 0.04))
     return 0.004 * on * Math.pow(0.5 + 0.5 * Math.cos(a * PANES), 6)
   }
-  K.cloth('breeches', lean(meshOf(breeches, { h: 0.0075, bumps: ribs }), 0.0048), ['pelvis', 'spine', ...both('thigh', 'shin')])
+  K.cloth('breeches', lean(meshOf(breeches, { h: 0.0075, bumps: ribs }), 0.0072), ['pelvis', 'spine', ...both('thigh', 'shin')])
 
   // thin hose from just inside the breeches' hem (never meshed under them: it came through mid-stride) down into the
   // boots, a bony knee
@@ -299,7 +301,7 @@ function clothes(K: Kit) {
       tube('bucket', [[0.0, 0.31, z], [0.004, BOOT_TOP, z]], [0.061, 0.082], 0.02),
     ]
     const mouth = tube('mouth', [[0.0, 0.345, z], [0.004, BOOT_TOP + 0.05, z]], [0.049, 0.07], 0)
-    K.cloth('boot', lean(meshOf(boot, { h: 0.0055, holes: [mouth], holeK: 0.006 }), 0.0058), side(s, 'shin', 'foot', 'toes'))
+    K.cloth('boot', lean(meshOf(boot, { h: 0.0055, holes: [mouth], holeK: 0.006 }), 0.0085), side(s, 'shin', 'foot', 'toes'))
   }
 }
 
