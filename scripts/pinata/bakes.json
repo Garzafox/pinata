@@ -4,14 +4,12 @@
     "args": "[0.527,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.002,\"weights\":{\"normal\":8,\"planeBias\":4}}]",
     "from": [
       "/prototype/ajolote?view=side",
+      "/prototype/ajolote?view=side",
       "/prototype/ajolote?view=threequarter",
       "/prototype/ajolote?view=front",
       "/prototype/ajolote?view=top",
       "/prototype/ajolote?view=withfox",
       "/prototype/stress",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -24,17 +22,13 @@
       "/prototype/burro?view=front",
       "/prototype/burro?view=withfox",
       "/prototype/stress",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
   {
     "name": "caballo",
-    "args": "[0.805,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.003,\"weights\":{\"normal\":8,\"planeBias\":4}}]",
+    "args": "[0.805,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.0036,\"weights\":{\"normal\":8,\"planeBias\":4}}]",
     "from": [
-      "/prototype/caballo?view=side",
       "/prototype/caballo?view=side",
       "/prototype/caballo?view=threequarter",
       "/prototype/caballo?view=front",
@@ -42,15 +36,7 @@
       "/prototype/caballo?view=behind",
       "/prototype/caballo?view=graze",
       "/prototype/caballo?view=mouth",
-      "/prototype/caballo?view=mouth",
-      "/prototype/caballo?view=withfox"
-    ]
-  },
-  {
-    "name": "caballo",
-    "args": "[0.805,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.0036,\"weights\":{\"normal\":8,\"planeBias\":4}}]",
-    "from": [
-      "/prototype/zoo",
+      "/prototype/caballo?view=withfox",
       "/prototype/zoo"
     ]
   },
@@ -62,9 +48,6 @@
       "/prototype/carnero?view=threequarter",
       "/prototype/carnero?view=front",
       "/prototype/carnero?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -76,19 +59,32 @@
       "/prototype/cerdo?view=threequarter",
       "/prototype/cerdo?view=front",
       "/prototype/cerdo?view=back",
-      "/prototype/cerdo?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
+      "/prototype/cerdo?view=back"
+    ]
+  },
+  {
+    "name": "cerdo",
+    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.004,\"weights\":{\"normal\":4,\"planeBias\":4}}]",
+    "from": [
+      "/prototype/cerdo?view=back",
+      "/prototype/cerdo?view=back",
+      "/prototype/cerdo?view=withfox"
+    ]
+  },
+  {
+    "name": "cerdo",
+    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":3,\"planeBias\":4}}]",
+    "from": [
       "/prototype/zoo"
     ]
   },
   {
     "name": "ciclope",
-    "args": "[\"A\",{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.002,\"weights\":{\"normal\":8,\"decal\":6}}]",
+    "args": "[\"A\",{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.0024,\"weights\":{\"normal\":8,\"decal\":6}}]",
     "from": [
       "/prototype/ciclope?view=side",
       "/prototype/ciclope?view=threequarter",
+      "/prototype/ciclope?view=front",
       "/prototype/ciclope?view=front",
       "/prototype/ciclope?view=withfox"
     ]
@@ -102,7 +98,7 @@
       "/prototype/cocodrilo?view=front",
       "/prototype/cocodrilo?view=withfox",
       "/prototype/cocodrilo?view=face",
-      "/prototype/zoo",
+      "/prototype/cocodrilo?view=face",
       "/prototype/zoo"
     ]
   },
@@ -111,9 +107,6 @@
     "args": "[1.8,{\"density\":529.3005671077506,\"lift\":0.46,\"liftJitter\":0.12,\"spinJitter\":0.25,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.034499999999999996,\"length\":0.0391,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":2}}]",
     "from": [
       "/prototype/colibri?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -122,7 +115,9 @@
     "args": "[1.8,{\"density\":700,\"lift\":0.46,\"liftJitter\":0.12,\"spinJitter\":0.25,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":2}}]",
     "from": [
       "/prototype/colibri?view=side",
+      "/prototype/colibri?view=side",
       "/prototype/colibri?view=threequarter",
+      "/prototype/colibri?view=front",
       "/prototype/colibri?view=front",
       "/prototype/stress"
     ]
@@ -133,9 +128,8 @@
     "from": [
       "/prototype/conejo?view=side",
       "/prototype/conejo?view=threequarter",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
+      "/prototype/conejo?view=front",
+      "/prototype/conejo?view=withfox",
       "/prototype/zoo"
     ]
   },
@@ -165,7 +159,10 @@
       "/prototype/cerdo?view=withfox",
       "/prototype/ciclope?view=withfox",
       "/prototype/cocodrilo?view=withfox",
+      "/prototype/cocodrilo?view=withfox",
       "/prototype/colibri?view=withfox",
+      "/prototype/conejo?view=withfox",
+      "/prototype/gallo?view=withfox",
       "/prototype/humano?view=withfox",
       "/prototype/llama?view=withfox",
       "/prototype/mariachi?view=withfox",
@@ -175,9 +172,6 @@
       "/prototype/tecolote?view=withfox",
       "/prototype/tortuga?view=withfox",
       "/prototype/vaca?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -185,7 +179,14 @@
     "name": "gallo",
     "args": "[0.5,{\"density\":700,\"lift\":0.32,\"liftJitter\":0.07,\"spinJitter\":0.12,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.002,\"weights\":{\"normal\":8,\"planeBias\":4,\"shade\":6}}]",
     "from": [
-      "/prototype/zoo",
+      "/prototype/gallo?view=side",
+      "/prototype/gallo?view=threequarter",
+      "/prototype/gallo?view=front",
+      "/prototype/gallo?view=back",
+      "/prototype/gallo?view=back",
+      "/prototype/gallo?view=withfox",
+      "/prototype/gallo?view=low",
+      "/prototype/gallo?view=low",
       "/prototype/zoo"
     ]
   },
@@ -193,15 +194,15 @@
     "name": "humano",
     "args": "[\"A\"]",
     "from": [
+      "/prototype/humano?view=front",
+      "/prototype/humano?view=threequarter",
+      "/prototype/humano?view=side",
       "/prototype/humano?view=face",
       "/prototype/humano?view=torso",
       "/prototype/humano?view=legs",
       "/prototype/humano?view=back",
       "/prototype/humano?view=withfox",
       "/prototype/humano?view=lineup",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -210,9 +211,6 @@
     "args": "[\"B\"]",
     "from": [
       "/prototype/humano?view=lineup",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -221,18 +219,14 @@
     "args": "[\"C\"]",
     "from": [
       "/prototype/humano?view=lineup",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
   {
     "name": "jaguar",
-    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.002,\"weights\":{\"normal\":8,\"planeBias\":4,\"shade\":6}},66]",
+    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.005,\"weights\":{\"normal\":8,\"planeBias\":4,\"shade\":6}},72]",
     "from": [
       "/prototype/jaguar?view=side",
-      "/prototype/jaguar?view=threequarter",
       "/prototype/jaguar?view=threequarter",
       "/prototype/jaguar?view=front",
       "/prototype/jaguar?view=withfox",
@@ -241,9 +235,6 @@
       "/prototype/jaguar?view=eat",
       "/prototype/jaguar?view=rear",
       "/prototype/jaguar?view=top",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -258,15 +249,11 @@
       "/prototype/llama?view=face",
       "/prototype/llama?view=facefront",
       "/prototype/llama?view=ears",
-      "/prototype/llama?view=ears",
       "/prototype/llama?view=feet",
       "/prototype/llama?view=top",
       "/prototype/llama?view=mouth",
       "/prototype/llama?view=mouthfront",
       "/prototype/llama?view=mouthside",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -283,9 +270,6 @@
       "/prototype/mariachi?view=back",
       "/prototype/mariachi?view=top",
       "/prototype/mariachi?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -298,9 +282,6 @@
       "/prototype/monarca?view=front",
       "/prototype/monarca?view=top",
       "/prototype/monarca?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
@@ -320,29 +301,22 @@
     "from": [
       "/prototype/tortuga?view=side",
       "/prototype/tortuga?view=threequarter",
-      "/prototype/tortuga?view=threequarter",
       "/prototype/tortuga?view=front",
       "/prototype/tortuga?view=top",
+      "/prototype/tortuga?view=top",
       "/prototype/tortuga?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   },
   {
     "name": "vaca",
-    "args": "[1.5,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.004,\"weights\":{\"normal\":8,\"planeBias\":4}}]",
+    "args": "[1.5,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.004,\"weights\":{\"normal\":8,\"planeBias\":4}},\"A\"]",
     "from": [
       "/prototype/vaca?view=side",
       "/prototype/vaca?view=threequarter",
       "/prototype/vaca?view=front",
-      "/prototype/vaca?view=front",
       "/prototype/vaca?view=back",
       "/prototype/vaca?view=withfox",
-      "/prototype/zoo",
-      "/prototype/zoo",
-      "/prototype/zoo",
       "/prototype/zoo"
     ]
   }
