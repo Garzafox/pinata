@@ -572,18 +572,18 @@ const LIP = 0.0085
  * The mouth opens: a thin slab cut in along the mouth line, into a shallow pocket under the muzzle's skin. Its
  * mid-surface runs through the line (head-local height, blended from the line's samples), so it breaks out of the
  * muzzle exactly along it. `h` is its half-height where it leaves the surface (the mesher needs about two cells to
- * keep the lips apart), growing by `grow` per unit it reaches in, up to `hMax`. It reaches `depth` in from the line,
- * measured across the slab (head-local x, z; burro units), so the pocket is a deep band round the inside of the lips
- * and its back wall stands well back in the dark; down the middle (head-local |z| under `core[1]`, fully under
- * `core[0]`) it reaches only `depthMid`, so a solid core stays between the sides even where the muzzle narrows toward
- * its tip (a slit right through shows the background from the side). Going in, it also rises `rise` per unit (the
- * muzzle's inward direction at the mouth line points up and in), so it stays well inside the skin above and below: run
- * straight in, its floor ran just under the jaw's curving skin, too thin to mesh, and showed holes. It grows to `hMax`
- * up and `hMaxDown` down. A shallow pocket, measured from the surface instead, left the
- * back wall just behind the lips, where it stretched into a bulging sheet that read as a lump in the mouth. It ends
- * at head-local x `back` (the corners), with its edges rounded by `k`.
+ * keep the lips apart), growing by `grow` per unit it reaches in, up to `hMax` up and `hMaxDown` down. It reaches
+ * `depth` in from the line (measured across the slab, head-local x, z; burro units): far enough that the two sides
+ * meet in one mouth cavity across the muzzle, so the open mouth shows through to its far side. Going in, it rises
+ * `rise` per unit (the muzzle's inward direction at the mouth line points up and in): it stays well inside the skin
+ * (run straight in, its floor ran just under the jaw's curving skin, too thin to mesh, with holes), and the cavity's
+ * middle sits a little above the lips, so the shut mouth has no straight line of sight through it, while the open one
+ * does, under the cavity's middle and out past the far side's lips. (Ray tests, jaw shut / open 0.3: rise 0.15 leaks
+ * 51 / 196, 0.3 leaks 7 / 125, 0.4 leaks 1 / 88. A flat slab across the front with the jaw's rest pose turned up to
+ * shut it leaked more shut, 11, at the tip, and no more open.) It ends at head-local x `back` (the corners), with its
+ * edges rounded by `k`.
  */
-const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.032, hMaxDown: 0.02, rise: 0.8, depth: 0.09, depthMid: 0.035, core: [0.035, 0.07] as [number, number], back: 0.135, k: 0.01 }
+const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.032, hMaxDown: 0.02, rise: 0.4, depth: 0.3, back: 0.135, k: 0.01 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): a thin
  * plum rim just inside the lips, then flat black within about 0.0065 of the surface. Slower (1.1), the open mouth
  * showed rings of plum and dark plum round the black, outlining a rounded shape that read as an object inside. */
@@ -733,9 +733,8 @@ function face(f: Field, eyeScale: number) {
     const inward = inwardAt(l)
     const up = (l[1] - slitY(l[0], l[2])) * HEAD_K - SLIT.rise * inward
     const dy = Math.abs(up) - Math.min(up > 0 ? SLIT.hMax : SLIT.hMaxDown, SLIT.h + SLIT.grow * inward)
-    const reach = SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))
     // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, reach - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
+    return -smin(smin(-dy, SLIT.depth - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
   }
   /** how much of the head's weight at p the jaw takes: all of it under the slit (and its rising pocket), none over it */
   const jawShare = (p: V3) => {
@@ -1210,9 +1209,10 @@ const GRAZE = { neck: -1.1, nod: 0.7, hipF: [0.12, -0.08] as [number, number] }
 /** the grass tuft the burro grazes: its centre (x, burro space, on the ground) and its height (its tips reach the front
  * of the mouth, at about (1.01, 0.21)) */
 export const GRASS = { x: 1.0, h: 0.25 }
-/** how wide the jaw opens (rad): for each bite (a nibble, not a gape), and while chewing (the jaw is short, from the
- * hinge partway along the mouth, so these open the front of the mouth about 0.07 and 0.03) */
-const JAW_OPEN = { bite: 0.3, chew: 0.13 }
+/** how wide the jaw opens (rad): for each bite, and while chewing (the jaw is short, from the hinge partway along the
+ * mouth, so these open the front of the mouth about 0.1 and 0.03). A bite opens enough to see through the mouth, past
+ * the far side's lips (see SLIT). */
+const JAW_OPEN = { bite: 0.42, chew: 0.13 }
 
 /**
  * Grazing: the neck lowers and the head noses down into a tuft of grass (–0.8 s), the mouth opening as it arrives;

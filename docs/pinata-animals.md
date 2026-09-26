@@ -125,13 +125,18 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   the groove becomes a **slit**, a thin slab carved in whose mid-surface is the mouth line's own head-local height
   (blended from its samples by nearness across x, z), so it breaks out of the muzzle exactly along the line. Half-height
   ≈ 0.0105 at the lips (two mesher cells keep the lips apart; less and they fuse), growing into a pocket that reaches
-  **0.09 in from the line** across the slab (a deep band round the inside of the lips, measured in head-local x, z)
-  and **rises as it goes in** (0.8 per unit: the muzzle's inward direction at the line points up), ending at the
-  corners. Down the middle it reaches only 0.035, so a solid core stays between the two sides. The walls are inked by
-  depth under the plain surface (plum just inside the lips, dark deeper, near black deepest: three `MOUTH_INK` bands,
-  one extra rule in `inkAt`), so closed it reads as a dark smile line and opened as a dark hollow. Keep the upper-lip
-  bead. What each part fixes, in the order it went wrong:
-  - a slab cut right through the muzzle shows the background from the side;
+  **right across the muzzle** (both sides meet in one mouth cavity, so the open mouth shows through to the far side's
+  lips and past them) and **rises as it goes in** (0.4 per unit: the muzzle's inward direction at the line points up),
+  ending at the corners. The rise keeps the floor clear of the jaw's skin and lifts the cavity's middle just above the
+  lips, so the shut mouth has no straight line of sight through it while a bite (0.42 rad) does. The walls are inked
+  by depth under the plain surface (a thin plum rim, then black within ~0.0065, the deepest band drawn flat after the
+  lights), so closed it reads as a dark smile line and opened as a hollow. Keep the upper-lip bead. What each part
+  fixes, in the order it went wrong:
+  - a flat slab cut right across shows the background through the shut mouth from the side; ray test it shut and
+    open (rise 0.15 leaks 51 / 196 rays, 0.3 leaks 7 / 125, 0.4 leaks 1 / 88 at a 0.3 rad bite); turning the jaw's
+    rest pose up to shut a flat front didn't seal the tip;
+  - separate pockets per side, with a solid core between, block the view: the user wants to see through the open
+    mouth;
   - a pocket stopped 0.05 under the surface leaves its back wall just behind the lips, where the open jaw stretches
     it into a bulging sheet that reads as **a lump in the mouth** (even near black);
   - a deep pocket run straight in (no rise) floors just above the jaw's curving skin: too thin to mesh, it shows
@@ -400,7 +405,7 @@ Shape
   mouth, run the slit right through the muzzle in front of the corners (the vaca's `SLIT.through`) and let the shut
   pose (`JAW_SHUT`, the whole gap) close it.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
-  in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
+  in the open mouth; a cavity right across must rise away from the jaw's skin, enough to seal the shut mouth (step 3).
 - The slit and pocket only suit a small bite (burro, llama). A wide gape (the cocodrilo) with it read as two flat
   plates round a dark box with the pocket's core standing up as a pillar, its teeth trimmed away: the user rejected
   it though the verifier scored it 7. Mesh the lower jaw as its own solid (the tortuga's `jaw`): the cut faces are the
