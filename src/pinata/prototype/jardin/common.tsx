@@ -69,7 +69,20 @@ export function Lights() {
  * piece in the way); `pick()` gives the next place it wants to go. It walks on its own clip in place while its group
  * slides and turns, so the building style is judged next to a real piñata at its real size (about 1.6 m).
  */
-export function Wanderer({ start, ground, pick, speed = 0.7 }: { start: [number, number]; ground: (x: number, z: number) => number | null; pick: () => [number, number]; speed?: number }) {
+export function Wanderer({
+  start,
+  ground,
+  pick,
+  speed = 0.7,
+  track,
+}: {
+  start: [number, number]
+  ground: (x: number, z: number) => number | null
+  pick: () => [number, number]
+  speed?: number
+  /** written every frame with where it is (x, z, radius, strength), for the crepe lawn to part around it */
+  track?: THREE.Vector4
+}) {
   const group = useRef<THREE.Group>(null)
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'walk', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
   const st = useRef({ x: start[0], z: start[1], y: 0, yaw: 0, goal: start, wait: 1 })
@@ -109,6 +122,7 @@ export function Wanderer({ start, ground, pick, speed = 0.7 }: { start: [number,
     if (y !== null) s.y += (y - s.y) * Math.min(1, dt * 10)
     g.position.set(s.x, s.y, s.z)
     g.rotation.y = s.yaw
+    track?.set(s.x, s.z, 0.9, 1)
   })
   return (
     <group ref={group}>
@@ -118,6 +132,15 @@ export function Wanderer({ start, ground, pick, speed = 0.7 }: { start: [number,
 }
 const ORIGIN: [number, number, number] = [0, 0, 0]
 const EYE: [number, number, number] = [6, 4, 8]
+
+/** dev only: the scene's camera and controls on `window.__jardin`, for pointing the camera from the console */
+export function DebugHandle() {
+  const st = useThree()
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __jardin: unknown }).__jardin = st
+  }, [st])
+  return null
+}
 
 /** Copies the renderer's last-frame counts (and anything else the variant wants shown) into a HUD element twice a second. */
 export function Counts({ out, extra }: { out: React.RefObject<HTMLElement | null>; extra?: () => string }) {
@@ -135,9 +158,9 @@ export function Counts({ out, extra }: { out: React.RefObject<HTMLElement | null
 
 export type JardinVariant = 'A' | 'B' | 'C'
 export const VARIANTS: { key: JardinVariant; name: string }[] = [
-  { key: 'A', name: 'Piezas en cuadrícula' },
-  { key: 'B', name: 'Bloques en la parcela' },
-  { key: 'C', name: 'Bloques en todo el parque' },
+  { key: 'A', name: 'Mosaico' },
+  { key: 'B', name: 'Crepé' },
+  { key: 'C', name: 'Pintado' },
 ]
 
 /** the floating switcher; ← / → cycle (dev builds only) */

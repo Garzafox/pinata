@@ -1,15 +1,16 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
-// How much Minecraft should building the garden plot be? Three variants, switchable with ?variant= (← / → too):
-//   A  ready-made paper pieces snapped onto a 1 m grid, plus digging / raising the ground
-//   B  half-metre voxel blocks, but only inside your plot; the park around it is hand-made
-//   C  1 m voxel blocks everywhere, the whole park streamed in chunks
-// A burro wanders each one, for scale and to judge the style next to a real piñata.
+// Garden builder, round 2 (round 1, how Minecraft-y building should be, settled on pieces over voxels: see git log).
+// The same garden on every variant: soft clay-like sculpting, four papercraft pieces and the first attract loop (a
+// monarca that visits, asks for 3 cempasúchil in bloom, a pond and a tree, and moves in). Only the ground differs:
+//   A  Mosaico   the piñatas' own tile-mosaic paper
+//   B  Crepé     a lawn of standing crepe cards that part around walkers
+//   C  Pintado   soft painted ground with paper grass tufts
+// ?variant= switches (← / → too).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Switcher } from '~/pinata/prototype/jardin/common'
-import { VariantA } from '~/pinata/prototype/jardin/VariantA'
-import { VariantB } from '~/pinata/prototype/jardin/VariantB'
-import { VariantC } from '~/pinata/prototype/jardin/VariantC'
+import { Garden } from '~/pinata/prototype/jardin/Garden'
+import { GROUNDS } from '~/pinata/prototype/jardin/grounds'
 
 export const Route = createFileRoute('/prototype/jardin')({
   validateSearch: z.object({ variant: z.enum(['A', 'B', 'C']).catch('A') }),
@@ -20,11 +21,10 @@ export const Route = createFileRoute('/prototype/jardin')({
 
 function Jardin() {
   const { variant } = Route.useSearch()
+  const style = GROUNDS.find((g) => g.key === variant)!
   return (
     <>
-      {variant === 'A' && <VariantA />}
-      {variant === 'B' && <VariantB />}
-      {variant === 'C' && <VariantC />}
+      <Garden key={variant} style={style} />
       <Switcher current={variant} />
     </>
   )

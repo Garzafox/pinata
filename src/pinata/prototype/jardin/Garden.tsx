@@ -1,0 +1,426 @@
+// PROTOTYPE — round 2 of the garden builder: the same page for every variant, only the ground differs (see grounds.tsx).
+// A 20 × 20 m plot in a rolling lawn. Sculpt it like clay (hold the button: a soft round brush raises, digs, flattens
+// or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
+// grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber'
+import { Line, OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import { Counts, DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
+import { buildCards, crepeMaterial, pompomCards } from './crepe'
+import { type GroundStyle } from './grounds'
+import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
+import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
+import { Confetti, Monarca, type Perch, type Phase, WANTED, type Wants, useConfetti, wantsMet } from './visitor'
+import s from './Jardin.module.css'
+
+const HALF = PLOT / 2
+const GROW_S = 40
+const BRUSH_R = 1.4
+
+type Tool = { kind: 'piece'; key: PropKey } | { kind: 'brush'; brush: Brush } | { kind: 'remove' }
+const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
+  { key: '1', label: 'Cempasúchil', color: '#f28c1b', tool: { kind: 'piece', key: 'maceta' } },
+  { key: '2', label: 'Árbol', color: '#3f9a45', tool: { kind: 'piece', key: 'arbol' } },
+  { key: '3', label: 'Nopal', color: '#63ab4b', tool: { kind: 'piece', key: 'nopal' } },
+  { key: '4', label: 'Comedero', color: '#a8733f', tool: { kind: 'piece', key: 'comedero' } },
+  { key: 'e', label: 'Elevar', color: '#a3cf6a', tool: { kind: 'brush', brush: 'raise' } },
+  { key: 'q', label: 'Excavar', color: '#3aa0d8', tool: { kind: 'brush', brush: 'dig' } },
+  { key: 'f', label: 'Aplanar', color: '#dcb97c', tool: { kind: 'brush', brush: 'flatten' } },
+  { key: 'g', label: 'Suavizar', color: '#c9a2b4', tool: { kind: 'brush', brush: 'smooth' } },
+  { key: 'x', label: 'Quitar', color: '#d9412b', tool: { kind: 'remove' } },
+]
+
+interface Placed {
+  id: number
+  key: PropKey
+  tx: number
+  tz: number
+  rot: number
+  /** game time it went in (the cempasúchil grows from then) */
+  at: number
+}
+const tileCentre = (t: number) => t - HALF + 0.5
+
+// ── the cempasúchil: five stems that sprout, bud and burst into crepe pompoms ───────────────────────────────────────
+
+const FLOWERS: [number, number, number][] = [
+  [0, 0, 0.44],
+  [0.14, 0.08, 0.36],
+  [-0.13, 0.1, 0.34],
+  [0.07, -0.15, 0.32],
+  [-0.09, -0.12, 0.38],
+]
+const flowerParts = (() => {
+  let cache: { pompom: THREE.BufferGeometry; leaf: THREE.BufferGeometry; crepe: THREE.Material; stem: THREE.BufferGeometry; stemMat: THREE.Material; bud: THREE.BufferGeometry } | null = null
+  return () => {
+    if (cache) return cache
+    const pompom = buildCards(pompomCards(0.1, 80, ['#ffa31a', '#ffb733', '#ff8a00', '#ffc94a'], 2)).geometry
+    const leaf = buildCards(
+      [0, 2.1, 4.2].map((a) => ({
+        p: [0, 0, 0] as [number, number, number],
+        up: [Math.cos(a), 0, Math.sin(a)] as [number, number, number],
+        dir: [0, 1, 0] as [number, number, number],
+        lift: 0.6,
+        len: 0.16,
+        wid: 0.07,
+        color: new THREE.Color('#3f9a45'),
+      })),
+    ).geometry
+    const stem = new THREE.CylinderGeometry(0.012, 0.016, 1, 5).translate(0, 0.5, 0)
+    cache = {
+      pompom,
+      leaf,
+      crepe: crepeMaterial().material,
+      stem,
+      stemMat: new THREE.MeshStandardMaterial({ color: '#3a8a3c', roughness: 1 }),
+      bud: new THREE.IcosahedronGeometry(0.045, 1),
+    }
+    return cache
+  }
+})()
+
+const growthOf = (p: Placed, now: number) => THREE.MathUtils.clamp((now - p.at) / GROW_S, 0, 1)
+
+function Flowers({ placed, clock }: { placed: Placed; clock: React.RefObject<number> }) {
+  const f = flowerParts()
+  const stems = useRef<(THREE.Object3D | null)[]>([])
+  const buds = useRef<(THREE.Object3D | null)[]>([])
+  const heads = useRef<(THREE.Object3D | null)[]>([])
+  const leaves = useRef<(THREE.Object3D | null)[]>([])
+  useFrame(() => {
+    const g = growthOf(placed, clock.current)
+    FLOWERS.forEach(([, , h], i) => {
+      const stemH = h * THREE.MathUtils.smoothstep(g, 0.05, 0.6)
+      stems.current[i]?.scale.set(1, Math.max(stemH, 0.001), 1)
+      leaves.current[i]?.scale.setScalar(THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2)
+      const bud = buds.current[i]
+      if (bud) {
+        bud.position.y = stemH
+        bud.scale.setScalar(g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : 0.001)
+      }
+      const head = heads.current[i]
+      if (head) {
+        head.position.y = stemH + 0.04
+        head.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(g, 0.62, 1)))
+      }
+    })
+  })
+  return (
+    <group position={[0, POT_TOP - 0.01, 0]}>
+      {FLOWERS.map(([x, z], i) => (
+        <group key={i} position={[x, 0, z]}>
+          <mesh ref={(o) => void (stems.current[i] = o)} geometry={f.stem} material={f.stemMat} />
+          <mesh ref={(o) => void (leaves.current[i] = o)} geometry={f.leaf} material={f.crepe} />
+          <mesh ref={(o) => void (buds.current[i] = o)} geometry={f.bud} material={f.stemMat} />
+          <mesh ref={(o) => void (heads.current[i] = o)} geometry={f.pompom} material={f.crepe} rotation-y={i} />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function Piece({ placed, y, clock, onRemove, removing }: { placed: Placed; y: number; clock: React.RefObject<number>; onRemove: () => void; removing: boolean }) {
+  const built = prop(placed.key)
+  return (
+    <group
+      position={[tileCentre(placed.tx), y, tileCentre(placed.tz)]}
+      rotation-y={(-placed.rot * Math.PI) / 2}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.delta <= 4 && removing) onRemove()
+      }}
+      onContextMenu={(e) => {
+        e.stopPropagation()
+        onRemove()
+      }}
+    >
+      {built.meshes.map((m, i) => (
+        <mesh key={i} geometry={m.geometry} material={m.material} />
+      ))}
+      {placed.key === 'maceta' && <Flowers placed={placed} clock={clock} />}
+    </group>
+  )
+}
+
+// ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Sculpts under the held brush every frame, repaints the ground, and draws the brush's ring. */
+function Sculptor({ field, brush, style, ring }: { field: Heightfield; brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>; style: GroundStyle; ring: React.RefObject<THREE.Mesh | null> }) {
+  useFrame((_, raw) => {
+    const b = brush.current
+    if (b.on && b.kind) {
+      field.sculpt(b.kind, b.x, b.z, BRUSH_R, Math.min(raw, 0.05))
+      style.paint?.(field)
+    }
+    const r = ring.current
+    if (r) {
+      r.visible = b.show && !!b.kind
+      r.position.set(b.x, field.at(b.x, b.z) + 0.06, b.z)
+    }
+  })
+  return null
+}
+
+export function Garden({ style }: { style: GroundStyle }) {
+  const field = useMemo(() => new Heightfield(), [])
+  const material = useMemo(() => style.material(), [style])
+  useEffect(() => style.paint?.(field), [style, field])
+
+  const [toolIdx, setToolIdx] = useState(0)
+  const [rot, setRot] = useState(0)
+  const [pieces, setPieces] = useState<Placed[]>([])
+  const [hover, setHover] = useState<[number, number] | null>(null)
+  const [version, setVersion] = useState(0)
+  const [speed, setSpeed] = useState(1)
+  const [phase, setPhase] = useState<Phase>('away')
+  const [toast, setToast] = useState<string | null>(null)
+  const [, setTick] = useState(0)
+  const occ = useMemo(() => new Int32Array(PLOT * PLOT).fill(-1), [])
+  const nextId = useRef(1)
+  const clock = useRef(0)
+  const speedRef = useRef(speed)
+  speedRef.current = speed
+  const piecesRef = useRef(pieces)
+  piecesRef.current = pieces
+  const controls = useRef<{ enabled: boolean } | null>(null)
+  const brush = useRef({ on: false, kind: null as Brush | null, x: 0, z: 0, show: false })
+  const ring = useRef<THREE.Mesh>(null)
+  const hud = useRef<HTMLParagraphElement>(null)
+  const walkers = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector4()), [])
+  const confetti = useConfetti()
+  const tool = TOOLS[toolIdx]!.tool
+  brush.current.kind = tool.kind === 'brush' ? tool.brush : null
+
+  // build the pieces ahead of the first click (the tree takes a moment)
+  useEffect(() => {
+    const keys: PropKey[] = ['maceta', 'arbol', 'nopal', 'comedero']
+    const ids = keys.map((k, i) => setTimeout(() => prop(k), 300 + i * 150))
+    return () => ids.forEach(clearTimeout)
+  }, [])
+  // the HUD's numbers (growth, the pond) refresh twice a second
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 500)
+    return () => clearInterval(id)
+  }, [])
+  // let go of the brush anywhere
+  useEffect(() => {
+    const up = () => {
+      if (!brush.current.on) return
+      brush.current.on = false
+      if (controls.current) controls.current.enabled = true
+      setVersion((v) => v + 1)
+    }
+    addEventListener('pointerup', up)
+    return () => removeEventListener('pointerup', up)
+  }, [])
+
+  useHotkeys((k) => {
+    const i = TOOLS.findIndex((t) => t.key === k)
+    if (i >= 0) setToolIdx(i)
+    if (k === 'r') setRot((r) => (r + 1) % 4)
+  })
+
+  const wants: Wants = {
+    blooms: pieces.filter((p) => p.key === 'maceta' && growthOf(p, clock.current) >= 1).length,
+    water: field.pondArea(),
+    trees: pieces.filter((p) => p.key === 'arbol').length,
+  }
+
+  const perches = (): Perch[] => {
+    const now = clock.current
+    const out: Perch[] = []
+    for (const p of piecesRef.current) {
+      const x = tileCentre(p.tx)
+      const z = tileCentre(p.tz)
+      const y = field.at(x, z)
+      if (p.key === 'maceta' && growthOf(p, now) >= 1) out.push({ p: new THREE.Vector3(x, y + POT_TOP + FLOWERS[0]![2] + 0.1, z), kind: 'flower' })
+      if (p.key === 'arbol') {
+        const a = (-p.rot * Math.PI) / 2
+        const [rx, ry, rz] = TREE_ROOST
+        out.push({ p: new THREE.Vector3(x + rx * Math.cos(a) + rz * Math.sin(a), y + ry, z - rx * Math.sin(a) + rz * Math.cos(a)), kind: 'tree' })
+      }
+    }
+    return out
+  }
+
+  const free = (tx: number, tz: number) =>
+    tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] === -1 && field.at(tileCentre(tx), tileCentre(tz)) > WATER + 0.08
+  const remove = (p: Placed) => {
+    occ[p.tz * PLOT + p.tx] = -1
+    setPieces((ps) => ps.filter((q) => q.id !== p.id))
+  }
+  const tileOf = (e: ThreeEvent<PointerEvent | MouseEvent>): [number, number] => [Math.floor(e.point.x + HALF), Math.floor(e.point.z + HALF)]
+
+  const ground = (x: number, z: number) => {
+    if (Math.abs(x) > 15 || Math.abs(z) > 15) return null
+    const tx = Math.floor(x + HALF)
+    const tz = Math.floor(z + HALF)
+    if (tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1) return null
+    const y = field.at(x, z)
+    return y < WATER + 0.06 ? null : y
+  }
+  const pick = (): [number, number] => {
+    const feeders = piecesRef.current.filter((p) => p.key === 'comedero')
+    if (feeders.length && Math.random() < 0.5) {
+      const p = feeders[Math.floor(Math.random() * feeders.length)]!
+      return [tileCentre(p.tx), tileCentre(p.tz) + 1.1]
+    }
+    return [(Math.random() - 0.5) * PLOT * 0.9, (Math.random() - 0.5) * PLOT * 0.9]
+  }
+
+  // the plot's chalk outline, laid on the ground (again after each stroke)
+  const outline = useMemo(() => {
+    const pts: [number, number, number][] = []
+    const edge = (x0: number, z0: number, x1: number, z1: number) => {
+      for (let t = 0; t <= 1; t += 0.025) {
+        const x = x0 + (x1 - x0) * t
+        const z = z0 + (z1 - z0) * t
+        pts.push([x, field.at(x, z) + 0.04, z])
+      }
+    }
+    edge(-HALF, -HALF, HALF, -HALF)
+    edge(HALF, -HALF, HALF, HALF)
+    edge(HALF, HALF, -HALF, HALF)
+    edge(-HALF, HALF, -HALF, -HALF)
+    return pts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [field, version])
+
+  const ghostOk = hover && tool.kind === 'piece' ? free(...hover) : false
+  const phaseLabel: Record<Phase, string> = {
+    away: 'no ha llegado — planta cempasúchil y deja que florezca',
+    visiting: 'de visita: ¿le das lo que quiere?',
+    leaving: 'se va… volverá',
+    resident: 'vive en tu jardín ♥',
+  }
+  const growing = pieces.filter((p) => p.key === 'maceta').map((p) => growthOf(p, clock.current))
+
+  return (
+    <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
+      <Canvas flat dpr={[1, 2]} camera={{ position: [15, 13, 21], fov: 40, near: 0.1, far: 1500 }}>
+        <Lights />
+        <Horizon />
+        <Clock clock={clock} speed={speedRef} />
+        {/* the far lawn: four strips round the shaped ground, leaving its hole (so a dug pond isn't covered) */}
+        {[[0, -159, 600, 282], [0, 159, 600, 282], [-159, 0, 282, 36.2], [159, 0, 282, 36.2]].map(([x, z, w, d], i) => (
+          <mesh key={i} rotation-x={-Math.PI / 2} position={[x!, -0.03, z!]} raycast={() => null}>
+            <planeGeometry args={[w!, d!]} />
+            <meshStandardMaterial color={style.far} roughness={1} />
+          </mesh>
+        ))}
+        <mesh
+          geometry={field.geometry}
+          material={material}
+          onPointerMove={(e) => {
+            brush.current.x = e.point.x
+            brush.current.z = e.point.z
+            brush.current.show = inPlot(e.point.x, e.point.z)
+            walkers[2]!.set(e.point.x, e.point.z, 0.45, 0.8)
+            const t = tileOf(e)
+            if (!hover || hover[0] !== t[0] || hover[1] !== t[1]) setHover(t)
+          }}
+          onPointerOut={() => {
+            brush.current.show = false
+            walkers[2]!.w = 0
+            setHover(null)
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || tool.kind !== 'brush' || !inPlot(e.point.x, e.point.z)) return
+            brush.current.on = true
+            if (controls.current) controls.current.enabled = false
+          }}
+          onClick={(e) => {
+            if (e.delta > 4 || tool.kind !== 'piece') return
+            const [tx, tz] = tileOf(e)
+            if (!free(tx, tz)) return
+            occ[tz * PLOT + tx] = nextId.current
+            setPieces((ps) => [...ps, { id: nextId.current++, key: tool.key, tx, tz, rot, at: clock.current }])
+          }}
+        />
+        <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null}>
+          <planeGeometry args={[PLOT, PLOT]} />
+          <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
+        </mesh>
+        {style.Decor && <style.Decor field={field} walkers={walkers} />}
+        <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} />
+        {pieces.map((p) => (
+          <Piece key={p.id} placed={p} y={field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03} clock={clock} removing={tool.kind === 'remove'} onRemove={() => remove(p)} />
+        ))}
+        {hover && tool.kind === 'piece' && (
+          <mesh position={[tileCentre(hover[0]), field.at(tileCentre(hover[0]), tileCentre(hover[1])) + 0.04, tileCentre(hover[1])]} rotation-x={-Math.PI / 2} raycast={() => null}>
+            <planeGeometry args={[0.96, 0.96]} />
+            <meshBasicMaterial color={ghostOk ? '#fff6e0' : '#ff5a5a'} transparent opacity={0.45} depthWrite={false} />
+          </mesh>
+        )}
+        <mesh ref={ring} rotation-x={-Math.PI / 2} raycast={() => null} visible={false}>
+          <ringGeometry args={[BRUSH_R - 0.08, BRUSH_R, 48]} />
+          <meshBasicMaterial color="#fff6e0" transparent opacity={0.8} depthWrite={false} />
+        </mesh>
+        <Sculptor field={field} brush={brush} style={style} ring={ring} />
+        <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
+        <Monarca
+          perches={perches}
+          wants={wants}
+          phase={phase}
+          onPhase={setPhase}
+          onMoveIn={(at) => {
+            confetti.burst(at)
+            setToast('¡La monarca se mudó a tu jardín!')
+            setTimeout(() => setToast(null), 4000)
+          }}
+          track={walkers[1]!}
+        />
+        <Confetti c={confetti} />
+        <OrbitControls ref={controls as never} makeDefault target={[0, 0, 0]} maxPolarAngle={1.42} minDistance={4} maxDistance={60} enableDamping />
+        <Counts out={hud} />
+        <DebugHandle />
+      </Canvas>
+      <div className={s.bar} role="toolbar" aria-label="Pieces and tools">
+        {TOOLS.map((t, i) => (
+          <button key={t.key} type="button" className={s.slot} aria-pressed={i === toolIdx} onClick={() => setToolIdx(i)}>
+            <span className={s.swatch} style={{ background: t.color }} />
+            {t.label}
+            <span className={s.key}>{t.key.toUpperCase()}</span>
+          </button>
+        ))}
+      </div>
+      {toast && <p className={s.toast}>{toast}</p>}
+      <section className={s.panel} aria-label="Garden state">
+        <p className={s.title}>
+          {style.key} · {style.name} — {style.blurb}
+        </p>
+        <Hint>
+          {tool.kind === 'brush'
+            ? 'Hold and drag on the plot to sculpt · drag off it: orbit'
+            : tool.kind === 'piece'
+              ? `Click a tile: place ${TOOLS[toolIdx]!.label} · R: turn · right-click a piece: remove`
+              : 'Click a piece to remove it'}
+          {'\nDrag: orbit · scroll: zoom'}
+        </Hint>
+        <p className={s.stats}>
+          {`Monarca: ${phaseLabel[phase]}\n` +
+            `  ${wants.blooms >= WANTED.blooms ? '✓' : '○'} ${Math.min(wants.blooms, WANTED.blooms)}/${WANTED.blooms} en flor` +
+            `${growing.length ? ` (${growing.map((g) => (g >= 1 ? '✿' : `${Math.round(g * 100)}%`)).join(' ')})` : ''}\n` +
+            `  ${wants.water >= WANTED.water ? '✓' : '○'} agua ${wants.water.toFixed(1)}/${WANTED.water} m² · ${wants.trees >= WANTED.trees ? '✓' : '○'} árbol ${wants.trees}/${WANTED.trees}` +
+            `${wantsMet(wants) && phase === 'away' ? '\n  all set: it comes with the next bloom' : ''}`}
+        </p>
+        <div className={s.row}>
+          Tiempo
+          {[1, 4, 10].map((k) => (
+            <button key={k} type="button" className={s.chip} aria-pressed={speed === k} onClick={() => setSpeed(k)}>
+              ×{k}
+            </button>
+          ))}
+        </div>
+        <p ref={hud} className={s.stats} />
+      </section>
+    </div>
+  )
+}
+
+/** the garden's clock: game seconds, sped up by the panel's Tiempo */
+function Clock({ clock, speed }: { clock: React.RefObject<number>; speed: React.RefObject<number> }) {
+  useFrame((_, dt) => void (clock.current += Math.min(dt, 0.1) * speed.current))
+  return null
+}
