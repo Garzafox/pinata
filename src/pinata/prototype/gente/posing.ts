@@ -2,13 +2,13 @@
 // clip or a shared one, its stride and its grip.
 import type { AnimControls } from '../paper/AnimPanel'
 import { CLIPS, FROZEN, type HumanoClip, type Pose } from '../humano/pose'
-import type { GenteVariant } from './gente'
-import { MOTIONS } from './looks'
+import type { GenteVariant, Look } from './gente'
+import { motionOf } from './looks'
 
-export function poseOf(variant: GenteVariant, anim: AnimControls, freeze: boolean): Pose {
+export function poseOf(variant: GenteVariant, anim: AnimControls, freeze: boolean, look?: Look): Pose {
   const v = anim.values
   // a long skirt or robe takes shorter steps, so the knees stay under it
-  const motion = MOTIONS[variant]
+  const motion = motionOf(variant, look)
   const amounts = { arms: v.arms ?? 1, legs: (v.legs ?? 1) * motion.stride, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
   const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
   const own = motion.more?.[anim.clip] ?? (anim.clip === 'special' ? motion.special : null)
