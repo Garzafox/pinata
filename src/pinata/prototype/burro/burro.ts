@@ -584,9 +584,10 @@ const LIP = 0.0085
  * at head-local x `back` (the corners), with its edges rounded by `k`.
  */
 const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.032, hMaxDown: 0.02, rise: 0.8, depth: 0.09, depthMid: 0.035, core: [0.035, 0.07] as [number, number], back: 0.135, k: 0.01 }
-/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): plum just
- * inside the lips, then the dark of the pocket */
-const SLIT_INK = 1.1
+/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): a thin
+ * plum rim just inside the lips, then flat black within about 0.0065 of the surface. Slower (1.1), the open mouth
+ * showed rings of plum and dark plum round the black, outlining a rounded shape that read as an object inside. */
+const SLIT_INK = 4
 /** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
  * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
  * round the hinge, from head-local x `fade[1]` back to `fade[0]` (behind it the lips stay together) */
