@@ -1,5 +1,5 @@
 // PROTOTYPE — el murciélago hovering on a plain stage (?view=side|threequarter|front|top|withfox, plus close-up views
-// face|mouth|hang; ?clip=fly|hang|eat|glide; ?freeze=1, with ?at=<s>: the clip held at that time),
+// face|mouth|hang; ?clip=fly|hang|eat|glide|attack; ?freeze=1, with ?at=<s>: the clip held at that time),
 // with the animation panel. Same paper, lights and eye as the fox, the colibrí and the burro so they read as one
 // world; `withfox` hovers it by the fox, at its real size.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
@@ -40,6 +40,7 @@ import {
   type Murcielago,
   REGIONS,
   applyPose,
+  attackPose,
   eatPose,
   flyPose,
   glidePose,
@@ -48,7 +49,7 @@ import {
 import s from './Murcielago.module.css'
 
 export type MurcielagoView = 'side' | 'threequarter' | 'front' | 'top' | 'withfox' | 'face' | 'mouth' | 'hang'
-export type MurcielagoClip = 'fly' | 'hang' | 'eat' | 'glide'
+export type MurcielagoClip = 'fly' | 'hang' | 'eat' | 'glide' | 'attack'
 
 /** where the bat's middle hovers (world) */
 const HOVER_Y = 0.75
@@ -213,7 +214,8 @@ function batSkin(m: Murcielago, paper: PaperMode, strips: StripLook, tiles: Tile
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see flyPose / hangPose / eatPose / glidePose). */
+/** The animation panel: which clip, and how much of each motion (see flyPose / hangPose / eatPose / glidePose /
+ * attackPose). */
 const BAT_ANIM: AnimSpec = {
   pinata: 'murcielago',
   clips: [
@@ -221,6 +223,7 @@ const BAT_ANIM: AnimSpec = {
     { key: 'hang', label: 'Hang (idle)' },
     { key: 'eat', label: 'Eat (pitaya)' },
     { key: 'glide', label: 'Glide' },
+    { key: 'attack', label: 'Attack' },
   ],
   duration: 7,
   channels: [
@@ -233,7 +236,10 @@ const BAT_ANIM: AnimSpec = {
   ],
 }
 
-const CLIPS = { fly: flyPose, hang: hangPose, eat: eatPose, glide: glidePose } as const
+/** how far the tongue draws back into the mouth (the attack's hiss) */
+const TONGUE_BACK = 0.03
+
+const CLIPS = { fly: flyPose, hang: hangPose, eat: eatPose, glide: glidePose, attack: attackPose } as const
 
 /** the pitaya (a dragon fruit: magenta, with green-tipped scales) and its stem */
 const FRUIT = { r: [0.066, 0.084, 0.066] as V3, scales: 26 }
@@ -402,6 +408,8 @@ function MurcielagoModel({
     tongue.scale.set(...m.tongue.r)
     tongue.position.set(...m.tongue.c)
     attach[JAW_BONE]!.add(tongue)
+    // where the tongue draws back to (tongueBack 1): toward the throat, below the head's pivot
+    const tongueIn = new THREE.Vector3(...m.pivots[HEAD_BONE]!).sub(tongue.position).setLength(TONGUE_BACK).add(tongue.position)
     const canines = m.canines.map((c) => {
       const g = new THREE.ConeGeometry(c.r, c.len, 8)
       g.rotateX(Math.PI)
@@ -428,7 +436,7 @@ function MurcielagoModel({
       for (const c of canines) c.geometry.dispose()
       for (const mm of mouthMats) mm.dispose()
     }
-    return { group, body, bones, wings, cloak, flapMeshes, headAttach: attach[HEAD_BONE]!, tongue, canines, dispose }
+    return { group, body, bones, wings, cloak, flapMeshes, headAttach: attach[HEAD_BONE]!, tongue, tongueAt: tongue.position.clone(), tongueIn, canines, dispose }
   }, [m, paper, flaps, look, tileLook, eye])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -504,6 +512,7 @@ function MurcielagoModel({
     applyPose(rig.bones, m.pivots, pose, m.jawShut)
     const open = pose.jaw > 0.07
     rig.tongue.visible = open
+    rig.tongue.position.lerpVectors(rig.tongueAt, rig.tongueIn, pose.tongueBack)
     for (const c of rig.canines) c.visible = open
     rig.group.updateMatrixWorld()
     updateEyes(state.camera, pose.blink)
@@ -572,7 +581,7 @@ export function MurcielagoStage({
   paper: PaperMode
   flaps?: boolean
   knobs?: string
-  /** the animation to start with (fly | hang | eat | glide) */
+  /** the animation to start with (fly | hang | eat | glide | attack) */
   clip?: MurcielagoClip
   /** with freeze: hold the clip at this time (s) instead of the flying pose */
   at?: number

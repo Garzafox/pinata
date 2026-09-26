@@ -1675,8 +1675,9 @@ export interface BatPose {
   headRoll: number
   /** the head moved off its pivot (root space): the hang's head stands clear of the chest */
   headShift: V3
-  /** the jaw's opening (rad) from shut */
+  /** the jaw's opening (rad) from shut, and the tongue drawn back into the mouth (0 at rest … 1: the attack's hiss) */
   jaw: number
+  tongueBack: number
   /** ears: tipped back, spread out (clamped, see EAR_RANGE), and each one's own twitch back */
   earBack: number
   earOut: number
@@ -1713,6 +1714,7 @@ const REST: BatPose = {
   headRoll: 0,
   headShift: [0, 0, 0],
   jaw: 0,
+  tongueBack: 0,
   earBack: 0,
   earOut: 0,
   twitch: [0, 0],
@@ -1915,6 +1917,67 @@ export function eatPose(t: number, a: BatAmount = BAT_AMOUNT): BatPose {
     fan: b.fan,
     hip: 0.1 * a.legs,
     knee: 0.12 * a.legs,
+  }
+}
+
+/** the attack's length (s); its beats (s): the threat (rear back, hiss), the lunge, the bite snapping shut, back */
+export const ATTACK_T = 3.2
+const ATK = { rear: [0.1, 0.55], hiss: [0.35, 0.6], lunge: [0.95, 1.18], snap: [1.2, 1.28], back: [1.5, 2.2], calm: [2.2, 2.5] }
+/** the hiss's gape and the lunge's (rad), how far it rears back and lunges (x) */
+const ATTACK_JAW = { hiss: 0.46, lunge: 0.52 }
+const ATTACK_REACH = { rear: -0.07, lunge: 0.2 }
+/** the moment ?view=attack freezes at: the lunge, jaws wide */
+export const ATTACK_KEY = 1.12
+
+/** Attacking on the wing: rears back with fast shallow wingbeats, wings flared high, ears pinned, a wide hissing gape
+ * with the canines bared; then a lunge forward and down on one big downstroke, the jaws snap shut on the bite with a
+ * short shake, and it pulls back to hover, the hiss fading. */
+export function attackPose(t: number, a: BatAmount = BAT_AMOUNT): BatPose {
+  const tt = (t * a.rate) % ATTACK_T
+  const on = (k: number[], x: number) => smooth(k[0]!, k[1]!, x)
+  const threat = on(ATK.rear, tt) * (1 - on(ATK.back, tt))
+  const hiss = on(ATK.hiss, tt) * (1 - on(ATK.lunge, tt))
+  const lunge = on(ATK.lunge, tt) * (1 - on(ATK.back, tt))
+  const snap = on(ATK.snap, tt)
+  // the jaw: wide in the hiss, wider through the lunge, snapped shut, a smaller hiss as it backs off, shut by the calm
+  const regape = on([1.55, 1.75], tt) * (1 - on(ATK.calm, tt))
+  const gape = (ATTACK_JAW.hiss * hiss + ATTACK_JAW.lunge * on(ATK.lunge, tt) * (1 - snap)) * (1 - regape) + 0.22 * regape
+  // a short shake of the head after the bite, and a tremble in the hiss
+  const shake = Math.exp(-(((tt - 1.34) / 0.1) ** 2)) * Math.sin(2 * Math.PI * 7 * tt)
+  const tremble = hiss * 0.02 * Math.sin(2 * Math.PI * 11 * tt)
+  // quick shallow beats in the threat, wings held high; the lunge is one long downstroke, the hand fully spread
+  const b = wingbeat(t * a.rate, FLAP_T * (1 - 0.3 * threat), (1 - 0.45 * threat) * a.flap)
+  // the wings swept down through the lunge and held there through the bite, then back into the beat
+  const down = on(ATK.lunge, tt) * (1 - on([1.3, 1.55], tt))
+  const flare = threat * (1 - lunge)
+  const w = 1 - down
+  return {
+    ...REST,
+    offset: [
+      (ATTACK_REACH.rear * threat * (1 - lunge) + ATTACK_REACH.lunge * lunge) * a.bob,
+      (-0.025 * b.c * w + 0.05 * flare - 0.06 * lunge) * a.bob,
+      0,
+    ],
+    pitch: 0.06 + (0.2 * flare - 0.22 * lunge) * a.bob,
+    headPitch: (-0.2 * flare - 0.12 * lunge + tremble) * a.head,
+    headYaw: 0.14 * shake * a.head,
+    headRoll: 0.1 * shake * a.head,
+    jaw: gape * a.head,
+    // the tongue kept in: lolling out past the lip it read as a playful blep, not a hiss
+    tongueBack: 1,
+    earBack: (0.18 + 0.37 * threat) * a.ears,
+    earOut: 0.12 * threat * a.ears,
+    elev: (b.elev + 0.35 * flare) * w - 0.5 * down * a.flap,
+    sweep: b.sweep * w + 0.25 * down * a.flap,
+    twist: b.twist * w - 0.1 * down * a.flap,
+    elbow: b.elbow * w,
+    wrist: b.wrist * w,
+    fan: b.fan * w,
+    hip: (0.06 + 0.25 * lunge) * a.legs,
+    knee: (0.12 + 0.2 * threat) * a.legs,
+    spread: 0.15 * lunge * a.legs,
+    // eyes narrowed in the threat
+    blink: 0.32 * threat * (1 - lunge * 0.5),
   }
 }
 
