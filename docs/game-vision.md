@@ -61,8 +61,8 @@ their own: each gets built when a step needs it (flora and building pieces in st
 
 | Step | What | Status |
 | --- | --- | --- |
-| 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | next |
-| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5); next: more piñatas |
+| 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | walk mode done (the gardener explores the plot and hills; B edits); next: the real map |
+| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5): five piñatas; next: saving, a day |
 | 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
 | 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
 | 5 | **Night**: sour piñatas and corrupted zones | not started |
@@ -108,7 +108,16 @@ the park.
 character when exploring or walking round the farm. The gardener comes from a **character builder** (masks, clothes…,
 building on the `gente` studies).
 
-**Want bubbles must stay small.** On a phone, the bubble listing a passing piñata's wants covers most of the screen.
+**Want bubbles must stay small.** On a phone, the bubble listing a passing piñata's wants covered most of the screen;
+it's now a chip of small icons, with the full list in the panel (round 8).
+
+**Five piñatas come to the garden** (round 8), each noticing it for its own reason and wanting its own things: the
+monarca (cempasúchil in bloom, water, a tree), the gallo (a comedero, a tree, nopales), the cerdo (a mud wallow, a
+comedero, level room), the ajolote (a deep pond, a tree by the water, a monarca living there) and the tortuga (a sandy
+bank, cantera by the water, quiet). Visitors that don't get what they want leave and come back later.
+
+**Walk mode** (after round 8): the garden opens as the gardener (the Piñatero, for now), walking where you tap or with
+WASD, into the hills round the plot; B switches to editing with the cursor. Walking up to a resident shows its name.
 
 ## 6. Performance
 
