@@ -177,7 +177,7 @@ const BELL_SIZE = 1.45
 const SWING = { len: 0.1 * BELL_SIZE * VACA_SCALE, g: 4.5, damp: 2.6, back: 0.2, fwd: 0.38, side: 0.55 }
 /** as the neck lowers to graze, the forward swing's limit closes to this (rad from the throat's normal) by `neck`
  * (rad, lowered): the bell then lies back along the throat, clear of the lowered jaw */
-const GRAZE_SWING = { fwd: 0.35, neck: -0.6 }
+const GRAZE_SWING = { fwd: 0.6, neck: -0.6 }
 
 /** A flared bell (a lathe of its wall, out and back in, so its mouth is open), its clapper and its loop. */
 function bellMesh() {

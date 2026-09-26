@@ -40,13 +40,15 @@ export const TILE_W = 0.032
 export const TILE_H = 0.025
 /** Region grid cell. */
 export const VOX = 0.0227
-/** Mesher cell size. */
-const MESH_H = 0.011
+/** Mesher cell size: the burro's 0.011 in drawn units, so the mesh is as fine relative to the model as every other
+ * animal's (at 0.011 world the 1.5× body had 2.25× the cells: ~92k triangles after simplifying, against 34–51k). */
+const MESH_H = 0.011 * VACA_SCALE
 /**
- * The body's simplification: the surface moves at most 0.002 (a fifth of a mesher cell). The normals' weight is what
- * the tiles need (below 8 the paper along a colour edge picks up notches of the neighbouring plane's tiles).
+ * The body's simplification: the surface moves at most 0.004 (a quarter of a mesher cell), 136k → 46k triangles
+ * (0.002 kept 75k; the other four-legged animals are 34–51k). The normals' weight is what the tiles need (below 8 the
+ * paper along a colour edge picks up notches of the neighbouring plane's tiles).
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal: 8, planeBias: 4 } }
 /** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 
@@ -214,6 +216,19 @@ let HEAD_K = 1.16
 /** the shape's settings over BASE_V (v2 r4's chosen B): `pitch` extra nose-down about the poll (rad), `neckDy` the
  * neck's end lower, `wedge` the cattle-wedge resculpt (0..1), `frame` the thick neck, dewlap and deep brisket (0..1) */
 const SHAPE = { pitch: 0, neckDy: 0, wedge: 1, frame: 0 }
+/** v2 r6: the baseline is r5's C (cattle carriage: the crest continues the topline, drops to the poll at withers
+ * height, the head hung in front of the chest) with the neck fix: the neck's middle slim (NECK_R[1] 0.14) and raised by
+ * as much (the crest stays), a small throat fill, so a throat latch shows behind B's deeper jowls, and A's dewlap as the
+ * neck's underline. The settings: `pitch` extra nose-down about the poll (rad); `neckDx`/`neckDy` the neck's end (and the
+ * head) forward/up; `pollDy` the poll up again over the neck's end; `midDy` the neck's mid point up; `neckR` added to the
+ * neck's radii (withers, mid, end); `throat` the throat's size; `fill` the throat fill's size; `jowl` the jowls' depth;
+ * `dewlap` [dx, dy, extra depth, width ×]; `collar` [cx, cy, dirx, diry] on the neck's axis; `grass` the eat tuft
+ * [x, h]; `hood` a chocolate hood over the head and the neck up to the collar; `shoulder` a point-of-shoulder bulge */
+type N3 = [number, number, number]
+type N4 = [number, number, number, number]
+/** v2 r6's pick (C: paint and band it): a Holstein chocolate hood to the collar over a cream throat, the collar in a
+ * neck waist, a point-of-shoulder bulge */
+const VAR = { earX: 0, pitch: -0.34, neckDx: 0.07, neckDy: -0.01, pollDy: 0.02, midDy: 0.09, neckR: [0.03, -0.06, -0.075] as N3, throat: 1, fill: 0.5, jowl: 1.18, dewlap: [0.07, 0.02, 0, 1] as N4, collar: [0.72, 0.84, 0.99, 0.08] as N4, grass: [1.16, 0.3] as [number, number], hood: true, shoulder: 1 }
 /** v2 r3 baseline = r2's A (carriage: pitch −0.22, neck end −0.08 → now −0.12 for a level crest, head +0.04 forward)
  * on r1's B head (0.8, face ×0.78, dy −0.05) and C's barrel; plus B's eyes (wedge's eye numbers) and C's brisket/throat */
 const BASE_V = { skull: 0.8, grass: [1.03, 0.3] as const, head: 0.8, face: 0.78, dy: -0.05, belly: 0.08, breast: 0.048, udder: 0.042, legs: 0.06, pitch: -0.22, neckDy: -0.12, headDx: 0.04, collar: [0.74, 0.835, 0.99, 0.08] as const, eyeW: 1, mass: 0.6 }
@@ -463,8 +478,9 @@ interface Ear {
 /** One ear: a round cone chain straight out sideways (drooping a little), flattened front to back, face cupped. */
 function earPart(side: 1 | -1): Ear {
   // rooted on the skull's sides, just below and behind the horns
-  const base = hat([-0.15, 0.02, 0.145 * side])
-  const d = norm([-0.68, -0.3, side])
+  const base = hat([-0.15 + VAR.earX, 0.02, 0.145 * side])
+  // (r5: flatter and less raked, so in profile the leaf stands off behind the skull)
+  const d = norm([-0.6, -0.12, side])
   // the cupped face looks forward (and a touch up)
   const fv = norm(tangent([1, 0.12, 0], d))
   const n = 10
@@ -542,6 +558,8 @@ function bodyParts(): Part[] {
     parts.push(ellipsoid('pin', [PIN.c[0], PIN.c[1], PIN.c[2] * side], PIN.r, PIN.k))
   }
   parts.push(tube('neck', NECK_PTS, NECK_R, 0.12))
+  // r6 C: the point of the shoulder, its own soft round at the chest's front corners
+  if (SHOULDER > 0) for (const z of [1, -1]) parts.push(ellipsoid('breast', [0.6, 0.78, 0.2 * z], [0.1 * SHOULDER, 0.12 * SHOULDER, 0.09 * SHOULDER], 0.08))
   parts.push(ellipsoid('dewlap', DEWLAP.c, DEWLAP.r, DEWLAP.k, [DEWLAP.along, [-DEWLAP.along[1], DEWLAP.along[0], 0], [0, 0, 1]]))
   parts.push(ellipsoid('dewlap', THROAT.c, THROAT.r, THROAT.k, [THROAT.along, [-THROAT.along[1], THROAT.along[0], 0], [0, 0, 1]]))
   parts.push(ellipsoid('dewlap', THROAT_FILL.c, THROAT_FILL.r, THROAT_FILL.k))
@@ -671,11 +689,14 @@ const patched = (p: V3, jit: number) => {
 const COLLAR = { c: [0.54, 0.857, 0] as V3, dir: norm([0.88, 0.47, 0]), band: 0.042, under: 0.2 }
 /** (four bands, each over two tiles wide: five of barely more than a tile stepped into each other across the neck's
  * diagonal and read as chevrons, scrambled where the neck lowers) */
-const COLLAR_BANDS: Region[] = ['turquoise', 'hotpink']
+const COLLAR_BANDS: Region[] = ['turquoise', 'hotpink', 'yellow']
 const collarS = (p: V3) => dot(sub(p, COLLAR.c), COLLAR.dir)
-const COLLAR_PARTS = new Set(['neck', 'dewlap', 'jowl', 'cranium', 'poll'])
+const COLLAR_PARTS = new Set(['neck', 'dewlap'])
 
 const HEAD_PARTS = new Set(['cranium', 'poll', 'jowl', 'face', 'muzzleEnd', 'chin'])
+/** r6 C: the chocolate hood (head and the neck ahead of the collar, over a cream throat); the shoulder bulge's size */
+let HOOD = false
+let SHOULDER = 0
 
 /** Region layout. `jit` is ±half a tile (model units) per region cell, so every boundary steps. */
 function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
@@ -706,7 +727,10 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
     const s = collarS(p)
     // (r4: a strap round the neck only, not down the dewlap's drape: a sash)
     if (s > 0 && s < COLLAR_BANDS.length * COLLAR.band && p[1] > COLLAR.c[1] - COLLAR.under) return COLLAR_BANDS[Math.floor(s / COLLAR.band)]!
+    // r6 C: the hood on the neck ahead of the collar, the throat under it cream
+    if (HOOD && s >= COLLAR_BANDS.length * COLLAR.band) return name === 'neck' && p[1] + jit > COLLAR.c[1] - 0.06 + 0.25 * (p[0] - COLLAR.c[0]) ? 'choc' : 'cream'
   }
+  if (HOOD && HEAD_PARTS.has(name)) return name === 'chin' ? 'cream' : 'choc'
   return patched(p, jit) ? 'choc' : 'cream'
 }
 
@@ -1574,7 +1598,11 @@ export function buildVaca(eyeScale0: number, flapSettings: OutlineFlapSettings, 
   // the bell hangs from the collar's lowest point, under the throat
   const axis = add(COLLAR.c, COLLAR.dir, COLLAR_LEN / 2)
   const downward = norm([COLLAR.dir[1], -COLLAR.dir[0], 0])
-  const hang = hitSurface(f, axis, downward, 0.6)
+  // (r6: under a cut-in neck the first exit is the throat latch, with the dewlap sheet right under it, which buried the
+  // bell: it hangs from the lowest surface in that column instead, the dewlap's or the brisket's edge)
+  let last = 0
+  for (let t = 0; t < 0.8; t += 0.004) if (f(...add(axis, downward, t)) < 0) last = t
+  const hang = hitSurface(f, add(axis, downward, Math.max(0, last - 0.01)), downward, 0.1)
   return {
     body: simplify ? simplifyMesh(body, simplify, lock) : body,
     tiles,
@@ -1916,14 +1944,15 @@ function applyShape() {
   WEDGE = t.wedge
   SLIM.w = 1
   SLIM.d = 1 - 0.15 * t.wedge
-  const dy = b.dy + b.neckDy + t.neckDy
-  POLL[0] = POLL0[0] + b.headDx
-  POLL[1] = POLL0[1] + dy
-  put(NECK_PTS[2]!, [BASE.neckEnd[0] + b.headDx, BASE.neckEnd[1] + dy, 0])
+  const V = VAR
+  const dy = b.dy + b.neckDy + t.neckDy + V.neckDy
+  POLL[0] = POLL0[0] + b.headDx + V.neckDx
+  POLL[1] = POLL0[1] + dy + V.pollDy
+  put(NECK_PTS[2]!, [BASE.neckEnd[0] + b.headDx + V.neckDx, BASE.neckEnd[1] + dy, 0])
   // the crest level from the withers to the poll: the mid point down with the end, the upper neck a little slimmer
-  put(NECK_PTS[1]!, [BASE.neckMid[0], BASE.neckMid[1] + (b.neckDy + t.neckDy) * 0.75, 0])
+  put(NECK_PTS[1]!, [BASE.neckMid[0] + V.neckDx * 0.4, BASE.neckMid[1] + (b.neckDy + t.neckDy) * 0.75 + V.midDy, 0])
   // the head scaled about the poll, then pitched nose-down about it
-  const pitch = b.pitch + t.pitch
+  const pitch = b.pitch + t.pitch + V.pitch
   HEAD_PITCH = -0.8 + pitch
   HC = Math.cos(HEAD_PITCH)
   HS = Math.sin(HEAD_PITCH)
@@ -1934,11 +1963,14 @@ function applyShape() {
   put(HEAD_AXES[0], hdir([1, 0, 0]))
   put(HEAD_AXES[1], hdir([0, 1, 0]))
   for (const i of [0, 1] as const) THROAT.c[i] = HEAD_C[i] + (BASE.throat.c[i] - HEAD_C0[i]) * (0.5 + 0.5 * b.head)
-  for (let i = 0; i < 3; i++) THROAT.r[i] = BASE.throat.r[i]! * (0.5 + 0.5 * b.head)
+  for (let i = 0; i < 3; i++) THROAT.r[i] = BASE.throat.r[i]! * (0.5 + 0.5 * b.head) * V.throat
+  SHOULDER = V.shoulder
+  HOOD = V.hood
   // the barrel (r1's C, deeper); r3 C: deeper still and much wider (ribs, chest, hips, rump), legs set wider
   const g = 0
   const fr = t.frame
-  BELLY.c[1] = BASE.belly - b.belly - 0.06 * fr
+  // r5: C's deeper barrel grafted (belly −0.06 more, brisket/breast −0.04 and deeper, udder −0.04, legs 0.03)
+  BELLY.c[1] = BASE.belly - b.belly - 0.06
   put(BELLY.r, [BASE.bellyR[0], BASE.bellyR[1] + 0.02 * g, BASE.bellyR[2] + 0.14 * g])
   BARREL.sz = BASE.barrelSz + 0.4 * g
   RUMP.r[2] = BASE.rumpZ + 0.11 * g
@@ -1947,22 +1979,24 @@ function applyShape() {
   PIN.c[2] = BASE.pinZ + 0.03 * g
   LEG_Z.F = BASE.legZ.F + 0.05 * g
   LEG_Z.B = BASE.legZ.B + 0.06 * g
-  UDDER.c[1] = BASE.udder - b.udder - 0.02 * g
-  TEAT.top = BASE.teat[0] - b.udder - 0.02 * g
-  TEAT.bottom = BASE.teat[1] - b.udder - 0.02 * g
-  LEG_STRETCH.by = b.legs - 0.04 * fr
+  UDDER.c[1] = BASE.udder - b.udder - 0.04
+  TEAT.top = BASE.teat[0] - b.udder - 0.04
+  TEAT.bottom = BASE.teat[1] - b.udder - 0.04
+  LEG_STRETCH.by = 0.03
   // A's nose-down head: the graze nods it up as much more, so the open mouth still meets the grass
-  GRAZE.nod = 0.62 - 0.9 * t.pitch
+  GRAZE.nod = 0.62 - 0.9 * (t.pitch + V.pitch)
   // the mouth's fine detail at the features' scale (r3 A: not shrunk with the skull)
   const m = BASE.mouth
   // r4: the mouth's line and lips at the skull's scale (a thin soft smile); the opening's reach at the features'
   const MS = HR
+  // r5: the line and lips at the features' scale again (r3's readable smile)
+  const ML = FEAT
   SLIT.h = m.SLIT.h * MS
   SLIT.hMax = m.SLIT.hMax * FEAT
   SLIT.k = m.SLIT.k * MS
   for (const [dst, src] of [[ROLL, m.ROLL], [LOW_ROLL, m.LOW_ROLL], [LOWER_LIP, m.LOWER_LIP], [MOUTH_LINE, m.MOUTH_LINE]] as const)
-    for (const k of Object.keys(src)) (dst as Record<string, number>)[k] = (src as Record<string, number>)[k]! * MS
-  LIP = m.LIP * MS
+    for (const k of Object.keys(src)) (dst as Record<string, number>)[k] = (src as Record<string, number>)[k]! * ML
+  LIP = m.LIP * ML
   JAW_SHUT = m.JAW_SHUT * MS
   // B's eyes (up, forward, turned ~15° to the front) and poll corners as horn roots (without its width); r3 B slims the
   // face below the eyes and the jowls (the pad stays wide)
@@ -1975,23 +2009,24 @@ function applyShape() {
   put(MUZZLE_R, [f.MUZZLE_R[0] * (1 + 0.1 * wd), f.MUZZLE_R[1] * (1 + 0.18 * wd), f.MUZZLE_R[2] * (1 + 0.15 * wd)])
   put(FLARE.r, [f.FLARE[0], f.FLARE[1] * (1 + 0.1 * wd), f.FLARE[2] * (1 + 0.15 * wd)])
   put(JOWL.c, [f.JOWL.c[0] - 0.02 * wd, f.JOWL.c[1] - 0.03 * wd, 0])
-  put(JOWL.r, [f.JOWL.r[0] * (1 + 0.1 * wd), f.JOWL.r[1] * (1 + 0.15 * wd), f.JOWL.r[2] * (1 - 0.1 * wd)])
-  put(EYE_FROM, [f.EYE_FROM[0] + 0.04 * w, f.EYE_FROM[1] + 0.04 * w, 0])
+  put(JOWL.r, [f.JOWL.r[0] * (1 + 0.1 * wd), f.JOWL.r[1] * (1 + 0.15 * wd) * V.jowl, f.JOWL.r[2] * (1 - 0.1 * wd)])
+  put(EYE_FROM, [f.EYE_FROM[0] + 0.0 * w, f.EYE_FROM[1] + 0.04 * w, 0])
   // (r3 B's slightly more forward eye yaw grafted into the baseline; A's pitch turns them down, so a touch up)
-  put(EYE_DIR, [f.EYE_DIR[0] + 0.28 * w, f.EYE_DIR[1] + 0.05 * w - t.pitch * 0.35, f.EYE_DIR[2] - 0.1 * w - 0.06])
-  put(HORN_ROOT, [f.HORN_ROOT[0], f.HORN_ROOT[1] + 0.01 + 0.01 * wd, f.HORN_ROOT[2] + 0.02 + 0.04 * wd])
+  put(EYE_DIR, [f.EYE_DIR[0] + 0.16 * w, f.EYE_DIR[1] + 0.05 * w - (t.pitch + V.pitch) * 0.35, f.EYE_DIR[2] - 0.1 * w - 0.06])
+  put(HORN_ROOT, [f.HORN_ROOT[0] + V.earX, f.HORN_ROOT[1] + 0.01 + 0.01 * wd, f.HORN_ROOT[2] + 0.02 + 0.04 * wd])
   // C's deeper brisket and fuller throat; r4 C: a thick short neck widening into the shoulders, a big dewlap
   const s2 = b.mass + 0.9 * fr
-  put(NECK_R, [BASE_NECK_R[0]! + 0.07 * fr, BASE_NECK_R[1]! - 0.01 + 0.05 * fr, BASE_NECK_R[2]! - 0.015 + 0.025 * fr])
-  put(BREAST.c, [BASE.breast.c[0] + 0.02 * s2, BASE.breast.c[1] - b.breast - 0.02 * s2 - 0.03 * fr, 0])
-  put(BREAST.r, [BASE.breast.r[0] + 0.04 * s2 + 0.02 * g, BASE.breast.r[1] + 0.04 * s2 + 0.02 * g, BASE.breast.r[2] + 0.02 * s2 + 0.12 * g])
-  put(DEWLAP.c, [BASE.dewlap.c[0] + 0.02 * s2, BASE.dewlap.c[1] - 0.05 * s2 - 0.03 * fr, 0])
-  put(DEWLAP.r, [BASE.dewlap.r[0] + 0.03 * s2, BASE.dewlap.r[1] + 0.06 * s2 + 0.04 * fr, BASE.dewlap.r[2] + 0.015 * s2])
-  put(THROAT_FILL.r, [BASE.fill.r[0] + 0.03 * s2, BASE.fill.r[1] + 0.03 * s2, BASE.fill.r[2] + 0.04 * s2])
-  put(COLLAR.c, [b.collar[0], b.collar[1], 0])
-  put(COLLAR.dir, norm([b.collar[2], b.collar[3], 0]))
-  GRASS.x = b.grass[0] * VACA_SCALE
-  GRASS.h = b.grass[1] * VACA_SCALE
+  put(NECK_R, [BASE_NECK_R[0]! + V.neckR[0], BASE_NECK_R[1]! - 0.01 + V.neckR[1], BASE_NECK_R[2]! - 0.015 + V.neckR[2]])
+  put(BREAST.c, [BASE.breast.c[0] + 0.02 * s2, BASE.breast.c[1] - b.breast - 0.02 * s2 - 0.04, 0])
+  put(BREAST.r, [BASE.breast.r[0] + 0.04 * s2 + 0.02 * g, BASE.breast.r[1] + 0.04 * s2 + 0.02, BASE.breast.r[2] + 0.02 * s2 + 0.12 * g])
+  put(DEWLAP.c, [BASE.dewlap.c[0] + 0.02 * s2 + V.dewlap[0], BASE.dewlap.c[1] - 0.05 * s2 - 0.03 + V.dewlap[1], 0])
+  put(DEWLAP.r, [BASE.dewlap.r[0] + 0.03 * s2, BASE.dewlap.r[1] + 0.06 * s2 + V.dewlap[2], (BASE.dewlap.r[2] + 0.015 * s2) * V.dewlap[3]])
+  put(THROAT_FILL.c, [BASE.fill.c[0] + V.neckDx * 0.6, BASE.fill.c[1] + (V.neckDy + V.midDy) * 0.5, 0])
+  put(THROAT_FILL.r, [(BASE.fill.r[0] + 0.03 * s2) * V.fill, (BASE.fill.r[1] + 0.03 * s2) * V.fill, (BASE.fill.r[2] + 0.04 * s2) * (0.5 + 0.5 * V.fill)])
+  put(COLLAR.c, [V.collar[0], V.collar[1], 0])
+  put(COLLAR.dir, norm([V.collar[2], V.collar[3], 0]))
+  GRASS.x = V.grass[0] * VACA_SCALE
+  GRASS.h = V.grass[1] * VACA_SCALE
   MUZZLE = ellipsoid('muzzleEnd', hat(MUZZLE_END), hr(MUZZLE_R), 0.095, HEAD_AXES)
   MUZZLE_FLARE = ellipsoid('muzzleEnd', hat(FLARE.c), hr(FLARE.r), 0.08, HEAD_AXES)
   LIPS_MASK = ellipsoid('lips', hat(LIPS.c), hr(LIPS.r), 0, HEAD_AXES)
