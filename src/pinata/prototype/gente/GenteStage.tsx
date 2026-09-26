@@ -18,10 +18,11 @@ import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
-import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
+import { CLIPS, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import { type Gente, type GenteVariant, VARIANTS } from './gente'
 import { MOTIONS, PAINTS } from './looks'
-import { RefModel } from './RefModel'
+import { poseOf } from './posing'
+import { GABRIEL_RIG, RefModel } from './RefModel'
 import { HEAD_KEYS, HEAD_NAMES, type HeadKey } from './quijote/heads'
 import s from './Gente.module.css'
 
@@ -198,17 +199,7 @@ function GenteModel({ h, anim, freeze, hide }: { h: Gente; anim: AnimControls; f
   useFrame((_, dt) => {
     advance(anim, dt)
     const v = anim.values
-    // a long skirt or robe takes shorter steps, so the knees stay under it
-    const motion = MOTIONS[h.variant]
-    const stride = motion.stride
-    const amounts = { arms: v.arms ?? 1, legs: (v.legs ?? 1) * stride, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
-    const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
-    const own = anim.clip === 'special' ? motion.special : null
-    let pose = freeze ? (motion.stand ?? FROZEN) : own ? own.pose(anim.time, amounts) : CLIPS[clip](anim.time, amounts)
-    // a hand holding a prop stays closed round it, whatever the clip does with the fingers
-    const grip = motion.grip
-    if (grip) pose = { ...pose, curl: { R: Math.max(pose.curl.R, grip.R ?? 0), L: Math.max(pose.curl.L, grip.L ?? 0) } }
-    applyPose(group.bones, group.names, group.rest, pose, h.curl)
+    applyPose(group.bones, group.names, group.rest, poseOf(h.variant, anim, freeze), h.curl)
     if (group.eyes) {
       const e = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, v.eyes ?? 1)
       group.eyes.look.set(e.look[0]!, e.look[1]!)
@@ -320,6 +311,8 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
   const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
+  // view=compare: the reference moves with Don Quijote's pose (the panel's clip)
+  const comparePose = useMemo(() => () => poseOf('quijote', anim, freeze), [anim, freeze])
   const foxCfg = useMemo(() => {
     const cam: V3 = [cfg.cam[0] - FOX_AT[0], cfg.cam[1] - FOX_AT[1], cfg.cam[2] - FOX_AT[2]]
     return withPaper({ ...FOX_VIEWS.threequarter, cam }, 'relief', undefined)
@@ -343,7 +336,7 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
               <GenteBody variant="quijote" head={head} anim={anim} freeze={freeze} hide={PROPS} />
             </group>
             <group position={[0, 0, COMPARE.refZ]}>
-              <RefModel dir="Ladybug_3D/Gabriel Agreste" obj="Model.obj" height={COMPARE.height} />
+              <RefModel dir="Ladybug_3D/Gabriel Agreste" obj="Model.obj" height={COMPARE.height} rig={GABRIEL_RIG} pose={comparePose} />
             </group>
           </>
         ) : view === 'heads' ? (
