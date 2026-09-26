@@ -17,7 +17,8 @@ const eul = (q: THREE.Quaternion): Euler3 => {
 /**
  * Two-bone IK for an arm (s = +1 right): the upper arm and forearm rotations (local, as the Pose wants them) that put
  * the wrist at `target`, the elbow bending toward `pole`; and, given the hand's wanted rotation in the chest's frame,
- * the hand's local rotation. Rest space: the bones rest unrotated, so the chest's frame is the rest pose's world.
+ * the hand's local rotation, as Euler angles (and as quaternions in `q`, to blend with). Rest space: the bones rest
+ * unrotated, so the chest's frame is the rest pose's world.
  */
 export function reach(s: 1 | -1, target: THREE.Vector3, pole: THREE.Vector3, hand?: THREE.Quaternion) {
   const j = joints(s)
@@ -38,7 +39,7 @@ export function reach(s: 1 | -1, target: THREE.Vector3, pole: THREE.Vector3, han
   const q12 = new THREE.Quaternion().setFromUnitVectors(foreNow, W.clone().sub(E).normalize()).multiply(q1)
   const q2 = q1.clone().invert().multiply(q12)
   const q3 = hand ? q12.clone().invert().multiply(hand) : new THREE.Quaternion()
-  return { upper: eul(q1), fore: eul(q2), hand: eul(q3) }
+  return { upper: eul(q1), fore: eul(q2), hand: eul(q3), q: { upper: q1, fore: q2, hand: q3 } }
 }
 
 /** a point in the guitar's frame (x across, y up the neck, z out of the face; origin the lower bout's centre) */

@@ -3,7 +3,7 @@
 // ?clip=idle|walk|wave|hands|play (also in the animation panel) · ?freeze=1 holds a relaxed standing pose (screenshots).
 // ?wire=1 starts in the panel's mesh-only view · ?bare=1 leaves the instrument off (to see the suit).
 // ?guitar=back starts with the guitar slung on the back (the panel's "Guitar on the back" switch); playing brings
-// it round to the front.
+// it round to the front. Either way the mariachi moves it by hand (./sling.ts).
 // Same lights as the piñata stages, plus a small room reflection for the glossy paint and the tin.
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
@@ -19,6 +19,7 @@ import { FROZEN, applyPose, eyesAt } from '../humano/pose'
 import { type Mariachi, type MariachiVariant, VARIANTS } from './mariachi'
 import { materialsFor } from './paint'
 import { CLIP_KEYS, type MariachiClip, clipPose } from './pose'
+import { type Sling, gripArms, guitarPlace, newSling, slingState, stepSling } from './sling'
 import s from './Mariachi.module.css'
 
 export type MariachiView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'top' | 'withfox'
@@ -126,8 +127,13 @@ const MARIACHI_ANIM: AnimSpec = {
 }
 
 const INSTRUMENT = /^inst/
-const UP = new THREE.Vector3(0, 1, 0)
-const LIFT = new THREE.Vector3()
+const EASY = new THREE.Quaternion()
+const EULER = new THREE.Euler()
+/** each arm's upper arm, forearm and hand, as indices into the bones */
+const ARM_BONES = (names: string[]) => ({
+  R: ['upperarmR', 'forearmR', 'handR'].map((n) => names.indexOf(n)),
+  L: ['upperarmL', 'forearmL', 'handL'].map((n) => names.indexOf(n)),
+})
 
 /** the mariachi, baked; `variant` is left from the look test's three (one now), for pages that list variants */
 export function MariachiBody({ variant = 'A', anim, freeze, bare }: { variant?: MariachiVariant; anim: AnimControls; freeze: boolean; bare: boolean }) {
@@ -186,7 +192,7 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     const guitar = h.bones.findIndex((b) => b.name === 'guitar')
     // the strap for each place of the guitar (see the strap in ./mariachi.ts)
     const straps = g.children.filter((o): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh && /^instStrap/.test(o.name))
-    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), guitar, straps, sling: { at: -1 }, dispose }
+    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), guitar, straps, sling: { now: null as Sling | null }, arms: ARM_BONES(h.bones.map((b) => b.name)), dispose }
   }, [h, env, bare])
   useEffect(() => () => group.dispose(), [group])
   useFrame((_, dt) => {
@@ -194,18 +200,45 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     const v = anim.values
     const amounts = { arms: v.arms ?? 1, legs: v.legs ?? 1, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
     const clip = (CLIP_KEYS as string[]).includes(anim.clip) ? (anim.clip as MariachiClip) : 'play'
-    const pose = freeze ? FROZEN : clipPose(clip, anim.time, amounts)
+    let pose = freeze ? FROZEN : clipPose(clip, anim.time, amounts)
+    // the guitar goes between front (0) and back (1) by hand (see ./sling.ts): hands closing while they hold it
+    let hold = { e: 0, right: 0, left: 0 }
+    if (group.guitar >= 0) {
+      const want = clip === 'play' && !freeze ? 0 : Math.round(v.back ?? 0)
+      group.sling.now ??= newSling(want)
+      stepSling(group.sling.now, want, anim.playing ? dt * anim.speed : 0, freeze)
+      hold = slingState(group.sling.now)
+      const mix = (a: number, w: number) => a + (0.8 - a) * w
+      if (hold.right > 0 || hold.left > 0) pose = { ...pose, curl: { R: mix(pose.curl.R, hold.right), L: mix(pose.curl.L, hold.left) } }
+    }
     applyPose(group.bones, group.names, group.rest, pose, h.curl)
     if (group.guitar >= 0) {
-      // the guitar swings round the torso between front (0) and back (1), lifted as it passes the side
-      const want = clip === 'play' && !freeze ? 0 : Math.round(v.back ?? 0)
-      const sl = group.sling
-      sl.at = freeze || sl.at < 0 ? want : sl.at + Math.sign(want - sl.at) * Math.min(Math.abs(want - sl.at), dt * 1.6)
-      const e = sl.at * sl.at * (3 - 2 * sl.at)
       const b = group.bones[group.guitar]!
-      b.quaternion.setFromAxisAngle(UP, -Math.PI * e)
-      b.position.copy(group.rest[group.guitar]!).add(LIFT.set(0, 0.12 * Math.sin(Math.PI * e), 0))
-      for (const st of group.straps) st.visible = (st.name === 'instStrapBack') === e > 0.5
+      const place = guitarPlace(hold.e)
+      b.quaternion.copy(place.q)
+      b.position.copy(group.rest[group.guitar]!).add(place.lift)
+      for (const st of group.straps) st.visible = (st.name === 'instStrapBack') === hold.e > 0.5
+      // playing needs the guitar in front: until it gets there the arms stand easy (the idle clip's), not strumming air
+      const away = clip === 'play' ? THREE.MathUtils.smoothstep(hold.e, 0.05, 0.4) : 0
+      if (away > 0) {
+        const easy = clipPose('idle', anim.time, amounts)
+        for (const i of [...group.arms.R, ...group.arms.L]) {
+          const r = easy.rot[group.names[i]!] ?? [0, 0, 0]
+          group.bones[i]!.quaternion.slerp(EASY.setFromEuler(EULER.set(r[0], r[1], r[2])), away)
+        }
+      }
+      // the arms leave the clip for the guitar, as much as they hold it
+      if (hold.right > 0 || hold.left > 0) {
+        const grip = gripArms(hold.e)
+        for (const side of ['R', 'L'] as const) {
+          const w = side === 'R' ? hold.right : hold.left
+          if (w <= 0) continue
+          const [upper, fore, hand] = group.arms[side].map((i) => group.bones[i]!)
+          upper!.quaternion.slerp(grip[side].upper, w)
+          fore!.quaternion.slerp(grip[side].fore, w)
+          hand!.quaternion.slerp(grip[side].hand, w)
+        }
+      }
     }
     if (group.eyes) {
       const e = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, v.eyes ?? 1)

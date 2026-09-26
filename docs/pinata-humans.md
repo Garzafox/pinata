@@ -244,6 +244,9 @@ rotation (solved from the prop's rest and playing frames), all in the chest's fr
 - A prop that changes place (the guitar, slung in front or on the back) rides a bone of its own (`new Kit([bone])`, a
   child of the chest) that the stage turns; anything that lies on the body (the strap) is built once per place, rides
   the chest, and is swapped as the prop passes the side.
+- Moving a prop is done by hand, not by the prop alone: the hands reach for grips fixed on it, carry it and let go,
+  blended over the clip by how firmly they hold (`mariachi/sling.ts`: reach, swing, settle). A clip that needs the
+  prop somewhere (playing needs the guitar in front) stands its arms easy until the prop gets there.
 
 ## Pitfalls
 
