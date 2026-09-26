@@ -60,6 +60,19 @@ const MESH_H = 0.012
  * neighbouring plane's tiles.
  */
 export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0036, weights: { normal: 8, planeBias: 4 } }
+/** The tail's paper tongues (thin, curled, and colour-banded along their own length, so their shading forgives far more)
+ * get a second, coarser pass: TAIL_SIMPLIFY × MESH_SIMPLIFY's error, the rest of the body pinned; after the first pass
+ * they still held a third of the body's triangles */
+const TAIL_SIMPLIFY = 2.5
+/** and its normals weigh this (the body's 8 holds every curl of the thin tongues) */
+const TAIL_NORMAL = 2
+function simplifyTail(geo: THREE.BufferGeometry, s: SimplifySettings, tail: Field): THREE.BufferGeometry {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const lock = new Uint8Array(pos.count)
+  // (vertices off the tail stay put, and so does a thin band round the tail's root, so the seam onto the rump holds)
+  for (let v = 0; v < pos.count; v++) lock[v] = tail(pos.getX(v), pos.getY(v), pos.getZ(v)) > 0.004 || pos.getX(v) > -0.48 ? 1 : 0
+  return simplifyMesh(geo, { error: s.error * TAIL_SIMPLIFY, weights: { ...s.weights, normal: TAIL_NORMAL } }, lock)
+}
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -2641,7 +2654,7 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, [mane.part, forelock.part, tail.part], mane.part)
   return {
-    body: simplify ? simplifyMesh(body, simplify, lock) : body,
+    body: simplify ? simplifyTail(simplifyMesh(body, simplify, lock), simplify, tail.part.dist) : body,
     tiles,
     eyes,
     flaps,

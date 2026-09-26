@@ -65,9 +65,32 @@ export interface Sweep {
   skin: (i: number) => Skin4
 }
 
+/** A ring is dropped where the strip runs on straight from the last one kept: it turns under `turn` (cos of the angle
+ * between the tangents), its face turns under `face`, and its width changes under `width` (a share). The curls and
+ * twists keep all theirs; long straight runs keep few. */
+const DECIMATE = { turn: Math.cos(0.25), face: Math.cos(0.3), width: 0.3 }
+
+/** The rings worth keeping: the first, the last, and wherever the strip bends, twists or narrows enough since the last
+ * one kept. */
+function keptRings(F: ReturnType<typeof frames>, w: number[]) {
+  const keep = [0]
+  for (let i = 1; i < F.length - 1; i++) {
+    const k = F[keep[keep.length - 1]!]!
+    const f = F[i + 1]!
+    if (dot(k.T, f.T) < DECIMATE.turn || dot(k.N, f.N) < DECIMATE.face || Math.abs(w[i + 1]! - w[keep[keep.length - 1]!]!) > DECIMATE.width * w[keep[keep.length - 1]!]!) keep.push(i)
+  }
+  keep.push(F.length - 1)
+  return keep
+}
+
 /** A paper strip of half-thickness `th`: eight vertices a ring (each face its own normals), a cap at its tip. */
 export function addStrip(b: HairBuf, s: Sweep, th: number) {
-  const F = frames(s.pts, s.face)
+  const all = frames(s.pts, s.face)
+  // (arc length is measured on the full centreline, so the paper's crinkle doesn't slide)
+  const alongAll = [0]
+  for (let i = 1; i < all.length; i++) alongAll.push(alongAll[i - 1]! + Math.hypot(...sub(all[i]!.p, all[i - 1]!.p)))
+  const keep = keptRings(all, s.w)
+  const F = keep.map((i) => all[i]!)
   // (per corner: which way it sits across (±B) and through (±N) the strip, and the face it belongs to)
   const corners: [number, number, 'N' | 'B', number][] = [
     [1, 1, 'N', 1],
@@ -81,8 +104,9 @@ export function addStrip(b: HairBuf, s: Sweep, th: number) {
   ]
   const rings: number[] = []
   let along = 0
-  F.forEach((f, i) => {
-    if (i) along += Math.hypot(...sub(f.p, F[i - 1]!.p))
+  F.forEach((f, r) => {
+    const i = keep[r]!
+    along = alongAll[i]!
     const w = s.w[i]!
     const c = s.color(i)
     const sk = s.skin(i)
@@ -108,7 +132,7 @@ export function addStrip(b: HairBuf, s: Sweep, th: number) {
   // the tip's cap
   const last = F[F.length - 1]!
   const e = rings[rings.length - 1]!
-  const cap = [0, 1, 2, 3].map((k) => vert(b, [b.pos[(e + k) * 3]!, b.pos[(e + k) * 3 + 1]!, b.pos[(e + k) * 3 + 2]!], last.T, s.color(F.length - 1), along, s.skin(F.length - 1)))
+  const cap = [0, 1, 2, 3].map((k) => vert(b, [b.pos[(e + k) * 3]!, b.pos[(e + k) * 3 + 1]!, b.pos[(e + k) * 3 + 2]!], last.T, s.color(all.length - 1), along, s.skin(all.length - 1)))
   b.idx.push(cap[0]!, cap[2]!, cap[1]!, cap[0]!, cap[3]!, cap[2]!)
 }
 
