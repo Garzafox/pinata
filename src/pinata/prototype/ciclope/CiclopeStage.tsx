@@ -31,7 +31,11 @@ import {
   TILE_H,
   TILE_W,
   WASH,
+  CLIMB,
+  CLIMB_LENGTH,
+  TREE_X,
   applyPose,
+  climbPose,
   displayPose,
   eatPose,
   idlePose,
@@ -387,6 +391,60 @@ function ciclopeSkin(model: Ciclope, paper: PaperMode, strips: StripLook, tiles:
   }
 }
 
+/**
+ * A paper tree for the climb clip (shown only then): a faceted cardboard trunk flaring at its foot, standing where the
+ * cíclope's feet meet it once it pitches up (TREE_X), two short branches out to the back and sides with clumps of
+ * paper leaves, and a canopy above the frame's top.
+ */
+function paperTree() {
+  const group = new THREE.Group()
+  const bark = new THREE.MeshStandardMaterial({ color: '#9a5a34', roughness: 1, flatShading: true })
+  const leaf = new THREE.MeshStandardMaterial({ color: '#3fae4a', roughness: 1, flatShading: true })
+  const r = CLIMB.r
+  const trunkGeo = new THREE.LatheGeometry(
+    [
+      [1.45, 0],
+      [1.1, 0.1],
+      [1.0, 0.3],
+      [0.92, 1.6],
+      [0.82, 2.9],
+    ].map(([k, y]) => new THREE.Vector2(r * k!, y!)),
+    11,
+  )
+  const branchGeo = new THREE.CylinderGeometry(0.035, 0.06, 0.5, 7)
+  branchGeo.translate(0, 0.25, 0)
+  const clumpGeo = new THREE.IcosahedronGeometry(0.2, 0)
+  const trunk = new THREE.Mesh(trunkGeo, bark)
+  trunk.position.set(TREE_X, 0, 0)
+  group.add(trunk)
+  // (out to the back and sides, away from the bark the cíclope climbs)
+  for (const [y, yaw, tilt] of [
+    [1.75, 0.9, 0.95],
+    [2.2, -1.1, 0.8],
+  ] as const) {
+    const branch = new THREE.Group()
+    branch.position.set(TREE_X, y, 0)
+    branch.rotation.set(0, yaw, -tilt, 'YXZ')
+    branch.add(new THREE.Mesh(branchGeo, bark))
+    const clump = new THREE.Mesh(clumpGeo, leaf)
+    clump.position.set(0, 0.55, 0)
+    clump.scale.set(1, 0.7, 1)
+    branch.add(clump)
+    group.add(branch)
+  }
+  const canopy = new THREE.Mesh(clumpGeo, leaf)
+  canopy.position.set(TREE_X, 3.0, 0)
+  canopy.scale.set(3, 1.6, 3)
+  group.add(canopy)
+  return {
+    mesh: group,
+    dispose: () => {
+      for (const g of [trunkGeo, branchGeo, clumpGeo]) g.dispose()
+      for (const m of [bark, leaf]) m.dispose()
+    },
+  }
+}
+
 /** the flower stands a little to the cíclope's right, so the low front view sees into the mouth past it */
 const FLOWER_Z = -0.06
 /** A paper flower on a stem for the eat clip (shown only then): a stem, six magenta petals round a yellow heart. */
@@ -440,8 +498,9 @@ const CICLOPE_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'eat', label: 'Eat' },
     { key: 'display', label: 'Display' },
+    { key: 'climb', label: 'Climb a tree' },
   ],
-  duration: 6.4,
+  duration: Math.max(6.4, CLIMB_LENGTH),
   channels: [
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'head', label: 'Head and jaw', value: 1 },
@@ -449,10 +508,10 @@ const CICLOPE_ANIM: AnimSpec = {
     { key: 'crest', label: 'Crest', value: 1 },
     { key: 'tail', label: 'Tail coil', value: 1 },
     { key: 'bob', label: 'Body (bob, rock, sway)', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'display'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'display', 'climb'] },
   ],
 }
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, display: displayPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, display: displayPose, climb: climbPose } as const
 
 type Props = {
   cfg: ViewConfig
@@ -587,6 +646,8 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
 
   const flower = useMemo(() => paperFlower(model.food), [model])
   useEffect(() => () => flower.dispose(), [flower])
+  const tree = useMemo(() => paperTree(), [])
+  useEffect(() => () => tree.dispose(), [tree])
 
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
@@ -608,6 +669,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     rig.group.updateMatrixWorld()
     updateEyes(state.camera, pose.blink)
     flower.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
+    tree.mesh.visible = clip === 'climb' && !(freeze && at === undefined)
     if (shadow.current) {
       const k = 1 + pose.bob * 2
       shadow.current.scale.set(k, k, k)
@@ -621,6 +683,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     <group position={cfg.at.pos} rotation-y={cfg.at.yaw}>
       <primitive object={rig.group} />
       <primitive object={flower.mesh} />
+      <primitive object={tree.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig would strand the eye on the old head */}
       <Fragment key={rig.group.uuid}>
         {createPortal(

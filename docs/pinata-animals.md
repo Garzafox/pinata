@@ -251,6 +251,11 @@ tassel, wing tabs.
   it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
   template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
 - Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
+- **Climbing** (the cíclope's `climbPose`): pitch the root a quarter turn nose-up about a pivot at the belly (the root's
+  own pivot is on the ground), which lays the feet on a vertical plane; stand the trunk (a stage prop, shown for this
+  clip only) touching that plane where the feet are. Reuse the walk's gait, and lift the body only by the planted
+  pair's swing (the total change of sin(hip) × the leg's reach), so the feet stay put on the bark; come down by
+  rewinding the way up, and let the legs settle at the pauses.
 - An eat clip needs the mouth to reach the food: check it with forward kinematics on the pivots before posing. A
   toy's neck is short for its height (the llama's natural graze stops ~0.5 above the ground; lying the neck flat or
   stretching it read worse), so bring the food up to the mouth: the llama grazes a clump of tall paper grass shown

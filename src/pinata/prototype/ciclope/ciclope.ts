@@ -1226,6 +1226,9 @@ export interface CiclopePose {
   breath: number
   rock: number
   sway: number
+  /** climbing: the body pitched nose up (rad, about CLIMB.pivot) and lifted up the trunk (model units) */
+  pitch: number
+  lift: number
   /** neck raise, head nod (rad, + = up) and head turn (+ = toward its left) */
   neck: number
   nod: number
@@ -1257,6 +1260,8 @@ export const FROZEN: CiclopePose = {
   breath: 1,
   rock: 0,
   sway: 0,
+  pitch: 0,
+  lift: 0,
   neck: 0,
   nod: 0,
   headYaw: 0,
@@ -1340,6 +1345,100 @@ export function walkPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMOU
     rippleT: t * 1.3,
     look: [a.eye * 0.4 * Math.sin(ph * 0.5), 0],
     blink: a.eye * blinkAt(t, 3.7),
+  }
+}
+
+/**
+ * The climb: the body pitched straight up against a tree trunk in front of it (belly to the bark), the walk's diagonal
+ * gait carrying it up. The body rises only while a pair is planted, by as much as that pair's feet swing back, so the
+ * feet stay put on the bark. `pivot` (x, y) is where the body pitches about (at the belly, over the feet); pitched a
+ * quarter turn, the feet (y 0.03) lie on the plane x = pivot.x + pivot.y − 0.03, and the trunk (radius `r`) touches that
+ * plane where the feet are (|z| ≈ `grip`).
+ */
+export const CLIMB = {
+  pivot: [0, 0.35] as [number, number],
+  pitch: Math.PI / 2,
+  /** one stride (s), the hip swing (rad, front / hind), a leg's reach (hip to foot) and how many half strides up */
+  stride: 1.2,
+  swing: [0.34, 0.28] as [number, number],
+  leg: 0.3,
+  steps: 3,
+  /** the lowest the body sits (its tail's coil clears the ground) */
+  base: 0.12,
+  r: 0.2,
+  grip: 0.135,
+}
+/** the trunk's centre (x; on z = 0) */
+export const TREE_X = CLIMB.pivot[0] + CLIMB.pivot[1] - 0.03 + Math.sqrt(CLIMB.r ** 2 - CLIMB.grip ** 2)
+/** one climb (s): up, a look round at the top, back down the same steps, a rest at the bottom */
+const CLIMB_T = { up: 1.5 * CLIMB.stride, top: 1.6, rest: 1.0 }
+export const CLIMB_LENGTH = 2 * CLIMB_T.up + CLIMB_T.top + CLIMB_T.rest
+
+/** the walk's eased swing (a chameleon pauses mid-stride) */
+const swing = (ph: number) => {
+  const s = Math.sin(ph)
+  return Math.sign(s) * Math.abs(s) ** 0.7
+}
+
+/** how far the planted pairs have pushed the body up by gait phase `ph` (from 0): the total change of sin(swing) of
+ * the front legs (one pair is always planted and swinging back as the other swings forward) × the leg's reach */
+function climbRise(ph: number) {
+  const A = CLIMB.swing[0]
+  const g = (x: number) => Math.sin(A * swing(x))
+  const q = Math.PI / 2
+  if (ph <= q) return CLIMB.leg * g(ph)
+  const k = Math.floor((ph - q) / Math.PI)
+  const from = q + k * Math.PI
+  return CLIMB.leg * (Math.sin(A) * (1 + 2 * k) + Math.abs(g(ph) - g(from)))
+}
+
+export function climbPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMOUNT): CiclopePose {
+  const u = (t * a.rate) % CLIMB_LENGTH
+  const downFrom = CLIMB_T.up + CLIMB_T.top
+  // the way down is the way up rewound
+  const s = u < CLIMB_T.up ? u : u < downFrom ? CLIMB_T.up : Math.max(0, CLIMB_T.up - (u - downFrom))
+  const ph = (2 * Math.PI * s) / CLIMB.stride
+  // the legs settle at the bottom and at the top (feet down, knees in) rather than hanging mid-step
+  const moving = smooth(0, 0.3, s) * (1 - smooth(CLIMB_T.up - 0.3, CLIMB_T.up, s))
+  const hip = LEG_PHASE.map((o, i) => a.legs * CLIMB.swing[i < 2 ? 0 : 1] * swing(ph + o)) as CiclopePose['hip']
+  const knee = LEG_PHASE.map((o, i) => a.legs * moving * (i < 2 ? 0.8 : 0.6) * Math.max(0, Math.cos(ph + o)) ** 1.4) as CiclopePose['knee']
+  // at the top: a turn of the head to the viewer, the crest fanned, the eye looking round
+  const top = keyed(
+    [
+      [CLIMB_T.up, 0],
+      [CLIMB_T.up + 0.4, 1],
+      [downFrom - 0.4, 1],
+      [downFrom, 0],
+    ],
+    u,
+  )
+  const glance = Math.sin(2 * Math.PI * 0.6 * (u - CLIMB_T.up)) * top
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    pitch: CLIMB.pitch,
+    lift: CLIMB.base + a.legs * climbRise(ph),
+    breath: 1 + a.bob * 0.01 * breath,
+    sway: a.bob * 0.05 * Math.sin(ph) * moving,
+    // the neck bent toward the bark and the nose tipped back up: the head carried along the trunk, not out from it
+    neck: a.head * -0.55,
+    nod: a.head * (0.35 + 0.05 * Math.sin(2 * ph) * moving + 0.12 * top),
+    headYaw: headYaw * top + a.head * (0.1 * Math.sin(ph + 0.5) * moving + 0.55 * top + 0.12 * glance),
+    // the tail hangs below, its coil a little open, swinging with the gait
+    tailLift: a.tail * -0.25,
+    curl: [
+      a.tail * (-0.25 + 0.1 * Math.sin(ph + 0.6) * moving + 0.15 * top),
+      a.tail * (-0.35 + 0.12 * Math.sin(ph + 1.2) * moving + 0.2 * top),
+      a.tail * (-0.2 + 0.14 * Math.sin(ph + 1.8) * moving + 0.25 * top),
+    ],
+    hip,
+    knee,
+    fan: a.crest * 0.7 * top,
+    rise: a.crest * 0.2 * top,
+    ripple: a.crest * 0.5,
+    rippleT: t * 1.3,
+    look: [a.eye * (0.5 * glance), a.eye * (0.3 * top)],
+    blink: a.eye * blinkAt(u, CLIMB_LENGTH, 4.1),
   }
 }
 
@@ -1496,8 +1595,12 @@ const _v = new THREE.Vector3()
 /** Sets the rig's bones to a pose (the jaw raised by `jawShut` at rest, pressing the lips together). */
 export function applyPose(bones: THREE.Bone[], rig: CiclopeRig, jawShut: number, pose: CiclopePose) {
   const [root, neck, head, jaw] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
-  root.position.set(pose.rock, pose.bob, 0)
-  root.rotation.set(pose.sway, 0, 0)
+  // (pitched about the climb's pivot, not the root's own, which is on the ground under the body)
+  const c = Math.cos(pose.pitch)
+  const s = Math.sin(pose.pitch)
+  const [px, py] = CLIMB.pivot
+  root.position.set(pose.rock + px - (c * px - s * py), pose.bob + pose.lift + py - (s * px + c * py), 0)
+  root.rotation.set(pose.sway, 0, pose.pitch)
   root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
   neck.rotation.set(0, 0, pose.neck)
   head.rotation.set(0, -pose.headYaw, pose.nod, 'YZX')
