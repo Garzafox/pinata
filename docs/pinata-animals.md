@@ -516,6 +516,10 @@ Texture
 - Watch plane seams: muzzle tops (≈65° up) and three-plane corners; fix with `planeBias`, and keep colour edges off
   seams.
 - Ring bands: no jitter, on tile-row edges.
+- A pattern band one tile row tall (breast chevrons, back rings) breaks into scattered tiles: it is thinner than the
+  region grid's cells (VOX 0.02 against TILE_H 0.025), so it samples in and out. Make bands two rows (the tecolote's
+  CHEVRON and RINGS). Stepped chevron rows on a pale breast read as an alebrije's woven pattern; the user picked a
+  cobalt alebrije (`?scheme=cobalto`) over hot-pink, orange and the first brown.
 - Plates (tortoise scutes): tile-painted seams tore into shards on the dome's 45–65° slopes; per-fragment seam ink
   (the tortuga's `SEAM_INK`) over the plane changes hides them. A round areola in a thin ink ring reads as a porthole,
   and its stepped fill as an arrow; make the rings follow the scute's own polygon.
