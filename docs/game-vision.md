@@ -1,0 +1,125 @@
+# The piñata game: vision and goals
+
+What the piñata game is meant to become, what's been decided so far and what's still open. The piñata models
+(`docs/pinata-animals.md`, `docs/pinata-humans.md`) are the cast; this is the game they're for. Everything lives on the
+`prototype/pinata-animals` branch. Nothing here is final: the direction is still being found, one prototype at a time.
+
+1. [The vision](#1-the-vision)
+2. [Setting: Monterrey, starting at Parque Fundidora](#2-setting-monterrey-starting-at-parque-fundidora)
+3. [The loops](#3-the-loops)
+4. [Build order](#4-build-order)
+5. [Decided so far: the garden (`/prototype/jardin`)](#5-decided-so-far-the-garden-prototypejardin)
+6. [Performance](#6-performance)
+7. [Open questions](#7-open-questions)
+
+## 1. The vision
+
+A papercraft piñata world set in Monterrey. You tend a garden that draws piñatas in, go out into the city to find and
+catch the ones that won't come to you, fight alongside them, and play the cards you've collected against other players.
+
+The influences: Viva Piñata (the garden, the attracting, the look), Palworld (creatures that fight and work with you),
+Pokémon (catching and collecting), Hearthstone (card battles), Call of Duty Zombies (things that come at night), Stardew
+Valley and Animal Crossing (a home to build up), Minecraft (shaping the ground), The Sims, Factorio, Fallout and The
+Elder Scrolls. That's several games' worth, so the work is choosing what each loop takes from which, and building them
+one at a time (§4).
+
+## 2. Setting: Monterrey, starting at Parque Fundidora
+
+An open world based on Monterrey. It starts with Parque Fundidora (about 144 ha), the old steelworks turned park, and
+could grow into other parts of the city later.
+
+The park research is in [`reference/places/fundidora/`](reference/places/fundidora/README.md): map sources, a working
+OpenStreetMap query and its data (`osm.json`), the park zone by zone, its surroundings and skyline, flora and climate,
+history (lore seeds), and reference images. Its section 3 lists open green areas with no attractions, as candidates for
+the player's home plot:
+
+- **Zona Oriente**, the former Parque Plaza Sésamo: 9.3 ha on the east edge, being turned back into public green space.
+  The biggest open ground, with a story of land given back to the people.
+- **The north-west meadow** by gate A3: about 3.4 ha of open lawn.
+- **The south woodland**: about 3.7 ha of dense grove between Horno 3 and Av. Constitución.
+
+The garden prototype already puts the Cerro de la Silla on the horizon and a Horno 3 silhouette in the distance, but in
+made-up places. Laying out the real park from the research is still to do.
+
+## 3. The loops
+
+- **The home garden** (Viva Piñata, Stardew Valley). A plot on park land with no attractions. You shape the ground,
+  plant and build, and some piñatas come to you when you meet their needs: they visit, say what they want, and move in.
+- **Search and catch** (Pokémon, Palworld). Other piñatas won't come to the garden; they live out in the park and have to
+  be found and caught. Catching uses **cards** instead of Pokéballs: tarot, or Lotería (open, §7).
+- **Companions** (Palworld). Your piñatas help you, fight alongside you and work the garden. Fights are real time, not
+  turn-based.
+- **The card arena** (Hearthstone). Once you have enough cards, they become a deck for PvP in an arena. Arena Monterrey
+  sits right next to Fundidora.
+- **Night** (Call of Duty Zombies). Sour, evil piñatas come out at night, and corrupted areas around the map are there to
+  be explored.
+
+## 4. Build order
+
+Each step should be playable before the next starts. The character builder, flora, buildings and physics aren't steps of
+their own: each gets built when a step needs it (flora and building pieces in step 2, physics in step 3).
+
+| Step | What | Status |
+| --- | --- | --- |
+| 1 | **Walk the park**: a player, a camera, one area of Fundidora from the real map, its landmarks on the horizon | not started |
+| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5) |
+| 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
+| 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
+| 5 | **Night**: sour piñatas and corrupted zones | not started |
+| 6 | **The card arena**: PvP with the cards you've collected (needs online multiplayer, a project of its own) | not started |
+
+The stack stays what the piñatas are built in: the browser, React Three Fiber, the procedural paper pipeline.
+
+## 5. Decided so far: the garden (`/prototype/jardin`)
+
+Seven prototype rounds, each committed with its verdict (`git log -- src/pinata/prototype/jardin`). Run it with the
+dev server on port 3003 (`pnpm jardin`, or open `/prototype/jardin` on a running `pnpm animales`).
+
+**Building: ready-made pieces, not voxels.** Round 1 compared ready-made pieces on a grid against Minecraft blocks, on the
+plot only and across the whole park. Blocks clash with the round papercraft piñatas, so they're out. Pieces sit on a 1 m
+grid.
+
+**The pieces are papercraft**, made like the piñatas: a Talavera pot of cempasúchil that sprouts, buds and blooms into
+crepe pompoms, a crepe-fringed tree, a nopal with tunas, and a grain feeder.
+
+**The ground is sculpted like clay**: a soft round brush raises, digs, flattens and smooths it (round 2; the first round's
+tile-by-tile raising felt blocky).
+
+**The first attract loop works** (round 2). Plant cempasúchil and let it bloom; a monarca flies in, a bubble says what it
+wants (3 cempasúchil in bloom, a pond, a tree), and if it gets them during its visit it moves in, with papel-picado
+confetti. Otherwise it leaves and comes back later. Monarchs really pass through Monterrey in autumn and are recorded in
+the park.
+
+**The ground's look** (rounds 2–7):
+
+- The colours of the round-2 mosaic: three greens in patches, the odd pink or yellow piece.
+- On flat ground, pointed-oval pieces: **Flecos** (rows of cut-paper fringe; the default) or **Briznas** (flowing blades,
+  each folded down the middle).
+- Walls (steep ground) are **Tierra** by default: paper soil under a toothed grass fringe, like Minecraft's dirt. The
+  player can paint them **Cantera** instead with a brush: a mosaic of irregular cantera stones, like Breath of the Wild's
+  cliffs. It's a surface the player chooses, the way Viva Piñata has surface types.
+- Dug ground is soil, never grass.
+- Paper grass tufts and little crepe flowers on top, real shadows, and rolling hills out to the horizon with no border
+  to see.
+- Tried and dropped: slope patterns (Teselas, Escamas), terraces, height bands, leaf scales, a crepe-card lawn, painted
+  ground.
+
+## 6. Performance
+
+The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`). The garden prototype has a
+performance panel (P): fps, frame times, triangles, draw calls (shadow pass included), GPU memory, and a breakdown by
+what's drawn. A full garden is about 69k triangles and 17–21 draw calls at 60 fps on desktop, the piñatas now the biggest
+share.
+
+Not measured yet: a phone. The ground's patterns are worked out per pixel, so on a phone the pixel work will likely
+matter more than triangles (Briznas checks up to 18 candidate pieces per pixel, Flecos 3).
+
+## 7. Open questions
+
+- **Tarot or Lotería** for the catching cards, or a deck of its own mixing both. Many of the piñatas are already Lotería
+  cards (el gallo, el venado, el pescado, la calavera…).
+- **Where the home plot is**: Zona Oriente, the north-west meadow, or the south woodland (§2).
+- **What the player is**: a character walking the garden, or the Viva Piñata-style cursor the prototype uses now.
+- **How the loops connect**: what the garden gives you for going out, what catching needs from the garden, what the
+  night threatens.
+- **Saving**, and later, what the arena needs from a server.
