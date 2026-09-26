@@ -4,7 +4,7 @@
 // shield, Mambrino's basin), a faded slate doublet, paned breeches, knitted hose, leather boots, the lance.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
-import { BASIN, BREECH_HEM, EYES, EYE_Y, EYE_Z, MASK_DY, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
+import { BASIN, BREECH_HEM, EYES, EYE_Y, EYE_Z, LIDS, MASK_DY, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
 
 const f = (x: number) => x.toFixed(4)
 /** a hex colour as the paint's sRGB vec3 (the material takes it back to linear) */
@@ -48,11 +48,14 @@ const MASK: PaintSpec = {
     col = mix(col, ${vec3(COOL)} * 0.95, front * 0.4 * sock);
     // the hollows under the cheekbones, a soft shade
     float hol = 1.0 - smoothstep(0.25, 1.0, length(vec3(p.x - 0.14, p.y - 1.462, abs(p.z) - 0.094) / vec3(0.05, 0.055, 0.04)));
-    col = mix(col, ${vec3(SHADE)}, 0.3 * hol);
+    col = mix(col, ${vec3(SHADE)}, 0.12 * hol);
     // a faint fold from each nose wing down toward the moustache
     vec2 fo = vec2(abs(p.z) - 0.036 - 0.35 * (1.475 - p.y), p.y - 1.455);
     float fold = front * step(abs(fo.y), 0.022) * fill(abs(fo.x) - 0.0025);
     col = mix(col, ${vec3(SHADE)}, 0.35 * fold);
+    // the scalp under the hair, grey too (a tilting basin lifts off it)
+    float scalp = smoothstep(-0.005, -0.03, p.x) * step(1.4, p.y) * step(abs(p.z), 0.135);
+    col = mix(col, ${vec3(GREY)} * 0.9, scalp);
     return vec4(col, 0.72);
   }`,
   envIntensity: 0.18,
@@ -67,7 +70,7 @@ const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
   uniform float uBlink;
   vec4 paint(vec3 p, vec3 n) {
     float sd = sign(p.z);
-    vec3 look = normalize(vec3(1.0, 0.2 + 0.22 * uLook.y, ${f(EN_Z * 0.55)} * sd + 0.38 * uLook.x));
+    vec3 look = normalize(vec3(1.0, -0.05 + 0.2 * uLook.y, ${f(EN_Z * 0.55)} * sd + 0.38 * uLook.x));
     float di = length(n - look);
     vec3 col = vec3(0.97, 0.96, 0.93);
     col = mix(col, vec3(0.36, 0.5, 0.62), fill(di - 0.46));
@@ -76,8 +79,9 @@ const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
     col = mix(col, vec3(1.0), fill(length(n - normalize(look + vec3(0.0, 0.3, 0.25))) - 0.09));
     // almond lids: the opening narrows toward both corners (measured across the eye, from its middle)
     float across = n.z * sd - ${f(EN_Z)};
-    float up = 0.5 - 0.9 * across * across - 0.12 * max(0.0, across) - 1.7 * uBlink;
-    float lo = -0.44 + 0.7 * across * across;
+    // (just under the carved lids, so a blink shows beneath them)
+    float up = ${f(LIDS.upper - 0.03)} - 0.5 * across * across - 1.6 * uBlink;
+    float lo = ${f(LIDS.lower + 0.03)} + 0.5 * across * across;
     float upper = fill(up - n.y);
     float lower = fill(n.y - lo);
     col = mix(col, ${vec3(SKIN)} * 0.9, max(upper, lower));
@@ -341,6 +345,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
       hose: P(HOSE),
       boot: P(BOOT),
       mask: P(MASK),
+      lid: P(MASK),
       eye: P(eyeSpec({ uLook: { value: eyes.look }, uBlink: eyes.blink })),
       hair: grey,
       grey,

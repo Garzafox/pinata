@@ -50,8 +50,8 @@ import {
 // ── numbers the paint (./paint.ts) and the clip (./pose.ts) read ─────────────────────────────────────────────────
 export const HEAD_C: V3 = [0.035, 1.57, 0]
 export const EYE_Y = 1.58
-export const EYE_Z = 0.06
-export const EYE_R = 0.038
+export const EYE_Z = 0.064
+export const EYE_R = 0.035
 /** the sleeves end this far down the forearm (0…1), the lace cuffs just past it */
 export const UNTIL = 0.9
 /** the breeches' hem, the hose's top and bottom, the boots' tops */
@@ -89,6 +89,21 @@ const basinPt = (x: number, y: number, z: number): V3 => {
   return [v.x, v.y, v.z]
 }
 /** the basin tilts on its own bone (the dizzy stagger), the plume bobs on another */
+/** a point of the head as modelled (before MASK_DY), in the basin's own frame (y up its axis from the brim) */
+const BASIN_INV = basinMatrix().invert()
+const bv = new THREE.Vector3()
+function basinLocal(x: number, y: number, z: number) {
+  return bv.set(x, y + MASK_DY, z).applyMatrix4(BASIN_INV)
+}
+/** negative where a point of the head may stay: below the brim, or inside the bowl a little in from its wall */
+function keepInBasin(x: number, y: number, z: number) {
+  const q = basinLocal(x, y, z)
+  const h = BASIN.bowlH - 0.014
+  const rin = (BASIN.bowlR - 0.014) * Math.sqrt(Math.max(0, 1 - (Math.max(0, q.y) / h) ** 2))
+  return Math.min(q.y + 0.004, Math.hypot(q.x, q.z) - rin)
+}
+/** the eyelids' edges, as a fraction of the eye's radius above (upper) and below (lower) its middle */
+export const LIDS = { upper: 0.26, lower: -0.6 }
 export const BASIN_BONE: BoneDef = { name: 'basin', parent: 'head', pivot: BASIN.c }
 export const PLUME_BONE: BoneDef = { name: 'plume', parent: 'basin', pivot: basinPt(0, BASIN.bowlH + 0.002, 0) }
 
@@ -299,7 +314,7 @@ const onFace = (y: number, z: number, out = 0) => {
 /** each eye: where its socket opens and the way it faces (s = +1 the figure's right); the ball set in under the brow */
 export const EYES = SIDES.map((s) => {
   const { p, n } = onFace(EYE_Y, s * EYE_Z)
-  return { s, p, n, c: add(p, n, -0.032) }
+  return { s, p, n, c: add(p, n, -0.04) }
 })
 
 function mask(K: Kit) {
@@ -307,7 +322,12 @@ function mask(K: Kit) {
   // the nose: long, straight and narrow, its bridge running out of the brow ridge (a dip where they meet), a neat tip
   // (straight in profile: the bridge a straight line from the brow to the tip, the underside running back and up from it)
   const NOSE_TIP: V3 = [0.238, 1.49, 0]
-  core.push(tube('bridge', [[0.177, 1.614, 0], lerp3([0.177, 1.614, 0], NOSE_TIP, 0.5), NOSE_TIP], [0.012, 0.013, 0.0085], 0.016))
+  const ROOT: V3 = [0.177, 1.614, 0]
+  const along = norm(sub(NOSE_TIP, ROOT))
+  const fwd = norm(cross([0, 0, 1], along))
+  // a broad wedge under the bridge, blended wide into the brow and the cheeks, so the nose grows out of the face
+  core.push(ellipsoid('noseBase', add(lerp3(ROOT, NOSE_TIP, 0.45), fwd, -0.014), [0.062, 0.02, 0.024], 0.03, [along, fwd, [0, 0, 1]]))
+  core.push(tube('bridge', [ROOT, lerp3(ROOT, NOSE_TIP, 0.5), NOSE_TIP], [0.012, 0.013, 0.0085], 0.024))
   core.push(tube('septum', [NOSE_TIP, [0.216, 1.497, 0]], [0.0085, 0.008], 0.005))
   for (const s of SIDES) core.push(ellipsoid('wing', [0.21, 1.494, s * 0.016], [0.012, 0.009, 0.01], 0.006))
   // fairly large cupped ears, set behind the middle of the head
@@ -317,13 +337,31 @@ function mask(K: Kit) {
   // sockets under the brow ridge for the big almond eyes
   for (const e of EYES) {
     const a2 = perpTo([0, 1, 0], e.n)
-    holes.push(ellipsoid('socket', e.p, [0.046, 0.034, 0.052], 0, [e.n, a2, cross(e.n, a2)]))
+    holes.push(ellipsoid('socket', e.p, [0.05, 0.031, 0.044], 0, [e.n, a2, cross(e.n, a2)]))
   }
   // cheeks gently hollowed under the cheekbones
-  for (const s of SIDES) holes.push(ellipsoid('hollow', [0.146, 1.462, s * 0.094], [0.028, 0.046, 0.03], 0))
+  for (const s of SIDES) holes.push(ellipsoid('hollow', [0.14, 1.462, s * 0.094], [0.018, 0.036, 0.022], 0))
   // the ears' cups
   for (const s of SIDES) holes.push(ellipsoid('cup', [0.008, 1.54, s * 0.166], [0.018, 0.038, 0.011], 0))
+  // nothing of the head above the brim outside the basin's bowl (the deep back of the skull came through it)
+  holes.push(region('outsideBasin', BASIN.c, 0.5, (x, y, z) => -keepInBasin(x, y, z)))
   K.rigid('mask', lowered(meshOf(core, { h: 0.0048, holes, holeK: 0.016 })))
+
+  // lids of the same wood wrapping the eyeballs: a heavy upper lid, a thin lower one (the paint blinks under them)
+  const lids: Part[] = []
+  for (const e of EYES) {
+    const u = perpTo([0, 1, 0], e.n)
+    const R = EYE_R
+    const rel = (x: number, y: number, z: number): V3 => [x - e.c[0], y - e.c[1], z - e.c[2]]
+    const shell = region('lidShell', e.c, R + 0.02, (x, y, z) => {
+      const d = Math.hypot(...rel(x, y, z))
+      return Math.max(d - (R + 0.0065), R + 0.001 - d)
+    })
+    const front = (q: V3) => -0.25 * R - dot(q, e.n)
+    lids.push(within(shell, region('upper', e.c, R + 0.02, (x, y, z) => { const q = rel(x, y, z); return Math.max(LIDS.upper * R - dot(q, u), front(q)) })))
+    lids.push(within(shell, region('lower', e.c, R + 0.02, (x, y, z) => { const q = rel(x, y, z); return Math.max(dot(q, u) - LIDS.lower * R, front(q)) })))
+  }
+  K.rigid('lid', lowered(meshOf(lids, { h: 0.0022 })))
 
   // big eyeballs set deep in the sockets (the paint glances and blinks them)
   for (const e of EYES) K.rigid('eye', lowered(placed(new THREE.SphereGeometry(EYE_R, 18, 12), e.c)))
@@ -339,7 +377,8 @@ function mask(K: Kit) {
     return Math.max(bottom - y, x - front)
   })
   const shell = grown(skull, 0.014)
-  const hair: Part = { ...shell, dist: (x, y, z) => smax(shell.dist(x, y, z), hairR.dist(x, y, z), 0.012) }
+  // (and all of it under the basin's brim, with room for the basin to wobble)
+  const hair: Part = { ...shell, dist: (x, y, z) => smax(smax(shell.dist(x, y, z), hairR.dist(x, y, z), 0.012), basinLocal(x, y, z).y + 0.02, 0.006) }
   K.rigid('hair', lowered(lean(meshOf([hair], { h: 0.005 }), 0.0045)))
 
   // the grey pieces carved on the face: heavy brows, the moustache curling up, the long wavy beard in locks
