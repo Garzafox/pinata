@@ -199,17 +199,17 @@ export function Counts({ out, extra }: { out: React.RefObject<HTMLElement | null
 
 export type JardinVariant = 'A' | 'B' | 'C' | 'D'
 export const VARIANTS: { key: JardinVariant; name: string }[] = [
-  { key: 'A', name: 'Briznas + Teselas' },
-  { key: 'B', name: 'Briznas + Escamas' },
-  { key: 'C', name: 'Flecos + Teselas' },
-  { key: 'D', name: 'Flecos + Escamas' },
+  { key: 'A', name: 'Tierra' },
+  { key: 'B', name: 'Terrazas' },
+  { key: 'C', name: 'Cantera' },
+  { key: 'D', name: 'Altura' },
 ]
 
 /** the floating switcher; ← / → cycle (dev builds only) */
 export function Switcher({ current }: { current: JardinVariant }) {
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/prototype/jardin' })
   const i = VARIANTS.findIndex((v) => v.key === current)
-  const go = (d: number) => navigate({ to: '/prototype/jardin', search: { variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!.key }, replace: true })
+  const go = (d: number) => navigate({ search: (prev) => ({ ...prev, variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!.key }), replace: true })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement

@@ -43,6 +43,18 @@ export function hills(x: number, z: number) {
   return k * (near + far)
 }
 
+/**
+ * Raised ground snapped into terraces `step` high: flat treads with a short riser at the top of each step (the same
+ * curve the ground's vertex shader bends the mesh by, so what stands on the ground stands on what's drawn). Only above
+ * the plot's level (ponds and hollows keep their shape), and only in the plot (see Heightfield.at).
+ */
+export function terraceY(y: number, step: number) {
+  if (step <= 0 || y <= 0.02) return y
+  const k = y / step
+  const f = k - Math.floor(k)
+  return (Math.floor(k) + THREE.MathUtils.smoothstep(f, 0.75, 1)) * step
+}
+
 /** the hills' normal at a point (central differences) */
 export function hillNormal(x: number, z: number, e = 0.25) {
   return new THREE.Vector3(hills(x - e, z) - hills(x + e, z), 2 * e, hills(x, z - e) - hills(x, z + e)).normalize()
@@ -58,6 +70,8 @@ export class Heightfield {
   geometry = new THREE.BufferGeometry()
   /** bumped on every change, so decorations know to follow */
   version = 0
+  /** terrace height (0 = none): `at` answers with the terraced ground in the plot, as it's drawn */
+  terrace = 0
 
   constructor() {
     // inside the plot it starts flat, easing into the park's hills over a couple of metres beyond its edge
@@ -96,7 +110,8 @@ export class Heightfield {
     const b = this.h[j * V + i + 1]!
     const c = this.h[(j + 1) * V + i]!
     const d = this.h[(j + 1) * V + i + 1]!
-    return (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
+    const y = (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
+    return inPlot(x, z) ? terraceY(y, this.terrace) : y
   }
 
   /** one frame of the brush at (x, z): radius r, `dt` seconds of it */

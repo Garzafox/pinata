@@ -1,5 +1,5 @@
-// PROTOTYPE — rounds 3–5 of the garden builder: round 2's mosaic ground redrawn in pointed-oval pieces (this round's
-// variants pair a flat pattern with a slope pattern: COMBOS in leafGround.ts), with paper grass, shadows, hills out to the horizon and a performance
+// PROTOTYPE — rounds 3–6 of the garden builder: round 2's mosaic ground redrawn in pointed-oval pieces (this round's
+// variants are four ways to treat raised ground, ELEVATIONS in leafGround.ts, over a flat pattern of your choice), with paper grass, shadows, hills out to the horizon and a performance
 // panel. A 20 × 20 m plot in the park's hills. Sculpt it like clay (hold the button: a soft round brush raises, digs,
 // flattens or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
 // grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
 import { Grass } from './grass'
-import { COMBOS, type ComboKey, type GroundLook, PATTERNS, comboName, groundLook, leafMaterial } from './leafGround'
+import { ELEVATIONS, type ElevationKey, type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial, variantName } from './leafGround'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
 import { skirtGeometry } from './skirt'
@@ -165,11 +165,16 @@ function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.Ref
   return null
 }
 
-export function Garden({ pattern }: { pattern: ComboKey }) {
+export function Garden({ elev, flat, onFlat }: { elev: ElevationKey; flat: FlatKey; onFlat: (f: FlatKey) => void }) {
   const field = useMemo(() => new Heightfield(), [])
-  const leaf = useMemo(() => leafMaterial(pattern), [pattern])
+  const leaf = useMemo(() => leafMaterial(elev, flat), [elev, flat])
   const skirt = useMemo(skirtGeometry, [])
-  const [look, setLook] = useState<GroundLook>(() => groundLook(pattern))
+  const [look, setLook] = useState<GroundLook>(() => groundLook(flat))
+  // with terraces, what stands on the ground stands on the terraces: tell the field, and have everything re-seat
+  useEffect(() => {
+    field.terrace = leaf.terrace ? look.step : 0
+    field.version++
+  }, [field, leaf, look.step])
   const [grass, setGrass] = useState(0.7)
   const [shadows, setShadows] = useState(true)
   useEffect(() => leaf.set(look), [leaf, look])
@@ -396,7 +401,7 @@ export function Garden({ pattern }: { pattern: ComboKey }) {
       {toast && <p className={s.toast}>{toast}</p>}
       <section className={s.panel} aria-label="Garden state">
         <p className={s.title}>
-          {pattern} · {comboName(pattern)} — {PATTERNS[COMBOS[pattern].flat].name.toLowerCase()} on the flat, {PATTERNS[COMBOS[pattern].steep].name.toLowerCase()} on slopes, soil where dug
+          {elev} · {variantName(elev, flat)} — {ELEVATIONS[elev].blurb}; soil where dug
         </p>
         <Hint>
           {tool.kind === 'brush'
@@ -423,12 +428,23 @@ export function Garden({ pattern }: { pattern: ComboKey }) {
         </div>
         <details className={s.knobs} open>
           <summary>Look</summary>
+          <div className={s.row}>
+            Flat
+            {(['C', 'B'] as const).map((f) => (
+              <button key={f} type="button" className={s.chip} aria-pressed={flat === f} onClick={() => onFlat(f)}>
+                {PATTERNS[f].name}
+              </button>
+            ))}
+          </div>
           <Knob label="Flat size" value={look.flat.size} min={0.12} max={0.5} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, size: v } }))} />
           <Knob label="Flat point" value={look.flat.shape} min={0.2} max={1.6} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, shape: v } }))} />
-          <Knob label="Slope size" value={look.steep.size} min={0.12} max={0.5} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, steep: { ...l.steep, size: v } }))} />
-          <Knob label="Slope point" value={look.steep.shape} min={0.2} max={1.6} step={0.05} onChange={(v) => setLook((l) => ({ ...l, steep: { ...l.steep, shape: v } }))} />
-          <Knob label="Steep at" value={look.slope} min={0.02} max={0.5} step={0.01} onChange={(v) => setLook((l) => ({ ...l, slope: v }))} />
           <Knob label="Relief" value={look.flat.relief} min={0} max={2} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, relief: v } }))} />
+          {(elev === 'A' || elev === 'C' || elev === 'D') && (
+            <Knob label="Steep at" value={look.slope} min={0.02} max={0.5} step={0.01} onChange={(v) => setLook((l) => ({ ...l, slope: v }))} />
+          )}
+          {elev === 'D' && <Knob label="Height at" value={look.height} min={0.2} max={3} step={0.05} unit=" m" onChange={(v) => setLook((l) => ({ ...l, height: v }))} />}
+          {elev === 'B' && <Knob label="Terrace" value={look.step} min={0.1} max={0.8} step={0.02} unit=" m" onChange={(v) => setLook((l) => ({ ...l, step: v }))} />}
+          {(elev === 'C' || elev === 'D') && <Knob label="Stone" value={look.stone} min={0.12} max={0.8} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, stone: v }))} />}
           <Knob label="Grass" value={grass} min={0} max={1} step={0.05} onChange={setGrass} />
           <label className={s.row}>
             <input type="checkbox" checked={shadows} onChange={(e) => setShadows(e.target.checked)} /> Shadows
