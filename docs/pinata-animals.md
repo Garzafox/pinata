@@ -356,6 +356,11 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   a mesh of their own seated under the lips.
   Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
   picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
+  Tecolote (great horned owl) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier picked A, the user
+  picked C, asked for a flatter face and doubted the orange → fix → tuft variants the verifier asked for → fix); about
+  1.7 M tokens, ~2 h 5 min of loop. The last round still failed the open beak from front-low; fixed by hand after the
+  run (see Birds), with the tuft tips and a nape pinch. The user chose the face colour from swatches rendered on the
+  page (`?disc=`): cream, though the verifier had pushed marigold back as the default.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -548,6 +553,15 @@ Birds (the gallo)
   the jaw; the gallo's `splitBeak`); draw the closed gape with `line` ink; hinge the jaw just behind the gape so it
   opens as a V, not two parallel sticks. The mouth interior is its own dark geometry and must stay inside both
   mandibles when open (a slab poking past the lower tip reads as a flap).
+- A small hooked beak in a flat face (the tecolote): make the lower bill a broad blunt scoop, as wide as the upper at its
+  root and ending under the hook, and clip the mouth's floor to it; a long pointed lower cone with the floor running on
+  under the hook read from below as a tongue sticking out. Near the corners the gape plane cuts the face's fillet, so
+  size the roof, floor and side sheets from the bill's own width, not the gape plane's outline, give the jaw only the
+  bill's own fillet (not the chin's feathers beside it), and keep the back wall's wings past the corners on the head:
+  otherwise they swing out of the face as a flat dark slab with slivers of sky beside it. Check it from a low front
+  camera (`?cam=`), not only side and three-quarter.
+- Owl tufts: one broad flat feather blade per side whose tip lobes part only over the last fifth; lobes parting halfway
+  up splay into fingers in profile. A sculpted nape mass keeps the back line running from crown to tail (no neck).
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.

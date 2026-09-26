@@ -3,7 +3,7 @@
 // with the same technique as the gallo (/prototype/gallo) and the burro (/prototype/burro). Waddling on the spot.
 // ?view=side (profile, facing right) · threequarter (from the front-right, a little above) · front (head-on) ·
 // withfox (next to the fox)
-// ?disc=marigold (default: a bright cempasúchil orange) | cinnamon (a warm tawny) | cream (a pale ivory) | pink (a soft
+// ?disc=cream (default: a pale ivory) | marigold (a bright cempasúchil orange) | cinnamon (a warm tawny) | pink (a soft
 // piñata pink) — the facial disc's colour.
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look;
 // ?flaps=1|0 — the silhouette flaps on/off; ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
@@ -20,7 +20,7 @@ import { TecoloteStage } from '~/pinata/prototype/tecolote/TecoloteStage'
 export const Route = createFileRoute('/prototype/tecolote')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
-    disc: z.enum(['marigold', 'cinnamon', 'cream', 'pink']).catch('marigold'),
+    disc: z.enum(['marigold', 'cinnamon', 'cream', 'pink']).catch('cream'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

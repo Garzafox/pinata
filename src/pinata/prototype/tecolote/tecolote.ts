@@ -162,6 +162,13 @@ const RIDGE = { w: 0.036, fill: 0.9 }
  * beak stands out of the face. The dish is very shallow: the face reads full and the eyes stand out of it in profile.
  * info: the ellipsoid's.
  */
+/** The nape: a soft mass filling the pinch between the back of the head and the back, so in profile the back runs on
+ * from the crown to the tail (an owl has no neck to see; the head's slight crease stays only under the jaw line). */
+const NAPE = { c: [-0.085, 0.535, 0] as V3, r: [0.1, 0.095, 0.155] as V3, k: 0.06 }
+function napePart(): Part {
+  return ellipsoid('nape', NAPE.c, NAPE.r, NAPE.k)
+}
+
 function headPart(S: Shape): Part {
   // (blended on by a little less than the body's parts: a slight crease at the nape and under the jaw line)
   const e = ellipsoid('head', S.head.c, S.head.r, 0.04)
@@ -302,16 +309,17 @@ const BLADE_W = [0.55, 0.8, 0.96, 1, 0.97, 0.86, 0.68, 0.46, 0.24, 0.08]
 const BLADE = { th: 0.012, edge: 0.0065, bend: 0.16, curl: 0.2 }
 /** the blade's solid core runs up to this share of its length (its half-width along it, × the tuft's); over its top the
  * three tip lobes take over */
-const BLADE_CORE = { len: 0.78, w: [0.55, 0.8, 0.96, 1, 0.97, 0.86, 0.68, 0.46, 0.3] }
+const BLADE_CORE = { len: 0.86, w: [0.55, 0.8, 0.96, 1, 0.97, 0.86, 0.68, 0.5, 0.36, 0.24] }
 /** the tip lobes: [across the blade from its middle toward its front edge (× the tuft's half-width), fanned apart
  * (rad, + = toward the front edge), length ×]; each from LOBE_FROM of the length up, fanned only a little so they
- * part near the tip: two small notches */
+ * part at the tip: one soft point with two small notches */
+// (parting only over the last fifth, fanned a hair: longer and wider apart they splayed into fingers in profile)
 const LOBES: [number, number, number][] = [
-  [0.38, 0.07, 0.86],
+  [0.17, 0.02, 0.9],
   [0, 0, 1],
-  [-0.38, -0.06, 0.91],
+  [-0.17, -0.02, 0.93],
 ]
-const LOBE_FROM = 0.52
+const LOBE_FROM = 0.7
 /** a lobe's half-width along it (× the tuft's): a slim feather tip */
 const LOBE_W = [0.52, 0.52, 0.48, 0.41, 0.32, 0.22, 0.12, 0.04]
 /** the plum edge up the tuft's outer edge (the rim running on): how far in from that edge */
@@ -633,13 +641,14 @@ const toL = (F: BeakFrame, p: V3): V3 => {
  */
 function beakParts(S: Shape, F: BeakFrame): Part[] {
   const { len: L, r } = S.beak
-  // (the lower as wide as the upper at its root and deep under the gape, so opened it reads as the V's lower arm)
-  // (deep and wide, a solid lower bill under the hook: opened, a dark arm of the V as deep as half the upper)
+  // (a broad blunt scoop, as wide as the upper at its root, flatter than it is wide and ending under the hook
+  // (LOWER_END): opened, the V's lower arm is a solid dark bill round the pink floor; a long pointed cone read, from
+  // below, as a tongue sticking out)
   const lower = [
-    [-0.03, -0.5 * r],
-    [0.3 * L, -0.47 * r],
-    [0.64 * L, -0.34 * r],
-    [1.0 * L, -0.13 * r],
+    [-0.03, -0.44 * r],
+    [0.3 * L, -0.42 * r],
+    [0.6 * L, -0.34 * r],
+    [LOWER_END * L, -0.2 * r],
   ].map(([u, v]) => toW(F, u!, v!, 0))
   const culmen = [
     [-0.025, 0.7 * r],
@@ -650,10 +659,13 @@ function beakParts(S: Shape, F: BeakFrame): Part[] {
   ].map(([u, v]) => toW(F, u!, v!, 0))
   const mid = toW(F, 0.4 * L, 0, 0)
   return [
-    squashed(tube('beak', lower, [0.92 * r, 0.78 * r, 0.54 * r, 0.2 * r], 0.008), mid, [0, 0, 1], 0.9),
+    squashed(tube('beak', lower, [0.68 * r, 0.64 * r, 0.54 * r, 0.36 * r], 0.008), mid, F.v, 0.72),
     squashed(tube('culmen', culmen, [0.86 * r, 0.68 * r, 0.46 * r, 0.26 * r, 0.1 * r], 0.008), mid, [0, 0, 1], 0.74),
   ]
 }
+
+/** where the lower bill ends, along the beak (× its length): tucked under the hook, which reaches ~1.06 */
+const LOWER_END = 0.84
 
 // ── paint ───────────────────────────────────────────────────────────────────
 export const REGIONS = ['body', 'dark', 'belly', 'bar', 'bib', 'disc', 'rim', 'brow', 'turq', 'magenta', 'leg', 'beak', 'talon'] as const
@@ -676,9 +688,9 @@ export const PALETTE: Record<Region, Rgb> = {
   talon: [0x2a, 0x2a, 0x33],
 }
 
-/** The facial disc's colour options (?disc=): each with its brow V and the eyes' lid in the disc's colour. marigold
- * (the default): a bright cempasúchil orange, far from the body's brown; cinnamon: a warm tawny a step lighter than the
- * body; cream: a pale ivory like the bib (its V a whiter cream); pink: a soft piñata pink. */
+/** The facial disc's colour options (?disc=): each with its brow V and the eyes' lid in the disc's colour. cream (the
+ * default, the user's pick): a pale ivory like the bib (its V a whiter cream); marigold: a bright cempasúchil orange;
+ * cinnamon: a warm tawny a step lighter than the body; pink: a soft piñata pink. */
 export type Disc = 'marigold' | 'cinnamon' | 'cream' | 'pink'
 export const DISCS: Record<Disc, { disc: Rgb; brow: Rgb; lid: string }> = {
   marigold: { disc: [0xfb, 0x9b, 0x12], brow: [0xfb, 0xf1, 0xdc], lid: '#e88a0c' },
@@ -688,7 +700,7 @@ export const DISCS: Record<Disc, { disc: Rgb; brow: Rgb; lid: string }> = {
 }
 /** no paper on the beak and talons */
 export const BARE_REGIONS: Region[] = ['beak', 'talon']
-export const tecolotePaper = (disc: Disc = 'marigold'): Paper => ({
+export const tecolotePaper = (disc: Disc = 'cream'): Paper => ({
   colors: REGIONS.map((r) => (r === 'disc' ? DISCS[disc].disc : r === 'brow' ? DISCS[disc].brow : PALETTE[r])),
   tileW: TILE_W,
   tileH: TILE_H,
@@ -923,7 +935,7 @@ function headlessParts(S: Shape): { parts: Part[]; legs: Part[] } {
   const trunkField = fieldOf(trunk)
   const W = S.wing
   const flank = flankOf(trunkField, [W.t[0] - W.tr - 0.03, W.t[1] - W.tr - 0.03], [W.s[0] + W.sr + 0.03, W.s[1] + W.sr + 0.03], 0.005)
-  const parts = [...trunk, tailPart(S), wingPart(S, 1, flank), wingPart(S, -1, flank), headPart(S), ruffPart(S), tuftPart(S, 1), tuftPart(S, -1)]
+  const parts = [...trunk, tailPart(S), wingPart(S, 1, flank), wingPart(S, -1, flank), headPart(S), napePart(), ruffPart(S), tuftPart(S, 1), tuftPart(S, -1)]
   return { parts, legs: [legPart(S, 1), legPart(S, -1)] }
 }
 
@@ -934,6 +946,7 @@ const GROUP_OF: Record<string, number> = {
   belly: 0,
   rump: 0,
   head: 0,
+  nape: 0,
   ruff: 0,
   wingL: 1,
   wingR: 1,
@@ -1130,7 +1143,9 @@ function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, beak: Part[]) 
     const d = beakD(p)
     const below = onBeak(l, d) ? (l[1] < 0 ? 1 : 0) : smooth(0.006, -0.012, l[1])
     // (none behind the hinge: there the jaw's turn would lift the skin up into the face and fold it inside out)
-    return below * smooth(JAW_HINGE_L[0] + 0.004, Math.max(back, JAW_HINGE_L[0] + 0.012), l[0]) * smooth(0.035, 0.008, d) * smooth(tipU + 0.03, tipU + 0.005, l[0])
+    // (only the bill's own fillet: when the chin's feathers beside it went down with the jaw too, the gape's corners
+    // opened wide onto the roof's flat edge and slivers of sky)
+    return below * smooth(JAW_HINGE_L[0] + 0.004, Math.max(back, JAW_HINGE_L[0] + 0.012), l[0]) * smooth(0.014, 0.005, d) * smooth(tipU + 0.03, tipU + 0.005, l[0])
   }
   const carve =
     (base: Field): Field =>
@@ -1262,8 +1277,8 @@ interface MouthPiece {
  * gape is dark, not see-through), notched toward the tip so the dark stays in the throat of the V, and a wall across
  * the back of the mouth, fanning the same way.
  */
-const MOUTH_SHEET = { back: 0.008, half: 0.0035, cols: 18, rows: 11, gap: 0.0006, notch: 0.45, out: 0.8 }
-function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: number): MouthPiece {
+const MOUTH_SHEET = { back: -0.004, half: 0.0035, cols: 18, rows: 11, gap: 0.0006, notch: 0.45, out: 0.92 }
+function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: number, lowerU: number, billZ: number): MouthPiece {
   const m: MouthPiece = { pos: [], nrm: [], idx: [], jaw: [], ink: [] }
   const vert = (l: V3, n: V3, jaw: number, ink: number) => {
     m.pos.push(...toW(F, l[0], l[1], l[2]))
@@ -1279,9 +1294,9 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
     if (dot(f, N) >= 0) m.idx.push(a, b, c)
     else m.idx.push(a, c, b)
   }
-  const grid = (rows: number, cols: number, at: (r: number, c: number) => V3, n: V3, jaw: (r: number) => number, ink: number | ((r: number) => number)) => {
+  const grid = (rows: number, cols: number, at: (r: number, c: number) => V3, n: V3, jaw: (r: number, c: number) => number, ink: number | ((r: number) => number)) => {
     const base = m.jaw.length
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) vert(at(r, c), n, jaw(r), typeof ink === 'number' ? ink : ink(r))
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) vert(at(r, c), n, jaw(r, c), typeof ink === 'number' ? ink : ink(r))
     for (let r = 0; r < rows - 1; r++)
       for (let c = 0; c < cols - 1; c++) {
         const a = base + r * cols + c
@@ -1296,9 +1311,13 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
   const outline: [number, number][] = [...side.filter(([u]) => u > back + 0.002 && u < tipU - 0.012), [tipU - 0.012, 0]]
   // (their outer rows the horn's slate, the cutting edges, so the opened V has two dark mandibles and the pink tongue
   // lies narrow between them)
-  const across = (r: number, c: number): V3 => [outline[c]![0], 0, outline[c]![1] * 0.97 * (1 - r / 3)]
+  // (no wider than the bill: the gape plane's outline near the corners is the face's fillet's)
+  const across = (r: number, c: number): V3 => [outline[c]![0], 0, Math.min(billZ * 1.15, outline[c]![1] * 0.97) * (1 - r / 3)]
   grid(7, outline.length, across, [0, -1, 0], () => 0, (r) => (r === 0 || r === 6 ? MOUTH_HORN : MOUTH_DARK))
-  grid(7, outline.length, across, [0, 1, 0], () => 1, (r) => (Math.abs(r - 3) > 1 ? MOUTH_HORN : MOUTH_TONGUE))
+  // (the floor only as far as the lower bill reaches: past it, a pink cap ran on under the hook like a tongue)
+  const floorLine: [number, number][] = [...side.filter(([u]) => u > back + 0.002 && u < lowerU - 0.008), [lowerU - 0.008, 0]]
+  const floor = (r: number, c: number): V3 => [floorLine[c]![0], 0, Math.min(billZ * 1.15, floorLine[c]![1] * 0.97) * (1 - r / 3)]
+  grid(7, floorLine.length, floor, [0, 1, 0], () => 1, (r) => (Math.abs(r - 3) > 1 ? MOUTH_HORN : MOUTH_TONGUE))
   /** the gape's half-width at u (along the outline) */
   const sideZ = (u: number) => {
     const i = side.findIndex(([su]) => su >= u)
@@ -1320,8 +1339,10 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
         const uEnd = uMid + (u1 - uMid) * k ** 1.6
         const u = u0 + ((uEnd - u0) * c) / (cols - 1)
         const half = MOUTH_SHEET.half * Math.min(1, (u1 + 0.002 - u) / 0.02)
-        // (out at the gape's sides, a little inside them, so the opened V's sides are closed from any angle)
-        return [u, half * (1 - (2 * r) / (rows - 1)), s * Math.max(MOUTH_SHEET.gap, sideZ(u) * MOUTH_SHEET.out)]
+        // (out at the gape's sides, a little inside them, so the opened V's sides are closed from any angle; never
+        // wider than the bill itself: near the corners the gape plane cuts the face's fillet, and a sheet that wide
+        // stood out past the mandibles as a flat dark slab with slivers of sky beside it)
+        return [u, half * (1 - (2 * r) / (rows - 1)), s * Math.max(MOUTH_SHEET.gap, Math.min(billZ, sideZ(u) * MOUTH_SHEET.out))]
       },
       [0, 0, s],
       (r) => r / (rows - 1),
@@ -1341,7 +1362,9 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
       return [wallU - 0.05 * out * out, MOUTH_SHEET.half * (1 - (2 * r) / (rows - 1)), zb * k]
     },
     [1, 0, 0],
-    (r) => r / (rows - 1),
+    // (only across the gape does it fan down with the jaw; its wings past the corners stay in the head, or they swing
+    // out of the face under the opened beak as a flat dark slab)
+    (r, c) => (r / (rows - 1)) * smooth(1.25, 1.0, Math.abs((c / 9 - 1) * 1.8)),
     MOUTH_DARK,
   )
   return m
@@ -1470,7 +1493,7 @@ export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSetting
   const b = bounds(all, 0.03)
   // the beak meshed whole, then cut along its gape; the mouth's inside merged in
   const { geo: whole, cut } = splitBeak(surfaceNets(f, b.min, b.max, MESH_H), F, (c) => fc.onBeak(toL(F, c), fc.beakD(c)) && Math.abs(toL(F, c)[2]) < 0.05)
-  const mouth = mouthParts(F, fc.side, fc.back, fc.tipU)
+  const mouth = mouthParts(F, fc.side, fc.back, fc.tipU, LOWER_END * S.beak.len, 0.68 * S.beak.r)
   const body = withMouth(whole, mouth)
   // each vertex's share of the jaw where it's fixed: the cut's copies and the mouth's inside; elsewhere jawShare's
   const jawOf = new Float32Array(body.attributes.position!.count).fill(NaN)
@@ -1711,7 +1734,7 @@ export const EAT = 5.2
  * ~0.22 over the ground and the food sits on a tall tuft of grass (FOOD) */
 const STOOP = { pitch: -0.82, neck: -0.04, nod: -0.08, bob: -0.05 }
 /** how wide the beak opens (rad): the bite, and the gulp */
-const JAW_OPEN = { bite: 0.78, gulp: 0.5 }
+const JAW_OPEN = { bite: 0.6, gulp: 0.4 }
 
 /** where the food is: a paper grasshopper on a tuft of tall grass in front of the toes, as high as the
  * stooped beak reaches (checked by forward kinematics on the rig) */

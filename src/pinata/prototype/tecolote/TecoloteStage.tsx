@@ -1,5 +1,5 @@
 // PROTOTYPE — el tecolote on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|hoot,
-// ?disc=marigold|cinnamon|cream|pink, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z:
+// ?disc=cream|marigold|cinnamon|pink, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z:
 // any camera), with the animation panel.
 // Same paper, lights and eye as the fox and the gallo so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
@@ -83,7 +83,7 @@ const EYE: EyeStyle = {
   slide: 0.5,
   converge: 0.1,
   // (the lid in the disc's colour, a touch deeper than its paper so it matches the lit tiles: see DISCS)
-  lid: { color: DISCS.marigold.lid, cover: 0.08, line: { color: '#3a1030', width: 0.05 }, depth: 0.86 },
+  lid: { color: DISCS.cream.lid, cover: 0.08, line: { color: '#3a1030', width: 0.05 }, depth: 0.86 },
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (see FLAP_KEEP in ./tecolote.ts for how few are kept). */
@@ -405,7 +405,7 @@ const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0
 
 export function TecoloteStage({
   view,
-  disc = 'marigold',
+  disc = 'cream',
   freeze,
   paper,
   flaps,
