@@ -1037,6 +1037,11 @@ const LOW_ROLL = { r: 0.0135, over: 0.001, in: 0.0065, k: 0.008 }
  * pocket's back comes up to just behind the lips there, a septum between the two sides' pockets, which opened
  * stretches into a dark wall behind the front lips (a full-depth channel round the pad's front opened a window right
  * through the mouth from side to side: the background showed through the open moo in profile).
+ * v5: in front of the corners (head-local x from `back` + `through[0]`, fully by `back` + `through[1]`) the slab runs
+ * right through the muzzle, so the upper and the lower jaw are two separate pieces there: opened, there is a real gap
+ * between the lips that shows through to the other side (the user asked for it; a pocket stopped short stretched its
+ * walls between the jaws into a dark curtain of streaks). Behind that, the corners keep the shallow rounded pocket, and
+ * the shut pose (JAW_SHUT) still closes the lips all along.
  */
 const SLIT = {
   h: 0.0105,
@@ -1053,7 +1058,13 @@ const SLIT = {
   bowl: 0.45,
   front: 0.22,
   frontZ: [0.03, 0.11] as [number, number],
+  through: [0.02, 0.07] as [number, number],
 }
+/** the slab reaches this far in (drawn) wherever it runs through the muzzle (see `through`), and the walls' dark ink
+ * is graded over at most SLIT.depth in from the lips */
+const SLIT_THROUGH = 1
+/** the slit's half-height, at least (in mesher cells; see applyShape) */
+const SLIT_CELLS = 1.5
 /** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
  * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
  * behind the corners from head-local x `fade[1]` back to `fade[0]` */
@@ -1229,10 +1240,16 @@ function face(f: Field, eyeScale: number) {
   const mouthC: V3 = mul(line.reduce((a, q) => add(a, q), [0, 0, 0] as V3), 1 / line.length)
   const mouthR = Math.max(...line.map((q) => Math.hypot(...sub(q, mouthC)))) + 0.06
   /** the pocket's reach at the slit's mid-surface, before the bowl (see SLIT) */
-  const reachAt = (l: V3) =>
-    SLIT.depth *
-    (SLIT.front + (1 - SLIT.front) * smooth(SLIT.frontZ[0], SLIT.frontZ[1], Math.abs(l[2]))) *
-    (SLIT.depthCorner + (1 - SLIT.depthCorner) * smooth(SLIT.back, SLIT.back + SLIT.deepen, l[0]))
+  const reachAt = (l: V3) => {
+    const pocket =
+      SLIT.depth *
+      (SLIT.front + (1 - SLIT.front) * smooth(SLIT.frontZ[0], SLIT.frontZ[1], Math.abs(l[2]))) *
+      (SLIT.depthCorner + (1 - SLIT.depthCorner) * smooth(SLIT.back, SLIT.back + SLIT.deepen, l[0]))
+    const t = smooth(SLIT.back + SLIT.through[0], SLIT.back + SLIT.through[1], l[0])
+    return pocket + (SLIT_THROUGH - pocket) * t
+  }
+  /** how far in the walls' ink is graded (the pocket's reach, but never more than a pocket's depth) */
+  const inkReachAt = (l: V3) => Math.min(SLIT.depth, reachAt(l))
   /** the slit and its pocket: negative inside */
   const slit = (p: V3) => {
     if (Math.hypot(...sub(p, mouthC)) > mouthR) return 1
@@ -1348,7 +1365,7 @@ function face(f: Field, eyeScale: number) {
     // shallow walls lit the mouth's corners, stretched open, as pale fangs.)
     // (how far in: by depth over the pocket's own reach there, so the shallow septum round the front darkens as fully as
     // the deep sides)
-    const into = depth / reachAt(hlocal(p))
+    const into = depth / inkReachAt(hlocal(p))
     let wall = Math.min(nose, WALL_INK.lip + (WALL_INK.rim - WALL_INK.lip) * smooth(WALL_INK.lipTo[0], WALL_INK.lipTo[1], depth))
     wall = wall + (WALL_INK_MIN - wall) * smooth(WALL_INK.dark[0], WALL_INK.dark[1], into)
     // (the lips' rolled edges keep the lip pink, eased in over a little way off the beads: a hard switch between
@@ -1373,7 +1390,7 @@ function face(f: Field, eyeScale: number) {
    * (see POCKET_NORMAL) */
   const pocketAt = (p: V3) => {
     if (slit(p) >= 0.008) return 0
-    const into = -f(...p) / reachAt(hlocal(p))
+    const into = -f(...p) / inkReachAt(hlocal(p))
     return smooth(WALL_INK.dark[0] - 0.15, WALL_INK.dark[0], into) * smooth(-0.002, 0.004, tongue(p))
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.1, 0])).p
@@ -2040,13 +2057,19 @@ function applyShape() {
   const MS = HR
   // r5: the line and lips at the features' scale again (r3's readable smile)
   const ML = FEAT
-  SLIT.h = m.SLIT.h * MS
-  SLIT.hMax = m.SLIT.hMax * FEAT
+  // v5: the slit's half-height never under SLIT_CELLS mesher cells (drawn): at the skull's scale (0.64) on the coarser
+  // mesh (MESH_H × VACA_SCALE) the gap was about one cell, and the mesher bridged the lips wherever a cell straddled
+  // both: opened, the bridges stretched into a curtain of dark strips across the mouth
+  SLIT.h = Math.max(m.SLIT.h * MS, (SLIT_CELLS * MESH_H) / VACA_SCALE)
+  SLIT.hMax = Math.max(m.SLIT.hMax * FEAT, SLIT.h * 1.6)
   SLIT.k = m.SLIT.k * MS
   for (const [dst, src] of [[ROLL, m.ROLL], [LOW_ROLL, m.LOW_ROLL], [LOWER_LIP, m.LOWER_LIP], [MOUTH_LINE, m.MOUTH_LINE]] as const)
     for (const k of Object.keys(src)) (dst as Record<string, number>)[k] = (src as Record<string, number>)[k]! * ML
+  // (the upper lip's bead rides the slit's top edge as it did over the old slit)
+  ROLL.up = SLIT.h + (m.ROLL.up - m.SLIT.h) * ML
   LIP = m.LIP * ML
-  JAW_SHUT = m.JAW_SHUT * MS
+  // the shut pose closes the whole gap, as it did (the old JAW_SHUT was twice the old half-height)
+  JAW_SHUT = Math.max(m.JAW_SHUT * MS, (2 * SLIT.h * m.JAW_SHUT) / (2 * m.SLIT.h))
   // B's eyes (up, forward, turned ~15° to the front) and poll corners as horn roots (without its width); r3 B slims the
   // face below the eyes and the jowls (the pad stays wide)
   const f = BASE.face
