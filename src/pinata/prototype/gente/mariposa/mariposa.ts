@@ -30,13 +30,15 @@ import {
   lerp3,
   joints,
   meshOf,
+  mergeGeos,
   neckHole,
   norm,
   rbox,
   shoulders,
   side,
+  skin,
+  sleeve,
   sleeveEnd,
-  strands,
   sub,
   unionOf,
   within,
@@ -46,16 +48,16 @@ type P2 = [number, number]
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s]
 
-/** thin tubes kept as they are (Kit thins only meshes without uvs) */
+/** thin tubes kept as they are (Kit thins only meshes without uvs); five-sided, they're thin */
 function fine(paths: V3[][], r: number) {
-  const g = strands(paths, r)
+  const g = mergeGeos(paths.map((pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 16, r, 5, false)))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((g.attributes.position as THREE.BufferAttribute).count * 2), 2))
   return g
 }
 
-/** a piece thinned harder than Kit's own pass, for big smooth rigid shells (the skirt's tiers) */
-function lean(geo: THREE.BufferGeometry, error: number) {
-  const out = simplifyMesh(geo, { error, weights: { normal: 1.5 } })
+/** a piece thinned harder than Kit's own pass: big smooth shells, and pieces whose pattern is all painted */
+function lean(geo: THREE.BufferGeometry, error: number, normal = 1.5) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
   if (out !== geo) geo.dispose()
   return out
 }
@@ -150,7 +152,7 @@ export const WING_BONES: BoneDef[] = SIDES.map((s) => ({ name: `wing${s > 0 ? 'R
 
 /** one costume wing plate (the fore or hind plan) for side s, lying `off` along the plane's forward normal */
 function wingPlate(plan: P2[], s: number, off: number) {
-  const pts = spline(plan, 8, true).map(([x, sv]) => toPlane(WINGS.lay, x, sv))
+  const pts = spline(plan, 4, true).map(([x, sv]) => toPlane(WINGS.lay, x, sv))
   const shape = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b)))
   const geo = new THREE.ExtrudeGeometry(shape, { depth: WINGS.depth, bevelEnabled: false, curveSegments: 1 })
   const { out, up, n } = wingAxes(s)
@@ -227,7 +229,8 @@ export function buildMariposa(): Figure<string> {
     const bare = arm.map((p) => cut(p, add(at, dir, -0.03), scale(dir, -1)))
     // the arm alone: the skin starts inside the sleeve, well down the upper arm, and any share of the chest there held
     // it back as the arm rose, a wedge of skin hanging into the armpit under the sleeve (the user)
-    K.add('skin', meshOf(bare, { h: 0.0055 }), side(s, ...ARM))
+    // (weighted on the fine mesh, then thinned: the fingers keep their shape)
+    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(bare, { h: 0.0055 }), side(s, ...ARM), false, 0.015), 0.0075, 2.2) })
   }
   K.neck()
 
@@ -237,7 +240,7 @@ export function buildMariposa(): Figure<string> {
     const j = joints(s)
     const leg: Part[] = [tube('thigh', [j.hip, j.knee], [0.076, 0.056], 0), tube('shin', [j.knee, j.calf, j.ankle], [0.056, 0.058, 0.04], 0.03)]
     const bare = leg.map((p) => cut(cut(p, [0, 0.64, 0], [0, 1, 0]), [0, SOCK_TOP - 0.03, 0], [0, -1, 0]))
-    K.add('skin', meshOf(bare, { h: 0.0045 }), [...side(s, 'thigh', 'shin', 'foot')])
+    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(bare, { h: 0.0055 }), [...side(s, 'thigh', 'shin', 'foot')], false, 0.015), 0.0055, 2.2) })
     const feet = footParts(s).filter((p) => p.name !== 'toe')
     const z = s * 0.1
     const shin = tube('shin', [j.ankle, j.calf], [0.04, 0.058], 0)
@@ -247,12 +250,12 @@ export function buildMariposa(): Figure<string> {
       ...grown(tube('cuff', [[0, SOCK_TOP - 0.035, z], [-0.004, SOCK_TOP + 0.003, z]], [0.042, 0.046], 0), 0.008),
       k: 0.006,
     }
-    K.cloth('sock', meshOf([sock, cuff], { h: 0.0048 }), side(s, 'shin', 'foot'))
+    K.pieces.push({ key: 'sock', geo: lean(skin(meshOf([sock, cuff], { h: 0.0048 }), side(s, 'shin', 'foot'), true, 0.045), 0.0045, 2.2) })
     // the shoe: a sole and a round toe box grown from the foot, a heel
     const last = unionOf('last', [...feet.filter((p) => p.name !== 'ankleIn' && p.name !== 'ankleOut'), ellipsoid('toebox', [0.11, 0.03, z + s * 0.002], [0.066, 0.032, 0.058], 0.035)])
     const upperLine: Part = { name: 'line', k: 0, bc: [0.05, 0.05, z], br: 0.2, dist: (x, y) => y - Math.max(0.05, 0.046 + 0.45 * (x - 0.035)), info: NO_INFO }
     const shoe: Part[] = [within(grown(last, 0.011), upperLine), ellipsoid('welt', [0.05, 0.012, z + s * 0.002], [0.142, 0.014, 0.07], 0.012)]
-    K.cloth('shoe', lean(meshOf(shoe, { h: 0.0042 }), 0.0035), side(s, 'foot', 'toes'))
+    K.cloth('shoe', lean(meshOf(shoe, { h: 0.0042 }), 0.0055), side(s, 'foot', 'toes'))
     // the strap: a band of the sock's own surface lifted a little, over the instep from the shoe's upper on one side to
     // the other (kept below the ankle), riding with the sock
     const band: Part = {
@@ -265,19 +268,22 @@ export function buildMariposa(): Figure<string> {
       info: NO_INFO,
     }
     const strap = within(grown(sockU, 0.0085), band)
-    K.cloth('shoe', lean(meshOf([strap], { h: 0.0035 }), 0.002), side(s, 'shin', 'foot'))
+    K.cloth('shoe', lean(meshOf([strap], { h: 0.0035 }), 0.004), side(s, 'shin', 'foot'))
     // a round button seated on the strap's outer side
     const hit = hitSurface(fieldWith([strap]), [0.047, 0.064, z + s * 0.2], [0, 0, -s])
     const bn = hit.n
     const bt = norm(cross(bn, [0, 1, 0]))
-    K.cloth('button', meshOf([ellipsoid('button', add(hit.p, bn, 0.001), [0.0045, 0.0105, 0.0105], 0, [bn, norm(cross(bt, bn)), bt])], { h: 0.002 }), side(s, 'shin', 'foot'))
+    K.cloth('button', lean(meshOf([ellipsoid('button', add(hit.p, bn, 0.001), [0.0045, 0.0105, 0.0105], 0, [bn, norm(cross(bt, bn)), bt])], { h: 0.002 }), 0.0012), side(s, 'shin', 'foot'))
   }
 
   // the top: a child's straight body (the belly as full as the chest), a round neck, shoulders over the puff sleeves'
   // caps; it runs down inside the tutu
   const top: Part[] = [CHEST(0.018), BELLY(0.026), ...shoulders(0.018)]
-  K.cloth('top', meshOf([cut(unionOf('top', top), [0, 0.82, 0], [0, -1, 0])], { h: 0.0072, holes: [neckHole(1.262, 0.064)], holeK: 0.02 }), TORSO)
-  K.sleeves('sleeve', SLEEVE_UNTIL, [0.078, 0.07, 0.068])
+  const topGeo = meshOf([cut(unionOf('top', top), [0, 0.82, 0], [0, -1, 0])], { h: 0.0072, holes: [neckHole(1.262, 0.064)], holeK: 0.02 })
+  K.pieces.push({ key: 'top', geo: lean(skin(topGeo, TORSO, true, 0.045), 0.0085, 2.2) })
+  // the puff sleeves (Kit's sleeves, thinned harder: their pattern is painted)
+  for (const s of SIDES)
+    K.pieces.push({ key: 'sleeve', geo: lean(skin(meshOf([sleeve(s, SLEEVE_UNTIL, [0.078, 0.07, 0.068])], { h: 0.007 }), side(s, 'upperarm', 'forearm'), true, 0.045), 0.007, 2.2) })
 
   // the tutu: two hollow tiers on the skirt's bone, the wider one on top
   for (const [i, T] of TIERS.entries()) K.rigid(i === 0 ? 'tutu' : 'skirt', lean(meshOf([tierPart(T)], { h: 0.006 }), 0.0075), SKIRT_BONE.name)
@@ -290,7 +296,7 @@ export function buildMariposa(): Figure<string> {
     const sq = (v: number) => Math.sign(v) * Math.abs(v) ** 0.45
     prof.push(new THREE.Vector2(0.205 - 0.011 * sq(c), 0.898 + 0.02 * sq(sn)))
   }
-  const ring = new THREE.LatheGeometry(prof, 40)
+  const ring = new THREE.LatheGeometry(prof, 26)
   ring.scale(SKIRT.sq, 1, 1)
   ring.translate(SKIRT.cx, 0, 0)
   K.rigid('band', ring, SKIRT_BONE.name)
@@ -320,7 +326,7 @@ export function buildMariposa(): Figure<string> {
     ellipsoid('abdomen', [bx - 0.004, 0.975, 0], [0.028, 0.075, 0.032], 0.03),
     ellipsoid('head', [bx - 0.002, 1.19, 0], [0.028, 0.03, 0.032], 0.015),
   ]
-  K.rigid('wingbody', meshOf(body, { h: 0.004 }), 'chest')
+  K.rigid('wingbody', lean(meshOf(body, { h: 0.004 }), 0.004), 'chest')
   // elastic straps from the body over each shoulder to the front of the armpit, grown on the top's own union
   const topU = unionOf('top', top)
   for (const s of SIDES) {
@@ -339,7 +345,7 @@ export function buildMariposa(): Figure<string> {
     }
     // (a strap barely bends: thinned hard before it's weighted)
     // on the chest alone: shared with the upper arm, it stretched into a flap under the arm when the arm rose
-    K.cloth('strap', lean(meshOf([within(grown(topU, 0.006), strap)], { h: 0.0045 }), 0.006), ['chest'])
+    K.cloth('strap', lean(meshOf([within(grown(topU, 0.006), strap)], { h: 0.008 }), 0.016), ['chest'])
   }
 
   // ── the head: the monarch alebrije helmet (./head.ts) ─────────────────────────────────────────────────────────

@@ -311,9 +311,9 @@ function lidSheet(c: V3, axis: V3, fwd: V3, sd: V3, r: number, edge: number): TH
   const Ro = r + 0.0075
   const Ri = r + 0.001
   const th0 = Math.acos(edge)
-  const ROWS = 5
+  const ROWS = 4
   const RIM = 3
-  const COLS = 12
+  const COLS = 10
   const pos: number[] = []
   const uv: number[] = []
   const idx: number[] = []
@@ -391,8 +391,8 @@ function head(K: Kit) {
   const all = unionOf('face', core)
   const upper: Part = { ...all, k: 0, dist: (x, y, z) => Math.max(faceF(x, y, z), -jawD(x, y, z)) }
   const lower: Part = { ...all, k: 0, dist: (x, y, z) => Math.max(faceF(x, y, z), jawD(x, y, z, SEAM.over)) }
-  K.rigid('face', kitGeo(lean(meshOf([upper], { h: 0.0045 }), 0.0062)))
-  K.rigid('face', kitGeo(lean(meshOf([lower], { h: 0.0045 }), 0.0062)), JAW_BONE.name)
+  K.rigid('face', kitGeo(lean(meshOf([upper], { h: 0.0045 }), 0.0075)))
+  K.rigid('face', kitGeo(lean(meshOf([lower], { h: 0.0045 }), 0.0075)), JAW_BONE.name)
 
   // carved lids round the eyeballs, heavy above, thin below
   for (const e of EYES) {
@@ -456,7 +456,7 @@ function head(K: Kit) {
     const u = (Math.atan2(z, x - 0.02) * BEARD_LOCKS) / Math.PI + 0.22 * Math.sin(y * 90)
     return 0.004 * (1 - Math.sqrt(Math.abs(Math.cos(Math.PI * u))))
   }
-  K.rigid('beard', kitGeo(lean(meshOf([beardBase, tuft], { h: 0.0045, holes: [ellipsoid('mouth', MOUTH.c, [MOUTH.r[0] + 0.012, MOUTH.r[1] + 0.006, MOUTH.r[2] + 0.012], 0)], bumps: lockGroove }), 0.016)), JAW_BONE.name)
+  K.rigid('beard', kitGeo(lean(meshOf([beardBase, tuft], { h: 0.0045, holes: [ellipsoid('mouth', MOUTH.c, [MOUTH.r[0] + 0.012, MOUTH.r[1] + 0.006, MOUTH.r[2] + 0.012], 0)], bumps: lockGroove }), 0.021)), JAW_BONE.name)
 
   // ── the hair: black, grooved locks round the back and the sides, the sideburns down in front of the ears; all under
   // the hat's brim ──
@@ -475,7 +475,7 @@ function head(K: Kit) {
     const u = (Math.atan2(z, -x + 0.02) * HAIR_LOCKS) / Math.PI + 0.12 * Math.sin(y * 55)
     return 0.004 * (1 - Math.sqrt(Math.abs(Math.cos(Math.PI * u))))
   }
-  K.rigid('hair', kitGeo(lean(meshOf([hair], { h: 0.0065, bumps: hairGroove }), 0.016)))
+  K.rigid('hair', kitGeo(lean(meshOf([hair], { h: 0.0075, bumps: hairGroove }), 0.02)))
 
   hat(K)
 }
@@ -523,7 +523,7 @@ function hat(K: Kit) {
   ]
   const hollow = ellipsoid('hollow', add(add(bowlC, face, 0.014), dir, 0.003), [0.034, 0.023, 0.012], 0, [dir, acrossS, face])
   const sp = meshOf(spoon, { h: 0.0026, holes: [hollow], holeK: 0.003 })
-  K.rigid('spoon', kitGeo(lean(sp, 0.0015).applyMatrix4(hatMatrix())), HAT_BONE.name)
+  K.rigid('spoon', kitGeo(lean(sp, 0.0035).applyMatrix4(hatMatrix())), HAT_BONE.name)
 }
 
 // ── the body and clothes (kit frame) ─────────────────────────────────────────────────────────────────────────────
@@ -536,9 +536,9 @@ function bareSkin(K: Kit) {
   for (const s of SIDES) {
     const { at, dir } = sleeveEnd(s, UNTIL)
     const arm = armParts(s).map((p) => cut(p, add(at, dir, -COVERED), scale(dir, -1)))
-    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(arm, { h: 0.0055 }), side(s, ...ARM), false, 0.015), 0.005, 2.5) })
+    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(arm, { h: 0.0055 }), side(s, ...ARM), false, 0.015), 0.0075, 2.2) })
     const leg = legSkin(s).map((p) => cut(p, [0, HEM + COVERED, 0], [0, 1, 0]))
-    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(leg, { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'), false, 0.015), 0.003, 2.5) })
+    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(leg, { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'), false, 0.015), 0.005, 2.2) })
   }
   K.neck()
 }
@@ -548,12 +548,12 @@ function clothes(K: Kit) {
 
   // the shirt: loose homespun over the belly, a soft round collar, tucked in under the sash
   const shirtU = unionOf('shirtU', [...torso(0.016), ringY('collar', [0.018, 1.245, 0], 0.064, 0.014, 0.012, 0.95)])
-  const shirtGeo = K.cloth('shirt', lean(meshOf([within(shirtU, region('tuck', [0, 0.8, 0], 0.7, (x, y, z) => -aboveWaist(x, y, z) - 0.025))], { h: 0.0095, holes: [neckHole(1.27, 0.066)] }), 0.0058, 1.4), TORSO)
+  const shirtGeo = K.cloth('shirt', lean(meshOf([within(shirtU, region('tuck', [0, 0.8, 0], 0.7, (x, y, z) => -aboveWaist(x, y, z) - 0.025))], { h: 0.0095, holes: [neckHole(1.27, 0.066)] }), 0.008, 1.4), TORSO)
   // the sleeves on their own, full, rolled up below the elbow in a fat roll
   for (const s of SIDES) {
     const { at, dir } = sleeveEnd(s, UNTIL)
     const roll = tube('roll', [add(at, dir, -0.034), add(at, dir, 0.006)], [0.07, 0.068], 0.012)
-    K.cloth('sleeve', lean(meshOf([sleeve(s, UNTIL, [0.062, 0.068, 0.064]), roll], { h: 0.0065 }), 0.0035), side(s, 'upperarm', 'forearm'))
+    K.cloth('sleeve', lean(meshOf([sleeve(s, UNTIL, [0.062, 0.068, 0.064]), roll], { h: 0.0065 }), 0.006), side(s, 'upperarm', 'forearm'))
   }
 
   // the jerkin: brown, grown from the shirt's own union (shoulders included), sleeveless, laced across a V in front,
@@ -565,7 +565,7 @@ function clothes(K: Kit) {
     return -(Math.hypot(q[0]!, q[1]!, q[2]!) - 1) * 0.072
   }
   const jerkinR = region('jerkin', [0, 1.0, 0], 0.7, (x, y, z) => Math.max(-aboveWaist(x, y, z) + 0.004, Math.min(open0 + open1 * Math.max(0, openY - y) - Math.abs(z), x - 0.02), armhole(x, y, z)))
-  const jerkinGeo = K.cloth('jerkin', lean(meshOf([softWithin(jerkinU, jerkinR, 0.008)], { h: 0.0095, holes: [neckHole(1.27, 0.082)] }), 0.006), TORSO)
+  const jerkinGeo = K.cloth('jerkin', lean(meshOf([softWithin(jerkinU, jerkinR, 0.008)], { h: 0.0095, holes: [neckHole(1.27, 0.082)] }), 0.009), TORSO)
 
   // slate breeches in one piece: the hips and the belly's underside, full legs gathered below the knee; the legs
   // parted below the crotch (a small blend, narrowed across)
@@ -576,7 +576,7 @@ function clothes(K: Kit) {
     breeches.push(squashed(cut(tube('leg', [j.hip, j.knee, [0.004, HEM - 0.01, s * 0.1]], [0.1, 0.092, 0.076], 0.02), [0, HEM, 0], [0, -1, 0]), legC, [0, 0, 1], 0.86))
     breeches.push(ringY('cuff', [0.004, HEM + 0.014, s * 0.1], 0.064, 0.014, 0.014))
   }
-  const breechGeo = K.cloth('breeches', lean(meshOf(breeches, { h: 0.0095 }), 0.0055), ['pelvis', 'spine', ...both('thigh', 'shin')])
+  const breechGeo = K.cloth('breeches', lean(meshOf(breeches, { h: 0.0095 }), 0.008), ['pelvis', 'spine', ...both('thigh', 'shin')])
 
   // the sash: wide, faded red, standing clear of the jerkin and the breeches, dipping under the belly in front;
   // knotted at the right hip with two short tails
@@ -595,12 +595,12 @@ function clothes(K: Kit) {
     [add(knotC, across, -0.01), hang(0.07, 0.014, -0.016), hang(0.12, 0.02, -0.022)],
   ] as V3[][])
     sash.push(squashed(tube('tail', t, [0.024, 0.03, 0.034], 0.012), t[1]!, kd, 0.36))
-  const sashGeo = K.cloth('sash', lean(meshOf(sash, { h: 0.0095 }), 0.0062), [...TORSO])
+  const sashGeo = K.cloth('sash', lean(meshOf(sash, { h: 0.0095 }), 0.009), [...TORSO])
 
   // the alforja's strap: leather, over the right shoulder, across chest and belly to the left hip, lying on whatever is
   // on top there; weighted like the cloth right under it, vertex by vertex, so it never bends apart from it
   const top = unionOf('top', [...torso(0.029), sashBand, HIPS(0.034)])
-  const strapGeo = K.cloth('strap', lean(meshOf([within(grown(top, 0.008), band(STRAP))], { h: 0.0095 }), 0.007), [...TORSO])
+  const strapGeo = K.cloth('strap', lean(meshOf([within(grown(top, 0.008), band(STRAP))], { h: 0.0095 }), 0.011), [...TORSO])
   copyWeights(strapGeo, [jerkinGeo, shirtGeo, sashGeo, breechGeo])
 
   // the alforja: a woven wool bag, a flap with a fringe of tassels at the bottom, hanging at the left hip toward the back
@@ -608,14 +608,14 @@ function clothes(K: Kit) {
   const flap = within(grown(bag, 0.005), region('flap', BAG.c, 0.2, (x, y, z) => Math.max(BAG.c[1] - 0.016 - y + 0.028 * Math.abs(x - BAG.c[0]) / BAG.half[0], z - BAG.c[2] + 0.004)))
   // the strap's ends running down into its top corners
   const ends = [-1, 1].map((k) => squashed(tube('end', [[BAG.c[0] + k * 0.058, BAG.c[1] + BAG.half[1] - 0.012, BAG.c[2]], [BAG.c[0] + k * 0.03, BAG.c[1] + BAG.half[1] + 0.07, BAG.c[2] + 0.016]], [0.011, 0.011], 0.01), BAG.c, [0, 0, 1], 0.4))
-  K.rigid('bag', lean(meshOf([bag, flap, ...ends], { h: 0.0055 }), 0.0032), 'pelvis')
+  K.rigid('bag', lean(meshOf([bag, flap, ...ends], { h: 0.0065 }), 0.0042), 'pelvis')
   // (woollen pompoms, madroños, on short cords along its bottom edge)
   const tassels: Part[] = [-0.055, -0.018, 0.018, 0.055].flatMap((dx, i) => {
     const t0: V3 = [BAG.c[0] + dx, BAG.c[1] - BAG.half[1] + 0.008, BAG.c[2] - 0.004]
     const ball = add(t0, [0, -0.026 - 0.006 * (i % 2), 0])
     return [tube('cord', [t0, ball], [0.003, 0.003], 0.004), ellipsoid('pompom', ball, [0.013, 0.012, 0.013], 0.006)]
   })
-  K.rigid('tassel', lean(meshOf(tassels, { h: 0.003 }), 0.0012), 'pelvis')
+  K.rigid('tassel', lean(meshOf(tassels, { h: 0.003 }), 0.0018), 'pelvis')
 
   // abarcas: a rawhide sole following the foot, a band over the toes, cords crossing over the instep and round the ankle
   for (const s of SIDES) {
@@ -623,14 +623,14 @@ function clothes(K: Kit) {
     const foot = unionOf('foot', legSkin(s))
     const on = (p: Part) => within(grown(foot, 0.004), p)
     const sole = within(grown(foot, 0.013), rbox('slab', [0.04, 0.003, z], [0.3, 0.011, 0.2], 0.004, 0))
-    K.cloth('sole', lean(meshOf([sole], { h: 0.006 }), 0.004), side(s, 'foot', 'toes'))
+    K.cloth('sole', lean(meshOf([sole], { h: 0.007 }), 0.007), side(s, 'foot', 'toes'))
     const lim = (p: Part, lo: V3, hi: V3) => within(p, rbox('lim', lerp3(lo, hi, 0.5), scale(sub(hi, lo), 0.5), 0.003, 0))
     const cords: Part[] = [
       on(lim(band({ c: [0.086, 0, z], n: [1, 0, 0], w: 0.009 }), [0.06, 0.012, z - 0.1], [0.12, 0.09, z + 0.1])),
       ...[1, -1].map((k) => on(lim(band({ c: [0.035, 0, z], n: norm([1, 0, k]), w: 0.006 }), [-0.02, 0.02, z - 0.1], [0.09, 0.12, z + 0.1]))),
       on(lim(band({ c: [0, 0.118, 0], n: [0, 1, 0], w: 0.007 }), [-0.12, 0.09, z - 0.1], [0.12, 0.15, z + 0.1])),
     ]
-    K.cloth('sandal', lean(meshOf(cords, { h: 0.006 }), 0.0055, 1.0), side(s, 'shin', 'foot', 'toes'))
+    K.cloth('sandal', lean(meshOf(cords, { h: 0.006 }), 0.008, 1.0), side(s, 'shin', 'foot', 'toes'))
   }
 }
 
@@ -662,7 +662,7 @@ function cheese(K: Kit) {
     return smax(d, Math.abs(v) * Math.cos(th) + al * Math.sin(th), 0.003)
   })
   const bites = BITES.map((b) => ellipsoid('bite', b, [BITE_R, BITE_R, BITE_R], 0))
-  K.rigid('cheese', lean(meshOf([wedge], { h: 0.0032, holes: bites, holeK: 0.003 }), 0.0012), 'handR')
+  K.rigid('cheese', lean(meshOf([wedge], { h: 0.0032, holes: bites, holeK: 0.003 }), 0.004), 'handR')
 }
 
 export function buildSancho(): Figure<string> {

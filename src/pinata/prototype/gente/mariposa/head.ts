@@ -150,17 +150,17 @@ function build(G: CGeo, K: Kit) {
   const key = (k: string) => 'c' + k
   // the helmet: a round head, its lower edge rounded off, riding up in front
   const helm: Part = { ...core, br: core.br + 0.02, dist: (x, y, z) => smax(core.dist(x, y, z), edge(x) - y, 0.014) }
-  K.rigid(key('Mask'), lean(meshOf([helm], { h: 0.0055 }), 0.0022))
+  K.rigid(key('Mask'), lean(meshOf([helm], { h: 0.0055 }), 0.0035))
 
   // the eye domes and their carved rims
   const domes: THREE.BufferGeometry[] = []
   const rims: THREE.BufferGeometry[] = []
   for (const e of G.eyes) {
-    domes.push(new THREE.SphereGeometry(S.eye.R, 26, 18).translate(...e.c))
+    domes.push(new THREE.SphereGeometry(S.eye.R, 24, 16).translate(...e.c))
     // the rim sits where the sphere meets the helmet: a circle of radius √(R² − d²) at d from its centre
     const d = S.eye.sink
     const rr = Math.sqrt(S.eye.R * S.eye.R - d * d)
-    const ring = new THREE.TorusGeometry(rr + 0.003, S.eye.rim, 7, 34)
+    const ring = new THREE.TorusGeometry(rr + 0.003, S.eye.rim, 6, 26)
     ring.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...e.n)))
     ring.translate(...add(e.p, e.n, -0.004))
     rims.push(ring)
@@ -180,13 +180,13 @@ function build(G: CGeo, K: Kit) {
       coil.push(add(G.coil, [0.002 * (1 - f), R * Math.sin(a) + 0.004, R * Math.cos(a)]))
     }
     coil.unshift(add(coil[0]!, [-0.012, 0.01, 0]))
-    K.rigid(key('Coil'), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil.map((p) => new THREE.Vector3(...p))), 44, S.coil.r, 6, false))
+    K.rigid(key('Coil'), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil.map((p) => new THREE.Vector3(...p))), 34, S.coil.r, 6, false))
   }
 
   // the girl's face under the front edge
   const F = S.face
   const face: Part[] = [ellipsoid('face', F.c, F.r, 0)]
-  K.rigid(key('Face'), lean(meshOf(face, { h: 0.004 }), 0.0022))
+  K.rigid(key('Face'), lean(meshOf(face, { h: 0.004 }), 0.003))
 
   // the collar round her neck, on the neck's bone, sitting on the top's neckline
   const C = S.collar
@@ -203,16 +203,16 @@ function build(G: CGeo, K: Kit) {
   }
   const fuzz = (x: number, y: number, z: number) => 0.002 - 0.006 * vnoise(x * 80, y * 80, z * 80)
   const mesh = meshOf([ring], { h: 0.0032, bumps: fuzz })
-  K.rigid(key('Collar'), lean(mesh, 0.0022), 'neck')
+  K.rigid(key('Collar'), lean(mesh, 0.007), 'neck')
 
   // the antennae, each on its bone: a stalk, a socket at the root, a long club at the tip
   for (const s of SIDES) {
     const pts = G.antPath(s)
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)))
-    const stalk = new THREE.TubeGeometry(curve, 28, C_ANT_R, 8, false)
+    const stalk = new THREE.TubeGeometry(curve, 16, C_ANT_R, 6, false)
     const tip = curve.getPoint(1)
     const tdir = curve.getTangent(1).normalize()
-    const club = new THREE.SphereGeometry(1, 16, 12).scale(C_CLUB.r, C_CLUB.len, C_CLUB.r)
+    const club = new THREE.SphereGeometry(1, 10, 8).scale(C_CLUB.r, C_CLUB.len, C_CLUB.r)
     club.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tdir))
     club.translate(tip.x + tdir.x * C_CLUB.len * 0.6, tip.y + tdir.y * C_CLUB.len * 0.6, tip.z + tdir.z * C_CLUB.len * 0.6)
     const boss = new THREE.SphereGeometry(0.02, 12, 8).scale(1, 0.55, 1)
@@ -224,8 +224,8 @@ function build(G: CGeo, K: Kit) {
 
   // two short braids peeking out under the back, orange bows on their fronts (they barely bend: thinned first)
   const { hair, bows } = braidParts(S.braid.dy)
-  K.cloth(key('Hair'), lean(meshOf(hair, { h: 0.0045 }), 0.004), ['head', 'neck', 'chest'])
-  K.cloth(key('Bow'), meshOf(bows, { h: 0.0035 }), ['head', 'neck', 'chest'])
+  K.cloth(key('Hair'), lean(meshOf(hair, { h: 0.0045 }), 0.009), ['head', 'neck', 'chest'])
+  K.cloth(key('Bow'), lean(meshOf(bows, { h: 0.0035 }), 0.004), ['head', 'neck', 'chest'])
 }
 
 /** the head: everything on the head bone, the antennae on theirs, the ruff on the neck */
