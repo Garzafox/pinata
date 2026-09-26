@@ -340,6 +340,8 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   variants the verifier asked for, on the front view → fix); about 2 hours and 1.55 M tokens. The variant round costs
   about as much as a fix round (~33 min, ~0.5 M). The front view's jump came partly from the round-3 variants trying a
   higher front camera, so check a view's framing hasn't changed before reading its score as progress.
+  Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
+  picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -500,6 +502,14 @@ Face (the llama: the body was done by round 2; every later round went to the hea
 - Tufts (topknot, forelock): a sculpted dome with cards rooted in it standing up and forward; cards scattered flat
   over the brow read as confetti, a straight row as a comb.
 - Keep a colour mask's edge (muzzle) curved and off plane seams; a straight edge on a seam tears.
+
+Cyclops eye (the cíclope)
+- The fix rounds swung the lids from a round donut (a lens bezel) to a goggle tube to thin flat bands, and each time the
+  ball read as a lens pushed through a ring. Give the builder numbers for the cíclope's lids: the eye's opening ≈ 70% of
+  the head's height, upper and lower rolls about a third of the ball's radius thick in the middle, tapering to points
+  at the corners, the ball's front dome no further forward than the rolls.
+- A forward-facing single eye disappears in the pure side view (the head reads as a dome with a visor): let the ball's
+  front curve and the iris edge show past the lid line in profile.
 
 Birds (the gallo)
 - A beak that opens: a carved slit in the field meshes as a dark slot with lip-like edges, never a hairline. Mesh the
