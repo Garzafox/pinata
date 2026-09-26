@@ -160,7 +160,7 @@ export const SPEC: GorilaSpec = {
   brow: { x: 0.175, y: 0.05, w: 0.11, r: 0.04, flat: 0.6, bow: 0.025, k: 0.022, taper: 0.5 },
   browFill: { c: [0.095, 0.06, 0], r: [0.07, 0.022, 0.1], k: 0.05 },
   cap: { y: 0.0, slope: 0.3, side: 0.45, vee: 0.2 },
-  eye: { scale: 1.14, y: -0.008, dir: [0.86, 0, 0.5] },
+  eye: { scale: 0.97, y: -0.008, dir: [0.86, 0, 0.5] },
   saddle: { c: [-0.09, 0.92, 0], tilt: 0.62, r: [0.28, 0.3], below: 0.26, band: ['marigold', 'magenta', 'turquoise'] },
   fringe: { keep: 2.2, scale: 1.35 },
 }
