@@ -21,7 +21,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -323,7 +322,7 @@ interface BodyProps {
 }
 
 function GorilaBody({ mesh, ...props }: BodyProps) {
-  const g = useBaked('gorila', bakers.gorila, props.palette, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const g = useBaked('gorila', props.palette, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return g ? <GorilaModel {...props} gorila={g} /> : null
 }
 

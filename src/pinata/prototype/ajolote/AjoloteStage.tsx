@@ -15,7 +15,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   AJOLOTE_PAPER,
@@ -310,7 +309,7 @@ function AjoloteBody({
   anim: AnimControls
   mesh: AjoloteMesh
 }) {
-  const ajolote = useBaked('ajolote', bakers.ajolote, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const ajolote = useBaked('ajolote', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return ajolote ? <AjoloteModel {...props} ajolote={ajolote} /> : null
 }
 

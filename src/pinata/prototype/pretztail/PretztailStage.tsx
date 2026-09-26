@@ -13,7 +13,6 @@ import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, type StripOptions, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import {
   BONES,
   DEFAULT_CLIP,
@@ -183,7 +182,7 @@ export function Fox({
   mesh?: FoxMesh
 }) {
   // built once on the dev server and downloaded (see ../paper/bake.ts)
-  const fox = useBaked('fox', bakers.fox, view, cfg.strips, cfg.eye.scale, cfg.eye.mound, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const fox = useBaked('fox', view, cfg.strips, cfg.eye.scale, cfg.eye.mound, mesh === 'full' ? null : MESH_SIMPLIFY)
   const showFlaps = flaps ?? (paper !== 'strips' || cfg.stripLook.flaps)
   return fox ? (
     <FoxModel view={view} cfg={cfg} outline={showFlaps ? outline : undefined} fox={fox} paper={paper} showStrips={showFlaps} anim={anim} clip={clip ?? DEFAULT_CLIP[view]} />

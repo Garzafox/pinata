@@ -16,7 +16,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -312,7 +311,7 @@ interface BodyProps {
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function LlamaBody({ mesh, ...props }: BodyProps & { mesh: LlamaMesh }) {
-  const llama = useBaked('llama', bakers.llama, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const llama = useBaked('llama', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return llama ? <LlamaModel {...props} llama={llama} /> : null
 }
 

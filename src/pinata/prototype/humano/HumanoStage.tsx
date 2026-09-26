@@ -12,7 +12,6 @@ import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls 
 import { flapMesh, type OutlineFlapSettings } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
 import { type Humano, type HumanoVariant, VARIANTS } from './humano'
@@ -124,7 +123,7 @@ const HUMANO_ANIM: AnimSpec = {
 }
 
 function HumanoBody({ variant, anim, freeze }: { variant: HumanoVariant; anim: AnimControls; freeze: boolean }) {
-  const h = useBaked('humano', bakers.humano, variant)
+  const h = useBaked('humano', variant)
   return h ? <HumanoModel h={h} anim={anim} freeze={freeze} /> : null
 }
 

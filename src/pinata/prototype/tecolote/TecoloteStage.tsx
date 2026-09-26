@@ -16,7 +16,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -248,7 +247,7 @@ function TecoloteBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const owl = useBaked('tecolote', bakers.tecolote, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY, scheme)
+  const owl = useBaked('tecolote', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY, scheme)
   const eye = useMemo(() => ({ ...EYE, scale: EYE.scale * EYE_GROW, lid: { ...EYE.lid!, color: DISCS[disc].lid } }), [disc])
   return owl ? <TecoloteModel {...props} disc={disc} scheme={scheme} owl={owl} eye={eye} /> : null
 }

@@ -16,7 +16,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   ABD_PAPER,
@@ -197,7 +196,7 @@ function MonarcaBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const m = useBaked('monarca', bakers.monarca, EYE.scale, scaled(OUTLINE, props.cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
+  const m = useBaked('monarca', EYE.scale, scaled(OUTLINE, props.cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
   return m ? <MonarcaModel {...props} m={m} /> : null
 }
 

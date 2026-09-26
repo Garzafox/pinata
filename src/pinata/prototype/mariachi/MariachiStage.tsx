@@ -13,7 +13,6 @@ import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls 
 import { flapMesh, type OutlineFlapSettings } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { FROZEN, applyPose, eyesAt } from '../humano/pose'
 import { type Mariachi, type MariachiVariant, VARIANTS } from './mariachi'
@@ -138,7 +137,7 @@ const ARM_BONES = (names: string[]) => ({
 
 /** the mariachi, baked; `variant` is left from the look test's three (one now), for pages that list variants */
 export function MariachiBody({ variant = 'A', anim, freeze, bare }: { variant?: MariachiVariant; anim: AnimControls; freeze: boolean; bare: boolean }) {
-  const h = useBaked('mariachi', bakers.mariachi, variant)
+  const h = useBaked('mariachi', variant)
   return h ? <MariachiModel h={h} anim={anim} freeze={freeze} bare={bare} /> : null
 }
 

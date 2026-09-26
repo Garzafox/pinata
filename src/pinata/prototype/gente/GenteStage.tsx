@@ -15,7 +15,6 @@ import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls 
 import { flapMesh, type OutlineFlapSettings } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
@@ -130,7 +129,7 @@ const GENTE_ANIM: AnimSpec = {
 }
 
 export function GenteBody({ variant, anim, freeze }: { variant: GenteVariant; anim: AnimControls; freeze: boolean }) {
-  const h = useBaked('gente', bakers.gente, variant)
+  const h = useBaked('gente', variant)
   return h ? <GenteModel h={h} anim={anim} freeze={freeze} /> : null
 }
 

@@ -19,7 +19,6 @@ import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   ATTACK_PEAK,
@@ -243,7 +242,7 @@ export type JaguarMesh = 'simple' | 'full'
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function JaguarBody(props: ModelProps) {
-  const jaguar = useBaked('jaguar', bakers.jaguar, EYE.scale, OUTLINE, props.mesh === 'full' ? null : MESH_SIMPLIFY, JAGUAR_REV)
+  const jaguar = useBaked('jaguar', EYE.scale, OUTLINE, props.mesh === 'full' ? null : MESH_SIMPLIFY, JAGUAR_REV)
   return jaguar ? <JaguarModel {...props} jaguar={jaguar} /> : null
 }
 

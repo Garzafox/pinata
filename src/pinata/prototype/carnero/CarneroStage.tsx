@@ -19,7 +19,6 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -196,7 +195,7 @@ function CarneroBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const carnero = useBaked('carnero', bakers.carnero, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const carnero = useBaked('carnero', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return carnero ? <CarneroModel {...props} carnero={carnero} /> : null
 }
 

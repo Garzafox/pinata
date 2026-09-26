@@ -284,14 +284,21 @@ Building a body (sampling the field, meshing, painting, weights, flaps) takes se
 between loads, so the dev server builds it once in Node:
 
 - Keep `<name>.ts` **free of browser APIs**; export `build<Name>(...args)`.
-- Register it in `paper/bakers.ts`: `name: { build } satisfies Baker<Parameters<…>, ReturnType<…>>`. Add
-  `pack`/`unpack` only for non-encodable results (the fox's instanced strips).
-- Load it in the stage: `const model = useBaked('name', bakers.name, ...args)` (null until ready; falls back to
-  building in the browser if the endpoint is missing). Anything the build depends on (eye scale, flap settings) must be
-  an argument.
-- `scripts/pinata-bake-plugin.ts` caches by a hash of every source file under `src/pinata/prototype` + name + args
-  (memory and `node_modules/.cache/pinata-bake/`), so **the first load after any edit rebuilds**. Budget: ~0.5 s to
-  the model on screen from cache; keep a fresh bake under a few seconds.
+- Register it in `paper/bakers.ts`: `name: { build } satisfies Baker<Parameters<…>, ReturnType<…>>`. Add `pack` only
+  for results plain data can't carry (the fox's instanced strips: `pretztail/foxBake.ts`), with its way back in
+  `UNPACK` in `paper/bake.ts`.
+- Load it in the stage: `const model = useBaked('name', ...args)`, typed by the builder's arguments (null until ready).
+  **Don't import `bakers.ts` in a page**: it pulls every animal's builder into the page's JS (about 670 KB); `useBaked`
+  loads it only when a model isn't baked and has to be built in the browser. Anything the build depends on (eye scale,
+  flap settings) must be an argument.
+- `scripts/pinata-bake-plugin.ts` caches by a hash of the files the builder runs (the modules exporting its `build`
+  and `pack`, and their imports; not `bakers.ts`) + name + args, in memory and `node_modules/.cache/pinata-bake/`, so
+  the first load after an edit to that animal (or to `paper/sdf.ts`, `flaps.ts`…) rebuilds. Budget: ~0.5 s to the
+  model on screen from cache; keep a fresh bake under a few seconds.
+- The format (`serialize` in `paper/bake.ts`): a JSON skeleton plus raw typed arrays, gzipped (4–8× smaller than the
+  old base64 JSON: the jaguar 4.9 → 0.9 MB, the vaca 3.6 → 0.4 MB, the fox 10.5 → 1.4 MB), with `skinIndex` and
+  `skinWeight` in 8 bits as glTF ships them (weights within 1/255). Other attributes are sent exactly: don't quantize
+  one without checking its range and every CPU reader.
 
 ## 9. Stage and route
 
@@ -401,7 +408,8 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
 
 - **A shared animal base**: the three models each re-implement `regionOf`/`paint`/`bounds`/vector helpers and skinning;
   extract them (paint, skinner, attach groups, stage scaffolding) before the fourth animal.
-- **Runtime format**: ship baked geometry as static files at build time (the bake is dev-only today), or export glTF.
+- **Runtime format**: baked geometry ships as static binary files (`pnpm pinata:bake` → `public/pinata/*.bin` + `.gz`,
+  served by nginx's `gzip_static`); the Dockerfile doesn't run that step yet.
 - **Game scale and footprint**: one world scale for all animals, a ground plane, a physics collider (a capsule per
   body) for `@react-three/rapier`.
 - **Animation states**: idle, walk, run, eat (the clip is already required, step 7), react/happy, with blends between them; walk speed matched to stride so

@@ -14,7 +14,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BIRD_PAPER,
@@ -228,7 +227,7 @@ function Colibri({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const bird = useBaked('colibri', bakers.colibri, EYE.scale, scaled(OUTLINE, cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
+  const bird = useBaked('colibri', EYE.scale, scaled(OUTLINE, cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
   return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} anim={anim} /> : null
 }
 

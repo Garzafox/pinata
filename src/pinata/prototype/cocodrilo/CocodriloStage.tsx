@@ -16,7 +16,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { FOX_OUTLINE } from '../burro/BurroStage'
 import {
@@ -268,7 +267,7 @@ interface BodyProps {
 }
 
 function CocodriloBody({ mesh, ...props }: BodyProps & { mesh: CocodriloMesh }) {
-  const croc = useBaked('cocodrilo', bakers.cocodrilo, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const croc = useBaked('cocodrilo', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return croc ? <CocodriloModel {...props} croc={croc} /> : null
 }
 

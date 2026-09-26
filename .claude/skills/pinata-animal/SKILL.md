@@ -37,7 +37,8 @@ changing anything; this file is the short version.
    an `AnimSpec` (clips + one slider per motion), `useAnimControls(spec, { hidden: freeze, clip })`, `advance()` in
    `useFrame`, `<SceneStats>` in the Canvas, `{panel}` after it, `?clip=` on the route, and the animal added to
    `PINATAS` so the piñata switcher links to it. Template: the burro.
-8. **Baking**: register in `paper/bakers.ts`, load with `useBaked`; every build input is an argument.
+8. **Baking**: register in `paper/bakers.ts`, load with `useBaked('name', ...args)` (never import `bakers.ts` in a
+   page: it drags every builder into the page's JS); every build input is an argument.
 9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
    portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`, the animation panel).
    **Geometry budget** (check it with `<SceneStats>`; aim for ~20–25k triangles and ~15 draw calls in the scene):

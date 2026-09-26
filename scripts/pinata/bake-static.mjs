@@ -6,8 +6,8 @@
 //          opens every /prototype/<animal> page in each of its views and records the models they request, with
 //          their exact arguments, in scripts/pinata/bakes.json (commit it: it is the list the bake step builds)
 //        node scripts/pinata/bake-static.mjs bake
-//          builds every model in bakes.json in Node and writes public/pinata/<name>-<hash>.json (+ .gz and .br for
-//          servers that serve precompressed files), named by src/pinata/prototype/paper/bakeKey.ts; then `pnpm build`
+//          builds every model in bakes.json in Node and writes public/pinata/<name>-<hash>.bin (+ .gz and .br for
+//          servers that serve precompressed files: nginx.conf's gzip_static), named by src/pinata/prototype/paper/bakeKey.ts; then `pnpm build`
 //          copies them into the site.
 // Re-run `collect` after changing what a page passes to useBaked (a new view, new eye scale…), and `bake` after
 // changing a model.
@@ -103,7 +103,7 @@ async function bake() {
   const server = await createServer({ root: ROOT, configFile: false, logLevel: 'warn', appType: 'custom', server: { middlewareMode: true, hmr: false } })
   try {
     const { bakers } = await server.ssrLoadModule('/src/pinata/prototype/paper/bakers.ts')
-    const { encode } = await server.ssrLoadModule('/src/pinata/prototype/paper/bake.ts')
+    const { serialize } = await server.ssrLoadModule('/src/pinata/prototype/paper/bake.ts')
     const { bakedFile } = await server.ssrLoadModule('/src/pinata/prototype/paper/bakeKey.ts')
     rmSync(OUT, { recursive: true, force: true })
     let total = 0
@@ -118,18 +118,18 @@ async function bake() {
       }
       const t0 = performance.now()
       const built = baker.build(...JSON.parse(args))
-      const json = JSON.stringify(encode(baker.pack ? baker.pack(built) : built))
+      const bin = serialize(baker.pack ? baker.pack(built) : built)
       const file = join(ROOT, 'public', bakedFile(name, args))
       mkdirSync(OUT, { recursive: true })
-      writeFileSync(file, json)
-      const gz = gzipSync(json, { level: 9 })
-      const br = brotliCompressSync(json, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: json.length } })
+      writeFileSync(file, bin)
+      const gz = gzipSync(bin, { level: 9 })
+      const br = brotliCompressSync(bin, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: bin.length } })
       writeFileSync(`${file}.gz`, gz)
       writeFileSync(`${file}.br`, br)
-      total += json.length
+      total += bin.length
       totalBr += br.length
       const mb = (n) => (n / 1e6).toFixed(2)
-      console.log(`${bakedFile(name, args)}  ${Math.round(performance.now() - t0)} ms  ${mb(json.length)} MB (gzip ${mb(gz.length)}, br ${mb(br.length)})`)
+      console.log(`${bakedFile(name, args)}  ${Math.round(performance.now() - t0)} ms  ${mb(bin.length)} MB (gzip ${mb(gz.length)}, br ${mb(br.length)})`)
     }
     console.log(`${list.length - skipped.length} models, ${(total / 1e6).toFixed(1)} MB (brotli ${(totalBr / 1e6).toFixed(1)} MB) → public/pinata/`)
     if (skipped.length) console.warn(`skipped, no such model in paper/bakers.ts: ${skipped.join(', ')}`)

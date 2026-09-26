@@ -18,7 +18,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -329,7 +328,7 @@ function MurcielagoBody(props: {
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const m = useBaked('murcielago', bakers.murcielago, EYE.scale, OUTLINE, MESH_SIMPLIFY)
+  const m = useBaked('murcielago', EYE.scale, OUTLINE, MESH_SIMPLIFY)
   return m ? <MurcielagoModel {...props} m={m} /> : null
 }
 

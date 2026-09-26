@@ -17,7 +17,6 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -209,7 +208,7 @@ function BurroBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const burro = useBaked('burro', bakers.burro, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const burro = useBaked('burro', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return burro ? <BurroModel {...props} burro={burro} /> : null
 }
 

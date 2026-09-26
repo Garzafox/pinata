@@ -15,7 +15,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -625,7 +624,7 @@ type Props = {
 }
 
 function CiclopeBody({ mesh, ...props }: Props & { mesh: 'simple' | 'full' }) {
-  const model = useBaked('ciclope', bakers.ciclope, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const model = useBaked('ciclope', OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return model ? <CiclopeModel {...props} model={model} /> : null
 }
 

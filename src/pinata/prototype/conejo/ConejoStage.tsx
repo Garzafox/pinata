@@ -14,7 +14,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -175,7 +174,7 @@ interface ModelProps {
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function ConejoBody({ mesh, ...props }: ModelProps & { mesh: ConejoMesh }) {
-  const conejo = useBaked('conejo', bakers.conejo, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const conejo = useBaked('conejo', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return conejo ? <ConejoModel {...props} conejo={conejo} /> : null
 }
 

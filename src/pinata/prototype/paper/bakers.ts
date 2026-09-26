@@ -1,6 +1,6 @@
 // PROTOTYPE — every slow model builder, in one place the dev server can load in Node (see paper/bake.ts).
-// Must stay free of browser-only APIs.
-import * as THREE from 'three'
+// Must stay free of browser-only APIs. Pages don't import it (useBaked names its model): it pulls in every builder,
+// and a page only needs one when its model isn't baked.
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildBurro } from '../burro/burro'
 import { buildCaballo } from '../caballo/caballo'
@@ -23,10 +23,9 @@ import { buildTecolote } from '../tecolote/tecolote'
 import { buildTortuga } from '../tortuga/tortuga'
 import { buildVaca } from '../vaca/vaca'
 import { buildXexook } from '../xexook/xexook'
-import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
+import { buildFox, type Fox } from '../pretztail/fox'
+import { packFox } from '../pretztail/foxBake'
 import type { Baker } from './bake'
-
-type Strips = { geometry: THREE.BufferGeometry; matrix: Float32Array; color: Float32Array | null; count: number }
 
 export const bakers = {
   colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
@@ -51,30 +50,8 @@ export const bakers = {
   murcielago: { build: buildMurcielago } satisfies Baker<Parameters<typeof buildMurcielago>, ReturnType<typeof buildMurcielago>>,
   xexook: { build: buildXexook } satisfies Baker<Parameters<typeof buildXexook>, ReturnType<typeof buildXexook>>,
   gorila: { build: buildGorila } satisfies Baker<Parameters<typeof buildGorila>, ReturnType<typeof buildGorila>>,
-  fox: {
-    build: buildFox,
-    // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here
-    pack: (f: Fox) => ({
-      ...f,
-      strips: f.strips && {
-        geometry: f.strips.geometry,
-        matrix: f.strips.instanceMatrix.array as Float32Array,
-        color: (f.strips.instanceColor?.array as Float32Array | undefined) ?? null,
-        count: f.strips.count,
-      },
-    }),
-    unpack: (data: unknown): Fox => {
-      const d = data as Omit<Fox, 'strips'> & { strips: Strips | null }
-      if (!d.strips) return { ...d, strips: null }
-      const s = d.strips
-      // allocate the full capacity the builder did, then use `count` of it (as the builder does)
-      const mesh = new THREE.InstancedMesh(s.geometry, stripMaterial(), s.matrix.length / 16)
-      mesh.instanceMatrix.array.set(s.matrix)
-      if (s.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(s.color, 3)
-      mesh.count = s.count
-      return { ...d, strips: mesh }
-    },
-  } satisfies Baker<Parameters<typeof buildFox>, Fox>,
+  // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
+  fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
 }
 
 export type BakerName = keyof typeof bakers

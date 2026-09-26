@@ -17,7 +17,6 @@ import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { bakers } from '../paper/bakers'
 import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -242,7 +241,7 @@ function CaballoBody({
   anim: AnimControls
   rider: boolean
 }) {
-  const caballo = useBaked('caballo', bakers.caballo, EYE_SCALE, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const caballo = useBaked('caballo', EYE_SCALE, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return caballo ? <CaballoModel {...props} caballo={caballo} /> : null
 }
 

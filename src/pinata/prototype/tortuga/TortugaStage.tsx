@@ -16,7 +16,6 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -223,7 +222,7 @@ interface ModelProps {
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function TortugaBody({ mesh, ...props }: ModelProps & { mesh: TortugaMesh }) {
-  const tortuga = useBaked('tortuga', bakers.tortuga, EYE_SCALE, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const tortuga = useBaked('tortuga', EYE_SCALE, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return tortuga ? <TortugaModel {...props} tortuga={tortuga} /> : null
 }
 

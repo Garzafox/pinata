@@ -18,7 +18,6 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
-import { bakers } from '../paper/bakers'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -272,7 +271,7 @@ function CerdoBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const cerdo = useBaked('cerdo', bakers.cerdo, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const cerdo = useBaked('cerdo', EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
   return cerdo ? <CerdoModel {...props} cerdo={cerdo} /> : null
 }
 
