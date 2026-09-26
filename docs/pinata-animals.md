@@ -144,6 +144,10 @@ Build features on the **plain field** (before carving) with `hitSurface`, then c
   as a half-open grin at rest. Turn the jaw's rest pose up just enough to press the lower lip against the upper
   (`JAW_SHUT` ≈ 2 × `SLIT.h` / the hinge's distance to the lips' front), and narrow the slit toward the corners, where
   the jaw hardly moves (`SLIT.corner`), so the shut pose closes it all along; the eat clip opens it from there.
+  With the lips pressed shut like that, the slit can run **right through the muzzle** between the corners (the
+  llama): the solid core the burro keeps in the middle shows, open and seen from the side, as a dark ball in the
+  mouth; the user wants to see daylight through the gap between the jaws. Keep the floor level with the lower lip and
+  let the roof rise as it goes in.
 
 ## 4. Texture: paint regions, paper, ink
 
