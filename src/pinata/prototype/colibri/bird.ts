@@ -4,7 +4,7 @@
 //             The long needle beak is a lathe continuing the beak root, merged into the same mesh.
 //             Bird space: +x forward (beak), +y up, +z the bird's left. The body is built already tilted
 //             into a hover (head up, tail down). The mesher's even grid is then thinned (../paper/simplify.ts) to
-//             about a quarter of its triangles; the beak is a lathe and stays as it is.
+//             about a twelfth of its triangles; the beak is a lathe and stays as it is.
 //   wings   — one continuous blade each: a scimitar outline (bowed leading edge sweeping back into a pointed
 //             tip) given a thickness with rounded edges; paper tabs hang off the trailing edge.
 //             Meshed on their own (thinned like the body) and hinged at the shoulders; built spread flat (rest),
@@ -30,9 +30,11 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.012
-/** The body's and wings' simplification: the burro's (the surface moves at most 0.002, the normals weigh 8), body
- * 76k → 20k triangles, each wing 26k → 8k. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8 } }
+/** The body's simplification. Looser than the burro's (0.002, normals 8): the bird stands beside the fox at 0.44 of its
+ * built size, so 0.006 here moves it about as far on screen as the burro's 0.002; body 76k → 6.5k triangles. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 2 } }
+/** The wings': flat blades whose normals barely turn, so they weigh less still (each wing 26k → 1.2k triangles). */
+const WING_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 1.5 } }
 
 // ── shape ───────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -517,6 +519,10 @@ function eyesOn(f: Field, scale: number) {
 // ── flaps ───────────────────────────────────────────────────────────────────
 const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 
+/** the share of the stage's flap density the body keeps: the bird is sampled over its big built surface, so at full
+ * density it grew ~2100 flaps (8 triangles each) to the burro's ~220 */
+const FLAP_KEEP = 0.5
+
 /**
  * Silhouette flaps over the body, tail included, grouped by the bone they ride on (0 root, 1 head, 2 tail).
  * None on the beak or feet, nor around the wing roots; on the crown they're smaller and flatter so the head's
@@ -527,7 +533,7 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
   const keepOff = [...avoid, { p: SHOULDER, r: 0.26 }, { p: [SHOULDER[0], SHOULDER[1], -SHOULDER[2]] as V3, r: 0.26 }]
   const flaps = outlineFlaps(
     body,
-    s,
+    { ...s, density: s.density * FLAP_KEEP },
     (p) => {
       if (keepOff.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r)) return null
       const r = regionAt(tiles, p)
@@ -641,7 +647,7 @@ export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings, s
   const wings = ([wl, wr] as const).map((w, i) => {
     const wb = wingBounds(i === 0 ? 1 : -1)
     const wing = surfaceNets(fieldOf([w]), wb.min, wb.max, MESH_H * 0.6)
-    return simplify ? simplifyMesh(wing, simplify) : wing
+    return simplify ? simplifyMesh(wing, WING_SIMPLIFY) : wing
   }) as [THREE.BufferGeometry, THREE.BufferGeometry]
   const all = [...parts, beakPart(), wl, wr]
   const pb = bounds(parts, 0.06)
