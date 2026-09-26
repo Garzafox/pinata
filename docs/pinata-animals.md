@@ -390,6 +390,11 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   1.7 M tokens, ~2 h 5 min of loop. The last round still failed the open beak from front-low; fixed by hand after the
   run (see Birds), with the tuft tips and a nape pinch. The user chose the face colour from swatches rendered on the
   page (`?disc=`): cream, though the verifier had pushed marigold back as the default.
+  Venado + Cierva (a white-tailed deer, buck and doe) in 2 passes: variants A Cola blanca (an adult buck, open rack),
+  B Cervato (a toy-like young deer, big head, ears and eyes, fawn spots, velvet spikes), C Venado de fiesta (A with a
+  5-tine rack hung with ribbons, bolder bands, a fringed flag tail) → the user liked B as a *female* deer without
+  antlers and wanted a male as well, from C's body but with a less feminine head and a thicker, more muscular neck →
+  one final pass that made both (a permanent `sex` build argument, two routes). About 0.67 M tokens, ~46 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -472,6 +477,11 @@ Shape
   One flat unlit colour for the mouth's side walls reads as a cardboard wedge from the side: shade them darker toward
   the corners and up under the upper lip (`MEMBRANE_SHADE`).
 - Legs: tiny union blend between legs, nearest-leg skinning, or webs grow.
+- Male and female read from the head and neck (the venado): the toy head (big eyes in a pale ring, a small
+  muzzle, a slim neck) read as a doe even with a rack on it. A buck needs smaller eyes (~0.9 against the doe's 1.08)
+  under a brow roll, a thin eye ring, a broader skull, a longer, deeper muzzle with a square jaw, and a neck ~1.6–1.75×
+  thicker at the base with a crest and a swollen throat. When the user wants both sexes, keep them as one builder with
+  a permanent build argument (`sex`) and a route each, not a leftover `?variant`.
 - A heavy animal (the vaca) reads heavy from the barrel's depth, not the legs' length: when the legs look short,
   deepen the belly and brisket (body depth ≈ leg length for cattle) instead of stretching the legs, which reads as a calf.
 - Ears need real volume and a real cup.
@@ -658,6 +668,11 @@ Process
   only your changes to those files, or build the commit in a private index (`GIT_INDEX_FILE=… git read-tree HEAD`,
   `update-index --cacheinfo` your blobs, `write-tree`, `commit-tree`, `update-ref HEAD <new> <old>`) when a file
   also holds someone else's uncommitted hunk.
+  With the private index, read the tree from the parent you commit onto, in the same command: another session
+  committed between the venado's `read-tree HEAD` and its `commit-tree`, and the commit's tree reverted their files
+  (caught with `git diff --stat HEAD~1 HEAD`, rebuilt on their commit). Afterwards `git reset -q HEAD -- <your paths>`
+  so the shared index doesn't show your files as staged deletions. In zsh never name a shell variable `path` (it is
+  `$PATH`).
 - Many sessions in one worktree change the bake's source hash constantly: a render can show a stale or another
   session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
   into the server's cache key and re-shot when the server had baked its own copy).
