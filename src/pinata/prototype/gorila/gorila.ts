@@ -100,8 +100,8 @@ export interface GorilaSpec {
   /** the crown (head-local): an egg standing up out of the skull, its long axis tipped back by `tip` (rad); narrow
    * side to side (r[2]) and long front to back it is a sagittal ridge */
   crown: { c: V3; r: V3; tip: number; k: number }
-  /** the bun (head-local): a round knob on top of the crown, blended in tight so it reads as its own ball, tied at
-   * its base by a magenta band (BUN_TIE) */
+  /** the bun (head-local): a round knob on top of the crown, a little forward, blended in soft so the skull rises
+   * into it (a tight blend stepped from the round bun to the flat skull; a tie painted round its base broke into flecks) */
   bun: { c: V3; r: V3; k: number }
   /** the brow ridge (head-local): a thick bar across the forehead, its ends bowed back by `bow` and thinned to `taper`
    * of its radius so they sink into the temples, flattened a little (`flat`), blended by a small `k` so its underside
@@ -155,8 +155,8 @@ export const SPEC: GorilaSpec = {
   legR: [0.112, 0.088, 0.07],
   foot: { c: [-0.15, 0.046, 0.15], r: [0.2, 0.046, 0.082] },
   head: { c: [0.57, 0.955, 0], k: 1.22, pitch: 0 },
-  crown: { c: [-0.03, -0.02, 0], r: [0.1, 0.12, 0.09], tip: 0.2, k: 0.09 },
-  bun: { c: [-0.02, 0.15, 0], r: [0.09, 0.085, 0.088], k: 0.02 },
+  crown: { c: [0.0, -0.01, 0], r: [0.11, 0.12, 0.1], tip: 0.1, k: 0.1 },
+  bun: { c: [0.04, 0.14, 0], r: [0.09, 0.085, 0.088], k: 0.065 },
   brow: { x: 0.2, y: 0.05, w: 0.11, r: 0.04, flat: 0.6, bow: 0.025, k: 0.022, taper: 0.5 },
   browFill: { c: [0.12, 0.06, 0], r: [0.07, 0.022, 0.1], k: 0.05 },
   cap: { y: 0.0, slope: 0.3, side: 0.45, vee: 0.2 },
@@ -445,8 +445,6 @@ const ANKLE = { bare: 0.12, bands: [0.14, 0.18], colors: ['magenta', 'turquoise'
 const ARMLET = { from: 0.74, bands: [0.76, 0.78, 0.8], colors: ['turquoise', 'magenta', 'marigold'] as Region[] }
 /** the cap's rim: a marigold band just under its edge (head-local height) */
 const CAP_RIM = 0.024
-/** the bun's tie: the band between these depths under the bun's centre (× its height) */
-const BUN_TIE = { top: 0.55, bottom: 0.95 }
 /** the rim stops this far forward (head-local x) */
 const CAP_RIM_FRONT = -0.02
 const HAND_PARTS = /^(fist|finger|thumb|foot|toe|bigtoe)/
@@ -489,11 +487,6 @@ function painter(spec: GorilaSpec, H: HeadFrame, P: Parts, pal: GorilaPalette, f
       // the face mask: round each eye under the brow, down the muzzle and the chin, its edge following the lobes
       if (l[1] < b.y && mask(...p) + jit * 0.15 < MASK.pad * H.k) return 'face'
       // the cap: from just over the brow in the middle, rising to the sides and back (softly stepped by the jitter)
-      // the bun's tie: a band round its base, where the bun meets the crown
-      const bn = spec.bun
-      const bq = [(l[0] - bn.c[0]) / bn.r[0], (l[1] - bn.c[1]) / bn.r[1], (l[2] - bn.c[2]) / bn.r[2]] as const
-      const be = Math.hypot(...bq)
-      if (be < 1.35 && bq[1] + jit * 8 < -BUN_TIE.top && bq[1] + jit * 8 > -BUN_TIE.bottom) return 'magenta'
       const capAt = l[1] + jit * 0.3 - (cap.y + cap.slope * l[0] + cap.side * l[2] * l[2] + cap.vee * Math.abs(l[2]))
       if (capAt > 0) return 'cap'
       // (behind the brow only: beside it the rim broke into loose flecks against the mask)
