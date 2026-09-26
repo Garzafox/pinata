@@ -2370,7 +2370,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 64
+export const JAGUAR_REV = 65
 
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, rev = JAGUAR_REV): Jaguar {
   void rev
@@ -2736,6 +2736,85 @@ export function attackPose(t: number, headYaw = 0, a: WalkAmount = WALK_AMOUNT):
     brow: a.face * pin,
     lid: snarl,
     blink: 0,
+  }
+}
+
+/** The legs with every paw planted where it stands at rest, for the body surged, bobbed and pitched as given. */
+export function plantedLegs(body: { surge: number; bob: number; pitch: number }): Pick<JaguarPose, 'hip' | 'knee'> {
+  const hip = [0, 0, 0, 0] as JaguarPose['hip']
+  const knee = [0, 0, 0, 0] as JaguarPose['knee']
+  LEGS.forEach((k, i) => {
+    const r = ankle(k)
+    ;[hip[i], knee[i]] = legIK(k, [r[0], r[1]], body)
+  })
+  return { hip, knee }
+}
+
+/** the eating loop's length (s), where in it (s) the frozen ?view=eat holds (a bite), and the meal's place on the
+ * ground in front of the forepaws (rest-pose jaguar space; the stage puts the food there) */
+export const EAT_T = 6.4
+export const EAT_BITE = 1.2
+export const EAT_FOOD: V3 = [1.07, 0, 0]
+/** the head down at the meal: the body's front lowered (bob, pitch: − = front down), the neck and head bent down */
+// (the neck does the reaching and the head tips back up on it, so the muzzle lies low along the ground and the chin
+// reaches the meal: bent down at the poll instead, the face turned under and the chin tucked back)
+const FEED = { bob: -0.1, pitch: -0.14, neck: -1.0, nod: 0.5 }
+
+/**
+ * Eating: down to the meal on the ground in front of the forepaws — the front sinking as the forelegs fold (the paws
+ * stay planted), the neck and head bent down — three bites, each with the jaw opening wide, the lips drawn back off
+ * the teeth, snapping shut and tearing back up and to one side; then the head up to chew (the jaw working quickly,
+ * the eyes half shut), a lick of the chops and a look round, and down again. The ears relax out while it eats, the
+ * tail sways slowly and its tip flicks. Loops.
+ */
+export function eatPose(t: number, headYaw = 0, a: WalkAmount = WALK_AMOUNT): JaguarPose {
+  const u = (((t * a.rate) % EAT_T) + EAT_T) % EAT_T
+  // down to the meal, then up to chew
+  const down = smooth(0, 0.8, u) * (1 - smooth(3.3, 3.9, u))
+  // the bites: the jaw wide as the muzzle presses in, snapped shut, the head tearing up and to one side
+  let bite = 0
+  let tear = 0
+  let side = 0
+  ;[0.95, 1.75, 2.55].forEach((at, j) => {
+    const x = u - at
+    if (x < 0 || x > 0.75) return
+    bite = Math.max(bite, x < 0.28 ? smooth(0, 0.28, x) : 1 - smooth(0.28, 0.38, x))
+    const tr = smooth(0.34, 0.46, x) * (1 - smooth(0.46, 0.75, x))
+    tear = Math.max(tear, tr)
+    side += tr * (j % 2 ? -1 : 1)
+  })
+  // chewing, head up: the jaw working about three times a second
+  const chew = smooth(3.8, 4.1, u) * (1 - smooth(5.3, 5.6, u))
+  const chewOpen = chew * (0.5 - 0.5 * Math.cos(2 * Math.PI * 3 * (u - 3.8)))
+  // a lick of the chops (the mouth parting, the lower lip drawn down), then a look round before going down again
+  const lick = bump(u, 5.45, 5.6, 5.75, 5.9)
+  const look = bump(u, 5.6, 5.9, 6.0, 6.3)
+  const body = { surge: 0, bob: a.legs * FEED.bob * down, pitch: a.legs * FEED.pitch * down }
+  // (the forelegs fold as the front sinks)
+  const { hip, knee } = plantedLegs(body)
+  const flick = twitch(u, 2.2, 0.6, 0.45)
+  return {
+    ...body,
+    breath: 1 + a.breathe * 0.01 * Math.sin((2 * Math.PI * t) / 3.4),
+    roll: 0,
+    neck: a.head * (FEED.neck * down + 0.12 * tear + 0.05 * chew - 0.03 * chewOpen),
+    nod: a.head * (FEED.nod * down + 0.2 * tear + 0.08 * chew),
+    headYaw: headYaw * (1 - down) + a.head * (0.14 * side + 0.3 * look),
+    // relaxed out and a little back while it eats, pricked up for the look round
+    earBack: [a.ears * (0.14 * down + 0.1 * chew - 0.08 * look), a.ears * (0.18 * down + 0.1 * chew - 0.08 * look)],
+    earOut: [a.ears * (0.12 * (down + chew) + 0.05 * tear), a.ears * (0.12 * (down + chew) - 0.05 * tear)],
+    tailSwing: [0, 1, 2, 3].map((j) => a.tail * (0.06 + 0.04 * j) * Math.sin((2 * Math.PI * t) / 3.8 - 0.7 * j) + (j === 3 ? a.tail * 0.3 * flick : 0)) as JaguarPose['tailSwing'],
+    tailLift: [0, 0, 0.04 * a.tail * flick, 0.1 * a.tail * flick],
+    hip,
+    knee,
+    jaw: a.face * (0.34 * bite + 0.1 * chewOpen + 0.07 * lick),
+    // the lips drawn back off the teeth to bite (less than the snarl), the lower lip down for the lick
+    lipUp: a.face * 0.55 * bite,
+    lipLow: a.face * (0.5 * bite + 0.6 * lick),
+    brow: a.face * 0.25 * bite,
+    lid: 0,
+    // the eyes half shut while it chews (content), and on each bite
+    blink: a.face * Math.max(0.45 * chew, 0.5 * bite),
   }
 }
 

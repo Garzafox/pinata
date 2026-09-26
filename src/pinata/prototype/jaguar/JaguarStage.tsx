@@ -1,6 +1,6 @@
-// PROTOTYPE — el jaguar on a plain stage (?view=side|threequarter|front|withfox|attack|rear|top, ?clip=walk|idle|attack,
-// ?freeze=1, ?panel=0). At rest its face is calm (the mouth closed); the Attack clip bares the snarl (?view=attack
-// freezes at its peak).
+// PROTOTYPE — el jaguar on a plain stage (?view=side|threequarter|front|withfox|attack|eat|rear|top,
+// ?clip=walk|idle|attack|eat, ?freeze=1, ?panel=0). At rest its face is calm (the mouth closed); the Attack clip bares
+// the snarl (?view=attack freezes at its peak); the Eat clip feeds on a meal on the ground (?view=eat freezes on a bite).
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` stands it next
 // to the fox. The collar is its own tile-paper piece on the same skeleton (see Collar in ./jaguar.ts); the nose pad and
 // the teeth are vertex-coloured pieces riding the head (the upper ones) and the jaw (the lower ones). ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
@@ -23,6 +23,8 @@ import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailSta
 import {
   ATTACK_PEAK,
   ATTACK_T,
+  EAT_BITE,
+  EAT_FOOD,
   BARE_REGIONS,
   BONE_PARENT,
   BONE_PIVOT,
@@ -41,12 +43,13 @@ import {
   WALK_AMOUNT,
   applyPose,
   attackPose,
+  eatPose,
   idlePose,
   walkPose,
 } from './jaguar'
 import s from './Jaguar.module.css'
 
-export type JaguarView = 'side' | 'threequarter' | 'front' | 'withfox' | 'attack' | 'attackside' | 'rear' | 'top'
+export type JaguarView = 'side' | 'threequarter' | 'front' | 'withfox' | 'attack' | 'attackside' | 'eat' | 'rear' | 'top'
 
 interface ViewConfig {
   bg: string
@@ -61,6 +64,8 @@ interface ViewConfig {
   headYaw: number
   /** frozen, hold the attack's snarl instead of the standing pose */
   attack?: boolean
+  /** frozen, hold a bite of the meal (the Eat clip) instead of the standing pose */
+  eat?: boolean
 }
 
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
@@ -148,35 +153,38 @@ const VIEWS: Record<JaguarView, ViewConfig> = {
   attack: { bg: '#ffffff', cam: [2.75, 1.5, -2.55], target: [0.2, 0.66, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: -0.15, attack: true },
   // the same, in profile (for checking the pose)
   attackside: { bg: '#ffffff', cam: [-0.08, 0.82, 4.8], target: [-0.08, 0.58, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.32, attack: true },
+  // eating: a bite of the meal on the ground, from the front-right, low (the head down at the paws)
+  eat: { bg: '#ffffff', cam: [2.9, 0.95, -2.3], target: [0.35, 0.35, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0, eat: true },
   // from behind its left haunch, a little above: the ear backs' cream spots and the tail's S
   rear: { bg: '#ffffff', cam: [-3.3, 1.9, 2.7], target: [-0.15, 0.62, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0.2 },
   // from above, for the tail's swing
   top: { bg: '#ffffff', cam: [-0.15, 5.6, 0.9], target: [-0.15, 0.5, 0], fov: 30, jaguar: AT_ORIGIN, fox: null, headYaw: 0 },
 }
 
-/** The animation panel: which clip (the prowl, standing at ease, the attack) and how much of each motion. */
+/** The animation panel: which clip (the prowl, standing at ease, the attack, eating) and how much of each motion. */
 const JAGUAR_ANIM: AnimSpec = {
   pinata: 'jaguar',
   clips: [
     { key: 'walk', label: 'Walk' },
     { key: 'idle', label: 'Idle' },
     { key: 'attack', label: 'Attack' },
+    { key: 'eat', label: 'Eat' },
   ],
   duration: STRIDE * 6,
   channels: [
-    { key: 'breathe', label: 'Breathing', value: 1, only: ['walk', 'idle'] },
+    { key: 'breathe', label: 'Breathing', value: 1, only: ['walk', 'idle', 'eat'] },
     { key: 'head', label: 'Head', value: 1 },
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
-    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'attack'] },
+    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'attack', 'eat'] },
     { key: 'knees', label: 'Knees', value: 1, only: ['walk'] },
-    { key: 'face', label: 'Face (snarl, blinks)', value: 1 },
+    { key: 'face', label: 'Face (snarl, bites, blinks)', value: 1 },
     { key: 'stride', label: 'Stride', value: STRIDE, min: 0.5, max: 3, step: 0.05, unit: ' s', only: ['walk'] },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['idle', 'attack'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['idle', 'attack', 'eat'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, attack: attackPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, attack: attackPose, eat: eatPose } as const
 export type JaguarClip = keyof typeof CLIPS
 
 /** Soft round shadow texture (radial falloff). */
@@ -369,6 +377,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
   }
 
   const shadow = useRef<THREE.Mesh>(null)
+  const food = useRef<THREE.Group>(null)
   useFrame((state) => {
     const v = anim.values
     const amount = Object.fromEntries(Object.entries(WALK_AMOUNT).map(([k, d]) => [k, v[k] ?? d])) as typeof WALK_AMOUNT
@@ -376,8 +385,12 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     const pose = freeze
       ? cfg.attack
         ? attackPose(ATTACK_PEAK * ATTACK_T, cfg.headYaw)
-        : { ...FROZEN, headYaw: cfg.headYaw }
+        : cfg.eat
+          ? eatPose(EAT_BITE, cfg.headYaw)
+          : { ...FROZEN, headYaw: cfg.headYaw }
       : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    // the meal only lies there for the Eat clip (and its frozen view)
+    if (food.current) food.current.visible = freeze ? !!cfg.eat : clip === 'eat'
     applyPose(rig.bones, pose)
     // the lower teeth only once the jaw is open: shut, the lower lip closes up over them
     rig.lowerTeeth.visible = pose.jaw > 0.03
@@ -409,10 +422,38 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
           rig.headAttach,
         )}
       </Fragment>
+      <group ref={food} position={EAT_FOOD} visible={false}>
+        <Meal />
+      </group>
       <mesh ref={shadow} position={[-0.1, 0.003, 0]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[2.5, 1.0]} />
         <meshBasicMaterial map={shadowTex} transparent opacity={0.22} depthWrite={false} color="#3a2410" />
       </mesh>
+    </group>
+  )
+}
+
+/** The meal for the Eat clip: a meaty bone lying on the ground across the jaguar's path, a piñata garden's
+ * drumstick — a rose-red lump of meat round a cream bone with a knuckle at each end (plain colours, like the teeth). */
+function Meal() {
+  return (
+    <group rotation-y={0.5}>
+      <mesh position={[0, 0.045, 0]} scale={[1.25, 0.72, 0.9]}>
+        <sphereGeometry args={[0.06, 24, 16]} />
+        <meshStandardMaterial color="#b8404a" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.04, 0]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.014, 0.014, 0.22, 12]} />
+        <meshStandardMaterial color="#f4ead2" roughness={0.7} />
+      </mesh>
+      {[-1, 1].map((e) =>
+        [-1, 1].map((k) => (
+          <mesh key={`${e}${k}`} position={[e * 0.11, 0.04, k * 0.012]}>
+            <sphereGeometry args={[0.019, 12, 8]} />
+            <meshStandardMaterial color="#f4ead2" roughness={0.7} />
+          </mesh>
+        )),
+      )}
     </group>
   )
 }
@@ -444,8 +485,8 @@ export function JaguarStage({
   showPanel?: boolean
 }) {
   const cfg = VIEWS[view]
-  // frozen (screenshots): no panel, the fixed pose; the attack view starts on the attack clip
-  const { controls: anim, panel } = useAnimControls(JAGUAR_ANIM, { hidden: freeze || !showPanel, clip: clip ?? (cfg.attack ? 'attack' : undefined) })
+  // frozen (screenshots): no panel, the fixed pose; the attack and eat views start on their clips
+  const { controls: anim, panel } = useAnimControls(JAGUAR_ANIM, { hidden: freeze || !showPanel, clip: clip ?? (cfg.attack ? 'attack' : cfg.eat ? 'eat' : undefined) })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its side pose (standing, not its run), seen from this stage's camera (in the fox's own space)
