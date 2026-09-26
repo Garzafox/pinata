@@ -1,5 +1,5 @@
-// PROTOTYPE — el ajolote on a plain stage (?view=side|threequarter|front|top|withfox, ?clip=walk|swim|idle, ?freeze=1), with
-// the animation panel.
+// PROTOTYPE — el ajolote on a plain stage (?view=side|threequarter|front|top|withfox, ?clip=walk|swim|idle|eat, ?freeze=1;
+// ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z: any camera), with the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` sets it next to
 // the fox. ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps and paper cards on or off (default: on, except with strips).
@@ -25,13 +25,18 @@ import {
   BONE_PARENT,
   BONE_PIVOT,
   BONES,
+  EAT,
   FROZEN,
   HEAD_BONE,
   HEAD_K,
   MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
+  WORM,
+  WORM_MOUTH,
   applyPose,
+  eatPose,
+  eatWorm,
   idlePose,
   swimPose,
   walkPose,
@@ -167,8 +172,9 @@ const AJOLOTE_ANIM: AnimSpec = {
     { key: 'walk', label: 'Walk' },
     { key: 'swim', label: 'Swim' },
     { key: 'idle', label: 'Idle' },
+    { key: 'eat', label: 'Eat' },
   ],
-  duration: 6,
+  duration: EAT,
   channels: [
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'body', label: 'Body bend', value: 1 },
@@ -176,11 +182,81 @@ const AJOLOTE_ANIM: AnimSpec = {
     { key: 'head', label: 'Head', value: 1 },
     { key: 'gills', label: 'Gills', value: 1 },
     { key: 'bob', label: 'Bob / breath', value: 1 },
-    { key: 'rate', label: 'Stride rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'swim'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'swim', 'eat'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, swim: swimPose, idle: idlePose } as const
+const CLIPS = { walk: walkPose, swim: swimPose, idle: idlePose, eat: eatPose } as const
+
+/** the worm's segments, head (the end nearest the mouth, sucked in first) to tail */
+const WORM_SEGS = 14
+/** its paper colours: an earthworm's red-brown, the saddle band a paler pink */
+const WORM_COLORS = ['#b8455c', '#a93c52']
+const WORM_SADDLE = '#e0788c'
+
+/**
+ * The worm for the eat clip: a chain of small faceted beads (paper balls, flat shaded) lying on the ground in front of
+ * the ajolote, crawling on the spot. `update` lays it out for the meal's moment: each bead slides into the mouth
+ * (`mouth`, ajolote space) along its own share of the slurp, head first, shrinking as it goes in, like a noodle.
+ */
+function wormMesh() {
+  const g = new THREE.IcosahedronGeometry(1, 1)
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })
+  const mesh = new THREE.InstancedMesh(g, material, WORM_SEGS)
+  const c = new THREE.Color()
+  for (let i = 0; i < WORM_SEGS; i++) mesh.setColorAt(i, c.set(i === 4 || i === 5 ? WORM_SADDLE : WORM_COLORS[i % 2]!))
+  mesh.frustumCulled = false
+  const along = new THREE.Vector3(Math.cos(WORM.heading), 0, Math.sin(WORM.heading))
+  const across = new THREE.Vector3(-along.z, 0, along.x)
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const p = new THREE.Vector3()
+  const sc = new THREE.Vector3()
+  const update = (slurp: number, size: number, wriggle: number, mouth: THREE.Vector3) => {
+    for (let i = 0; i < WORM_SEGS; i++) {
+      const k = i / (WORM_SEGS - 1)
+      // an S on the ground, crawling (the wave runs down it)
+      p.set(...WORM.c)
+        .addScaledVector(along, WORM.len * (0.5 - k))
+        .addScaledVector(across, 0.018 * Math.sin(2 * Math.PI * 1.1 * k - wriggle))
+      // plump in the middle, a blunt head, a thin tail
+      const r = WORM.r * size * (0.75 + 0.35 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * (1 - 0.3 * k)
+      p.y = r * 0.85
+      // its own share of the slurp: the head goes first, the tail last
+      const s = Math.min(1, Math.max(0, slurp * 1.8 - k * 0.8))
+      const e = s * s * (3 - 2 * s)
+      p.lerp(mouth, e)
+      sc.setScalar(r * (1 - 0.7 * e) * (s >= 1 ? 0 : 1))
+      m.compose(p, q, sc)
+      mesh.setMatrixAt(i, m)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  }
+  return { mesh, update, dispose: () => (g.dispose(), material.dispose()) }
+}
+
+/**
+ * The deepest band of MOUTH_INK (the back of the open mouth) drawn flat, after the lights: when the jaw drops, that
+ * part of the skin stretches into sheets across the mouth, and any shading on them (even near black) reads as a shape
+ * in there. Flat, it is just the dark of a hollow. (The burro's.)
+ */
+function flatMouth(material: THREE.Material) {
+  const deepest = MOUTH_INK.length - 1
+  const compile = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `#include <opaque_fragment>
+      {
+        float aa = fwidth(vInk) * 0.75 + 1e-5;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${deepest}] - aa, uInkBelow[${deepest}] + aa, vInk));
+      }`,
+    )
+  }
+  const key = material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey = () => `${key()}-flatmouth`
+}
 
 /** Soft round shadow texture (radial falloff). */
 function shadowTexture() {
@@ -206,6 +282,7 @@ function ajoloteSkin(ajolote: Ajolote, paper: PaperMode, strips: StripLook, tile
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
   const { material, texture } = tileMaterial(ajolote.tiles, tiles, AJOLOTE_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true })
+  flatMouth(material)
   return {
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
@@ -225,6 +302,7 @@ function AjoloteBody({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  at?: number
   paper: PaperMode
   flaps: boolean
   look: StripLook
@@ -239,6 +317,7 @@ function AjoloteBody({
 function AjoloteModel({
   cfg,
   freeze,
+  at,
   ajolote,
   paper,
   flaps,
@@ -248,6 +327,8 @@ function AjoloteModel({
 }: {
   cfg: ViewConfig
   freeze: boolean
+  /** with freeze: hold the clip at this time (s) instead of the rest pose */
+  at?: number
   ajolote: Ajolote
   paper: PaperMode
   flaps: boolean
@@ -341,16 +422,31 @@ function AjoloteModel({
     })
   }
 
+  const worm = useMemo(() => wormMesh(), [])
+  useEffect(() => () => worm.dispose(), [worm])
+  const mouth = useMemo(() => new THREE.Vector3(), [])
+
   useFrame((state, dt) => {
     // animation time and amounts from the panel (paused, scrubbed or sped up)
     advance(anim, dt)
     const v = anim.values
     const amount = { legs: v.legs ?? 1, body: v.body ?? 1, tail: v.tail ?? 1, head: v.head ?? 1, gills: v.gills ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
-    const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](anim.time, cfg.headYaw, amount)
+    // frozen: the rest pose, or the clip held at ?at= (key poses for screenshots)
+    const time = freeze ? at : anim.time
+    const pose = time === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](time, cfg.headYaw, freeze ? undefined : amount)
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    // the worm only shows for the eat clip (not under the frozen rest pose); the strike sucks it into the mouth, which
+    // rides the head (the ajolote's own space is the rig group's)
+    worm.mesh.visible = clip === 'eat' && time !== undefined
+    if (worm.mesh.visible) {
+      const w = eatWorm(time!, freeze ? undefined : amount)
+      mouth.set(...WORM_MOUTH).applyMatrix4(rig.headAttach.matrixWorld)
+      rig.group.worldToLocal(mouth)
+      worm.update(w.slurp, w.size, w.wriggle, mouth)
+    }
   })
 
   const shadowTex = useMemo(() => shadowTexture(), [])
@@ -359,6 +455,7 @@ function AjoloteModel({
   return (
     <group position={cfg.ajolote.pos} rotation-y={cfg.ajolote.yaw}>
       <primitive object={rig.group} />
+      <primitive object={worm.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
           otherwise leave the eyes on the old, detached head */}
       <Fragment key={rig.group.uuid}>
@@ -413,6 +510,9 @@ export function AjoloteStage({
   knobs,
   clip,
   mesh = 'simple',
+  at,
+  cam,
+  target,
 }: {
   view: AjoloteView
   freeze: boolean
@@ -420,10 +520,21 @@ export function AjoloteStage({
   flaps?: boolean
   mesh?: AjoloteMesh
   knobs?: string
-  /** the animation to start with (walk | swim | idle) */
+  /** the animation to start with (walk | swim | idle | eat) */
   clip?: string
+  /** with freeze: hold the clip at this time (s) instead of the rest pose */
+  at?: number
+  /** the view's camera and its target, overridden ("x,y,z") */
+  cam?: string
+  target?: string
 }) {
-  const cfg = VIEWS[view]
+  const cfg = useMemo(() => {
+    const v = (s: string | undefined) => {
+      const n = s?.split(',').map(Number)
+      return n?.length === 3 && n.every(Number.isFinite) ? (n as V3) : null
+    }
+    return { ...VIEWS[view], cam: v(cam) ?? VIEWS[view].cam, target: v(target) ?? VIEWS[view].target }
+  }, [view, cam, target])
   // frozen (screenshots): no panel, the rest pose
   const { controls: anim, panel } = useAnimControls(AJOLOTE_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
@@ -442,7 +553,7 @@ export function AjoloteStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <AjoloteBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} mesh={mesh} />
+        <AjoloteBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} mesh={mesh} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

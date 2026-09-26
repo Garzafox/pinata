@@ -598,7 +598,16 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** root · chest · hips · head · three tail bones · one per gill branch · upper legs (shoulders/hips) · lower legs (elbows/knees) */
+/**
+ * The jaw's hinge (ajolote space; the head's rest pose is unturned): partway along the smile, where its sides begin to
+ * curl up toward the corners, a little under the line there, so only the front of the mouth opens, round the snout,
+ * and the sides stay shut back to the corners. [the burro's recipe, docs/pinata-animals.md step 6]
+ */
+export const JAW_HINGE: V3 = [0.47, 0.225, 0]
+/** the jaw's turn up at rest (rad): just enough to press the lower lip against the upper (2 × SLIT.h / the hinge's
+ * distance to the lips' front, ≈ 0.146), so the slit's two-cell gap doesn't read as a half-open grin */
+export const JAW_SHUT = 0.15
+/** root · chest · hips · head · three tail bones · one per gill branch · upper legs (shoulders/hips) · lower legs (elbows/knees) · jaw */
 export const BONES = [
   'root',
   'chest',
@@ -621,8 +630,9 @@ export const BONES = [
   'lowFR',
   'lowBL',
   'lowBR',
+  'jaw',
 ] as const
-export const BONE_PARENT: number[] = [-1, 0, 0, 1, 2, 4, 5, 3, 3, 3, 3, 3, 3, 1, 1, 2, 2, 13, 14, 15, 16]
+export const BONE_PARENT: number[] = [-1, 0, 0, 1, 2, 4, 5, 3, 3, 3, 3, 3, 3, 1, 1, 2, 2, 13, 14, 15, 16, 3]
 /** the chest and hips both turn about the body's middle; the head about the neck */
 const MID: V3 = [0, 0.16, 0]
 export const HEAD_PIVOT: V3 = [0.26, 0.2, 0]
@@ -638,8 +648,10 @@ export const BONE_PIVOT: V3[] = [
   ...GILL_BRANCHES.map((g) => g.pts[0]!),
   ...LEGS.map((k) => legPts(k)[0]!),
   ...LEGS.map((k) => legPts(k)[1]!),
+  JAW_HINGE,
 ]
 export const HEAD_BONE = 3
+export const JAW_BONE = 21
 export const GILL_BONE0 = 7
 const TAIL_BONES = [4, 5, 6]
 
@@ -674,8 +686,9 @@ const GROUPS = 12
 /** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
 const SKIN_TAU = 0.03
 
-/** Bone weights (all 21) for a rest-pose point on the body. */
-function skinner(parts: Part[]) {
+/** Bone weights (all 22) for a rest-pose point on the body; `jawShare` is how much of the head's weight the jaw takes
+ * there (see face). */
+function skinner(parts: Part[], jawShare: (p: V3) => number) {
   const d = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
   const e = new Float64Array(GROUPS)
@@ -712,6 +725,12 @@ function skinner(parts: Part[]) {
         break
       }
     w[HEAD_BONE] = e[1]! / sum
+    // the jaw: whatever of the head lies under the mouth's slit
+    if (w[HEAD_BONE]! > 1e-4) {
+      const j = jawShare(p)
+      w[JAW_BONE] = w[HEAD_BONE]! * j
+      w[HEAD_BONE] = w[HEAD_BONE]! * (1 - j)
+    }
     for (let i = 0; i < 6; i++) w[GILL_BONE0 + i] = e[2 + i]! / sum
     // each leg splits between its upper and lower bone out at the elbow / knee (the legs splay sideways)
     for (let i = 0; i < 4; i++) {
@@ -779,7 +798,30 @@ const LIP = { r: 0.0055, sink: 0.0042, k: 0.007 }
 export const MOUTH_INK: Ink = [
   { below: 0.0028, color: [0x7a, 0x22, 0x4a] },
   { below: -0.0045, color: [0x2e, 0x0c, 0x1c] },
+  // the open mouth's back wall, deepest of all: near black (drawn flat by the stage, see AjoloteStage's flatMouth)
+  { below: -0.022, color: [0x12, 0x04, 0x0a] },
 ]
+/**
+ * The mouth's slit: a thin slab carved in round the smile, its mid-surface the ink line's own height (blended from its
+ * samples by nearness across x, z), so it breaks out of the head exactly along the line. Half-height `h` at the lips
+ * (two mesher cells keep them apart), narrowed toward the hinge to what the jaw's rest turn shuts (see lipH); growing by `grow` per unit it reaches in, up to `hMax` above and `hMaxDown`
+ * below. It reaches `depth` in from the line (measured across x, z, toward the inside of the U), rising `rise` per unit
+ * as it goes, so its floor stays well clear of the thin chin under the front of the mouth. It ends at x `back` (ahead of
+ * the hinge; behind it the groove and the ink line carry on to the corners), its edges rounded by `k`.
+ */
+const SLIT = { h: 0.0105, corner: 0.3, grow: 0.3, hMax: 0.028, hMaxDown: 0.016, rise: 0.7, depth: 0.06, back: 0.46, k: 0.01 }
+/** how fast the slit's walls darken going in from the line (ink per unit, measured across x, z like the pocket's
+ * reach; see MOUTH_INK): plum just inside the lips, dark from 0.012 in, near black from 0.036 (the pocket's back).
+ * Measured by depth under the plain surface instead, the bands jumped round the lips' rounded edges and stepped along
+ * the stretched triangles of the open mouth as a row of pink teeth. */
+const SLIT_INK = 0.7
+/** the ink at the line itself: the lips' rims stay pink (the plum starts 0.006 in), so shut, the mouth reads as the
+ * smile's thin ink line */
+const SLIT_LIP = 0.007
+/** the jaw's share of the head's weight: a step across the slit's mid-surface (half-width `ramp`, widening to `rampBack`
+ * behind the slit, where the cheek stretches instead of splitting), fading out round the hinge from x `fade[1]` back to
+ * `fade[0]` (behind it the lips stay together) */
+const JAW = { ramp: 0.004, rampBack: 0.05, fade: [0.47, 0.55] as [number, number] }
 /** the nostrils: tiny commas at the top front of the snout, each a shallow dent (a round head, a tail sweeping back
  * and out, curling at its end) filled with ink: [direction from the head, the three blobs' radii (along, across, in)] */
 const NOSTRIL_AT: V3 = [1, 0.5, 0.26]
@@ -883,7 +925,66 @@ function face(f: Field, eyeScale: number) {
     upper.push(add(add(p, u, r * 0.95), n, -LIP.sink - 0.0035 * front))
     line[i] = add(p, u, -r * 0.35)
   })
-  const grooves: Part[] = [tube('groove', pts, radii, 0)]
+  // the slit's mid-surface: the ink line's height, blended by nearness across (x, z)
+  const slitY = (x: number, z: number) => {
+    let sw = 0
+    let sy = 0
+    for (const q of line) {
+      const w = 1 / ((q[0] - x) ** 2 + (q[2] - z) ** 2 + 1e-4) ** 1.5
+      sw += w
+      sy += w * q[1]
+    }
+    return sy / sw
+  }
+  /** how far in from the line p is across (x, z), + toward the inside of the U (the line runs from the right corner
+   * round the front to the left one, so the inside is to its right) */
+  const inwardAt = (p: V3) => {
+    let best = Infinity
+    let side = 0
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = line[i]!
+      const b = line[i + 1]!
+      const ex = b[0] - a[0]
+      const ez = b[2] - a[2]
+      const k = Math.min(1, Math.max(0, ((p[0] - a[0]) * ex + (p[2] - a[2]) * ez) / (ex * ex + ez * ez || 1)))
+      const dx = p[0] - a[0] - ex * k
+      const dz = p[2] - a[2] - ez * k
+      const d = Math.hypot(dx, dz)
+      if (d >= best) continue
+      best = d
+      side = dx * -ez + dz * ex
+    }
+    return side > 0 ? best : -best
+  }
+  /** the slit's half-height at the lips: what the jaw's shut turn closes there (JAW_SHUT × how far in front of the hinge
+   * × the jaw's share), up to h; at least `corner` × h, where the lips fuse into the groove */
+  const lipH = (x: number) =>
+    Math.min(SLIT.h, Math.max(SLIT.h * SLIT.corner, 0.5 * JAW_SHUT * Math.max(0, x - JAW_HINGE[0]) * smooth(JAW.fade[0], JAW.fade[1], x)))
+  /** the slit and its pocket: negative inside */
+  const slit = (p: V3) => {
+    if (Math.hypot(...sub(p, mouthC)) > mouthR) return 1
+    const s = inwardAt(p)
+    // well outside the U: nothing (the cheeks bulge out past the line above it)
+    if (s < -0.03) return 1
+    const inward = Math.max(0, s)
+    const up = p[1] - slitY(p[0], p[2]) - SLIT.rise * inward
+    const dy = Math.abs(up) - Math.min(up > 0 ? SLIT.hMax : SLIT.hMaxDown, lipH(p[0]) + SLIT.grow * inward)
+    // shallower toward the hinge, where the jaw hardly opens (run in and up at full depth there, it broke out under
+    // the eye)
+    const reach = SLIT.depth * (0.35 + 0.65 * smooth(SLIT.back, SLIT.back + 0.08, p[0]))
+    // the largest of the three (a smooth max): inside only where all say inside
+    return -smin(smin(-dy, reach - inward, SLIT.k), p[0] - SLIT.back, SLIT.k)
+  }
+  /** how much of the head's weight at p the jaw takes: all of it under the slit (and its rising pocket), none over it */
+  const jawShare = (p: V3) => {
+    const inward = Math.max(0, inwardAt(p))
+    const ramp = JAW.ramp + (JAW.rampBack - JAW.ramp) * (1 - smooth(SLIT.back, SLIT.back + 0.03, p[0]))
+    const mid = slitY(p[0], p[2]) + SLIT.rise * Math.min(inward, SLIT.depth)
+    return smooth(-ramp, ramp, mid - p[1]) * smooth(JAW.fade[0], JAW.fade[1], p[0])
+  }
+  // the groove fades out where the slit takes over (it held the lips a groove apart there, a dark gap at rest the
+  // jaw's shut turn couldn't close); behind the slit it carries the smile on to the corners
+  const grooves: Part[] = [tube('groove', pts, radii.map((r, i) => r * (1 - 0.8 * smooth(0.52, 0.58, pts[i]![0]))), 0)]
   const lips: Part[] = [tube('lip', upper, radii.map((r) => LIP.r * (0.6 + 0.4 * smooth(GROOVE_R.corner, GROOVE_R.mid, r))), 0)]
   /** the ink line's width along it (0 one corner … 1 the other), fading out at the corners */
   const lineTaper = (t: number) => MOUTH_LINE + 0.0045 * smooth(0.9, 1, Math.abs(t - 0.5) * 2)
@@ -948,11 +1049,15 @@ function face(f: Field, eyeScale: number) {
       for (const s of sockets) d = -smin(-d, Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.r, 0.02)
       for (const l of lips) if (near(l, p, 0.05)) d = smin(d, l.dist(x, y, z), LIP.k)
       for (const g of grooves) if (near(g, p, 0.05)) d = -smin(-d, g.dist(x, y, z), 0.007)
+      // (rounded enough that the lips' edges don't step along the mesher's grid)
+      d = -smin(-d, slit(p), 0.012)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.004)
       return d
     }
-  /** no per-vertex ink: the nostrils' commas are strokes (see lineAt), so their edges are round, not faceted */
-  const inkAt = (_p: V3) => 1
+  /** The slit's walls, darkening going in (see SLIT_INK and MOUTH_INK), so the open mouth shows a dark
+   * pocket behind plum lips. No other per-vertex ink: the nostrils' commas are strokes (see lineAt), so their edges are
+   * round, not faceted. */
+  const inkAt = (p: V3) => (slit(p) < 0.014 ? Math.min(1, SLIT_LIP - SLIT_INK * Math.max(0, inwardAt(p))) : 1)
   const shadeAt = (p: V3) => {
     if (nearest(nostrils, p, 0.03) > 0.006) return 1
     const k = Math.min(1, Math.max(0, -f(...p) / NOSTRIL_SHADE.depth))
@@ -966,14 +1071,14 @@ function face(f: Field, eyeScale: number) {
     return line.some((q) => Math.hypot(...sub(p, q)) < 0.03)
   }
   const nose = hitSurface(f, hk([0.45, 0.25, 0]), [1, 0.3, 0]).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, nearFeature }
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, nearFeature, jawShare }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
 const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
 /** the share of sampled flaps kept, per bone (BONES order): a sparse fringe along the back and tail, none on the head
  * (the face stays clean), none on the gills (their filaments are cards) */
-const FLAP_KEEP = [0.05, 0.07, 0.07, 0, 0.08, 0.08, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const FLAP_KEEP = [0.05, 0.07, 0.07, 0, 0.08, 0.08, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 /**
  * Silhouette flaps over the body, grouped by the bone they ride on, thinned per bone. None on the face, mouth, eyes,
@@ -1160,11 +1265,11 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const plain = assemble(parts)
   const noGills = assemble(parts.filter((q) => !q.name.startsWith('gill')))
   const noLegs = assemble(parts.filter((q) => !q.name.startsWith('leg')))
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature } = face(plain, eyeScale)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, nearFeature, jawShare } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.03)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
-  const weights = skinner(parts)
+  const weights = skinner(parts, jawShare)
   const pos = body.attributes.position as THREE.BufferAttribute
   const nrm = body.attributes.normal as THREE.BufferAttribute
   const ink = new Float32Array(pos.count)
@@ -1180,7 +1285,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
     shade[i] = shadeAt(p)
     const w = weights(p)
     // only where the surface faces forward: on the snout's sides the forward plane would smear its tiles
-    bias[i * 3] = FRONT_BIAS * w[HEAD_BONE]! * smooth(hx(0.5), hx(0.58), p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
+    bias[i * 3] = FRONT_BIAS * (w[HEAD_BONE]! + w[JAW_BONE]!) * smooth(hx(0.5), hx(0.58), p[0]) * smooth(0.35, 0.6, Math.abs(nrm.getX(i)))
     let spine = 0
     for (const bn of SPINE_BONES) spine += w[bn]!
     bias[i * 3 + 2] =
@@ -1244,6 +1349,8 @@ export interface AjolotePose {
   swing: [number, number, number, number]
   lift: [number, number, number, number]
   fold: [number, number, number, number]
+  /** how far the jaw is open (rad, from shut) */
+  jaw: number
 }
 
 /** A pleasant rest pose for screenshots: a slight S through the body and tail, the legs a little staggered. */
@@ -1260,6 +1367,7 @@ export const FROZEN: AjolotePose = {
   swing: [0.22, -0.18, -0.18, 0.22],
   lift: [0, 0, 0, 0],
   fold: [0, 0, 0, 0],
+  jaw: 0,
 }
 
 /** one stride (s) */
@@ -1315,6 +1423,7 @@ export function walkPose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOU
     swing,
     lift,
     fold,
+    jaw: 0,
   }
 }
 
@@ -1340,6 +1449,7 @@ export function swimPose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOU
     swing: paddle.map((p, i) => a.legs * ((i < 2 ? -0.95 : -0.8) + p)) as AjolotePose['swing'],
     lift: [0.25, 0.25, 0.2, 0.2].map((v) => a.legs * v) as AjolotePose['lift'],
     fold: [0.15, 0.15, 0.1, 0.1].map((v) => a.legs * v) as AjolotePose['fold'],
+    jaw: 0,
   }
 }
 
@@ -1382,6 +1492,96 @@ export function idlePose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOU
   }
 }
 
+/** a value eased (smoothstep) between keys [time, value] */
+const keyed = (tab: [number, number][], t: number) => {
+  if (t <= tab[0]![0]) return tab[0]![1]
+  for (let i = 1; i < tab.length; i++) {
+    const [t1, v1] = tab[i]!
+    const [t0, v0] = tab[i - 1]!
+    if (t <= t1) return v0 + (v1 - v0) * smooth(t0, t1, t)
+  }
+  return tab[tab.length - 1]![1]
+}
+
+/** one meal (s): spotting the worm, the strike, the gulps, a happy shake, and a moment before the next worm */
+export const EAT = 6.4
+/** the head's nod (rad) as it spots the worm, aims, and strikes: the front of the mouth comes down over the worm, just
+ * ahead of the front feet */
+const EAT_NOD = { spot: -0.16, aim: -0.22, strike: -0.3 }
+/** how wide the jaw opens (rad from shut): the strike's gape (the hinge is partway along the smile, so this opens the
+ * front of the mouth about 0.09; the chin just clears the ground under the strike's nod), and each gulp after it */
+const EAT_JAW = { strike: 0.65, gulp: 0.14 }
+/** the gulps (s): each opens a little and shuts again as the head bobs up with the swallow */
+const GULPS = [2.55, 3.2, 3.85]
+/** the worm lying in front of the ajolote (ajolote space, on the ground): its middle, its heading across the ground
+ * (rad from +x toward +z), length and thickness */
+export const WORM = { c: [0.66, 0, 0.03] as V3, heading: 0.55, len: 0.17, r: 0.013 }
+/** where the strike sucks the worm to: just inside the open mouth (rest-pose ajolote space; it rides the head) */
+export const WORM_MOUTH: V3 = [0.575, 0.2, 0]
+
+/**
+ * The worm's part in the meal at time t: `slurp` (0 lying there … 1 all sucked in, head first: the stage runs each
+ * segment in along its own share of it, like a noodle), `size` (it pops in again before the next meal) and `wriggle`
+ * (a phase for its crawl).
+ */
+export function eatWorm(t: number, a: AjoloteAmount = AJOLOTE_AMOUNT) {
+  const u = (t * a.rate) % EAT
+  // a new worm (unslurped) pops in at 5.6 s
+  return { slurp: u < 5.6 ? smooth(1.58, 1.84, u) : 0, size: u < 5.6 ? 1 : smooth(5.6, 6.0, u), wriggle: t * 5 }
+}
+
+/**
+ * Eating a worm, the axolotl way (a suction strike, no chewing): it spots the worm and lowers its head over it, the
+ * gills lifting forward (–1 s); holds still, aiming, the tail tip twitching (–1.5 s); strikes: the head darts down, the
+ * jaw snaps wide open for a blink and the worm is sucked in, the gills flung back by the rush of water (–1.9 s); the head
+ * comes up and it swallows in three gulps, the jaw opening a little each time (–4.3 s); then a happy shake of the gills
+ * and a tail swish, and it settles back to rest as the next worm appears.
+ */
+export function eatPose(t: number, headYaw = 0, a: AjoloteAmount = AJOLOTE_AMOUNT): AjolotePose {
+  const u = (t * a.rate) % EAT
+  const nod = keyed(
+    [
+      [0.2, 0],
+      [1.0, EAT_NOD.spot],
+      [1.45, EAT_NOD.aim],
+      [1.56, EAT_NOD.aim + 0.02],
+      [1.66, EAT_NOD.strike],
+      [1.92, EAT_NOD.strike],
+      [2.45, 0.04],
+      [5.3, 0.04],
+      [5.9, 0],
+    ],
+    u,
+  )
+  // the strike's gape: open in 0.1 s, held while the worm goes in, shut in 0.1 s
+  const strike = smooth(1.56, 1.66, u) * (1 - smooth(1.84, 1.94, u))
+  let gulp = 0
+  for (const at of GULPS) {
+    const x = u - at
+    if (x > 0 && x < 0.45) gulp = Math.max(gulp, Math.sin((Math.PI * x) / 0.45) ** 2)
+  }
+  // a happy shake of the gills and a tail swish once it has swallowed
+  const happy = smooth(4.2, 4.5, u) * (1 - smooth(5.4, 5.8, u))
+  const hp = 2 * Math.PI * 3.2 * (u - 4.2)
+  const stalk = smooth(0.3, 1.0, u) * (1 - smooth(1.56, 1.66, u))
+  const fling = smooth(1.56, 1.64, u) * (1 - smooth(1.9, 2.6, u))
+  const twitch = smooth(1.05, 1.15, u) * (1 - smooth(1.4, 1.52, u)) * Math.sin(2 * Math.PI * 5 * (u - 1.05))
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  const flutter = gillWave(t, 2.6, a.gills * 0.08)
+  return {
+    ...FROZEN,
+    bob: -a.bob * (0.004 * (1 - breath) + 0.008 * strike),
+    breath: 1 + a.bob * (0.014 * breath + 0.02 * gulp),
+    chest: FROZEN.chest * (1 - stalk) + a.body * 0.04 * happy * Math.sin(hp * 0.5),
+    tail: FROZEN.tail.map((v, j) => v + a.tail * ([0, 0.05, 0.16][j]! * twitch + [0.08, 0.14, 0.2][j]! * happy * Math.sin(hp * 0.5 - j * 0.7))) as AjolotePose['tail'],
+    headYaw: headYaw * (1 - stalk) + a.head * 0.06 * happy * Math.sin(hp * 0.5 + 0.6),
+    nod: a.head * (nod + 0.035 * gulp),
+    // lifted forward while stalking, flung back by the strike, shaken while happy
+    gill: flutter.map((g, i) => g + a.gills * (0.1 * stalk - 0.32 * fling + 0.16 * happy * Math.sin(hp - (i % 3) * 0.6))) as AjolotePose['gill'],
+    jaw: a.head * (EAT_JAW.strike * strike + EAT_JAW.gulp * gulp),
+  }
+}
+
 const GILL_AXES = GILL_BRANCHES.map((g) => new THREE.Vector3(...g.axis))
 
 /** Sets the rig's bones (in BONES order) to a pose. */
@@ -1401,4 +1601,6 @@ export function applyPose(bones: THREE.Bone[], pose: AjolotePose) {
     bones[13 + i]!.rotation.set(-side * pose.lift[i]!, side * pose.swing[i]!, 0, 'YXZ')
     bones[17 + i]!.rotation.set(side * pose.fold[i]!, 0, 0)
   }
+  // the jaw rests turned up (JAW_SHUT: the lips pressed shut); − about z drops the lower lip
+  bones[JAW_BONE]!.rotation.set(0, 0, JAW_SHUT - pose.jaw)
 }

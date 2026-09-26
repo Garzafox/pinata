@@ -235,7 +235,10 @@ tassel, wing tabs.
   carnero kneels instead. **Angle the head so the front of the mouth meets the food** (the burro's muzzle −0.9 rad,
   down and forward): pointed straight down (−1.15), the opening turned back toward the chest and a wide jaw (0.34
   rad) hung under the face like a sack. Bite as a nibble, not a gape, and keep the tug small enough that the mouth
-  stays in the grass.
+  stays in the grass. Eat what the animal eats: the ajolote (a carnivore that feeds by suction, no chewing) stalks a
+  paper worm, strikes with a wide gape (0.65 rad) while the worm is sucked in head first like a noodle (each bead
+  along its own share of the slurp, toward a point inside the mouth that rides the head), then swallows in three
+  small gulps.
 - **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
   piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
   `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so
@@ -383,6 +386,15 @@ Shape
   The user wants to see through an open mouth side-on: a pocket's floor stretched across the gap reads as an
   object in there, however dark or flat. The cerdo's slit covers everything the mouth line encloses seen from
   above, so the jaws are apart inside the line and joined only at the corners; closed, the lips press together.
+- A wide smile round a round head (the ajolote): give the slit only what the jaw's shut turn closes at each point
+  (`lipH`: JAW_SHUT × the distance in front of the hinge × the jaw's share, up to two cells), fade the old groove out
+  where the slit takes over (it held the lips a groove apart, a dark gap at rest), make the pocket shallower toward the
+  hinge (at full depth it broke out under the eye). Where the lips fuse toward the hinge the jaw's partial share still
+  tears a few pink shards along the side of the open mouth (widening the weight step there only narrowed the gape). Ink the slit's walls by
+  how far in from the line they are across x, z, not by depth under the surface: depth jumps round the rounded lips
+  and stepped along the open mouth's stretched triangles as a row of pink teeth. Probe a new slit's field on a few
+  vertical lines before rendering: a flipped term in its smooth max (`-smin(smin(-dy, reach - inward), x - back)`,
+  each term negated) leaves only the groove, which stretches and passes for a mouth at a glance.
 - A separate jaw that swings off a throat that stays put leaves a step under the chin, and the chin's underside turns
   to face forward (a boot, the tortuga). Give the throat's skin a share of the jaw bone under the mouth's surface,
   fading back along the neck, and the same share on the jaw's back face so the seam holds (the tortuga's `THROAT`).
