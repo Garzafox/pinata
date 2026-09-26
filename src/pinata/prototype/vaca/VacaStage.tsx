@@ -5,10 +5,15 @@
 // ?flaps=1|0 turns the silhouette flaps and the tail switch's cards on or off (default: on, except with strips).
 // ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid); ?wire=1 draws the
 // body's triangle edges over the paper.
+// ?variant=A|B|C (PROTOTYPE v3): three head-and-neck answers — A hung head (a clear neck, the head hung from it, face
+// ~45° down, cream head with an eye patch), B toy head (a raised collar ruff over a short neck, a compact dome with a
+// short upright face and a forelock), C proud head (a long neck rising ~30°, the head high, a chocolate head with a
+// white blaze). A floating bar (◀ ▶, or ←/→) flips between them (dev only; hidden with ?freeze=1).
 // The cencerro (cowbell) is a lathe mesh hung from the collar under the throat, riding the neck bone and swinging as a
 // damped pendulum driven by its hanging point's motion, kept within a cone clear of the throat and the dewlap.
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
+import { useNavigate } from '@tanstack/react-router'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
@@ -42,8 +47,12 @@ import {
   mooPose,
   walkPose,
   vacaHeadScale,
+  setVacaVariant,
+  VACA_VARIANTS,
+  type VacaVariant,
 } from './vaca'
 import s from './Vaca.module.css'
+import sw from '../Switcher.module.css'
 
 export type VacaView = 'side' | 'threequarter' | 'front' | 'back' | 'withfox'
 
@@ -251,8 +260,10 @@ export type VacaMesh = 'simple' | 'full'
 
 function VacaBody({
   mesh,
+  variant = 'A',
   ...props
 }: {
+  variant?: VacaVariant
   cfg: ViewConfig
   freeze: boolean
   at?: number
@@ -264,7 +275,9 @@ function VacaBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const vaca = useBaked('vaca', bakers.vaca, EYE_DRAWN, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  // (the rig's pivots and the grass are module state: set the variant before anything reads them)
+  setVacaVariant(variant)
+  const vaca = useBaked('vaca', bakers.vaca, EYE_DRAWN, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY, variant)
   return vaca ? <VacaModel {...props} vaca={vaca} /> : null
 }
 
@@ -551,7 +564,46 @@ export function VacaPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: n
   return <VacaBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
 }
 
+const VARIANT_KEYS = Object.keys(VACA_VARIANTS) as VacaVariant[]
+
+/** The prototype's variant switcher: ◀ key · name ▶ (and ←/→), keeping the view and the clip in the URL. */
+function VariantBar({ variant, view, clip }: { variant: VacaVariant; view: VacaView; clip?: string }) {
+  const navigate = useNavigate()
+  const i = VARIANT_KEYS.indexOf(variant)
+  const go = (d: number) =>
+    navigate({
+      to: '/prototype/vaca',
+      search: (prev: Record<string, unknown>) => ({ ...prev, view, clip: clip as 'walk' | 'idle' | 'eat' | 'moo' | undefined, variant: VARIANT_KEYS[(i + d + VARIANT_KEYS.length) % VARIANT_KEYS.length]! }),
+      replace: true,
+    } as never)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement | null)?.isContentEditable) return
+      if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowRight') go(1)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  })
+  if (!import.meta.env.DEV) return null
+  return (
+    <div className={sw.bar}>
+      <button type="button" onClick={() => go(-1)} aria-label="Previous variant">
+        ◀
+      </button>
+      <span>
+        {variant} · {VACA_VARIANTS[variant].name}
+      </span>
+      <button type="button" onClick={() => go(1)} aria-label="Next variant">
+        ▶
+      </button>
+    </div>
+  )
+}
+
 export function VacaStage({
+  variant = 'A',
   view,
   freeze,
   paper,
@@ -563,6 +615,7 @@ export function VacaStage({
   at,
   panel: showPanel = true,
 }: {
+  variant?: VacaVariant
   view: VacaView
   freeze: boolean
   paper: PaperMode
@@ -598,7 +651,7 @@ export function VacaStage({
             running forward from the udder) */}
         <hemisphereLight args={['#ffffff', '#eadfcf', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <VacaBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
+        <VacaBody key={variant} variant={variant} cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
@@ -609,6 +662,7 @@ export function VacaStage({
         <SceneStats controls={anim} />
       </Canvas>
       {panel}
+      {!freeze && <VariantBar variant={variant} view={view} clip={anim.clip} />}
     </div>
   )
 }

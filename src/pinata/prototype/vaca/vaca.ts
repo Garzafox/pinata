@@ -1,4 +1,10 @@
 // PROTOTYPE — la vaca, the piñata dairy cow, built procedurally once, standing, then posed by bones.
+//   v3 variants (?variant=A|B|C, VACA_VARIANTS; buildVaca's 4th argument, baked separately): three structurally
+//             different heads and necks on the same body — A hung head (a clear slim neck out of the shoulders, the head
+//             hung from its end with the face ~45° down, a throat latch, a thin dewlap; cream head, eye patches),
+//             B toy head (a short thick neck under a raised collar ruff, a domed skull with a short upright face and a
+//             big pad; a forelock tuft), C proud head (a long neck rising ~30°, the head high, face ~50° down, a deep
+//             dewlap; a chocolate head with a white blaze, the neck cream). The notes below predate them.
 //   body    — ONE smooth implicit surface (../paper/sdf.ts): a long deep barrel (a rounded box with soft corners: a
 //             straight topline, a square rump with gentle hip and pin bones, a deep chest and a belly swelling under
 //             it), a short thick neck carried nearly level with a dewlap hanging under the throat, a big wedge head in
@@ -205,6 +211,11 @@ const THROAT = { c: [1.04, 0.64, 0] as V3, r: [0.15, 0.085, 0.12] as V3, along: 
 /** and a soft fill where the neck's underside, the dewlap's top and the throat meet (since the neck grew longer, a
  * dent there, on the throat's side, gathered the tiles into a whirl round a pit) */
 const THROAT_FILL = { c: [0.85, 0.78, 0] as V3, r: [0.15, 0.12, 0.165] as V3, k: 0.1 }
+/** v3: whether the variant has a throat / a throat fill; its raised collar ruff; its skull's dome factor */
+let THROAT_ON = true
+let FILL_ON = true
+let RUFF: [number, number, number, number, number, number] | null = null
+let DOME = 1
 
 /** The head's frame: its centre (the cranium) and pitch (+ = muzzle up); the face slopes down ~46° from the poll to the
  * nose, a cow's wedge (level, the round pad read as a pig's snout pointing ahead). */
@@ -226,9 +237,141 @@ const SHAPE = { pitch: 0, neckDy: 0, wedge: 1, frame: 0 }
  * [x, h]; `hood` a chocolate hood over the head and the neck up to the collar; `shoulder` a point-of-shoulder bulge */
 type N3 = [number, number, number]
 type N4 = [number, number, number, number]
-/** v2 r6's pick (C: paint and band it): a Holstein chocolate hood to the collar over a cream throat, the collar in a
- * neck waist, a point-of-shoulder bulge */
-const VAR = { earX: 0, pitch: -0.34, neckDx: 0.07, neckDy: -0.01, pollDy: 0.02, midDy: 0.09, neckR: [0.03, -0.06, -0.075] as N3, throat: 1, fill: 0.5, jowl: 1.18, dewlap: [0.07, 0.02, 0, 1] as N4, collar: [0.72, 0.84, 0.99, 0.08] as N4, grass: [1.16, 0.3] as [number, number], hood: true, shoulder: 1 }
+/**
+ * v3 (PROTOTYPE, ?variant=A|B|C): three structurally different heads and necks on the same body. Each one sets the
+ * neck's spine explicitly ([x, y, r] at the withers, mid and end, drawn), the atlas (`poll`, the head's pivot), the extra
+ * nose-down `pitch` over BASE_V's (the face slope is 46° + 12.6° + that·57°), the throat/fill/dewlap masses (drawn;
+ * `throat` head-local; null = none), the jowls (`jowl` depth ×, `jowlDc` head-local shift), the skull (`dome` the
+ * cranium and poll ×, `faceF` the face's length ×, `pad` the nose pad ×), a raised collar `ruff` (a lens round the
+ * neck: [cx, cy, dirx, diry, thickness, radius], null = the collar is paint only), the collar's plane, the paint
+ * (`paint`: patch = cream head with the chocolate eye patch; forelock = cream head with a chocolate forelock between the
+ * horns; blaze = a chocolate head with a white blaze, the neck cream), the ears' direction, the eyes' extra up-tilt,
+ * the graze [neck, nod] and the eat tuft [x, h].
+ */
+export type VacaVariant = 'A' | 'B' | 'C'
+type N2 = [number, number]
+interface VariantSpec {
+  name: string
+  earX: number
+  pitch: number
+  poll: N2
+  neck: [N3, N3, N3]
+  throat: { c: N2; r: V3; along: N2 } | null
+  fill: { c: N2; r: V3 } | null
+  dewlap: { c: N2; r: V3; along: N2; k: number }
+  jowl: number
+  jowlDc: N2
+  dome: number
+  faceF: number
+  pad: number
+  ruff: [number, number, number, number, number, number] | null
+  collar: N4
+  paint: 'patch' | 'forelock' | 'blaze'
+  earDir: N2
+  eyeUp: number
+  graze: N2
+  grass: N2
+  shoulder: number
+}
+export const VACA_VARIANTS: Record<VacaVariant, VariantSpec> = {
+  // A · hung head: a clear neck out of the shoulders at the topline, slim behind the skull, descending a little; the
+  // head hung from its end, the face ~45° nose-down, the pad at mid-chest height well ahead of the brisket; the deep
+  // jowl hangs below the slim neck end (the throat latch), the dewlap a thin fold as the neck's underline
+  A: {
+    name: 'Hung head',
+    earX: 0,
+    pitch: 0.23,
+    poll: [1.11, 0.85],
+    neck: [
+      [0.42, 0.8, 0.25],
+      [0.78, 0.87, 0.135],
+      [1.08, 0.89, 0.085],
+    ],
+    throat: null,
+    fill: null,
+    dewlap: { c: [0.77, 0.6], r: [0.16, 0.045, 0.08], along: [-0.668, -0.744], k: 0.08 },
+    jowl: 1.1,
+    jowlDc: [0, 0],
+    dome: 1,
+    faceF: 1,
+    pad: 1,
+    ruff: null,
+    collar: [0.8, 0.886, 0.998, 0.05],
+    paint: 'patch',
+    earDir: [-0.9, -0.25],
+    eyeUp: -0.15,
+    graze: [-0.4, 0.4],
+    grass: [1.36, 0.24],
+    shoulder: 1,
+  },
+  // B · toy head: a short thick neck mostly under a raised collar ruff (a rounded lens in the three stripes, proud of
+  // the neck: a toy's neck joint); a compact dome of a head, big forehead, a short broad face held nearly upright
+  // (~63° down), a big round pad under the eyes; the bell hangs from the ruff
+  B: {
+    name: 'Toy head',
+    earX: 0,
+    pitch: -0.08,
+    poll: [0.905, 1.056],
+    neck: [
+      [0.42, 0.8, 0.25],
+      [0.64, 0.92, 0.2],
+      [0.84, 1.0, 0.165],
+    ],
+    throat: null,
+    fill: null,
+    dewlap: { c: [0.72, 0.72], r: [0.12, 0.05, 0.09], along: [-0.6, -0.8], k: 0.08 },
+    jowl: 0.8,
+    jowlDc: [0.06, 0.03],
+    dome: 1.2,
+    faceF: 0.72,
+    pad: 1.15,
+    ruff: [0.83, 0.995, 0.928, 0.371, 0.065, 0.235],
+    collar: [0.771, 0.972, 0.928, 0.371],
+    paint: 'forelock',
+    earDir: [-0.5, 0.45],
+    eyeUp: 0,
+    graze: [-1.0, 1.0],
+    grass: [1.0, 0.22],
+    shoulder: 1,
+  },
+  // C · proud head: a long tapering neck rising ~30° out of the shoulders, a deep dewlap curve from the jaw to the
+  // brisket; the head carried high (poll above the withers), the face ~50° down; chocolate head with a white blaze,
+  // the brown ending at the throat latch
+  C: {
+    name: 'Proud head',
+    earX: 0,
+    pitch: 0.15,
+    poll: [1.01, 1.17],
+    neck: [
+      [0.42, 0.82, 0.25],
+      [0.72, 1.0, 0.155],
+      [0.98, 1.2, 0.1],
+    ],
+    throat: null,
+    fill: null,
+    dewlap: { c: [0.8, 0.74], r: [0.26, 0.06, 0.085], along: [-0.5, -0.866], k: 0.09 },
+    jowl: 1,
+    jowlDc: [0, 0],
+    dome: 1,
+    faceF: 1,
+    pad: 1,
+    ruff: null,
+    collar: [0.66, 0.96, 0.857, 0.514],
+    paint: 'blaze',
+    earDir: [-0.85, -0.1],
+    eyeUp: -0.1,
+    graze: [-0.8, 0.5],
+    grass: [1.2, 0.23],
+    shoulder: 1,
+  },
+}
+let VAR: VariantSpec = VACA_VARIANTS.A
+/** Switches the module's head and neck numbers to a variant (module state: one variant per page). */
+export function setVacaVariant(v: VacaVariant = 'A') {
+  if (VAR === VACA_VARIANTS[v]) return
+  VAR = VACA_VARIANTS[v] ?? VACA_VARIANTS.A
+  applyShape()
+}
 /** v2 r3 baseline = r2's A (carriage: pitch −0.22, neck end −0.08 → now −0.12 for a level crest, head +0.04 forward)
  * on r1's B head (0.8, face ×0.78, dy −0.05) and C's barrel; plus B's eyes (wedge's eye numbers) and C's brisket/throat */
 const BASE_V = { skull: 0.8, grass: [1.03, 0.3] as const, head: 0.8, face: 0.78, dy: -0.05, belly: 0.08, breast: 0.048, udder: 0.042, legs: 0.06, pitch: -0.22, neckDy: -0.12, headDx: 0.04, collar: [0.74, 0.835, 0.99, 0.08] as const, eyeW: 1, mass: 0.6 }
@@ -480,7 +623,7 @@ function earPart(side: 1 | -1): Ear {
   // rooted on the skull's sides, just below and behind the horns
   const base = hat([-0.15 + VAR.earX, 0.02, 0.145 * side])
   // (r5: flatter and less raked, so in profile the leaf stands off behind the skull)
-  const d = norm([-0.6, -0.12, side])
+  const d = norm([VAR.earDir[0], VAR.earDir[1], side])
   // the cupped face looks forward (and a touch up)
   const fv = norm(tangent([1, 0.12, 0], d))
   const n = 10
@@ -561,12 +704,12 @@ function bodyParts(): Part[] {
   // r6 C: the point of the shoulder, its own soft round at the chest's front corners
   if (SHOULDER > 0) for (const z of [1, -1]) parts.push(ellipsoid('breast', [0.6, 0.78, 0.2 * z], [0.1 * SHOULDER, 0.12 * SHOULDER, 0.09 * SHOULDER], 0.08))
   parts.push(ellipsoid('dewlap', DEWLAP.c, DEWLAP.r, DEWLAP.k, [DEWLAP.along, [-DEWLAP.along[1], DEWLAP.along[0], 0], [0, 0, 1]]))
-  parts.push(ellipsoid('dewlap', THROAT.c, THROAT.r, THROAT.k, [THROAT.along, [-THROAT.along[1], THROAT.along[0], 0], [0, 0, 1]]))
-  parts.push(ellipsoid('dewlap', THROAT_FILL.c, THROAT_FILL.r, THROAT_FILL.k))
+  if (THROAT_ON) parts.push(ellipsoid('dewlap', THROAT.c, THROAT.r, THROAT.k, [THROAT.along, [-THROAT.along[1], THROAT.along[0], 0], [0, 0, 1]]))
+  if (FILL_ON) parts.push(ellipsoid('dewlap', THROAT_FILL.c, THROAT_FILL.r, THROAT_FILL.k))
   // (blended wide into the neck, so the throat and the poll are soft, not a pinched crease)
-  parts.push(ellipsoid('cranium', HEAD_C, hr([0.19, 0.17 * SLIM.d, 0.19 * SLIM.w]), 0.14, HEAD_AXES))
+  parts.push(ellipsoid('cranium', HEAD_C, hr(mul([0.19, 0.17 * SLIM.d, 0.19 * SLIM.w], DOME)), 0.14, HEAD_AXES))
   // the wide flat poll between the horns
-  parts.push(ellipsoid('poll', hat([-0.08 + 0.02 * WEDGE, 0.09 + 0.01 * WEDGE, 0]), hr([0.1 + 0.02 * WEDGE, 0.09 - 0.015 * WEDGE, (0.2 + 0.07 * WEDGE) * SLIM.w]), 0.08 - 0.03 * WEDGE, HEAD_AXES))
+  parts.push(ellipsoid('poll', hat([-0.08 + 0.02 * WEDGE, (0.09 + 0.01 * WEDGE) * DOME, 0]), hr(mul([0.1 + 0.02 * WEDGE, 0.09 - 0.015 * WEDGE, (0.2 + 0.07 * WEDGE) * SLIM.w], DOME)), 0.08 - 0.03 * WEDGE, HEAD_AXES))
   // round deep jowls at the back of the jaw: deep from the side, but pulled in side to side, so head-on the head
   // narrows under the eyes (a wide jowl there made the head a straight-walled can from the poll to the jaw)
   parts.push(ellipsoid('jowl', hat(JOWL.c), hr(JOWL.r), JOWL.k, HEAD_AXES))
@@ -580,6 +723,12 @@ function bodyParts(): Part[] {
   parts.push(ellipsoid('chin', hat(CHIN.c), hr(CHIN.r), CHIN.k, HEAD_AXES))
   parts.push(hornPart(1), hornPart(-1))
   for (const e of EARS) parts.push(e.part)
+  // v3 B: the collar ruff, a rounded lens round the neck standing proud of it, blended on after the head (only a
+  // little, so it keeps its edge: a toy's neck joint)
+  if (RUFF) {
+    const d = norm([RUFF[2], RUFF[3], 0])
+    parts.push(ellipsoid('ruff', [RUFF[0], RUFF[1], 0], [RUFF[4], RUFF[5], RUFF[5]], 0.025, [d, [-d[1], d[0], 0], [0, 0, 1]]))
+  }
   parts.push(ellipsoid('udder', UDDER.c, UDDER.r, UDDER.k))
   for (const sx of [1, -1])
     for (const sz of [1, -1])
@@ -646,10 +795,18 @@ const hash = (i: number, j: number, k: number, s: number) => {
  * big one round the eye and ear, the shoulder and the flank; on the right the shoulder, the rear flank and the thigh;
  * one over the rump crossing the tailhead and one across the back.
  */
+const EYE_PATCH: V3[] = [[-0.02, 0.04, 0.2], [0.06, 0.04, 0.2], [0.08, 0.1, 0.19], [0.09, 0.14, 0.13], [-0.1, 0.05, 0.18], [-0.05, -0.02, 0.19]]
+const EYE_PATCH_R = [0.1, 0.1, 0.12, 0.11, 0.1, 0.08]
+/** v3 A: the right eye's patch too (a smaller one, no ear), so the classic eye patch shows three-quarter and head-on */
+const headPatches = () => (VAR.paint === 'patch' ? [EYE_PATCH.slice(0, 4).map((c, i) => ({ c: hat([c[0], c[1], -c[2]]), r: EYE_PATCH_R[i]! * 0.9 }))] : [])
 const patchesNow = () => ([
   // round the left eye, up onto the brow and back to the ear's root: one patch with the chocolate ear (apart, with a
-  // cream gap between them, they read as two blobs)
-  [{ c: hat([-0.02, 0.04, 0.2]), r: 0.1 }, { c: hat([0.06, 0.04, 0.2]), r: 0.1 }, { c: hat([0.08, 0.1, 0.19]), r: 0.12 }, { c: hat([0.09, 0.14, 0.13]), r: 0.11 }, { c: hat([-0.1, 0.05, 0.18]), r: 0.1 }, { c: hat([-0.05, -0.02, 0.19]), r: 0.08 }],
+  // cream gap between them, they read as two blobs); v3 B: a forelock between the horns instead (a round tuft patch
+  // over the poll, dipping onto the forehead)
+  VAR.paint === 'forelock'
+    ? [{ c: hat([-0.1, 0.24 * DOME, 0]), r: 0.13 }, { c: hat([0.0, 0.23 * DOME, 0]), r: 0.08 }]
+    : EYE_PATCH.map((c, i) => ({ c: hat(c), r: EYE_PATCH_R[i]! })),
+  ...headPatches(),
   // over the rump, across the tailhead
   [{ c: [-0.66, 0.95, 0.02], r: 0.22 }, { c: [-0.52, 0.86, 0.2], r: 0.15 }, { c: [-0.7, 0.8, -0.14], r: 0.12 }],
   // the left flank: a big lobed blotch
@@ -666,7 +823,7 @@ const patchesNow = () => ([
   [{ c: [-0.56, 0.52, -0.25], r: 0.12 }, { c: [-0.48, 0.44, -0.24], r: 0.08 }],
 ] as { c: V3; r: number }[][]).map((lobes, i) =>
   // (the body's were placed on a narrower barrel: pushed out with its sides)
-  i === 0 ? lobes.map((b) => ({ ...b, r: b.r * HR })) : lobes.map((b) => ({ ...b, c: [b.c[0], b.c[1], b.c[2] * 1.26] as V3 })),
+  i <= headPatches().length ? lobes.map((b) => ({ ...b, r: b.r * HR })) : lobes.map((b) => ({ ...b, c: [b.c[0], b.c[1], b.c[2] * 1.26] as V3 })),
 )
 let PATCHES = patchesNow()
 /** a slow wobble (about ±0.15) for the patches' edges */
@@ -691,7 +848,7 @@ const COLLAR = { c: [0.54, 0.857, 0] as V3, dir: norm([0.88, 0.47, 0]), band: 0.
  * diagonal and read as chevrons, scrambled where the neck lowers) */
 const COLLAR_BANDS: Region[] = ['turquoise', 'hotpink', 'yellow']
 const collarS = (p: V3) => dot(sub(p, COLLAR.c), COLLAR.dir)
-const COLLAR_PARTS = new Set(['neck', 'dewlap'])
+const COLLAR_PARTS = new Set(['neck', 'dewlap', 'ruff'])
 
 const HEAD_PARTS = new Set(['cranium', 'poll', 'jowl', 'face', 'muzzleEnd', 'chin'])
 /** r6 C: the chocolate hood (head and the neck ahead of the collar, over a cream throat); the shoulder bulge's size */
@@ -715,8 +872,8 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
   if (name === 'earL' || name === 'earR') {
     // the cup's hollow is pink; the raised rim round it and the back take the ear's colour
     if (inHollow(EARS[name === 'earL' ? 0 : 1], p)) return 'pink'
-    // the left ear chocolate (a patch of its own, next to the eye's)
-    return name === 'earL' ? 'choc' : 'cream'
+    // the left ear chocolate (a patch of its own, next to the eye's); v3 C: both, with the chocolate head
+    return name === 'earL' || VAR.paint === 'blaze' ? 'choc' : 'cream'
   }
   if (HEAD_PARTS.has(name)) {
     // the pink muzzle: inside the mask's ellipsoid, so its edge curves round the pad (see MASK)
@@ -726,11 +883,21 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
   if (COLLAR_PARTS.has(name)) {
     const s = collarS(p)
     // (r4: a strap round the neck only, not down the dewlap's drape: a sash)
-    if (s > 0 && s < COLLAR_BANDS.length * COLLAR.band && p[1] > COLLAR.c[1] - COLLAR.under) return COLLAR_BANDS[Math.floor(s / COLLAR.band)]!
-    // r6 C: the hood on the neck ahead of the collar, the throat under it cream
-    if (HOOD && s >= COLLAR_BANDS.length * COLLAR.band) return name === 'neck' && p[1] + jit > COLLAR.c[1] - 0.06 + 0.25 * (p[0] - COLLAR.c[0]) ? 'choc' : 'cream'
+    if (s > 0 && s < COLLAR_BANDS.length * COLLAR.band && (name === 'ruff' || p[1] > COLLAR.c[1] - COLLAR.under)) return COLLAR_BANDS[Math.floor(s / COLLAR.band)]!
+    if (name === 'ruff') return COLLAR_BANDS[s <= 0 ? 0 : COLLAR_BANDS.length - 1]!
   }
-  if (HOOD && HEAD_PARTS.has(name)) return name === 'chin' ? 'cream' : 'choc'
+  // v3 C: the chocolate head (to the throat latch; the neck stays cream) with a white blaze down the middle of the face
+  // from the forehead to the pad, wider on the forehead, and a cream chin
+  // (the neck's end and the dewlap's top reach into the skull's back and the cheek: brown there too, up to a line from
+  // behind the poll down to the throat latch)
+  if (HOOD && (name === 'neck' || name === 'dewlap') && hlocal(p)[0] + jit * 0.3 > -0.3 && hlocal(p)[1] > -0.38) return 'choc'
+  if (HOOD && HEAD_PARTS.has(name)) {
+    const l = hlocal(p)
+    // (the jaw's tube is named chin: only its front, under the lower lip, is cream; the jaw and jowls brown)
+    if (name === 'chin') return l[0] + jit * 0.5 > 0.36 ? 'cream' : 'choc'
+    const w = 0.085 - 0.035 * smooth(0.0, 0.3, l[0])
+    return l[0] > -0.14 && l[1] > -0.02 && Math.abs(l[2]) + jit * 0.4 < w ? 'cream' : 'choc'
+  }
   return patched(p, jit) ? 'choc' : 'cream'
 }
 
@@ -823,6 +990,7 @@ const GROUP_OF: Record<string, number> = {
   teat: 0,
   neck: 1,
   dewlap: 1,
+  ruff: 1,
   cranium: 2,
   poll: 2,
   jowl: 2,
@@ -1488,7 +1656,8 @@ const EAR_BIAS = 0.25
 const NECK_BIAS = 0.3
 
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
-export function buildVaca(eyeScale0: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Vaca {
+export function buildVaca(eyeScale0: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, variant: VacaVariant = 'A'): Vaca {
+  setVacaVariant(variant)
   const eyeScale = eyeScale0 * FEAT
   const core = bodyParts()
   const legs = LEGS.map(legPart)
@@ -1600,8 +1769,13 @@ export function buildVaca(eyeScale0: number, flapSettings: OutlineFlapSettings, 
   const downward = norm([COLLAR.dir[1], -COLLAR.dir[0], 0])
   // (r6: under a cut-in neck the first exit is the throat latch, with the dewlap sheet right under it, which buried the
   // bell: it hangs from the lowest surface in that column instead, the dewlap's or the brisket's edge)
+  // (v3: only the first stretch of body under the collar, across thin gaps such as the dewlap's fold, never on down to
+  // the brisket or a leg far below a raised neck)
   let last = 0
-  for (let t = 0; t < 0.8; t += 0.004) if (f(...add(axis, downward, t)) < 0) last = t
+  for (let t = 0; t < 0.8; t += 0.004) {
+    if (f(...add(axis, downward, t)) < 0) last = t
+    else if (last > 0 && t - last > 0.05) break
+  }
   const hang = hitSurface(f, add(axis, downward, Math.max(0, last - 0.01)), downward, 0.1)
   return {
     body: simplify ? simplifyMesh(body, simplify, lock) : body,
@@ -1939,18 +2113,14 @@ function applyShape() {
   HR = b.head * b.skull
   FEAT = b.head
   // B: a longer nasal bridge (face ×0.78 → ×1.0) on a shorter, flat-polled cranium
-  FACE_F = b.face + 0.24 * t.wedge
   HEAD_K = 1.16 * HR
   WEDGE = t.wedge
   SLIM.w = 1
   SLIM.d = 1 - 0.15 * t.wedge
   const V = VAR
-  const dy = b.dy + b.neckDy + t.neckDy + V.neckDy
-  POLL[0] = POLL0[0] + b.headDx + V.neckDx
-  POLL[1] = POLL0[1] + dy + V.pollDy
-  put(NECK_PTS[2]!, [BASE.neckEnd[0] + b.headDx + V.neckDx, BASE.neckEnd[1] + dy, 0])
-  // the crest level from the withers to the poll: the mid point down with the end, the upper neck a little slimmer
-  put(NECK_PTS[1]!, [BASE.neckMid[0] + V.neckDx * 0.4, BASE.neckMid[1] + (b.neckDy + t.neckDy) * 0.75 + V.midDy, 0])
+  // v3: the neck's spine and the atlas straight from the variant
+  put(POLL, [V.poll[0], V.poll[1], 0])
+  V.neck.forEach(([x, y], i) => put(NECK_PTS[i]!, [x, y, 0]))
   // the head scaled about the poll, then pitched nose-down about it
   const pitch = b.pitch + t.pitch + V.pitch
   HEAD_PITCH = -0.8 + pitch
@@ -1962,10 +2132,25 @@ function applyShape() {
   HEAD_C[1] = POLL[1] + rel[0]! * ps + rel[1]! * pc
   put(HEAD_AXES[0], hdir([1, 0, 0]))
   put(HEAD_AXES[1], hdir([0, 1, 0]))
-  for (const i of [0, 1] as const) THROAT.c[i] = HEAD_C[i] + (BASE.throat.c[i] - HEAD_C0[i]) * (0.5 + 0.5 * b.head)
-  for (let i = 0; i < 3; i++) THROAT.r[i] = BASE.throat.r[i]! * (0.5 + 0.5 * b.head) * V.throat
+  FACE_F = (b.face + 0.24 * t.wedge) * V.faceF
+  // the throat (head-local), the throat fill and the dewlap (drawn), or none
+  THROAT_ON = V.throat !== null
+  if (V.throat) {
+    put(THROAT.c, hat([V.throat.c[0], V.throat.c[1], 0]))
+    put(THROAT.r, mul(V.throat.r, HEAD_K))
+    put(THROAT.along, norm(hdir([V.throat.along[0], V.throat.along[1], 0])))
+  }
+  FILL_ON = V.fill !== null
+  if (V.fill) {
+    put(THROAT_FILL.c, [V.fill.c[0], V.fill.c[1], 0])
+    put(THROAT_FILL.r, V.fill.r)
+  }
+  put(DEWLAP.c, [V.dewlap.c[0], V.dewlap.c[1], 0])
+  put(DEWLAP.r, V.dewlap.r)
+  put(DEWLAP.along, norm([V.dewlap.along[0], V.dewlap.along[1], 0]))
+  DEWLAP.k = V.dewlap.k
   SHOULDER = V.shoulder
-  HOOD = V.hood
+  HOOD = V.paint === 'blaze'
   // the barrel (r1's C, deeper); r3 C: deeper still and much wider (ribs, chest, hips, rump), legs set wider
   const g = 0
   const fr = t.frame
@@ -1984,7 +2169,8 @@ function applyShape() {
   TEAT.bottom = BASE.teat[1] - b.udder - 0.04
   LEG_STRETCH.by = 0.03
   // A's nose-down head: the graze nods it up as much more, so the open mouth still meets the grass
-  GRAZE.nod = 0.62 - 0.9 * (t.pitch + V.pitch)
+  GRAZE.neck = V.graze[0]
+  GRAZE.nod = V.graze[1]
   // the mouth's fine detail at the features' scale (r3 A: not shrunk with the skull)
   const m = BASE.mouth
   // r4: the mouth's line and lips at the skull's scale (a thin soft smile); the opening's reach at the features'
@@ -2006,25 +2192,23 @@ function applyShape() {
   const wd = t.wedge
   // B: the face narrows under the eyes, then flares into a wide deep muzzle; deep round jowls at the jaw's back
   FACE_SQUEEZE = f.FACE_SQUEEZE - 0.2 * wd
-  put(MUZZLE_R, [f.MUZZLE_R[0] * (1 + 0.1 * wd), f.MUZZLE_R[1] * (1 + 0.18 * wd), f.MUZZLE_R[2] * (1 + 0.15 * wd)])
-  put(FLARE.r, [f.FLARE[0], f.FLARE[1] * (1 + 0.1 * wd), f.FLARE[2] * (1 + 0.15 * wd)])
-  put(JOWL.c, [f.JOWL.c[0] - 0.02 * wd, f.JOWL.c[1] - 0.03 * wd, 0])
+  put(MUZZLE_R, mul([f.MUZZLE_R[0] * (1 + 0.1 * wd), f.MUZZLE_R[1] * (1 + 0.18 * wd), f.MUZZLE_R[2] * (1 + 0.15 * wd)], V.pad))
+  put(FLARE.r, mul([f.FLARE[0], f.FLARE[1] * (1 + 0.1 * wd), f.FLARE[2] * (1 + 0.15 * wd)], V.pad))
+  put(JOWL.c, [f.JOWL.c[0] - 0.02 * wd + V.jowlDc[0], f.JOWL.c[1] - 0.03 * wd + V.jowlDc[1], 0])
   put(JOWL.r, [f.JOWL.r[0] * (1 + 0.1 * wd), f.JOWL.r[1] * (1 + 0.15 * wd) * V.jowl, f.JOWL.r[2] * (1 - 0.1 * wd)])
   put(EYE_FROM, [f.EYE_FROM[0] + 0.0 * w, f.EYE_FROM[1] + 0.04 * w, 0])
   // (r3 B's slightly more forward eye yaw grafted into the baseline; A's pitch turns them down, so a touch up)
-  put(EYE_DIR, [f.EYE_DIR[0] + 0.16 * w, f.EYE_DIR[1] + 0.05 * w - (t.pitch + V.pitch) * 0.35, f.EYE_DIR[2] - 0.1 * w - 0.06])
+  put(EYE_DIR, [f.EYE_DIR[0] + 0.16 * w, f.EYE_DIR[1] + 0.05 * w + 0.12 + V.eyeUp, f.EYE_DIR[2] - 0.1 * w - 0.06])
   put(HORN_ROOT, [f.HORN_ROOT[0] + V.earX, f.HORN_ROOT[1] + 0.01 + 0.01 * wd, f.HORN_ROOT[2] + 0.02 + 0.04 * wd])
   // C's deeper brisket and fuller throat; r4 C: a thick short neck widening into the shoulders, a big dewlap
   const s2 = b.mass + 0.9 * fr
-  put(NECK_R, [BASE_NECK_R[0]! + V.neckR[0], BASE_NECK_R[1]! - 0.01 + V.neckR[1], BASE_NECK_R[2]! - 0.015 + V.neckR[2]])
+  put(NECK_R, V.neck.map(([, , r]) => r))
   put(BREAST.c, [BASE.breast.c[0] + 0.02 * s2, BASE.breast.c[1] - b.breast - 0.02 * s2 - 0.04, 0])
   put(BREAST.r, [BASE.breast.r[0] + 0.04 * s2 + 0.02 * g, BASE.breast.r[1] + 0.04 * s2 + 0.02, BASE.breast.r[2] + 0.02 * s2 + 0.12 * g])
-  put(DEWLAP.c, [BASE.dewlap.c[0] + 0.02 * s2 + V.dewlap[0], BASE.dewlap.c[1] - 0.05 * s2 - 0.03 + V.dewlap[1], 0])
-  put(DEWLAP.r, [BASE.dewlap.r[0] + 0.03 * s2, BASE.dewlap.r[1] + 0.06 * s2 + V.dewlap[2], (BASE.dewlap.r[2] + 0.015 * s2) * V.dewlap[3]])
-  put(THROAT_FILL.c, [BASE.fill.c[0] + V.neckDx * 0.6, BASE.fill.c[1] + (V.neckDy + V.midDy) * 0.5, 0])
-  put(THROAT_FILL.r, [(BASE.fill.r[0] + 0.03 * s2) * V.fill, (BASE.fill.r[1] + 0.03 * s2) * V.fill, (BASE.fill.r[2] + 0.04 * s2) * (0.5 + 0.5 * V.fill)])
   put(COLLAR.c, [V.collar[0], V.collar[1], 0])
   put(COLLAR.dir, norm([V.collar[2], V.collar[3], 0]))
+  RUFF = V.ruff
+  DOME = V.dome
   GRASS.x = V.grass[0] * VACA_SCALE
   GRASS.h = V.grass[1] * VACA_SCALE
   MUZZLE = ellipsoid('muzzleEnd', hat(MUZZLE_END), hr(MUZZLE_R), 0.095, HEAD_AXES)
@@ -2038,3 +2222,9 @@ function applyShape() {
   JAW_REST = add(sub(BONE_PIVOT[JAW_BONE]!, BONE_PIVOT[HEAD_BONE]!), hdir([0, 1, 0]), JAW_SHUT * VACA_SCALE)
 }
 applyShape()
+
+/** (scratch tooling: the variant's parts, for quick profile slices without a full build) */
+export function vacaDebugParts(variant: VacaVariant = 'A'): Part[] {
+  setVacaVariant(variant)
+  return [...bodyParts(), ...LEGS.map(legPart), tailPart()]
+}
