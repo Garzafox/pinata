@@ -1840,16 +1840,16 @@ const EYE_SINK = 0.03
 const SOCKET_OUT = 0.035
 /**
  * The mouth: a small closed smile on the cream muzzle only (the user: it must not reach the cheek). Per side, in
- * caballo space relative to the front arc's centre (MOUTH_FRONT), [dx, dy, groove radius] from the corner, rising up and
- * back along the muzzle from the front arc (about 40°, near the jaw's line), well inside the cream (never on the
- * chestnut). Each is cast sideways onto the muzzle.
+ * the head's frame relative to the front arc's centre (MOUTH_FRONT), [dx, dy, groove radius] from the corner: back along
+ * the muzzle from the front arc, parallel to the face, well inside the cream (never on the chestnut). Each is cast
+ * sideways onto the muzzle.
  */
 const MOUTH_CTRL: [number, number, number][] = [
-  // (angled up and back along the muzzle, about parallel to the jaw, the user's red line: laid nearly level in world
-  // space, with the head pitched nose-down the line cut across the muzzle)
-  [-0.036, 0.04, 0.0042],
-  [-0.025, 0.026, 0.0052],
-  [-0.013, 0.012, 0.0058],
+  // (along the head's own axis, the user's red lines: laid in world space the line crossed the muzzle, and in the
+  // grazing pose it still did; in the head's frame it runs back parallel to the face in every pose, a touch rising)
+  [-0.05, 0.006, 0.0042],
+  [-0.034, 0.003, 0.0052],
+  [-0.017, 0.001, 0.0058],
 ]
 /** the front arc: rays from a point inside the muzzle (head-local x, y, then `lower` down in world y), turning `th`
  * each way from straight ahead, a little down (`drop`, world up) in the middle and rising up to `smile` at the front's
@@ -1959,7 +1959,7 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   // along the lower lip, round the muzzle's lower front and back to the other corner, the upper lip swelling over it
   const rough: { p: V3; r: number }[] = []
   const front = add(hat([MOUTH_FRONT.at[0] + h.long, MOUTH_FRONT.at[1], 0]), [0, -MOUTH_FRONT.lower, 0])
-  const sideLine = (side: number) => MOUTH_CTRL.map(([x, y, r]) => ({ p: hitSurface(f, [front[0] + x, front[1] + y, 0], [0, 0, side], 0.6).p, r }))
+  const sideLine = (side: number) => MOUTH_CTRL.map(([x, y, r]) => ({ p: hitSurface(f, add(front, hdir([x, y, 0])), [0, 0, side], 0.6).p, r }))
   rough.push(...sideLine(1))
   for (let i = 1; i < MOUTH_FRONT.steps; i++) {
     const th = MOUTH_FRONT.th * (1 - (2 * i) / MOUTH_FRONT.steps)
@@ -2923,6 +2923,10 @@ const FLUTTER_RATE: [number, number] = [0.7, 1.45]
 const ROOT_SWAY = 1.3
 /** how much of the stream-back and ripple the strips at the withers take (full from half-way up the neck) */
 const WITHERS_FLOW = 0.4
+/** each strip also flaps out from the neck and back on its own, this × the ripple (its lower bone TIP_WHIP × more), at
+ * its own speed and phase: the stream-back swings in the side's plane, so from behind or above the mane read as a rigid
+ * comb riding the body (the user: 'not moving at all'); outward only, so it never flaps into the neck */
+const FLAP = 1.3
 /** the body pitches about this point (the barrel's middle) */
 const PITCH_C: V3 = [-0.12, 0.8, 0]
 const maneAxis = new THREE.Vector3(...MANE_CREST_DIR)
@@ -2966,7 +2970,8 @@ export function applyPose(bones: THREE.Bone[], pose: CaballoPose, rig: CaballoRi
     const flow = WITHERS_FLOW + (1 - WITHERS_FLOW) * smooth(0.3, 0.6, m.u)
     const back = pose.maneBack * flow
     const swing = (m.level ? -0.5 * back * vary + 0.16 * off : maneGravity(m.u) * lowered * (1 + 0.24 * (m.phase - 0.5)) - back * (1 + 0.25 * m.tier) * vary) + wave * flow
-    const lift = (m.level ? 0.4 : 1 - 0.2 * m.tier) * pose.maneLift * vary + (m.level ? 0 : 0.5 * (Math.abs(pose.maneWave) + wave) * flow)
+    const flap = FLAP * (m.level ? TIP_WHIP : 1) * Math.abs(pose.maneWave) * (0.5 + 0.5 * Math.sin(pose.maneTime * (2.2 - rate) + 2 * Math.PI * ((m.phase * 5.3) % 1)))
+    const lift = (m.level ? 0.4 : 1 - 0.2 * m.tier) * pose.maneLift * vary + (m.level ? 0 : 0.5 * (Math.abs(pose.maneWave) + wave) * flow) + flap * flow
     bones[m.bone]!.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, swing), q2.setFromAxisAngle(maneAxis, -MANE_Z * lift))
   }
   for (let i = 0; i < 4; i++) {
