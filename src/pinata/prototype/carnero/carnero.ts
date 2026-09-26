@@ -39,9 +39,14 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
-/** The body's simplification (the burro's: the surface moves at most 0.002, the normals weigh enough that band edges
- * keep their tiles' plane). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/**
+ * The body's simplification: the surface moves at most 0.006 (about half a mesher cell), 80k → 23k triangles. At the
+ * burro's 0.002 with the normals weighed 8 it kept 51k, and side by side the face, the crown, the fleece and the eat
+ * clip look the same. The horns' tile frame weighs in too: without it (normals 3, 20.5k) the red ring at the horn's root,
+ * where the world tiles hand over to the tube's rows, flattened and picked up a stray diamond. The normals' weight is
+ * what the tiles need: lower, the paper along a band's edge picks up notches of the neighbouring plane's tiles.
+ */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 4, planeBias: 4, tileFrame: 2 } }
 /** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 

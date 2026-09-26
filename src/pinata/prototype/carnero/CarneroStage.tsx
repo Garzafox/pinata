@@ -63,6 +63,8 @@ const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
 const EYE: EyeStyle = {
   scale: 1.1,
+  // half the segments (the cerdo's): at this size the eye looks the same, in about a quarter of the triangles
+  detail: 0.5,
   mound: false,
   iris: 0.62,
   rim: 'pink',
