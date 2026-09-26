@@ -4,7 +4,7 @@
 // brim, the turquoise mosaic; the eyes glance and blink through uniforms.
 import * as THREE from 'three'
 import { type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../humano/paint'
-import { EYE_Y, EYE_Z, HAT, JACKET_HEM, JAW_SEAM, SLEEVE_UNTIL } from './mariachi'
+import { EYE_Y, EYE_Z, HAT, JACKET_HEM, SLEEVE_UNTIL } from './mariachi'
 
 const f = (x: number) => x.toFixed(4)
 const vec3 = (hex: string) => {
@@ -140,12 +140,8 @@ const MOSAIC: PaintSpec = {
     t = mix(t, vec3(0.55, 0.88, 0.8), step(id, 0.07));
     t *= 0.9 + 0.14 * vnoise(p * 300.0);
     vec3 col = mix(t, vec3(0.1, 0.08, 0.07), grout * 0.92);
-    // black inside the mouth: the carved opening's walls (behind the face's rim) and the faces the jaw's hinge cut
-    // (they show as the jaw opens); the hinge line itself a grout line round the mask
-    float mouth = step(0.14, p.x) * step(p.x, 0.186) * step(abs(p.z), 0.088) * step(1.368, p.y) * step(p.y, 1.442);
-    float hinge = step(abs(p.y - ${f(JAW_SEAM)}), 0.006) * step(0.85, abs(n.y));
-    float inside = max(mouth, hinge);
-    col = mix(col, vec3(0.1, 0.08, 0.07), fill(abs(p.y - ${f(JAW_SEAM)}) - 0.0022));
+    // black inside the mouth: the carved opening's walls, behind the face's rim
+    float inside = step(0.14, p.x) * step(p.x, 0.186) * step(abs(p.z), 0.088) * step(1.368, p.y) * step(p.y, 1.442);
     float socket = step(length(vec2(p.y - ${f(EYE_Y)}, abs(p.z) - ${f(EYE_Z)})), 0.05) * step(n.x, 0.8) * step(0.12, p.x);
     col = mix(col, vec3(0.012), inside);
     col = mix(col, vec3(0.05), socket);

@@ -177,7 +177,7 @@ function sombrero(): THREE.BufferGeometry {
 }
 
 function build(): Mariachi {
-  const K = new Kit([GUITAR_BONE, JAW_BONE])
+  const K = new Kit([GUITAR_BONE])
   suit(K)
 
   // a carved block, flat-faced, with square tabs behind the ear spools; the nose is part of the mosaic
@@ -189,11 +189,7 @@ function build(): Mariachi {
   const eyes = SIDES.map((s) => hitSurface(plain, [0.6, EYE_Y, s * EYE_Z], [-1, 0, 0]))
   const mouth = rbox('mouth', [0.2, 1.405, 0], [0.05, 0.03, 0.084], 0.012, 0)
   const sockets = eyes.map((e) => ellipsoid('socket', add(e.p, e.n, 0.008), [0.042, 0.042, 0.042], 0))
-  // cut in two at the jaw's hinge line: the upper mask on the head, the jaw below it on its own bone (it opens to sing)
-  const whole = unionOf('mask', core)
-  const carve = { h: 0.006, holes: [...sockets, mouth], holeK: 0.006 }
-  K.rigid('mask', meshOf([cut(whole, [0, JAW_SEAM, 0], [0, -1, 0])], carve))
-  K.rigid('mask', meshOf([cut(whole, [0, JAW_SEAM, 0], [0, 1, 0])], carve), JAW_BONE.name)
+  K.rigid('mask', meshOf(core, { h: 0.006, holes: [...sockets, mouth], holeK: 0.006 }))
   eyeballs(K, eyes)
 
   // orange goggles round the eyes
@@ -208,9 +204,9 @@ function build(): Mariachi {
     teeth.push(tube('tooth', [[0.206, 1.44, s * 0.024], [0.208, 1.415, s * 0.024]], [0.011, 0.0095], 0))
   }
   K.rigid('tooth', meshOf(teeth, { h: 0.003 }))
-  // two small lower teeth on the jaw, pointing up, spread wider than the upper incisors
+  // two small lower teeth, pointing up, spread wider than the upper incisors
   const lower = SIDES.map((s) => tube('low', [[0.2, 1.372, s * 0.045], [0.203, 1.392, s * 0.045]], [0.009, 0.0025], 0))
-  K.rigid('tooth', meshOf(lower, { h: 0.003 }), JAW_BONE.name)
+  K.rigid('tooth', meshOf(lower, { h: 0.003 }))
 
   // ear spools: a disc with a rim and a boss, on each tab
   for (const s of SIDES) {
@@ -234,9 +230,6 @@ function build(): Mariachi {
  */
 export const GUITAR_BONE: BoneDef = { name: 'guitar', parent: 'chest', pivot: [-0.004, 1.02, 0] }
 
-/** the mask's hinge line: below it, the jaw (with the lower teeth) rides its own bone, hinged at the back, to sing */
-export const JAW_SEAM = 1.395
-export const JAW_BONE: BoneDef = { name: 'jaw', parent: 'head', pivot: [-0.08, JAW_SEAM, 0] }
 export interface GuitarSpec {
   /** the lower bout's radius, the upper's, and how far apart their centres are */
   lower: number

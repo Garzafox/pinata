@@ -1,7 +1,7 @@
 // PROTOTYPE — throwaway look test (see ./mariachi.ts): the mariachi's clips. Idle, walk, wave and the hands joint
 // check are the humans' own (../humano/pose.ts); `play` is new: the arms reach the guitar through a two-bone IK
 // (reach), solved in the chest's frame, which the guitar rides, so the torso can sway while the hands stay on the
-// strings; he sings as he plays (singAt: the mask's jaw opens). `reach` can also turn the hand to a wanted rotation
+// strings; he sings as he plays (singAt). `reach` can also turn the hand to a wanted rotation
 // (for a prop held in the hand).
 import * as THREE from 'three'
 import { joints } from '../humano/body'
@@ -49,21 +49,16 @@ const onGuitar = (g: GuitarSpec, x: number, y: number, z: number) => new THREE.V
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
 
 /**
- * Singing, as he plays: phrases of syllables with a breath between (the jaw opening and closing on each), and a held
- * note at the top of each phrase — the jaw wide, the head tipped back, the eyes squeezed (see MariachiStage).
- * `open` 0…1 (how far the jaw drops), `held` 0…1 (how much of a held note this is).
+ * Singing, as he plays: phrases with a breath between, and a held note at the top of each — the head and chest tipped
+ * back, the eyes a little closed (see MariachiStage). The mask's mouth stays still: the user didn't want a moving jaw.
+ * `held` 0…1: how much of a held note this is.
  */
 export function singAt(t: number, rate: number) {
   const line = Math.sin(t * TAU * 0.2 * rate)
   const phrase = smooth(-0.35, 0.05, line)
   const held = smooth(0.7, 0.95, line)
-  // syllables at an uneven pace, so it doesn't read as a metronome
-  const syl = 0.5 + 0.5 * Math.sin(t * TAU * 2.4 * rate + 1.2 * Math.sin(t * TAU * 0.7 * rate))
-  return { open: phrase * (0.2 + 0.8 * syl * syl + (1 - syl * syl) * 0.75 * held), held: phrase * held }
+  return { held: phrase * held }
 }
-
-/** how far the jaw opens (rad) at full voice */
-const JAW_OPEN = 0.34
 
 /** Playing the guitar and singing: the right hand strumming over the soundhole, the left hand on the neck. */
 function strum(g: GuitarSpec, t: number, a: Amounts, sing: number): Pose {
@@ -91,7 +86,6 @@ function strum(g: GuitarSpec, t: number, a: Amounts, sing: number): Pose {
     head: [0.03 * Math.sin(beat / 2) * a.head, 0.1 * a.head, (0.05 * Math.abs(Math.sin(beat / 2)) - 0.03 - 0.16 * voice.held * sing) * a.head],
     neck: [0, 0, -0.05 * voice.held * sing * a.head],
     chest: [0.03 * Math.sin(beat / 4) * a.body, 0, (-0.02 - 0.05 * voice.held * sing) * a.body],
-    jaw: [0, 0, -JAW_OPEN * voice.open * sing],
     thighR: [0, 0, 0],
     thighL: [0, 0, 0],
   }
