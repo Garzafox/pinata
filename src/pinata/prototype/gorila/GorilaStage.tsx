@@ -44,6 +44,7 @@ import {
   STEM,
   applyPose,
   beatPose,
+  blinkAt,
   eatPose,
   gorilaPivots,
   idlePose,
@@ -81,7 +82,9 @@ const eyeStyle = (scale: number, iris = IRIS): EyeStyle => ({
   mound: false,
   iris: 0.9,
   pupil: 0.56,
-  lid: { color: '#3e2a36', cover: 0.14, depth: 0.62 },
+  // the upper lid, in the face's turquoise: tucked up under the brow at rest, it comes down over the eye to blink
+  // (full depth: flattened, it sat inside the eyeball and never showed)
+  lid: { color: '#1cbdbd', cover: 0.14, depth: 1 },
   rim: 'pink',
   gaze: 'forward',
   rimColors: ['#3a2438', '#f4a7b9'],
@@ -106,6 +109,8 @@ const OUTLINE: OutlineFlapSettings = {
 }
 /** an eye shows while its facing · the direction to the camera is above this */
 const EYE_HIDE = 0.02
+/** the upper lid's turn over the eye (rad): at rest (turned up out of sight), and shut */
+const LID_TURN = { open: -0.45, shut: 1.4 }
 
 const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
 const GREEN = '#e3efd6'
@@ -412,6 +417,8 @@ function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLo
 
   // An eye turned away from the camera is behind the head's curve; hide it, every frame against the live camera.
   const eyeGroups = useRef<(THREE.Group | null)[]>([])
+  // the upper lids' pose groups (see LidRef), turned down over the eyes to blink
+  const lidGroups = useRef<(THREE.Group | null)[]>([])
   const eyeWorld = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
   const updateEyes = (camera: THREE.Camera) => {
     gorila.eyes.forEach((e, i) => {
@@ -424,6 +431,9 @@ function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLo
       w.to.copy(camera.position).sub(w.p).normalize()
       grp.visible = w.to.dot(w.n) > EYE_HIDE
     })
+  }
+  const updateLids = (shut: number) => {
+    for (const lid of lidGroups.current) if (lid) lid.rotation.x = LID_TURN.open + (LID_TURN.shut - LID_TURN.open) * shut
   }
 
   const stem = useMemo(() => leafyStem(), [])
@@ -456,6 +466,8 @@ function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLo
     rig.canines.position.y = (1 - open) * CANINE.len
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
+    // blinking in every clip (and at ?at=, so a blink can be framed); the frozen standing pose keeps them open
+    updateLids(freeze && at === undefined ? 0 : blinkAt(time))
     // the stem: only for the eat clip; on the ground until gripped, then in the right fist, its eaten top gone
     const eating = clip === 'eat' && !(freeze && at === undefined)
     stem.group.visible = eating
@@ -493,7 +505,7 @@ function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLo
         {createPortal(
           gorila.eyes.map((e, i) => (
             <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={eye} />
+              <Eye e={e} cam={camLocal} style={eye} lidRef={(which, g) => void (which === 'upper' && (lidGroups.current[i] = g))} />
             </group>
           )),
           rig.headAttach,

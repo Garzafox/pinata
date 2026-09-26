@@ -1110,6 +1110,25 @@ const ZERO: V3 = [0, 0, 0]
 const still = (): ArmPose => ({ sh: ZERO, el: ZERO, ha: ZERO })
 
 /** Square on all four, the head level. */
+/** The blinks: every 3–4 s at uneven gaps with the odd double blink, over one BLINK_PERIOD (s, repeating); each closes
+ * in `close` s, holds `hold` s, opens in `open` s (a blink is quick down, a little slower up). */
+const BLINKS = [1.2, 4.6, 7.3, 7.62, 11.2]
+const BLINK_PERIOD = 13.6
+const BLINK = { close: 0.07, hold: 0.04, open: 0.13 }
+
+/** How shut the eyes are at time t (0 open, 1 shut), for every clip. */
+export function blinkAt(t: number): number {
+  const u = ((t % BLINK_PERIOD) + BLINK_PERIOD) % BLINK_PERIOD
+  let shut = 0
+  for (const b of BLINKS) {
+    const d = u - b
+    if (d < 0 || d > BLINK.close + BLINK.hold + BLINK.open) continue
+    const k = d < BLINK.close ? d / BLINK.close : d < BLINK.close + BLINK.hold ? 1 : 1 - (d - BLINK.close - BLINK.hold) / BLINK.open
+    shut = Math.max(shut, k * k * (3 - 2 * k))
+  }
+  return shut
+}
+
 export const FROZEN: GorilaPose = {
   bob: 0,
   breath: 1,

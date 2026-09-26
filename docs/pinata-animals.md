@@ -565,6 +565,10 @@ Eyes
   shallow one lets the white show outside the rim. Fill the face between the eyes (the llama's `stop` part).
 - Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
   so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
+- Every animal blinks (the gorila didn't, and the user noticed): drive the upper lid through `lidRef` from a pure
+  `blinkAt(t)` (every 3–4 s at uneven gaps, the odd double blink, quick down, slower up; open when frozen). A lid
+  with `depth` under 1 sits inside the eyeball and never shows when it turns: give it depth 1, turn it up out of sight
+  at rest, and colour it like the face so the blink reads as skin.
 - Hide a lid (or any part of the eye) with its eye, on the eye's own test, never on a test of its own: the
   cocodrilo's lids had a looser threshold and flickered on and off as the head swung through the walk.
 - Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
