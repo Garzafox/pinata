@@ -123,7 +123,8 @@ with `holes`, then separate rigid pieces set into them (mirror discs, eyeballs, 
 - **Whiskers**: three a side, thin tubes (`strands`).
 - **The mask's mouth doesn't move.** A hinged jaw cut into the mariachi's mask, opening on each syllable to sing, was
   rejected ("don't move the mouth like that"; commit c1961b5 has it). Show singing with the head, chest and eyes
-  instead, and paint the carved mouth's inside black.
+  instead, and paint the carved mouth's inside black. Something may move inside it: the mariachi's tongue, on its
+  own bone, lifts with the syllables.
 - **Eyes that move**: mesh eyes (pupils) can glance like the animals'; painted eyes glance and blink through shader
   uniforms (`uLook`, `uBlink`, driven by `eyesAt(t)` in `pose.ts`). The user asked for eye movement and blinking.
 - **Hair under a mask**: combed down flat at the nape, textured with strands (noise stretched along x). A bun reads as

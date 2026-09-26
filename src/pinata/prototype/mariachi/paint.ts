@@ -224,6 +224,7 @@ export function materialsFor(env: THREE.Texture | null): { mats: Materials; eyes
     bow: physical(SUIT.bow, 0.38, 0.4, env),
     boot: physical(SUIT.boot, 0.32, 0.5, env),
     tooth: plainMaterial('#f3ecd8', 0.35),
+    tongue: physical('#6e1621', 0.5, 0.25, env),
     mask: P(MOSAIC),
     eye: P(eyeSpec(uniforms, '#2a9d97')),
     goggle: plainMaterial('#e3782b', 0.45),

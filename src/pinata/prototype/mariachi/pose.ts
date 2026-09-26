@@ -50,14 +50,17 @@ const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x
 
 /**
  * Singing, as he plays: phrases with a breath between, and a held note at the top of each — the head and chest tipped
- * back, the eyes a little closed (see MariachiStage). The mask's mouth stays still: the user didn't want a moving jaw.
- * `held` 0…1: how much of a held note this is.
+ * back, the eyes a little closed (see MariachiStage). The mask's mouth stays still (the user didn't want a moving jaw):
+ * what moves is the tongue inside it, lifting on the syllables and lying low on the held notes.
+ * `held` 0…1: how much of a held note this is; `syllable` 0…1: the tongue's lift.
  */
 export function singAt(t: number, rate: number) {
   const line = Math.sin(t * TAU * 0.2 * rate)
   const phrase = smooth(-0.35, 0.05, line)
   const held = smooth(0.7, 0.95, line)
-  return { held: phrase * held }
+  // syllables at an uneven pace, so it doesn't read as a metronome
+  const syl = 0.5 + 0.5 * Math.sin(t * TAU * 2.4 * rate + 1.2 * Math.sin(t * TAU * 0.7 * rate))
+  return { held: phrase * held, syllable: phrase * (1 - held) * syl * syl, phrase }
 }
 
 /** Playing the guitar and singing: the right hand strumming over the soundhole, the left hand on the neck. */
@@ -86,6 +89,8 @@ function strum(g: GuitarSpec, t: number, a: Amounts, sing: number): Pose {
     head: [0.03 * Math.sin(beat / 2) * a.head, 0.1 * a.head, (0.05 * Math.abs(Math.sin(beat / 2)) - 0.03 - 0.16 * voice.held * sing) * a.head],
     neck: [0, 0, -0.05 * voice.held * sing * a.head],
     chest: [0.03 * Math.sin(beat / 4) * a.body, 0, (-0.02 - 0.05 * voice.held * sing) * a.body],
+    // the tongue lifts its tip on each syllable, with a little sideways flick
+    tongue: [0, 0.18 * Math.sin(t * TAU * 1.3 * a.rate) * voice.phrase * sing, 0.45 * voice.syllable * sing],
     thighR: [0, 0, 0],
     thighL: [0, 0, 0],
   }

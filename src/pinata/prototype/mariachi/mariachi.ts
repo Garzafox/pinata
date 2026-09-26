@@ -177,7 +177,7 @@ function sombrero(): THREE.BufferGeometry {
 }
 
 function build(): Mariachi {
-  const K = new Kit([GUITAR_BONE])
+  const K = new Kit([GUITAR_BONE, TONGUE_BONE])
   suit(K)
 
   // a carved block, flat-faced, with square tabs behind the ear spools; the nose is part of the mosaic
@@ -207,6 +207,10 @@ function build(): Mariachi {
   // two small lower teeth, pointing up, spread wider than the upper incisors
   const lower = SIDES.map((s) => tube('low', [[0.2, 1.372, s * 0.045], [0.203, 1.392, s * 0.045]], [0.009, 0.0025], 0))
   K.rigid('tooth', meshOf(lower, { h: 0.003 }))
+  // a tongue lying in the carved mouth, on its own bone: the mask stays still, and this moves as he sings
+  // (behind the incisors, so its tip never goes through them)
+  const tongue = squashed(tube('tongue', [[0.148, 1.383, 0], [0.164, 1.386, 0], [0.176, 1.384, 0]], [0.028, 0.031, 0.02], 0), [0.163, 1.385, 0], [0, 1, 0], 0.4)
+  K.rigid('tongue', meshOf([tongue], { h: 0.003 }), TONGUE_BONE.name)
 
   // ear spools: a disc with a rim and a boss, on each tab
   for (const s of SIDES) {
@@ -229,6 +233,9 @@ function build(): Mariachi {
  * so there is one for each place, riding the chest (see guitar()).
  */
 export const GUITAR_BONE: BoneDef = { name: 'guitar', parent: 'chest', pivot: [-0.004, 1.02, 0] }
+
+/** the tongue's bone: hinged at the back of the carved mouth, so turning it about z lifts the tip */
+export const TONGUE_BONE: BoneDef = { name: 'tongue', parent: 'head', pivot: [0.146, 1.382, 0] }
 
 export interface GuitarSpec {
   /** the lower bout's radius, the upper's, and how far apart their centres are */
