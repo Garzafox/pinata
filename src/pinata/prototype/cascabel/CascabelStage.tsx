@@ -1,5 +1,5 @@
 // PROTOTYPE — la cascabel on a plain stage (?view=side|threequarter|front|withfox|top,
-// ?clip=slither|idle|rattle|eat, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and
+// ?clip=slither|idle|rattle|eat|coil|jump, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and
 // ?target=x,y,z: any camera), with the animation panel.
 // Same paper, lights and eye as the fox, the tiburón and the cocodrilo so they read as one world; it lies on the ground
 // in a loose S, a soft shadow under it; `withfox` sets it beside the fox. ?paper=relief (default: the tile mosaic with
@@ -42,9 +42,11 @@ import {
   TONGUE,
   applyPose,
   blinkAt,
+  coilPose,
   displayPose,
   eatPose,
   idlePose,
+  jumpPose,
   rattlePose,
   slitherPose,
 } from './cascabel'
@@ -221,7 +223,8 @@ function snakeSkin(snake: Cascabel, paper: PaperMode, strips: StripLook, tiles: 
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see slitherPose / idlePose / rattlePose / eatPose). */
+/** The animation panel: which clip, and how much of each motion (see slitherPose / idlePose / rattlePose / eatPose /
+ * coilPose / jumpPose). */
 const CASCABEL_ANIM: AnimSpec = {
   pinata: 'cascabel',
   clips: [
@@ -229,19 +232,24 @@ const CASCABEL_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'rattle', label: 'Rattle (defend, strike)' },
     { key: 'eat', label: 'Eat (an egg)' },
+    { key: 'coil', label: 'Coil up' },
+    { key: 'jump', label: 'Jump' },
   ],
-  duration: 8,
+  duration: 10,
   channels: [
-    { key: 'body', label: 'Body', value: 1 },
+    // (in the coil: how far it winds, up to 1; the jump has no body amount)
+    { key: 'body', label: 'Body', value: 1, only: ['slither', 'idle', 'rattle', 'eat', 'coil'] },
     { key: 'head', label: 'Head', value: 1 },
-    { key: 'tongue', label: 'Tongue', value: 1, only: ['slither', 'idle'] },
-    { key: 'rattle', label: 'Rattle', value: 1, only: ['idle', 'rattle'] },
-    { key: 'jaw', label: 'Jaw', value: 1, only: ['rattle', 'eat'] },
+    { key: 'tongue', label: 'Tongue', value: 1, only: ['slither', 'idle', 'coil', 'jump'] },
+    { key: 'rattle', label: 'Rattle', value: 1, only: ['idle', 'rattle', 'coil', 'jump'] },
+    { key: 'jaw', label: 'Jaw', value: 1, only: ['rattle', 'eat', 'jump'] },
+    { key: 'hop', label: 'Jump height', value: 1, min: 0.3, max: 1.4, only: ['jump'] },
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
   ],
 }
 
-const CLIPS: Record<string, (t: number, sp: Spine, a?: CascabelAmount) => CascabelPose> = { slither: slitherPose, idle: idlePose, rattle: rattlePose, eat: eatPose }
+type Clip = (t: number, sp: Spine, a: CascabelAmount | undefined) => CascabelPose
+const CLIPS: Record<string, Clip> = { slither: slitherPose, idle: idlePose, rattle: rattlePose, eat: eatPose, coil: coilPose, jump: jumpPose }
 
 /** the paper egg: its half length and radius */
 const EGG = { len: 0.068, r: 0.047, color: '#fbf3e0' }
@@ -436,7 +444,7 @@ function CascabelModel({ cfg, freeze, at, snake, paper, flaps, look, tileLook, a
   useFrame((state, dt) => {
     advance(anim, dt)
     const v = anim.values
-    const amount: CascabelAmount = { body: v.body ?? 1, head: v.head ?? 1, tongue: v.tongue ?? 1, rattle: v.rattle ?? 1, jaw: v.jaw ?? 1, rate: v.rate ?? 1 }
+    const amount: CascabelAmount = { body: v.body ?? 1, head: v.head ?? 1, tongue: v.tongue ?? 1, rattle: v.rattle ?? 1, jaw: v.jaw ?? 1, rate: v.rate ?? 1, hop: v.hop ?? 1 }
     const clip = anim.clip in CLIPS ? anim.clip : 'slither'
     const time = freeze ? (at ?? 0) : anim.time
     const still = freeze && at === undefined
@@ -500,7 +508,7 @@ export function CascabelStage({
   flaps?: boolean
   mesh?: CascabelMesh
   knobs?: string
-  /** the animation to start with (slither | idle | rattle | eat) */
+  /** the animation to start with (slither | idle | rattle | eat | coil | jump) */
   clip?: string
   at?: number
   cam?: string

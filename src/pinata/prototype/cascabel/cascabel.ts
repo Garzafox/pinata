@@ -1154,8 +1154,10 @@ export interface CascabelAmount {
   rattle: number
   jaw: number
   rate: number
+  /** the jump's height (the coil and jump clips) */
+  hop: number
 }
-export const CASCABEL_AMOUNT: CascabelAmount = { body: 1, head: 1, tongue: 1, rattle: 1, jaw: 1, rate: 1 }
+export const CASCABEL_AMOUNT: CascabelAmount = { body: 1, head: 1, tongue: 1, rattle: 1, jaw: 1, rate: 1, hop: 1 }
 
 /** the display pose's shape: the fore body lifted in a low S (the head `neck` up), the body in a loose wide S on the
  * ground (`amp` rad of heading, a wavelength of `wave`), the tail's last `tailLen` curled up (`tail`) and to one side
@@ -1482,3 +1484,472 @@ export function blinkAt(t: number): number {
   }
   return shut
 }
+
+// ── coil and jump (pass 3; one take since pass 4) ─────────────────────────────────────────────────────────
+/** The coil clip winds into a flat spiral on the ground (the cinnamon roll); the jump clip gathers into the defensive
+ * pile and strike-lunges out of it. The model, the paint and the other clips are untouched by them. */
+
+/**
+ * A pose's shape in the chain's own terms: each bone's heading (`th`, rad, as layPath's: π = toward −x; unwrapped along
+ * the chain, so a coil winds on past 2π) and each chain point's lift over its rest height. Laid by layShape at the exact
+ * bone lengths. Two shapes mix bone by bone: half a coil's winding is a looser spiral (its turns further apart), so a
+ * snake winding in or out never crosses itself.
+ */
+interface Shape {
+  th: number[]
+  lift: number[]
+}
+
+/** lays a shape from chain point `anchor`, placed at (x, z) (see layPath) */
+function layShape(sp: Spine, sh: Shape, anchor: number, at: [number, number]): V3[] {
+  const n = sp.chain.length
+  const P: V3[] = sp.chain.map(() => [0, 0, 0] as V3)
+  const y = (i: number) => sp.chain[i]![1] + sh.lift[i]!
+  P[anchor] = [at[0], y(anchor), at[1]]
+  const seg = (i: number): V3 => {
+    const L = sp.s[i + 1]! - sp.s[i]!
+    const dy = Math.max(-0.99 * L, Math.min(0.99 * L, y(i + 1) - y(i)))
+    const h = Math.sqrt(L * L - dy * dy)
+    return [h * Math.cos(sh.th[i]!), dy, h * Math.sin(sh.th[i]!)]
+  }
+  for (let i = anchor; i < n - 1; i++) P[i + 1] = add(P[i]!, seg(i))
+  for (let i = anchor - 1; i >= 0; i--) P[i] = sub(P[i + 1]!, seg(i))
+  return P
+}
+
+/** a laid path's shape (headings unwrapped along the chain) */
+function shapeOf(sp: Spine, P: V3[]): Shape {
+  const th: number[] = []
+  for (let i = 0; i < P.length - 1; i++) {
+    let a = Math.atan2(P[i + 1]![2] - P[i]![2], P[i + 1]![0] - P[i]![0])
+    const prev = th[i - 1]
+    if (prev !== undefined) a += 2 * Math.PI * Math.round((prev - a) / (2 * Math.PI))
+    th.push(a)
+  }
+  return { th, lift: P.map((p, i) => p[1] - sp.chain[i]![1]) }
+}
+
+/** the body's radius at chain point i (its rest axis height over CY·VERT) and at arc length s */
+const chainR = (sp: Spine, i: number) => sp.chain[i]![1] / (CY * VERT)
+function radiusAtS(sp: Spine, s: number) {
+  const n = sp.chain.length
+  if (s <= 0) return chainR(sp, 0)
+  for (let i = 1; i < n; i++) if (s <= sp.s[i]!) return chainR(sp, i - 1) + ((chainR(sp, i) - chainR(sp, i - 1)) * (s - sp.s[i - 1]!)) / (sp.s[i]! - sp.s[i - 1]!)
+  return chainR(sp, n - 1)
+}
+/** the body's half width at arc length s */
+const halfWidth = (sp: Spine, s: number) => DESIGN.wide * radiusAtS(sp, s)
+/** one turn stacked on another: the upper's lift over the lower's (its flat belly on the lower's round back), × r below */
+const STACK = VERT * (1 + CY)
+
+/**
+ * Lays the chain along a curve at exact bone lengths: `C` a dense polyline of (x, lift, z); chain point 0 (or, with
+ * `fromTail`, the last) on its first point, each next point where the bone's length reaches the curve again. Used to
+ * design the coils (a spiral, a pile, a helix are easier drawn than integrated); the result is read back as a Shape.
+ */
+function followCurve(sp: Spine, C: V3[], fromTail = false): V3[] {
+  const n = sp.chain.length
+  const order = Array.from({ length: n }, (_, i) => (fromTail ? n - 1 - i : i))
+  const P: V3[] = sp.chain.map(() => [0, 0, 0] as V3)
+  const at = (k: number, t: number, i: number): V3 => {
+    const a = C[k]!
+    const b = C[Math.min(C.length - 1, k + 1)]!
+    return [a[0] + (b[0] - a[0]) * t, sp.chain[i]![1] + a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+  }
+  let k = 0
+  let t = 0
+  P[order[0]!] = at(0, 0, order[0]!)
+  for (let j = 1; j < n; j++) {
+    const i = order[j]!
+    const prev = P[order[j - 1]!]!
+    const L = Math.abs(sp.s[i]! - sp.s[order[j - 1]!]!)
+    const far = (kk: number, tt: number) => Math.hypot(...sub(at(kk, tt, i), prev))
+    // walk on to the segment where the distance passes L, then bisect along it
+    while (k < C.length - 2 && far(k, 1) < L) {
+      k++
+      t = 0
+    }
+    let lo = t
+    let hi = 1
+    if (far(k, 1) < L) {
+      // past the curve's end: carry on straight along its last direction
+      const d = norm(sub(C[C.length - 1]!, C[C.length - 2]!))
+      const e = at(C.length - 2, 1, i)
+      const toE = sub(e, prev)
+      const b = dot(toE, d)
+      const q = dot(toE, toE) - L * L
+      const u = -b + Math.sqrt(Math.max(0, b * b - q))
+      P[i] = add(e, d, u)
+      continue
+    }
+    for (let it = 0; it < 30; it++) {
+      const m = (lo + hi) / 2
+      if (far(k, m) < L) lo = m
+      else hi = m
+    }
+    t = (lo + hi) / 2
+    P[i] = at(k, t, i)
+  }
+  return P
+}
+
+/** A cubic Bézier from a (leaving along da) to b (arriving along db), in (x, lift, z), as `m` + 1 points. */
+function bezier(a: V3, da: V3, b: V3, db: V3, m: number): V3[] {
+  const p1 = add(a, da)
+  const p2 = sub(b, db)
+  return Array.from({ length: m + 1 }, (_, j) => {
+    const t = j / m
+    const u = 1 - t
+    return add(add(mul(a, u * u * u), mul(p1, 3 * u * u * t)), add(mul(p2, 3 * u * t * t), mul(b, t * t * t)))
+  })
+}
+
+/** a polyline's length */
+const polyLength = (C: V3[]) => C.reduce((acc, p, i) => (i ? acc + Math.hypot(...sub(p, C[i - 1]!)) : 0), 0)
+
+/**
+ * A flat spiral on the ground (the cinnamon roll): from radius `r0` at angle `a0`, winding `dir` (±1, about +y) outward;
+ * turn by turn the radius grows by the two half widths side by side plus `gap`. `s0` is the arc length where it starts;
+ * `lap` gives each point's neighbour one turn in (or, on the first turn, one turn out), so the turns rest against each
+ * other whatever the body's girth there. Returns (x, 0, z) points up to arc length `s1`.
+ */
+interface Spiral {
+  pts: V3[]
+  /** each point's angle (from a0, along dir), radius and arc length */
+  ang: number[]
+  rad: number[]
+  arc: number[]
+}
+function spiralCurve(sp: Spine, c: [number, number], r0: number, a0: number, dir: number, s0: number, s1: number, gap: number, sdir = 1): Spiral {
+  const STEP = 0.01
+  let prev: { a: number[]; s: number[] } | null = null
+  let C: V3[] = []
+  let rs: number[] = []
+  // (three passes: a point on the first turn is spaced by its neighbour one turn out, known from the pass before)
+  for (let pass = 0; pass < 3; pass++) {
+    C = []
+    rs = []
+    const as: number[] = []
+    const ss: number[] = []
+    const sAt = (list: { a: number[]; s: number[] }, a: number) => {
+      const j = list.a.findIndex((x) => x >= a)
+      return j < 0 ? list.s[list.s.length - 1]! : list.s[j]!
+    }
+    let r = r0
+    let a = 0
+    let s = s0
+    while (sdir > 0 ? s < s1 : s > s1) {
+      C.push([c[0] + r * Math.cos(a0 + dir * a), 0, c[1] + r * Math.sin(a0 + dir * a)])
+      as.push(a)
+      ss.push(s)
+      rs.push(r)
+      const partner = a >= 2 * Math.PI ? sAt({ a: as, s: ss }, a - 2 * Math.PI) : prev ? sAt(prev, a + 2 * Math.PI) : s + sdir * 2 * Math.PI * (r + 0.15)
+      const d = halfWidth(sp, s) + halfWidth(sp, partner) + gap
+      const da = STEP / r
+      r += (d * da) / (2 * Math.PI)
+      a += da
+      s += sdir * STEP
+    }
+    prev = { a: as, s: ss }
+  }
+  return { pts: C, ang: prev!.a, rad: rs, arc: prev!.s }
+}
+
+/** the path turned by `ang` about the vertical line through (c) */
+function turnPath(P: V3[], c: [number, number], ang: number): V3[] {
+  const co = Math.cos(ang)
+  const si = Math.sin(ang)
+  return P.map((p) => {
+    const x = p[0] - c[0]
+    const z = p[2] - c[1]
+    return [c[0] + co * x - si * z, p[1], c[1] + si * x + co * z] as V3
+  })
+}
+/** the path turned about (c) so the head faces +x (its first bone runs straight back toward −x) */
+function faceForward(P: V3[], c: [number, number]): V3[] {
+  const th = Math.atan2(P[1]![2] - P[0]![2], P[1]![0] - P[0]![0])
+  return turnPath(P, c, Math.PI - th)
+}
+
+/**
+ * The coil: a flat spiral on the ground like a cinnamon roll, the tail on the outside. The neck comes up out of the
+ * middle and lies across the top (the head resting on the first turn, facing +x); from the spiral's start (−x of the
+ * middle) the body winds out, each turn against the one inside it; the tail's end lifts at the outer end, the rattle up.
+ */
+/** the spiral's inner radius and the gap between turns; the head's root (x) and its lift on top, the neck's handle; the
+ * tail's lift over its last `tailLen` */
+const SPIRAL = { r0: 0.2, gap: 0.055, root: 0.1, rest: 0.29, neck: 0.11, tail: 0.16, tailLen: 0.5 }
+function spiralCoil(sp: Spine): V3[] {
+  const L = sp.length
+  const S0: V3 = [-SPIRAL.r0, 0, 0]
+  const neck = bezier([SPIRAL.root, SPIRAL.rest, 0], [-SPIRAL.neck, 0, 0], S0, [0, 0, -SPIRAL.neck], 40)
+  const s0 = polyLength(neck)
+  const spiral = spiralCurve(sp, [0, 0], SPIRAL.r0, Math.PI, 1, s0, L + 0.3, SPIRAL.gap)
+  spiral.pts.forEach((p, j) => (p[1] = SPIRAL.tail * smooth(L - SPIRAL.tailLen, L, spiral.arc[j]!) ** 1.6))
+  return faceForward(followCurve(sp, [...neck, ...spiral.pts.slice(1)]), [0, 0])
+}
+
+/**
+ * The jump's pile, the defensive coil it strikes from. From the tail: its end stands up in the middle (the rattle up out
+ * of the pile), runs down and out into a spiral on the ground winding outward, then climbs onto the turn inside it (a
+ * second ring stacked on the first) and rises from the top of the pile in an S, the head up and cocked, facing out.
+ */
+/** the ground spiral's inner radius and gap; the tail's tip (up in the middle); the climb onto the turn below and the
+ * stacked stretch after it (rad); where the ground spiral ends (arc length from the head) */
+const PILE = { rIn: 0.19, gap: 0.03, tip: [-0.03, 0.34, -0.1] as V3, climb: 0.9, stack: 0.8, sA: 1.25 }
+function pileCoil(sp: Spine): V3[] {
+  const L = sp.length
+  const Sin: V3 = [PILE.rIn, 0, 0]
+  const tail = bezier(PILE.tip, [0, -0.2, 0], Sin, [0, 0, 0.16], 40)
+  const sIn = L - polyLength(tail)
+  const g = spiralCurve(sp, [0, 0], PILE.rIn, 0, 1, sIn, PILE.sA, PILE.gap, -1)
+  const n = g.pts.length
+  const aEnd = g.ang[n - 1]!
+  const rEnd = g.rad[n - 1]!
+  // the ground turn one lap before angle a (its radius and arc length), for the stacked ring on top of it
+  const below = (a: number) => {
+    const j = Math.max(0, g.ang.findIndex((x) => x >= a - 2 * Math.PI))
+    return { r: g.rad[j]!, s: g.arc[j]! }
+  }
+  const up: V3[] = []
+  for (let a = aEnd; a < aEnd + PILE.climb + PILE.stack; ) {
+    const k = smooth(aEnd, aEnd + PILE.climb, a)
+    const b = below(a)
+    const r = rEnd + (b.r - rEnd) * k
+    up.push([r * Math.cos(a), k * (1.2 * STACK * radiusAtS(sp, b.s) + 0.05), r * Math.sin(a)])
+    a += 0.01 / r
+  }
+  const Q = up[up.length - 1]!
+  const aQ = Math.atan2(Q[2], Q[0])
+  const T: V3 = [-Math.sin(aQ), 0, Math.cos(aQ)]
+  const R: V3 = [Math.cos(aQ), 0, Math.sin(aQ)]
+  // the S: in over the pile and up, then out and up to the head's root, the head facing out and round
+  const M = add(add(Q, T, 0.2), add(mul(R, -0.14), [0, 0.14, 0]))
+  const H = add(add(Q, T, 0.3), add(mul(R, 0.12), [0, 0.3, 0]))
+  const F = norm(add(mul(R, 0.7), mul(T, 0.7)))
+  const s1 = bezier(Q, mul(T, 0.1), M, mul(norm(sub(H, Q)), 0.12), 20)
+  const s2 = bezier(M, mul(norm(sub(H, Q)), 0.12), H, mul(F, 0.12), 20)
+  const P = followCurve(sp, [...tail, ...g.pts.slice(1), ...up.slice(1), ...s1.slice(1), ...s2.slice(1)], true)
+  return faceForward(P, [0, 0])
+}
+
+/** where the coil sits (x, z: the middle of the views) and the chain point the coil's wind and unwind are laid from */
+const COIL_AT: [number, number] = [0.1, -0.16]
+const COIL_ANCHOR = 13
+/** the rattle's raise in the coil (rad) */
+const COIL_RATTLE = 1.0
+
+interface Held {
+  path: V3[]
+  shape: Shape
+}
+const heldMemo = new WeakMap<Spine, Map<string, Held>>()
+/** the coil ('coil') or the jump's pile ('pile') laid at COIL_AT (memoized per spine), and the display pose's shape
+ * ('display') */
+function held(sp: Spine, key: 'coil' | 'pile' | 'display'): Held {
+  let map = heldMemo.get(sp)
+  if (!map) heldMemo.set(sp, (map = new Map()))
+  const hit = map.get(key)
+  if (hit) return hit
+  const path = key === 'display' ? displayPose(sp).path : shiftPath(key === 'coil' ? spiralCoil(sp) : pileCoil(sp), COIL_AT)
+  const h = { path, shape: shapeOf(sp, path) }
+  map.set(key, h)
+  return h
+}
+
+/** the path moved by (x, z) and lifted by y */
+const shiftPath = (P: V3[], at: [number, number], y = 0): V3[] => P.map((p) => [p[0] + at[0], p[1] + y, p[2] + at[1]] as V3)
+
+/** the head's turn (pose.head[0]) that faces it along the path's first bone */
+const faceYaw = (P: V3[]) => Math.PI - Math.atan2(P[1]![2] - P[0]![2], P[1]![0] - P[0]![0])
+
+/**
+ * How a coil winds: the chain point laid from (it slides from where it lies to where the coil puts it; the rest wraps
+ * round it), and `spread`, how far the wind runs along the body from the tail (0 = all at once). The spiral winds all at
+ * once from the middle (closing up); the pile from the tail, going on from the bottom like a rope onto a spool, the head
+ * leading round to end on top. Each point rises to its height before its heading has wound over the turn below
+ * (`lead`), so a turn never sinks into the one it goes onto.
+ */
+interface Wind {
+  anchor: number
+  spread: number
+  lead: number
+}
+const WIND_COIL: Wind = { anchor: COIL_ANCHOR, spread: 0, lead: 1 }
+const WIND_PILE: Wind = { anchor: SPINE, spread: 0.4, lead: 2 }
+
+/** `k` of the way from the display pose to a held coil (0 … 1), wound as `W` says */
+function windPath(sp: Spine, W: Wind, k: number, coil: Held): V3[] {
+  const d = held(sp, 'display')
+  const a = d.path[W.anchor]!
+  const b = coil.path[W.anchor]!
+  const at = (i: number) => k * (1 + W.spread) - W.spread * (1 - sp.s[i]! / sp.length)
+  const turn = 2 * Math.PI * Math.round((d.shape.th[0]! - coil.shape.th[0]!) / (2 * Math.PI))
+  const sh: Shape = {
+    th: d.shape.th.map((th, i) => th + (coil.shape.th[i]! + turn - th) * smooth(0, 1, at(i))),
+    lift: d.shape.lift.map((l, i) => l + (coil.shape.lift[i]! - l) * smooth(0, 1, at(i) * W.lead)),
+  }
+  const m = smooth(0, 1, k)
+  return layShape(sp, sh, W.anchor, [a[0] + (b[0] - a[0]) * m, a[2] + (b[2] - a[2]) * m])
+}
+
+/** one coil cycle (s): lying out, winding in, holding a few breaths (one rattle buzz), unwinding */
+const COIL = 10.4
+const COIL_KEYS: [number, number][] = [
+  [0, 0],
+  [0.4, 0],
+  [3.1, 1],
+  [7.0, 1],
+  [9.8, 0],
+  [COIL, 0],
+]
+
+/**
+ * Coiling up: from the display pose the body winds into the spiral (spiralCoil; the shapes mixed bone by bone, so it
+ * winds as a spiral opening and closing, never crossing itself), holds a few breaths (the head looking about, the tongue flicking, one buzz of the raised rattle), then unwinds back out.
+ * `a.body` how far it winds (≤ 1).
+ */
+export function coilPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUNT): CascabelPose {
+  const u = (t * a.rate) % COIL
+  const k = keyed(COIL_KEYS, u) * Math.min(1, Math.max(0, a.body))
+  const hold = smooth(2.8, 3.4, u) * (1 - smooth(6.6, 7.2, u))
+  const breath = Math.sin((2 * Math.PI * (u - 3.1)) / 2.2) * hold
+  const path = windPath(sp, WIND_COIL, k, held(sp, 'coil'))
+  // the breath: the coil's head end rising and settling a little (re-laid from chain point 6 at the bones' lengths)
+  for (let i = 5; i >= 0; i--) {
+    const q = path[i + 1]!
+    const p = path[i]!
+    const L = sp.s[i + 1]! - sp.s[i]!
+    const dy = Math.max(-0.99 * L, Math.min(0.99 * L, p[1] + 0.012 * (1 + breath) * (1 - i / 6) - q[1]))
+    const hh = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1
+    const h = Math.sqrt(L * L - dy * dy) / hh
+    path[i] = [q[0] + (p[0] - q[0]) * h, q[1] + dy, q[2] + (p[2] - q[2]) * h]
+  }
+  const [out, flick] = flickAt(((u - 3.4) % 2.4) + (u < 3.4 ? 9 : 0))
+  const buzz = smooth(4.8, 4.95, u) * (1 - smooth(5.8, 5.95, u))
+  // (looking about, turned a little toward the viewer's side, +z)
+  const look = hold * (0.2 * Math.sin((2 * Math.PI * (u - 3.1)) / 4.4) - 0.12)
+  const raise = DISPLAY.rattle + (COIL_RATTLE - DISPLAY.rattle) * k
+  return {
+    path,
+    head: [faceYaw(path) + a.head * look, a.head * 0.04 * hold, 0],
+    jaw: 0,
+    tongue: a.tongue * out * hold,
+    flick: a.tongue * flick * hold,
+    rattle: [raise + a.rattle * 0.12 * buzz, a.rattle * 0.24 * buzz * Math.sin(u * 2 * Math.PI * 18)],
+    bulge: [0, 0],
+  }
+}
+
+/** The strike: the rattle's raise and lean aside (lower than the coil clip's and turned off the body's path, so the body
+ * rearing and swinging past it never touches it), the chain point that stays in the coil (the tail's last turn), where
+ * it aims (rad from +x toward +z: at the three-quarter camera), where the pile sits (x, back from COIL_AT:
+ * the lunge reaches far), how high it rears (over `rise` of its length) and arcs, the strike's timing (rearing up, swinging
+ * out, the gape: keyed 0 … 1), and how far back from the anchor the body turns to run out */
+const STRIKE = {
+  rattle: 0.1,
+  lean: 0.6,
+  anchor: 19,
+  aim: 0.35,
+  back0: -0.55,
+  H: 0.55,
+  rise: 0.8,
+  arc: 0.4,
+  up: [
+    [0.7, 0],
+    [1.0, 1],
+    [2.35, 1],
+    [2.65, 0],
+  ] as [number, number][],
+  out: [
+    [1.0, 0],
+    [1.4, 1],
+    [1.95, 1],
+    [2.35, 0],
+  ] as [number, number][],
+  gape: [
+    [1.15, 0],
+    [1.4, 1],
+    [1.9, 1],
+    [2.15, 0],
+  ] as [number, number][],
+  blend: 0.55,
+}
+
+/**
+ * The strike, on its own clock `u` (the pile held before 0.7 and after 2.65): a strike-lunge out of the pile. The
+ * front two-thirds shoots forward and up in an arc, clear of the ground (only the tail's last turn stays down), the
+ * mouth gaping, fangs out, mid-flight; then it snaps back into the pile and buzzes (× `buzzK`). `a.hop` the arc's height, `a.jaw` the gape.
+ */
+function strikePose(u: number, sp: Spine, a: CascabelAmount, buzzK: number): CascabelPose {
+  const J = STRIKE
+  const c = held(sp, 'pile')
+  // it rears up first (the lifts), then swings out (the headings), so the swinging body passes over the pile; back in
+  // the same order reversed
+  const kUp = keyed(J.up, u)
+  const kOut = keyed(J.out, u)
+  const k = 0.5 * (kUp + kOut)
+  const sa = sp.s[J.anchor]!
+  // the lunge: from the anchor the body rises and turns to run straight out (toward `aim`), arcing up over its length
+  const ref = c.shape.th[J.anchor - 1]!
+  const out = Math.PI + J.aim + 2 * Math.PI * Math.round((ref - Math.PI - J.aim) / (2 * Math.PI))
+  const lunge: Shape = {
+    th: c.shape.th.map((th, i) => (i >= J.anchor ? th : th + (out - th) * smooth(sa, sa - J.blend, sp.s[i]!))),
+    lift: c.shape.lift.map((l, i) =>
+      i >= J.anchor ? l : Math.min(1, a.hop) * (J.H * smooth(0, J.rise, sa - sp.s[i]!) + J.arc * Math.sin(Math.PI * Math.min(1, (sa - sp.s[i]!) / sa))),
+    ),
+  }
+  const sh: Shape = {
+    th: c.shape.th.map((th, i) => th + (lunge.th[i]! - th) * (i >= J.anchor ? 0 : kOut)),
+    lift: c.shape.lift.map((l, i) => l + (lunge.lift[i]! - l) * (i >= J.anchor ? 0 : kUp)),
+  }
+  const at = c.path[J.anchor]!
+  const path = layShape(sp, sh, J.anchor, [at[0] + J.back0, at[2]])
+  const gape = keyed(J.gape, u)
+  // (the buzz stops before it rears, and starts again once it has settled)
+  const buzz = buzzK * (1 - Math.max(keyed(J.up, u + 0.25), keyed(J.up, u - 0.3)))
+  return {
+    path,
+    head: [faceYaw(path), a.head * (0.1 * (1 - k) - 0.15 * k), a.head * 0.14 * (1 - k)],
+    jaw: a.jaw * 1.2 * gape,
+    tongue: 0,
+    flick: 0,
+    rattle: [J.rattle, J.lean + a.rattle * 0.22 * buzz * Math.sin(u * 2 * Math.PI * 19)],
+    bulge: [0, 0],
+  }
+}
+
+/** the jump's cycle (s): lying out until wind[0], winding into the pile by wind[1], the strike (its own clock run from
+ * strike[0] to strike[1]: the pile held a moment either side of it), unwinding by `unwind`, lying out to `period` */
+const JUMP = { wind: [0.3, 2.4] as [number, number], strike: [0.4, 3.0] as [number, number], unwind: 7.4, period: 7.6 }
+
+/**
+ * Jumping, a strike-lunge: from the display pose the body gathers from the tail into the defensive pile (the fore body
+ * rising in an S, head cocked), buzzes, rears and lunges the front two-thirds forward and up with the mouth wide open
+ * (strikePose), snaps back into the pile, buzzes, and relaxes back out, so the clip loops. `a.hop` the lunge's height,
+ * `a.jaw` the gape.
+ */
+export function jumpPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUNT): CascabelPose {
+  const J = JUMP
+  const u = (t * a.rate) % J.period
+  const s0 = J.wind[1]
+  const s1 = s0 + J.strike[1] - J.strike[0]
+  if (u >= s0 && u < s1) return strikePose(u - s0 + J.strike[0], sp, a, smooth(s0, s0 + 0.25, u) * (1 - smooth(s1 - 0.25, s1, u)))
+  // winding into the pile (it sits where the strike lays it) or unwinding back out
+  const k = u < s0 ? smooth(J.wind[0], J.wind[1], u) : 1 - smooth(s1, J.unwind, u)
+  const c = held(sp, 'pile')
+  const path = windPath(sp, WIND_PILE, k, { path: shiftPath(c.path, [STRIKE.back0, 0]), shape: c.shape })
+  return {
+    path,
+    head: [faceYaw(path), a.head * 0.1 * k, a.head * 0.14 * k],
+    jaw: 0,
+    tongue: 0,
+    flick: 0,
+    rattle: [DISPLAY.rattle + (STRIKE.rattle - DISPLAY.rattle) * k, STRIKE.lean * k],
+    bulge: [0, 0],
+  }
+}
+
+/** the clips' lengths (s), for the checks */
+export const COIL_PERIOD = COIL
+export const JUMP_PERIOD = JUMP.period

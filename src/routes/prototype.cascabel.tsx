@@ -6,7 +6,7 @@
 // little above) · withfox (beside the fox) · top (from above: the S and the pattern down the back)
 // ?paper=relief (default) | tiles | strips; ?flaps=1|0 (default: off); ?knobs=relief:0.6,… (see withKnobs in
 // paper/stripPaper.ts).
-// ?clip=slither (default) | idle | rattle | eat — the animation to start with (also picked in the panel).
+// ?clip=slither (default) | idle | rattle | eat | coil | jump — the animation to start with (also picked in the panel).
 // ?mesh=simple (default) | full. ?freeze=1 holds the display pose; with ?at=<s> it holds the clip at that time.
 // ?cam=x,y,z and ?target=x,y,z override the view's camera.
 import { createFileRoute } from '@tanstack/react-router'
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/prototype/cascabel')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
-    clip: z.enum(['slither', 'idle', 'rattle', 'eat']).optional().catch(undefined),
+    clip: z.enum(['slither', 'idle', 'rattle', 'eat', 'coil', 'jump']).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
     at: z.coerce.number().optional().catch(undefined),
     cam: z.string().optional().catch(undefined),
