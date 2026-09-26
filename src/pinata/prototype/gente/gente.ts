@@ -15,7 +15,8 @@
 //   guardia1   · background medieval guard 1: a carved squire in a punched-tin kettle hat (built as a Sancho option)
 // Taller, rounder or smaller figures are the one adult body kit scaled on the stage (Motion.size in ./special.ts).
 // Each lives in ./<name>/ (builder, paint, pose). Node-safe: baked on the dev server (see ../paper/bake.ts).
-import type { Figure } from '../humano/body'
+import * as THREE from 'three'
+import type { Figure, Piece } from '../humano/body'
 import { buildAlebrijero } from './alebrijero/alebrijero'
 import { buildCalavera } from './calavera/calavera'
 import { buildChinelo } from './chinelo/chinelo'
@@ -64,5 +65,46 @@ const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
 }
 
 export function buildGente(variant: GenteVariant = 'viejito'): Gente {
-  return { ...BUILDERS[variant](), variant }
+  const f = BUILDERS[variant]()
+  return { ...f, pieces: mergedByKey(f.pieces), variant }
+}
+
+/**
+ * One piece per material: the stage draws each piece as its own mesh, so the pieces sharing a key (both arms' skin,
+ * the two eyes, a hat's parts) are merged into one geometry: the same pixels in 40% fewer draw calls. Every piece is
+ * skinned to the same skeleton, so their skin attributes merge as they are; an attribute only some of them carry
+ * (uv, which no gente material reads) is dropped.
+ */
+function mergedByKey(pieces: Piece[]): Piece[] {
+  const byKey = new Map<string, THREE.BufferGeometry[]>()
+  for (const p of pieces) byKey.set(p.key, [...(byKey.get(p.key) ?? []), p.geo])
+  return [...byKey].map(([key, geos]) => ({ key, geo: geos.length === 1 ? geos[0]! : mergeSkinned(geos) }))
+}
+
+function mergeSkinned(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const names = Object.keys(geos[0]!.attributes).filter((n) => geos.every((g) => g.attributes[n]))
+  const out = new THREE.BufferGeometry()
+  for (const n of names) {
+    const first = geos[0]!.attributes[n] as THREE.BufferAttribute
+    const Arr = first.array.constructor as new (len: number) => THREE.TypedArray
+    const arr = new Arr(geos.reduce((s, g) => s + (g.attributes[n] as THREE.BufferAttribute).array.length, 0))
+    let at = 0
+    for (const g of geos) {
+      const a = (g.attributes[n] as THREE.BufferAttribute).array
+      arr.set(a, at)
+      at += a.length
+    }
+    out.setAttribute(n, new THREE.BufferAttribute(arr, first.itemSize, first.normalized))
+  }
+  const idx: number[] = []
+  let base = 0
+  for (const g of geos) {
+    const count = (g.attributes.position as THREE.BufferAttribute).count
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i))
+    else for (let i = 0; i < count; i++) idx.push(base + i)
+    base += count
+  }
+  out.setIndex(base > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1))
+  for (const g of geos) g.dispose()
+  return out
 }

@@ -46,7 +46,7 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   // Don Quijote and Sancho Panza side by side (see PAIR)
   pair: { bg: '#f4efe6', cam: [4.6, 1.35, -0.3], target: [0, 1.0, -0.3], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
-  lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
+  lineup: { bg: '#f4efe6', cam: [13.6, 1.8, -1.6], target: [0, 1.0, 0], fov: 32 },
 }
 
 /** in the lineup, variants stand a stride apart along z */
