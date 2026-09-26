@@ -55,19 +55,21 @@ export const VOX = TILE_H / 2
 /** Mesher cell size. */
 const MESH_H = 0.0105
 /**
- * The body's simplification (../paper/simplify.ts): the surface moves at most 0.002 (a fifth of a mesher cell). The
+ * The body's simplification (../paper/simplify.ts): the surface moves at most 0.005 (about half a mesher cell),
+ * 115k → 30k triangles. Against the full grid (?mesh=full) only the tiles' edges shift by a pixel here and there (most
+ * where the crown's rows arc); the spots, bands, face and mouth match (at 0.002, 49k, it was no closer to the eye). The
  * normals weigh 8, as on the other animals: tileMaterial picks each pixel's tile plane and band colour from the
  * interpolated normal, and below that a band's or a spot's edge picks up notches of the neighbouring plane's tiles;
  * the plane bias and the baked shade (ear cups, toe creases) weigh too.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4, shade: 6 } }
-/** the separately meshed pieces, on their own finer grids, each at about a fifth to a seventh of its cell: the collar
- * (COLLAR_MESH_H), the nose (NOSE_H) and the teeth (TEETH_H: a quarter, as they only show in the open mouth), the
- * last two weighing their vertex colours */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.005, weights: { normal: 8, planeBias: 4, shade: 6 } }
+/** the separately meshed pieces, on their own finer grids: the collar (COLLAR_MESH_H, at about half its cell, 48k →
+ * 8k), the nose (NOSE_H, 9k → 3k) and the teeth (TEETH_H, 19k → 8k: they only show in the open mouth), the last two
+ * weighing their vertex colours */
 const PIECE_SIMPLIFY: Record<'collar' | 'nose' | 'teeth', SimplifySettings> = {
-  collar: { error: 0.001, weights: { normal: 8, planeBias: 4 } },
-  nose: { error: 0.0004, weights: { normal: 8, color: 8 } },
-  teeth: { error: 0.0006, weights: { normal: 8, color: 8 } },
+  collar: { error: 0.003, weights: { normal: 8, planeBias: 4 } },
+  nose: { error: 0.0012, weights: { normal: 8, color: 8 } },
+  teeth: { error: 0.0015, weights: { normal: 8, color: 8 } },
 }
 /** Vertices this close to an ink feature (the mouth's lip line, the whisker dots, the tears, the ear cups' edge) or
  * under a baked shade keep the fine mesh's spacing: their looks are interpolated between vertices. */
@@ -2389,7 +2391,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 66
+export const JAGUAR_REV = 72
 
 /** `simplify`: null keeps the mesher's full grids (for comparison, ?mesh=full). */
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, rev = JAGUAR_REV): Jaguar {
