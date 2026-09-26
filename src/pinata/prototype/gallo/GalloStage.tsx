@@ -86,6 +86,10 @@ const EYE: EyeStyle = {
   pupilLift: 0.012,
   slide: 1.1,
   converge: 0.2,
+  // a small eye (scale 0.5) seated in its socket: half the segments and only the domes' front halves, 7.2k → 2k
+  // triangles for the pair, the same look
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (the burro's), kept only on the hackle, saddle and tail root
