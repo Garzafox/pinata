@@ -40,9 +40,10 @@ export const TILE_H = 0.025
 export const VOX = 0.0125
 /** Mesher cell size: fine enough to hold the mouth's groove and the scutes' seams. */
 const MESH_H = 0.009
-/** The body's simplification: the surface moves at most 0.006, the normals weigh 8, and the seams' ink 1.2 (its
- * clamped distance keeps its edge within about a tenth of the line's width). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 8, planeBias: 4, ink: 1.2 } }
+/** The body's simplification: the surface moves at most 0.006, the normals weigh 3 (like the other animals'; at 8 it
+ * kept 46k triangles for the same look, now 27k), and the seams' ink 1.2 (its clamped distance keeps its edge within
+ * about a tenth of the line's width). */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, planeBias: 4, ink: 1.2 } }
 /** Vertices this close to a face ink feature (nostrils, the mouth) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 
@@ -1555,9 +1556,9 @@ const CROWN_SIDE = 0.3
  * the normal faces down (`down[0]` … `down[1]`) */
 const HEAD_LOW = { x: 0.3, bias: 0.55, down: [-0.15, 0.15] as [number, number] }
 
-/** the shell's vertices this near the rim's cut (under it, or over the lip's ink) keep the mesher's spacing */
-const RIM_LOCK = 0.012
-/** …and this near a growth ring's line */
+/** the shell's vertices this near a growth ring's line keep the mesher's spacing. (The rim's lip was pinned too, 6.4k
+ * vertices, against slivers streaking its relief at the normals' old weight 8; at 3 it thins cleanly and looks the
+ * same, for 9k fewer triangles.) */
 const RING_LOCK = 0.004
 
 /** a soft vertex this much weighted to a leg or the tail (or, behind TUCK_NECK_X, the neck) goes dark tucked in */
@@ -1609,13 +1610,10 @@ function paperAttributes(
     const tucks = soft !== null && (soft === 'leg' || (tuckOf?.(p) ?? false))
     const deep = tucks ? Math.min(dk.ink, DEEP_HIDE * 0.7) : dk.ink
     group[i] = isFace ? GROUP.face : nail < 0.0015 ? GROUP.nail : dk.open || tucks ? GROUP.deep : GROUP.rest
-    // the rim's crisp lip keeps the fine mesh too (thinned, long slivers across its crease streaked the paper's relief)
-    const dm = shell ? domeAt(...p) : null
-    const lip = dm !== null && p[1] - dm.ry0 > -RIM_LOCK && p[1] < lipTop(dm.ry0, dm.phi) + RIM_LOCK
     // the shell's growth rings (ink lines, and the tile plane's change under them) keep the fine mesh along them
     if (shell) inkLine.set(growthLine(p), i * 4)
     const ring = shell && Math.hypot(inkLine[i * 4]!, inkLine[i * 4 + 1]!, inkLine[i * 4 + 2]!) < RING_LOCK
-    lock[i] = isFace || nail < 0.02 || lip || ring ? 1 : 0
+    lock[i] = isFace || nail < 0.02 || ring ? 1 : 0
     shade[i] = nostril * (soft === 'bridge' ? bridgeShade(p) : soft === 'leg' ? legShade(p) : soft ? rimShade(p) : 1)
     ink[i] = isFace ? fi : shell ? seamInk(p) : deep
     if (shell) bias[i * 3 + shellPlane(p, gradient(plain, ...p))] = 1

@@ -407,7 +407,7 @@
   },
   {
     "name": "tortuga",
-    "args": "[0.92,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":8,\"planeBias\":4,\"ink\":1.2}}]",
+    "args": "[0.92,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":3,\"planeBias\":4,\"ink\":1.2}}]",
     "from": [
       "/prototype/tortuga?view=side",
       "/prototype/tortuga?view=threequarter",

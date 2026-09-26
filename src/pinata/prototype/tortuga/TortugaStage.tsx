@@ -82,6 +82,9 @@ const EYE: EyeStyle = {
   // the glint straight over the iris's middle, so the two eyes' (mirrored frames) match and it stays in the iris head-on
   glint: [0.02, 0.36],
   lid: { color: LID_COLOR, cover: -0.2, depth: 0.6 },
+  // only the front halves of the eyeball, iris, pupil and glint (the backs are in the socket). Full detail, not the
+  // others' 0.5: fewer rows sink the lid's chords into the eyeball, and its green edge over the white disappears
+  front: true,
 }
 /** a blink turns the upper lid's pose group this far down over the eye (rad) */
 const LID_BLINK = 1.05
