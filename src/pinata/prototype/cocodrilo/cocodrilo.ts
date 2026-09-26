@@ -42,6 +42,10 @@ export const MESH_SIMPLIFY: SimplifySettings = { error: 0.005, weights: { normal
 /** Vertices this close to an ink feature (the nostrils, the mouth's line and inside, round the teeth) keep the fine
  * mesh's spacing. */
 const INK_KEEP = 0.03
+/** …except inside the mouth (see face's mouthInside): only this far (model units) from the lips' rim, a tooth's root
+ * and the tongue's edge, and where the ink is near the throat's pink ring (`ring`: thinned, it came out a polygon); the
+ * rest of the palate and the floor thins like the paper */
+const MOUTH_KEEP = { rim: 0.02, tooth: 0.01, tongue: 0.005, ring: [-0.42, -0.24] }
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -818,11 +822,11 @@ const TEETH = {
   rimGap: 0.002,
   splay: 0.006,
   splayLower: 0.002,
-  // (small cones: 8 sides and 5 rings up the shaft and 2 round the tip read the same as 14 × 17 at a sixth of the
-  // triangles; the gum tint fades over the first ring)
-  segs: 8,
-  rings: 5,
-  tipRings: 2,
+  // (small cones, and only seen inside the open mouth: 6 sides, 3 rings up the shaft and 1 round the tip; the gum tint
+  // fades over the first ring)
+  segs: 6,
+  rings: 3,
+  tipRings: 1,
 }
 /** The lower jaw is narrower than the upper (a crocodile's upper jaw overhangs it): in front of the mouth's corners it
  * is drawn in across the plan (its shape kept, moved in, so its floor stays level with the palate) by the upper teeth's
@@ -847,7 +851,7 @@ const TONGUE = { x: 0.17, r: [0.13, 0.016, 0.05] as V3, rise: 0.01 }
  * side. Unlit, a dark plum that recedes: lighter where it joins the palate and the floor (`edge`, a rose `front` along
  * the strips reaching forward: the jaws' inner lining), darkest down the fold (`fold`) and toward the hinge, `top` of
  * the way darker under the palate. */
-const MEMBRANE = { inset: 0.062, reach: 0.36, notch: 0.68, fold: 0.025, off: 0.004, start: 0.4, cols: 20, rows: 6 }
+const MEMBRANE = { inset: 0.062, reach: 0.36, notch: 0.68, fold: 0.025, off: 0.004, start: 0.4, cols: 12, rows: 4 }
 const MEMBRANE_SHADE: { edge: Rgb; front: Rgb; fold: Rgb; hinge: Rgb; top: number } = {
   edge: [0x8a, 0x3a, 0x56],
   front: [0xd0, 0x80, 0x90],
@@ -1384,7 +1388,18 @@ function face(f: Field, s: Shape, h: Head, eyeScale: number) {
     const [under, front] = jawDepths(p)
     return Math.abs(under) < 0.05 && front > -0.02
   }
-  return { eyes, nose, mouth: line, bite, hinge, head, jaw, jawBox, cheek, nearFeature, nearMouth, inkAt, lineAt, shadeAt, throatWeight, jawWeight, teeth }
+  /** the mouth's inside, away from what needs the fine spacing (the rim round the lips, each tooth's root, the tongue's
+   * edge): there the palate and the floor may thin like the paper */
+  const mouthInside = (p: V3, part: 'head' | 'jaw') => {
+    if (!nearMouth(p)) return false
+    const l = h.local(p)
+    const fr = frontOf(p)
+    const lip = (part === 'head' ? LIP.head * K : insetD(l[0]) + LIP.jaw * K) * fr + LIP.rear * K * (1 - fr)
+    if (inwardAt(l) < lip + MOUTH_KEEP.rim * K) return false
+    if (teeth.some((t) => Math.hypot(...sub(p, t.gum)) < t.r * (1 + TEETH.flare) + MOUTH_KEEP.tooth * K)) return false
+    return part === 'head' || Math.abs(tongue.dist(...p)) > MOUTH_KEEP.tongue * K
+  }
+  return { eyes, nose, mouth: line, bite, hinge, head, jaw, jawBox, cheek, nearFeature, nearMouth, mouthInside, inkAt, lineAt, shadeAt, throatWeight, jawWeight, teeth }
 }
 
 /**
@@ -1598,7 +1613,8 @@ export function buildCocodrilo(eyeScale: number, flapSettings: OutlineFlapSettin
         bias[i * 3 + n.indexOf(m)]! += FEATURE_BIAS * smooth(0.6, 0.8, m)
       }
       const line = inkLine.subarray(i * 4, i * 4 + 3)
-      lock[i] = ink[i]! < INK_KEEP || ink[i] === INK.clear || fc.nearMouth(p) || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+      const ring = ink[i]! > MOUTH_KEEP.ring[0]! && ink[i]! < MOUTH_KEEP.ring[1]!
+      lock[i] = !ring && fc.mouthInside(p, part) ? 0 : ink[i]! < INK_KEEP || ink[i] === INK.clear || fc.nearMouth(p) || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
     }
     geo.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
     geo.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
