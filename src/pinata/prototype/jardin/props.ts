@@ -114,7 +114,7 @@ function arbol(): Built {
   const min: V3 = [-1.2, -0.05, -1.3]
   const max: V3 = [1.25, 3.0, 1.2]
   const fine = surfaceNets(f, min, max, 0.045)
-  const geometry = simplifyMesh(fine, { error: 0.012, weights: { normal: 4 } })
+  const geometry = simplifyMesh(fine, { error: 0.02, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.05
   const tiles = paint(min, max, vox, TREE_REGIONS, (p) => {
@@ -128,15 +128,15 @@ function arbol(): Built {
   // crepe fringe hanging off the canopy
   const rand = seeded(5)
   const greens = ['#3cb44a', '#2e9a45', '#62c85a', '#9ad34a'].map((c) => new THREE.Color(c))
-  const cards: Card[] = sampleSurface(fine, 12, rand)
+  const cards: Card[] = sampleSurface(fine, 8, rand)
     .filter(({ p }) => p[1] > 1.35)
     .map(({ p, n }) => ({
       p,
       up: n,
       dir: [0, -1, 0],
       lift: 0.25 + rand() * 0.35,
-      len: 0.26 + rand() * 0.12,
-      wid: 0.11,
+      len: 0.3 + rand() * 0.14,
+      wid: 0.13,
       color: greens[Math.floor(rand() * greens.length)]!.clone().multiplyScalar(0.9 + rand() * 0.2),
     }))
   const fringe = buildCards(cards)

@@ -5,14 +5,15 @@
 // grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
-import { AdaptiveDpr, Line, OrbitControls } from '@react-three/drei'
+import { Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
+import { DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
 import { Follow, Gardener, newGardener } from './gardener'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
+import { BlobShadows, type Quality, Resolution, ShadowMap, defaultQuality } from './quality'
 import { GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
 import { type PropKey, prop } from './props'
 import { skirtGeometry } from './skirt'
@@ -46,7 +47,7 @@ const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
 /**
  * The camera's controls, made for phones: while a drag or pinch is actually moving the camera, the scene stops
  * raycasting every finger movement against the ground (and re-rendering the page each time the tile under it changes),
- * and the canvas drops its resolution (`regress`, with <AdaptiveDpr>), sharpening again as soon as it stops. A tap that
+ * and the canvas drops its resolution (`regress`, with <Resolution>), sharpening again as soon as it stops. A tap that
  * doesn't move the camera still reaches the scene, so tap-to-place works.
  */
 function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } | null> }) {
@@ -80,25 +81,6 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       }}
     />
   )
-}
-
-/** The shadow map redrawn 20 times a second rather than every frame: what casts shadows is mostly still (only the
- * piñatas move), and on a phone the shadow pass is a second drawing of every caster. */
-function ShadowPacer({ hz = 20 }: { hz?: number }) {
-  const gl = useThree((st) => st.gl)
-  const t = useRef(0)
-  useEffect(() => {
-    gl.shadowMap.autoUpdate = false
-    gl.shadowMap.needsUpdate = true
-    return () => void (gl.shadowMap.autoUpdate = true)
-  }, [gl])
-  useFrame((_, dt) => {
-    t.current += dt
-    if (t.current < 1 / hz) return
-    t.current = 0
-    gl.shadowMap.needsUpdate = true
-  })
-  return null
 }
 
 /** where a ray from the camera meets the ground: stepped along until it's below the ground, then narrowed down (no
@@ -216,6 +198,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const [look, setLook] = useState<GroundLook>(() => groundLook(flat))
   const [grass, setGrass] = useState(0.7)
   const [shadows, setShadows] = useState(true)
+  const [quality, setQuality] = useState<Quality>(defaultQuality)
   useEffect(() => leaf.set(look), [leaf, look])
   const perf = usePerf()
 
@@ -388,7 +371,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
 
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
-      <Canvas flat shadows dpr={[1, 2]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
+      <Canvas flat shadows dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
         <Lights shadows={shadows} follow={explore ? gardener : null} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />
@@ -463,7 +446,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           <meshBasicMaterial color="#fff6e0" transparent opacity={0.8} depthWrite={false} />
         </mesh>
         <Sculptor field={field} brush={brush} ring={ring} sim={benchSculpt} />
-        <Shadowed tag="piñatas">
+        {/* the piñatas and the gardener cast blob shadows (BlobShadows), not shadow-map ones: they move all the time */}
+        <group userData={{ perf: 'piñatas' }}>
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
           <Gardener state={gardener} field={field} blocked={blockedTile} active={explore} />
           {SPECIES.map((sp) => (
@@ -487,12 +471,17 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
               }}
             />
           ))}
-        </Shadowed>
+        </group>
         <Confetti c={confetti} />
         <Camera controls={controls} />
         <Follow state={gardener} explore={explore} controls={controls as never} />
-        <AdaptiveDpr />
-        <ShadowPacer />
+        <Resolution max={quality.dpr} />
+        <ShadowMap
+          enabled={shadows}
+          stamp={() => [piecesRef.current, field.version]}
+          live={() => piecesRef.current.some((p) => p.key === 'maceta' && growthOf(p, clock.current) < 1)}
+        />
+        <BlobShadows field={field} />
         <PerfProbe perf={perf} />
         {bench && (
           <BenchDriver
@@ -596,6 +585,14 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           <label className={s.row}>
             <input type="checkbox" checked={shadows} onChange={(e) => setShadows(e.target.checked)} /> Shadows
           </label>
+          <div className={s.row}>
+            Pixels
+            {[1, 1.5, 2].map((d) => (
+              <button key={d} type="button" className={s.chip} aria-pressed={quality.dpr === d} onClick={() => setQuality((q) => ({ ...q, dpr: d }))}>
+                {d}×
+              </button>
+            ))}
+          </div>
         </details>
           </>
         )}
