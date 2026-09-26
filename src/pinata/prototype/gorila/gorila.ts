@@ -100,6 +100,9 @@ export interface GorilaSpec {
   /** the crown (head-local): an egg standing up out of the skull, its long axis tipped back by `tip` (rad); narrow
    * side to side (r[2]) and long front to back it is a sagittal ridge */
   crown: { c: V3; r: V3; tip: number; k: number }
+  /** the bun (head-local): a round knob on top of the crown, blended in tight so it reads as its own ball, tied at
+   * its base by a magenta band (BUN_TIE) */
+  bun: { c: V3; r: V3; k: number }
   /** the brow ridge (head-local): a thick bar across the forehead, its ends bowed back by `bow` and thinned to `taper`
    * of its radius so they sink into the temples, flattened a little (`flat`), blended by a small `k` so its underside
    * is a tight shelf over the eyes */
@@ -128,22 +131,22 @@ export interface GorilaSpec {
  * a marigold and magenta front band.
  */
 export const SPEC: GorilaSpec = {
-  chest: { c: [0.18, 0.885, 0], r: [0.33, 0.29, 0.27] },
-  deltoid: { c: [0.27, 1.045, 0.27], r: [0.2, 0.2, 0.19] },
+  chest: { c: [0.18, 0.885, 0], r: [0.33, 0.29, 0.235] },
+  deltoid: { c: [0.27, 1.045, 0.29], r: [0.2, 0.2, 0.18] },
   back: { a: [0.1, 0.88, 0], b: [-0.2, 0.64, 0], r: [0.25, 0.125] },
   belly: { c: [0.02, 0.64, 0], r: [0.24, 0.21, 0.21] },
   rump: { c: [-0.22, 0.63, 0], r: [0.14, 0.15, 0.16] },
   glute: { c: [-0.325, 0.59, 0.08], r: [0.12, 0.14, 0.105], k: 0.03 },
-  neck: { a: [0.28, 0.99, 0], b: [0.43, 0.96, 0], r: [0.2, 0.18] },
+  neck: { a: [0.28, 0.93, 0], b: [0.43, 0.9, 0], r: [0.18, 0.15] },
   throat: { c: [0.49, 0.75, 0], r: [0.15, 0.12, 0.17] },
   arm: [
-    [0.3, 0.975, 0.31],
-    [0.27, 0.58, 0.38],
-    [0.315, 0.37, 0.375],
-    [0.36, 0.155, 0.37],
+    [0.3, 0.975, 0.345],
+    [0.27, 0.58, 0.415],
+    [0.315, 0.37, 0.41],
+    [0.36, 0.155, 0.4],
   ],
   armR: [0.13, 0.07, 0.085, 0.072],
-  fist: { c: [0.385, 0.088, 0.37], r: [0.085, 0.072, 0.088] },
+  fist: { c: [0.385, 0.088, 0.4], r: [0.085, 0.072, 0.088] },
   leg: [
     [-0.27, 0.58, 0.1],
     [-0.15, 0.34, 0.15],
@@ -152,10 +155,11 @@ export const SPEC: GorilaSpec = {
   legR: [0.112, 0.088, 0.07],
   foot: { c: [-0.15, 0.046, 0.15], r: [0.2, 0.046, 0.082] },
   head: { c: [0.57, 0.955, 0], k: 1.22, pitch: 0 },
-  crown: { c: [-0.05, 0.02, 0], r: [0.105, 0.18, 0.095], tip: 0.4, k: 0.09 },
-  brow: { x: 0.2, y: 0.068, w: 0.11, r: 0.06, flat: 0.65, bow: 0.025, k: 0.022, taper: 0.5 },
-  browFill: { c: [0.13, 0.08, 0], r: [0.075, 0.035, 0.11], k: 0.06 },
-  cap: { y: 0.05, slope: -0.04, side: 1.2, vee: 0.42 },
+  crown: { c: [-0.06, -0.02, 0], r: [0.1, 0.12, 0.09], tip: 0.45, k: 0.09 },
+  bun: { c: [-0.1, 0.16, 0], r: [0.09, 0.085, 0.088], k: 0.02 },
+  brow: { x: 0.2, y: 0.05, w: 0.11, r: 0.04, flat: 0.6, bow: 0.025, k: 0.022, taper: 0.5 },
+  browFill: { c: [0.12, 0.06, 0], r: [0.07, 0.022, 0.1], k: 0.05 },
+  cap: { y: 0.0, slope: 0.3, side: 0.45, vee: 0.2 },
   eye: { scale: 1.14, y: -0.008, dir: [0.86, 0, 0.5] },
   saddle: { c: [-0.09, 0.92, 0], tilt: 0.62, r: [0.28, 0.3], below: 0.26, band: ['marigold', 'magenta', 'turquoise'] },
   fringe: { keep: 2.2, scale: 1.35 },
@@ -223,7 +227,7 @@ const MUZZLE = { c: [0.13, -0.1, 0] as V3, r: [0.13, 0.1, 0.14] as V3, k: 0.08 }
 const NOSE_PAD = { c: [0.226, -0.07, 0] as V3, r: [0.05, 0.05, 0.078] as V3, k: 0.028 }
 const CHIN = { c: [0.165, -0.182, 0] as V3, r: [0.1, 0.058, 0.118] as V3, k: 0.05 }
 const CHEEK = { c: [0.05, -0.06, 0.12] as V3, r: [0.1, 0.1, 0.075] as V3, k: 0.08 }
-const CRANIUM = { c: [0, -0.01, 0] as V3, r: [0.17, 0.13, 0.165] as V3, k: 0.1 }
+const CRANIUM = { c: [0, -0.02, 0] as V3, r: [0.17, 0.115, 0.165] as V3, k: 0.1 }
 const NAPE = { c: [-0.15, 0.0, 0] as V3, r: [0.12, 0.14, 0.13] as V3, k: 0.1 }
 const EAR = { c: [-0.03, 0.0, 0.162] as V3, r: [0.034, 0.05, 0.02] as V3, k: 0.014 }
 /** the face mask (painting only, head-local): a lobe round each eye under the brow, joined to the muzzle and chin, the
@@ -244,6 +248,9 @@ const NOSE_PAINT = 1.2
 /** the limbs' union blend with each other (tiny: no webs), and their blend onto the body */
 const LIMB_UNION_K = 0.008
 const LIMB_K = 0.06
+/** the arms' blend onto the body: tighter than the legs', so the upper arm hangs clear of the flank under the shoulder
+ * (a wide fillet there glued the arm to the chest down to the elbow, and it stretched into a web when the arm lifted) */
+const ARM_K = 0.035
 /**
  * The arm's muscles, blended over the arm's tube (each along its own bone: `at` is how far from the upper joint, `fwd`
  * and `out` offsets across it, `r` the radii along, forward and out, `k` the blend): a triceps mass at the back of the
@@ -313,6 +320,8 @@ function gorilaParts(spec: GorilaSpec, H: HeadFrame): Parts {
   const tu = H.hdir([-Math.sin(cr.tip), Math.cos(cr.tip), 0])
   const tf = H.hdir([Math.cos(cr.tip), Math.sin(cr.tip), 0])
   head.push(ellipsoid('crown', H.hat(cr.c), hr(cr.r), cr.k, [tf, tu, [0, 0, 1]]))
+  // (painted and skinned as the crown)
+  head.push(ellipsoid('crown', H.hat(spec.bun.c), hr(spec.bun.r), spec.bun.k, H.axes))
   head.push(ellipsoid('muzzle', H.hat(MUZZLE.c), hr(MUZZLE.r), MUZZLE.k, H.axes))
   for (const s of [1, -1]) head.push(ellipsoid('cheek', H.hat(side(CHEEK.c, s)), hr(CHEEK.r), CHEEK.k, H.axes))
   head.push(ellipsoid('nosePad', H.hat(NOSE_PAD.c), hr(NOSE_PAD.r), NOSE_PAD.k, H.axes))
@@ -396,21 +405,24 @@ function gorilaField(P: Parts): Field {
     const key = limbKey(p.name)
     groups.set(key, [...(groups.get(key) ?? []), p])
   }
-  const limbFields = [...groups.values()].map((list) => {
+  const limbFields = [...groups.entries()].map(([key, list]) => {
     const f = fieldOf(list.map((p) => (p.name.startsWith('arm') || p.name.startsWith('leg') ? { ...p, k: 0 } : p)))
     let c: V3 = [0, 0, 0]
     for (const p of list) c = add(c, p.bc, 1 / list.length)
     const r = Math.max(...list.map((p) => dist3(...p.bc, c) + p.br))
-    return { f, c, r }
+    return { f, c, r, arm: key.startsWith('A') }
   })
   return (x, y, z) => {
     const b = b0(x, y, z)
+    // the legs, then the arms (blended on tighter, ARM_K)
     let l = Infinity
+    let a = Infinity
     for (const g of limbFields) {
-      if (dist3(x, y, z, g.c) - g.r > Math.min(l, b + LIMB_K)) continue
-      l = smin(l, g.f(x, y, z), LIMB_UNION_K)
+      if (dist3(x, y, z, g.c) - g.r > Math.min(g.arm ? a : l, b + LIMB_K)) continue
+      if (g.arm) a = smin(a, g.f(x, y, z), LIMB_UNION_K)
+      else l = smin(l, g.f(x, y, z), LIMB_UNION_K)
     }
-    return smin(b, l, LIMB_K)
+    return smin(smin(b, l, LIMB_K), a, ARM_K)
   }
 }
 
@@ -433,6 +445,8 @@ const ANKLE = { bare: 0.12, bands: [0.14, 0.18], colors: ['magenta', 'turquoise'
 const ARMLET = { from: 0.74, bands: [0.76, 0.78, 0.8], colors: ['turquoise', 'magenta', 'marigold'] as Region[] }
 /** the cap's rim: a marigold band just under its edge (head-local height) */
 const CAP_RIM = 0.024
+/** the bun's tie: the band between these depths under the bun's centre (× its height) */
+const BUN_TIE = { top: 0.55, bottom: 0.95 }
 /** the rim stops this far forward (head-local x) */
 const CAP_RIM_FRONT = -0.02
 const HAND_PARTS = /^(fist|finger|thumb|foot|toe|bigtoe)/
@@ -470,10 +484,16 @@ function painter(spec: GorilaSpec, H: HeadFrame, P: Parts, pal: GorilaPalette, f
       if (nose.dist(...p) < 0.008 && l[1] < NOSE_PAD.c[1] + NOSE_PAD.r[1] * 1.05) return 'nose'
       // the brow ridge is the mask's over the eyes (its ends over the temples are fur)
       const b = spec.brow
+      // (the whole ridge: its top in the cap's colour read as a cap's brim)
       if (name === 'brow' && Math.abs(l[2]) + jit * 0.5 < (b.w + b.r * b.taper) * MASK.brow) return 'face'
       // the face mask: round each eye under the brow, down the muzzle and the chin, its edge following the lobes
       if (l[1] < b.y && mask(...p) + jit * 0.15 < MASK.pad * H.k) return 'face'
       // the cap: from just over the brow in the middle, rising to the sides and back (softly stepped by the jitter)
+      // the bun's tie: a band round its base, where the bun meets the crown
+      const bn = spec.bun
+      const bq = [(l[0] - bn.c[0]) / bn.r[0], (l[1] - bn.c[1]) / bn.r[1], (l[2] - bn.c[2]) / bn.r[2]] as const
+      const be = Math.hypot(...bq)
+      if (be < 1.35 && bq[1] + jit * 8 < -BUN_TIE.top && bq[1] + jit * 8 > -BUN_TIE.bottom) return 'magenta'
       const capAt = l[1] + jit * 0.3 - (cap.y + cap.slope * l[0] + cap.side * l[2] * l[2] + cap.vee * Math.abs(l[2]))
       if (capAt > 0) return 'cap'
       // (behind the brow only: beside it the rim broke into loose flecks against the mask)
@@ -1431,13 +1451,13 @@ export function beatPose(t: number, headYaw = 0, a: GorilaAmount = GORILA_AMOUNT
     const beat = 0.5 + 0.5 * Math.sin(2 * Math.PI * 2.1 * u + i * Math.PI)
     const slap = beating * beat ** 3
     // (in the chest's rest frame: reared up, the rest pose's underside at the front is the chest the hands slap, rest −x
-    // is down and rest −y is out in front. Each fist winds up out in front and a little to its side between slaps, so the
-    // two read as alternate blows, not a clap or a grab; the elbows point down and only a little out, the upper arms
-    // kept close to the flanks: flared wide, the shoulder's skin stretched into a sheet under the arm)
+    // is down and rest −y is out in front. Each fist swings wide, out in front and to its side between slaps, so the two
+    // read as alternate blows, not a clap or a grab; the elbows point down and out, not up: raised, the shoulder's skin
+    // stretched into a sheet under the arm)
     const inP = new THREE.Vector3(pv.slap[0], pv.slap[1], pv.slap[2] * s)
-    const outP = inP.clone().add(new THREE.Vector3(-0.02, -0.12, 0.13 * s))
+    const outP = inP.clone().add(new THREE.Vector3(0.02, -0.2, 0.26 * s))
     const target = outP.lerp(inP, slap)
-    const reach = reachArm(pv, i, target, new THREE.Vector3(-1, -0.15, 0.45 * s).normalize())
+    const reach = reachArm(pv, i, target, new THREE.Vector3(-1, -0.2, 0.7 * s).normalize())
     return mixArm(still(), reach, fold)
   }) as [ArmPose, ArmPose]
   pose.arm = arms
