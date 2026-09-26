@@ -1,9 +1,7 @@
 // PROTOTYPE — throwaway look test (see ./gente.ts): one candidate human per variant on a plain stage, or all of them in a
 // row. Copied from ../humano/HumanoStage.tsx.
 // ?variant=viejito|pinatero|chinelo|curandera|alebrijero|calavera|quijote|sancho|luchador|mariposa (← / →, or the bar)
-// ?view=front|threequarter|side|face|below|torso|legs|back|withfox|lineup|pair (Don Quijote and Sancho Panza)|options
-// ?look=… a character's option, for one that has them (Mariposa's heads: ./mariposa/heads; ↑ / ↓ or the second bar);
-// view=options stands all of them in a row, framed on their heads
+// ?view=front|threequarter|side|face|below|torso|legs|back|withfox|lineup|pair (Don Quijote and Sancho Panza)
 // ?clip=idle|walk|wave|hands|special (the character's own clip; also in the animation panel) · ?freeze=1 holds a
 // relaxed standing pose (screenshots).
 // ?wire=1 starts in the panel's mesh-only view.
@@ -20,12 +18,12 @@ import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
 import { CLIPS, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
-import { type Gente, type GenteVariant, type Look, OPTIONS, VARIANTS } from './gente'
+import { type Gente, type GenteVariant, VARIANTS } from './gente'
 import { MOTIONS, PAINTS } from './looks'
 import { poseOf } from './posing'
 import s from './Gente.module.css'
 
-export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'below' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'pair' | 'options'
+export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'below' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'pair'
 
 interface ViewConfig {
   bg: string
@@ -47,8 +45,6 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
   // Don Quijote and Sancho Panza side by side (see PAIR)
   pair: { bg: '#f4efe6', cam: [4.6, 1.35, -0.3], target: [0, 1.0, -0.3], fov: 30 },
-  // a character's options in a row, framed on their heads (in the kit's units: scaled with the figure, see OPTIONS_GAP)
-  options: { bg: '#f4efe6', cam: [7.2, 1.8, -0.4], target: [0, 1.4, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
   lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
@@ -139,16 +135,15 @@ const GENTE_ANIM: AnimSpec = {
   ],
 }
 
-export function GenteBody({ variant, look, anim, freeze }: { variant: GenteVariant; look?: Look; anim: AnimControls; freeze: boolean }) {
-  // a character's option bakes with it; the others keep their one-argument cache key
-  const h = useBaked('gente', ...((look && OPTIONS[variant] ? [variant, look] : [variant]) as [GenteVariant, Look?]))
+export function GenteBody({ variant, anim, freeze }: { variant: GenteVariant; anim: AnimControls; freeze: boolean }) {
+  const h = useBaked('gente', variant)
   return h ? <GenteModel h={h} anim={anim} freeze={freeze} /> : null
 }
 
 function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze: boolean }) {
   const env = useRoomEnv()
   const group = useMemo(() => {
-    const { mats, eyes } = PAINTS[h.variant](env, h.look)
+    const { mats, eyes } = PAINTS[h.variant](env)
     const g = new THREE.Group()
     // the bones, each at its pivot relative to its parent's, unrotated
     const byName = new Map(h.bones.map((b, i) => [b.name, i]))
@@ -262,59 +257,17 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
   )
 }
 
-/** view=options: a character's options stand this far apart (kit units, scaled with the figure) */
-const OPTIONS_GAP = 1.3
-
-/** a character's options (?look=): a second bar, ↑ / ↓ (an option's name starts with its key) */
-function LookBar({ variant, look, view, anim }: { variant: GenteVariant; look: Look; view: GenteView; anim: AnimControls }) {
-  const navigate = useNavigate()
-  const opts = OPTIONS[variant]!
-  const i = opts.keys.indexOf(look)
-  const go = (d: number) =>
-    navigate({ to: '/prototype/gente', search: { variant, look: opts.keys[(i + d + opts.keys.length) % opts.keys.length]!, view, clip: anim.clip in CLIPS || anim.clip === 'special' || anim.clip === 'recite' ? (anim.clip as HumanoClip | 'special' | 'recite') : undefined }, replace: true })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable) return
-      if (e.key === 'ArrowUp') (e.preventDefault(), go(-1))
-      if (e.key === 'ArrowDown') (e.preventDefault(), go(1))
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  })
-  if (!import.meta.env.DEV) return null
-  return (
-    <div className={`${sw.bar} ${s.lookBar}`}>
-      <button type="button" onClick={() => go(-1)} aria-label="Previous option">
-        ▲
-      </button>
-      <span>
-        {opts.names[look]}
-      </span>
-      <button type="button" onClick={() => go(1)} aria-label="Next option">
-        ▼
-      </button>
-    </div>
-  )
-}
-
 /** view=pair: Don Quijote and Sancho Panza, a stride apart */
 const PAIR = { quijote: 0.2, sancho: -0.75 }
 
-export function GenteStage({ variant, look, view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; look?: Look; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
+export function GenteStage({ variant, view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
   // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
   // and the fox comparison keep the scene's own scale
   const cfg = useMemo(() => {
     const c = VIEWS[view]
     const k = view === 'lineup' || view === 'withfox' || view === 'pair' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
-    const out = k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
-    // the options view backs off for a longer row (framed for four)
-    const n = view === 'options' ? (OPTIONS[variant]?.keys.length ?? 4) : 4
-    if (n <= 4) return out
-    const f = n / 4
-    const t = out.target
-    return { ...out, cam: [t[0] + (out.cam[0] - t[0]) * f, t[1] + (out.cam[1] - t[1]) * f, t[2] + (out.cam[2] - t[2]) * f] as V3 }
+    return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
   }, [view, variant])
   const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
@@ -336,12 +289,6 @@ export function GenteStage({ variant, look, view, bar = true, freeze = false, cl
               <GenteBody variant={v.key} anim={anim} freeze={freeze} />
             </group>
           ))
-        ) : view === 'options' && OPTIONS[variant] ? (
-          OPTIONS[variant]!.keys.map((k, i, all) => (
-            <group key={k} position={[0, 0, ((all.length - 1) / 2 - i) * OPTIONS_GAP * (MOTIONS[variant].size?.[1] ?? 1)]}>
-              <GenteBody variant={variant} look={k} anim={anim} freeze={freeze} />
-            </group>
-          ))
         ) : view === 'pair' ? (
           <>
             <group position={[0, 0, PAIR.quijote]}>
@@ -352,7 +299,7 @@ export function GenteStage({ variant, look, view, bar = true, freeze = false, cl
             </group>
           </>
         ) : (
-          <GenteBody variant={variant} look={look} anim={anim} freeze={freeze} />
+          <GenteBody variant={variant} anim={anim} freeze={freeze} />
         )}
         {view === 'withfox' && (
           <group position={FOX_AT}>
@@ -368,12 +315,9 @@ export function GenteStage({ variant, look, view, bar = true, freeze = false, cl
           ? `${VARIANTS.map((v) => v.key).join(' · ')} (left → right from the front)`
           : view === 'pair'
             ? 'Don Quijote · Sancho Panza'
-            : view === 'options' && OPTIONS[variant]
-              ? `${VARIANTS.find((v) => v.key === variant)!.name}, left → right: ${OPTIONS[variant]!.keys.map((k) => OPTIONS[variant]!.names[k]).join('  ·  ')}`
-              : `${VARIANTS.find((v) => v.key === variant)!.name}${OPTIONS[variant] ? ` · ${OPTIONS[variant]!.names[look ?? OPTIONS[variant]!.keys[0]!]}` : ''}`}
+            : VARIANTS.find((v) => v.key === variant)!.name}
       </div>
-      {bar && view !== 'lineup' && view !== 'pair' && view !== 'options' && <VariantBar variant={variant} view={view} anim={anim} />}
-      {bar && OPTIONS[variant] && view !== 'lineup' && view !== 'pair' && view !== 'options' && <LookBar variant={variant} look={look ?? OPTIONS[variant]!.keys[0]!} view={view} anim={anim} />}
+      {bar && view !== 'lineup' && view !== 'pair' && <VariantBar variant={variant} view={view} anim={anim} />}
     </div>
   )
 }

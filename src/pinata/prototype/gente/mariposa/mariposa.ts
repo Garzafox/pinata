@@ -1,13 +1,13 @@
 // PROTOTYPE — throwaway look test (see ../gente.ts): Mariposa, a little girl dressed as a monarch butterfly for the
-// Michoacán monarch festival. Her head is being redone (the user didn't like it at all): the options are
-// ./heads/<key>.ts, picked with ?look= (see ./heads/index.ts); two antenna bones stand ready for them (they bob).
+// Michoacán monarch festival. Her head is a carved and painted monarch alebrije helmet-mask (./head.ts), its antennae
+// on two bones of their own (they bob).
 // Paper-and-wire costume wings on her back, forewings over hindwings, on a bone each off the chest so they flap.
 // A black top printed with white dots, puff sleeves, an orange two-tier tutu printed like a wing (veins from the waist,
 // a dotted black hem), white socks, black Mary Janes, two short pigtails with orange bows. Built in the adult kit's
 // coordinates (../../humano/body.ts) with a child's big head, chunky hands and straight waist; the stage scales her
 // down (Motion.size in ./pose.ts). Node-safe: baked on the dev server.
 import * as THREE from 'three'
-import { HEADS, HEAD_KEYS, type HeadKey } from './heads/index'
+import { buildHead } from './head'
 import { simplifyMesh } from '../../paper/simplify'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import {
@@ -216,8 +216,7 @@ export const SLEEVE_UNTIL = -0.42
 export const SOCK_TOP = 0.15
 
 // ── the figure ───────────────────────────────────────────────────────────────────────────────────────────────────
-/** `head`: which head option (./heads/index.ts) */
-export function buildMariposa(head: HeadKey = HEAD_KEYS[0]!): Figure<string> {
+export function buildMariposa(): Figure<string> {
   const K = new Kit([SKIRT_BONE, ...WING_BONES, ...ANT_BONES])
 
   // chubby child's arms with big soft hands, bare only below the puff sleeves
@@ -226,7 +225,9 @@ export function buildMariposa(head: HeadKey = HEAD_KEYS[0]!): Figure<string> {
     const { at, dir } = sleeveEnd(s, SLEEVE_UNTIL)
     const arm: Part[] = [tube('upperarm', [j.shoulder, j.elbow], [0.056, 0.047], 0), tube('forearm', [j.elbow, j.wrist], [0.047, 0.035], 0.02), ...handParts(s, 0.0035)]
     const bare = arm.map((p) => cut(p, add(at, dir, -0.03), scale(dir, -1)))
-    K.add('skin', meshOf(bare, { h: 0.0055 }), ['chest', ...side(s, ...ARM)])
+    // the arm alone: the skin starts inside the sleeve, well down the upper arm, and any share of the chest there held
+    // it back as the arm rose, a wedge of skin hanging into the armpit under the sleeve (the user)
+    K.add('skin', meshOf(bare, { h: 0.0055 }), side(s, ...ARM))
   }
   K.neck()
 
@@ -337,11 +338,12 @@ export function buildMariposa(head: HeadKey = HEAD_KEYS[0]!): Figure<string> {
       info: NO_INFO,
     }
     // (a strap barely bends: thinned hard before it's weighted)
-    K.cloth('strap', lean(meshOf([within(grown(topU, 0.006), strap)], { h: 0.0045 }), 0.006), ['chest', ...side(s, 'upperarm')])
+    // on the chest alone: shared with the upper arm, it stretched into a flap under the arm when the arm rose
+    K.cloth('strap', lean(meshOf([within(grown(topU, 0.006), strap)], { h: 0.0045 }), 0.006), ['chest'])
   }
 
-  // ── the head: one of the options ──────────────────────────────────────────────────────────────────────────────
-  HEADS[head].build(K)
+  // ── the head: the monarch alebrije helmet (./head.ts) ─────────────────────────────────────────────────────────
+  buildHead(K)
 
   return K.done('mariposa')
 }

@@ -1,14 +1,12 @@
-// PROTOTYPE — throwaway look test (see ./c.ts): the alebrije head's materials, one set per variation (C1…C3). Painted
-// copal wood, satin, never lacquered. The helmet is the monarch's head: black, a row of white dots round its lower
-// edge, an orange stripe over the crown; the Oaxacan fine patterning (dots, thin lines, little triangles, petals) stays
-// round the sides and back, the face between the eyes calm (C2 wears an orange face plate there, edged black and
-// dotted white). The compound-eye domes: orange facets in fine black rays round a white eye whose big pupil glances
-// and blinks (uLook, uBlink). Every pattern is branch-free, measured along the curve.
+// PROTOTYPE — throwaway look test (see ./head.ts): the head's materials. Painted copal wood, satin, never lacquered. The
+// helmet is the monarch's head: black, a row of white dots round its lower edge, an orange stripe over the crown; the
+// Oaxacan fine patterning (dots, thin lines, little triangles, petals) stays round the sides and back, the face between
+// the eyes calm. The compound-eye domes: orange facets in fine black rays round a white eye whose big pupil glances and
+// blinks (uLook, uBlink). Every pattern is branch-free, measured along the curve.
 import * as THREE from 'three'
-import type { V3 } from '../../../paper/sdf'
-import { type PaintSpec, paintMaterial, plainMaterial } from '../../../humano/paint'
-import type { HeadPaint } from './paints'
-import { type CGeo, type CKey, C_CLUB, C_GEO } from './c'
+import type { V3 } from '../../paper/sdf'
+import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial } from '../../humano/paint'
+import { type CGeo, C_CLUB, GEO } from './head'
 
 const f = (x: number) => x.toFixed(4)
 const v3 = (p: V3) => `vec3(${p.map(f).join(', ')})`
@@ -27,14 +25,11 @@ float dots(float u, float dv, float period, float rad) { return fill(length(vec2
 const WOOD = { envIntensity: 0.2 }
 const bumpWood = /* glsl */ `float bump(vec3 p) { return 0.0003 * sin(p.y * 170.0 + fbm(p * 6.0) * 8.0) + 0.0005 * fbm(p * 40.0); }`
 
-/** the helmet: black, the dotted rim, the patterned band round the back and sides, the crown stripe, a flower each side;
- * `plate` adds C2's orange face plate round the eyes */
-function maskSpec(G: CGeo, plate: boolean): PaintSpec {
+/** the helmet: black, the dotted rim, the patterned band round the back and sides, the crown stripe, a flower each side */
+function maskSpec(G: CGeo): PaintSpec {
   const H = G.S.helm
   const E = G.eyes[0]!
   const R = H.r[2]
-  // C2's plate: an oval on the face round the eyes and the proboscis, edged black, dotted white
-  const pc = E.p[1] - 0.03
   return {
     ...WOOD,
     paint: /* glsl */ `
@@ -69,8 +64,8 @@ function maskSpec(G: CGeo, plate: boolean): PaintSpec {
     // (below the centre at the back it runs on past π rather than jumping to −π)
     float a = atan(q.y, q.x);
     a += 6.2832 * step(a, -1.5708);
-    float a0 = ${f(plate ? 0.5 : 0.98)};
-    float sw = ${f(plate ? 0.04 : 0.036)} * smoothstep(a0, a0 + 0.32, a);
+    float a0 = 0.98;
+    float sw = 0.036 * smoothstep(a0, a0 + 0.32, a);
     float inB = step(0.0, vb - 1.1) * step(a0, a);
     float st = inB * fill(az - sw);
     col = mix(col, ORANGE * (0.93 + 0.09 * fbm(p * 9.0)), st);
@@ -90,15 +85,6 @@ function maskSpec(G: CGeo, plate: boolean): PaintSpec {
     col = mix(col, ORANGE, side * fill(fr - 0.025));
     col = mix(col, WHT, side * fill(length(vec2((fract(fa * 7.0 / 6.2832) - 0.5) * 6.2832 * 0.016 / 7.0, fr - 0.016)) - 0.0027));
     col = mix(col, YEL, side * fill(fr - 0.0075));
-    // ── (C2) the orange face plate: an oval round the eyes, over the brow and down to the proboscis
-    float front = ${plate ? '1.0' : '0.0'} * smoothstep(0.0, 0.12, n.x);
-    float od = (length(vec2((p.y - ${f(pc)}) / 0.13, p.z / 0.185)) - 1.0) * 0.13;
-    float pl = front * fill(od);
-    col = mix(col, ORANGE * (0.93 + 0.09 * fbm(p * 9.0)), pl);
-    // (the crown stripe runs into it through its border)
-    col = mix(col, INK, front * fill(abs(od + 0.004) - 0.004) * (1.0 - fill(az - sw - 0.004) * step(a0, a)));
-    float pa = atan(p.z, p.y - ${f(pc)});
-    col = mix(col, WHT, pl * fill(length(vec2((fract(pa * 26.0 / 6.2832) - 0.5) * 0.024, od + 0.017)) - 0.0042));
     // ── inside the rim, underneath: dark bare wood
     col = mix(col, vec3(0.16, 0.1, 0.07), smoothstep(-0.55, -0.8, n.y) * step(v, 0.02));
     return vec4(col, 0.66);
@@ -176,7 +162,7 @@ function rimSpec(G: CGeo): PaintSpec {
   }
 }
 
-/** the proboscis: ringed (orange on black for C1, black on C2's orange plate) */
+/** the proboscis: orange, ringed black */
 function coilSpec(G: CGeo, base: string, ring: string): PaintSpec {
   return {
     ...WOOD,
@@ -220,11 +206,9 @@ function antennaSpec(G: CGeo): PaintSpec {
   }
 }
 
-/** the girl's face: skin and a small smile; with a nose (C3), rosy cheeks, and her hair round the back */
+/** the girl's chin: skin and a small smile */
 function faceSpec(G: CGeo): PaintSpec {
   const F = G.S.face
-  const full = F.nose ? 1 : 0
-  const cheekY = F.mouth + 0.034
   return {
     paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
@@ -232,28 +216,18 @@ function faceSpec(G: CGeo): PaintSpec {
     float front = smoothstep(0.4, 0.7, n.x);
     // the smile: a curve, with little dimples at its corners
     float sy = p.y - (${f(F.mouth)} + ${f(F.smile)} * p.z * p.z);
-    float mw = ${f(full ? 0.034 : 0.02)};
+    float mw = 0.02;
     vec3 lip = vec3(0.45, 0.13, 0.12);
     col = mix(col, lip, front * fill(abs(sy) - 0.0024) * fill(abs(p.z) - mw));
-    col = mix(col, lip, ${f(full)} * front * fill(length(vec2(abs(p.z) - mw - 0.002, sy - 0.004)) - 0.0028));
-    // rosy cheeks
-    float ck = length(vec2(p.y - ${f(cheekY)}, abs(p.z) - 0.085));
-    col = mix(col, vec3(0.9, 0.48, 0.42), ${f(full)} * 0.55 * smoothstep(0.034, 0.008, ck) * smoothstep(0.1, 0.4, n.x));
-    // her hair round the back of the head (under the helmet's back edge)
-    float hairA = ${f(full)} * smoothstep(0.004, -0.012, p.x - 0.03 - 0.25 * (p.y - ${f(F.mouth)}));
-    vec3 hc = vec3(0.13, 0.085, 0.07) * (0.8 + 0.4 * fbm(vec3(p.x * 30.0, p.y * 220.0, p.z * 30.0)));
-    col = mix(col, hc, hairA);
-    return vec4(col, mix(0.62, 0.7, hairA));
+    return vec4(col, 0.62);
   }`,
   }
 }
 
-/** the collar: C1 black fur flecked with white; C2 beads, orange and black in turn; C3 a black piping dotted white */
-function collarSpec(G: CGeo): PaintSpec {
-  const C = G.S.collar
-  if (C.kind === 'ruff')
-    return {
-      paint: /* glsl */ `
+/** the ruff: black fur flecked with white */
+function collarSpec(): PaintSpec {
+  return {
+    paint: /* glsl */ `
   ${PALETTE}
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = INK * (0.8 + 0.45 * fbm(p * 160.0));
@@ -261,31 +235,8 @@ function collarSpec(G: CGeo): PaintSpec {
     col = mix(col, WHT * (0.85 + 0.15 * fbm(p * 200.0)), fill(c.x - 0.2 - 0.06 * fbm(p * 150.0)) * step(0.55, c.y));
     return vec4(col, 0.9);
   }`,
-      bump: /* glsl */ `float bump(vec3 p) { return 0.0008 * fbm(p * 180.0); }`,
-      envIntensity: 0.15,
-    }
-  if (C.kind === 'beads')
-    return {
-      ...WOOD,
-      paint: /* glsl */ `
-  ${PALETTE}
-  vec4 paint(vec3 p, vec3 n) {
-    float a = atan(p.z, p.x - 0.004) / 6.2832 * ${f(C.n ?? 18)} + 0.5;
-    float k = mod(floor(a), 2.0);
-    vec3 col = mix(ORANGE, INK, k);
-    return vec4(wood(p, col), 0.55);
-  }`,
-    }
-  return {
-    ...WOOD,
-    paint: /* glsl */ `
-  ${PALETTE}
-  vec4 paint(vec3 p, vec3 n) {
-    float u = atan(p.z, p.x - 0.004) * ${f(C.R)};
-    vec3 col = wood(p, INK);
-    col = mix(col, WHT, dots(u, p.y - ${f(C.y)} + 0.004 * smoothstep(-0.02, 0.06, p.x), 0.02, 0.0045));
-    return vec4(col, 0.66);
-  }`,
+    bump: /* glsl */ `float bump(vec3 p) { return 0.0008 * fbm(p * 180.0); }`,
+    envIntensity: 0.15,
   }
 }
 
@@ -297,25 +248,19 @@ const hair: PaintSpec = {
   }`,
 }
 
-function paintFor(k: CKey): HeadPaint {
-  const G = C_GEO[k]
-  const pre = G.S.pre
-  const plate = k === 'C2'
-  return (env, eyes) => {
-    const P = (s: PaintSpec) => paintMaterial(s, env)
-    return {
-      [`${pre}Mask`]: P(maskSpec(G, plate)),
-      [`${pre}Eye`]: P(eyeSpec(G, { uLook: { value: eyes.look }, uBlink: eyes.blink })),
-      [`${pre}Rim`]: P(rimSpec(G)),
-      [`${pre}Coil`]: P(plate ? coilSpec(G, 'INK', 'WHT') : coilSpec(G, 'ORANGE', 'INK')),
-      [`${pre}Antenna`]: P(antennaSpec(G)),
-      [`${pre}Face`]: P(faceSpec(G)),
-      [`${pre}Collar`]: P(collarSpec(G)),
-      [`${pre}Hair`]: P(hair),
-      [`${pre}Bow`]: plainMaterial('#ef8418', 0.68),
-    }
+/** every piece key ./head.ts makes; `eyes` are the stage-driven glance/blink uniforms */
+export function headMaterials(env: THREE.Texture | null, eyes: PaintedEyes): Materials {
+  const G = GEO
+  const P = (s: PaintSpec) => paintMaterial(s, env)
+  return {
+    cMask: P(maskSpec(G)),
+    cEye: P(eyeSpec(G, { uLook: { value: eyes.look }, uBlink: eyes.blink })),
+    cRim: P(rimSpec(G)),
+    cCoil: P(coilSpec(G, 'ORANGE', 'INK')),
+    cAntenna: P(antennaSpec(G)),
+    cFace: P(faceSpec(G)),
+    cCollar: P(collarSpec()),
+    cHair: P(hair),
+    cBow: plainMaterial('#ef8418', 0.68),
   }
 }
-
-/** each variation's materials */
-export const C_PAINTS: Record<CKey, HeadPaint> = { C1: paintFor('C1'), C2: paintFor('C2'), C3: paintFor('C3') }

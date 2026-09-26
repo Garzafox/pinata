@@ -10,7 +10,7 @@
 //   quijote    · Don Quijote: a carved wooden face with a talking jaw under Mambrino's tin basin, punched-tin armour, a lance; tall, thin
 //   sancho     · Sancho Panza: carved by Quijote's carver, short and round, straw hat, a jaw that chews
 //   luchador   · a kid: a papier-mâché luchador helmet-mask, a cape, boots
-//   mariposa   · a kid dressed as a monarch, paper wings on her back; her head being redone (options: ./mariposa/heads)
+//   mariposa   · a kid dressed as a monarch: a carved monarch alebrije helmet-mask, paper wings on her back
 //   pirata1    · background pirate 1: a round carved figure, clean-shaven, a felt hat (built as a Sancho option)
 //   guardia1   · background medieval guard 1: a carved squire in a punched-tin kettle hat (built as a Sancho option)
 // Taller, rounder or smaller figures are the one adult body kit scaled on the stage (Motion.size in ./special.ts).
@@ -21,7 +21,6 @@ import { buildCalavera } from './calavera/calavera'
 import { buildChinelo } from './chinelo/chinelo'
 import { buildCurandera } from './curandera/curandera'
 import { buildLuchador } from './luchador/luchador'
-import { HEAD_KEYS as MARIPOSA_HEAD_KEYS, HEAD_NAMES as MARIPOSA_HEAD_NAMES, type HeadKey as MariposaHeadKey } from './mariposa/heads/index'
 import { buildMariposa } from './mariposa/mariposa'
 import { buildPinatero } from './pinatero/pinatero'
 import { buildQuijote } from './quijote/quijote'
@@ -47,11 +46,9 @@ export const VARIANTS: { key: GenteVariant; name: string }[] = [
   { key: 'guardia1', name: 'Background medieval guard 1' },
 ]
 
-/** a character's options, when it has them (Mariposa's heads: ./mariposa/heads) */
-export type Look = MariposaHeadKey
-export type Gente = Figure<GenteVariant> & { look?: Look }
+export type Gente = Figure<GenteVariant>
 
-const BUILDERS: Record<GenteVariant, (look?: Look) => Figure<string>> = {
+const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
   viejito: buildViejito,
   pinatero: buildPinatero,
   chinelo: buildChinelo,
@@ -61,17 +58,11 @@ const BUILDERS: Record<GenteVariant, (look?: Look) => Figure<string>> = {
   quijote: buildQuijote,
   sancho: buildSancho,
   luchador: buildLuchador,
-  mariposa: (look) => buildMariposa(look),
+  mariposa: buildMariposa,
   pirata1: buildPirata1,
   guardia1: buildGuardia1,
 }
 
-/** `look`: an option, for a character that has them (see OPTIONS) */
-export function buildGente(variant: GenteVariant = 'viejito', look?: Look): Gente {
-  return { ...BUILDERS[variant](look), variant, look }
-}
-
-/** the characters with options to pick from, their keys and names (the stage's second bar, ?look=, view=options) */
-export const OPTIONS: Partial<Record<GenteVariant, { keys: Look[]; names: Record<Look, string> }>> = {
-  mariposa: { keys: MARIPOSA_HEAD_KEYS, names: MARIPOSA_HEAD_NAMES },
+export function buildGente(variant: GenteVariant = 'viejito'): Gente {
+  return { ...BUILDERS[variant](), variant }
 }

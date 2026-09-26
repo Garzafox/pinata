@@ -1,7 +1,7 @@
 // PROTOTYPE — throwaway look test (see ./gente.ts): per character, its materials and its motion (browser side).
 import type * as THREE from 'three'
 import type { Materials, PaintedEyes } from '../humano/paint'
-import type { GenteVariant, Look } from './gente'
+import type { GenteVariant } from './gente'
 import { materials as guardia1Paint } from './guardia1/paint'
 import { MOTION as guardia1Motion } from './guardia1/pose'
 import { materials as pirata1Paint } from './pirata1/paint'
@@ -28,7 +28,7 @@ import { MOTION as pinateroMotion } from './pinatero/pose'
 import { materials as viejitoPaint } from './viejito/paint'
 import { MOTION as viejitoMotion } from './viejito/pose'
 
-type Paint = (env: THREE.Texture | null, look?: Look) => { mats: Materials; eyes: PaintedEyes | null }
+type Paint = (env: THREE.Texture | null) => { mats: Materials; eyes: PaintedEyes | null }
 
 export const PAINTS: Record<GenteVariant, Paint> = {
   viejito: viejitoPaint,
@@ -40,7 +40,7 @@ export const PAINTS: Record<GenteVariant, Paint> = {
   quijote: quijotePaint,
   sancho: sanchoPaint,
   luchador: luchadorPaint,
-  mariposa: (env, look) => mariposaPaint(env, look),
+  mariposa: mariposaPaint,
   pirata1: pirata1Paint,
   guardia1: guardia1Paint,
 }

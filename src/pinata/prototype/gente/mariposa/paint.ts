@@ -1,14 +1,12 @@
 // PROTOTYPE — throwaway look test (see ./mariposa.ts): Mariposa's materials. The monarch's wing plan (the garden's
 // monarca: orange panes burnt by the root, smooth black veins, a black border with a row of white dots, a black apex
-// with two pale spots) is one GLSL pattern of plan coordinates (WING_GLSL, exported for the head options to paint
-// with), used on the costume's paper plates. The head's materials are its option's (./heads/<key>.paint.ts). Cloth: a black top and puff sleeves printed with white dots, an orange tutu printed like a
+// with two pale spots) is one GLSL pattern of plan coordinates (WING_GLSL), used on the costume's paper plates. The head's materials are ./headPaint.ts's. Cloth: a black top and puff sleeves printed with white dots, an orange tutu printed like a
 // wing, white socks, patent Mary Janes. Every pattern is branch-free, measured along the curve.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
 import { joints, upperArmDir } from '../../humano/body'
 import type { V3 } from '../../paper/sdf'
-import { HEAD_PAINTS } from './heads/paints'
-import { HEAD_KEYS, type HeadKey } from './heads/index'
+import { headMaterials } from './headPaint'
 import { FORE, FORE_VEINS, HIND, HIND_VEINS, ROOT, SKIRT, SZ, SLEEVE_UNTIL, TIERS, type Tier, WINGS, spline, wingAxes } from './mariposa'
 
 type P2 = [number, number]
@@ -71,7 +69,7 @@ float ${name}_dist(vec2 p) {
 }`
 }
 
-export const WING_GLSL = /* glsl */ `
+const WING_GLSL = /* glsl */ `
 ${polyGlsl('FOREP', spline(FORE, 5, true))}
 ${polyGlsl('HINDP', spline(HIND, 5, true))}
 ${linesGlsl('FOREV', FORE_VEINS.map((v) => spline(v, 4, false)))}
@@ -236,8 +234,7 @@ const BODY_SPEC: PaintSpec = {
   }`,
 }
 
-/** `head`: the head option; its own materials join the body's */
-export function materials(env: THREE.Texture | null, head: HeadKey = HEAD_KEYS[0]!): { mats: Materials; eyes: PaintedEyes | null } {
+export function materials(env: THREE.Texture | null): { mats: Materials; eyes: PaintedEyes | null } {
   const P = (s: PaintSpec) => paintMaterial(s, env)
   const eyes: PaintedEyes = { look: new THREE.Vector2(), blink: { value: 0 } }
   const two = (m: THREE.Material) => Object.assign(m, { side: THREE.DoubleSide })
@@ -261,7 +258,7 @@ export function materials(env: THREE.Texture | null, head: HeadKey = HEAD_KEYS[0
       }),
       shoe: new THREE.MeshPhysicalMaterial({ color: '#191416', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15, envMap: env, envMapIntensity: 0.9 }),
       button: plainMaterial('#f2ede2', 0.35),
-      ...HEAD_PAINTS[head](env, eyes),
+      ...headMaterials(env, eyes),
     },
   }
 }

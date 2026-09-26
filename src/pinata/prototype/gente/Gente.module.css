@@ -15,8 +15,3 @@
   font: 600 13px system-ui, sans-serif;
   pointer-events: none;
 }
-
-/* a character's options' bar sits above the variant bar */
-.lookBar {
-  bottom: 64px !important;
-}

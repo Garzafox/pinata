@@ -1,21 +1,15 @@
-// PROTOTYPE — throwaway look test (see ./index.ts): Mariposa's head option C, "Alebrije", in three variations. The
-// garden's human formula taken literally: the whole head is a carved and painted copal-wood monarch, a creature
-// helmet-mask in the Oaxacan alebrije manner (see ./c.paint.ts). A big round black head, two round compound-eye domes
-// set in turquoise rims (painted pupils that glance and blink), a small curled proboscis between them, two long
-// club-tipped antennae on the 'antR' / 'antL' bones, short dark braids with orange bows peeking out at the back.
-// The user liked it and asked for variations: the eyes closer together, a shorter neck, a smaller necklace. So in all
-// three the domes face forward with a narrow gap, the helmet sits low on her neck, and the collar is slim:
-//   C1 · faithful fix     the head as it was with only those three changes; a slim fuzzy dotted ruff
-//   C2 · round and cute   a rounder helmet, bigger domes nearly touching, an orange face plate; a string of beads
-//   C3 · shows her face   a smaller helmet like a hood, the domes big goggles over her eyes, her cheeks, nose, smile
-//                         and chin below; a slim piped collar
-// Node-safe: baked on the dev server.
+// PROTOTYPE — throwaway look test (see ../gente.ts): Mariposa's head, picked by the user from six (C1 of the "Alebrije"
+// family; the rest are in the history: commits 8a5be1b, aa8533a). The garden's human formula taken literally: the
+// whole head is a carved and painted copal-wood monarch, a creature helmet-mask in the Oaxacan alebrije manner (see
+// ./headPaint.ts). A big round black head, two round compound-eye domes set close in turquoise rims (painted pupils that
+// glance and blink), a small curled proboscis between them, two long club-tipped antennae on the 'antR' / 'antL' bones,
+// her chin and a small smile under the front edge, a slim fuzzy dotted ruff at her neck, short dark braids with orange
+// bows peeking out at the back. The helmet sits low, so little neck shows. Node-safe: baked on the dev server.
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
-import { NO_INFO, SIDES, add, cross, lerp3, meshOf, mergeGeos, norm, sub, vnoise } from '../../../humano/body'
-import { simplifyMesh } from '../../../paper/simplify'
-import type { Kit } from '../../../humano/body'
-import type { MariposaHead } from './index'
+import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
+import { NO_INFO, SIDES, add, cross, lerp3, meshOf, mergeGeos, norm, sub, vnoise } from '../../humano/body'
+import { simplifyMesh } from '../../paper/simplify'
+import type { Kit } from '../../humano/body'
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const smooth = (a: number, b: number, x: number) => {
@@ -40,12 +34,8 @@ function kept(geos: THREE.BufferGeometry[]) {
   return g
 }
 
-// ── the variations' measurements (./c.paint.ts paints from them) ──────────────────────────────────────────────────
-export type CKey = 'C1' | 'C2' | 'C3'
+// ── the head's measurements (./headPaint.ts paints from them) ──────────────────────────────────────────────────
 export interface CSpec {
-  /** piece-key prefix: 'c1' → c1Mask, c1Eye… */
-  pre: string
-  name: string
   helm: {
     c: V3
     r: V3
@@ -66,53 +56,27 @@ export interface CSpec {
   }
   /** the proboscis: its height, coil radius and wire radius */
   coil: { y: number; R: number; r: number }
-  /** the girl's face under the front edge: the chin (C1, C2) or her whole lower face (C3, with a nose and cheeks) */
-  face: { c: V3; r: V3; mouth: number; smile: number; nose?: { c: V3; r: V3 } }
-  /** the neck's collar */
-  collar: { kind: 'ruff' | 'beads' | 'band'; y: number; R: number; r: number; n?: number }
+  /** the girl's face under the front edge: her chin and a small smile */
+  face: { c: V3; r: V3; mouth: number; smile: number }
+  /** the fuzzy ruff round her neck */
+  collar: { y: number; R: number; r: number }
   /** the antennae's roots: the direction from the helmet's centre (right side) */
   ant: V3
   /** the braids: moved down by dy */
   braid: { dy: number }
 }
 
-export const C_SPECS: Record<CKey, CSpec> = {
-  C1: {
-    pre: 'c1',
-    name: 'C1 · faithful fix',
-    helm: { c: [0.035, 1.488, 0], r: [0.195, 0.2, 0.207], back: 1.296, front: 1.39, rise: [0.0, 0.2] },
-    eye: { R: 0.092, dir: [0.845, 0.1, 0.525], sink: 0.036, rim: 0.0085 },
-    coil: { y: 1.41, R: 0.022, r: 0.006 },
-    face: { c: [0.078, 1.378, 0], r: [0.094, 0.078, 0.098], mouth: 1.347, smile: 22 },
-    collar: { kind: 'ruff', y: 1.276, R: 0.058, r: 0.0145 },
-    ant: [0.28, 1, 0.3],
-    braid: { dy: -0.056 },
-  },
-  C2: {
-    pre: 'c2',
-    name: 'C2 · round and cute',
-    helm: { c: [0.03, 1.5, 0], r: [0.212, 0.212, 0.216], back: 1.296, front: 1.393, rise: [0.0, 0.2] },
-    eye: { R: 0.106, dir: [0.87, 0.13, 0.5], sink: 0.042, rim: 0.0085 },
-    coil: { y: 1.408, R: 0.021, r: 0.0058 },
-    face: { c: [0.086, 1.383, 0], r: [0.096, 0.08, 0.1], mouth: 1.35, smile: 20 },
-    collar: { kind: 'beads', y: 1.274, R: 0.063, r: 0.0105, n: 18 },
-    ant: [0.26, 1, 0.3],
-    braid: { dy: -0.054 },
-  },
-  C3: {
-    pre: 'c3',
-    name: 'C3 · shows her face',
-    helm: { c: [0.02, 1.54, 0], r: [0.185, 0.178, 0.196], back: 1.37, front: 1.49, rise: [-0.04, 0.11] },
-    eye: { R: 0.084, dir: [0.87, -0.12, 0.5], sink: 0.03, rim: 0.0078 },
-    coil: { y: 1.61, R: 0.0, r: 0.0 },
-    face: { c: [0.042, 1.418, 0], r: [0.155, 0.128, 0.152], mouth: 1.366, smile: 16, nose: { c: [0.196, 1.422, 0], r: [0.022, 0.018, 0.024] } },
-    collar: { kind: 'band', y: 1.276, R: 0.06, r: 0.0105 },
-    ant: [0.2, 1, 0.3],
-    braid: { dy: -0.03 },
-  },
+export const SPEC: CSpec = {
+  helm: { c: [0.035, 1.488, 0], r: [0.195, 0.2, 0.207], back: 1.296, front: 1.39, rise: [0.0, 0.2] },
+  eye: { R: 0.092, dir: [0.845, 0.1, 0.525], sink: 0.036, rim: 0.0085 },
+  coil: { y: 1.41, R: 0.022, r: 0.006 },
+  face: { c: [0.078, 1.378, 0], r: [0.094, 0.078, 0.098], mouth: 1.347, smile: 22 },
+  collar: { y: 1.276, R: 0.058, r: 0.0145 },
+  ant: [0.28, 1, 0.3],
+  braid: { dy: -0.056 },
 }
 
-/** everything measured off a variation's helmet: its edge, the domes, the proboscis, the antennae */
+/** everything measured off the helmet: its edge, the domes, the proboscis, the antennae */
 function measure(S: CSpec) {
   const H = S.helm
   const edge = (x: number) => H.back + (H.front - H.back) * smooth(H.rise[0], H.rise[1], x)
@@ -134,7 +98,7 @@ function measure(S: CSpec) {
   return { S, core, edge, eyes, coil, antPath }
 }
 export type CGeo = ReturnType<typeof measure>
-export const C_GEO: Record<CKey, CGeo> = { C1: measure(C_SPECS.C1), C2: measure(C_SPECS.C2), C3: measure(C_SPECS.C3) }
+export const GEO: CGeo = measure(SPEC)
 
 export const C_ANT_R = 0.0085
 export const C_CLUB = { len: 0.036, r: 0.021 }
@@ -183,7 +147,7 @@ function braidParts(dy: number): { hair: Part[]; bows: Part[] } {
 // ── the head ─────────────────────────────────────────────────────────────────────────────────────────────────────
 function build(G: CGeo, K: Kit) {
   const { S, core, edge } = G
-  const key = (k: string) => S.pre + k
+  const key = (k: string) => 'c' + k
   // the helmet: a round head, its lower edge rounded off, riding up in front
   const helm: Part = { ...core, br: core.br + 0.02, dist: (x, y, z) => smax(core.dist(x, y, z), edge(x) - y, 0.014) }
   K.rigid(key('Mask'), lean(meshOf([helm], { h: 0.0055 }), 0.0022))
@@ -204,8 +168,8 @@ function build(G: CGeo, K: Kit) {
   K.rigid(key('Eye'), kept(domes))
   K.rigid(key('Rim'), kept(rims))
 
-  // the proboscis: a watch-spring coil in the face's plane, its outer end rising into the face (C3 has none: her nose)
-  if (S.coil.R > 0) {
+  // the proboscis: a watch-spring coil in the face's plane, its outer end rising into the face
+  {
     const coil: V3[] = []
     const N = 40
     const turns = 1.75
@@ -222,37 +186,24 @@ function build(G: CGeo, K: Kit) {
   // the girl's face under the front edge
   const F = S.face
   const face: Part[] = [ellipsoid('face', F.c, F.r, 0)]
-  if (F.nose) face.push(ellipsoid('nose', F.nose.c, F.nose.r, 0.018))
   K.rigid(key('Face'), lean(meshOf(face, { h: 0.004 }), 0.0022))
 
   // the collar round her neck, on the neck's bone, sitting on the top's neckline
   const C = S.collar
-  if (C.kind === 'beads') {
-    // a string of round beads, dipping a little in front
-    const n = C.n ?? 18
-    const beads: THREE.BufferGeometry[] = []
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2
-      const dip = -0.012 * (0.5 + 0.5 * Math.cos(a))
-      beads.push(new THREE.SphereGeometry(C.r, 9, 6).translate(0.004 + C.R * Math.cos(a) * 0.96, C.y + dip, C.R * Math.sin(a)))
-    }
-    K.rigid(key('Collar'), kept(beads), 'neck')
-  } else {
-    const ring: Part = {
-      name: 'collar',
-      k: 0,
-      bc: [0.004, C.y, 0],
-      br: C.R + C.r + 0.02,
-      dist: (x, y, z) => {
-        const dip = -0.008 * clamp01(0.5 + 0.5 * (x - 0.004) / C.R)
-        return Math.hypot(Math.hypot((x - 0.004) / 0.96, z) - C.R, (y - C.y - dip) * (C.kind === 'ruff' ? 1.1 : 0.9)) - C.r
-      },
-      info: NO_INFO,
-    }
-    const fuzz = (x: number, y: number, z: number) => 0.002 - 0.006 * vnoise(x * 80, y * 80, z * 80)
-    const mesh = C.kind === 'ruff' ? meshOf([ring], { h: 0.0032, bumps: fuzz }) : meshOf([ring], { h: 0.0032 })
-    K.rigid(key('Collar'), lean(mesh, 0.0022), 'neck')
+  const ring: Part = {
+    name: 'collar',
+    k: 0,
+    bc: [0.004, C.y, 0],
+    br: C.R + C.r + 0.02,
+    dist: (x, y, z) => {
+      const dip = -0.008 * clamp01(0.5 + 0.5 * (x - 0.004) / C.R)
+      return Math.hypot(Math.hypot((x - 0.004) / 0.96, z) - C.R, (y - C.y - dip) * 1.1) - C.r
+    },
+    info: NO_INFO,
   }
+  const fuzz = (x: number, y: number, z: number) => 0.002 - 0.006 * vnoise(x * 80, y * 80, z * 80)
+  const mesh = meshOf([ring], { h: 0.0032, bumps: fuzz })
+  K.rigid(key('Collar'), lean(mesh, 0.0022), 'neck')
 
   // the antennae, each on its bone: a stalk, a socket at the root, a long club at the tip
   for (const s of SIDES) {
@@ -277,9 +228,7 @@ function build(G: CGeo, K: Kit) {
   K.cloth(key('Bow'), meshOf(bows, { h: 0.0035 }), ['head', 'neck', 'chest'])
 }
 
-/** the three variations of the alebrije head (the user liked it and asked for more) */
-export const C_HEADS: Record<CKey, MariposaHead> = {
-  C1: { name: C_SPECS.C1.name, build: (K) => build(C_GEO.C1, K) },
-  C2: { name: C_SPECS.C2.name, build: (K) => build(C_GEO.C2, K) },
-  C3: { name: C_SPECS.C3.name, build: (K) => build(C_GEO.C3, K) },
+/** the head: everything on the head bone, the antennae on theirs, the ruff on the neck */
+export function buildHead(K: Kit) {
+  build(GEO, K)
 }
