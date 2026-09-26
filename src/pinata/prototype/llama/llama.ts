@@ -768,17 +768,18 @@ export const MOUTH_INK: Ink = [
  * jaw. Inside the pocket, and hidden while the jaw is shut (see TONGUE_SHOWS), so it never peeks between the lips.
  */
 export const TONGUE_SHOWS = 0.04
-const TONGUE = { in: 0.045, len: 0.026, wide: 0.032, thick: 0.008, sink: 0.004 }
+const TONGUE = { in: 0.06, len: 0.04, wide: 0.034, thick: 0.009, sink: 0.004 }
 /**
  * The mouth opens (the eat clip): the burro's slit (see SLIT in ../burro/burro.ts), a thin slab cut in along the
- * mouth line into a shallow pocket, its mid-surface the line's own head-local height, so the lips part exactly along
- * it. `h` is its half-height at the lips (two mesher cells keep them apart), down to `corner` × that at the corners
- * (over `taper` from them: they fuse there, and the cheek stretches instead), growing by `grow` per unit in, up to
- * `hMax`; it reaches `depth` in from the line (only `depthMid` down the middle, where head-local |z| < `core`, so a
- * solid core stays between the sides and nothing shows through from the side), and ends at the corners, head-local x
- * `back`, its edges rounded by `k` (round, so the open lips curl into the mouth rather than end in a torn edge).
+ * mouth line, its mid-surface at the lips the line's own head-local height, so the lips part exactly along it. Unlike
+ * the burro's pocket it runs right through the muzzle from side to side (the user: open, you should see through the
+ * gap between the jaws, not a dark ball; shut, the pressed lips seal it, see JAW_SHUT). `h` is its half-height at the
+ * lips (two mesher cells keep them apart), down to `corner` × that at the corners (over `taper` from them: they fuse
+ * there, and the cheek stretches instead), growing by `grow` per unit in, up to `hMax`, upward only (the floor stays
+ * level with the lower lip); it ends at the corners, head-local x `back`, its edges rounded by `k` (round, so the open
+ * lips curl into the mouth rather than end in a torn edge).
  */
-const SLIT = { h: 0.0105, corner: 0.35, taper: 0.07, grow: 0.3, hMax: 0.032, depth: 0.09, depthMid: 0.06, core: [0.035, 0.07] as [number, number], back: 0.2, k: 0.016 }
+const SLIT = { h: 0.0105, corner: 0.35, taper: 0.07, grow: 0.3, hMax: 0.032, back: 0.2, k: 0.016 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK): brown
  * just inside the lips, then the dark of the pocket */
 const SLIT_INK = 1.1
@@ -956,16 +957,19 @@ function face(f: Field, eyeScale: number) {
     }
     inward *= HEAD_K
     // narrower toward the corners, where the jaw hardly moves (so the shut pose closes it all along, see JAW_SHUT)
-    const h = Math.min(SLIT.hMax, SLIT.h * (SLIT.corner + (1 - SLIT.corner) * smooth(SLIT.back, SLIT.back + SLIT.taper, l[0])) + SLIT.grow * inward)
-    const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
-    const reach = SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))
-    // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, reach - inward, SLIT.k), -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
+    const h0 = SLIT.h * (SLIT.corner + (1 - SLIT.corner) * smooth(SLIT.back, SLIT.back + SLIT.taper, l[0]))
+    const h = Math.min(SLIT.hMax, h0 + SLIT.grow * inward)
+    // the floor stays level with the lower lip; the roof rises as it goes in (a thin floor over the jaw's curving skin
+    // meshes badly: the burro's flecks)
+    const dy = Math.abs(l[1] * HEAD_K - (slitY(l[0], l[2]) * HEAD_K - h0 + h)) - h
+    // right through the muzzle from side to side, ending at the corners: open, you see through the gap between the
+    // jaws (a solid core in the middle showed as a dark ball); shut, the pressed lips seal it all round
+    return -smin(-dy, -(SLIT.back - l[0]) * HEAD_K, SLIT.k)
   }
   // the tongue, on the slit's floor just inside the lower lip, in the middle
   const front = hlocal(surf[Math.round(MOUTH_STEPS / 2)]!)
   const tx = front[0] - TONGUE.in
-  const floor = slitY(tx, 0) - Math.min(SLIT.hMax, SLIT.h + SLIT.grow * TONGUE.in * HEAD_K) / HEAD_K
+  const floor = slitY(tx, 0) - SLIT.h / HEAD_K
   const tongue = { c: hat([tx, floor + TONGUE.thick - TONGUE.sink, 0]), r: hr([TONGUE.len, TONGUE.thick, TONGUE.wide]), axes: HEAD_AXES }
   /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
   const jawShare = (p: V3) => {
