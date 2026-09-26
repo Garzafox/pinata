@@ -806,6 +806,13 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCt
     // (the primaries dark, barred only here and there: their tips must read against the tail's paler fan)
     return barAt(p, 3, 0.35, 5) ? 'belly' : 'dark'
   }
+  if (name === 'handL' || name === 'handR') {
+    // the primaries (laid out open, see handPart): dark from under the arm's tip, barred cream across the span out to
+    // the rounded tip
+    const z = Math.abs(p[2])
+    if (z < HAND.z[0] + 0.1) return 'dark'
+    return Math.floor((z - HAND.z[0] - 0.1 + jit * 0.3) / HAND.bar) % 2 === 1 ? 'belly' : 'dark'
+  }
   if (name === 'tail') return barAt(p, 2, 0.9, 7) ? 'belly' : 'body'
   if (name === 'head') {
     const f = faceRegion(p, ctx, jit)
@@ -929,14 +936,15 @@ function rigFrom(S: Shape, F: BeakFrame): Rig {
   }
 }
 
-/** the parts before the beak (the beak's root is found on them) */
-function headlessParts(S: Shape): { parts: Part[]; legs: Part[] } {
+/** the parts before the beak (the beak's root is found on them); the folded wings apart (they are hinged pieces of
+ * their own, see wingPieces), laid on the trunk's flanks */
+function headlessParts(S: Shape): { parts: Part[]; legs: Part[]; wings: [Part, Part]; flank: (x: number, y: number) => number } {
   const trunk = trunkParts(S)
   const trunkField = fieldOf(trunk)
   const W = S.wing
   const flank = flankOf(trunkField, [W.t[0] - W.tr - 0.03, W.t[1] - W.tr - 0.03], [W.s[0] + W.sr + 0.03, W.s[1] + W.sr + 0.03], 0.005)
-  const parts = [...trunk, tailPart(S), wingPart(S, 1, flank), wingPart(S, -1, flank), headPart(S), napePart(), ruffPart(S), tuftPart(S, 1), tuftPart(S, -1)]
-  return { parts, legs: [legPart(S, 1), legPart(S, -1)] }
+  const parts = [...trunk, tailPart(S), headPart(S), napePart(), ruffPart(S), tuftPart(S, 1), tuftPart(S, -1)]
+  return { parts, legs: [legPart(S, 1), legPart(S, -1)], wings: [wingPart(S, 1, flank), wingPart(S, -1, flank)], flank }
 }
 
 /** skinning groups: parts that move together */
@@ -1398,7 +1406,7 @@ const FLAP_REGIONS: Region[] = ['body', 'dark', 'turq', 'magenta', 'leg']
 
 /** Silhouette flaps, grouped by the bone they ride on, thinned per bone (FLAP_KEEP); the body's hang down and back, the
  * tufts' point along the tuft. */
-function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[]): Flap[][] {
+function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[], wing: Part): Flap[][] {
   const toward = norm([-0.55, -1, 0])
   const tufts = [tuftFrame(S, 1), tuftFrame(S, -1)]
   const flaps = outlineFlaps(
@@ -1406,6 +1414,8 @@ function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: Outlin
     s,
     (p) => {
       if (avoid.some((a) => dist3(...p, a.p) < a.r)) return null
+      // (none under the folded wings, a piece of their own now: they would poke out through the plate)
+      if (wing.dist(p[0], p[1], Math.abs(p[2])) < 0.03) return null
       const w = weights(p)
       const b = dominant(w)
       if (w[b]! < FLAP_SOLE) return null
@@ -1441,6 +1451,223 @@ function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: Outlin
   return out
 }
 
+// ── wings ───────────────────────────────────────────────────────────────────
+/**
+ * Each wing is two rigid pieces, meshed on their own and hinged at the shoulder (a plate sculpted into the body can't
+ * open and beat; the gallo's lesson): the arm, the folded plate on the flank (wingPart, meshed where it lies, so the
+ * standing owl is unchanged), and the hand, the primaries, drawn open in the wing's frame and fanned out from under the
+ * arm's tip as the wing opens. The open frame: the shoulder at the origin, the span along +z (the left wing), the
+ * leading edge toward +x, the upper face toward +y.
+ */
+const WING_H = 0.0065
+/** plates like the gallo's: a light normal weight, the error a quarter of the plate's thickness */
+const WING_SIMPLIFY: SimplifySettings = { error: 0.003, weights: { normal: 2 } }
+/** the hand: its span (z, from the shoulder), leading and trailing edges at root and tip (x), half-thickness, rim, its
+ * height (y: just under the opened, flattened arm, whose underside lies ~0.004 over the shoulder), the tip's droop, the primaries' scallops (pitch, depth) and the cream bars' width */
+const HAND = { z: [0.2, 0.64] as [number, number], le: [0.07, 0.05] as [number, number], te: [-0.13, -0.1] as [number, number], th: 0.0085, rim: 0.006, y: -0.006, droop: 0.03, pitch: 0.045, depth: 0.014, bar: 0.05 }
+/** where the hand is hinged on the arm (z in the open frame): it grows from here as the wing opens */
+export const WRIST = 0.24
+
+/** The hand's outline in the open frame's (x, z): a broad paddle, the leading edge nearly straight, the tip rounded
+ * (an owl's), the primaries' tips scalloped along the trailing edge. */
+function handOutline(): [number, number][] {
+  const [z0, z1] = HAND.z
+  const R = 0.085
+  const zc = z1 - R
+  const u = (z: number) => (z - z0) / (zc - z0)
+  const le = (z: number) => HAND.le[0] + (HAND.le[1] - HAND.le[0]) * u(z)
+  const xc = le(zc) - R
+  const teBase = (z: number) => HAND.te[0] + (HAND.te[1] - HAND.te[0]) * u(z)
+  const pts: [number, number][] = []
+  for (let z = z0; z < zc; z += 0.01) pts.push([le(z), z])
+  // the round tip, from the leading edge over to the trailing edge
+  for (let i = 0; i <= 16; i++) {
+    const a = (Math.PI * i) / 16
+    pts.push([xc + R * Math.cos(a), zc + R * Math.sin(a)])
+  }
+  for (let z = zc; z > z0; z -= 0.003) {
+    const q = ((((z - zc) / HAND.pitch) % 1) + 1) % 1
+    pts.push([Math.min(xc - R, teBase(z)) + HAND.depth * (1 - Math.sqrt(Math.max(0, 1 - (q * 2 - 1) ** 2))), z])
+  }
+  pts.push([teBase(z0), z0])
+  return pts
+}
+
+/** The signed distance (− inside) to a closed outline in a plane, (x, z) points (the gallo's). */
+function outlineSdf(pts: [number, number][]) {
+  return (x: number, z: number) => {
+    let d = Infinity
+    let inside = false
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, az] = pts[j]!
+      const [bx, bz] = pts[i]!
+      const ex = bx - ax
+      const ez = bz - az
+      const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)))
+      d = Math.min(d, Math.hypot(x - ax - ex * k, z - az - ez * k))
+      if (az > z !== bz > z && x < ax + ((z - az) * ex) / ez) inside = !inside
+    }
+    return inside ? -d : d
+  }
+}
+
+/** The hand (side +1 = left) in the open frame: a slab either side of a midsurface drooping toward the tip, cut to its
+ * outline, rounded rims. info: `t` along the span. */
+function handPart(side: 1 | -1): Part {
+  const d2 = outlineSdf(handOutline())
+  const [z0, z1] = HAND.z
+  const mid = (z: number) => HAND.y - HAND.droop * Math.max(0, (z - z0) / (z1 - z0)) ** 2
+  return {
+    name: side === 1 ? 'handL' : 'handR',
+    k: 0,
+    bc: [-0.03, 0, ((z0 + z1) / 2) * side],
+    br: (z1 - z0) / 2 + 0.12,
+    dist(x, y, z) {
+      const zz = z * side
+      const a = d2(x, zz) + HAND.rim
+      const b = Math.abs(y - mid(zz)) - HAND.th + HAND.rim
+      return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - HAND.rim
+    },
+    info(_x, _y, z, out) {
+      out.t = (z * side - z0) / (z1 - z0)
+      out.a = 0
+      out.r = 0
+    },
+  }
+}
+
+export interface Wings {
+  /** [arm left, hand left, arm right, hand right]: each arm folded in its place on the flank (rest pose), each hand
+   * open, in the wing's own frame */
+  pieces: THREE.BufferGeometry[]
+  /** the left wing's shoulder (rest pose; the right mirrors it) */
+  pivot: V3
+  /** the turn (a quaternion, x y z w) that takes the left arm from folded on the flank to open (see Wings) */
+  open: [number, number, number, number]
+  tiles: Tiles
+}
+
+/**
+ * The folded arm's plate laid flat: each vertex pushed in or out by how far the flank under it (`bend`) stands from
+ * the flank at the shoulder, so the plate's curve round the body comes out and it lies in one plane. Stored as the
+ * attributes `flat` and `flatN` (positions and normals); the stage makes them a morph target, blended in as the wing
+ * opens (a rigid plate bent round the flank opened as a curved strip, a stick, not a wing). The paper stays on the
+ * folded rest pose, so the tiles don't slide.
+ */
+function flattened(geo: THREE.BufferGeometry, bend: (x: number, y: number) => number) {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const flat = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) flat.set([pos.getX(i), pos.getY(i), pos.getZ(i) - bend(pos.getX(i), pos.getY(i))], i * 3)
+  const tmp = new THREE.BufferGeometry()
+  tmp.setAttribute('position', new THREE.BufferAttribute(flat, 3))
+  tmp.setIndex(geo.index)
+  tmp.computeVertexNormals()
+  geo.setAttribute('flat', new THREE.BufferAttribute(flat, 3))
+  geo.setAttribute('flatN', tmp.attributes.normal!)
+}
+
+/** the left piece mirrored to the right (z → −z, the triangles turned over so they still face out) */
+function mirrored(geo: THREE.BufferGeometry) {
+  const g = geo.clone()
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const nrm = g.attributes.normal as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, -pos.getZ(i))
+    nrm.setZ(i, -nrm.getZ(i))
+  }
+  for (const name of ['flat', 'flatN']) {
+    const a = g.attributes[name] as THREE.BufferAttribute | undefined
+    if (a) for (let i = 0; i < a.count; i++) a.setZ(i, -a.getZ(i))
+  }
+  const idx = Array.from(g.index!.array)
+  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!]
+  g.setIndex(idx)
+  return g
+}
+
+/**
+ * The wings: each folded arm meshed where it lies on the flank, the hand in the open frame, and their paper (the arm's
+ * bands as before, the hand's barred primaries). The open turn takes the arm's long axis (shoulder → tip, back and
+ * down) out along +z, its outer face up and its lower edge forward (the teardrop is symmetric about its axis).
+ */
+function wingPieces(S: Shape, wings: [Part, Part], flank: (x: number, y: number) => number, ctx: PaintCtx, simplify: boolean): Wings {
+  const W = S.wing
+  const arm = wings[0]
+  const lo: V3 = [W.t[0] - W.tr - 0.03, W.t[1] - W.tr - 0.03, 0.02]
+  const hi: V3 = [W.s[0] + W.sr + 0.03, W.s[1] + W.sr + 0.03, 0.34]
+  const hand = handPart(1)
+  const armFine = surfaceNets((x, y, z) => arm.dist(x, y, z), lo, hi, WING_H)
+  const handFine = surfaceNets((x, y, z) => hand.dist(x, y, z), [-0.2, -0.04, HAND.z[0] - 0.02], [0.12, 0.05, HAND.z[1] + 0.02], WING_H)
+  const [armGeo, handGeo] = [armFine, handFine].map((g) => (simplify ? simplifyMesh(g, WING_SIMPLIFY) : g)) as [THREE.BufferGeometry, THREE.BufferGeometry]
+  flattened(armGeo, (x, y) => Math.max(flank(x, y), WING.floor) - Math.max(flank(W.s[0], W.s[1]), WING.floor))
+  const pieces = [armGeo, handGeo, mirrored(armGeo), mirrored(handGeo)]
+  // the shoulder: the teardrop's round end's centre, a little inside the plate (so the root turns within the body)
+  let z = 0.3
+  while (z > 0 && arm.dist(W.s[0], W.s[1], z) > 0) z -= 0.002
+  const pivot: V3 = [W.s[0], W.s[1], z - 0.03]
+  // the open turn: rows (lower edge → x, outer face → y, long axis → z)
+  const A = norm([W.t[0] - W.s[0], W.t[1] - W.s[1], 0])
+  const lower: V3 = [-A[1], A[0], 0]
+  const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...lower), new THREE.Vector3(0, 0, 1), new THREE.Vector3(...A)).invert()
+  const q = new THREE.Quaternion().setFromRotationMatrix(m)
+  const min: V3 = [Infinity, Infinity, Infinity]
+  const max: V3 = [-Infinity, -Infinity, -Infinity]
+  for (const g of pieces) {
+    g.computeBoundingBox()
+    const b = g.boundingBox!
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i]!, b.min.getComponent(i) - 0.03)
+      max[i] = Math.max(max[i]!, b.max.getComponent(i) + 0.03)
+    }
+  }
+  const dims: V3 = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / VOX) + 1) as V3
+  const tiles = paint([wings[0], wings[1], hand, handPart(-1)], min, dims, ctx)
+  return { pieces, pivot, open: [q.x, q.y, q.z, q.w], tiles }
+}
+
+/** One wing's hinges for a pose: the arm's place and turn on the body bone (rest-pose coordinates), the hand's turn
+ * about the wrist and how far it has fanned out (its scale along the span). */
+export interface WingRig {
+  armPos: THREE.Vector3
+  armQ: THREE.Quaternion
+  handQ: THREE.Quaternion
+  handGrow: number
+  /** how far the arm's plate is laid flat (its morph target, see flattened) */
+  flat: number
+}
+const _q = new THREE.Quaternion()
+const _t = new THREE.Quaternion()
+const _open = new THREE.Quaternion()
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
+/**
+ * The wing `side` (0 left, 1 right) for a pose: folded on the flank (spread 0) or open out to the side (spread 1),
+ * beating (`flap`, + = up) and swept (`sweep`, + = forward), its hand flexed (`hand`, + = up) and fanned out from under
+ * the arm as it opens; the open wing undoes the body's pitch, so it stays level as the body tips forward in flight.
+ * The right wing mirrors the left (z → −z).
+ */
+export function wingRig(pose: TecolotePose, side: 0 | 1, wings: Wings, out: WingRig) {
+  const s = pose.spread[side]
+  out.armPos.set(...wings.pivot)
+  _open.set(...wings.open)
+  out.armQ.identity().slerp(_open, s)
+  _t.setFromAxisAngle(Y_AXIS, pose.sweep * s)
+  out.armQ.premultiply(_t)
+  _t.setFromAxisAngle(X_AXIS, -pose.flap[side] * s)
+  out.armQ.premultiply(_t)
+  _t.setFromAxisAngle(Z_AXIS, -pose.pitch * s)
+  out.armQ.premultiply(_t)
+  out.handQ.setFromAxisAngle(X_AXIS, -pose.hand[side] * s)
+  out.handGrow = smooth(0.25, 0.9, s)
+  out.flat = smooth(0.05, 0.6, s)
+  if (side === 1) {
+    out.armPos.z = -out.armPos.z
+    for (const q of [out.armQ, out.handQ]) q.set(-q.x, -q.y, q.z, q.w)
+  }
+}
+void _q
+
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Tecolote {
   /** the whole body, skinned to BONES; it carries `ink` (the beak and its gape, the mouth), `planeBias` and `shade` */
@@ -1450,6 +1677,8 @@ export interface Tecolote {
   /** silhouette flaps per bone */
   flaps: Flap[][]
   rig: Rig
+  /** the hinged wings (their own paper: `wings.tiles`) */
+  wings: Wings
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1481,7 +1710,7 @@ const FACE_BIAS = 0.35
 /** `simplify`: null keeps the mesher's full grid. */
 export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Tecolote {
   const S = SHAPE
-  const { parts: headless, legs } = headlessParts(S)
+  const { parts: headless, legs, wings: wingParts, flank } = headlessParts(S)
   const F = beakFrame(S, owlField(headless, legs))
   const rig = rigFrom(S, F)
   const beak = beakParts(S, F)
@@ -1535,10 +1764,12 @@ export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSetting
   body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
   addSkin(body, weightsOf)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
-  const tiles = paint(all, b.min, dims, { S, eyes: fc.eyes.map((e) => e.p), beak: F })
+  const ctx: PaintCtx = { S, eyes: fc.eyes.map((e) => e.p), beak: F }
+  const tiles = paint(all, b.min, dims, ctx)
   const avoid = fc.eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale }))
-  const flaps = bodyFlaps(S, body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig }
+  const flaps = bodyFlaps(S, body, tiles, flapSettings, weights, avoid, wingParts[0])
+  const wings = wingPieces(S, wingParts, flank, ctx, simplify !== null)
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig, wings }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1575,6 +1806,18 @@ export interface TecolotePose {
   tail: number
   tailSwing: number
   feet: [Foot, Foot]
+  /** each wing [left, right]: opened (0 folded on the flank … 1 out to the side), its stroke (rad, + = up) and its
+   * hand flexed (rad, + = up); both swept (rad, + = forward); see wingRig */
+  spread: [number, number]
+  flap: [number, number]
+  hand: [number, number]
+  sweep: number
+  /** the whole owl off the ground (the root: model units up), moved over it (x, z), turned (heading, rad about y) and
+   * banked into a turn (rad, + = its left wing down) */
+  lift: number
+  travel: [number, number]
+  heading: number
+  bank: number
 }
 
 const PLANTED: Foot = { dx: 0, dy: 0, curl: 0 }
@@ -1601,18 +1844,27 @@ export const FROZEN: TecolotePose = {
     { dx: 0.02, dy: 0, curl: 0 },
     { dx: -0.015, dy: 0, curl: 0 },
   ],
+  spread: [0, 0],
+  flap: [0, 0],
+  hand: [0, 0],
+  sweep: 0,
+  lift: 0,
+  travel: [0, 0],
+  heading: 0,
+  bank: 0,
 }
 
 /** How much of each motion (1 = as designed, 0 = still) and the rate (× the clip's). */
 export interface TecoloteAmount {
   legs: number
+  wings: number
   head: number
   tufts: number
   tail: number
   bob: number
   rate: number
 }
-export const TECOLOTE_AMOUNT: TecoloteAmount = { legs: 1, head: 1, tufts: 1, tail: 1, bob: 1, rate: 1 }
+export const TECOLOTE_AMOUNT: TecoloteAmount = { legs: 1, wings: 1, head: 1, tufts: 1, tail: 1, bob: 1, rate: 1 }
 
 /** one full waddle (s: a step with each foot), the step's length, how high a foot lifts, the share of it planted */
 const STRIDE = { t: 0.9, len: 0.09, lift: 0.075, stance: 0.55 }
@@ -1867,6 +2119,164 @@ export function hootPose(t: number, headYaw = 0, a: TecoloteAmount = TECOLOTE_AM
   }
 }
 
+/** one flight (s): lift-off, a circle round its spot, the landing back where it started */
+export const FLY = 10.6
+/** the flight's circle (its radius, round a centre on the owl's left) and its height */
+const FLIGHT = { r: 0.32, h: 0.38 }
+/** the wingbeat (Hz) and its stroke (rad) */
+const BEAT = { hz: 2.2, amp: 0.62 }
+
+/**
+ * Flying: it crouches, opening its wings (–0.7 s), springs up on a hard downstroke with its feet pushing off and then
+ * tucked back under the tail, climbs as it beats (–2.2 s), flies one slow circle round its spot banked into the turn
+ * (a glide in the middle, wings held out), comes down in a long glide, flares upright with the wings swept forward,
+ * beating to brake and the feet reaching forward (–8.7 s), lands with a bob on bent legs where it started, folds its
+ * wings (–9.5 s) and shakes its feathers into place.
+ */
+export function flyPose(t: number, headYaw = 0, a: TecoloteAmount = TECOLOTE_AMOUNT): TecolotePose {
+  const u = (((t * a.rate) % FLY) + FLY) % FLY
+  const crouch = keyed(
+    [
+      [0, 0],
+      [0.5, 1],
+      [0.72, 0],
+    ],
+    u,
+  )
+  const spread = keyed(
+    [
+      [0.25, 0],
+      [0.7, 1],
+      [8.95, 1],
+      [9.55, 0],
+    ],
+    u,
+  )
+  // off the ground from the spring to the touch-down, with its height
+  const height = keyed(
+    [
+      [0.6, 0],
+      [0.95, FLIGHT.h * 0.35],
+      [2.2, FLIGHT.h * 0.9],
+      [3.6, FLIGHT.h],
+      [6.6, FLIGHT.h],
+      [8.1, 0.12],
+      [8.75, 0],
+    ],
+    u,
+  )
+  const air = keyed(
+    [
+      [0.55, 0],
+      [0.9, 1],
+      [8.3, 1],
+      [8.75, 0],
+    ],
+    u,
+  )
+  // round the circle: out ahead from the spring, once round, and back onto the spot facing ahead as it lands
+  const phi = 2 * Math.PI * keyed(
+    [
+      [0.6, 0],
+      [8.75, 1],
+    ],
+    u,
+  )
+  // the turn's rate (for the bank): the keyed ease's slope, largest mid-flight
+  const turning = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.6) / 8.15)))
+  // the beat: strong on the climb, gliding in the middle of the circle and on the way down, braking at the flare
+  const amp = keyed(
+    [
+      [0.5, 0.2],
+      [0.8, 1],
+      [2.4, 0.85],
+      [3.8, 0.7],
+      [4.3, 0.08],
+      [5.4, 0.08],
+      [5.9, 0.7],
+      [6.8, 0.55],
+      [7.4, 0.12],
+      [8.0, 0.12],
+      [8.25, 1],
+      [8.8, 0.9],
+      [9.1, 0],
+    ],
+    u,
+  )
+  const ph = 2 * Math.PI * BEAT.hz * (u - 0.55)
+  const beat = Math.cos(ph)
+  // the flare: body upright, wings swept forward, feet reaching for the ground
+  const flare = keyed(
+    [
+      [7.9, 0],
+      [8.35, 1],
+      [8.8, 1],
+      [9.1, 0],
+    ],
+    u,
+  )
+  const tuck = keyed(
+    [
+      [0.75, 0],
+      [1.2, 1],
+      [7.7, 1],
+      [8.2, 0],
+    ],
+    u,
+  )
+  const reach = keyed(
+    [
+      [7.9, 0],
+      [8.4, 1],
+      [8.75, 0],
+    ],
+    u,
+  )
+  // the landing's bob on bent legs, and the shake once the wings are folded
+  const land = keyed(
+    [
+      [8.7, 0],
+      [8.85, 1],
+      [9.3, 0],
+    ],
+    u,
+  )
+  const shake = smooth(9.5, 9.6, u) * (1 - smooth(9.95, 10.1, u)) * Math.sin(2 * Math.PI * 11 * u)
+  const w = a.wings
+  const lift = a.bob * height
+  // (while still on the ground the feet stay planted: the legs straighten as the body rises, then let go)
+  const planted = 1 - smooth(0.62, 0.8, u)
+  const foot = (k: number): Foot => ({
+    dx: a.legs * (-0.07 * tuck + 0.07 * reach) + k,
+    dy: -lift * planted + a.legs * (0.09 * tuck + 0.03 * reach) + 0.012 * crouch,
+    curl: a.legs * (-0.35 * tuck + 0.3 * reach),
+  })
+  const flap = w * (air * (0.12 + BEAT.amp * amp * beat) + 0.25 * (1 - air) * spread)
+  return {
+    ...FROZEN,
+    bob: a.bob * (-0.045 * crouch - 0.04 * land + 0.012 * air * amp * Math.sin(ph)),
+    // tipped forward to fly (the head lifts to look ahead), upright to flare
+    pitch: a.bob * (-0.3 * crouch - 0.55 * air * (1 - flare) + 0.12 * flare - 0.1 * land),
+    roll: a.bob * 0.08 * shake,
+    neck: a.head * (0.12 * air - 0.1 * flare),
+    headYaw: headYaw * (1 - air),
+    nod: a.head * (0.1 * crouch + 0.42 * air * (1 - flare) + 0.1 * flare - 0.06 * land),
+    level: a.head,
+    tuft: [a.tufts * (-0.3 * air + 0.1 * shake), a.tufts * (-0.3 * air - 0.1 * shake)],
+    tail: a.tail * (0.3 * crouch + 0.15 * air + 0.3 * flare),
+    tailSwing: a.tail * 0.1 * shake,
+    feet: [foot(0.02), foot(-0.015)],
+    spread: [w * spread, w * spread],
+    flap: [flap, flap],
+    hand: [w * air * 0.35 * amp * Math.cos(ph - 0.9), w * air * 0.35 * amp * Math.cos(ph - 0.9)],
+    sweep: w * (0.3 * flare - 0.08 * air),
+    lift,
+    travel: [FLIGHT.r * Math.sin(phi), FLIGHT.r * (1 - Math.cos(phi))],
+    heading: -phi,
+    bank: a.bob * 0.32 * air * turning * (1 - flare),
+  }
+}
+
 /** Two-bone IK in the side plane: the thigh's and shank's angles that put the ankle at (x, y) from the hip at (hx, hy),
  * the hock bending back (a bird's). */
 export function legIK(rig: Rig, hx: number, hy: number, x: number, y: number): [number, number] {
@@ -1900,7 +2310,9 @@ export function applyPose(bones: THREE.Bone[], pose: TecolotePose, rig: Rig) {
     THREE.Bone,
   ]
   const P = rig.pivots
-  root.position.set(0, 0, 0)
+  // the root carries the whole owl, legs and all: off the ground, over it, turned and banked
+  root.position.set(pose.travel[0], pose.lift, pose.travel[1])
+  root.rotation.set(pose.bank, pose.heading, 0, 'YXZ')
   body.position.set(P[1]![0], P[1]![1] + pose.bob, 0)
   body.rotation.set(pose.roll, pose.sway, pose.pitch, 'YXZ')
   body.scale.set(pose.breath, pose.breath, pose.breath)

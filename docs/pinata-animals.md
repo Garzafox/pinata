@@ -597,6 +597,13 @@ Birds (the gallo)
   camera (`?cam=`), not only side and three-quarter.
 - Owl tufts: one broad flat feather blade per side whose tip lobes part only over the last fifth; lobes parting halfway
   up splay into fingers in profile. A sculpted nape mass keeps the back line running from crown to tail (no neck).
+- Owl wings that fly (the tecolote's `fly` clip): the folded plate sculpted onto the flank came out of the body and
+  became a piece of its own, meshed where it lay (the standing owl unchanged), hinged at the shoulder, with a barred
+  primaries fan (the hand) fanning out from under its tip as it opens. A plate bent round the flank opened as a curved
+  strip (a stick, not a wing): flatten it as it opens with a morph target (`flattened`; the bake has no morph
+  attributes, so it ships as plain `flat`/`flatN` attributes the stage turns into one). The paper reads the pre-morph
+  position, so the tiles don't slide. Undo the body's pitch on the open wing so it stays level as the body tips
+  forward, and put flight on the root (lift, path, heading, bank) so the legs go with it.
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.

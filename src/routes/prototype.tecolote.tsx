@@ -7,7 +7,8 @@
 // piñata pink) — the facial disc's colour.
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look;
 // ?flaps=1|0 — the silhouette flaps on/off; ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
-// ?clip=walk (default: the waddle) | idle (the head swivel) | eat (a paper grasshopper on a tuft) | hoot — the animation to start with
+// ?clip=walk (default: the waddle) | idle (the head swivel) | eat (a paper grasshopper on a tuft) | hoot | fly (lift off, a circle, the
+// landing) — the animation to start with
 // (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/prototype/tecolote')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
-    clip: z.enum(['walk', 'idle', 'eat', 'hoot']).optional().catch(undefined),
+    clip: z.enum(['walk', 'idle', 'eat', 'hoot', 'fly']).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
     at: z.coerce.number().optional().catch(undefined),
     cam: z.string().optional().catch(undefined),

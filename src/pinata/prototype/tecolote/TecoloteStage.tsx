@@ -1,4 +1,4 @@
-// PROTOTYPE — el tecolote on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|hoot,
+// PROTOTYPE — el tecolote on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|hoot|fly,
 // ?disc=cream|marigold|cinnamon|pink, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z:
 // any camera), with the animation panel.
 // Same paper, lights and eye as the fox and the gallo so they read as one world; `withfox` stands it next to the fox.
@@ -21,6 +21,7 @@ import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
+  BODY_BONE,
   BONE_PARENT,
   BONES,
   DISCS,
@@ -34,12 +35,16 @@ import {
   REGIONS,
   type Tecolote,
   type TecolotePose,
+  WRIST,
+  type WingRig,
   applyPose,
   eatPose,
+  flyPose,
   hootPose,
   idlePose,
   tecolotePaper,
   walkPose,
+  wingRig,
 } from './tecolote'
 import s from './Tecolote.module.css'
 
@@ -192,6 +197,12 @@ function tecoloteSkin(owl: Tecolote, paper: PaperMode, strips: StripLook, tiles:
   }
 }
 
+/** The wings' paper: always the tile mosaic (they are rigid pieces of their own, see Wings in ./tecolote.ts). */
+function wingSkin(owl: Tecolote, tiles: TileLook, disc: Disc) {
+  const { material, texture } = tileMaterial(owl.wings.tiles, tiles, tecolotePaper(disc))
+  return { material: material as THREE.Material, dispose: () => (material.dispose(), texture.dispose()) }
+}
+
 /** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose / hootPose). */
 const TECOLOTE_ANIM: AnimSpec = {
   pinata: 'tecolote',
@@ -200,10 +211,12 @@ const TECOLOTE_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle (head swivel)' },
     { key: 'eat', label: 'Eat (a grasshopper)' },
     { key: 'hoot', label: 'Hoot' },
+    { key: 'fly', label: 'Fly (lift off, circle, land)' },
   ],
-  duration: 9,
+  duration: 10.6,
   channels: [
-    { key: 'legs', label: 'Legs', value: 1, only: ['walk'] },
+    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'fly'] },
+    { key: 'wings', label: 'Wings', value: 1, only: ['fly'] },
     { key: 'head', label: 'Head & beak', value: 1 },
     { key: 'tufts', label: 'Tufts', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
@@ -212,7 +225,7 @@ const TECOLOTE_ANIM: AnimSpec = {
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, hoot: hootPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, hoot: hootPose, fly: flyPose } as const
 
 export type TecoloteMesh = 'simple' | 'full'
 
@@ -302,16 +315,48 @@ function TecoloteModel({
         attach[i]!.add(m)
         flapMeshes.push(m)
       })
+    // the wings: each arm hinged at the shoulder on the body (its folded rest place is its mesh's own), and the hand,
+    // drawn open, turned back into the arm's folded frame and hinged at the wrist (see wingRig)
+    const wingPaper = wingSkin(owl, tileLook, disc)
+    const pv = owl.wings.pivot
+    const o = owl.wings.open
+    const wings = ([0, 1] as const).map((side) => {
+      const m = side ? -1 : 1
+      const arm = new THREE.Group()
+      // the arm's plate laid flat as it opens: its baked `flat` positions as a morph target
+      const armGeo = owl.wings.pieces[side * 2]!
+      if (!armGeo.morphAttributes.position && armGeo.attributes.flat) {
+        armGeo.morphAttributes.position = [armGeo.attributes.flat as THREE.BufferAttribute]
+        armGeo.morphAttributes.normal = [armGeo.attributes.flatN as THREE.BufferAttribute]
+      }
+      const armMesh = new THREE.Mesh(armGeo, wingPaper.material)
+      armMesh.updateMorphTargets()
+      armMesh.position.set(-pv[0], -pv[1], -pv[2] * m)
+      // the open frame back into the folded one (the inverse of the open turn, mirrored for the right)
+      const frame = new THREE.Group()
+      frame.quaternion.set(-o[0] * m, -o[1] * m, -o[2], o[3])
+      const wrist = new THREE.Group()
+      wrist.position.set(0, 0, WRIST * m)
+      const handMesh = new THREE.Mesh(owl.wings.pieces[side * 2 + 1], wingPaper.material)
+      handMesh.position.set(0, 0, -WRIST * m)
+      wrist.add(handMesh)
+      frame.add(wrist)
+      arm.add(armMesh, frame)
+      attach[BODY_BONE]!.add(arm)
+      const at: WingRig = { armPos: new THREE.Vector3(), armQ: new THREE.Quaternion(), handQ: new THREE.Quaternion(), handGrow: 0, flat: 0 }
+      return { side, arm, armMesh, wrist, handMesh, at }
+    })
     const group = new THREE.Group()
     group.add(body, ...shells)
     const dispose = () => {
       skin.dispose()
+      wingPaper.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+    return { group, bones, wings, headAttach: attach[HEAD_BONE]!, dispose }
   }, [owl, paper, flaps, look, tileLook, eye.scale, disc])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => owl.body.dispose(), [owl])
@@ -357,19 +402,31 @@ function TecoloteModel({
   useFrame((state, dt) => {
     advance(anim, dt)
     const v = anim.values
-    const amount = { legs: v.legs ?? 1, head: v.head ?? 1, tufts: v.tufts ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const amount = { legs: v.legs ?? 1, wings: v.wings ?? 1, head: v.head ?? 1, tufts: v.tufts ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
     let pose: TecolotePose
     if (freeze) pose = at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)
     else pose = CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose, owl.rig)
+    for (const w of rig.wings) {
+      wingRig(pose, w.side, owl.wings, w.at)
+      w.arm.position.copy(w.at.armPos)
+      w.arm.quaternion.copy(w.at.armQ)
+      w.wrist.quaternion.copy(w.at.handQ)
+      w.wrist.scale.set(1, 1, Math.max(0.02, w.at.handGrow))
+      w.handMesh.visible = w.at.handGrow > 0.01
+      if (w.armMesh.morphTargetInfluences) w.armMesh.morphTargetInfluences[0] = w.at.flat
+    }
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     // the food only for the eat clip (not under the frozen standing pose)
     food.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     if (shadow.current) {
-      const k = 1 - pose.bob * 2
+      // under the owl wherever it flies, smaller and fainter the higher it is
+      const k = (1 - pose.bob * 2) * (1 - 0.45 * Math.min(1, pose.lift / 0.6))
       shadow.current.scale.set(k, k, k)
+      shadow.current.position.set(pose.travel[0] - 0.04, 0.003, pose.travel[1])
+      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = 0.22 * (1 - 0.6 * Math.min(1, pose.lift / 0.6))
     }
   })
 
