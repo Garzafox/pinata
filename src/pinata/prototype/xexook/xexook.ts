@@ -374,8 +374,10 @@ export interface XexookHead {
   f: V3
   u: V3
   l: V3
-  /** its neck's four bones */
+  /** its neck's four bones, and the bone they hang from: at the neck's foot in the clam's bowl, still in every clip
+   * but the hide, which shrinks the neck into the shell about it */
   neck: number[]
+  base: number
 }
 export interface XexookRig {
   bones: string[]
@@ -390,6 +392,8 @@ export interface XexookRig {
   /** per leg (left, right of each pair, front to back): hip and knee bones and the side (+1 left) */
   legs: { hip: number; knee: number; side: number }[]
   swim: number[]
+  /** the upper valve, hinged at the back of the clam (the hide clip shuts it) */
+  valve: number
   /** per head: the eat clip's dip (its neck's bends and its nod) that brings its mouth down to the ground */
   dips: Dip[]
 }
@@ -512,7 +516,6 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
   const uax = cax.map((a) => rot(a, cax[2], CLAM.open)) as [V3, V3, V3]
   const upperV = valvePart('valveU', add(hinge, rot(sub(cc, hinge), cax[2], CLAM.open)), uax, true)
   parts.push(lowerV, upperV)
-  const clamParts = [lowerV, upperV]
 
   // the necks: out of the bowl, up through the gape, each a smooth spline through its control points (no kinks);
   // unioned with each other with a tiny blend (no webs)
@@ -622,9 +625,13 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
   const pivot: V3[] = [[0.05, 0.17, 0], ...AB_X.map((x): V3 => [x, bodyY(x), 0]), FAN.o]
   const HEADS: XexookHead[] = heads.map((h, i) => {
     const n = necks[i]!
+    bones.push(`neckBase${i}`)
+    parent.push(0)
+    pivot.push(NECKS[i]!.base)
+    const base = bones.length - 1
     const neck = NECK_T.map((t, j) => {
       bones.push(`neck${i}_${j}`)
-      parent.push(j === 0 ? 0 : bones.length - 2)
+      parent.push(j === 0 ? base : bones.length - 2)
       pivot.push(n.at(t))
       return bones.length - 1
     })
@@ -635,7 +642,7 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
     bones.push(`jaw${i}`)
     parent.push(bone)
     pivot.push(h.hat([MOUTH.hinge, mouthY(MOUTH.hinge) + 0.01, 0]))
-    return { bone, jaw: bones.length - 1, f: h.f, u: h.u, l: h.l, neck }
+    return { bone, jaw: bones.length - 1, f: h.f, u: h.u, l: h.l, neck, base }
   })
   const CLAWS = claws.map((c, s) => {
     const name = s === 0 ? 'L' : 'R'
@@ -661,6 +668,10 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
     pivot.push([x, pl.c[1] - 0.6 * pl.r[1], 0])
     return bones.length - 1
   })
+  bones.push('valve')
+  parent.push(0)
+  pivot.push(hinge)
+  const VALVE = bones.length - 1
   const nb = bones.length
 
   /** Each head's dip for the eat clip, by forward kinematics on the rest pivots (the neck's bends about z, then the
@@ -728,7 +739,8 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
       },
     })
     g.push({ d: fan.dist(...p), to: (share) => put(4, share) })
-    g.push({ d: md(clamParts), to: (share) => put(0, share) })
+    g.push({ d: lowerV.dist(...p), to: (share) => put(0, share) })
+    g.push({ d: upperV.dist(...p), to: (share) => put(VALVE, share) })
     // the necks and heads: only the nearest neck counts
     let nearN = 0
     let nd = Infinity
@@ -755,7 +767,7 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
             put(H.neck[j]!, rest * k)
             rest -= rest * k
           }
-          put(0, rest)
+          put(H.base, rest)
         },
       })
       const hl = heads[nearN]!.hlocal(p)
@@ -1064,7 +1076,7 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
     flaps[bi]!.push(fl)
   }
 
-  const rig: XexookRig = { bones, parent, pivot, abd: [1, 2, 3], fan: 4, heads: HEADS, claws: CLAWS, clawMotion: CLAW.motion, legs: LEGS, swim: SWIM, dips }
+  const rig: XexookRig = { bones, parent, pivot, abd: [1, 2, 3], fan: 4, heads: HEADS, claws: CLAWS, clawMotion: CLAW.motion, legs: LEGS, swim: SWIM, valve: VALVE, dips }
   return {
     body: simplify ? simplifyMesh(body, simplify, lock) : body,
     tiles,
@@ -1300,6 +1312,10 @@ export interface XexookPose {
   knee: Six
   /** per swimmeret pair: the paddles' flutter (rad about z) */
   swim: [number, number, number, number, number]
+  /** per neck, 0 … 1: how far it has hidden in the shell (shrunk about its foot and telescoped down into the bowl);
+   * the upper valve's shut, 0 (hinged open, the rest) … 1 (closed down on the lower one) */
+  hide: Three
+  shut: number
 }
 
 const zero4 = (): Four => [0, 0, 0, 0]
@@ -1325,6 +1341,8 @@ export const FROZEN: XexookPose = {
   lift: [0, 0, 0, 0, 0, 0],
   knee: [0, 0, 0, 0, 0, 0],
   swim: [0, 0, 0, 0, 0],
+  hide: [0, 0, 0],
+  shut: 0,
 }
 
 /** How much of each motion (1 = as designed) and the rate. */
@@ -1492,6 +1510,55 @@ export function eatPose(t: number, a: XexookAmount = XEXOOK_AMOUNT, dips: Dip[] 
   return { ...base, bend, lean, nod, yaw, jaw, thrust }
 }
 
+/** one hide (s): duck in, hold, peek, duck again, burst back out, look round */
+export const HIDE_T = 8.4
+/** a hidden neck: how much it shrinks about its foot and how far its bones telescope into each other */
+const HIDE = { shrink: 0.72, tele: 0.85 }
+/**
+ * Hiding in the shell: a start (the heads rear back and gape), the three necks whip down into the bowl one after
+ * another (the middle first) as the upper valve slams shut with a bounce, the claws tucked; a
+ * shiver; the valve lifts a crack and the middle head peeks out, looks left and right, ducks; then the valve pops
+ * open and all three burst out with an overshoot, and the necks settle back into their weave.
+ */
+export function hidePose(t: number, a: XexookAmount = XEXOOK_AMOUNT): XexookPose {
+  const u = (t * a.rate) % HIDE_T
+  const base = idlePose(t, { ...a, jaws: 0 })
+  // the start: rear back, gape
+  const start = keyed([[0, 0], [0.25, 1], [0.45, 0.6], [0.7, 0]], u)
+  // each neck goes in a little after the one before (the middle, then the left, then the right) and comes out together
+  const lag = [0.08, 0, 0.14]
+  const out = keyed([[5.9, 1], [6.35, -0.08], [6.6, 0.03], [6.85, 0]], u)
+  const hide = lag.map((l, i) => {
+    const down = keyed([[0.35 + l, 0], [0.75 + l, 1]], u)
+    // the middle one peeks: out halfway through the crack, back in
+    const peek = i === 1 ? keyed([[3.3, 0], [3.75, 0.5], [4.95, 0.5], [5.2, 0]], u) : 0
+    return u < 5.9 ? down - peek : out
+  }) as Three
+  const shut = keyed([[0.55, 0], [0.9, 1], [1.0, 0.86], [1.12, 1], [3.1, 1], [3.35, 0.72], [5.0, 0.72], [5.25, 1], [5.75, 1], [6.05, 0]], u)
+  const tuck = keyed([[0.4, 0], [0.8, 1], [5.8, 1], [6.3, 0]], u)
+  const shiver = smooth(1.1, 1.2, u) * (1 - smooth(1.7, 1.9, u)) * Math.sin(2 * Math.PI * 11 * u)
+  // the peeking head looks left, then right
+  const look = keyed([[3.8, 0], [4.1, 0.55], [4.45, 0.55], [4.7, -0.55], [4.95, -0.55], [5.1, 0]], u)
+  // the weave, faded while hidden; the heads come level as they go in
+  const fade = (i: number) => 1 - Math.min(1, Math.abs(hide[i]!))
+  const bend = base.bend.map((b, i) => b.map((v, j) => v * fade(i) + a.necks * 0.18 * start * (j === 0 ? 0.3 : 1))) as XexookPose['bend']
+  const lean = base.lean.map((b, i) => b.map((v) => v * fade(i))) as XexookPose['lean']
+  return {
+    ...base,
+    rock: a.bob * 0.004 * shiver,
+    bend,
+    lean,
+    nod: base.nod.map((v, i) => v * fade(i) + a.heads * (0.25 * start + (i === 1 ? 0.15 * (1 - fade(1)) * smooth(3.3, 3.75, u) : 0))) as Three,
+    yaw: base.yaw.map((v, i) => v * fade(i) + (i === 1 ? a.heads * look : 0)) as Three,
+    jaw: [0, 1, 2].map(() => a.jaws * 0.35 * start) as Three,
+    cock: [a.claws * 0.7 * tuck, a.claws * 0.7 * tuck],
+    twitch: base.twitch.map((v) => v * (1 - tuck)) as [number, number],
+    clawSway: base.clawSway.map((v) => v * (1 - tuck)) as [number, number],
+    hide: hide.map((h) => a.necks * h) as Three,
+    shut: a.necks * shut,
+  }
+}
+
 /** one strike (s) */
 const STRIKE = 2.4
 /** The mantis shrimp's punch: the claws cock back tight, flick out fast (the club swinging up level and out in front,
@@ -1529,7 +1596,16 @@ export function applyPose(bones: THREE.Bone[], rig: XexookRig, jawShut: JawShut,
   root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
   rig.abd.forEach((bi, j) => bones[bi]!.rotation.set(0, pose.abd[j]!, pose.abdLift[j]!))
   bones[rig.fan]!.rotation.set(0, 0, pose.fan)
+  bones[rig.valve]!.rotation.set(0, 0, -CLAM.open * pose.shut)
   rig.heads.forEach((h, i) => {
+    // the hide: the neck shrinks about its foot in the bowl and its bones telescope down into each other
+    const r = pose.hide[i]!
+    bones[h.base]!.scale.setScalar(1 - HIDE.shrink * r)
+    const tele = 1 - HIDE.tele * r
+    for (const bi of [...h.neck, h.bone]) {
+      const q = rest(bi)
+      bones[bi]!.position.set(q[0] * tele, q[1] * tele, q[2] * tele)
+    }
     h.neck.forEach((bi, j) => bones[bi]!.rotation.set(pose.lean[i]![j]!, 0, pose.bend[i]![j]!))
     // the head turns about its own up, then nods about its own left; the jaw drops about the head's left (− opens)
     _q.setFromAxisAngle(_v.set(...h.u), pose.yaw[i]!)

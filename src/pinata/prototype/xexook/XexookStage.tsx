@@ -1,5 +1,5 @@
 // PROTOTYPE — el xexook on a plain stage (?view=side|threequarter|front|top|withfox,
-// ?clip=walk|idle|eat|strike, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and
+// ?clip=walk|idle|eat|strike|hide, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and
 // ?target=x,y,z: any camera), with the animation panel. Same paper, lights and eyes as the fox and the burro so they read
 // as one world; `withfox` stands it next to the fox. ?paper=relief (default: the tile mosaic with per-tile relief) |
 // tiles | strips; ?flaps=1|0. The alebrije's painted pattern is drawn per fragment over the tiles (see decalPatch).
@@ -29,6 +29,7 @@ import {
   type Xexook,
   applyPose,
   eatPose,
+  hidePose,
   idlePose,
   strikePose,
   walkPose,
@@ -370,6 +371,7 @@ const XEXOOK_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'eat', label: 'Eat' },
     { key: 'strike', label: 'Strike' },
+    { key: 'hide', label: 'Hide' },
   ],
   duration: EAT_TURN * 3,
   channels: [
@@ -381,10 +383,10 @@ const XEXOOK_ANIM: AnimSpec = {
     { key: 'tail', label: 'Abdomen and tail fan', value: 1 },
     { key: 'swim', label: 'Swimmerets', value: 1 },
     { key: 'bob', label: 'Body (bob, sway)', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'strike'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'strike', 'hide'] },
   ],
 }
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, strike: strikePose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, strike: strikePose, hide: hidePose } as const
 type ClipKey = keyof typeof CLIPS
 
 type Props = {
