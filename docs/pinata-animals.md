@@ -518,6 +518,11 @@ Rendering
 
 Process
 - Never touch the main checkout; commit only your own files; don't restart the shared dev server mid-loop.
+- The git index is shared too: another session's staged files ride along with a plain `git add` + `git commit`
+  (the llama's dbf49dc swept in a mariachi change). Commit with `git commit -- <paths>` when the working tree holds
+  only your changes to those files, or build the commit in a private index (`GIT_INDEX_FILE=… git read-tree HEAD`,
+  `update-index --cacheinfo` your blobs, `write-tree`, `commit-tree`, `update-ref HEAD <new> <old>`) when a file
+  also holds someone else's uncommitted hunk.
 - Many sessions in one worktree change the bake's source hash constantly: a render can show a stale or another
   session's bake. Check the served bake before trusting a render (the llama's builders baked with a fresh loader
   into the server's cache key and re-shot when the server had baked its own copy).
