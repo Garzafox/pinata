@@ -267,7 +267,9 @@ Body and clothes
 - Anything lying on the shirt is grown from the same union, shoulders included; belts stand clear.
 - Toes: short flattened tubes, small blend, a fine mesh; the ball of the foot set back.
 - Skin only where it shows: `K.bareArms(sleeveUntil)` and `K.bareLegs(hemY)` mesh skin from just inside the cuff or
-  hem down. Skin under cloth is weighted apart from the cloth, and at a bend it comes through it (the viejito's knee
+  hem down. Skin cut inside a sleeve rides the arm bones only (`bareArms` does this): a share of the chest held
+  its top back as the arm rose, and a wedge of skin hung into the armpit under the sleeve (the mariposa, the
+  luchador). A strap over the shoulder rides the chest alone, for the same reason. Skin under cloth is weighted apart from the cloth, and at a bend it comes through it (the viejito's knee
   mid-stomp; the user: "why are we colouring geometry we can't see").
 - Taller, shorter, rounder or child figures are the one adult kit scaled on the stage (`Motion.size` in
   `gente/special.ts`); build, paint and IK stay in kit coordinates. A child needs more than scale: a mask ~1.3× the

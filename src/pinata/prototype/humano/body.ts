@@ -608,7 +608,9 @@ export class Kit {
   }
   /**
    * Bare arms. With `sleeve` (the sleeves' `until`), only from just inside the cuff down: skin under a sleeve is never
-   * seen, and weighted apart from the cloth over it, it pushes through at a bend.
+   * seen, and weighted apart from the cloth over it, it pushes through at a bend. Then the skin rides the arm alone:
+   * starting down the arm, any share of the chest held it back as the arm rose, and a wedge of it hung into the armpit
+   * under the sleeve (the user, on the mariposa). A whole bare arm keeps the chest, for its shoulder.
    */
   bareArms(sleeve?: number) {
     for (const s of SIDES) {
@@ -617,7 +619,7 @@ export class Kit {
         const { at, dir } = sleeveEnd(s, sleeve)
         parts = parts.map((p) => cut(p, add(at, dir, -COVERED), [-dir[0], -dir[1], -dir[2]]))
       }
-      this.add('skin', meshOf(parts, { h: 0.0055 }), ['chest', ...side(s, ...ARM)])
+      this.add('skin', meshOf(parts, { h: 0.0055 }), sleeve === undefined ? ['chest', ...side(s, ...ARM)] : side(s, ...ARM))
     }
   }
   /**

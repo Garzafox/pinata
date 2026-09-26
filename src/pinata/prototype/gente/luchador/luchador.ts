@@ -152,7 +152,7 @@ export function buildLuchador(): Figure<string> {
     const j = joints(s)
     const { at, dir } = sleeveEnd(s, SLEEVE_UNTIL)
     const arm = [tube('upperarm', [j.shoulder, j.elbow], [0.049, 0.041], 0), tube('forearm', [j.elbow, j.wrist], [0.041, 0.031], 0.02), ...handParts(s, 0.0045)]
-    K.add('skin', meshOf(arm.map((p) => cut(p, add(at, dir, -COVERED), [-dir[0], -dir[1], -dir[2]])), { h: 0.0055 }), ['chest', ...side(s, 'upperarm', 'forearm', 'hand', 'fingers', 'thumb')])
+    K.add('skin', meshOf(arm.map((p) => cut(p, add(at, dir, -COVERED), [-dir[0], -dir[1], -dir[2]])), { h: 0.0055 }), side(s, 'upperarm', 'forearm', 'hand', 'fingers', 'thumb'))
     const leg = [tube('thigh', [j.hip, j.knee], [0.078, 0.057], 0), tube('shin', [j.knee, j.calf, j.ankle], [0.054, 0.056, 0.04], 0.02)]
     K.add('skin', meshOf(leg.map((p) => above(below(p, SHORTS_HEM + COVERED), BOOT_TOP - COVERED)), { h: 0.005 }), side(s, 'thigh', 'shin'))
   }

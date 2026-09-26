@@ -536,7 +536,7 @@ function bareSkin(K: Kit) {
   for (const s of SIDES) {
     const { at, dir } = sleeveEnd(s, UNTIL)
     const arm = armParts(s).map((p) => cut(p, add(at, dir, -COVERED), scale(dir, -1)))
-    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(arm, { h: 0.0055 }), ['chest', ...side(s, ...ARM)], false, 0.015), 0.005, 2.5) })
+    K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(arm, { h: 0.0055 }), side(s, ...ARM), false, 0.015), 0.005, 2.5) })
     const leg = legSkin(s).map((p) => cut(p, [0, HEM + COVERED, 0], [0, 1, 0]))
     K.pieces.push({ key: 'skin', geo: lean(skin(meshOf(leg, { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'), false, 0.015), 0.003, 2.5) })
   }
