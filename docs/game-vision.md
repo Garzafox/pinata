@@ -61,8 +61,8 @@ their own: each gets built when a step needs it (flora and building pieces in st
 
 | Step | What | Status |
 | --- | --- | --- |
-| 1 | **Walk the park**: a player, a camera, one area of Fundidora from the real map, its landmarks on the horizon | not started |
-| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5) |
+| 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | next |
+| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5); next: more piñatas |
 | 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
 | 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
 | 5 | **Night**: sour piñatas and corrupted zones | not started |
@@ -104,6 +104,12 @@ the park.
 - Tried and dropped: slope patterns (Teselas, Escamas), terraces, height bands, leaf scales, a crepe-card lawn, painted
   ground.
 
+**The player is both** (decided after round 7): a Viva Piñata-style **cursor** in garden edit mode, and a **gardener**
+character when exploring or walking round the farm. The gardener comes from a **character builder** (masks, clothes…,
+building on the `gente` studies).
+
+**Want bubbles must stay small.** On a phone, the bubble listing a passing piñata's wants covers most of the screen.
+
 ## 6. Performance
 
 The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`). The garden prototype has a
@@ -119,7 +125,6 @@ matter more than triangles (Briznas checks up to 18 candidate pieces per pixel, 
 - **Tarot or Lotería** for the catching cards, or a deck of its own mixing both. Many of the piñatas are already Lotería
   cards (el gallo, el venado, el pescado, la calavera…).
 - **Where the home plot is**: Zona Oriente, the north-west meadow, or the south woodland (§2).
-- **What the player is**: a character walking the garden, or the Viva Piñata-style cursor the prototype uses now.
 - **How the loops connect**: what the garden gives you for going out, what catching needs from the garden, what the
   night threatens.
 - **Saving**, and later, what the arena needs from a server.
