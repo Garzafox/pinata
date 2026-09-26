@@ -48,7 +48,7 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   // Don Quijote and Sancho Panza side by side (see PAIR)
   pair: { bg: '#f4efe6', cam: [4.6, 1.35, -0.3], target: [0, 1.0, -0.3], fov: 30 },
   // a character's options in a row, framed on their heads (in the kit's units: scaled with the figure, see OPTIONS_GAP)
-  options: { bg: '#f4efe6', cam: [7.0, 1.8, -0.9], target: [0, 1.4, 0], fov: 30 },
+  options: { bg: '#f4efe6', cam: [7.2, 1.8, -0.4], target: [0, 1.4, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
   lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
@@ -265,7 +265,7 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
 /** view=options: a character's options stand this far apart (kit units, scaled with the figure) */
 const OPTIONS_GAP = 1.3
 
-/** a character's options (?look=): a second bar, ↑ / ↓ */
+/** a character's options (?look=): a second bar, ↑ / ↓ (an option's name starts with its key) */
 function LookBar({ variant, look, view, anim }: { variant: GenteVariant; look: Look; view: GenteView; anim: AnimControls }) {
   const navigate = useNavigate()
   const opts = OPTIONS[variant]!
@@ -289,7 +289,7 @@ function LookBar({ variant, look, view, anim }: { variant: GenteVariant; look: L
         ▲
       </button>
       <span>
-        {look} ({opts.names[look]})
+        {opts.names[look]}
       </span>
       <button type="button" onClick={() => go(1)} aria-label="Next option">
         ▼
@@ -308,7 +308,13 @@ export function GenteStage({ variant, look, view, bar = true, freeze = false, cl
     const c = VIEWS[view]
     const k = view === 'lineup' || view === 'withfox' || view === 'pair' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
-    return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
+    const out = k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
+    // the options view backs off for a longer row (framed for four)
+    const n = view === 'options' ? (OPTIONS[variant]?.keys.length ?? 4) : 4
+    if (n <= 4) return out
+    const f = n / 4
+    const t = out.target
+    return { ...out, cam: [t[0] + (out.cam[0] - t[0]) * f, t[1] + (out.cam[1] - t[1]) * f, t[2] + (out.cam[2] - t[2]) * f] as V3 }
   }, [view, variant])
   const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
@@ -363,8 +369,8 @@ export function GenteStage({ variant, look, view, bar = true, freeze = false, cl
           : view === 'pair'
             ? 'Don Quijote · Sancho Panza'
             : view === 'options' && OPTIONS[variant]
-              ? `${VARIANTS.find((v) => v.key === variant)!.name}, left → right: ${OPTIONS[variant]!.keys.map((k) => `${k} ${OPTIONS[variant]!.names[k]}`).join('  ·  ')}`
-              : `${VARIANTS.find((v) => v.key === variant)!.name}${OPTIONS[variant] ? ` · ${look ?? OPTIONS[variant]!.keys[0]} ${OPTIONS[variant]!.names[look ?? OPTIONS[variant]!.keys[0]!]}` : ''}`}
+              ? `${VARIANTS.find((v) => v.key === variant)!.name}, left → right: ${OPTIONS[variant]!.keys.map((k) => OPTIONS[variant]!.names[k]).join('  ·  ')}`
+              : `${VARIANTS.find((v) => v.key === variant)!.name}${OPTIONS[variant] ? ` · ${OPTIONS[variant]!.names[look ?? OPTIONS[variant]!.keys[0]!]}` : ''}`}
       </div>
       {bar && view !== 'lineup' && view !== 'pair' && view !== 'options' && <VariantBar variant={variant} view={view} anim={anim} />}
       {bar && OPTIONS[variant] && view !== 'lineup' && view !== 'pair' && view !== 'options' && <LookBar variant={variant} look={look ?? OPTIONS[variant]!.keys[0]!} view={view} anim={anim} />}
