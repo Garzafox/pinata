@@ -1,6 +1,6 @@
-// PROTOTYPE — throwaway look test (see ./gente.ts): one candidate human per variant on a plain stage, or all six in a
+// PROTOTYPE — throwaway look test (see ./gente.ts): one candidate human per variant on a plain stage, or all of them in a
 // row. Copied from ../humano/HumanoStage.tsx.
-// ?variant=viejito|pinatero|chinelo|curandera|alebrijero|calavera (← / → or the bar at the bottom)
+// ?variant=viejito|pinatero|chinelo|curandera|alebrijero|calavera|quijote|sancho|luchador|mariposa (← / →, or the bar)
 // ?view=front|threequarter|side|face|torso|legs|back|withfox|lineup
 // ?clip=idle|walk|wave|hands|special (the character's own clip; also in the animation panel) · ?freeze=1 holds a
 // relaxed standing pose (screenshots).
@@ -42,11 +42,12 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   torso: { bg: '#f4efe6', cam: [1.9, 1.25, -1.3], target: [0.05, 0.98, 0], fov: 30 },
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
-  lineup: { bg: '#f4efe6', cam: [7.6, 1.6, -1.2], target: [0, 1.12, 0], fov: 32 },
+  lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
 
 /** in the lineup, variants stand a stride apart along z */
-const LINEUP_Z = [2.25, 1.35, 0.45, -0.45, -1.35, -2.25]
+const LINEUP_GAP = 0.82
+const LINEUP_Z = VARIANTS.map((_, i) => ((VARIANTS.length - 1) / 2 - i) * LINEUP_GAP)
 /** in profile, a stride behind the human and at the same depth, so their sizes compare */
 const FOX_AT: V3 = [-1.35, 0, 0]
 
@@ -172,6 +173,10 @@ function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze:
       bones[i]!.add(at)
       return m
     })
+    // a tall, short, round or small figure is the one adult kit scaled (see Motion.size); scaled after binding, or the
+    // skeleton's inverse bind matrices would take the scale back out
+    const size = MOTIONS[h.variant].size
+    if (size) g.scale.set(...size)
     const dispose = () => {
       for (const m of Object.values(mats)) m.dispose()
       for (const f of flaps) {
@@ -191,7 +196,7 @@ function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze:
     const amounts = { arms: v.arms ?? 1, legs: (v.legs ?? 1) * stride, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
     const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
     const own = anim.clip === 'special' ? motion.special : null
-    let pose = freeze ? FROZEN : own ? own.pose(anim.time, amounts) : CLIPS[clip](anim.time, amounts)
+    let pose = freeze ? (motion.stand ?? FROZEN) : own ? own.pose(anim.time, amounts) : CLIPS[clip](anim.time, amounts)
     // a hand holding a prop stays closed round it, whatever the clip does with the fingers
     const grip = motion.grip
     if (grip) pose = { ...pose, curl: { R: Math.max(pose.curl.R, grip.R ?? 0), L: Math.max(pose.curl.L, grip.L ?? 0) } }
@@ -256,7 +261,14 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
 }
 
 export function GenteStage({ variant, view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
-  const cfg = VIEWS[view]
+  // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
+  // and the fox comparison keep the scene's own scale
+  const cfg = useMemo(() => {
+    const c = VIEWS[view]
+    const k = view === 'lineup' || view === 'withfox' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
+    const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
+    return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
+  }, [view, variant])
   const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
@@ -266,7 +278,7 @@ export function GenteStage({ variant, view, bar = true, freeze = false, clip, wi
   }, [cfg])
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      <Canvas key={view} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+      <Canvas key={`${view}:${cfg.cam.join()}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />

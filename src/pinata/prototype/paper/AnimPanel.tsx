@@ -32,7 +32,7 @@ export const PINATAS = [
   // the people, listed apart from the animals (see PINATA_GROUPS)
   { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano', human: true },
   { key: 'mariachi', label: 'Mariachi', to: '/prototype/mariachi', human: true },
-  { key: 'gente', label: 'Gente (six candidates)', to: '/prototype/gente', human: true },
+  { key: 'gente', label: 'Gente (candidates)', to: '/prototype/gente', human: true },
 ] as const
 export type PinataKey = (typeof PINATAS)[number]['key']
 

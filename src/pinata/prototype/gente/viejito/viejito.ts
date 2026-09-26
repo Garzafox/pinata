@@ -78,8 +78,9 @@ function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z
 
 // ── the body and clothes ─────────────────────────────────────────────────────────────────────────────────────────
 function clothes(K: Kit) {
-  K.bareArms()
-  K.bareLegs()
+  // skin only where it shows: below the cuffs and the trouser hems
+  K.bareArms(0.84)
+  K.bareLegs(HEM_Y)
   K.neck()
 
   // the manta shirt: loose to the hips, hollow below the waist, with a small stand collar; long sleeves on their own

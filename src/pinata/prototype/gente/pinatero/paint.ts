@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { type Materials, type PaintedEyes, type PaintSpec, paintMaterial, plainMaterial } from '../../humano/paint'
 import { joints, upperArmDir, sleeveEnd } from '../../humano/body'
-import { CONES, OLLA, OLLA_R, PALO_AXIS, PALO_BACK, PALO_GRIP } from './pinatero'
+import { CONES, MASK_DROP, OLLA, OLLA_R, PALO_AXIS, PALO_BACK, PALO_GRIP } from './pinatero'
 
 const v3 = (p: readonly number[]) => `vec3(${p.map((x) => x.toFixed(4)).join(', ')})`
 const rgb = (hex: string) => v3([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))
@@ -19,6 +19,8 @@ const OLLA_SPEC: PaintSpec = {
   const float R = ${OLLA_R.toFixed(4)};
   // the face: 1 on the painted marks (they're matte enamel, not foil)
   float faceMask(vec3 p, out vec3 col) {
+    // the face's marks were laid out with the olla ${MASK_DROP.toFixed(4)} higher
+    p.y += ${MASK_DROP.toFixed(4)};
     float u = atan(p.z, p.x - C.x) * R;
     float front = step(0.0, p.x - C.x);
     vec2 q = vec2(abs(u), p.y);

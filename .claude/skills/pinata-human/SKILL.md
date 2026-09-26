@@ -28,6 +28,7 @@ is the character: calm face, few colours, one accent. Paper only where it's real
    and overalls are **one mesh**, legs blended with a small `k`. Tunics **hollow below the waist**. Anything on the shirt
    (scarf, straps, belt) is grown from the **same union, shoulders included**; belts stand clear, with loose ends.
    Foot straps follow the surface (`within(grown(foot))`).
+   Mesh skin only where it shows: `K.bareArms(sleeveUntil)`, `K.bareLegs(hemY)` (skin under cloth pokes through at bends).
 4. **Mask**: rigid on the head, features carved, parts set in. Thick cupped ears, spread fangs, eyes that glance
    (painted ones blink via uniforms).
 5. **Paint**: `paint(p, n)` of the rest position, **branch-free** (derivatives inside `if` draw seams), measured along

@@ -333,7 +333,8 @@ function apronWeights(geo: THREE.BufferGeometry) {
 // ── the figure ───────────────────────────────────────────────────────────────────────────────────────────────────
 export function buildAlebrijero(): Figure<string> {
   const K = new Kit()
-  K.bareArms()
+  // skin only below the rolled sleeves (UNTIL, below)
+  K.bareArms(0.07)
   K.neck()
 
   // the plaid work shirt, its sleeves on their own, rolled up to just past the elbow

@@ -236,7 +236,8 @@ function marigold(K: Kit, petals: Flap[], c: V3, up: V3, rad: number, n: number,
 // ── the figure ───────────────────────────────────────────────────────────────────────────────────────────────────
 export function buildCalavera(): Figure<string> {
   const K = new Kit([SKIRT_BONE])
-  K.bareArms()
+  // skin only below the cuffs (the sleeves' until, below)
+  K.bareArms(0.82)
   K.neck()
 
   // legs in dark tights (no toes: they're in the shoes) and black Mary Janes: a sole, a toe box and heel counter

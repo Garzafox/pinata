@@ -136,7 +136,11 @@ function hair(K: Kit) {
   const lobes: Part[] = []
   const bows: Part[] = []
   for (const s of SIDES) {
-    const path: V3[] = [[-0.075, 1.33, s * 0.04], [-0.158, 1.245, s * 0.062], [-0.212, 1.12, s * 0.078], [-0.222, 1.0, s * 0.074], [-0.214, 0.9, s * 0.068]]
+    // each braid grows out of the nape: a hank of hair gathered from up inside the nape hair (under the mask's rim)
+    // down to the braid's first lobe, so hair → braid reads as one piece from behind and from the side
+    const root: V3 = [-0.088, 1.31, s * 0.05]
+    lobes.push(tube('hank', [[-0.02, 1.45, s * 0.03], [-0.052, 1.39, s * 0.04], [-0.074, 1.345, s * 0.046], root], [0.05, 0.044, 0.034, 0.027], 0.012))
+    const path: V3[] = [root, [-0.15, 1.245, s * 0.062], [-0.212, 1.12, s * 0.078], [-0.222, 1.0, s * 0.074], [-0.214, 0.9, s * 0.068]]
     let prev = path[0]!
     let count = 0
     for (let i = 1; i < path.length; i++) {
@@ -377,7 +381,8 @@ function thinner(K: Kit, error: Record<string, number>) {
 
 export function buildCurandera(): Figure<string> {
   const K = new Kit()
-  K.bareArms()
+  // skin only below the elbow sleeves
+  K.bareArms(SLEEVE_UNTIL)
   // bare legs only below the calf (the enredo hides the rest), fine enough for the toes
   for (const s of SIDES) {
     const j = joints(s)

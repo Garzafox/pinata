@@ -13,4 +13,12 @@ export interface Motion {
   stride: number
   /** the least each hand stays closed in every clip, for a hand holding a prop (0 open … 1 fist) */
   grip?: { R?: number; L?: number }
+  /**
+   * the figure's scale on the stage, [depth, height, width] (x forward, y up, z across): the body kit is one adult, so a
+   * tall thin man, a short round one or a child is the same figure scaled (build everything, paint and IK in the kit's
+   * coordinates; the stage scales the whole figure, mask included)
+   */
+  size?: [number, number, number]
+  /** the relaxed standing pose for stills (?freeze=1), when the shared one won't do (a lance planted, not swinging) */
+  stand?: Pose
 }

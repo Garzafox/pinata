@@ -42,8 +42,14 @@ import {
 } from '../../humano/body'
 
 // ── the star ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * how far the whole star (the olla, its cones and fringes, all rigid on the head) sits below where it was first
+ * built, so the chin ruff comes down close to the collar and little bare neck shows (the user: "the neck looks a bit
+ * too long"); paint.ts measures the face from the olla's first place, shifted by this
+ */
+export const MASK_DROP = 0.04
 /** the olla: the clay pot at the piñata's heart, under gold foil */
-export const OLLA: V3 = [0.03, 1.5, 0]
+export const OLLA: V3 = [0.03, 1.5 - MASK_DROP, 0]
 export const OLLA_R = 0.168
 
 export interface Cone {
@@ -148,8 +154,9 @@ function placed(geo: THREE.BufferGeometry, at: V3, dir: V3): THREE.BufferGeometr
 
 export function buildPinatero(): Figure<string> {
   const K = new Kit()
-  K.bareArms()
-  K.bareLegs()
+  // skin only where it shows: below the rolled sleeves (SLEEVE_UNTIL, below) and the trouser hems
+  K.bareArms(-0.12)
+  K.bareLegs(0.2)
   K.neck()
 
   // ── huaraches: a leather sole, woven straps on the foot's own surface ──
@@ -248,7 +255,7 @@ export function buildPinatero(): Figure<string> {
   }
 
   // ── the mask: the olla under gold foil, with a little nose; seven tissue cones set into it ──
-  const olla: Part[] = [ellipsoid('olla', OLLA, [OLLA_R, OLLA_R * 0.98, OLLA_R], 0), ellipsoid('nose', [OLLA[0] + OLLA_R - 0.004, 1.478, 0], [0.02, 0.018, 0.024], 0.02)]
+  const olla: Part[] = [ellipsoid('olla', OLLA, [OLLA_R, OLLA_R * 0.98, OLLA_R], 0), ellipsoid('nose', [OLLA[0] + OLLA_R - 0.004, 1.478 - MASK_DROP, 0], [0.02, 0.018, 0.024], 0.02)]
   const ollaGeo = K.rigid('olla', meshOf(olla, { h: 0.005 }))
   void ollaGeo
   const rand = seeded(31)
@@ -313,7 +320,7 @@ export function buildPinatero(): Figure<string> {
     [1.395, '#ff2f8e'],
     [1.365, '#17bfc8'],
   ].forEach(([y, color], tier) => {
-    const yy = y as number
+    const yy = (y as number) - MASK_DROP
     const r = Math.sqrt(Math.max(0, OLLA_R * OLLA_R - (yy - OLLA[1]) ** 2))
     const n = Math.round((2 * Math.PI * r) / 0.0075)
     const col = hex(color as string)

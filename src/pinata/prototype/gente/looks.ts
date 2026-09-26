@@ -11,6 +11,14 @@ import { materials as chineloPaint } from './chinelo/paint'
 import { MOTION as chineloMotion } from './chinelo/pose'
 import { materials as curanderaPaint } from './curandera/paint'
 import { MOTION as curanderaMotion } from './curandera/pose'
+import { materials as luchadorPaint } from './luchador/paint'
+import { MOTION as luchadorMotion } from './luchador/pose'
+import { materials as mariposaPaint } from './mariposa/paint'
+import { MOTION as mariposaMotion } from './mariposa/pose'
+import { materials as quijotePaint } from './quijote/paint'
+import { MOTION as quijoteMotion } from './quijote/pose'
+import { materials as sanchoPaint } from './sancho/paint'
+import { MOTION as sanchoMotion } from './sancho/pose'
 import { materials as pinateroPaint } from './pinatero/paint'
 import { MOTION as pinateroMotion } from './pinatero/pose'
 import { materials as viejitoPaint } from './viejito/paint'
@@ -25,6 +33,10 @@ export const PAINTS: Record<GenteVariant, Paint> = {
   curandera: curanderaPaint,
   alebrijero: alebrijeroPaint,
   calavera: calaveraPaint,
+  quijote: quijotePaint,
+  sancho: sanchoPaint,
+  luchador: luchadorPaint,
+  mariposa: mariposaPaint,
 }
 
 export const MOTIONS: Record<GenteVariant, Motion> = {
@@ -34,4 +46,8 @@ export const MOTIONS: Record<GenteVariant, Motion> = {
   curandera: curanderaMotion,
   alebrijero: alebrijeroMotion,
   calavera: calaveraMotion,
+  quijote: quijoteMotion,
+  sancho: sanchoMotion,
+  luchador: luchadorMotion,
+  mariposa: mariposaMotion,
 }

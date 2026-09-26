@@ -52,7 +52,8 @@ and `sheet.mjs`. Files for a character `<name>`:
 | `src/pinata/prototype/<name>/<Name>Stage.tsx` + `.module.css` | the scene, views, animation panel, variant bar |
 | `src/routes/prototype.<name>.tsx` | the route, `ssr: false` |
 
-Templates: `humano/` and `mariachi/`. The body kit (joints, hands, feet, sleeves, `Kit`, `skin`, proxies, `SIMPLIFY`,
+Templates: `humano/`, `mariachi/`, and the candidates in `gente/<name>/` (one route, `/prototype/gente?variant=`;
+each character a builder, a paint and a pose file registered in `gente/gente.ts` and `gente/looks.ts`). The body kit (joints, hands, feet, sleeves, `Kit`, `skin`, proxies, `SIMPLIFY`,
 `Figure<V>`) is `humano/body.ts`, moved out of `humano.ts` for the mariachi (the humano bakes byte-identical). Import it;
 don't copy it. The humans' clips (`humano/pose.ts`) and `paintMaterial` / `sleeveBand` (`humano/paint.ts`) are shared the
 same way: the mariachi adds only its own clip.
@@ -265,6 +266,12 @@ Body and clothes
 - Tunics hollow below the waist; one paint per garment.
 - Anything lying on the shirt is grown from the same union, shoulders included; belts stand clear.
 - Toes: short flattened tubes, small blend, a fine mesh; the ball of the foot set back.
+- Skin only where it shows: `K.bareArms(sleeveUntil)` and `K.bareLegs(hemY)` mesh skin from just inside the cuff or
+  hem down. Skin under cloth is weighted apart from the cloth, and at a bend it comes through it (the viejito's knee
+  mid-stomp; the user: "why are we colouring geometry we can't see").
+- Taller, shorter, rounder or child figures are the one adult kit scaled on the stage (`Motion.size` in
+  `gente/special.ts`); build, paint and IK stay in kit coordinates. A child needs more than scale: a mask ~1.3× the
+  adults', chunkier hands and feet. Set the scale after binding the skeleton, or its inverse bind matrices cancel it.
 - Straps follow the surface (`within(grown(…))`), never toruses through the foot.
 - No stray small spheres near the body (earrings, beads) unless they're clearly attached.
 

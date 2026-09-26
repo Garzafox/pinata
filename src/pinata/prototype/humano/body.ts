@@ -534,6 +534,9 @@ export function skin(geo: THREE.BufferGeometry, allowed: string[], cloth = false
  * Every piece is meshed on a fine uniform grid, then thinned wherever the surface stays within `error` of it: all the
  * patterns are painted per pixel from the rest position (./paint.ts), so they don't need the triangles.
  */
+/** how far bare skin runs on inside a cuff or a hem, so no gap opens when the cloth moves */
+const COVERED = 0.03
+
 export const SIMPLIFY: SimplifySettings = { error: 0.003, weights: { normal: 2.5 } }
 
 export const side = (s: number, ...names: string[]) => names.map((n) => `${n}${SIDE_NAME(s)}`)
@@ -603,12 +606,30 @@ export class Kit {
   fringe(key: string, bone: string, look: FlapLook, flaps: Flap[]) {
     this.fringes.push({ key, bone, look, flaps })
   }
-  bareArms() {
-    for (const s of SIDES) this.add('skin', meshOf(armParts(s), { h: 0.0055 }), ['chest', ...side(s, ...ARM)])
+  /**
+   * Bare arms. With `sleeve` (the sleeves' `until`), only from just inside the cuff down: skin under a sleeve is never
+   * seen, and weighted apart from the cloth over it, it pushes through at a bend.
+   */
+  bareArms(sleeve?: number) {
+    for (const s of SIDES) {
+      let parts = armParts(s)
+      if (sleeve !== undefined) {
+        const { at, dir } = sleeveEnd(s, sleeve)
+        parts = parts.map((p) => cut(p, add(at, dir, -COVERED), [-dir[0], -dir[1], -dir[2]]))
+      }
+      this.add('skin', meshOf(parts, { h: 0.0055 }), ['chest', ...side(s, ...ARM)])
+    }
   }
-  bareLegs() {
-    // fine enough for the toes to stay apart
-    for (const s of SIDES) this.add('skin', meshOf(legSkin(s), { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'))
+  /**
+   * Bare shins and feet. With `hem` (the height where trousers or a skirt stop), only from just inside the hem down: the
+   * knee under the cloth came through it mid-stride (the viejito).
+   */
+  bareLegs(hem?: number) {
+    for (const s of SIDES) {
+      const parts = hem === undefined ? legSkin(s) : legSkin(s).map((p) => cut(p, [0, hem + COVERED, 0], [0, 1, 0]))
+      // fine enough for the toes to stay apart
+      this.add('skin', meshOf(parts, { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'))
+    }
   }
   neck() {
     this.add('skin', meshOf([NECK()], { h: 0.008 }), ['chest', 'neck', 'head'])
