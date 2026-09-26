@@ -1,0 +1,93 @@
+/* PROTOTYPE — the garden's performance panel, bottom right, monospace numbers. */
+.perf {
+  position: fixed;
+  bottom: 64px;
+  right: 12px;
+  z-index: 12;
+  display: grid;
+  gap: 6px;
+  width: min(290px, calc(100vw - 24px));
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.86);
+  backdrop-filter: blur(6px);
+  color: #f4efe8;
+  font: 500 11px/1.35 ui-monospace, monospace;
+}
+
+.perf header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.perf header button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.perf dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.perf dt {
+  opacity: 0.6;
+}
+
+.perf dd {
+  margin: 0;
+}
+
+.perf dd[data-bad='true'] {
+  color: #ff8a7a;
+}
+
+.perf table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.perf th,
+.perf td {
+  padding: 1px 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+.perf th[scope='row'],
+.perf thead th:first-child {
+  text-align: left;
+}
+
+.perf thead th {
+  opacity: 0.6;
+}
+
+.note {
+  margin: 0;
+  opacity: 0.55;
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+}
+
+.toggle {
+  position: fixed;
+  bottom: 64px;
+  right: 12px;
+  z-index: 12;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(20 16 14 / 0.86);
+  color: #f4efe8;
+  font: 600 11px system-ui, sans-serif;
+  cursor: pointer;
+}

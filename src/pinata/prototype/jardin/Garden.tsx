@@ -1,15 +1,19 @@
-// PROTOTYPE — round 2 of the garden builder: the same page for every variant, only the ground differs (see grounds.tsx).
-// A 20 × 20 m plot in a rolling lawn. Sculpt it like clay (hold the button: a soft round brush raises, digs, flattens
-// or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
+// PROTOTYPE — rounds 3–5 of the garden builder: round 2's mosaic ground redrawn in pointed-oval pieces (this round's
+// variants pair a flat pattern with a slope pattern: COMBOS in leafGround.ts), with paper grass, shadows, hills out to the horizon and a performance
+// panel. A 20 × 20 m plot in the park's hills. Sculpt it like clay (hold the button: a soft round brush raises, digs,
+// flattens or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
 // grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { Counts, DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
+import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
-import { type GroundStyle } from './grounds'
+import { Grass } from './grass'
+import { COMBOS, type ComboKey, type GroundLook, PATTERNS, comboName, groundLook, leafMaterial } from './leafGround'
+import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
+import { skirtGeometry } from './skirt'
 import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
 import { Confetti, Monarca, type Perch, type Phase, WANTED, type Wants, useConfetti, wantsMet } from './visitor'
 import s from './Jardin.module.css'
@@ -145,13 +149,12 @@ function Piece({ placed, y, clock, onRemove, removing }: { placed: Placed; y: nu
 
 // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Sculpts under the held brush every frame, repaints the ground, and draws the brush's ring. */
-function Sculptor({ field, brush, style, ring }: { field: Heightfield; brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>; style: GroundStyle; ring: React.RefObject<THREE.Mesh | null> }) {
+/** Sculpts under the held brush every frame and draws the brush's ring. */
+function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>; ring: React.RefObject<THREE.Mesh | null> }) {
   useFrame((_, raw) => {
     const b = brush.current
     if (b.on && b.kind) {
       field.sculpt(b.kind, b.x, b.z, BRUSH_R, Math.min(raw, 0.05))
-      style.paint?.(field)
     }
     const r = ring.current
     if (r) {
@@ -162,10 +165,15 @@ function Sculptor({ field, brush, style, ring }: { field: Heightfield; brush: Re
   return null
 }
 
-export function Garden({ style }: { style: GroundStyle }) {
+export function Garden({ pattern }: { pattern: ComboKey }) {
   const field = useMemo(() => new Heightfield(), [])
-  const material = useMemo(() => style.material(), [style])
-  useEffect(() => style.paint?.(field), [style, field])
+  const leaf = useMemo(() => leafMaterial(pattern), [pattern])
+  const skirt = useMemo(skirtGeometry, [])
+  const [look, setLook] = useState<GroundLook>(() => groundLook(pattern))
+  const [grass, setGrass] = useState(0.7)
+  const [shadows, setShadows] = useState(true)
+  useEffect(() => leaf.set(look), [leaf, look])
+  const perf = usePerf()
 
   const [toolIdx, setToolIdx] = useState(0)
   const [rot, setRot] = useState(0)
@@ -186,7 +194,6 @@ export function Garden({ style }: { style: GroundStyle }) {
   const controls = useRef<{ enabled: boolean } | null>(null)
   const brush = useRef({ on: false, kind: null as Brush | null, x: 0, z: 0, show: false })
   const ring = useRef<THREE.Mesh>(null)
-  const hud = useRef<HTMLParagraphElement>(null)
   const walkers = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector4()), [])
   const confetti = useConfetti()
   const tool = TOOLS[toolIdx]!.tool
@@ -298,20 +305,17 @@ export function Garden({ style }: { style: GroundStyle }) {
 
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
-      <Canvas flat dpr={[1, 2]} camera={{ position: [15, 13, 21], fov: 40, near: 0.1, far: 1500 }}>
-        <Lights />
+      <Canvas flat shadows dpr={[1, 2]} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
+        <Lights shadows={shadows} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />
-        {/* the far lawn: four strips round the shaped ground, leaving its hole (so a dug pond isn't covered) */}
-        {[[0, -159, 600, 282], [0, 159, 600, 282], [-159, 0, 282, 36.2], [159, 0, 282, 36.2]].map(([x, z, w, d], i) => (
-          <mesh key={i} rotation-x={-Math.PI / 2} position={[x!, -0.03, z!]} raycast={() => null}>
-            <planeGeometry args={[w!, d!]} />
-            <meshStandardMaterial color={style.far} roughness={1} />
-          </mesh>
-        ))}
+        {/* the land round the shaped ground, out to the horizon, in the same leaves */}
+        <mesh geometry={skirt} material={leaf.material} receiveShadow raycast={() => null} userData={{ perf: 'ground' }} />
         <mesh
           geometry={field.geometry}
-          material={material}
+          material={leaf.material}
+          receiveShadow
+          userData={{ perf: 'ground' }}
           onPointerMove={(e) => {
             brush.current.x = e.point.x
             brush.current.z = e.point.z
@@ -338,15 +342,17 @@ export function Garden({ style }: { style: GroundStyle }) {
             setPieces((ps) => [...ps, { id: nextId.current++, key: tool.key, tx, tz, rot, at: clock.current }])
           }}
         />
-        <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null}>
+        <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null} receiveShadow userData={{ perf: 'water' }}>
           <planeGeometry args={[PLOT, PLOT]} />
           <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
         </mesh>
-        {style.Decor && <style.Decor field={field} walkers={walkers} />}
-        <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} />
-        {pieces.map((p) => (
-          <Piece key={p.id} placed={p} y={field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03} clock={clock} removing={tool.kind === 'remove'} onRemove={() => remove(p)} />
-        ))}
+        <Grass field={field} density={grass} />
+        <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} userData={{ perf: 'fx' }} />
+        <Shadowed tag="pieces" receive>
+          {pieces.map((p) => (
+            <Piece key={p.id} placed={p} y={field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03} clock={clock} removing={tool.kind === 'remove'} onRemove={() => remove(p)} />
+          ))}
+        </Shadowed>
         {hover && tool.kind === 'piece' && (
           <mesh position={[tileCentre(hover[0]), field.at(tileCentre(hover[0]), tileCentre(hover[1])) + 0.04, tileCentre(hover[1])]} rotation-x={-Math.PI / 2} raycast={() => null}>
             <planeGeometry args={[0.96, 0.96]} />
@@ -357,9 +363,10 @@ export function Garden({ style }: { style: GroundStyle }) {
           <ringGeometry args={[BRUSH_R - 0.08, BRUSH_R, 48]} />
           <meshBasicMaterial color="#fff6e0" transparent opacity={0.8} depthWrite={false} />
         </mesh>
-        <Sculptor field={field} brush={brush} style={style} ring={ring} />
-        <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
-        <Monarca
+        <Sculptor field={field} brush={brush} ring={ring} />
+        <Shadowed tag="piñatas">
+          <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
+          <Monarca
           perches={perches}
           wants={wants}
           phase={phase}
@@ -370,10 +377,11 @@ export function Garden({ style }: { style: GroundStyle }) {
             setTimeout(() => setToast(null), 4000)
           }}
           track={walkers[1]!}
-        />
+          />
+        </Shadowed>
         <Confetti c={confetti} />
         <OrbitControls ref={controls as never} makeDefault target={[0, 0, 0]} maxPolarAngle={1.42} minDistance={4} maxDistance={60} enableDamping />
-        <Counts out={hud} />
+        <PerfProbe perf={perf} />
         <DebugHandle />
       </Canvas>
       <div className={s.bar} role="toolbar" aria-label="Pieces and tools">
@@ -388,7 +396,7 @@ export function Garden({ style }: { style: GroundStyle }) {
       {toast && <p className={s.toast}>{toast}</p>}
       <section className={s.panel} aria-label="Garden state">
         <p className={s.title}>
-          {style.key} · {style.name} — {style.blurb}
+          {pattern} · {comboName(pattern)} — {PATTERNS[COMBOS[pattern].flat].name.toLowerCase()} on the flat, {PATTERNS[COMBOS[pattern].steep].name.toLowerCase()} on slopes, soil where dug
         </p>
         <Hint>
           {tool.kind === 'brush'
@@ -413,9 +421,35 @@ export function Garden({ style }: { style: GroundStyle }) {
             </button>
           ))}
         </div>
-        <p ref={hud} className={s.stats} />
+        <details className={s.knobs} open>
+          <summary>Look</summary>
+          <Knob label="Flat size" value={look.flat.size} min={0.12} max={0.5} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, size: v } }))} />
+          <Knob label="Flat point" value={look.flat.shape} min={0.2} max={1.6} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, shape: v } }))} />
+          <Knob label="Slope size" value={look.steep.size} min={0.12} max={0.5} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, steep: { ...l.steep, size: v } }))} />
+          <Knob label="Slope point" value={look.steep.shape} min={0.2} max={1.6} step={0.05} onChange={(v) => setLook((l) => ({ ...l, steep: { ...l.steep, shape: v } }))} />
+          <Knob label="Steep at" value={look.slope} min={0.02} max={0.5} step={0.01} onChange={(v) => setLook((l) => ({ ...l, slope: v }))} />
+          <Knob label="Relief" value={look.flat.relief} min={0} max={2} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, relief: v } }))} />
+          <Knob label="Grass" value={grass} min={0} max={1} step={0.05} onChange={setGrass} />
+          <label className={s.row}>
+            <input type="checkbox" checked={shadows} onChange={(e) => setShadows(e.target.checked)} /> Shadows
+          </label>
+        </details>
       </section>
+      <PerfPanel perf={perf} />
     </div>
+  )
+}
+
+function Knob({ label, value, min, max, step, unit = '', onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
+  return (
+    <label className={s.knob}>
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <output>
+        {value.toFixed(2)}
+        {unit}
+      </output>
+    </label>
   )
 }
 

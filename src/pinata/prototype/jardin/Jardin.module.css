@@ -145,3 +145,25 @@
 .bubble [data-met='true'] {
   color: #2e8a3e;
 }
+
+.knobs {
+  display: grid;
+  gap: 4px;
+}
+
+.knobs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.knob {
+  display: grid;
+  grid-template-columns: 72px 1fr 52px;
+  align-items: center;
+  gap: 6px;
+}
+
+.knob output {
+  font: 500 11px ui-monospace, monospace;
+  text-align: right;
+}

@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import { BurroPinata } from '../burro/BurroStage'
 import sw from '../Switcher.module.css'
+import { hills } from './terrain'
 
 export const SKY = '#f6d9c4'
 
@@ -24,7 +25,7 @@ export function Horizon({ distance = 420, horno = true }: { distance?: number; h
   }, [])
   const k = distance / 420
   return (
-    <group>
+    <group userData={{ perf: 'horizon' }}>
       {/* east-southeast: the camera starts looking roughly that way */}
       <mesh geometry={silla} position={[distance * 0.2, -4, -distance]} scale={[380 * k, 190 * k, 1]}>
         <meshBasicMaterial color="#b98aa6" fog={false} />
@@ -33,7 +34,7 @@ export function Horizon({ distance = 420, horno = true }: { distance?: number; h
         <meshBasicMaterial color="#c9a2b4" fog={false} />
       </mesh>
       {horno && (
-        <group position={[-70, 0, -110]}>
+        <group position={[-70, hills(-70, -110) - 3, -110]}>
           <mesh position={[0, 20, 0]}>
             <cylinderGeometry args={[5, 6.5, 40, 12]} />
             <meshLambertMaterial color="#6b5a5a" />
@@ -52,15 +53,55 @@ export function Horizon({ distance = 420, horno = true }: { distance?: number; h
   )
 }
 
-export function Lights() {
+/** Sky, haze and light. The sun sits fairly low (long shadows give the garden its depth); with `shadows` it casts
+ * them over the plot and the ground around it. */
+export function Lights({ shadows = false }: { shadows?: boolean }) {
   return (
     <>
       <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 60, 260]} />
-      <ambientLight intensity={0.55} />
-      <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
-      <directionalLight position={[30, 50, 20]} intensity={2} />
+      <fog attach="fog" args={[SKY, 45, 240]} />
+      <ambientLight intensity={0.38} />
+      <hemisphereLight args={['#ffffff', '#ffc8a8', 0.6]} />
+      <directionalLight
+        position={[22, 26, 14]}
+        intensity={2.3}
+        castShadow={shadows}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={24}
+        shadow-camera-bottom={-24}
+        shadow-camera-near={1}
+        shadow-camera-far={90}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+      />
     </>
+  )
+}
+
+/**
+ * Everything drawn under it casts (and with `receive`, takes) shadows. Piñata models arrive a moment after mounting
+ * (fetched from the dev server's bakes), so it looks again once a second rather than only once.
+ */
+export function Shadowed({ children, receive = false, tag }: { children: ReactNode; receive?: boolean; tag: string }) {
+  const group = useRef<THREE.Group>(null)
+  const since = useRef(1)
+  useFrame((_, dt) => {
+    since.current += dt
+    if (since.current < 1 || !group.current) return
+    since.current = 0
+    group.current.traverse((o) => {
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) {
+        o.castShadow = true
+        o.receiveShadow = receive
+      }
+    })
+  })
+  return (
+    <group ref={group} userData={{ perf: tag }}>
+      {children}
+    </group>
   )
 }
 
@@ -156,11 +197,12 @@ export function Counts({ out, extra }: { out: React.RefObject<HTMLElement | null
   return null
 }
 
-export type JardinVariant = 'A' | 'B' | 'C'
+export type JardinVariant = 'A' | 'B' | 'C' | 'D'
 export const VARIANTS: { key: JardinVariant; name: string }[] = [
-  { key: 'A', name: 'Mosaico' },
-  { key: 'B', name: 'Crepé' },
-  { key: 'C', name: 'Pintado' },
+  { key: 'A', name: 'Briznas + Teselas' },
+  { key: 'B', name: 'Briznas + Escamas' },
+  { key: 'C', name: 'Flecos + Teselas' },
+  { key: 'D', name: 'Flecos + Escamas' },
 ]
 
 /** the floating switcher; ← / → cycle (dev builds only) */
