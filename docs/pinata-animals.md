@@ -380,6 +380,9 @@ Shape
   chin: under the disc the slit's plane runs on, and the disc tore open with every bite). Don't move the mouth or
   the chin up to the nose to open it wider; the lips then jut and gape when closed. A deep pocket (the burro's)
   broke out of the pig's small snout as dark blotches.
+  The user wants to see through an open mouth side-on: a pocket's floor stretched across the gap reads as an
+  object in there, however dark or flat. The cerdo's slit covers everything the mouth line encloses seen from
+  above, so the jaws are apart inside the line and joined only at the corners; closed, the lips press together.
 - A separate jaw that swings off a throat that stays put leaves a step under the chin, and the chin's underside turns
   to face forward (a boot, the tortuga). Give the throat's skin a share of the jaw bone under the mouth's surface,
   fading back along the neck, and the same share on the jaw's back face so the seam holds (the tortuga's `THROAT`).
