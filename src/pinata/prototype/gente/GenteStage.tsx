@@ -25,7 +25,7 @@ import { poseOf } from './posing'
 import { ALL_HEAD_KEYS, HEAD_KEYS, HEAD_NAMES, type HeadKey, NOSE_KEYS } from './quijote/heads'
 import s from './Gente.module.css'
 
-export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'noses' | 'nosesSide'
+export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'below' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'noses' | 'nosesSide'
 
 interface ViewConfig {
   bg: string
@@ -41,6 +41,8 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   side: { bg: '#f4efe6', cam: [0.05, 1.25, 5.3], target: [0.03, 1.15, 0], fov: 30 },
   back: { bg: '#f4efe6', cam: [-4.15, 1.75, 3.0], target: [0, 1.15, 0], fov: 30 },
   face: { bg: '#f4efe6', cam: [1.55, 1.72, -0.95], target: [0.06, 1.56, 0], fov: 30 },
+  // from under the chin, looking up at the nose and the brow (scaled with the figure, like face)
+  below: { bg: '#f4efe6', cam: [0.62, 1.18, -0.12], target: [0.18, 1.52, 0], fov: 30 },
   torso: { bg: '#f4efe6', cam: [1.9, 1.25, -1.3], target: [0.05, 0.98, 0], fov: 30 },
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },

@@ -264,6 +264,12 @@ const RUFF_SPEC: PaintSpec = {
   }`,
 }
 const CUFF: PaintSpec = { paint: /* glsl */ `${WHITE}\nvec4 paint(vec3 p, vec3 n) { return vec4(linen(p), 0.85); }` }
+/** the lace frill: starched white linen, shaded only by its folds; drawn from both sides (it's an open sheet) */
+const LACE: PaintSpec = { paint: /* glsl */ `${WHITE}\nvec4 paint(vec3 p, vec3 n) { return vec4(linen(p), 0.8); }` }
+const doubleSided = <M extends THREE.Material>(m: M) => {
+  m.side = THREE.DoubleSide
+  return m
+}
 
 /** paned breeches: slate and faded gold panes between the ribs, a dark waistband and hem bands */
 const BREECHES: PaintSpec = {
@@ -342,6 +348,7 @@ export function materials(env: THREE.Texture | null, head: HeadKey = 'A'): { mat
       doublet: P(DOUBLET),
       sleeve: P(SLEEVE),
       cuff: P(CUFF),
+      lace: doubleSided(P(LACE)),
       cuirass: P(CUIRASS),
       ruff: P(RUFF_SPEC),
       breeches: P(BREECHES),

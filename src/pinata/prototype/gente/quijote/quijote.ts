@@ -167,6 +167,54 @@ function lean(geo: THREE.BufferGeometry, error = 0.0045) {
   return out
 }
 
+/** `part` where it's inside `region`, the crease between them rounded by r (a clean rolled edge, not a stair-step) */
+function softWithin(part: Part, reg: Part, r: number): Part {
+  return { ...part, dist: (x, y, z) => smax(part.dist(x, y, z), reg.dist(x, y, z), r) }
+}
+
+/**
+ * A lace cuff: a frill flaring from a ring round the arm (at c, axis `axis` down the arm) toward the hand, gathered into
+ * soft pleats, its edge scalloped. An open sheet sampled finely round (several rows per pleat, the seam welded) so the
+ * folds stay smooth; drawn double-sided (./paint.ts).
+ */
+function laceFrill(c: V3, axis: V3): THREE.BufferGeometry {
+  const ax = norm(axis)
+  const t1 = perpTo([0, 1, 0], ax)
+  const t2 = cross(ax, t1)
+  const PLEATS = 12
+  const N = PLEATS * 12
+  const ROWS = 6
+  const pos: number[] = []
+  const uv: number[] = []
+  const idx: number[] = []
+  for (let r = 0; r <= ROWS; r++) {
+    const v = r / ROWS
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2
+      const radial = add(scale(t1, Math.cos(th)), t2, Math.sin(th))
+      // soft pleats, deepening toward the edge; the edge in gentle scallops, one per pleat
+      const w = Math.cos(PLEATS * th)
+      const R = 0.041 + 0.012 * v + 0.0035 * v * w
+      const along = 0.022 * v + 0.0008 * v * v * w
+      const p = add(add(c, radial, R), ax, along)
+      pos.push(...p)
+      uv.push(th / (Math.PI * 2), v)
+    }
+  }
+  for (let r = 0; r < ROWS; r++)
+    for (let i = 0; i < N; i++) {
+      const a = r * N + i
+      const b = r * N + ((i + 1) % N)
+      idx.push(a, b, a + N, b, b + N, a + N)
+    }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
 /** a flat mesh with a uv (so Kit leaves it as built) from a grid of points [row][col] */
 function sheet(grid: V3[][]): THREE.BufferGeometry {
   const pos: number[] = []
@@ -206,16 +254,27 @@ function clothes(K: Kit) {
   K.sleeves('sleeve', UNTIL, [0.07, 0.05, 0.043])
   for (const s of SIDES) {
     const end = sleeveEnd(s, UNTIL)
-    K.cloth('cuff', pleatMesh(add(end.at, end.dir, 0.012), end.dir, 0.044, 0.014, 0.018, 12, 0.35, 4, 7), side(s, 'forearm', 'hand'))
-    const band = new THREE.TorusGeometry(0.043, 0.008, 5, 20)
+    // a lace frill flaring from under the sleeve's hem over the wrist, and the band that gathers it; both ride the
+    // forearm alone, rigid (weighted to the hand too, they tore as the wrist bent)
+    const fore = s > 0 ? 'forearmR' : 'forearmL'
+    K.rigid('lace', laceFrill(add(end.at, end.dir, -0.008), end.dir), fore)
+    // the sleeve's open end closed by a linen lining round the wrist, so no dark gap shows between frill and arm
+    const lining = new THREE.RingGeometry(0.028, 0.045, 40, 1)
+    lining.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
+    lining.setAttribute('uv', lining.attributes.uv!)
+    K.rigid('lace', lining.translate(...add(end.at, end.dir, -0.002)), fore)
+    const band = new THREE.TorusGeometry(0.043, 0.0075, 10, 40)
     band.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
-    K.cloth('cuff', band.translate(...add(end.at, end.dir, -0.004)), side(s, 'forearm', 'hand'))
+    K.rigid('cuff', band.translate(...add(end.at, end.dir, -0.006)), fore)
   }
 
   // the breastplate: punched tin, grown from the doublet's own union (shoulders included) so the doublet never comes
   // through it; front and back plates to the waist, the doublet's shoulders showing through the armholes; rolled
   // edges top and bottom and a ridge down the front (the peascod)
   const docU = unionOf('doc', [CHEST(0.012), BELLY(0.012), ...shoulders(0.012)])
+  // (the plate grows from the breeches' waist too, so its hem stands clear of them: grown from the doublet alone, the
+  // breeches' waistband came through along the hem as a ragged dark band)
+  const plateBase = unionOf('plateBase', [CHEST(0.012), BELLY(0.012), ...shoulders(0.012), HIPS(0.04)])
   // the height above the top edge, measured across the edge (where the armholes drop steeply, a height difference in
   // y alone made the rolled edge a sliver thinner than the mesh, which stair-stepped and glinted)
   const aboveTop = (y: number, z: number) => {
@@ -223,22 +282,24 @@ function clothes(K: Kit) {
     return (y - plateTop(z)) / Math.sqrt(1 + slope * slope)
   }
   const plateR = region('plate', [0, 1.0, 0], 0.4, (x, y, z) => Math.max(PLATE.bottom - y, aboveTop(y, z)))
-  const plate = within(grown(docU, 0.016), plateR)
+  const plate = softWithin(grown(plateBase, 0.016), plateR, 0.005)
   const plateF = fieldWith([plate])
-  const topEdge = within(grown(docU, 0.024), region('topEdge', [0, 1.1, 0], 0.4, (x, y, z) => Math.max(Math.abs(aboveTop(y, z) + 0.004) - 0.009, PLATE.bottom - y)))
-  const botEdge = within(grown(docU, 0.026), region('botEdge', [0, 0.83, 0], 0.4, (x, y) => Math.abs(y - PLATE.bottom - 0.011) - 0.011))
+  const topEdge = softWithin(grown(docU, 0.024), region('topEdge', [0, 1.1, 0], 0.4, (x, y, z) => Math.max(Math.abs(aboveTop(y, z) + 0.004) - 0.009, PLATE.bottom - y)), 0.006)
+  // (a rounded roll: the band's edges eased with a smooth max, which the mesh follows without stair-steps)
+  const botEdge = softWithin(grown(plateBase, 0.026), region('botEdge', [0, 0.83, 0], 0.4, (x, y) => Math.abs(y - PLATE.bottom - 0.011) - 0.011), 0.008)
   const ridge: V3[] = [0.845, 0.92, 1.0, 1.08, 1.15].map((y) => {
     const { p, n } = hitSurface(plateF, [0.6, y, 0], [-1, 0, 0])
     return add(p, n, -0.004)
   })
   const plateParts: Part[] = [plate, topEdge, botEdge, tube('ridge', ridge, [0.012, 0.014, 0.014, 0.012, 0.008], 0.02)]
-  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0065 }), 0.0058), TORSO)
+  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0055 }), 0.0035), TORSO)
 
   // the ruff (gorguera): a pleated white ring round the neck
   K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.05, 0.028, RUFF.pleats, 0.3, 4, 10), ['chest', 'neck'])
 
   // paned, puffed breeches (greguescos) in one piece, the legs parting below the crotch; pumpkin ribs between panes
-  const breeches: Part[] = [HIPS(0.034), cut(BELLY(0.02), [0, 0.885, 0], [0, 1, 0])]
+  // (tucked under the plate: nothing above its hem that could come through it)
+  const breeches: Part[] = [cut(HIPS(0.034), [0, PLATE.bottom + 0.035, 0], [0, 1, 0])]
   for (const s of SIDES) {
     const j = joints(s)
     breeches.push(cut(tube('leg', [j.hip, [-0.002, 0.62, s * 0.108], [0.002, BREECH_HEM + 0.01, s * 0.1]], [0.1, 0.1, 0.078], 0.02), [0, BREECH_HEM, 0], [0, -1, 0]))

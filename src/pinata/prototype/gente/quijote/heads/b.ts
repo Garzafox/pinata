@@ -178,7 +178,8 @@ export interface NoseSpec {
   under: [number, number]
   drop: number
   wing: [number, number]
-  wingR: V3
+  /** the wings' balls (none: a clean carved pyramid) */
+  wingR?: V3
   bump?: { c: V3; r: V3 }
   /** a flat plane cut across the tip (normal x, y; a point on it), and how crisp (smooth-max k) */
   front?: { n: [number, number]; at: [number, number]; k: number }
@@ -266,7 +267,7 @@ function nose(spec: NoseSpec): Part[] {
   const parts: Part[] = [ridge]
   if (spec.tip.r > 0) parts.push(ellipsoid('noseTip', [spec.tip.at[0], spec.tip.at[1], 0], [spec.tip.r, spec.tip.r, spec.tip.r], spec.tip.k ?? 0.014))
   if (spec.bump) parts.push(ellipsoid('noseBump', spec.bump.c, spec.bump.r, 0.012))
-  for (const s of SIDES) parts.push(ellipsoid('noseWing', [spec.wing[0], spec.wing[1], s * 0.017], spec.wingR, spec.wingK ?? 0.02))
+  if (spec.wingR) for (const s of SIDES) parts.push(ellipsoid('noseWing', [spec.wing[0], spec.wing[1], s * 0.017], spec.wingR, spec.wingK ?? 0.02))
   return parts
 }
 
@@ -540,23 +541,21 @@ export const NOSES: Record<'B1' | 'B2' | 'B3' | 'B4', NoseSpec> = {
     wingR: [0.011, 0.008, 0.008],
     stacheDy: 0,
   },
-  // smaller and carved in planes: short, a straight bridge with crisp edges, a faceted wedge of a tip (a flat front
-  // plane, planed sides, a crisp underside back to the lip)
+  // smaller and carved as a clean pyramid: three flat planes (two sides and the underside) meeting in crisp edges
+  // and a pointed tip, its base a triangle on the face from the brow down to the cheeks; no wings
   B4: {
     ridge: [
       [0.166, 1.596],
-      [0.232, 1.484],
+      [0.236, 1.478],
     ],
-    spread: [0.62, 0.66],
-    round: 0.0022,
-    tip: { at: [0.214, 1.486], r: 0 },
-    front: { n: [0.86, -0.51], at: [0.226, 1.49], k: 0.003 },
-    under: [-0.28, -0.96],
-    underK: 0.004,
-    drop: 0.008,
-    wing: [0.204, 1.482],
-    wingR: [0.013, 0.01, 0.011],
-    wingK: 0.012,
+    spread: [0.56, 0.64],
+    round: 0.0012,
+    tip: { at: [0.236, 1.478], r: 0 },
+    under: [-0.26, -0.97],
+    underK: 0.003,
+    drop: 0,
+    // (where the crease from the nose's base starts)
+    wing: [0.204, 1.47],
     stacheDy: 0.012,
   },
 }
