@@ -1,12 +1,10 @@
-// PROTOTYPE — what the three garden-builder variants share: the park on the horizon, a burro that wanders the plot
-// (so each building style is judged next to a real piñata), the renderer's counts for the HUD, and the switcher.
+// PROTOTYPE — the garden's shared bits: the park on the horizon, sky and light, a burro that wanders the plot (so the
+// garden is judged next to a real piñata), shadow casting, hotkeys and a dev handle on the scene.
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import { BurroPinata } from '../burro/BurroStage'
-import sw from '../Switcher.module.css'
 import { hills } from './terrain'
 
 export const SKY = '#f6d9c4'
@@ -195,46 +193,6 @@ export function Counts({ out, extra }: { out: React.RefObject<HTMLElement | null
     out.current.textContent = `${r.triangles.toLocaleString('en-US')} triangles · ${r.calls} draw calls · ${Math.round(1 / Math.max(dt, 1e-3))} fps${extra ? `\n${extra()}` : ''}`
   })
   return null
-}
-
-export type JardinVariant = 'A' | 'B' | 'C' | 'D'
-export const VARIANTS: { key: JardinVariant; name: string }[] = [
-  { key: 'A', name: 'Tierra' },
-  { key: 'B', name: 'Terrazas' },
-  { key: 'C', name: 'Cantera' },
-  { key: 'D', name: 'Altura' },
-]
-
-/** the floating switcher; ← / → cycle (dev builds only) */
-export function Switcher({ current }: { current: JardinVariant }) {
-  const navigate = useNavigate({ from: '/prototype/jardin' })
-  const i = VARIANTS.findIndex((v) => v.key === current)
-  const go = (d: number) => navigate({ search: (prev) => ({ ...prev, variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!.key }), replace: true })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable) return
-      if (e.key === 'ArrowLeft') go(-1)
-      if (e.key === 'ArrowRight') go(1)
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  })
-  if (!import.meta.env.DEV) return null
-  const v = VARIANTS[i]!
-  return (
-    <div className={sw.bar}>
-      <button type="button" onClick={() => go(-1)} aria-label="Previous variant">
-        ◀
-      </button>
-      <span>
-        {v.key} ({v.name})
-      </span>
-      <button type="button" onClick={() => go(1)} aria-label="Next variant">
-        ▶
-      </button>
-    </div>
-  )
 }
 
 /** number keys pick a hotbar slot (1–9, then 0 for the tenth) */

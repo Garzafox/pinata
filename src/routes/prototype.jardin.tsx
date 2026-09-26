@@ -1,29 +1,21 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
-// Garden builder, round 6: how raised ground is treated. Round 1 settled on pieces over voxels, round 2 on the mosaic
-// ground, round 3 added grass, shadows, hills and the perf panel (P), rounds 4–5 settled the flat ground on Flecos or
-// Briznas (see git log). Four treatments for raised ground, switchable with ?variant= (← / → too), each over
-// ?flat=C (Flecos) or B (Briznas):
-//   A  Tierra     Minecraft: soil walls, a grass fringe      B  Terrazas  Animal Crossing / a cardboard contour model
-//   C  Cantera    BotW cliffs: a cantera stone mosaic        D  Altura    by height: golden zacate, then stone
+// Garden builder, round 7. Round 1 settled on pieces over voxels, round 2 on the mosaic ground, round 3 added grass,
+// shadows, hills and the perf panel (P), rounds 4–5 settled the flat ground on Flecos or Briznas, round 6 the walls on
+// soil (Tierra, the default) or cantera, which the player now paints on with a brush (see git log).
+// ?flat=C (Flecos, default) or B (Briznas).
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Switcher } from '~/pinata/prototype/jardin/common'
 import { Garden } from '~/pinata/prototype/jardin/Garden'
 
 export const Route = createFileRoute('/prototype/jardin')({
-  validateSearch: z.object({ variant: z.enum(['A', 'B', 'C', 'D']).catch('A'), flat: z.enum(['B', 'C']).catch('C') }),
+  validateSearch: z.object({ flat: z.enum(['B', 'C']).catch('C') }),
   head: () => ({ meta: [{ title: 'Jardín — prototype' }] }),
   ssr: false,
   component: Jardin,
 })
 
 function Jardin() {
-  const { variant, flat } = Route.useSearch()
+  const { flat } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  return (
-    <>
-      <Garden key={`${variant}-${flat}`} elev={variant} flat={flat} onFlat={(f) => navigate({ search: (prev) => ({ ...prev, flat: f }), replace: true })} />
-      <Switcher current={variant} />
-    </>
-  )
+  return <Garden key={flat} flat={flat} onFlat={(f) => navigate({ search: { flat: f }, replace: true })} />
 }

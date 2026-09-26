@@ -1,5 +1,5 @@
-// PROTOTYPE — rounds 3–6 of the garden builder: round 2's mosaic ground redrawn in pointed-oval pieces (this round's
-// variants are four ways to treat raised ground, ELEVATIONS in leafGround.ts, over a flat pattern of your choice), with paper grass, shadows, hills out to the horizon and a performance
+// PROTOTYPE — rounds 3–7 of the garden builder: round 2's mosaic ground redrawn in pointed-oval pieces (Flecos or
+// Briznas on the flat; walls of soil, or cantera where the player paints them: leafGround.ts), with paper grass, shadows, hills out to the horizon and a performance
 // panel. A 20 × 20 m plot in the park's hills. Sculpt it like clay (hold the button: a soft round brush raises, digs,
 // flattens or smooths), place four papercraft pieces on its 1 m grid, and the first attract loop runs: plant cempasúchil, it
 // grows, a monarca notices, visits, says what it wants (3 in bloom, a pond, a tree) and, given them, moves in.
@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } from './common'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
 import { Grass } from './grass'
-import { ELEVATIONS, type ElevationKey, type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial, variantName } from './leafGround'
+import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
 import { skirtGeometry } from './skirt'
@@ -32,6 +32,8 @@ const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
   { key: 'q', label: 'Excavar', color: '#3aa0d8', tool: { kind: 'brush', brush: 'dig' } },
   { key: 'f', label: 'Aplanar', color: '#dcb97c', tool: { kind: 'brush', brush: 'flatten' } },
   { key: 'g', label: 'Suavizar', color: '#c9a2b4', tool: { kind: 'brush', brush: 'smooth' } },
+  { key: 't', label: 'Tierra', color: '#7b5636', tool: { kind: 'brush', brush: 'tierra' } },
+  { key: 'c', label: 'Cantera', color: '#d9b98f', tool: { kind: 'brush', brush: 'cantera' } },
   { key: 'x', label: 'Quitar', color: '#d9412b', tool: { kind: 'remove' } },
 ]
 
@@ -165,16 +167,11 @@ function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.Ref
   return null
 }
 
-export function Garden({ elev, flat, onFlat }: { elev: ElevationKey; flat: FlatKey; onFlat: (f: FlatKey) => void }) {
+export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) => void }) {
   const field = useMemo(() => new Heightfield(), [])
-  const leaf = useMemo(() => leafMaterial(elev, flat), [elev, flat])
+  const leaf = useMemo(() => leafMaterial(flat), [flat])
   const skirt = useMemo(skirtGeometry, [])
   const [look, setLook] = useState<GroundLook>(() => groundLook(flat))
-  // with terraces, what stands on the ground stands on the terraces: tell the field, and have everything re-seat
-  useEffect(() => {
-    field.terrace = leaf.terrace ? look.step : 0
-    field.version++
-  }, [field, leaf, look.step])
   const [grass, setGrass] = useState(0.7)
   const [shadows, setShadows] = useState(true)
   useEffect(() => leaf.set(look), [leaf, look])
@@ -401,11 +398,13 @@ export function Garden({ elev, flat, onFlat }: { elev: ElevationKey; flat: FlatK
       {toast && <p className={s.toast}>{toast}</p>}
       <section className={s.panel} aria-label="Garden state">
         <p className={s.title}>
-          {elev} · {variantName(elev, flat)} — {ELEVATIONS[elev].blurb}; soil where dug
+          Jardín · {PATTERNS[flat].name} — walls of tierra, or cantera where you paint it (C); soil where dug
         </p>
         <Hint>
           {tool.kind === 'brush'
-            ? 'Hold and drag on the plot to sculpt · drag off it: orbit'
+            ? tool.brush === 'cantera' || tool.brush === 'tierra'
+              ? `Hold and drag over slopes to face them with ${tool.brush} · drag off the plot: orbit`
+              : 'Hold and drag on the plot to sculpt · drag off it: orbit'
             : tool.kind === 'piece'
               ? `Click a tile: place ${TOOLS[toolIdx]!.label} · R: turn · right-click a piece: remove`
               : 'Click a piece to remove it'}
@@ -439,12 +438,8 @@ export function Garden({ elev, flat, onFlat }: { elev: ElevationKey; flat: FlatK
           <Knob label="Flat size" value={look.flat.size} min={0.12} max={0.5} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, size: v } }))} />
           <Knob label="Flat point" value={look.flat.shape} min={0.2} max={1.6} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, shape: v } }))} />
           <Knob label="Relief" value={look.flat.relief} min={0} max={2} step={0.05} onChange={(v) => setLook((l) => ({ ...l, flat: { ...l.flat, relief: v } }))} />
-          {(elev === 'A' || elev === 'C' || elev === 'D') && (
-            <Knob label="Steep at" value={look.slope} min={0.02} max={0.5} step={0.01} onChange={(v) => setLook((l) => ({ ...l, slope: v }))} />
-          )}
-          {elev === 'D' && <Knob label="Height at" value={look.height} min={0.2} max={3} step={0.05} unit=" m" onChange={(v) => setLook((l) => ({ ...l, height: v }))} />}
-          {elev === 'B' && <Knob label="Terrace" value={look.step} min={0.1} max={0.8} step={0.02} unit=" m" onChange={(v) => setLook((l) => ({ ...l, step: v }))} />}
-          {(elev === 'C' || elev === 'D') && <Knob label="Stone" value={look.stone} min={0.12} max={0.8} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, stone: v }))} />}
+          <Knob label="Wall at" value={look.slope} min={0.02} max={0.5} step={0.01} onChange={(v) => setLook((l) => ({ ...l, slope: v }))} />
+          <Knob label="Stone" value={look.stone} min={0.12} max={0.8} step={0.01} unit=" m" onChange={(v) => setLook((l) => ({ ...l, stone: v }))} />
           <Knob label="Grass" value={grass} min={0} max={1} step={0.05} onChange={setGrass} />
           <label className={s.row}>
             <input type="checkbox" checked={shadows} onChange={(e) => setShadows(e.target.checked)} /> Shadows

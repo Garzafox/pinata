@@ -4,14 +4,10 @@
 //   B  Briznas   long thin blades following a gentle flow, overlapping like brushstrokes, each folded down its middle
 //   C  Flecos    rows of cut-paper fringe: strips with pointed teeth, each row's teeth lying over the row behind
 //   D  Escamas   broad leaves overlapping like fish scales
-// Round 4 found B and C best on flat ground; round 5 paired them with A or D on slopes; round 6 keeps B or C on the
-// flat and tries four ways to treat raised ground (ELEVATIONS), after how other games do it:
-//   A  Tierra    Minecraft: steep faces are paper soil, a toothed fringe of grass where the grass gives way
-//   B  Terrazas  Animal Crossing / a cardboard contour model: raised ground in the plot snaps into terraces, grass
-//                treads and kraft-cardboard risers (the vertex shader bends the mesh; Heightfield.at answers the same)
-//   C  Cantera   Breath of the Wild's cliffs: steep faces are a mosaic of irregular cantera stones and mortar
-//   D  Altura    the Cerro de la Silla: by height, not slope: the grass dries to golden zacate, then gives way to stone
-// Ground that's been dug shows paper soil in all of them.
+// Round 4 found B and C best on flat ground; round 5 paired them with A or D on slopes; round 6 tried four ways to
+// treat raised ground after other games, and kept two: walls (steep ground) are paper soil under a toothed grass
+// fringe, as Minecraft's dirt (Tierra, the default), or, where the player has painted them with the Cantera brush, a
+// mosaic of irregular cantera stones, as Breath of the Wild's cliffs. Ground that's been dug shows paper soil.
 // Every piece takes the round-2 mosaic's colours (three greens in patches, the odd pink or yellow; sand and earth where
 // water sits), gets a relief from its shape, and with distance fades into the average green so far off stays calm.
 import * as THREE from 'three'
@@ -192,21 +188,16 @@ export const PATTERNS: Record<PatternKey, { name: string; blurb: string; look: L
 
 const PALETTE = ['#5fae4a', '#4c9a40', '#7cc155', '#e8488a', '#f5c22b', '#7b5636', '#dcb97c', '#3d7a33']
 
-export type ElevationKey = 'A' | 'B' | 'C' | 'D'
 export type FlatKey = 'B' | 'C'
 
 export interface GroundLook {
   flat: LeafLook
-  /** how steep before a slope treatment takes over (1 − normal.y: 0 level, ~0.3 about 45°) */
+  /** how steep before ground counts as a wall (1 − normal.y: 0 level, ~0.3 about 45°) */
   slope: number
-  /** how high before a height treatment takes over (m) */
-  height: number
-  /** a terrace's height (m) */
-  step: number
-  /** a stone's size (m) */
+  /** a cantera stone's size (m) */
   stone: number
 }
-export const groundLook = (flat: FlatKey): GroundLook => ({ flat: PATTERNS[flat].look, slope: 0.18, height: 0.8, step: 0.3, stone: 0.34 })
+export const groundLook = (flat: FlatKey): GroundLook => ({ flat: PATTERNS[flat].look, slope: 0.18, stone: 0.34 })
 
 /** helpers every treatment can use: paper soil and a cantera stone mosaic, on any plane */
 const MATERIALS = `
@@ -240,94 +231,46 @@ const MATERIALS = `
     return col;
   }`
 
-/** each treatment works on leafCol / leafN (the flat pattern already drawn), knowing the surface's normal N,
- * its steepness, the world point and Q, its coordinates on the vertical plane it faces most (walls' own plane) */
-export const ELEVATIONS: Record<ElevationKey, { name: string; blurb: string; terrace?: boolean; glsl: string }> = {
-  A: {
-    name: 'Tierra',
-    blurb: 'steep faces are soil, a grass fringe where the grass gives way',
-    glsl: `
-      {
-        // teeth along the wall: how far past the switch the grass still reaches here
-        float tw = 0.09;
-        float u = Q.x / tw;
-        float e = 2.0 * fract(u) - 1.0;
-        float tooth = pow(max(1.0 - e * e, 0.0), 0.6) * (0.6 + 0.4 * lh(vec2(floor(u), 3.0)));
-        float over = steepness - uSlope;
-        float lip = 0.08 + 0.16 * tooth;
-        if (over > lip) {
-          leafCol = soilAt(Q, 1.0);
-          leafN = N;
-        } else if (over > 0.0) {
-          // the fringe: the grass's own colour, a little darker at its tips, tipped out from the wall
-          leafCol *= mix(1.0, 0.8, over / lip);
-          leafN = normalize(N + vec3(0.0, 0.35, 0.0));
-        }
-      }`,
-  },
-  B: {
-    name: 'Terrazas',
-    blurb: 'raised ground in terraces: grass treads, cardboard risers',
-    terrace: true,
-    glsl: `
-      if (steepness > 0.3 && vWPos.y > 0.02) {
-        // a riser: kraft cardboard, the layers alternating a shade, corrugation lines along it, a dark cut at its top
-        float layer = floor(vWPos.y / uStep + 0.001);
-        vec3 kraft = mod(layer, 2.0) < 1.0 ? vec3(0.78, 0.6, 0.4) : vec3(0.7, 0.52, 0.34);
-        kraft *= 0.93 + 0.07 * step(0.5, fract(Q.x * 18.0));
-        float top = fract(vWPos.y / uStep + 0.001);
-        kraft *= mix(1.0, 0.6, smoothstep(0.9, 0.99, top));
-        leafCol = kraft;
-        leafN = N;
-      }`,
-  },
-  C: {
-    name: 'Cantera',
-    blurb: 'steep faces are a mosaic of cantera stones',
-    glsl: `
-      if (steepness > uSlope) {
+/** walls: past the steepness, soil (or, where painted, cantera stone), with the grass reaching over in a toothed
+ * fringe; works on leafCol / leafN (the flat pattern already drawn), knowing the surface's normal N, its steepness and
+ * Q, its coordinates on the vertical plane it faces most */
+const WALLS = `
+  {
+    float tw = 0.09;
+    float u = Q.x / tw;
+    float e = 2.0 * fract(u) - 1.0;
+    float tooth = pow(max(1.0 - e * e, 0.0), 0.6) * (0.6 + 0.4 * lh(vec2(floor(u), 3.0)));
+    float over = steepness - uSlope;
+    float lip = 0.08 + 0.16 * tooth;
+    if (over > lip) {
+      // painted cantera where the brush has been (a ragged edge), soil everywhere else
+      if (vWall + (lnoise(Q * 2.5) - 0.5) * 0.4 > 0.5) {
         vec2 b;
         leafCol = stoneAt(Q, uStone, b);
         vec3 off = alongX ? vec3(0.0, b.y, b.x) : vec3(b.x, b.y, 0.0);
         leafN = normalize(N + off * uRelief);
-      }`,
-  },
-  D: {
-    name: 'Altura',
-    blurb: 'by height: grass dries to golden zacate, then stone',
-    glsl: `
-      {
-        float y = vWPos.y + (lnoise(vWPos.xz * 0.9) - 0.5) * uHeight * 0.5;
-        float dry = smoothstep(uHeight, uHeight * 1.3, y);
-        vec3 zacate = mix(vec3(0.86, 0.66, 0.2), vec3(0.72, 0.52, 0.16), lnoise(vWPos.xz * 1.3));
-        leafCol = mix(leafCol, zacate * (0.75 + 0.5 * (leafCol.g / max(0.3, uPal[0].g) - 0.5)), dry);
-        if (y > uHeight * 2.0) {
-          vec2 b;
-          bool wall = steepness > uSlope;
-          leafCol = stoneAt(wall ? Q : vWPos.xz, uStone, b);
-          vec3 off = wall ? (alongX ? vec3(0.0, b.y, b.x) : vec3(b.x, b.y, 0.0)) : vec3(b.x, 0.0, b.y);
-          leafN = normalize(N + off * uRelief);
-        }
-      }`,
-  },
-}
-
-export const variantName = (e: ElevationKey, flat: FlatKey) => `${PATTERNS[flat].name} + ${ELEVATIONS[e].name}`
+      } else {
+        leafCol = soilAt(Q, 1.0);
+        leafN = N;
+      }
+    } else if (over > 0.0) {
+      // the fringe: the grass's own colour, a little darker toward its tips, tipped out from the wall
+      leafCol *= mix(1.0, 0.8, over / lip);
+      leafN = normalize(N + vec3(0.0, 0.35, 0.0));
+    }
+  }`
 
 /** a pattern's GLSL under its own name, reading its own size and shape */
 const renamed = (key: PatternKey, suffix: 'Flat') =>
   PATTERNS[key].glsl.replace('Tile pattern(', `Tile pattern${suffix}(`).replace(/\buSize\b/g, `uSize${suffix}`).replace(/\buShape\b/g, `uShape${suffix}`)
 
-export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
+export function leafMaterial(flat: FlatKey) {
   const look = groundLook(flat)
-  const terrace = !!ELEVATIONS[elev].terrace
   const uniforms = {
     uSizeFlat: { value: look.flat.size },
     uShapeFlat: { value: look.flat.shape },
     uRelief: { value: look.flat.relief },
     uSlope: { value: look.slope },
-    uHeight: { value: look.height },
-    uStep: { value: look.step },
     uStone: { value: look.stone },
     uWater: { value: WATER },
     uFade: { value: new THREE.Vector2(22, 70) },
@@ -341,16 +284,17 @@ export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
         '#include <common>',
         `#include <common>
         attribute float dug;
-        uniform float uStep;
+        attribute float wall;
         varying float vDug;
+        varying float vWall;
         varying vec3 vWPos;
         varying vec3 vWN;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        ${terrace ? 'if (transformed.y > 0.02 && abs(transformed.x) < 10.0 && abs(transformed.z) < 10.0) { float k = transformed.y / uStep; transformed.y = (floor(k) + smoothstep(0.75, 1.0, fract(k))) * uStep; }' : ''}
         vDug = dug;
+        vWall = wall;
         vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vWN = normalize(mat3(modelMatrix) * objectNormal);`,
       )
@@ -359,14 +303,13 @@ export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
         '#include <common>',
         `#include <common>
         varying float vDug;
+        varying float vWall;
         varying vec3 vWPos;
         varying vec3 vWN;
         uniform float uSizeFlat;
         uniform float uShapeFlat;
         uniform float uRelief;
         uniform float uSlope;
-        uniform float uHeight;
-        uniform float uStep;
         uniform float uStone;
         uniform float uWater;
         uniform vec2 uFade;
@@ -394,9 +337,7 @@ export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
         vec2 P = vWPos.xz;
         float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));
         vec3 far = mix(uPal[1], uPal[0], lnoise(P * 0.4)) * 0.97;
-        // the surface's normal: the mesh's, or with terraces (the mesh bent in the vertex shader) the drawn face's own
         vec3 N = vWN;
-        ${terrace ? 'N = normalize(cross(dFdx(vWPos), dFdy(vWPos))); if (N.y < 0.0) N = -N;' : ''}
         float steepness = 1.0 - N.y + (lnoise(P * 1.7) - 0.5) * 0.08;
         bool alongX = abs(N.x) > abs(N.z);
         vec2 Q = alongX ? vWPos.zy : vWPos.xy;
@@ -409,8 +350,8 @@ export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
           vec2 s = T.slope * uRelief * (1.0 - fade);
           leafN = normalize(N + vec3(s.x, 0.0, s.y));
         }
-        // then how raised ground is treated
-        ${ELEVATIONS[elev].glsl}
+        // then the walls
+        ${WALLS}
         // dug ground: paper soil, and no leaves
         float soilK = smoothstep(0.03, 0.1, vDug);
         if (soilK > 0.0) {
@@ -425,15 +366,13 @@ export function leafMaterial(elev: ElevationKey, flat: FlatKey) {
       )
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(leafN, 0.0)).xyz);')
   }
-  m.customProgramCacheKey = () => `jardin-ground-${elev}-${flat}`
+  m.customProgramCacheKey = () => `jardin-ground-${flat}`
   const set = (l: GroundLook) => {
     uniforms.uSizeFlat.value = l.flat.size
     uniforms.uShapeFlat.value = l.flat.shape
     uniforms.uRelief.value = l.flat.relief
     uniforms.uSlope.value = l.slope
-    uniforms.uHeight.value = l.height
-    uniforms.uStep.value = l.step
     uniforms.uStone.value = l.stone
   }
-  return { material: m, set, terrace }
+  return { material: m, set }
 }

@@ -1,7 +1,8 @@
 // PROTOTYPE — the garden's ground as a heightfield you sculpt like clay: a round brush with a soft falloff raises,
 // digs, flattens or smooths it, a little every frame the button is held. A quarter-metre grid over the 20 m plot and a
 // metre round it (the land beyond is skirt.ts), smooth-shaded so mounds and pond banks read as soft paper-mâché rather
-// than steps. Each vertex also carries how far it's been dug below where it began (`dug`), so dug ground can show soil.
+// than steps. Each vertex also carries how far it's been dug below where it began (`dug`), so dug ground can show soil,
+// and what its walls are faced with (`wall`: 0 soil, the default, 1 cantera), painted with the Tierra / Cantera brushes.
 import * as THREE from 'three'
 
 export const SPAN = 22
@@ -12,7 +13,7 @@ const N = SPAN / RES // cells a side
 const V = N + 1 // vertices a side
 const HALF = SPAN / 2
 
-export type Brush = 'raise' | 'dig' | 'flatten' | 'smooth'
+export type Brush = 'raise' | 'dig' | 'flatten' | 'smooth' | 'cantera' | 'tierra'
 
 const hash = (x: number, z: number) => {
   const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453
@@ -43,18 +44,6 @@ export function hills(x: number, z: number) {
   return k * (near + far)
 }
 
-/**
- * Raised ground snapped into terraces `step` high: flat treads with a short riser at the top of each step (the same
- * curve the ground's vertex shader bends the mesh by, so what stands on the ground stands on what's drawn). Only above
- * the plot's level (ponds and hollows keep their shape), and only in the plot (see Heightfield.at).
- */
-export function terraceY(y: number, step: number) {
-  if (step <= 0 || y <= 0.02) return y
-  const k = y / step
-  const f = k - Math.floor(k)
-  return (Math.floor(k) + THREE.MathUtils.smoothstep(f, 0.75, 1)) * step
-}
-
 /** the hills' normal at a point (central differences) */
 export function hillNormal(x: number, z: number, e = 0.25) {
   return new THREE.Vector3(hills(x - e, z) - hills(x + e, z), 2 * e, hills(x, z - e) - hills(x, z + e)).normalize()
@@ -70,8 +59,8 @@ export class Heightfield {
   geometry = new THREE.BufferGeometry()
   /** bumped on every change, so decorations know to follow */
   version = 0
-  /** terrace height (0 = none): `at` answers with the terraced ground in the plot, as it's drawn */
-  terrace = 0
+  /** what each vertex's walls are faced with: 0 soil (tierra), 1 stone (cantera) */
+  wall = new Float32Array(V * V)
 
   constructor() {
     // inside the plot it starts flat, easing into the park's hills over a couple of metres beyond its edge
@@ -93,6 +82,7 @@ export class Heightfield {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     this.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(V * V * 3).fill(1), 3))
     this.geometry.setAttribute('dug', new THREE.BufferAttribute(new Float32Array(V * V), 1))
+    this.geometry.setAttribute('wall', new THREE.BufferAttribute(this.wall, 1))
     this.geometry.setIndex(idx)
     this.h0.set(this.h)
     this.sync()
@@ -110,12 +100,12 @@ export class Heightfield {
     const b = this.h[j * V + i + 1]!
     const c = this.h[(j + 1) * V + i]!
     const d = this.h[(j + 1) * V + i + 1]!
-    const y = (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
-    return inPlot(x, z) ? terraceY(y, this.terrace) : y
+    return (a * (1 - u) + b * u) * (1 - w) + (c * (1 - u) + d * u) * w
   }
 
   /** one frame of the brush at (x, z): radius r, `dt` seconds of it */
   sculpt(kind: Brush, x: number, z: number, r: number, dt: number) {
+    if (kind === 'cantera' || kind === 'tierra') (this.geometry.attributes.wall as THREE.BufferAttribute).needsUpdate = true
     const i0 = Math.max(0, Math.floor((x - r + HALF) / RES))
     const i1 = Math.min(N, Math.ceil((x + r + HALF) / RES))
     const j0 = Math.max(0, Math.floor((z - r + HALF) / RES))
@@ -131,6 +121,12 @@ export class Heightfield {
         // a soft dome: full strength in the middle, nothing at the rim
         const f = 1 - THREE.MathUtils.smoothstep(d, 0, r)
         const v = j * V + i
+        // the surface brushes paint what the walls are faced with, and leave the shape alone
+        if (kind === 'cantera' || kind === 'tierra') {
+          const to = kind === 'cantera' ? 1 : 0
+          this.wall[v] = this.wall[v]! + (to - this.wall[v]!) * Math.min(1, 6 * f * dt)
+          continue
+        }
         const cur = this.h[v]!
         let next = cur
         if (kind === 'raise') next = cur + 1.1 * f * dt

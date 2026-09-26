@@ -81,8 +81,9 @@ export function skirtGeometry() {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-  // nothing out here has been dug
+  // nothing out here has been dug or faced with stone
   g.setAttribute('dug', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1))
+  g.setAttribute('wall', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1))
   g.setIndex(idx)
   g.computeBoundingSphere()
   return g
