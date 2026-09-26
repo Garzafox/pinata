@@ -30,7 +30,8 @@ import {
   HEAD_BONE,
   JAW_BONE,
   MESH_SIMPLIFY,
-  MOUTH_INK,
+  HEAD_INK,
+  JAW_INK,
   REGIONS,
   applyPose,
   eatPose,
@@ -56,7 +57,7 @@ interface ViewConfig {
 }
 
 const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
-/** no paper on the claws and teeth (the mouth and nostrils are ink: see MOUTH_INK) */
+/** no paper on the claws and teeth (the mouth and nostrils are ink: see mouthInk) */
 const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
 
 /** The eyes: looking where it goes (orbiting never leaves the pupils rolled toward where the camera started), one slim
@@ -83,6 +84,12 @@ const EYE: EyeStyle = {
  * of the head's midplane, · the head's side axis): the far eye's lid, from three-quarter, stood over the crown as a
  * loose green cap */
 const LID_HIDE = -0.2
+/** A membrane at the mouth's side shows only while the camera isn't on its side of the head (· the head's side axis,
+ * from the mouth, above this): the near one faces into the mouth, away from the camera, but seen nearly edge-on from in
+ * front its facets flickered through as slivers. Head-on both show. */
+const CHEEK_HIDE = 0.15
+/** the teeth's ivory (× their gum tint) and roughness: the ink's ivory the teeth were drawn in before */
+const TOOTH_LOOK = { color: '#fcf6e6', roughness: 0.62 }
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */
 const OUTLINE: OutlineFlapSettings = {
@@ -143,23 +150,25 @@ function crocSkin(croc: Cocodrilo, paper: PaperMode, strips: StripLook, tiles: T
   if (paper === 'strips') {
     const keepOff = croc.eyes.map((e) => ({ p: e.p, r: 0.085 * eye.scale }))
     const p = stripPaper(croc.tiles, strips, COCODRILO_PAPER(), { keepOff, bare: BARE })
-    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+    return { material: p.base as THREE.Material, jaw: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
-  const { material, texture } = tileMaterial(croc.tiles, tiles, COCODRILO_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true })
+  const { material, texture } = tileMaterial(croc.tiles, tiles, COCODRILO_PAPER(), { bare: BARE, ink: HEAD_INK, shade: true, bias: true, line: true })
+  // (the lower jaw's own: the same paper, its floor and tongue inked where the head's palate is)
+  const jaw = tileMaterial(croc.tiles, tiles, COCODRILO_PAPER(), { bare: BARE, ink: JAW_INK, shade: true, bias: true, line: true })
   return {
     material: material as THREE.Material,
+    jaw: jaw.material as THREE.Material,
     shells: [] as THREE.Material[],
     dispose: () => {
-      material.dispose()
-      texture.dispose()
+      for (const m of [material, jaw.material]) m.dispose()
+      for (const t of [texture, jaw.texture]) t.dispose()
     },
   }
 }
 
-/** A paper fish for the eat clip (shown for that clip only, gone as the jaw snaps shut), upright in the open mouth's
- * gap over the bite, lying slantwise across it (its head toward the cocodrilo's left and back), so its head, eye and
- * stripe face the three-quarter views: a plump orange body (a lathe profile, flattened side to side), a yellow stripe
- * behind the gill, a wide yellow forked tail and an eye on each flank. */
+/** A paper fish for the eat clip (shown for that clip only, from the snap until the second gulp), caught lengthwise
+ * between the teeth along the cocodrilo's left jaw, head forward: a plump orange body (a lathe profile, flattened side
+ * to side), a yellow stripe behind the gill, a wide yellow forked tail and an eye on each flank. */
 function paperFish() {
   const group = new THREE.Group()
   const orange = new THREE.MeshStandardMaterial({ color: '#fa841c', roughness: 0.9 })
@@ -207,8 +216,7 @@ function paperFish() {
     return [eye, pupil]
   })
   group.add(body, stripe, ...lobes, ...eyes)
-  group.rotation.y = -0.71
-  group.scale.setScalar(1.25)
+  group.scale.setScalar(FISH.scale)
   const dispose = () => {
     for (const g of [bodyGeo, stripeGeo, lobeGeo, eyeGeo, pupilGeo]) g.dispose()
     for (const m of [orange, yellow, white, black]) m.dispose()
@@ -236,6 +244,12 @@ const COCODRILO_ANIM: AnimSpec = {
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
   ],
 }
+
+/** the fish's size; its middle `back` behind the bite, `out` toward the cocodrilo's left (+z): its middle on the left
+ * rows of teeth, clamped between the lips of the jaw held a little open (EAT_HOLD), its outer flank, head and tail
+ * showing past them (end-on,
+ * crosswise, it read as a disc stuck on the cheek); its nose turned `yaw` in toward the mouth, tail out */
+const FISH = { scale: 1.7, back: -0.02, out: 0.1, yaw: 0.2 }
 
 const CLIPS = { walk: walkPose, swim: swimPose, idle: idlePose, eat: eatPose } as const
 
@@ -299,25 +313,53 @@ function CocodriloModel({ cfg, freeze, at, croc, paper, flaps, look, tileLook, a
         attach[i]!.add(m)
         flapMeshes.push(m)
       })
-    // the fish rides the lower jaw, lying across it at the bite
+    // the lower jaw rides its bone, its back bending from the head's (skinned: see jawWeight in ./cocodrilo.ts); the
+    // membranes at the mouth's sides stretch between the head and the jaw
+    const jaw = new THREE.SkinnedMesh(croc.jaw, skin.jaw)
+    jaw.bind(skeleton, body.bindMatrix)
+    jaw.frustumCulled = false
+    // unlit: closed the membranes have no area, open they're the mouth's dark sides; their faces face in, so the near
+    // one is culled and you look past it into the mouth (the tongue, the floor) at the far one
+    // (one material per side: see CHEEK_HIDE)
+    const cheekMaterials = [0, 1].map(() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide }))
+    const cheeks = new THREE.SkinnedMesh(croc.cheeks, cheekMaterials)
+    cheeks.bind(skeleton, body.bindMatrix)
+    cheeks.frustumCulled = false
+    // the fish rides the lower jaw, along its left side on the closed mouth's seam at the bite, nose forward (the lathe's
+    // nose is +z): as the jaw snaps shut it is caught between the teeth
     const fish = paperFish()
-    // held up in the gap, clear of the jaw's floor (its solid middle strip stands high between the pocket's sides)
-    fish.group.position.set(croc.bite[0], croc.bite[1] + 0.065, croc.bite[2])
+    fish.group.position.set(croc.bite[0] - FISH.back, croc.bite[1], croc.bite[2] + FISH.out)
+    fish.group.rotation.y = Math.PI / 2 + FISH.yaw
     attach[JAW_BONE]!.add(fish.group)
+    // the teeth: meshed on their own, rooted in the jaws' solids (the upper on the head bone, the lower on the jaw's)
+    const toothMaterial = new THREE.MeshStandardMaterial({ color: TOOTH_LOOK.color, roughness: TOOTH_LOOK.roughness, metalness: 0, vertexColors: true })
+    const teeth = new THREE.SkinnedMesh(croc.teeth, toothMaterial)
+    teeth.bind(skeleton, body.bindMatrix)
+    teeth.frustumCulled = false
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, jaw, teeth, cheeks, ...shells)
     const dispose = () => {
       skin.dispose()
+      toothMaterial.dispose()
+      for (const m of cheekMaterials) m.dispose()
       fish.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, fish: fish.group, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, fish: fish.group, cheekMaterials, dispose }
   }, [croc, paper, flaps, look, tileLook, eye])
   useEffect(() => () => rig.dispose(), [rig])
-  useEffect(() => () => croc.body.dispose(), [croc])
+  useEffect(
+    () => () => {
+      croc.body.dispose()
+      croc.jaw.dispose()
+      croc.cheeks.dispose()
+      croc.teeth.dispose()
+    },
+    [croc],
+  )
 
   // the camera in the cocodrilo's rest space (the Eye needs one; its gaze is 'forward')
   const camLocal = useMemo(() => {
@@ -347,6 +389,14 @@ function CocodriloModel({ cfg, freeze, at, croc, paper, flaps, look, tileLook, a
       const lid = lidGroups.current[i]
       if (lid) lid.visible = w.to.dot(w.side.set(0, 0, Math.sign(e.n[2])).applyQuaternion(w.q)) > LID_HIDE
     })
+    // the membranes: only the far one (or both, head-on)
+    const w = eyeWorld
+    rig.headAttach.getWorldQuaternion(w.q)
+    w.p.set(...croc.bite).applyMatrix4(rig.headAttach.matrixWorld)
+    w.to.copy(camera.position).sub(w.p).normalize()
+    const side = w.to.dot(w.side.set(0, 0, 1).applyQuaternion(w.q))
+    rig.cheekMaterials[0]!.visible = side < CHEEK_HIDE
+    rig.cheekMaterials[1]!.visible = side > -CHEEK_HIDE
   }
 
   const shadow = useRef<THREE.Mesh>(null)
@@ -362,9 +412,9 @@ function CocodriloModel({ cfg, freeze, at, croc, paper, flaps, look, tileLook, a
     applyPose(rig.bones, pose, croc.jawRest)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
-    // the fish only for the eat clip, until it is swallowed
+    // the fish only for the eat clip, from the snap until it is swallowed
     const u = (time * (freeze ? 1 : amount.rate)) % EAT_FISH.period
-    rig.fish.visible = clip === 'eat' && !(freeze && at === undefined) && u < EAT_FISH.gone
+    rig.fish.visible = clip === 'eat' && !(freeze && at === undefined) && u >= EAT_FISH.from && u < EAT_FISH.gone
     if (shadow.current) {
       // the shadow tightens a touch as the body lifts (swimming)
       const k = 1 - pose.bob * 1.5

@@ -340,6 +340,10 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   variants the verifier asked for, on the front view → fix); about 2 hours and 1.55 M tokens. The variant round costs
   about as much as a fix round (~33 min, ~0.5 M). The front view's jump came partly from the round-3 variants trying a
   higher front camera, so check a view's framing hasn't changed before reading its score as progress.
+  The user then rejected its open mouth (see the slit pitfall): a seeded mouth revision (3 fix rounds, 6.5 → 7.5 → 7)
+  rebuilt it with the tortuga's jaw, but the verifier, told "nothing shows through", called round 6's see-through gape
+  a blocker and round 7 walled it in; one more builder pass (by hand, no verifier) reopened it and moved the teeth to
+  a mesh of their own seated under the lips.
   Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
   picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
@@ -388,6 +392,13 @@ Shape
   pose (`JAW_SHUT`, the whole gap) close it.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
+- The slit and pocket only suit a small bite (burro, llama). A wide gape (the cocodrilo) with it read as two flat
+  plates round a dark box with the pocket's core standing up as a pillar, its teeth trimmed away: the user rejected
+  it though the verifier scored it 7. Mesh the lower jaw as its own solid (the tortuga's `jaw`): the cut faces are the
+  palate and a floor with a tongue, teeth on both jaws seated under the lips (never poking through them), and the
+  side membranes only close the corner near the hinge. The camera must see through the front of an open gape (a
+  crocodile has no cheeks there); a wall filling it reads as a dark sail. Judge an open mouth against a real
+  open-mouth photo, in the user's framings (side and low front).
 - A snout over the mouth (the cerdo): hinge the jaw at the mouth's corners (behind them the corners gape as wide as
   the middle, a torn square hole), let it take only the lips back to the corners (further back the jowls swing
   down as a flap), and keep the snout's underside in front of the mouth on the head (nearer the snout than the

@@ -5,17 +5,22 @@
 //             head: a wide, flat-topped skull with two domed eye turrets standing up out of it (a low ridge between
 //             them), a long flat snout ending in a nostril dome, and a lower jaw under it running back past the eyes.
 //             Rows of scute lumps grow out of the topline from the shoulders back: two rows down the back and the tail
-//             that merge into one tall ridge-like crest toward the tip. All blended with smooth-min. Eye sockets in the turrets, two comma nostrils on the dome, and the mouth are carved in:
-//             one long line from the snout's tip back under each eye, kinking up into a smile at the corner, under an
-//             upper-lip bead with a few blunt tooth nubs, opening onto a dark pocket (the burro's slit) so the lower jaw
-//             can drop.
+//             that merge into one tall ridge-like crest toward the tip. All blended with smooth-min. Eye sockets in the
+//             turrets, two comma nostrils on the dome and the mouth's line (from the snout's tip back under each eye,
+//             kinking up into a smile at the corner, under an upper-lip bead) are carved in.
 //             Cocodrilo space: +x forward (snout), +y up (the ground is y = 0), +z the cocodrilo's left. Fox units.
+//   jaw     — the tortuga's recipe: the lower jaw (with the chin and the throat's front) cut off the head along the
+//             mouth's line and meshed as a solid of its own on the jaw bone, a little narrower than the upper jaw at its
+//             rim; closed it fits the head and the seam is the mouth's line, open the cut faces are the palate and the
+//             floor (a pale rosy cream, darkening to a plum throat) with a pink tongue, and dark membranes close the
+//             mouth's sides. Blunt ivory teeth on both jaws: the upper ones hang over the outside of the lower jaw.
 //   regions — a 3D grid of band regions painted per part (jade body, cream-yellow belly, throat and jaw underside, a
 //             hot-pink crest, an orange and turquoise collar behind the head and three rings round the tail, cream
-//             claws and white teeth bare); ../paper/tileMaterial.ts lays paper tiles over it, one region per tile.
+//             claws bare; the teeth and the mouth's inside are ink); ../paper/tileMaterial.ts lays paper tiles over
+//             it, one region per tile.
 //   skin    — body vertices are weighted to 17 bones (root, chest, hips, head, four tail bones, an upper and a lower
 //             bone per leg, the jaw); the spine's share is split along its length, so the body and tail bend in an S;
-//             the jaw takes what lies under the mouth's slit, so only the lower jaw drops.
+//             the lower jaw rides the jaw bone (its back bending into the throat, which stretches with it).
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode): on the body's sides,
 //             the tail's outline and the crest, never on the head, belly or legs, nor where the skin is shared.
 import type { EyeSpec } from '../paper/Eye'
@@ -34,7 +39,7 @@ export const VOX = 0.02
 const MESH_H = 0.011
 /** The body's simplification: the burro's (the surface moves at most 0.002, the normals weigh 8, the planes' bias 4). */
 export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
-/** Vertices this close to an ink feature (the nostrils, the mouth's line and pocket, round the teeth) keep the fine
+/** Vertices this close to an ink feature (the nostrils, the mouth's line and inside, round the teeth) keep the fine
  * mesh's spacing. */
 const INK_KEEP = 0.03
 
@@ -155,9 +160,10 @@ const TAIL_FLAT = 0.68
 
 /** where the upper snout starts (head-local x) */
 const SNOUT_FROM = 0.06
-/** the lower jaw: from under the cheeks (`from` behind the mouth's corner) forward to just short of the snout's end; its half-width is the snout's less
+/** the lower jaw: from under the cheeks (`from` behind the mouth's corner) forward to `end` past the snout's end (so
+ * its top reaches the mouth all round the tip: open, the floor runs to the chin); its half-width is the snout's less
  * `inset`, its top `overlap` over the snout's underside (they blend into one head, the mouth carved between) */
-const JAW_PART = { from: -0.05, inset: 0.012, overlap: 0.012 }
+const JAW_PART = { from: -0.05, inset: 0.012, overlap: 0.012, end: 0.012 }
 
 /** leg keys (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
@@ -305,7 +311,7 @@ function headParts(s: Shape, h: Head): Part[] {
   // its eyes)
   const jawPts: V3[] = []
   const jawR: number[] = []
-  for (const x of [s.corner + JAW_PART.from, SNOUT_FROM, (SNOUT_FROM + s.snout.end) / 2, s.snout.end - 0.005]) {
+  for (const x of [s.corner + JAW_PART.from, SNOUT_FROM, (SNOUT_FROM + s.snout.end) / 2, s.snout.end + JAW_PART.end]) {
     const r = snoutR(s, Math.max(x, SNOUT_FROM)) - JAW_PART.inset
     jawPts.push([x, snoutBottom(s, x) + JAW_PART.overlap - r * s.jawFlat, 0])
     jawR.push(r)
@@ -345,31 +351,43 @@ const SCUTE = {
   tail2: { step: 0.08, len: 0.029, h: 0.036, w: 0.025 },
   tail1: { step: 0.072, len: 0.03, h: 0.058, w: 0.021 },
 }
+/** the back rows' first lump's height (× theirs), growing to full height four lumps back: the first stands under
+ * CREST_OFF (a green bump) and the next is low, so head-on the rows seen end-on don't stack into a pink block behind
+ * the eyes (the rows start behind the shoulders) */
+const SCUTE_GRADE = 0.1
+/** a back lump graded under this is a green bump, not painted pink */
+const SCUTE_PINK = 0.5
+/** the tail's two rows start this low (× theirs) over the hips, full height three lumps on: head-on (seen end-on over
+ * the crown from the high camera) their first, tallest lumps stacked into a pink block behind the eyes */
+const TAIL_GRADE = 0.6
 /** only what stands this far off the core is painted as crest */
 const CREST_OFF = 0.01
 function crestParts(f: Field, s: Shape): Part[] {
   const out: Part[] = []
-  const lump = (x: number, z: number, len: number, height: number, width: number, k = CREST_K) => {
+  const lump = (x: number, z: number, len: number, height: number, width: number, k = CREST_K, name = 'scute') => {
     const { p, n } = hitSurface(f, [x, 1.2, z], [0, -1, 0], 1.2)
     const along = norm(tangent([1, 0, 0], n))
     const side = cross(along, n)
     const H = height * s.crest
     // the centre a little under the skin (its widest part buried), its top H over it
-    out.push(ellipsoid('scute', add(p, n, -H * 0.15), [len, H * 1.15, width], k, [along, n, side]))
+    out.push(ellipsoid(name, add(p, n, -H * 0.15), [len, H * 1.15, width], k, [along, n, side]))
   }
   // the back: two rows from the shoulders, growing to full height over the first few; each lump shorter than the
   // step between them, so a gap of green skin stays between one scute and the next (lumps that touch paint as one
   // jagged pink band)
-  // from just behind the collar (none on the neck: head-on, lumps there stood up between the eyes like a bow), as tall
-  // and broad as the tail's first lumps (on the wide back smaller ones read as nothing), the first two a little lower
-  for (let x = 0.34; x > -0.12; x -= SCUTE.back.step) {
-    const g = 0.7 + 0.3 * smooth(0.34, 0.2, x)
-    for (const z of [0.062, -0.062]) lump(x, z, SCUTE.back.len, SCUTE.back.h * g, SCUTE.back.w)
+  // from behind the shoulders (none on the neck: head-on, lumps there stood up between the eyes like a bow), as tall
+  // and broad as the tail's first lumps (on the wide back smaller ones read as nothing); graded up from low at the collar
+  // over the first six, so head-on the two rows seen end-on don't stack into a tall pink block behind the eyes
+  for (let x = 0.18; x > -0.12; x -= SCUTE.back.step) {
+    const g = SCUTE_GRADE + (1 - SCUTE_GRADE) * smooth(0.14, -0.14, x) ** 1.5
+    // (the low ones are green bumps: their tops just over CREST_OFF painted as thin pink shards on the crown)
+    for (const z of [0.062, -0.062]) lump(x, z, SCUTE.back.len, SCUTE.back.h * g, SCUTE.back.w, CREST_K, g < SCUTE_PINK ? 'bump' : 'scute')
   }
   // the tail's two rows drawing together; then one row, the tall crest
   for (let x = -0.16; x > -0.58; x -= SCUTE.tail2.step) {
     const zz = 0.052 * (1 - smooth(-0.26, -0.6, x))
-    for (const z of [zz, -zz]) lump(x, z, SCUTE.tail2.len, SCUTE.tail2.h + 0.01 * smooth(-0.2, -0.56, x), SCUTE.tail2.w)
+    const g = TAIL_GRADE + (1 - TAIL_GRADE) * smooth(-0.14, -0.34, x)
+    for (const z of [zz, -zz]) lump(x, z, SCUTE.tail2.len, (SCUTE.tail2.h + 0.01 * smooth(-0.2, -0.56, x)) * g, SCUTE.tail2.w)
   }
   for (let x = -0.64; x > -1.1; x -= SCUTE.tail1.step) lump(x, 0, SCUTE.tail1.len, SCUTE.tail1.h - 0.02 * smooth(-0.85, -1.1, x), SCUTE.tail1.w, 0.016)
   return out
@@ -404,7 +422,7 @@ export const PALETTE: Record<Region, Rgb> = {
   yellow: [0xfb, 0xcc, 0x1e],
   claw: [0xf4, 0xe6, 0xc4],
 }
-/** regions without paper (plain colour): the claws (the teeth are white ink: see MOUTH_INK) */
+/** regions without paper (plain colour): the claws (the teeth are white ink: see mouthInk) */
 export const BARE_REGIONS: Region[] = ['claw']
 export const COCODRILO_PAPER = (tileScale = 1): Paper => ({
   colors: REGIONS.map((r) => PALETTE[r]),
@@ -591,9 +609,9 @@ const GROUPS = 6
 /** how quickly a vertex's weight falls off with its distance to a group, past the nearest one */
 const SKIN_TAU = 0.03
 
-/** Bone weights (all 17) for a rest-pose point on the body; `jawShare` is how much of the head's weight the jaw takes
- * there (see face). Only the nearest leg counts (no webs). */
-function skinner(parts: Part[], jawShare: (p: V3) => number) {
+/** Bone weights (all 17) for a rest-pose point on the body; `throatShare` is how much of the head's weight the jaw
+ * takes there (the throat stretching with it: see face). Only the nearest leg counts (no webs). */
+function skinner(parts: Part[], throatShare: (p: V3) => number) {
   const d = new Float64Array(GROUPS)
   const e = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
@@ -650,9 +668,9 @@ function skinner(parts: Part[], jawShare: (p: V3) => number) {
       w[LEG_UP + li] = lw * (1 - low)
       w[LEG_LOW + li] = lw * low
     }
-    // the jaw: whatever of the head lies under the mouth's slit
+    // the jaw: the throat's skin behind the lower jaw stretches with it
     if (w[HEAD_BONE]! > 1e-4) {
-      const j = jawShare(p)
+      const j = throatShare(p)
       w[JAW_BONE] = w[HEAD_BONE]! * j
       w[HEAD_BONE] = w[HEAD_BONE]! * (1 - j)
     }
@@ -660,14 +678,14 @@ function skinner(parts: Part[], jawShare: (p: V3) => number) {
   }
 }
 
-/** The four biggest weights, renormalised, as skinIndex / skinWeight. */
-function addSkin(geo: THREE.BufferGeometry, weights: (p: V3) => Float64Array) {
+/** The four biggest weights, renormalised, as skinIndex / skinWeight (`weights` of a vertex's position and index). */
+function addSkin(geo: THREE.BufferGeometry, weights: (p: V3, v: number) => Float64Array) {
   const pos = geo.attributes.position as THREE.BufferAttribute
   const idx = new Uint16Array(pos.count * 4)
   const wt = new Float32Array(pos.count * 4)
   const order = BONES.map((_, i) => i)
   for (let v = 0; v < pos.count; v++) {
-    const w = weights([pos.getX(v), pos.getY(v), pos.getZ(v)])
+    const w = weights([pos.getX(v), pos.getY(v), pos.getZ(v)], v)
     order.sort((a, b) => w[b]! - w[a]!)
     let s = 0
     for (let j = 0; j < 4; j++) s += w[order[j]!]!
@@ -705,49 +723,144 @@ const MOUTH = { run: 0.12, kink: 0.05, kinkFrom: 0.8, el: -0.05, r: [0.0065, 0.0
 const MOUTH_STEPS = 96
 const MOUTH_SMOOTH = 30
 /** the mouth's ink line: the amount added to the distance from it (see tileMaterial's `line`) */
-const MOUTH_LINE = { side: -0.0075, front: -0.0082 }
+const MOUTH_LINE = { side: -0.002, front: -0.0024 }
+/** the line fades off inside the lip's edge (× 1 + this × how far in, model units: see lineAt) */
+const LINE_UNDER = 500
 /** The groove and the upper lip's bead are soft bell-shaped profiles across the line (the llama's `mouthCarve`), not
  * tubes (a tube thinner than the mesher's cells meshes as a zigzag with a dark slot). The groove: `wide` × the line's
  * radius across, `depth` × it deep, fading over the last `ends` of the line at each corner; the ink runs `ink` × the
  * radius below its middle. The bead rides `lip` × the radius above the line, `bead.w` × it across, `bead.h` × it high,
  * all along the line (it only fades at the corners). */
-const GROOVE = { wide: 2.4, depth: 0.3, ends: 0.06, ink: 0.25, lip: 2.7, bead: { w: 2.2, h: 0.3 } }
-/** The mouth's and nostrils' ink: plum just inside the lips, dark deeper, near black deepest (the open mouth's back
- * wall: anything lighter stretches into a sheet that reads as a lump in the mouth). Then the teeth: white, below all of
- * those (the mouth's and nostrils' ink is held above INK_FLOOR, so only the nubs reach it). Painted per fragment, a
- * tooth has a smooth round edge (as a paper region it came out in whole tiles: white flecks with green tiles over them),
- * outlined by a hairline of the darker bands where its value falls through them. */
-export const MOUTH_INK: Ink = [
+const GROOVE = { wide: 2.4, depth: 0.3, ends: 0.06, ink: -1.0, lip: 2.7, bead: { w: 2.2, h: 0.3 } }
+/** The ink values of the mouth's parts (see mouthInk): the teeth; the mouth's inside, from the palate and the floor in
+ * front to the throat at the back; the tongue. A paper vertex next to a tooth or on the rim round the palate and the
+ * floor takes `clear` (far above every band), so between it and the ink the interpolated value falls through the bands
+ * between in a hairline only (a ramp through them drew a dark stripe round the lips). */
+const INK = { tooth: -0.075, palate: -0.2, tongue: -0.32, throat: -1.0, clear: 40 }
+/** the throat's colours, from the rose just past the tongue's pink to the deep plum at the back */
+const THROAT_RAMP: Rgb[] = Array.from({ length: 40 }, (_, i) => {
+  const k = i / 39
+  const [a, b] = [
+    [0xc4, 0x6e, 0x80],
+    [0x34, 0x0a, 0x1c],
+  ] as const
+  return [0, 1, 2].map((j) => Math.round(a[j]! + (b[j]! - a[j]!) * k ** 0.8)) as Rgb
+})
+/** the mouth's inside darkens toward the throat by its distance from the hinge's middle, `x` along and `z` across
+ * (head-local, ellipse radii), from `from` of that distance out */
+const THROAT_INK = { x: 0.3, z: 0.17, from: 0.2 }
+/** The face's ink, in value order, so each part only borders the bands next to it: the mouth's line (plum, a dark
+ * core) and the nostrils (near black deepest in); the teeth, ivory (the nostrils' ink is held above INK_FLOOR, so only
+ * the teeth reach it); the palate and the floor a pale rosy cream (right next to the teeth: no ring of another colour
+ * round a tooth's root); the tongue's pink; then darkening through a rose and three plums to the throat at the back,
+ * as in the open-mouth photo. Painted per fragment, so every edge is smooth, not stepped tile by tile. */
+const mouthInk = (pale: Rgb, tongue: Rgb): Ink => [
   { below: 0.0028, color: [0x7a, 0x2a, 0x4c] },
   { below: -0.0045, color: [0x2c, 0x10, 0x1a] },
   { below: -0.022, color: [0x0c, 0x04, 0x07] },
-  { below: -0.06, color: [0xff, 0xfb, 0xee] },
+  { below: -0.05, color: [0xfc, 0xf6, 0xe6] },
+  { below: -0.1, color: pale },
+  { below: -0.3, color: tongue },
+  // (rose to the throat's deep plum in many fine steps: in 16 they read as a painted target of contour rings)
+  // (the tongue's band is narrow, so the throat's darkening passes it in a thin ring)
+  ...THROAT_RAMP.map((color, i) => ({ below: -0.34 - (0.64 * i) / (THROAT_RAMP.length - 1), color })),
 ]
-const INK_FLOOR = -0.05
+/** the head's (and body's) ink: its cut face is the palate, which faces down, away from the lights, so in the floor's
+ * cream it came out a muddy tan; its colour is lifted past white (a fill it has no light for) so in its shadow it reads
+ * as the photo's rosy cream, and it has no tongue (its ramp to the throat passes no pink ring) */
+export const HEAD_INK = mouthInk([350, 296, 296], [350, 296, 296])
+/** the lower jaw's: the floor's pale rosy cream and the tongue's pink; it has no nostrils, mouth line or inked teeth, so
+ * the paper borders the floor's cream directly (see RIM_SLOPE) */
+export const JAW_INK = mouthInk([0xf6, 0xd8, 0xc4], [0xec, 0x7a, 0x96]).slice(4)
+/** On the lower jaw the ink runs through the floor's green rim's edge on a slope (per model unit, from the pale band's
+ * top): interpolated between vertices, the edge lies where the slope crosses it, a smooth curve; the paper's `clear`
+ * (a jump) put it on the mesh's vertices, a sawtooth along the rim open. */
+const RIM_SLOPE = 10
+const INK_FLOOR = -0.04
 /**
- * The mouth opens: the burro's slit (SLIT in ../burro/burro.ts), a thin slab cut in along the mouth line, its
- * mid-surface the line's own head-local height, so the lips part exactly along it, growing into a pocket `depth` in
- * from the line across the slab (`depthMid` down the middle, head-local |z| < `core`, so a solid core stays between
- * the sides; a narrow strip, so the open mouth's tip shows no wide sheet across it), rising `rise` per unit as it goes in (it stays inside the flat snout's skin above and below), up to
- * `hMax` above and `hMaxDown` below; it ends at the corners (head-local x `back`), its edges rounded by `k`. (World
- * units, except x, z and `core`, head-local.)
+ * The lower jaw (the tortuga's recipe): everything of the head under the mouth's surface (the slit: the line's
+ * head-local height, and behind each corner a straight run down and back to the hinge, blended from their samples by
+ * nearness across (x, z)), in front of its back face and above `floorY` (world: never the front feet), cut off with a
+ * `fillet` along the mouth and meshed as a solid of its own on the jaw bone. Closed it fits the head exactly and the
+ * seam is the mouth's line; open, the cut faces are the palate (on the head) and the mouth's floor (on the jaw). The
+ * hinge is `behind` the corners and `below` them (behind and under the eye, as on a real skull), so the whole lower
+ * jaw, the chin and the throat's front swing down as one long lever; the back face is a plane through the hinge's axis,
+ * `back` rad down from straight ahead (a touch past straight down: its lower edge swings up into the throat as the jaw
+ * opens). The jaw bone takes a lower-jaw point's weight from none at the back face to all of it `bend` in front of it,
+ * so the jaw's back bends open into the stretching throat.
  */
-const SLIT = { h: 0.0105, grow: 0.3, hMax: 0.026, hMaxDown: 0.018, rise: 0.32, depth: 0.085, depthMid: 0.035, core: [0.012, 0.03] as [number, number], k: 0.01 }
-/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK) */
-const SLIT_INK = 1.1
-/** …from this depth on: the groove along the closed mouth is shallower than that (under a mesher's cell, its depth per
- * vertex is noisy, and inking it drew a sawtooth band along the line); the closed mouth's line is the analytic ink
- * line alone */
-const SLIT_INK_FROM = 0.003
-/** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
- * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out behind
- * the corners over `fade` (head-local x, back from the corner) */
-const JAW = { ramp: 0.004, rampBack: 0.05, fade: [0.11, 0.0] as [number, number] }
-/** the jaw's hinge (head-local, from the corner): behind the corner, a little above the slit */
-const JAW_HINGE_OFF: V3 = [-0.05, 0.02, 0]
-/** The jaw's rest: slid up by the slit's whole gap (the vaca's JAW_SHUT), so the lower lip presses against the upper
- * all along the long mouth and it reads closed as a fine line; the eat clip opens it from there. */
-const JAW_SHUT = 2 * SLIT.h
+const JAW = { behind: 0.05, below: 0.012, back: Math.PI / 2 + 0.08, floorY: 0.12, fillet: 0.005, bend: 0.07, rearSteps: 8 }
+const jawShare = (front: number) => smooth(0, JAW.bend, front)
+/** The throat stretches with the opening jaw: under the mouth's surface, the jaw bone's share fades from all of it at
+ * the jaw's back face to none `len` behind it, and from none at the mouth's surface to all of it `depth` under it. Both
+ * the body and the jaw's back take it, so their seam at the back face stays closed. */
+const THROAT = { len: 0.14, depth: 0.05 }
+/**
+ * The teeth: rounded ivory cones meshed on their own (finer than the body's cells: blended into the body's field the
+ * small ones came out as shards), in a row along both jaws (their arc distance from the snout's front middle, along the
+ * line), bigger toward the front (× 1 there, × `back` at the last). Each is rooted in its jaw's solid (`root` of it
+ * buried past the cut face) and comes out of the cut face (the gum: palate or floor, never the green lip) with a
+ * `flare` at the gum, `len` long past it, `r` at the root, × `tip` at the tip.
+ * The upper ones come out of the palate `gap` in from the line (outside of the tooth to the line: under the lip's
+ * rounded edge, never through it), splayed `splay` outward; the lower jaw is drawn in under them (see JAW_INSET), so
+ * closed they hang over the outside of it. The lower ones stand up out of the floor just inside the jaw's green rim
+ * (`rimGap` past it), `lower_` × as long and `lowerR` × as thick, splayed `splayLower`, set between the upper ones;
+ * closed they tuck up into the upper jaw.
+ */
+const TEETH = {
+  upper: [0.05, 0.125, 0.205, 0.29, 0.375, 0.46, 0.545],
+  lower: [0.088, 0.165, 0.248, 0.333, 0.418, 0.5],
+  r: 0.0102,
+  tip: 0.55,
+  len: 0.038,
+  lower_: 1.2,
+  lowerR: 1.1,
+  root: 0.014,
+  flare: 0.12,
+  back: 0.66,
+  gap: 0.0095,
+  rimGap: 0.002,
+  splay: 0.006,
+  splayLower: 0.002,
+  segs: 14,
+  rings: 12,
+}
+/** The lower jaw is narrower than the upper (a crocodile's upper jaw overhangs it): in front of the mouth's corners it
+ * is drawn in across the plan (its shape kept, moved in, so its floor stays level with the palate) by the upper teeth's
+ * width plus their `gap` plus `clear`, from the seam down to `depth` under it, easing back out by `fade` (the chin's
+ * underside unchanged). Closed, the upper teeth hang over the outside of it; the palate's strip over it is the gum
+ * they come out of. */
+const JAW_INSET = { clear: 0.0025, depth: 0.042, fade: 0.075 }
+/** the cut faces keep a lip of paper this far in from the slit (across the head's plan): the upper lip's green ends at
+ * its rounded edge (`head`: the gum and the teeth just inside it), the lower jaw's `jaw` past its drawn-in side (a thin
+ * green rim round the floor, the lower teeth just inside it); behind the corners `rear` */
+const LIP = { head: 0.0085, jaw: 0.006, rear: 0.012 }
+/** the teeth's colour (linear, × the material's ivory) at the gum, easing to plain ivory `gumLen` along from it */
+const TOOTH_GUM = { color: [1, 0.8, 0.78] as V3, len: 0.3 }
+/** the tongue: a flat pink lump on the mouth's floor (head-local centre x, and radii), standing `rise` over the floor */
+const TONGUE = { x: 0.17, r: [0.13, 0.016, 0.05] as V3, rise: 0.01 }
+/** The mouth's side walls when open: membranes `inset` in from the slit (inside both rows of teeth), stretched from the
+ * palate to the floor round the back of the mouth only: up the runs from the hinge to the corners and `reach` forward
+ * of them along the palate and the floor, but only (1 − `notch`) of that in the middle (see face: a deep concave front
+ * edge, the skin fold at a crocodile's mouth corner; forward of it only narrow strips of lining, the middle bowed
+ * `fold` further in). A crocodile has no cheeks in front of that: seen from the side the front of the gape is open and
+ * you look through it past the far jaw's teeth (a wall filling it read as a flat dark sail). `cols` × `rows` quads a
+ * side. Unlit, a dark plum that recedes: lighter where it joins the palate and the floor (`edge`, a rose `front` along
+ * the strips reaching forward: the jaws' inner lining), darkest down the fold (`fold`) and toward the hinge, `top` of
+ * the way darker under the palate. */
+const MEMBRANE = { inset: 0.062, reach: 0.36, notch: 0.68, fold: 0.025, off: 0.004, start: 0.4, cols: 40, rows: 10 }
+const MEMBRANE_SHADE: { edge: Rgb; front: Rgb; fold: Rgb; hinge: Rgb; top: number } = {
+  edge: [0x8a, 0x3a, 0x56],
+  front: [0xd0, 0x80, 0x90],
+  fold: [0x4a, 0x12, 0x28],
+  hinge: [0x2a, 0x08, 0x14],
+  top: 0.3,
+}
+/** sRGB bytes → linear 0–1 (a vertex colour) */
+const linear = (c: number) => {
+  const v = c / 255
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
 /**
  * The nostrils: commas carved into the dome at the snout's tip, splayed outward. Each is a round head toward the middle
  * and a slimmer tail sweeping back and out: [direction from inside the dome (head-local, z per side), radii along /
@@ -757,20 +870,10 @@ const NOSTRIL_AT: V3 = [0.25, 1, 0.42]
 const NOSTRIL_HEAD: V3 = [0.018, 0.014, 0.016]
 const NOSTRIL_TAIL: V3 = [0.026, 0.0095, 0.013]
 const NOSTRIL_SHADE = { dark: 0.45, depth: 0.012 }
-/** the tooth nubs: small blunt rounded bumps sitting ON the closed mouth's line, spaced along the whole snout from near
- * the tip back toward the eye (head-local x `at`), smallest at the tip (× `tip`, growing to × 1 at the back).
- * The slit trims everything within SLIT.h of the line and the shut jaw rises into that gap, so the closed line shows
- * at the slit's top edge: each nub's centre sits `up` over that edge, so the slit cuts it flush just under its widest
- * part and a round white nub stands on the line (centred on the line itself, the slit cut all but its top away; much
- * higher, it floated over the line as a blob). [along, up, out] radii (head-local), how far out of the lip. */
-const TOOTH = { r: [0.018, 0.017, 0.016] as V3, up: 0.004, out: 0.006, at: [0.34, 0.26, 0.18, 0.1, 0.02], tip: 0.8 }
-/** the teeth's ink: white (below the last band) where a nub stands more than `from` off the lip, and far above every
- * band (`clear`) on the lip round it, so between the two the interpolated value crosses the darker bands in a sliver
- * (a ramp through them drew black-edged sticker teeth) */
-const TOOTH_INK = { from: 0.002, white: -0.1, clear: 12 }
 
-/** Eyes, nostrils, teeth and mouth, placed on the plain body field `f`; `carve` cuts them in, `inkAt`, `lineAt` and
- * `shadeAt` colour them. */
+/** Eyes, nostrils, the mouth and the teeth, placed on the plain body field `f`. `whole` carves the face in (sockets,
+ * the lip's bead, nostrils); `head` cuts the lower jaw off that and adds the upper teeth; `jaw` is the lower jaw alone
+ * (inset, with the tongue and the lower teeth); `inkAt`, `lineAt` and `shadeAt` colour them; `cheek` the membranes. */
 function face(f: Field, s: Shape, h: Head, eyeScale: number) {
   const S = eyeScale
   const K = h.K
@@ -880,57 +983,190 @@ function face(f: Field, s: Shape, h: Head, eyeScale: number) {
     return d
   }
 
-  // the slit's mid-surface: the line's head-local height, blended by nearness across (x, z)
+  // the hinge (head-local x, y), behind and below the corners, and the slit: the line, and a straight run from each
+  // corner down and back to the hinge along the head's side (its samples on the surface)
   const lineLocal = surf.map(h.local)
+  const cornerL: V3 = [lineLocal[0]![0], lineLocal[0]![1], 0]
+  const hingeL: [number, number] = [cornerL[0] - JAW.behind, cornerL[1] - JAW.below]
+  /** the run from the hinge up to the corner on one side (hinge first) */
+  const rear = (side: number) => {
+    const out: V3[] = []
+    for (let i = 0; i < JAW.rearSteps; i++) {
+      const t = i / JAW.rearSteps
+      const x = hingeL[0] + (cornerL[0] - hingeL[0]) * t
+      const y = hingeL[1] + (cornerL[1] - hingeL[1]) * t
+      out.push(h.local(hitSurface(f, h.at([x, y, 0]), [0, 0, side], 0.5).p))
+    }
+    return out
+  }
+  // (the line runs from the right corner (−z) round the tip to the left)
+  const rearR = rear(-1)
+  const rearL = rear(1)
+  const slitLocal = [...rearR, ...lineLocal, ...[...rearL].reverse()]
+  /** the mouth's surface: the slit's head-local height, blended from its samples by nearness across (x, z) */
   const slitY = (x: number, z: number) => {
     let sw = 0
     let sy = 0
-    for (const q of lineLocal) {
+    for (const q of slitLocal) {
       const w = 1 / ((q[0] - x) ** 2 + (q[2] - z) ** 2 + 1e-4) ** 1.5
       sw += w
       sy += w * q[1]
     }
     return sy / sw
   }
-  /** how far in from the mouth line (head-local x, z), across the slab, in world units */
-  const inwardAt = (l: V3) => {
-    let inward = Infinity
-    for (let i = 0; i < lineLocal.length - 1; i++) {
-      const a = lineLocal[i]!
-      const b = lineLocal[i + 1]!
+  // the back face's normal (pointing forward, out of the jaw's back)
+  const backN: [number, number] = [Math.sin(JAW.back), Math.cos(JAW.back)]
+  /** how far under the mouth's surface, and in front of the back face (model units) */
+  const jawDepths = (p: V3): [number, number] => {
+    const l = h.local(p)
+    return [(slitY(l[0], l[2]) - l[1]) * K, ((l[0] - hingeL[0]) * backN[0] + (l[1] - hingeL[1]) * backN[1]) * K]
+  }
+  const headC = h.at([0.1, -0.03, 0])
+  const nearHead = (p: V3, r: number) => Math.hypot(p[0] - headC[0], p[1] - headC[1], p[2] - headC[2]) < r * K
+  /** the lower jaw's region (signed, < 0 inside): under the mouth's surface, in front of its back face, off the ground */
+  const jawRegion = (p: V3) => {
+    const [under, front] = jawDepths(p)
+    return Math.max(-under, -front, JAW.floorY - p[1])
+  }
+  /** in front of the corners: 1 (the jaw's inset, the cut faces' thin lips), fading to 0 behind them */
+  const frontOf = (p: V3) => smooth(cornerL[0] - 0.02, cornerL[0] + 0.04, h.local(p)[0])
+  /** the cut's fillet: along the mouth, none behind the corners nor down the back face */
+  const filletAt = (p: V3) => {
+    const [under, front] = jawDepths(p)
+    const back = Math.max(smooth(-0.004, 0.004, under - front), smooth(cornerL[0] + 0.004, cornerL[0] - 0.012, h.local(p)[0]))
+    return JAW.fillet * (1 - back)
+  }
+  /** how far in from the slit a head-local point lies, across the head's plan (x, z; model units): + inside the mouth's
+   * outline, − outside it (the upper lip bulging out over the seam); and the plan's outward direction there (away from
+   * the mouth's middle, head-local x, z) */
+  const slitMidX = lineLocal.reduce((a, q) => a + q[0], 0) / lineLocal.length
+  const slitPlan = (l: V3): [number, number, number] => {
+    let bd = Infinity
+    let sign = 1
+    let ox = 0
+    let oz = 0
+    for (let i = 0; i < slitLocal.length - 1; i++) {
+      const a = slitLocal[i]!
+      const b = slitLocal[i + 1]!
       const ex = b[0] - a[0]
       const ez = b[2] - a[2]
       const k = Math.min(1, Math.max(0, ((l[0] - a[0]) * ex + (l[2] - a[2]) * ez) / (ex * ex + ez * ez || 1)))
-      inward = Math.min(inward, Math.hypot(l[0] - a[0] - ex * k, l[2] - a[2] - ez * k))
+      const dx = l[0] - a[0] - ex * k
+      const dz = l[2] - a[2] - ez * k
+      const d = Math.hypot(dx, dz)
+      if (d >= bd) continue
+      bd = d
+      // the segment's inward side: toward the mouth's middle
+      let nx = -ez
+      let nz = ex
+      if (nx * (slitMidX - a[0]) + nz * -a[2] < 0) {
+        nx = -nx
+        nz = -nz
+      }
+      sign = dx * nx + dz * nz >= 0 ? 1 : -1
+      const ln = Math.hypot(nx, nz) || 1
+      ox = -nx / ln
+      oz = -nz / ln
     }
-    return inward * K
+    return [sign * bd * K, ox, oz]
   }
-  const back = s.corner + 0.004
-  /** the slit and its pocket: negative inside */
-  const slit = (p: V3) => {
-    if (Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return 1
+  const inwardAt = (l: V3) => slitPlan(l)[0]
+
+  // the teeth: along each side from the snout's front middle, by arc length
+  const arc = [0]
+  for (let i = 1; i < surf.length; i++) arc.push(arc[i - 1]! + Math.hypot(...sub(surf[i]!, surf[i - 1]!)))
+  const mid = arc[MOUTH_STEPS / 2]!
+  /** the line's sample `d` along it from the front middle toward the corner on `side` (+1 left) */
+  const sampleAt = (d: number, side: number) => {
+    let bi = MOUTH_STEPS / 2
+    let bd = Infinity
+    arc.forEach((a, i) => {
+      if (lineLocal[i]![2] * side < 0) return
+      const dd = Math.abs(Math.abs(a - mid) - d)
+      if (dd < bd) {
+        bd = dd
+        bi = i
+      }
+    })
+    return bi
+  }
+  /** a tooth's size (× TEETH.r, TEETH.len) `d` along the line from the front middle */
+  const toothK = (d: number) => 1 + (TEETH.back - 1) * (d / TEETH.upper[TEETH.upper.length - 1]!)
+  /** an upper tooth's width at the gum (model units): its root radius × the flare, both sides */
+  const upperWidth = (d: number) => 2 * TEETH.r * toothK(d) * (1 + TEETH.flare) * K
+  /** how far the lower jaw is drawn in (model units) by head-local x: the upper teeth's width there plus their gap from
+   * the line and the clearance (see JAW_INSET), between the teeth's x (the front one's in front of it) */
+  const insetKnots = TEETH.upper.map((d) => [h.local(surf[sampleAt(d, 1)]!)[0], upperWidth(d) + (TEETH.gap + JAW_INSET.clear) * K] as const)
+  const insetD = (x: number) => {
+    const n = insetKnots.length
+    if (x >= insetKnots[0]![0]) return insetKnots[0]![1]
+    if (x <= insetKnots[n - 1]![0]) return insetKnots[n - 1]![1]
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, d0] = insetKnots[i]!
+      const [x1, d1] = insetKnots[i + 1]!
+      if (x <= x0 && x >= x1) return d0 + ((d1 - d0) * (x - x0)) / (x1 - x0 || 1)
+    }
+    return insetKnots[n - 1]![1]
+  }
+  /** where the lower jaw's field is read for p (see JAW_INSET): p moved out across the plan by how far the jaw is drawn
+   * in there, so its surface lies that far in (its shape kept, its floor level) */
+  const jawPushed = (p: V3): V3 => {
+    if (!nearHead(p, 0.62)) return p
+    const under = jawDepths(p)[0]
+    const J = JAW_INSET
+    if (under > J.depth + J.fade) return p
+    const fr = frontOf(p)
+    if (fr <= 0) return p
     const l = h.local(p)
-    const inward = inwardAt(l)
-    const upd = (l[1] - slitY(l[0], l[2])) * K - SLIT.rise * inward
-    const dy = Math.abs(upd) - Math.min(upd > 0 ? SLIT.hMax : SLIT.hMaxDown, SLIT.h + SLIT.grow * inward)
-    const reach = SLIT.depthMid + (SLIT.depth - SLIT.depthMid) * smooth(SLIT.core[0], SLIT.core[1], Math.abs(l[2]))
-    // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(-dy, reach - inward, SLIT.k), (l[0] - back) * K, SLIT.k)
+    const [, ox, oz] = slitPlan(l)
+    const amt = insetD(l[0]) * fr * (1 - smooth(J.depth, J.depth + J.fade, under))
+    return [p[0] + ox * amt, p[1], p[2] + oz * amt]
   }
-  /** how much of the head's weight at p the jaw takes: all of it under the slit (and its rising pocket), none over it */
-  const jawShare = (p: V3) => {
-    const l = h.local(p)
-    const ramp = JAW.ramp + (JAW.rampBack - JAW.ramp) * (1 - smooth(back - 0.03, back + 0.03, l[0]))
-    const mid = slitY(l[0], l[2]) + (SLIT.rise * Math.min(inwardAt(l), SLIT.depth)) / K
-    return smooth(-ramp, ramp, mid - l[1]) * smooth(s.corner - JAW.fade[0], s.corner - JAW.fade[1], l[0])
+
+  /** A tooth, rooted `root` past the gum and running `len` out of it: its axis from the buried root through the gum to
+   * the tip, its radius at the root, and whether it is an upper one. */
+  interface Tooth {
+    root: V3
+    gum: V3
+    tip: V3
+    r: number
+    upper: boolean
   }
+  const teeth: Tooth[] = []
+  for (const lowerRow of [false, true])
+    for (const d of lowerRow ? TEETH.lower : TEETH.upper)
+      for (const side of [1, -1]) {
+        const k = toothK(d)
+        const i = sampleAt(d, side)
+        const q = surf[i]!
+        const n = normals[i]!
+        const out = norm([n[0], 0, n[2]])
+        const r = TEETH.r * k * (lowerRow ? TEETH.lowerR : 1) * K
+        const len = TEETH.len * k * (lowerRow ? TEETH.lower_ : 1) * K
+        const wide = r * (1 + TEETH.flare)
+        // (the upper ones just inside the lip's rounded edge; the lower ones just inside the drawn-in jaw's green rim)
+        const inward = lowerRow ? insetD(h.local(q)[0]) + (LIP.jaw + TEETH.rimGap) * K + wide : TEETH.gap * K + wide
+        const g0 = add(q, out, -inward)
+        const gl = h.local(g0)
+        const gum: V3 = [g0[0], h.at([0, slitY(gl[0], gl[2]), 0])[1], g0[2]]
+        const dir = norm(add([0, lowerRow ? len : -len, 0], out, (lowerRow ? TEETH.splayLower : TEETH.splay) * K))
+        teeth.push({ root: add(gum, dir, -TEETH.root * k * K), gum, tip: add(gum, dir, len), r, upper: !lowerRow })
+      }
+
   /** how much finer the mouth's ink line is at a point along it (0 one corner … 1 the other) */
   const lineTaper = (t: number) => {
     const m = Math.abs(t - 0.5) * 2
     return MOUTH_LINE.side + (MOUTH_LINE.front - MOUTH_LINE.side) * (1 - smooth(0.1, 0.3, m)) + 0.004 * smooth(0.95, 1, m)
   }
-  const lineAt = (p: V3): [number, number, number, number] => {
-    if (Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return [0.1, 0, 0, 0]
+  /** The mouth's ink line at p: on the head only (the upper lip's edge: closed, the seam's line; on the lower jaw's rim
+   * too, open, it drew a heavy dark band round the floor). */
+  const lineAt = (p: V3, part: 'head' | 'jaw'): [number, number, number, number] => {
+    if (part === 'jaw' || Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return [0.1, 0, 0, 0]
+    // (not on the palate: open it drew a jagged plum strip along the upper jaw's rim; the line runs on the lip's outside,
+    // above its rounded edge, so the lip's edge round to the palate still takes it: cut off at the edge itself, it broke
+    // into plum dashes along the closed seam)
+    const l = h.local(p)
+    if (inwardAt(l) > LIP.head * K && Math.abs(slitY(l[0], l[2]) - l[1]) * K < 0.004) return [0.1, 0, 0, 0]
     let best: [number, number, number, number] = [0.1, 0, 0, 0]
     let bd = Infinity
     for (let i = 0; i < line.length - 1; i++) {
@@ -945,35 +1181,10 @@ function face(f: Field, s: Shape, h: Head, eyeScale: number) {
       const t = tangent(off, n)
       best = [t[0], t[1], t[2], lineTaper((i + k) / (line.length - 1))]
     }
-    return best
-  }
-
-  // the teeth: blunt nubs on the lip line, evenly along each side from near the tip back toward the eye
-  const teeth: Part[] = []
-  for (const side of [1, -1]) {
-    TOOTH.at.forEach((tx, ti) => {
-      const size = TOOTH.tip + ((1 - TOOTH.tip) * ti) / (TOOTH.at.length - 1)
-      // the line's sample on this side nearest that x
-      let bi = 0
-      let bd = Infinity
-      lineLocal.forEach((q, qi) => {
-        if (q[2] * side <= 0) return
-        const dd = Math.abs(q[0] - tx)
-        if (dd < bd) {
-          bd = dd
-          bi = qi
-        }
-      })
-      // on the lip's side just over the slit's top edge: found level, straight out from the snout's middle (along the
-      // surface's own normal the front nubs, where the lip faces down over the inset jaw, sank under the cut)
-      const q = surf[bi]!
-      const n = normals[bi]!
-      const out = norm([n[0], 0, n[2]])
-      const y = q[1] + SLIT.h + TOOTH.up * K * size
-      const { p } = hitSurface(f, add([q[0], y, q[2]], out, -0.08), out, 0.2)
-      const along = norm(cross(up, out))
-      teeth.push(ellipsoid('tooth', add(p, out, TOOTH.out * K), mul(TOOTH.r, K * size), 0, [along, up, out]))
-    })
+    // (fading off round the lip's edge onto its underside, where the offset's tangent part is short: seen from under the
+    // open jaw the line lay along the whole rounded edge as a wide plum band; scaled, not cut, so it stays continuous)
+    const under = 1 + LINE_UNDER * Math.max(0, inwardAt(l))
+    return [best[0] * under, best[1] * under, best[2] * under, best[3]]
   }
 
   const near = (g: Part, p: V3, m: number) => Math.hypot(p[0] - g.bc[0], p[1] - g.bc[1], p[2] - g.bc[2]) - g.br < m
@@ -983,46 +1194,75 @@ function face(f: Field, s: Shape, h: Head, eyeScale: number) {
     return d
   }
 
-  /** a tooth cut flat along the slit's top edge (head-local height over the line), so its underside is the closed
-   * mouth's line (the slit itself grows outward from the line too, and cut the nubs away) */
-  const toothDist = (t: Part, p: V3) => {
-    const l = h.local(p)
-    return Math.max(t.dist(...p), (slitY(l[0], l[2]) - l[1]) * K + SLIT.h)
-  }
-  /** the face carved into a field (the teeth added after the slit, their undersides trimmed flush with its top) */
-  const carve =
-    (base: Field, withTeeth = true): Field =>
+  /** the face carved into a field, the jaw still on: sockets, the lip's bead, the nostrils */
+  const whole =
+    (base: Field): Field =>
     (x, y, z) => {
       const p: V3 = [x, y, z]
       let d = base(x, y, z)
       for (const sk of sockets) d = -smin(-d, Math.hypot(x - sk.c[0], y - sk.c[1], z - sk.c[2]) - sk.r, 0.02)
       d += mouthCarve(p)
-      d = -smin(-d, slit(p), 0.008)
-      if (withTeeth) for (const t of teeth) if (near(t, p, 0.02)) d = smin(d, toothDist(t, p), 0.004)
       for (const o of nostrils) if (near(o, p, 0.03)) d = -smin(-d, o.dist(x, y, z), 0.006)
       return d
     }
-  /** the plain body with the face carved but no teeth: how far a nub stands off the lip */
-  const noTeeth = carve(f, false)
-  /** on the slit's walls or in its pocket: by the slit's own field, or (where it is steep, across the core's narrow
-   * edge, and no distance) by being carved well under the plain skin, low enough to be the mouth's */
-  const inPocket = (p: V3, depth: number) => {
-    if (slit(p) < 0.012) return true
-    if (depth < 0.006 || Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return false
-    const l = h.local(p)
-    return l[1] < slitY(l[0], l[2]) + (SLIT.hMax + SLIT.rise * SLIT.depth) / K + 0.01 && l[0] > back - 0.02
+  /** the head and body without the teeth: the carved field with the lower jaw cut away (its cut face is the palate) */
+  const headBare = (base: Field): Field => {
+    const w = whole(base)
+    return (x, y, z) => {
+      const d = w(x, y, z)
+      const p: V3 = [x, y, z]
+      if (!nearHead(p, 0.62)) return d
+      return -smin(-d, jawRegion(p), filletAt(p))
+    }
   }
-  /** The nostrils' ink: only past a little depth, so the rim still reads by shading, darkest deepest in. The slit's
-   * walls darken the same way, so closed it reads as a dark line and open as a dark pocket behind plum lips. */
-  const inkAt = (p: V3) => {
+  /** (the teeth are meshed on their own: see toothGeometry) */
+  const head = headBare
+  const tongue = (() => {
+    const c = h.at([TONGUE.x, slitY(TONGUE.x, 0) - TONGUE.r[1] + TONGUE.rise, 0])
+    return ellipsoid('tongue', c, mul(TONGUE.r, K), 0)
+  })()
+  /** the lower jaw alone, without its teeth: the carved field (drawn in at its top edge) inside the jaw's region, with
+   * the tongue on its floor (kept inside the lips) */
+  const jawBare = (base: Field): Field => {
+    const w = whole(base)
+    return (x, y, z) => {
+      const p: V3 = [x, y, z]
+      const d = w(x, y, z)
+      const j = -smin(-w(...jawPushed(p)), -jawRegion(p), filletAt(p))
+      return Math.min(j, Math.max(tongue.dist(x, y, z), d + 0.02))
+    }
+  }
+  const jaw = jawBare
+  const wholeF = whole(f)
+
+  /** The face's ink at a rest-pose point of the head (and body) or of the lower jaw: the nostrils (only past a little
+   * depth, so the rim still reads by shading, darkest deepest in); the cut faces (the palate, the floor: pale in front,
+   * the throat's plum at the back) past their lip of paper; the tongue; the teeth, and `clear` on the paper round them. */
+  const inkAt = (p: V3, part: 'head' | 'jaw') => {
     const depth = Math.max(0, -f(...p))
     const o = nearest(nostrils, p, 0.03)
-    const nose = o < 0.05 ? Math.max(INK_FLOOR, o + 0.006 - 1.5 * depth) : 1
-    const mouth = inPocket(p, depth) ? Math.min(nose, Math.max(INK_FLOOR, 0.004 - SLIT_INK * Math.max(0, depth - SLIT_INK_FROM))) : nose
-    if (nearest(teeth, p, 0.02) > 0.02) return mouth
-    // a tooth: by how far it stands off the lip without it
-    if (noTeeth(...p) > TOOTH_INK.from) return TOOTH_INK.white
-    return mouth < MOUTH_INK[0]!.below ? mouth : TOOTH_INK.clear
+    let ink = o < 0.05 ? Math.max(INK_FLOOR, o + 0.006 - 1.5 * depth) : 1
+    if (!nearHead(p, 0.62)) return ink
+    const l = h.local(p)
+    const w = wholeF(...p)
+    const fr = frontOf(p)
+    const onMouth = Math.abs(slitY(l[0], l[2]) - l[1]) * K < 0.012
+    // (the lower jaw's green rim runs round its drawn-in side)
+    const lip = (part === 'head' ? LIP.head * K : insetD(l[0]) + LIP.jaw * K) * fr + LIP.rear * K * (1 - fr)
+    // (measured in the head's plan from the slit: inside the flat snout the field is no true distance, and an inset
+    // floor a little off it came out as paper patches)
+    if (onMouth && inwardAt(l) > lip && Math.abs(jawRegion(p)) < 0.012) {
+      // (darkening toward the throat's middle at the back, round it in U-shaped bands: a funnel, not a straight edge
+      // across the mouth)
+      const r = Math.hypot((l[0] - hingeL[0]) / THROAT_INK.x, l[2] / THROAT_INK.z)
+      ink = INK.throat + (INK.palate - INK.throat) * smooth(THROAT_INK.from, 1, r)
+      if (part === 'jaw') ink = Math.max(ink, -0.1 - RIM_SLOPE * (inwardAt(l) - lip))
+    } else if (onMouth && inwardAt(l) > lip - 0.014 && Math.abs(jawRegion(p)) < 0.012)
+      ink = part === 'jaw' ? -0.1 - RIM_SLOPE * (inwardAt(l) - lip) : INK.clear
+    // the tongue: by how far it stands over the floor (a smooth edge round it, not triangle by triangle)
+    if (part === 'jaw' && w < -0.008 && tongue.dist(...p) < 0.004 && ink < 0)
+      ink += (INK.tongue - ink) * smooth(0.0005, 0.0035, -jawDepths(p)[0])
+    return ink
   }
   const shadeAt = (p: V3) => {
     if (nearest(nostrils, p, 0.03) > 0.01) return 1
@@ -1035,14 +1275,178 @@ function face(f: Field, s: Shape, h: Head, eyeScale: number) {
     if (Math.hypot(...sub(p, mouthBox)) > mouthBoxR) return false
     return surf.some((q) => Math.hypot(...sub(p, q)) < 0.035)
   }
-  const inMouth = (p: V3) => inPocket(p, Math.max(0, -f(...p)))
+
+  // The membranes, one per side: a grid over the path from the hinge up the rear run to the corner and on forward along
+  // the line (head-local, on the mouth's surface), `inset` in from it; row v 0 (the top, on the head) … 1 (the bottom,
+  // with the jaw). Closed every row lies on the same points (no height); open the rows between are blends of the head's
+  // and the jaw's motion, bowed further in by `fold` (a soft fold, not a flat sheet), and the grid reaches forward of
+  // the corner `reach` along the palate and the floor but only `reach` × (1 − `notch`) in the middle: its front edge is
+  // a concave web, like the skin at the corner of a mouth. Nothing forward of that: the front of the gape stays open.
+  /** `groups`: the triangle index counts of the left membrane and the right one */
+  const cheek = { pts: [] as V3[], tris: [] as number[], colors: [] as number[], blend: [] as number[], groups: [] as number[] }
+  const MB = MEMBRANE
+  const sidePath = (side: number) => {
+    const rearRun = side > 0 ? rearL : rearR
+    const fwd = side > 0 ? lineLocal.slice().reverse() : lineLocal
+    // (forward from the corner while still on this side's run)
+    const onSide = fwd.filter((_, i) => i < fwd.length / 2)
+    const pts = [...rearRun, ...onSide]
+    const arcs = [0]
+    for (let i = 1; i < pts.length; i++) arcs.push(arcs[i - 1]! + Math.hypot(...sub(pts[i]!, pts[i - 1]!)))
+    return { pts, arcs, corner: arcs[rearRun.length]! }
+  }
+  for (const side of [1, -1]) {
+    const { pts, arcs, corner } = sidePath(side)
+    /** the path at arc length a: its head-local point and its inward normal in the plan */
+    const at = (a: number): [V3, number, number] => {
+      let i = 0
+      while (i < arcs.length - 2 && arcs[i + 1]! < a) i++
+      const k = Math.min(1, Math.max(0, (a - arcs[i]!) / (arcs[i + 1]! - arcs[i]! || 1)))
+      const A = pts[i]!
+      const B = pts[i + 1]!
+      const nx = -(B[2] - A[2]) * -side
+      const nz = (B[0] - A[0]) * -side
+      const ln = Math.hypot(nx, nz) || 1
+      return [add(A, sub(B, A), k), nx / ln, nz / ln]
+    }
+    const base = cheek.pts.length
+    const J = MB.cols
+    const R = MB.rows
+    for (let r = 0; r <= R; r++) {
+      const v = r / R
+      const bow = Math.sin(Math.PI * v)
+      const len = corner + MB.reach * (1 - MB.notch * bow)
+      for (let j = 0; j <= J; j++) {
+        const a = MB.start * corner + (j / J) * (len - MB.start * corner)
+        const [q, nx, nz] = at(a)
+        const inset = (MB.inset + MB.fold * bow * smooth(0, 0.06, a)) / K
+        const x = q[0] + nx * inset
+        const z = q[2] + nz * inset
+        // (the top row a hair under the palate and the bottom one over the floor: laid right on them, the mesh's
+        // facets poked through it in torn shards)
+        cheek.pts.push(h.at([x, slitY(x, z) + MB.off * (2 * v - 1) * smooth(corner, corner + 0.1, a), z]))
+        cheek.blend.push(v)
+        // dark plum, so it recedes: deepest down the fold's middle and toward the hinge, a little lighter along the
+        // palate and the floor where it joins them
+        const MS = MEMBRANE_SHADE
+        const toHinge = 1 - smooth(0, corner + 0.02, a)
+        const c = [0, 1, 2].map((i) => {
+          const lining = MS.edge[i]! + (MS.front[i]! - MS.edge[i]!) * smooth(corner, corner + MB.reach, a)
+          const edge = lining + (MS.hinge[i]! - lining) * MS.top * (1 - v)
+          const fold = edge + (MS.fold[i]! - edge) * bow
+          return fold + (MS.hinge[i]! - fold) * toHinge
+        })
+        cheek.colors.push(...c.map(linear))
+      }
+    }
+    // each quad wound so it faces into the mouth: the near membrane is culled and you look past it at the far one
+    const tris: number[] = []
+    for (let r = 0; r < R; r++)
+      for (let j = 0; j < J; j++) {
+        const a0 = base + r * (J + 1) + j
+        const b0 = a0 + 1
+        const a1 = a0 + J + 1
+        const b1 = a1 + 1
+        // (top row a0, b0; bottom a1, b1; the path runs forward)
+        if (side > 0) tris.push(a0, b0, a1, a1, b0, b1)
+        else tris.push(a0, a1, b0, a1, b1, b0)
+      }
+    cheek.tris.push(...tris)
+    cheek.groups.push(tris.length)
+  }
+
+  const hinge = h.at([hingeL[0], hingeL[1], 0])
+  /** the jaw bone's share at a rest-pose point of the body's throat (see THROAT): none above the mouth's surface */
+  const throatWeight = (p: V3) => {
+    if (!nearHead(p, 0.62)) return 0
+    const [under, front] = jawDepths(p)
+    // (in front of the back face the head keeps only the upper teeth, hanging from it)
+    return smooth(-THROAT.len, 0, front) * smooth(0, THROAT.depth, under) * (1 - smooth(0.004, 0.012, front))
+  }
+  /** the jaw bone's share at a rest-pose point of the lower jaw: all of it past `JAW.bend` in front of the back face,
+   * and toward the back face as much as the throat's there, so the two meet */
+  const jawWeight = (p: V3) => {
+    const [under, front] = jawDepths(p)
+    return Math.max(jawShare(front), smooth(0, THROAT.depth, under))
+  }
   const nose = hitSurface(f, domeC, [1, 0.4, 0]).p
-  // the bite: between the jaws, a third of the way back from the tip (rest pose)
-  const biteX = s.snout.end - 0.35 * (s.snout.end - s.corner)
+  // the bite: on the closed mouth's seam, a third of the way back from the tip (rest pose)
+  const biteX = s.snout.end - 0.3 * (s.snout.end - s.corner)
   const bite = h.at([biteX, slitY(biteX, 0), 0])
-  // the corner (head-local), for the hinge
-  const cornerL: V3 = [lineLocal[0]![0], lineLocal[0]![1], 0]
-  return { eyes, nose, mouth: line, teeth, bite, cornerL, inMouth, nearFeature, carve, inkAt, lineAt, shadeAt, jawShare }
+  // the lower jaw's box (rest pose, world)
+  const jawBox = {
+    min: [h.at([hingeL[0] - 0.14, 0, 0])[0], JAW.floorY - 0.02, -0.26] as V3,
+    max: [h.at([tipX + 0.05, 0, 0])[0], h.at([0, 0.08, 0])[1], 0.26] as V3,
+  }
+  /** on or near the mouth's cut faces and teeth: there the mesh keeps its fine spacing (thinned, a triangle spanning the
+   * paper and the palate drew the bands between them as wide stripes) */
+  const nearMouth = (p: V3) => {
+    if (!nearHead(p, 0.62)) return false
+    const [under, front] = jawDepths(p)
+    return Math.abs(under) < 0.05 && front > -0.02
+  }
+  return { eyes, nose, mouth: line, bite, hinge, head, jaw, jawBox, cheek, nearFeature, nearMouth, inkAt, lineAt, shadeAt, throatWeight, jawWeight, teeth }
+}
+
+/**
+ * The teeth as one mesh: a lathe round each tooth's axis, closed at both ends: a buried root (a cylinder, flared into
+ * the gum where it comes out of the cut face), a cone to `tip` × its radius, a round cap. Vertex colours: a gum tint
+ * at the gum easing to plain ivory (see TOOTH_GUM). `upper` per vertex: which bone it rides.
+ */
+function toothGeometry(teeth: { root: V3; gum: V3; tip: V3; r: number; upper: boolean }[]) {
+  const T = TEETH
+  const pos: number[] = []
+  const col: number[] = []
+  const idx: number[] = []
+  const upper: number[] = []
+  for (const t of teeth) {
+    const axis = norm(sub(t.tip, t.gum))
+    const len = Math.hypot(...sub(t.tip, t.gum))
+    const rootLen = Math.hypot(...sub(t.gum, t.root))
+    const u = norm(cross(axis, Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]))
+    const w = cross(axis, u)
+    const rt = t.r * T.tip
+    /** rings: [distance along the axis from the gum, radius, gum tint 0…1] */
+    const rings: [number, number, number][] = [[-rootLen, t.r * (1 + T.flare), 1]]
+    for (let i = 0; i <= T.rings; i++) {
+      const s = i / T.rings
+      const cone = t.r * (1 - (1 - T.tip) * s)
+      // (widest at the gum: a flare easing into the cone)
+      const flare = 1 + T.flare * (1 - smooth(0, 0.3, s))
+      rings.push([s * len, cone * flare, 1 - smooth(0, TOOTH_GUM.len, s)])
+    }
+    for (let i = 1; i < 5; i++) {
+      const a = (i / 5) * (Math.PI / 2)
+      rings.push([len + rt * Math.sin(a), rt * Math.cos(a), 0])
+    }
+    const base = pos.length / 3
+    // the root's pole, the rings, the tip's pole
+    pos.push(...add(t.gum, axis, -rootLen))
+    col.push(...TOOTH_GUM.color)
+    for (const [a, r, g] of rings)
+      for (let j = 0; j < T.segs; j++) {
+        const th = (j / T.segs) * Math.PI * 2
+        const p = add(add(t.gum, axis, a), add(mul(u, Math.cos(th) * r), w, Math.sin(th) * r))
+        pos.push(...p)
+        col.push(...[0, 1, 2].map((c) => 1 + (TOOTH_GUM.color[c]! - 1) * g))
+      }
+    pos.push(...add(t.gum, axis, len + rt))
+    col.push(1, 1, 1)
+    const n = rings.length
+    const ring = (i: number, j: number) => base + 1 + i * T.segs + (j % T.segs)
+    for (let j = 0; j < T.segs; j++) idx.push(base, ring(0, j + 1), ring(0, j))
+    for (let i = 0; i < n - 1; i++)
+      for (let j = 0; j < T.segs; j++) idx.push(ring(i, j), ring(i, j + 1), ring(i + 1, j), ring(i + 1, j), ring(i, j + 1), ring(i + 1, j + 1))
+    const top = base + 1 + n * T.segs
+    for (let j = 0; j < T.segs; j++) idx.push(ring(n - 1, j), ring(n - 1, j + 1), top)
+    for (let i = 0; i < 2 + n * T.segs; i++) upper.push(t.upper ? 1 : 0)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  return { geo, upper }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1054,20 +1458,24 @@ const FLAP_KEEP = [0, 0.12, 0.12, 0, 0.14, 0.18, 0.22, 0.25, 0, 0, 0, 0, 0, 0, 0
 const FLAP_OWN = 0.9
 /** none forward of the shoulders (on the neck's topline one stood up as a loose green tab) */
 const FLAP_FRONT = 0.28
+/** no crest flaps forward of here (x) */
+const CREST_FLAP_FRONT = -0.2
 
 /**
  * Silhouette flaps over the body, grouped by the bone they ride on, thinned per bone. None on the face, mouth, eyes,
  * the cream underside, the bands, the legs, the claws or teeth, or the head; the tail's and crest's lie back.
  */
-function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[], inMouth: (p: V3) => boolean): Flap[][] {
+function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[]): Flap[][] {
   const toward = norm([-1, -0.25, 0])
   const flaps = outlineFlaps(
     body,
     s,
     (p) => {
-      if (p[0] > FLAP_FRONT || inMouth(p) || avoid.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r)) return null
+      if (p[0] > FLAP_FRONT || avoid.some((a) => Math.hypot(p[0] - a.p[0], p[1] - a.p[1], p[2] - a.p[2]) < a.r)) return null
       const r = regionAt(tiles, p)
       if (r !== 'jade' && r !== 'pink') return null
+      // (none on the back's first scutes: one stood up as a loose pink tab where the crest starts)
+      if (r === 'pink' && p[0] > CREST_FLAP_FRONT) return null
       const w = weights(p)
       for (let i = LEG_UP; i < LEG_LOW + 4; i++) if (w[i]! > 0.02) return null
       const b = dominant(w)
@@ -1093,17 +1501,26 @@ function bodyFlaps(body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSetti
 
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Cocodrilo {
-  /** the whole body, skinned to BONES; it carries `ink` (nostrils, the mouth's pocket), `inkLine` (the mouth),
-   * `shade` (the nostrils' baked shadow) and `planeBias` for tileMaterial */
+  /** the whole body but the lower jaw (the upper teeth on it), skinned to BONES; it carries `ink` (nostrils, teeth, the
+   * palate), `inkLine` (the mouth), `shade` (the nostrils' baked shadow) and `planeBias` for tileMaterial */
   body: THREE.BufferGeometry
+  /** the lower jaw (with the tongue), a solid of its own on the jaw bone, its back skinned partly to the head (it bends
+   * open); the same attributes */
+  jaw: THREE.BufferGeometry
+  /** the mouth's corner webs: membranes skinned between the head and the jaw (no height closed), vertex colours; groups
+   * 0 the left one (+z), 1 the right one */
+  cheeks: THREE.BufferGeometry
+  /** the teeth, meshed on their own (fine: see toothGeometry): the upper ones on the head bone, the lower ones on the
+   * jaw's; vertex colours (the gum tint) */
+  teeth: THREE.BufferGeometry
   tiles: Tiles
   eyes: EyeSpec[]
   /** silhouette flaps per bone */
   flaps: Flap[][]
-  /** each bone's pivot (rest pose), and the jaw bone's rest position under the head's (slid up to shut the mouth) */
+  /** each bone's pivot (rest pose; the jaw's at the hinge), and the jaw bone's rest position under the head's */
   pivots: V3[]
   jawRest: V3
-  /** where a bite lands (between the jaws, rest pose): the eat clip's fish */
+  /** where a bite lands (on the closed mouth's seam, rest pose): the eat clip's fish */
   bite: V3
 }
 
@@ -1143,43 +1560,85 @@ export function buildCocodrilo(eyeScale: number, flapSettings: OutlineFlapSettin
   const parts = [...coreOnly, ...crest]
   const plain = assemble(parts)
   const fc = face(plain, s, h, eyeScale)
-  const f = fc.carve(plain)
   const b = bounds(parts, 0.03)
-  const body = surfaceNets(f, b.min, b.max, MESH_H)
-  const weights = skinner([...parts, ...fc.teeth], fc.jawShare)
-  const pos = body.attributes.position as THREE.BufferAttribute
-  const nrm = body.attributes.normal as THREE.BufferAttribute
-  const ink = new Float32Array(pos.count)
-  const inkLine = new Float32Array(pos.count * 4)
-  const shade = new Float32Array(pos.count)
-  const bias = new Float32Array(pos.count * 3)
-  // the ink bands and the baked shade are interpolated between vertices: where they are, the vertices stay put
-  const lock = new Uint8Array(pos.count)
-  for (let i = 0; i < pos.count; i++) {
-    const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    ink[i] = fc.inkAt(p)
-    inkLine.set(fc.lineAt(p), i * 4)
-    shade[i] = fc.shadeAt(p)
+  const weights = skinner(parts, fc.throatWeight)
+  /** the lower jaw's weights: the body's there, the head's share going to the jaw bone (its back bending: see face) */
+  const jawWeights = (p: V3) => {
     const w = weights(p)
-    let spine = 0
-    for (const bn of SPINE_BONES) spine += w[bn]!
-    // (not on the underside: there the cream's edge must stay on the bottom plane, or it tears across a plane seam)
-    bias[i * 3 + 2] = FLANK_BIAS * spine * smooth(0.55, 0.85, Math.abs(nrm.getZ(i)) + 0.2) * smooth(-0.75, -0.45, nrm.getY(i))
-    const head = w[HEAD_BONE]! + w[JAW_BONE]!
-    bias[i * 3 + 1] = TOP_BIAS * head * smooth(0.55, 0.8, nrm.getY(i))
-    if (fc.nearFeature(p)) {
-      const n = gradient(plain, ...p).map(Math.abs)
-      const m = Math.max(...n)
-      bias[i * 3 + n.indexOf(m)]! += FEATURE_BIAS * smooth(0.6, 0.8, m)
-    }
-    const line = inkLine.subarray(i * 4, i * 4 + 3)
-    lock[i] = ink[i]! < INK_KEEP || ink[i] === TOOTH_INK.clear || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+    const hj = w[HEAD_BONE]! + w[JAW_BONE]!
+    const j = fc.jawWeight(p)
+    w[JAW_BONE] = hj * j
+    w[HEAD_BONE] = hj * (1 - j)
+    return w
   }
-  body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
-  body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
-  body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
-  body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
-  addSkin(body, weights)
+  /** The paper's attributes of a mesh with the face on it, and its skin; returns which vertices must stay put when it
+   * is thinned (the ink bands and the baked shade are interpolated between vertices). */
+  const dress = (geo: THREE.BufferGeometry, part: 'head' | 'jaw', wf: (p: V3) => Float64Array) => {
+    const pos = geo.attributes.position as THREE.BufferAttribute
+    const nrm = geo.attributes.normal as THREE.BufferAttribute
+    const ink = new Float32Array(pos.count)
+    const inkLine = new Float32Array(pos.count * 4)
+    const shade = new Float32Array(pos.count)
+    const bias = new Float32Array(pos.count * 3)
+    const lock = new Uint8Array(pos.count)
+    for (let i = 0; i < pos.count; i++) {
+      const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+      ink[i] = fc.inkAt(p, part)
+      inkLine.set(fc.lineAt(p, part), i * 4)
+      shade[i] = fc.shadeAt(p)
+      const w = wf(p)
+      let spine = 0
+      for (const bn of SPINE_BONES) spine += w[bn]!
+      // (not on the underside: there the cream's edge must stay on the bottom plane, or it tears across a plane seam)
+      bias[i * 3 + 2] = FLANK_BIAS * spine * smooth(0.55, 0.85, Math.abs(nrm.getZ(i)) + 0.2) * smooth(-0.75, -0.45, nrm.getY(i))
+      const head = w[HEAD_BONE]! + w[JAW_BONE]!
+      bias[i * 3 + 1] = TOP_BIAS * head * smooth(0.55, 0.8, nrm.getY(i))
+      if (fc.nearFeature(p)) {
+        const n = gradient(plain, ...p).map(Math.abs)
+        const m = Math.max(...n)
+        bias[i * 3 + n.indexOf(m)]! += FEATURE_BIAS * smooth(0.6, 0.8, m)
+      }
+      const line = inkLine.subarray(i * 4, i * 4 + 3)
+      lock[i] = ink[i]! < INK_KEEP || ink[i] === INK.clear || fc.nearMouth(p) || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+    }
+    geo.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
+    geo.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
+    geo.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
+    geo.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
+    addSkin(geo, wf)
+    return lock
+  }
+  // the head and body (the lower jaw cut away, the upper teeth on)
+  const body = surfaceNets(fc.head(plain), b.min, b.max, MESH_H)
+  const lock = dress(body, 'head', weights)
+  // the lower jaw: its own solid on the jaw bone (with the tongue and the lower teeth)
+  const jaw0 = surfaceNets(fc.jaw(plain), fc.jawBox.min, fc.jawBox.max, MESH_H)
+  const jawLock = dress(jaw0, 'jaw', jawWeights)
+  // the teeth: the upper ones on the head bone, the lower ones on the jaw's
+  const tw = toothGeometry(fc.teeth)
+  const headOnly = new Float64Array(BONES.length)
+  headOnly[HEAD_BONE] = 1
+  const jawOnly = new Float64Array(BONES.length)
+  jawOnly[JAW_BONE] = 1
+  addSkin(tw.geo, (_, i) => (tw.upper[i] ? headOnly : jawOnly))
+  // the membranes: the top rows on the head, the bottom rows with the jaw (bending with it the same way)
+  const cheeks = new THREE.BufferGeometry()
+  cheeks.setAttribute('position', new THREE.Float32BufferAttribute(fc.cheek.pts.flat(), 3))
+  addSkin(cheeks, (p, i) => {
+    const v = fc.cheek.blend[i]!
+    // (a copy: the skinner hands back one shared array)
+    const a = Float64Array.from(weights(p))
+    const b = jawWeights(p)
+    return a.map((w, k) => w + (b[k]! - w) * v)
+  })
+  cheeks.setAttribute('color', new THREE.Float32BufferAttribute(fc.cheek.colors, 3))
+  cheeks.setIndex(fc.cheek.tris)
+  // the left membrane (+z) and the right one, so the stage can show only the far one (see CHEEK_HIDE)
+  let start = 0
+  fc.cheek.groups.forEach((n, i) => {
+    cheeks.addGroup(start, n, i)
+    start += n
+  })
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
   const headBack = s.headC[0] - s.skull.r[0] * s.headK
   const tiles = paint(parts, b.min, dims, {
@@ -1188,7 +1647,7 @@ export function buildCocodrilo(eyeScale: number, flapSettings: OutlineFlapSettin
   })
   const avoid = [...fc.eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: fc.nose, r: 0.1 }, ...fc.mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
-  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, fc.inMouth)
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
   const pivots: V3[] = [
     [0, 0, 0],
     MID,
@@ -1197,10 +1656,11 @@ export function buildCocodrilo(eyeScale: number, flapSettings: OutlineFlapSettin
     ...TAIL_PIVOTS,
     ...LEGS.map((k) => legPts(k)[0]!),
     ...LEGS.map((k) => legPts(k)[1]!),
-    h.at(add(fc.cornerL, JAW_HINGE_OFF)),
+    fc.hinge,
   ]
-  const jawRest = add(sub(pivots[JAW_BONE]!, pivots[HEAD_BONE]!), [0, JAW_SHUT, 0])
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, pivots, jawRest, bite: fc.bite }
+  const jawRest = sub(pivots[JAW_BONE]!, pivots[HEAD_BONE]!)
+  const jaw = simplify ? simplifyMesh(jaw0, simplify, jawLock) : jaw0
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, jaw, cheeks, teeth: tw.geo, tiles, eyes: fc.eyes, flaps, pivots, jawRest, bite: fc.bite }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1213,9 +1673,10 @@ export interface CocodriloPose {
   hips: number
   tail: [number, number, number, number]
   tailPitch: [number, number, number, number]
-  /** head turn (+ = toward its left) and nod (+ = snout up) */
+  /** head turn (+ = toward its left), nod (+ = snout up) and roll (+ = the crown toward its left) */
   headYaw: number
   nod: number
+  roll: number
   /** per leg FL, FR, BL, BR: swing (+ = forward), lift (+ = the elbow up) and fold (+ = the foot tucked in) */
   swing: [number, number, number, number]
   lift: [number, number, number, number]
@@ -1235,6 +1696,7 @@ export const FROZEN: CocodriloPose = {
   tailPitch: [0, 0, 0.01, 0.02],
   headYaw: 0,
   nod: 0,
+  roll: 0,
   swing: [0.14, -0.12, -0.12, 0.14],
   lift: [0, 0, 0, 0],
   fold: [0, 0, 0, 0],
@@ -1282,6 +1744,7 @@ export function walkPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_
     // turned back against the chest, so it stays nearly steady
     headYaw: headYaw - 0.7 * bend,
     nod: a.head * 0.02 * Math.sin(2 * ph + 0.4),
+    roll: 0,
     swing: four((i) => a.legs * 0.5 * Math.sin(ph + LEG_PHASE[i]!)),
     lift,
     fold: lift.map((l) => l * 0.6) as Four,
@@ -1304,6 +1767,7 @@ export function swimPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_
     tailPitch: [0, 0, 0, 0],
     headYaw: headYaw - 0.9 * bend,
     nod: a.head * 0.03,
+    roll: 0,
     swing: four((i) => a.legs * (i < 2 ? -1.05 : -0.95)),
     lift: four((i) => a.legs * (i < 2 ? 0.45 : 0.35)),
     fold: four(() => a.legs * 0.35),
@@ -1339,8 +1803,13 @@ export function idlePose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_
 
 /** one bite (s): the head lifts and the jaw drops wide, snaps shut on the fish, two gulping tosses, back to rest */
 const EAT = 4.6
-/** how wide the jaw opens (rad) */
-const JAW_OPEN = 0.5
+/** how wide the jaw opens (rad): the bite, about 40° (open-mouth.jpg), with the head lifted so the chin clears the
+ * ground */
+const JAW_OPEN = 0.7
+/** the head's roll toward the viewer while it gapes (rad) */
+const EAT_ROLL = 0.26
+/** the jaw's opening (× JAW_OPEN) while it holds the fish */
+const EAT_HOLD = 0.12
 
 /** a keyed value: [time, value] pairs, eased between them, held before the first and after the last */
 const keyed = (tab: [number, number][], t: number) => {
@@ -1356,12 +1825,13 @@ const keyed = (tab: [number, number][], t: number) => {
   return tab[tab.length - 1]![1]
 }
 
-/** The eat clip's timing, for the stage: the fish shows until the jaw snaps shut on it (gulped whole; held on, it would
- * poke up through the shut snout). */
-export const EAT_FISH = { period: EAT, gone: 1.28 }
+/** The eat clip's timing, for the stage: the fish shows from the snap (caught between the teeth as the jaw shuts on it)
+ * until the second gulp swallows it; `open` is the widest moment (for screenshots). */
+export const EAT_FISH = { period: EAT, from: 1.22, gone: 2.95, open: 1.0 }
 
 /**
- * Eating: the head lifts and the lower jaw drops wide (–0.7 s), held open (–1.2 s), SNAPS shut on a fish (0.1 s), then
+ * Eating: the head lifts, rolls a little and the lower jaw drops wide (–0.7 s), held open (–1.2 s), SNAPS shut on a
+ * fish (0.1 s), then
  * two gulping tosses of the head, the jaw opening a little at the top of each (–3.3 s), and it settles.
  */
 export function eatPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_AMOUNT): CocodriloPose {
@@ -1371,11 +1841,12 @@ export function eatPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_A
       [0, 0],
       [0.7, 1],
       [1.2, 1],
-      [1.3, 0],
-      [2.0, 0],
+      // (held a little open on the fish until it's swallowed, its body clamped between the teeth)
+      [1.3, EAT_HOLD],
+      [2.0, EAT_HOLD],
       [2.15, 0.25],
-      [2.35, 0],
-      [2.75, 0],
+      [2.35, EAT_HOLD],
+      [2.75, EAT_HOLD],
       [2.9, 0.25],
       [3.1, 0],
     ],
@@ -1384,15 +1855,29 @@ export function eatPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_A
   const nod = keyed(
     [
       [0, 0],
-      [0.7, 0.16],
-      [1.2, 0.18],
-      [1.3, 0.1],
+      [0.7, 0.3],
+      [1.2, 0.32],
+      [1.3, 0.14],
       [1.9, 0.08],
       [2.15, 0.42],
       [2.45, 0.08],
       [2.65, 0.08],
       [2.9, 0.42],
       [3.2, 0.06],
+      [3.9, 0],
+    ],
+    u,
+  )
+  // tipped over onto its right side a little while it gapes (the crown toward its left), so from the left (all the
+  // views) you look down into the open mouth, at the floor, the tongue and the far teeth, as in the photo, instead of
+  // straight across the gape and out the other side
+  const roll = keyed(
+    [
+      [0, 0],
+      [0.7, 1],
+      [1.2, 1],
+      [1.5, 0.4],
+      [3.2, 0.2],
       [3.9, 0],
     ],
     u,
@@ -1404,6 +1889,7 @@ export function eatPose(t: number, headYaw = 0, a: CocodriloAmount = COCODRILO_A
     breath: 1 + a.bob * 0.012 * breath,
     headYaw,
     nod: a.head * nod,
+    roll: a.head * EAT_ROLL * roll,
     jaw: a.jaw * JAW_OPEN * open,
   }
 }
@@ -1415,7 +1901,7 @@ export function applyPose(bones: THREE.Bone[], pose: CocodriloPose, jawRest: V3)
   root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
   chest.rotation.set(0, pose.chest, 0)
   hips.rotation.set(0, pose.hips, 0)
-  head.rotation.set(0, -pose.headYaw, pose.nod, 'YZX')
+  head.rotation.set(pose.roll, -pose.headYaw, pose.nod, 'YZX')
   TAIL_BONES.forEach((b, i) => bones[b]!.rotation.set(0, pose.tail[i]!, pose.tailPitch[i]!, 'YZX'))
   for (let i = 0; i < 4; i++) {
     const side = legSide(LEGS[i]!)
