@@ -503,6 +503,8 @@ Eyes
   shallow one lets the white show outside the rim. Fill the face between the eyes (the llama's `stop` part).
 - Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
   so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
+- Hide a lid (or any part of the eye) with its eye, on the eye's own test, never on a test of its own: the
+  cocodrilo's lids had a looser threshold and flickered on and off as the head swung through the walk.
 - Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
   the ajolote the user picked a smaller, rounder dome head with small beady eyes set back on its sides toward the
   gills, over big eyes on top or on the face.
