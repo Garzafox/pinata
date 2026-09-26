@@ -11,6 +11,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Eye, type EyeStyle } from '../paper/Eye'
 import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
@@ -87,6 +88,9 @@ const EYE: EyeStyle = {
   irisColor: '#3a1c10',
   slide: 0.35,
   converge: 0.15,
+  // half the segments and the front halves only (the jaguar's and the cerdo's): the same eye in far fewer triangles
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only, lying close and straight (few kept, see FLAP_KEEP). */
@@ -204,17 +208,17 @@ function bellMesh() {
   const bronze = new THREE.MeshStandardMaterial({ color: '#6a4a24', metalness: 0.4, roughness: 0.5 })
   const strapMat = new THREE.MeshStandardMaterial({ color: '#1cbdbd', roughness: 0.9 })
   const g = new THREE.Group()
-  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 36), brass)
-  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 10), bronze)
-  clapper.position.y = -BELL.strap - BELL.h + 0.016
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, BELL.h - 0.02, 6), bronze)
-  rod.position.y = -BELL.strap - BELL.h / 2
+  // (one mesh per material, the parts merged: three draw calls, not five; the segment counts are what a bell this
+  // size needs on screen)
+  const ring = new THREE.TorusGeometry(0.012, 0.0035, 6, 14).translate(0, -BELL.strap + 0.004, 0)
+  const body = new THREE.Mesh(mergeGeometries([new THREE.LatheGeometry(profile, 24), ring]), brass)
+  const clapper = new THREE.SphereGeometry(0.014, 10, 6).translate(0, -BELL.strap - BELL.h + 0.016, 0)
+  const rod = new THREE.CylinderGeometry(0.003, 0.003, BELL.h - 0.02, 6).translate(0, -BELL.strap - BELL.h / 2, 0)
+  const inside = new THREE.Mesh(mergeGeometries([clapper, rod]), bronze)
   // the strap: a short turquoise tab from the collar down to the bell's crown, and a brass ring through it
   const strap = new THREE.Mesh(new THREE.BoxGeometry(0.024, BELL.strap + 0.01, 0.008), strapMat)
   strap.position.y = -BELL.strap / 2 + 0.004
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 8, 20), brass)
-  ring.position.y = -BELL.strap + 0.004
-  g.add(body, clapper, rod, strap, ring)
+  g.add(body, inside, strap)
   const dispose = () => {
     g.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
     brass.dispose()

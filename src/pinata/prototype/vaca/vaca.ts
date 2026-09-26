@@ -48,11 +48,11 @@ export const VOX = 0.0227
  * animal's (at 0.011 world the 1.5× body had 2.25× the cells: ~92k triangles after simplifying, against 34–51k). */
 const MESH_H = 0.011 * VACA_SCALE
 /**
- * The body's simplification: the surface moves at most 0.004 (a quarter of a mesher cell), 136k → 46k triangles
- * (0.002 kept 75k; the other four-legged animals are 34–51k). The normals' weight is what the tiles need (below 8 the
- * paper along a colour edge picks up notches of the neighbouring plane's tiles).
+ * The body's simplification: the surface moves at most 0.009 (about half a mesher cell, the cerdo's rule) with the
+ * normals weighed 3 (the cerdo's; the burro's 8 kept density the tiles don't need). At 0.004 with 8 it kept 47k
+ * triangles (0.002: 75k; the other four-legged animals are 18–51k). The mouth's and nostrils' ink stay pinned (lock).
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.009, weights: { normal: 3, planeBias: 4 } }
 /** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 
