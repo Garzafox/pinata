@@ -13,6 +13,7 @@
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import { simplifyMesh } from '../../paper/simplify'
+import { HEADS, type HeadKey } from './heads'
 import {
   BELLY,
   type BoneDef,
@@ -594,11 +595,16 @@ function shield(K: Kit) {
   K.rigid('grip', strap.translate(...lerp3(j.elbow, j.wrist, 0.42)), 'forearmL')
 }
 
-export function buildQuijote(): Figure<string> {
+/** `head`: which head option (./heads/index.ts); A is this file's own mask and basin */
+export function buildQuijote(head: HeadKey = 'A'): Figure<string> {
   const K = new Kit([BASIN_BONE, PLUME_BONE])
   clothes(K)
-  mask(K)
-  basin(K)
+  if (head === 'A') {
+    mask(K)
+    basin(K)
+  } else {
+    HEADS[head].build(K, { hatBone: 'basin', hatPivot: BASIN_BONE.pivot, plumeBone: 'plume', plumePivot: PLUME_BONE.pivot, headC: HEAD_C })
+  }
   lance(K)
   shield(K)
   return K.done('quijote')

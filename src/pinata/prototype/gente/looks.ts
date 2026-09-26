@@ -2,6 +2,7 @@
 import type * as THREE from 'three'
 import type { Materials, PaintedEyes } from '../humano/paint'
 import type { GenteVariant } from './gente'
+import type { HeadKey } from './quijote/heads'
 import type { Motion } from './special'
 import { materials as alebrijeroPaint } from './alebrijero/paint'
 import { MOTION as alebrijeroMotion } from './alebrijero/pose'
@@ -24,7 +25,7 @@ import { MOTION as pinateroMotion } from './pinatero/pose'
 import { materials as viejitoPaint } from './viejito/paint'
 import { MOTION as viejitoMotion } from './viejito/pose'
 
-type Paint = (env: THREE.Texture | null) => { mats: Materials; eyes: PaintedEyes | null }
+type Paint = (env: THREE.Texture | null, head?: HeadKey) => { mats: Materials; eyes: PaintedEyes | null }
 
 export const PAINTS: Record<GenteVariant, Paint> = {
   viejito: viejitoPaint,

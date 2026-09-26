@@ -21,6 +21,7 @@ import { buildCurandera } from './curandera/curandera'
 import { buildLuchador } from './luchador/luchador'
 import { buildMariposa } from './mariposa/mariposa'
 import { buildPinatero } from './pinatero/pinatero'
+import type { HeadKey } from './quijote/heads'
 import { buildQuijote } from './quijote/quijote'
 import { buildSancho } from './sancho/sancho'
 import { buildViejito } from './viejito/viejito'
@@ -40,9 +41,9 @@ export const VARIANTS: { key: GenteVariant; name: string }[] = [
   { key: 'mariposa', name: 'Mariposa · a kid' },
 ]
 
-export type Gente = Figure<GenteVariant>
+export type Gente = Figure<GenteVariant> & { head?: HeadKey }
 
-const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
+const BUILDERS: Record<GenteVariant, (head?: HeadKey) => Figure<string>> = {
   viejito: buildViejito,
   pinatero: buildPinatero,
   chinelo: buildChinelo,
@@ -55,6 +56,7 @@ const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
   mariposa: buildMariposa,
 }
 
-export function buildGente(variant: GenteVariant = 'viejito'): Gente {
-  return { ...BUILDERS[variant](), variant }
+/** `head`: a head option, for the characters that have them (Don Quijote: ./quijote/heads) */
+export function buildGente(variant: GenteVariant = 'viejito', head?: HeadKey): Gente {
+  return { ...BUILDERS[variant](head), variant, head }
 }

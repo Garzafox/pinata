@@ -4,6 +4,8 @@
 // shield, Mambrino's basin), a faded slate doublet, paned breeches, knitted hose, leather boots, the lance.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
+import type { HeadKey } from './heads'
+import { HEAD_PAINTS } from './heads/paints'
 import { BASIN, BREECH_HEM, EYES, EYE_Y, EYE_Z, LIDS, MASK_DY, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
 
 const f = (x: number) => x.toFixed(4)
@@ -326,7 +328,8 @@ const GRIP: PaintSpec = {
   paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float w = step(0.5, fract((p.x + p.y * 1.3 + p.z) * 70.0)); return vec4(vec3(0.34, 0.2, 0.11) * (0.86 + 0.16 * w), 0.6); }`,
 }
 
-export function materials(env: THREE.Texture | null): { mats: Materials; eyes: PaintedEyes | null } {
+/** `head`: the head option (./heads); its own materials are added to the figure's */
+export function materials(env: THREE.Texture | null, head: HeadKey = 'A'): { mats: Materials; eyes: PaintedEyes | null } {
   const P = (s: PaintSpec) => paintMaterial(s, env)
   const eyes: PaintedEyes = { look: new THREE.Vector2(), blink: { value: 0 } }
   const grey = P(GREY_SPEC)
@@ -356,6 +359,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
       tin: plainMaterial('#d9dbde', 0.26, 0.9, env, 1.15),
       pennant,
       shield: P(SHIELD),
+      ...(head === 'A' ? {} : HEAD_PAINTS[head](env, eyes)),
     },
   }
 }
