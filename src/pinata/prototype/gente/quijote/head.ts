@@ -122,8 +122,8 @@ function lidSheet(c: V3, axis: V3, fwd: V3, side: V3, r: number, edge: number): 
 }
 
 /** thinned a little harder than Kit's own pass, for the grooved carving (the grooves are painted too) */
-function lean(geo: THREE.BufferGeometry, error: number) {
-  const out = simplifyMesh(geo, { error, weights: { normal: 1.8 } })
+function lean(geo: THREE.BufferGeometry, error: number, normal = 1.8) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
   geo.dispose()
   return out
 }
@@ -388,16 +388,17 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
     K.rigid('bMask', lean(meshOf([lower], { h: 0.0045 }), 0.0048), ctx.jawBone)
 
     // carved lids wrapping the eyeballs, a heavy upper lid and a thin lower one: each a cap of a shell round the ball,
-    // cut level at the opening with a rolled edge and cut behind (hidden in the socket); built as a parametric sheet
+    // cut level at the opening with a rolled edge and cut behind (hidden in the socket); built as a parametric sheet.
+    // Keyed with the mask: they're painted with its own material, so they share its mesh and draw call
     for (const e of EYES) {
       const up = perpTo([0, 1, 0], e.n)
       const w = cross(e.n, up)
       for (const [sgn, edge] of [
         [1, B_LIDS.upper],
         [-1, -B_LIDS.lower],
-      ] as [number, number][]) K.rigid('bLid', lidSheet(e.c, scale(up, sgn), e.n, scale(w, sgn), B_EYE.r, edge))
+      ] as [number, number][]) K.rigid('bMask', lidSheet(e.c, scale(up, sgn), e.n, scale(w, sgn), B_EYE.r, edge))
     }
-    for (const e of EYES) K.rigid('bEye', placed(new THREE.SphereGeometry(B_EYE.r, 16, 11), e.c))
+    for (const e of EYES) K.rigid('bEye', placed(new THREE.SphereGeometry(B_EYE.r, 14, 10), e.c))
 
     // ── the grey carving: brows, moustache hooks, the long beard in locks ──
     const grey: Part[] = []
@@ -441,7 +442,8 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
         stache.push(tube('strand', pts, radii.map((r) => r * rs), 0.005))
       }
     }
-    K.rigid('bStache', lean(meshOf(stache, { h: 0.0036 }), 0.003))
+    // (keyed with the brows: the same grey paint, one mesh and one draw call)
+    K.rigid('bBrow', lean(meshOf(stache, { h: 0.0036 }), 0.003))
 
     // the beard: a carved mass over the jaw and chin under the lip, running down into the long wavy beard to the chest,
     // its locks cut as deep grooves
@@ -481,7 +483,7 @@ function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
     })
     const shell = grown(skull, 0.017)
     const hair: Part = { ...shell, dist: (x, y, z) => smax(smax(shell.dist(x, y, z), hairR.dist(x, y, z), 0.012), basinLocal(x, y, z).y + 0.02, 0.006) }
-    K.rigid('bHair', lean(meshOf([hair], { h: 0.0065, bumps: (x, y, z) => 0.005 * (1 - hairCrest(x, y, z)) }), 0.013))
+    K.rigid('bHair', lean(meshOf([hair], { h: 0.0065, bumps: (x, y, z) => 0.005 * (1 - hairCrest(x, y, z)) }), 0.013, 1.4))
 
     // ── Mambrino's basin, carved in facets and painted ──
     basin(K, ctx.hatBone)

@@ -41,6 +41,17 @@ import {
   sub,
   unionOf,
 } from '../../humano/body'
+import { simplifyMesh } from '../../paper/simplify'
+
+/**
+ * Thinned harder than Kit's own pass (SIMPLIFY, error 0.003) where a surface is big and smooth: every pattern is
+ * painted per pixel, and he's a small kid on the stage (MOTION.size ≈ 0.64), so the shape needs fewer triangles.
+ */
+function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 2) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
+  geo.dispose()
+  return out
+}
 
 // ── the measurements the paint reads too ─────────────────────────────────────────────────────────────────────────
 /** the sleeves end part-way down the upper arm (a kid's tee) */
@@ -154,7 +165,7 @@ export function buildLuchador(): Figure<string> {
     const arm = [tube('upperarm', [j.shoulder, j.elbow], [0.049, 0.041], 0), tube('forearm', [j.elbow, j.wrist], [0.041, 0.031], 0.02), ...handParts(s, 0.0045)]
     K.add('skin', meshOf(arm.map((p) => cut(p, add(at, dir, -COVERED), [-dir[0], -dir[1], -dir[2]])), { h: 0.0055 }), side(s, 'upperarm', 'forearm', 'hand', 'fingers', 'thumb'))
     const leg = [tube('thigh', [j.hip, j.knee], [0.078, 0.057], 0), tube('shin', [j.knee, j.calf, j.ankle], [0.054, 0.056, 0.04], 0.02)]
-    K.add('skin', meshOf(leg.map((p) => above(below(p, SHORTS_HEM + COVERED), BOOT_TOP - COVERED)), { h: 0.005 }), side(s, 'thigh', 'shin'))
+    K.add('skin', lean(meshOf(leg.map((p) => above(below(p, SHORTS_HEM + COVERED), BOOT_TOP - COVERED)), { h: 0.006 }), 0.005), side(s, 'thigh', 'shin'))
   }
   K.neck()
 
@@ -172,7 +183,7 @@ export function buildLuchador(): Figure<string> {
       // the sole: a thick rubber slab under it all
       rbox('outsole', [0.04, 0.014, z + s * 0.002], [0.13, 0.014, 0.066], 0.012, 0.012),
     ]
-    K.cloth('boot', meshOf(boot, { h: 0.0048, holes: [rbox('ground', [0, -0.5, 0], [1, 0.5, 1], 0, 0), ellipsoid('top', [0, BOOT_TOP + 0.1, z], [0.05, 0.1, 0.05], 0)], holeK: 0.004 }), side(s, 'shin', 'foot'))
+    K.cloth('boot', lean(meshOf(boot, { h: 0.0055, holes: [rbox('ground', [0, -0.5, 0], [1, 0.5, 1], 0, 0), ellipsoid('top', [0, BOOT_TOP + 0.1, z], [0.05, 0.1, 0.05], 0)], holeK: 0.004 }), 0.004), side(s, 'shin', 'foot'))
     // gold wristbands
     const { wrist } = j
     const d = forearmDir(s)
@@ -188,13 +199,13 @@ export function buildLuchador(): Figure<string> {
     shorts.push(cut(tube('leg', [add(j.hip, [0, 0.03, 0]), hem], [0.09, 0.083], 0.02), [0, SHORTS_HEM, 0], [0, -1, 0]))
     shortsHoles.push(tube('inleg', [add(hem, [0, -0.06, 0]), add(hem, [0, 0.08, 0])], [0.07, 0.068], 0))
   }
-  K.cloth('shorts', meshOf(shorts, { h: 0.0075, holes: shortsHoles, holeK: 0.004 }), ['pelvis', 'spine', ...both('thigh')])
+  K.cloth('shorts', lean(meshOf(shorts, { h: 0.0075, holes: shortsHoles, holeK: 0.004 }), 0.005), ['pelvis', 'spine', ...both('thigh')])
 
   // ── the tee: round belly, crew collar, hanging over the shorts' waist, open at the hem ──
   const G = 0.016
   const tee: Part[] = [CHEST(G), BELLY_KID(G), HIPS(G + 0.014), ...shoulders(G), ringY('collar', [0.014, 1.238, 0], 0.058, 0.014, 0.012, 0.95)]
   const teeHoles = [neckHole(1.27, 0.062), rbox('hem', [0, TEE_HEM - 0.3, 0], [0.5, 0.3, 0.5], 0, 0), ellipsoid('inside', [0.015, TEE_HEM - 0.02, 0], [0.118, 0.06, 0.152], 0)]
-  K.cloth('tee', meshOf(tee, { h: 0.0075, holes: teeHoles, holeK: 0.004 }), TORSO)
+  K.cloth('tee', lean(meshOf(tee, { h: 0.0075, holes: teeHoles, holeK: 0.004 }), 0.005), TORSO)
   for (const s of SIDES) {
     const { at, dir } = sleeveEnd(s, SLEEVE_UNTIL)
     // a ribbed band at the hem, a little proud
@@ -219,7 +230,7 @@ export function buildLuchador(): Figure<string> {
     },
     info: NO_INFO,
   }
-  const capeGeo = K.rigid('cape', meshOf([cape], { h: 0.0045 }), 'cape')
+  const capeGeo = K.rigid('cape', lean(meshOf([cape], { h: 0.0045 }), 0.004), 'cape')
   // the cape's top rides the chest, its lower part the cape bone (which flies out in the spin and the dive)
   {
     const pos = capeGeo.attributes.position as THREE.BufferAttribute
@@ -251,7 +262,7 @@ export function buildLuchador(): Figure<string> {
     ellipsoid('knot', knotAt, [0.016, 0.019, 0.022], 0.008),
     ...SIDES.map((s) => squashed(tube('tail', [add(knotAt, [0.004, -0.004, s * 0.008]), add(knotAt, [0.012, -0.04, s * 0.02]), add(knotAt, [0.014, -0.068, s * 0.03])], [0.011, 0.012, 0.012], 0.006), add(knotAt, [0.012, -0.04, s * 0.02]), [1, 0, 0], 0.45)),
   ]
-  K.cloth('tie', meshOf(tie, { h: 0.004 }), ['chest', 'neck'])
+  K.cloth('tie', lean(meshOf(tie, { h: 0.0045 }), 0.003), ['chest', 'neck'])
 
   // ── the mask: the helmet with the eyes and mouth carved through, a button nose; his face set behind ──
   const holes = [...EYES.map((o) => openingPart('eye', o)), openingPart('mouth', MOUTH)]
@@ -263,7 +274,7 @@ export function buildLuchador(): Figure<string> {
     const reach = openingPart('reach', o, 0.018)
     return { ...inner, name: 'face', bc: o.c, br: Math.max(...o.r) + 0.04, dist: (x: number, y: number, z: number) => Math.max(inner.dist(x, y, z), reach.dist(x, y, z)) } as Part
   })
-  K.rigid('face', meshOf(face, { h: 0.0032 }))
-  K.rigid('crest', meshOf(crestParts(), { h: 0.004 }))
+  K.rigid('face', lean(meshOf(face, { h: 0.0036 }), 0.004))
+  K.rigid('crest', lean(meshOf(crestParts(), { h: 0.004 }), 0.004))
   return K.done('luchador')
 }

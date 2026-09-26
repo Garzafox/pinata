@@ -230,10 +230,8 @@ export function headMaterials(env: THREE.Texture | null, eyes: PaintedEyes): Mat
   const grey = P(greySpec(NO_CREST))
   return {
     bMask: mask,
-    bLid: mask,
     bEye: P(eyeSpec({ uLook: { value: eyes.look }, uBlink: eyes.blink })),
     bBrow: grey,
-    bStache: grey,
     bBeard: P(greySpec(BEARD_CREST)),
     bHair: P(greySpec(HAIR_CREST)),
     bHelmet: P(HELMET),

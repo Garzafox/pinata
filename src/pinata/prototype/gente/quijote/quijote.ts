@@ -11,6 +11,7 @@ import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } fr
 import { simplifyMesh } from '../../paper/simplify'
 import { B_BASIN, buildHead } from './head'
 import {
+  ARM,
   BELLY,
   type BoneDef,
   CHEST,
@@ -21,6 +22,7 @@ import {
   SIDES,
   TORSO,
   add,
+  armParts,
   both,
   cross,
   cut,
@@ -121,8 +123,8 @@ function pleatMesh(c: V3, axis: V3, R: number, rRad: number, rAx: number, pleats
  * Thinned a little harder than Kit's own pass (SIMPLIFY, error 0.003) for the busy pieces (pleats, ribs, plates), to
  * keep the figure near its ~30k triangle budget; the patterns are painted per pixel, so they don't need the triangles.
  */
-function lean(geo: THREE.BufferGeometry, error = 0.0045) {
-  const out = simplifyMesh(geo, { error, weights: { normal: 1.8 } })
+function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 1.8) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
   geo.dispose()
   return out
 }
@@ -203,12 +205,17 @@ function sheet(grid: V3[][]): THREE.BufferGeometry {
 // ── the body and clothes ─────────────────────────────────────────────────────────────────────────────────────────
 function clothes(K: Kit) {
   // skin only where it shows: the hands below the lace cuffs, and the neck under the ruff; hose and boots cover the legs
-  K.bareArms(UNTIL)
+  // (Kit.bareArms, thinned a little harder: the carved wood is paint; from inside the lace cuff down, riding the arm alone)
+  for (const s of SIDES) {
+    const { at, dir } = sleeveEnd(s, UNTIL)
+    const parts = armParts(s).map((p) => cut(p, add(at, dir, -0.03), [-dir[0], -dir[1], -dir[2]]))
+    K.add('skin', lean(meshOf(parts, { h: 0.0055 }), 0.0032), side(s, ...ARM))
+  }
   K.neck()
 
   // the doublet: lean, to the waist, a small stand collar; only its shoulders and a strip above the plate show
   const doublet: Part[] = [CHEST(0.012), cut(BELLY(0.008), [0, 0.83, 0], [0, -1, 0]), ...shoulders(0.012), ringY('collar', [0.014, 1.238, 0], 0.058, 0.013, 0.012, 0.95)]
-  K.cloth('doublet', lean(meshOf(doublet, { h: 0.0085, holes: [neckHole(1.27, 0.064)] }), 0.0065), TORSO)
+  K.cloth('doublet', lean(meshOf(doublet, { h: 0.0085, holes: [neckHole(1.27, 0.064)] }), 0.0065, 1.3), TORSO)
 
   // puffed sleeves on their own (the cap stands proud of the shoulder), lace cuffs at the wrists
   // (each thinned a little harder than Kit.sleeves would: the quilting is paint)
@@ -224,7 +231,7 @@ function clothes(K: Kit) {
     lining.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
     lining.setAttribute('uv', lining.attributes.uv!)
     K.rigid('lace', lining.translate(...add(end.at, end.dir, -0.002)), fore)
-    const band = new THREE.TorusGeometry(0.043, 0.0075, 8, 28)
+    const band = new THREE.TorusGeometry(0.043, 0.0075, 6, 24)
     band.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...end.dir)))
     K.rigid('cuff', band.translate(...add(end.at, end.dir, -0.006)), fore)
   }
@@ -253,7 +260,7 @@ function clothes(K: Kit) {
     return add(p, n, -0.004)
   })
   const plateParts: Part[] = [plate, topEdge, botEdge, tube('ridge', ridge, [0.012, 0.014, 0.014, 0.012, 0.008], 0.02)]
-  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0055 }), 0.0062), TORSO)
+  K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0055 }), 0.0062, 1.35), TORSO)
 
   // the ruff (gorguera): a pleated white ring round the neck
   K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.05, 0.028, RUFF.pleats, 0.3, 4, 6), ['chest', 'neck'])
@@ -272,7 +279,7 @@ function clothes(K: Kit) {
     const on = Math.min(1, Math.max(0, (0.8 - y) / 0.06)) * Math.min(1, Math.max(0, (y - BREECH_HEM - 0.03) / 0.04))
     return 0.004 * on * Math.pow(0.5 + 0.5 * Math.cos(a * PANES), 6)
   }
-  K.cloth('breeches', lean(meshOf(breeches, { h: 0.0075, bumps: ribs }), 0.0072), ['pelvis', 'spine', ...both('thigh', 'shin')])
+  K.cloth('breeches', lean(meshOf(breeches, { h: 0.0075, bumps: ribs }), 0.0072, 1.45), ['pelvis', 'spine', ...both('thigh', 'shin')])
 
   // thin hose from just inside the breeches' hem (never meshed under them: it came through mid-stride) down into the
   // boots, a bony knee
@@ -284,7 +291,7 @@ function clothes(K: Kit) {
       [0, -1, 0],
     )
     const kneecap = ellipsoid('kneecap', [0.034, 0.428, s * 0.096], [0.022, 0.03, 0.032], 0.02)
-    K.cloth('hose', lean(meshOf([hose, kneecap], { h: 0.005 }), 0.0055), side(s, 'thigh', 'shin'))
+    K.cloth('hose', lean(meshOf([hose, kneecap], { h: 0.005 }), 0.0055, 1.3), side(s, 'thigh', 'shin'))
   }
 
   // tall cavalier boots: a heel block, a long vamp to a blunt point, a welt; the shaft to below the knee and a bucket
@@ -301,7 +308,7 @@ function clothes(K: Kit) {
       tube('bucket', [[0.0, 0.31, z], [0.004, BOOT_TOP, z]], [0.061, 0.082], 0.02),
     ]
     const mouth = tube('mouth', [[0.0, 0.345, z], [0.004, BOOT_TOP + 0.05, z]], [0.049, 0.07], 0)
-    K.cloth('boot', lean(meshOf(boot, { h: 0.0055, holes: [mouth], holeK: 0.006 }), 0.0085), side(s, 'shin', 'foot', 'toes'))
+    K.cloth('boot', lean(meshOf(boot, { h: 0.0055, holes: [mouth], holeK: 0.006 }), 0.0085, 1.3), side(s, 'shin', 'foot', 'toes'))
   }
 }
 
@@ -393,7 +400,7 @@ function shield(K: Kit) {
     [0.08, 0.045],
     [0.0, 0.048],
   ].map(([r, y]) => new THREE.Vector2(r!, y!))
-  K.rigid('shield', placed(new THREE.LatheGeometry(prof, 48), c, n), 'forearmL')
+  K.rigid('shield', placed(new THREE.LatheGeometry(prof, 40), c, n), 'forearmL')
   // the boss in the middle
   const boss = [
     [0.0, 0.043],

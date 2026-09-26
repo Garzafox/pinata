@@ -382,7 +382,6 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
       sole: P(SOLE),
       abarca: P(ABARCA),
       face,
-      lid: face,
       eye: P(trueHead(eyeSpec({ uLook: { value: eyes.look }, uBlink: eyes.blink }))),
       hair: P(trueHead(HAIR_SPEC)),
       hat,
