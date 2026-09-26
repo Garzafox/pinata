@@ -104,6 +104,9 @@ export interface AnimControls {
  * triangles' edges only, white on black, and copies the renderer's counts (triangles and draw calls, everything
  * drawn: the piñata, its eyes and flaps, the shadow) into the controls for the panel to show.
  */
+/** the layer the flaps move to while the wire view draws everything else (see SceneStats) */
+const WIRE_FLAPS = 31
+
 export function SceneStats({ controls }: { controls: AnimControls }) {
   const gl = useThree((s) => s.gl)
   // the wire view in two passes over every mesh, whatever its own material: black faces pushed back a little in
@@ -138,23 +141,44 @@ export function SceneStats({ controls }: { controls: AnimControls }) {
       gl.render(scene, camera)
       controls.stats.triangles = gl.info.render.triangles
     } else {
+      // the flaps (see flapMesh's wireMaterial) keep out of both passes, on a layer the camera doesn't see, and are
+      // drawn after them with their own wire material: the override would lose their placement shader
+      const flaps: THREE.Mesh[] = []
+      scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.userData.wireMaterial) flaps.push(o as THREE.Mesh)
+      })
+      const layers = flaps.map((f) => f.layers.mask)
+      for (const f of flaps) f.layers.set(WIRE_FLAPS)
       const bg = scene.background
       scene.background = wire.bg
       scene.overrideMaterial = wire.fill
       gl.render(scene, camera)
+      const fillCalls = gl.info.render.calls
       // no background on the second pass: a colour background clears the frame (and the fill's depth) regardless
       scene.background = null
       scene.overrideMaterial = wire.edges
       const autoClear = gl.autoClear
       gl.autoClear = false
       gl.render(scene, camera)
+      scene.overrideMaterial = null
+      if (flaps.length) {
+        const own = flaps.map((f) => f.material)
+        flaps.forEach((f) => (f.material = f.userData.wireMaterial as THREE.Material))
+        const cameraLayers = camera.layers.mask
+        camera.layers.set(WIRE_FLAPS)
+        gl.render(scene, camera)
+        camera.layers.mask = cameraLayers
+        flaps.forEach((f, i) => (f.material = own[i]!))
+      }
+      flaps.forEach((f, i) => (f.layers.mask = layers[i]!))
       gl.autoClear = autoClear
       scene.background = bg
-      scene.overrideMaterial = null
       // wireframes draw three lines per triangle, and count as lines; the fill pass drew each triangle once more
       controls.stats.triangles = gl.info.render.lines / 3
+      controls.stats.calls = gl.info.render.calls - fillCalls
+      return
     }
-    controls.stats.calls = controls.wire ? gl.info.render.calls / 2 : gl.info.render.calls
+    controls.stats.calls = gl.info.render.calls
   }, 1)
   return null
 }

@@ -166,22 +166,21 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
     #define instanceMatrix (uBones[int(aBone + 0.5)] * instanceMatrix)`
     : ''
   const restMV = rig ? 'mat3(modelViewMatrix * uBones[int(aBone + 0.5)])' : 'mat3(modelViewMatrix)'
-  material.onBeforeCompile = (shader) => {
-    // both sides of a flap are lit as its outer face: seen from behind they'd otherwise go dark
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
-    )
+  /** the flap's placement in the vertex shader (`lit`: a lit material, which also turns its normal) */
+  const place = (shader: THREE.WebGLProgramParametersWithUniforms, lit: boolean) => {
     if (boneUniform) shader.uniforms.uBones = boneUniform
     if (outline) {
       const o = sil ?? { lo: 0.25, hi: 0.5, min: 0 }
       shader.uniforms.uSil = { value: new THREE.Vector3(o.lo, o.hi, o.min) }
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${rigHead}${OUTLINE_VERTEX.head}`)
-        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${OUTLINE_VERTEX.frame.replaceAll('mat3(modelViewMatrix)', restMV)}`)
-        // lit like the surface at the outline, turned a little toward the viewer
-        .replace('#include <normal_vertex>', `#include <normal_vertex>\n    vNormal = normalize(fF + fN * 0.5);`)
-        .replace('#include <project_vertex>', OUTLINE_VERTEX.project)
+      const frame = OUTLINE_VERTEX.frame.replaceAll('mat3(modelViewMatrix)', restMV)
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${rigHead}${OUTLINE_VERTEX.head}`)
+      shader.vertexShader = lit
+        ? shader.vertexShader
+            .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${frame}`)
+            // lit like the surface at the outline, turned a little toward the viewer
+            .replace('#include <normal_vertex>', `#include <normal_vertex>\n    vNormal = normalize(fF + fN * 0.5);`)
+            .replace('#include <project_vertex>', OUTLINE_VERTEX.project)
+        : shader.vertexShader.replace('#include <project_vertex>', frame + OUTLINE_VERTEX.project)
       return
     }
     if (!sil) {
@@ -207,9 +206,30 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
         }`,
       )
   }
-  const key = outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps'
-  material.customProgramCacheKey = () => (rig ? `${key}-rig${rig.matrices.length}` : key)
+  material.onBeforeCompile = (shader) => {
+    // both sides of a flap are lit as its outer face: seen from behind they'd otherwise go dark
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
+    )
+    place(shader, true)
+  }
+  const key = (outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps') + (rig ? `-rig${rig.matrices.length}` : '')
+  material.customProgramCacheKey = () => key
+  // the "Mesh only" view's material for these flaps (see AnimPanel's SceneStats): its plain white edges, placed as the
+  // flaps are (a scene-wide override material would draw every flap as a bare square at its root, even the ones the
+  // outline shrinks away)
+  const wireMaterial = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, wireframe: true, transparent: true, opacity: 0.6 })
+  wireMaterial.forceSinglePass = true
+  wireMaterial.onBeforeCompile = (shader) => {
+    // (plain white: the flaps' per-instance colours would tint it)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
+    place(shader, false)
+  }
+  wireMaterial.customProgramCacheKey = () => `${key}-wire`
+  material.addEventListener('dispose', () => wireMaterial.dispose())
   const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, flaps.length))
+  mesh.userData.wireMaterial = wireMaterial
   const x = new THREE.Vector3()
   const y = new THREE.Vector3()
   const z = new THREE.Vector3()
