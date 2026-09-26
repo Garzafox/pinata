@@ -80,15 +80,11 @@ const EYE: EyeStyle = {
   // back a little it reads level head-on and nearly level from three-quarter
   lid: { color: '#2e9e5c', cover: 0.12, tilt: -0.1 },
   // small eyes, seated in their turrets: half the segments and the front halves only look the same; merged into one
-  // lit mesh + the glint (the lids ride their own groups, hidden per frame: see LID_HIDE)
+  // lit mesh + the glint (the lids ride their own groups, shown and hidden with their eyes)
   detail: 0.5,
   front: true,
   merge: true,
 }
-/** the lid shows only while the camera is on its eye's side of the head (or nearly head-on: this much the other side
- * of the head's midplane, · the head's side axis): the far eye's lid, from three-quarter, stood over the crown as a
- * loose green cap */
-const LID_HIDE = -0.2
 /** A membrane at the mouth's side shows only while the camera isn't on its side of the head (· the head's side axis,
  * from the mouth, above this): the near one faces into the mouth, away from the camera, but seen nearly edge-on from in
  * front its facets flickered through as slivers. Head-on both show. */
@@ -391,8 +387,10 @@ function CocodriloModel({ cfg, freeze, at, croc, paper, flaps, look, tileLook, a
       w.p.set(...e.p).applyMatrix4(rig.headAttach.matrixWorld)
       w.to.copy(camera.position).sub(w.p).normalize()
       g.visible = w.to.dot(w.n) > EYE_HIDE
+      // the lid with its eye, never on a test of its own: one of its own flickered on and off as the head swung
+      // through the walk (the far lid sat right at its threshold from the three-quarter views)
       const lid = lidGroups.current[i]
-      if (lid) lid.visible = w.to.dot(w.side.set(0, 0, Math.sign(e.n[2])).applyQuaternion(w.q)) > LID_HIDE
+      if (lid) lid.visible = g.visible
     })
     // the membranes: only the far one (or both, head-on)
     const w = eyeWorld
