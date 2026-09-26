@@ -12,11 +12,14 @@ import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
-import { FLOWERS, GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
-import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
+import { GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
+import { type PropKey, prop } from './props'
 import { skirtGeometry } from './skirt'
 import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
-import { Confetti, Monarca, type Perch, type Phase, WANTED, type Wants, useConfetti, wantsMet } from './visitor'
+import { Confetti, useConfetti } from './confetti'
+import { type Facts, readGarden } from './facts'
+import { SPECIES, met } from './species'
+import { type Phase, Visitor } from './visitors'
 import s from './Jardin.module.css'
 
 const HALF = PLOT / 2
@@ -221,7 +224,10 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const [hover, setHover] = useState<[number, number] | null>(null)
   const [version, setVersion] = useState(0)
   const [speed, setSpeed] = useState(1)
-  const [phase, setPhase] = useState<Phase>('away')
+  // every piñata's standing, which one's details the panel shows, and what the garden is like (read twice a second)
+  const [phases, setPhases] = useState<Record<string, Phase>>(() => Object.fromEntries(SPECIES.map((sp) => [sp.key, 'away'])))
+  const [selected, setSelected] = useState<string | null>(null)
+  const facts = useRef<Facts | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [, setTick] = useState(0)
   // on a phone the panel starts folded, so the garden isn't hidden behind it
@@ -279,11 +285,20 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     const ids = keys.map((k, i) => setTimeout(() => prop(k), 300 + i * 150))
     return () => ids.forEach(clearTimeout)
   }, [])
-  // the HUD's numbers (growth, the pond) refresh twice a second
+  // the garden's facts and the HUD's numbers (growth, the pond, the wants) refresh twice a second
+  const phasesRef = useRef(phases)
+  phasesRef.current = phases
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 500)
+    const read = () => {
+      const residents = new Set(Object.entries(phasesRef.current).filter(([, p]) => p === 'resident').map(([k]) => k))
+      facts.current = readGarden(field, piecesRef.current, clock.current, { x: walkers[0]!.x, z: walkers[0]!.y }, residents)
+      setTick((t) => t + 1)
+    }
+    read()
+    const id = setInterval(read, 500)
     return () => clearInterval(id)
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [field])
   // let go of the brush anywhere
   useEffect(() => {
     const up = () => {
@@ -301,29 +316,6 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     if (i >= 0) setToolIdx(i)
     if (k === 'r') setRot((r) => (r + 1) % 4)
   })
-
-  const wants: Wants = {
-    blooms: pieces.filter((p) => p.key === 'maceta' && growthOf(p, clock.current) >= 1).length,
-    water: field.pondArea(),
-    trees: pieces.filter((p) => p.key === 'arbol').length,
-  }
-
-  const perches = (): Perch[] => {
-    const now = clock.current
-    const out: Perch[] = []
-    for (const p of piecesRef.current) {
-      const x = tileCentre(p.tx)
-      const z = tileCentre(p.tz)
-      const y = field.at(x, z)
-      if (p.key === 'maceta' && growthOf(p, now) >= 1) out.push({ p: new THREE.Vector3(x, y + POT_TOP + FLOWERS[0]![2] + 0.1, z), kind: 'flower' })
-      if (p.key === 'arbol') {
-        const a = (-p.rot * Math.PI) / 2
-        const [rx, ry, rz] = TREE_ROOST
-        out.push({ p: new THREE.Vector3(x + rx * Math.cos(a) + rz * Math.sin(a), y + ry, z - rx * Math.sin(a) + rz * Math.cos(a)), kind: 'tree' })
-      }
-    }
-    return out
-  }
 
   const free = (tx: number, tz: number) =>
     tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] === -1 && field.at(tileCentre(tx), tileCentre(tz)) > WATER + 0.08
@@ -370,11 +362,12 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
 
   const ghostOk = hover && tool.kind === 'piece' ? free(...hover) : false
   const phaseLabel: Record<Phase, string> = {
-    away: 'no ha llegado — planta cempasúchil y deja que florezca',
-    visiting: 'de visita: ¿le das lo que quiere?',
+    away: 'no ha llegado',
+    visiting: 'de visita',
     leaving: 'se va… volverá',
-    resident: 'vive en tu jardín ♥',
+    resident: 'vive aquí ♥',
   }
+  const f = facts.current
   const growing = pieces.filter((p) => p.key === 'maceta').map((p) => growthOf(p, clock.current))
 
   return (
@@ -447,18 +440,30 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <Sculptor field={field} brush={brush} ring={ring} sim={benchSculpt} />
         <Shadowed tag="piñatas">
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
-          <Monarca
-          perches={perches}
-          wants={wants}
-          phase={phase}
-          onPhase={setPhase}
-          onMoveIn={(at) => {
-            confetti.burst(at)
-            setToast('¡La monarca se mudó a tu jardín!')
-            setTimeout(() => setToast(null), 4000)
-          }}
-          track={walkers[1]!}
-          />
+          {SPECIES.map((sp) => (
+            <Visitor
+              key={sp.key}
+              species={sp}
+              facts={facts}
+              field={field}
+              blocked={(x, z) => {
+                const tx = Math.floor(x + HALF)
+                const tz = Math.floor(z + HALF)
+                return tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1
+              }}
+              phase={phases[sp.key] ?? 'away'}
+              onPhase={(p) => setPhases((ps) => ({ ...ps, [sp.key]: p }))}
+              onMoveIn={(at) => {
+                confetti.burst(at)
+                setToast(`¡${sp.name} se mudó a tu jardín!`)
+                setTimeout(() => setToast(null), 4000)
+              }}
+              onSelect={() => {
+                setSelected(sp.key)
+                setPanelOpen(true)
+              }}
+            />
+          ))}
         </Shadowed>
         <Confetti c={confetti} />
         <Camera controls={controls} />
@@ -508,13 +513,31 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
               : 'Click a piece to remove it'}
           {'\nDrag: orbit · scroll: zoom'}
         </Hint>
-        <p className={s.stats}>
-          {`Monarca: ${phaseLabel[phase]}\n` +
-            `  ${wants.blooms >= WANTED.blooms ? '✓' : '○'} ${Math.min(wants.blooms, WANTED.blooms)}/${WANTED.blooms} en flor` +
-            `${growing.length ? ` (${growing.map((g) => (g >= 1 ? '✿' : `${Math.round(g * 100)}%`)).join(' ')})` : ''}\n` +
-            `  ${wants.water >= WANTED.water ? '✓' : '○'} agua ${wants.water.toFixed(1)}/${WANTED.water} m² · ${wants.trees >= WANTED.trees ? '✓' : '○'} árbol ${wants.trees}/${WANTED.trees}` +
-            `${wantsMet(wants) && phase === 'away' ? '\n  all set: it comes with the next bloom' : ''}`}
-        </p>
+        <div aria-label="Piñatas">
+          {SPECIES.map((sp) => {
+            const ph = phases[sp.key] ?? 'away'
+            const open = selected === sp.key || ph === 'visiting'
+            return (
+              <button key={sp.key} type="button" className={s.species} aria-pressed={selected === sp.key} onClick={() => setSelected((k) => (k === sp.key ? null : sp.key))}>
+                <span>
+                  {sp.icon} <strong>{sp.name}</strong> · {phaseLabel[ph]}
+                  {ph === 'away' && ` (comes for ${sp.lure})`}
+                </span>
+                {open &&
+                  f &&
+                  sp.wants.map((w) => (
+                    <span key={w.label} data-met={met(w, f)}>
+                      {met(w, f) ? '✓' : '○'} {w.icon} {w.label}
+                      {w.unit ? ` ${w.have(f).toFixed(1)}/${w.need} ${w.unit}` : w.need > 1 ? ` ${Math.min(w.have(f), w.need)}/${w.need}` : ''}
+                    </span>
+                  ))}
+              </button>
+            )
+          })}
+          {pieces.some((p) => p.key === 'maceta') && (
+            <p className={s.stats}>{`cempasúchil: ${pieces.filter((p) => p.key === 'maceta').map((p) => (growthOf(p, clock.current) >= 1 ? '✿' : `${Math.round(growthOf(p, clock.current) * 100)}%`)).join(' ')}`}</p>
+          )}
+        </div>
         <div className={s.row}>
           Tiempo
           {[1, 4, 10].map((k) => (

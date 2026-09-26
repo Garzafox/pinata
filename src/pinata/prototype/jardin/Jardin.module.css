@@ -278,3 +278,70 @@ button.title {
     display: none;
   }
 }
+
+/* a visitor's wants, compact enough for a phone: one small icon each, faded until it's met */
+.chip2 {
+  display: flex;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 2px 8px rgb(43 29 22 / 0.2);
+  font: 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.want {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+
+.want[data-met='true'] {
+  opacity: 1;
+  filter: none;
+}
+
+.want[data-met='true']::after {
+  content: '✓';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2e8a3e;
+  color: #fff;
+  font: 700 7px/1 system-ui, sans-serif;
+}
+
+.species {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.species[aria-pressed='true'] {
+  border-color: rgb(43 29 22 / 0.2);
+  background: rgb(43 29 22 / 0.05);
+}
+
+.species [data-met='true'] {
+  color: #2e8a3e;
+}
