@@ -22,8 +22,6 @@ import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
-  BONE_PARENT,
-  BONE_PIVOT,
   BONES,
   CABALLO_PAPER,
   type Caballo,
@@ -100,10 +98,8 @@ const OUTLINE: OutlineFlapSettings = {
   tilt: [0.55, 1.0],
   look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
 }
-/** the free-edge cards: short, well-curled strips off the mane's and forelock's ends, a little longer off the tail's,
- * short ones for the sarape's fringe */
+/** the free-edge cards: well-curled strips off the tail's, short ones for the sarape's fringe */
 const CARD_LOOKS: Record<CardKind, FlapLook> = {
-  hair: { width: 0.02, length: 0.05, curl: 0.5, silhouette: null },
   tail: { width: 0.024, length: 0.06, curl: 0.8, silhouette: null },
   sarape: { width: 0.012, length: 0.045, curl: 0.2, silhouette: null },
 }
@@ -169,6 +165,21 @@ function GroundShadow({ size }: { size: [number, number] }) {
       <meshBasicMaterial map={tex} transparent opacity={0.22} depthWrite={false} color="#2c2440" />
     </mesh>
   )
+}
+
+/** The mane's paper (its strips): crepe paper, matte, with fine crinkle ridges across it, lighter and
+ * darker in turn every CRINKLE of its length. Vertex colours carry each strip's colour and its baked shade. */
+const CRINKLE = 0.0075
+function hairMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float along;\nvarying float vAlong;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = along;')}`
+    shader.fragmentShader = `varying float vAlong;\n${shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>\ndiffuseColor.rgb *= 0.92 + 0.08 * sin(vAlong * ${((2 * Math.PI) / CRINKLE).toFixed(3)});`,
+    )}`
+  }
+  return m
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
@@ -262,11 +273,11 @@ function CaballoModel({
 }) {
   const rig = useMemo(() => {
     const skin = caballoSkin(caballo, paper, look, tileLook, EYE_SCALE)
-    // the bones, each at its pivot relative to its parent's
-    const pivots = BONE_PIVOT
-    const bones = BONES.map(() => new THREE.Bone())
+    // the bones, each at its pivot relative to its parent's (the mane's come with the model, after BONES)
+    const { pivots, parents } = caballo.rig
+    const bones = pivots.map(() => new THREE.Bone())
     bones.forEach((b, i) => {
-      const parent = BONE_PARENT[i]!
+      const parent = parents[i]!
       const pv = pivots[i]!
       const pp: V3 = parent < 0 ? [0, 0, 0] : pivots[parent]!
       b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2])
@@ -274,7 +285,7 @@ function CaballoModel({
     })
     const body = new THREE.SkinnedMesh(caballo.body, skin.material)
     body.add(bones[0]!)
-    const skeleton = new THREE.Skeleton(bones)
+    const skeleton = new THREE.Skeleton(bones.slice(0, BONES.length))
     body.bind(skeleton)
     body.frustumCulled = false
     // the strip paper's shells ride the same skeleton
@@ -293,7 +304,7 @@ function CaballoModel({
       shells.push(wm)
     }
     // things riding on a bone are placed in rest-pose coordinates under an offset group
-    const attach = bones.map((bone, i) => {
+    const attach = bones.slice(0, BONES.length).map((bone, i) => {
       const g = new THREE.Group()
       const pv = pivots[i]!
       g.position.set(-pv[0], -pv[1], -pv[2])
@@ -302,7 +313,7 @@ function CaballoModel({
     })
     const flapMeshes: THREE.InstancedMesh[] = []
     if (flaps)
-      bones.forEach((_, i) => {
+      BONES.forEach((_, i) => {
         for (const [list, flook] of [
           [caballo.flaps[i]!, OUTLINE.look],
           ...(Object.keys(CARD_LOOKS) as CardKind[]).map((k) => [caballo.cards[k][i]!, CARD_LOOKS[k]] as const),
@@ -313,10 +324,18 @@ function CaballoModel({
           flapMeshes.push(m)
         }
       })
+    // the free mane and forelock: their own mesh on the whole skeleton (made after the body's bind, so every bone's
+    // world matrix is the rest pose's)
+    const hairMat = hairMaterial()
+    const hm = new THREE.SkinnedMesh(caballo.hair.geo, hairMat)
+    hm.bind(new THREE.Skeleton(bones), body.bindMatrix)
+    hm.frustumCulled = false
+    shells.push(hm)
     const group = new THREE.Group()
     group.add(body, ...shells)
     const dispose = () => {
       skin.dispose()
+      hairMat.dispose()
       wireMaterial?.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
@@ -326,7 +345,13 @@ function CaballoModel({
     return { group, bones, headAttach: attach[HEAD_BONE]!, rootAttach: attach[0]!, dispose }
   }, [caballo, paper, flaps, wire, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
-  useEffect(() => () => caballo.body.dispose(), [caballo])
+  useEffect(
+    () => () => {
+      caballo.body.dispose()
+      caballo.hair.geo.dispose()
+    },
+    [caballo],
+  )
   // ?rider=1: a plain boxy person on its back, riding along (a scale reference)
   const ride = useRider(caballo.saddle, rig.rootAttach, rider)
 
@@ -370,7 +395,7 @@ function CaballoModel({
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
     // frozen: the standing pose, or the clip held at ?at= (key poses for screenshots)
     const pose = freeze ? (at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)) : CLIPS[clip](anim.time, cfg.headYaw, amount)
-    applyPose(rig.bones, pose)
+    applyPose(rig.bones, pose, caballo.rig)
     // the grass only grows for the eat clip (not under the frozen standing pose)
     grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     ride(pose.pitch, pose.bob)

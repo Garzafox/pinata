@@ -1,0 +1,177 @@
+// PROTOTYPE — the caballo's free hair (loop v4 round 8, the user: "I think we need to try to use 3D hair"): a mane or
+// forelock that is NOT part of the body's distance field but its own mesh, so it can hang free off the neck with gaps
+// and shadow between its pieces: crepe-paper strips, each a thin flat ribbon with a real thickness (a rectangle in
+// section, hard edges, so its faces catch the light as paper does), merged into one skinned geometry (one draw call).
+// Every vertex carries its colour (linear), `along` (its arc length along its sweep: the paper's crinkle, see the
+// stage's hairMaterial) and up to four bone weights (the sweep's own, per centreline point). Plain numbers, Node-safe:
+// the dev server bakes it with the body (../paper/bake.ts).
+import * as THREE from 'three'
+import type { V3 } from '../paper/sdf'
+
+/** up to four [bone, weight] pairs (weights summing to 1) */
+export type Skin4 = [number, number][]
+
+export interface HairBuf {
+  pos: number[]
+  nrm: number[]
+  col: number[]
+  along: number[]
+  si: number[]
+  sw: number[]
+  idx: number[]
+}
+export const hairBuf = (): HairBuf => ({ pos: [], nrm: [], col: [], along: [], si: [], sw: [], idx: [] })
+
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const norm = (a: V3): V3 => {
+  const l = Math.hypot(...a) || 1
+  return [a[0] / l, a[1] / l, a[2] / l]
+}
+
+/** Per centreline point: the tangent, the face normal made square to it, and the width direction. */
+function frames(pts: V3[], face: V3[]) {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)]!
+    const b = pts[Math.min(pts.length - 1, i + 1)]!
+    const T = norm(sub(b, a))
+    const f = face[i]!
+    const N = norm(sub(f, [T[0] * dot(f, T), T[1] * dot(f, T), T[2] * dot(f, T)]))
+    return { p, T, N, B: cross(T, N) }
+  })
+}
+
+function vert(b: HairBuf, p: V3, n: V3, c: V3, along: number, skin: Skin4) {
+  b.pos.push(p[0], p[1], p[2])
+  b.nrm.push(n[0], n[1], n[2])
+  b.col.push(c[0], c[1], c[2])
+  b.along.push(along)
+  for (let j = 0; j < 4; j++) {
+    const s = skin[j]
+    b.si.push(s ? s[0] : 0)
+    b.sw.push(s ? s[1] : 0)
+  }
+  return b.pos.length / 3 - 1
+}
+
+/** A sweep's centreline: its points, face normals (a strip's flat face looks along them), half-widths, colour and
+ * skin per point. */
+export interface Sweep {
+  pts: V3[]
+  face: V3[]
+  w: number[]
+  color: (i: number) => V3
+  skin: (i: number) => Skin4
+}
+
+/** A paper strip of half-thickness `th`: eight vertices a ring (each face its own normals), a cap at its tip. */
+export function addStrip(b: HairBuf, s: Sweep, th: number) {
+  const F = frames(s.pts, s.face)
+  // (per corner: which way it sits across (±B) and through (±N) the strip, and the face it belongs to)
+  const corners: [number, number, 'N' | 'B', number][] = [
+    [1, 1, 'N', 1],
+    [-1, 1, 'N', 1],
+    [-1, -1, 'N', -1],
+    [1, -1, 'N', -1],
+    [1, 1, 'B', 1],
+    [1, -1, 'B', 1],
+    [-1, 1, 'B', -1],
+    [-1, -1, 'B', -1],
+  ]
+  const rings: number[] = []
+  let along = 0
+  F.forEach((f, i) => {
+    if (i) along += Math.hypot(...sub(f.p, F[i - 1]!.p))
+    const w = s.w[i]!
+    const c = s.color(i)
+    const sk = s.skin(i)
+    rings.push(b.pos.length / 3)
+    for (const [x, y, face, sg] of corners) {
+      const p: V3 = [f.p[0] + f.B[0] * w * x + f.N[0] * th * y, f.p[1] + f.B[1] * w * x + f.N[1] * th * y, f.p[2] + f.B[2] * w * x + f.N[2] * th * y]
+      const n = face === 'N' ? f.N : f.B
+      vert(b, p, [n[0] * sg, n[1] * sg, n[2] * sg], c, along, sk)
+    }
+  })
+  // the four faces between rings: top (0,1), bottom (2,3), +B edge (4,5), −B edge (6,7)
+  const quads: [number, number][] = [
+    [1, 0],
+    [3, 2],
+    [4, 5],
+    [7, 6],
+  ]
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const r0 = rings[i]!
+    const r1 = rings[i + 1]!
+    for (const [a, c] of quads) b.idx.push(r0 + a, r0 + c, r1 + a, r1 + a, r0 + c, r1 + c)
+  }
+  // the tip's cap
+  const last = F[F.length - 1]!
+  const e = rings[rings.length - 1]!
+  const cap = [0, 1, 2, 3].map((k) => vert(b, [b.pos[(e + k) * 3]!, b.pos[(e + k) * 3 + 1]!, b.pos[(e + k) * 3 + 2]!], last.T, s.color(F.length - 1), along, s.skin(F.length - 1)))
+  b.idx.push(cap[0]!, cap[2]!, cap[1]!, cap[0]!, cap[3]!, cap[2]!)
+}
+
+/** The buffers as one indexed geometry (position, normal, color, along, skinIndex, skinWeight). */
+export function hairGeometry(b: HairBuf): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.pos), 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nrm), 3))
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.col), 3))
+  g.setAttribute('along', new THREE.BufferAttribute(new Float32Array(b.along), 1))
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(b.si), 4))
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(b.sw), 4))
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(b.idx), 1))
+  return g
+}
+
+/** An sRGB 0…1 colour as linear (vertex colours are linear). */
+export const linear = (c: readonly [number, number, number], k = 1): V3 => {
+  const f = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+  return [f(c[0]) * k, f(c[1]) * k, f(c[2]) * k]
+}
+
+/** The top four of a full weight array, renormalised. */
+export function top4(w: ArrayLike<number>): Skin4 {
+  const order = Array.from({ length: w.length }, (_, i) => i).sort((a, b) => w[b]! - w[a]!)
+  const out: Skin4 = order.slice(0, 4).map((i) => [i, w[i]!])
+  const s = out.reduce((a, [, v]) => a + v, 0) || 1
+  return out.map(([i, v]) => [i, v / s])
+}
+
+/** `base` (a point's body weights) with `k` of it handed to the bones `to` ([bone, share], shares summing to 1). */
+export function handOver(base: Skin4, k: number, to: [number, number][]): Skin4 {
+  const all = new Map<number, number>()
+  for (const [i, v] of base) all.set(i, (all.get(i) ?? 0) + v * (1 - k))
+  for (const [i, v] of to) all.set(i, (all.get(i) ?? 0) + v * k)
+  const out = [...all.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const s = out.reduce((a, [, v]) => a + v, 0) || 1
+  return out.map(([i, v]) => [i, v / s])
+}
+
+/** Distance from a point to the nearest of many sample points (a hashed grid of `cell`-sized buckets); samples carry
+ * their own radius, subtracted. */
+export function nearSamples(samples: { p: V3; r: number }[], cell: number) {
+  const grid = new Map<string, { p: V3; r: number }[]>()
+  const key = (i: number, j: number, k: number) => `${i},${j},${k}`
+  for (const s of samples) {
+    const k = key(Math.floor(s.p[0] / cell), Math.floor(s.p[1] / cell), Math.floor(s.p[2] / cell))
+    const list = grid.get(k)
+    if (list) list.push(s)
+    else grid.set(k, [s])
+  }
+  return (p: V3) => {
+    const ci = Math.floor(p[0] / cell)
+    const cj = Math.floor(p[1] / cell)
+    const ck = Math.floor(p[2] / cell)
+    let best = Infinity
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (let k = -1; k <= 1; k++) {
+          const list = grid.get(key(ci + i, cj + j, ck + k))
+          if (!list) continue
+          for (const s of list) best = Math.min(best, Math.hypot(p[0] - s.p[0], p[1] - s.p[1], p[2] - s.p[2]) - s.r)
+        }
+    return best
+  }
+}
