@@ -1,6 +1,7 @@
 // PROTOTYPE — shared by the piñata studies: the big layered cartoon eye (rim, white, iris, pupil, glint).
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { V3 } from './sdf'
 
 export interface EyeSpec {
@@ -24,6 +25,10 @@ export interface EyeStyle {
    * them is inside the head (the eyeball's back, sunk in its socket) or inside the dome behind (the iris's, the
    * pupil's, the glint's), so for an eye seated in a socket it looks the same with half their triangles */
   front?: boolean
+  /** draw the eye as two meshes (default false): everything lit (rims, eyeball, iris, pupil, lids) merged into one
+   * geometry with its colours per vertex, and the unlit glint; 2 draw calls instead of 6–8. Only for an eye nobody
+   * animates (no `lidRef` / `irisRef`), without spokes or a lid texture; one roughness for all its parts. The vaca's. */
+  merge?: boolean
   /** seat the eye on a raised mound */
   mound: boolean
   /** iris radius as a fraction of the eyeball's */
@@ -121,6 +126,8 @@ export function Eye({ e, cam, style, lidRef, irisRef }: { e: EyeSpec; cam: THREE
     return { quaternion, iris, inner }
   }, [e, cam, style])
   const ir = EYEBALL * style.iris
+  if (style.merge && !lidRef && !irisRef && !style.spokes && !style.lid?.map && !style.lowerLid?.map)
+    return <MergedEye p={e.p} quaternion={quaternion} style={style} iris={iris} inner={inner} />
   return (
     <group position={e.p} quaternion={quaternion} scale={style.scale}>
       {style.rim === 'pink' ? (
@@ -254,6 +261,83 @@ function Lid({
           )}
         </group>
       </group>
+    </group>
+  )
+}
+
+/** a geometry with every vertex coloured `color` (linear, for vertexColors), moved by `m` */
+function tinted(g: THREE.BufferGeometry, color: string, m: THREE.Matrix4) {
+  const c = new THREE.Color(color)
+  const n = g.attributes.position!.count
+  const col = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3)
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  return g.applyMatrix4(m)
+}
+const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz))
+const domeGeo = (r: number, columns: number, rows: number, front = false) =>
+  front ? new THREE.SphereGeometry(r, Math.max(3, Math.round(columns / 2)), rows, 0, Math.PI) : new THREE.SphereGeometry(r, columns, rows)
+
+/** The same eye as `Eye` draws, as one lit mesh (colours per vertex) and the glint (see EyeStyle.merge). */
+function MergedEye({ p, quaternion, style, iris, inner }: { p: V3; quaternion: THREE.Quaternion; style: EyeStyle; iris: [number, number]; inner: number }) {
+  const { lit, glint, material, glintMaterial } = useMemo(() => {
+    const d = style.detail
+    const ir = EYEBALL * style.iris
+    const parts: THREE.BufferGeometry[] = []
+    if (style.rim === 'pink') {
+      parts.push(tinted(new THREE.TorusGeometry(style.rimRadius ?? 0.07, style.rimTube ?? 0.014, seg(12, d), seg(40, d, 28)), style.rimColors?.[0] ?? '#b3262f', at(0, 0, 0.014)))
+      if ((style.innerTube ?? 0.008) > 0)
+        parts.push(tinted(new THREE.TorusGeometry(0.057, style.innerTube ?? 0.008, seg(10, d), seg(40, d, 28)), style.rimColors?.[1] ?? '#f3a6b0', at(0, 0, 0.02)))
+    } else {
+      parts.push(tinted(new THREE.TorusGeometry(style.rimRadius ?? 0.068, style.rimTube ?? 0.013, seg(12, d), seg(40, d, 28)), style.rimColors?.[0] ?? '#6e1420', at(0, 0, 0.016, 1, 1, 1.3)))
+      parts.push(tinted(new THREE.TorusGeometry(0.0585, 0.0035, seg(8, d), seg(40, d, 28)), style.rimColors?.[1] ?? '#f2d2cf', at(0, 0, 0.024)))
+    }
+    parts.push(tinted(domeGeo(EYEBALL, seg(32, d, 12), 16, style.front), style.ball ?? '#ffffff', at(0, 0, 0, 1, 1, 0.5)))
+    const [ix, iy] = iris
+    parts.push(tinted(domeGeo(ir, seg(32, d, 12), 16, style.front), style.irisColor ?? '#5b2410', at(ix, iy, 0.024, 1, 1, 0.35)))
+    parts.push(tinted(domeGeo(ir * (style.pupil ?? 0.5), seg(24, d, 10), 12, style.front), '#0c0605', at(ix, iy, 0.024 + (style.pupilLift ?? 0.009), 1, style.pupilAspect ?? 1, 0.35)))
+    for (const [lid, lower] of [
+      [style.lid, false],
+      [style.lowerLid, true],
+    ] as const) {
+      if (!lid) continue
+      // as Lid: the cap's edge across the iris, turned by `tilt`, arched back by `arch`, flattened by `depth`
+      const r = EYEBALL * 1.04
+      const edge = Math.min(r * 0.95, (lower ? -iy : iy) + ir * (1 - 2 * lid.cover))
+      const theta = Math.acos(edge / r)
+      const turn = -(lid.tilt ?? 0) * inner
+      const m = new THREE.Matrix4()
+        .makeScale(1, 1, lid.depth ?? 0.9)
+        .multiply(new THREE.Matrix4().makeRotationZ(lower ? Math.PI + turn : turn))
+        .multiply(new THREE.Matrix4().makeRotationX(-(lid.arch ?? 0)))
+      parts.push(tinted(new THREE.SphereGeometry(r, seg(32, d, 28), seg(10, d), 0, Math.PI * 2, 0, theta), lid.color, m))
+      if (lid.line)
+        parts.push(tinted(new THREE.SphereGeometry(r * 0.992, seg(32, d, 28), 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05), lid.line.color, m))
+    }
+    const lit = mergeGeometries(parts)!
+    parts.forEach((g) => g.dispose())
+    const glint = domeGeo(ir * 0.2, seg(12, d, 6), 8, style.front).applyMatrix4(at(ix + ir * (style.glint?.[0] ?? 0.32), iy + ir * (style.glint?.[1] ?? 0.36), 0.024 + 0.017))
+    return {
+      lit,
+      glint,
+      material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
+      glintMaterial: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    }
+  }, [style, iris, inner])
+  useEffect(
+    () => () => {
+      lit.dispose()
+      glint.dispose()
+      material.dispose()
+      glintMaterial.dispose()
+    },
+    [lit, glint, material, glintMaterial],
+  )
+  return (
+    <group position={p} quaternion={quaternion} scale={style.scale}>
+      <mesh geometry={lit} material={material} />
+      <mesh geometry={glint} material={glintMaterial} />
     </group>
   )
 }

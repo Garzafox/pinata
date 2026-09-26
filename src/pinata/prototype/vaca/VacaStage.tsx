@@ -91,6 +91,8 @@ const EYE: EyeStyle = {
   // half the segments and the front halves only (the jaguar's and the cerdo's): the same eye in far fewer triangles
   detail: 0.5,
   front: true,
+  // one lit mesh and the glint per eye (nothing animates them): 2 draw calls each instead of 6
+  merge: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only, lying close and straight (few kept, see FLAP_KEEP). */
