@@ -42,7 +42,7 @@ import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
-import { addStrip, hairBuf, hairGeometry, handOver, linear, nearSamples, top4 } from './hair'
+import { addRibbon, hairBuf, hairGeometry, handOver, linear, nearSamples, top4 } from './hair'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
 
@@ -59,7 +59,7 @@ const MESH_H = 0.012
  * LIP_REFINE). The normals' weight is what the tiles need: lower, the paper along a band's edge picks up notches of the
  * neighbouring plane's tiles.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0036, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0065, weights: { normal: 8, planeBias: 4 } }
 /** The tail's paper tongues (thin, curled, and colour-banded along their own length, so their shading forgives far more)
  * get a second, coarser pass: TAIL_SIMPLIFY × MESH_SIMPLIFY's error, the rest of the body pinned; after the first pass
  * they still held a third of the body's triangles */
@@ -1350,7 +1350,7 @@ function freeHair(c: FreeCtx): FreeHairBuild {
           ])
         }
       }
-      addStrip(b, { pts, face, w: ts.map((t) => hw * lerpTable(STRIP_W, t)), color, skin }, S.th)
+      addRibbon(b, { pts, face, w: ts.map((t) => hw * lerpTable(STRIP_W, t)), color, skin })
       for (const p of pts) samples.push({ p, r: hw * 0.5 })
     }
     if (!short) longTier++
@@ -1366,13 +1366,13 @@ function freeHair(c: FreeCtx): FreeHairBuild {
       const ts = arcT(lock.pts).map((t) => t * len)
       const { pts, face } = alongLock(lock, ts, (k) => [at * lock.w[Math.min(k, lock.w.length - 1)]!, 0])
       const tint = 0.95 + 0.1 * rand()
-      addStrip(b, {
+      addRibbon(b, {
         pts,
         face,
         w: ts.map((t, k) => lock.w[Math.min(k, lock.w.length - 1)]! * FORELOCK_STRIPS.w * (t > 0.9 * len ? 0.7 : 1)),
         color: (k) => hairRgb(ts[k]! < FORELOCK.pinkRoot ? 'hotpink' : spec.color, tint * (0.8 + 0.2 * smooth(0, 0.3, ts[k]!))),
         skin: () => [[HEAD_BONE, 1]],
-      }, S.th)
+      })
     }
   }
   return { geo: hairGeometry(b), bones, samples }
@@ -1383,12 +1383,13 @@ function freeHair(c: FreeCtx): FreeHairBuild {
  * hanging off it at `at` along it, like a real Mexican horse piñata's tassel (the burro's language): each tier `n`
  * tongues spread `spread` rad round its back and sides (not toward the rump), leaning `out` off the core, `len` long,
  * one colour a tier, so the tiers stack in tidy scalloped bands. */
-const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 7, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
+const TAIL_FRINGE = { at: [0.04, 0.22, 0.4, 0.58, 0.76], colors: ['hotpink', 'yellow', 'turquoise', 'white', 'hotpink'] as Region[], n: 5, spread: 2.5, out: 0.85, len: 0.16, flat: 0.45 }
+/** a tongue's half-width along it (5 a tier, a fifth wider than the 7 there were, so the tiers stay as full) */
 const TONGUE_W: [number, number][] = [
-  [0, 0.02],
-  [0.4, 0.031],
-  [0.8, 0.029],
-  [1, 0.014],
+  [0, 0.024],
+  [0.4, 0.037],
+  [0.8, 0.035],
+  [1, 0.017],
 ]
 
 function tailHair(): Hair {
@@ -2484,7 +2485,7 @@ function jawRest(p: V3, share: number): V3 {
  * torn edge. The mesh is split `levels` times (each triangle into four, its new vertices dropped onto the surface)
  * within `reach` of the slit and `depth` of its rim (not the pocket's even dark inside), so the rounded lips and the
  * ink's edges along them are smooth; and within `nostril` of the nostrils. */
-const LIP_REFINE = { levels: 2, reach: 0.012, depth: 0.022, nostril: 0.0025, nostrilLevels: 2 }
+const LIP_REFINE = { levels: 2, reach: 0.006, depth: 0.01, nostril: 0.0025, nostrilLevels: 2 }
 
 /** `geo` with every triangle whose middle is `sel` split into four (and the triangles beside them into two or three,
  * so no crack opens), the new vertices dropped onto `f`'s surface with their normals from it. */

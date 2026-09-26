@@ -176,7 +176,8 @@ function GroundShadow({ size }: { size: [number, number] }) {
  * darker in turn every CRINKLE of its length. Vertex colours carry each strip's colour and its baked shade. */
 const CRINKLE = 0.0075
 function hairMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })
+  // (double-sided: the strips are flat ribbons, see addRibbon)
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute float along;\nvarying float vAlong;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = along;')}`
     shader.fragmentShader = `varying float vAlong;\n${shader.fragmentShader.replace(

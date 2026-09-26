@@ -83,6 +83,36 @@ function keptRings(F: ReturnType<typeof frames>, w: number[]) {
   return keep
 }
 
+/** How far a ribbon's middle stands out of its edges' line (× its half-width): the strip is creased down its length,
+ * a shallow V in section, so seen edge-on (head-on, the mane) it keeps some body instead of thinning to a hairline */
+const CREASE = 0.45
+
+/** A paper strip as one creased ribbon: three vertices a ring (its two edges and its crease), drawn double-sided (the
+ * material's `side`; three flips the normal for the back face). Half of addStrip's triangles. */
+export function addRibbon(b: HairBuf, s: Sweep) {
+  const all = frames(s.pts, s.face)
+  const alongAll = [0]
+  for (let i = 1; i < all.length; i++) alongAll.push(alongAll[i - 1]! + Math.hypot(...sub(all[i]!.p, all[i - 1]!.p)))
+  const keep = keptRings(all, s.w)
+  let prev = -1
+  for (const i of keep) {
+    const f = all[i]!
+    const w = s.w[i]!
+    const at = b.pos.length / 3
+    const c = s.color(i)
+    const sk = s.skin(i)
+    // (edges back along N by the crease, each facing out a little toward its own side; the crease facing N)
+    for (const x of [1, -1]) {
+      const n = norm([f.N[0] + f.B[0] * x * CREASE, f.N[1] + f.B[1] * x * CREASE, f.N[2] + f.B[2] * x * CREASE])
+      vert(b, [f.p[0] + f.B[0] * w * x - f.N[0] * w * CREASE, f.p[1] + f.B[1] * w * x - f.N[1] * w * CREASE, f.p[2] + f.B[2] * w * x - f.N[2] * w * CREASE], n, c, alongAll[i]!, sk)
+    }
+    vert(b, f.p, f.N, c, alongAll[i]!, sk)
+    // (0: +B edge, 1: −B edge, 2: crease)
+    if (prev >= 0) b.idx.push(prev, at + 2, prev + 2, prev, at, at + 2, prev + 2, at + 1, prev + 1, prev + 2, at + 2, at + 1)
+    prev = at
+  }
+}
+
 /** A paper strip of half-thickness `th`: eight vertices a ring (each face its own normals), a cap at its tip. */
 export function addStrip(b: HairBuf, s: Sweep, th: number) {
   const all = frames(s.pts, s.face)
