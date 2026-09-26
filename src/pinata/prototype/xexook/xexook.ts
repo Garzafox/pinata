@@ -1288,6 +1288,8 @@ export interface XexookPose {
   rock: number
   breath: number
   sway: number
+  /** the body's pitch (rad about z, + = nose up) */
+  pitch: number
   /** the abdomen's bones: side bend (rad about y) and lift (about z, + = the tail up); the tail fan's bob */
   abd: Three
   abdLift: Three
@@ -1324,6 +1326,7 @@ export const FROZEN: XexookPose = {
   rock: 0,
   breath: 1,
   sway: 0,
+  pitch: 0,
   abd: [0, 0, 0],
   abdLift: [0, 0, 0],
   fan: 0,
@@ -1565,6 +1568,52 @@ export function hidePose(t: number, a: XexookAmount = XEXOOK_AMOUNT): XexookPose
   }
 }
 
+/** one swimming stroke (s): the abdomen's wave and the tail fan's paddle; the swimmerets beat three times in it */
+const STROKE = 1.15
+/** how the swimming necks reach forward, per bone (rad, − = forward); the heads nod back up level */
+const SWIM_REACH = [-0.3, -0.2, -0.12, -0.05]
+/**
+ * Swimming, like a mantis shrimp: lifted off the ground and gliding, the swimmerets beating fast in a ripple running
+ * from the tail forward, the abdomen and tail fan undulating up and down (a stronger flick every third stroke surges
+ * it forward), the walking legs tucked back under the thorax and the claws folded tight; the three necks reach forward
+ * like eels, each rippling side to side on its own phase with its head held level, the jaws just parted.
+ */
+export function swimPose(t: number, a: XexookAmount = XEXOOK_AMOUNT): XexookPose {
+  const u = t * a.rate
+  const ph = (2 * Math.PI * u) / STROKE
+  // every third stroke a stronger flick (0 … 1, peaking mid-stroke)
+  const kick = Math.max(0, Math.sin(ph / 3 - 0.4)) ** 4
+  const wave = (j: number) => Math.sin(ph - j * 0.9)
+  const reach = SWIM_REACH.reduce((x, y) => x + y, 0)
+  const bend = [0, 1, 2].map((i) => SWIM_REACH.map((r, j) => a.necks * (r + 0.05 * Math.sin(ph + i * 2.1 - j * 0.8)))) as XexookPose['bend']
+  const lean = [0, 1, 2].map((i) => [0, 1, 2, 3].map((j) => a.necks * 0.14 * Math.sin(ph * 0.8 + i * 2.3 - j * 1.1))) as XexookPose['lean']
+  return {
+    ...FROZEN,
+    bob: a.bob * (0.16 + 0.018 * Math.sin(ph + 1.4) + 0.012 * kick),
+    rock: a.bob * 0.03 * kick,
+    pitch: a.bob * (0.04 * Math.sin(ph + 0.6) - 0.03 * kick),
+    breath: 1 + 0.008 * Math.sin((2 * Math.PI * t) / 2.8),
+    sway: a.bob * 0.03 * Math.sin(ph * 0.5),
+    abd: [0, 1, 2].map((j) => a.tail * 0.03 * Math.sin(ph * 0.5 - j * 0.7)) as Three,
+    abdLift: [0, 1, 2].map((j) => a.tail * (0.07 + 0.1 * kick) * wave(j + 1)) as Three,
+    fan: a.tail * (0.22 + 0.25 * kick) * wave(4),
+    bend,
+    lean,
+    // (the lean's ripple turns the head; turn it back so it keeps looking where it swims)
+    yaw: [0, 1, 2].map((i) => -a.heads * 0.25 * Math.sin(ph * 0.8 + i * 2.3 - 3 * 1.1)) as Three,
+    nod: [0, 1, 2].map((i) => -a.necks * reach + a.heads * 0.04 * Math.sin(ph + i)) as Three,
+    jaw: [0, 1, 2].map((i) => a.jaws * (0.05 + 0.05 * Math.sin(ph * 0.5 + i * 1.7))) as Three,
+    cock: [a.claws * 0.8, a.claws * 0.8],
+    clawSway: [a.claws * 0.15 * Math.sin(ph), a.claws * 0.15 * Math.sin(ph)],
+    // swung back to trail under the thorax, the knees folded a little, fluttering (lifted, they folded up into the
+    // flanks)
+    swing: [0, 1, 2, 3, 4, 5].map((k) => a.legs * (-0.6 + 0.08 * Math.sin(ph - (k >> 1)))) as Six,
+    knee: [0, 1, 2, 3, 4, 5].map((k) => a.legs * (0.35 + 0.08 * Math.sin(ph - (k >> 1) - 0.8))) as Six,
+    // the swimmerets: three quick beats a stroke, the ripple running forward from the tail
+    swim: [0, 1, 2, 3, 4].map((j) => a.swim * (0.55 + 0.2 * kick) * Math.sin(3 * ph + j * 0.9)) as XexookPose['swim'],
+  }
+}
+
 /** one strike (s) */
 const STRIKE = 2.4
 /** The mantis shrimp's punch: the claws cock back tight, flick out fast (the club swinging up level and out in front,
@@ -1598,7 +1647,7 @@ export function applyPose(bones: THREE.Bone[], rig: XexookRig, jawShut: JawShut,
   const root = bones[0]!
   const r0 = rest(0)
   root.position.set(r0[0] + pose.rock, r0[1] + pose.bob, r0[2])
-  root.rotation.set(0, pose.sway, 0)
+  root.rotation.set(0, pose.sway, pose.pitch)
   root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
   rig.abd.forEach((bi, j) => bones[bi]!.rotation.set(0, pose.abd[j]!, pose.abdLift[j]!))
   bones[rig.fan]!.rotation.set(0, 0, pose.fan)

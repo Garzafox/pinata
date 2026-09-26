@@ -6,7 +6,7 @@
 // above, the head up) · withfox (next to the fox)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
-// ?clip=walk (default) | idle | eat | strike | hide — the animation to start with (also picked in the panel).
+// ?clip=walk (default) | idle | swim | eat | strike | hide — the animation to start with (also picked in the panel).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/prototype/xexook')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
-    clip: z.enum(['walk', 'idle', 'eat', 'strike', 'hide']).optional().catch(undefined),
+    clip: z.enum(['walk', 'idle', 'swim', 'eat', 'strike', 'hide']).optional().catch(undefined),
     at: z.coerce.number().optional().catch(undefined),
     cam: z.string().optional().catch(undefined),
     target: z.string().optional().catch(undefined),
