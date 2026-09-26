@@ -21,10 +21,11 @@ import sw from '../Switcher.module.css'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import { type Gente, type GenteVariant, VARIANTS } from './gente'
 import { MOTIONS, PAINTS } from './looks'
+import { RefModel } from './RefModel'
 import { HEAD_KEYS, HEAD_NAMES, type HeadKey } from './quijote/heads'
 import s from './Gente.module.css'
 
-export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads'
+export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'compare'
 
 interface ViewConfig {
   bg: string
@@ -45,6 +46,8 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
   // Don Quijote's heads in a row (his figure stands 1.12 tall: the heads at ~1.78)
   heads: { bg: '#f4efe6', cam: [7.6, 2.2, -0.8], target: [0, 1.9, 0], fov: 26 },
+  // Don Quijote beside the user's reference model (dev only, see ./RefModel.tsx)
+  compare: { bg: '#f4efe6', cam: [6.2, 1.35, -0.2], target: [0, 1.1, -0.2], fov: 30 },
   lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
 
@@ -301,13 +304,16 @@ function HeadBar({ head, view, anim }: { head: HeadKey; view: GenteView; anim: A
 const HEADS_GAP = 0.9
 /** the knight's lance and shield, left out of the heads view so they don't cross the faces */
 const PROPS = /^(lance|pennant|tin|shield|grip)$/
+/** view=compare: Don Quijote (his current ?head=) and the reference the user gave for his head, Gabriel Agreste
+ * (docs/reference/humans/Ladybug_3D, dev only), stood the same height to the crown, a stride apart */
+const COMPARE = { quijoteZ: 0.6, refZ: -1.0, height: 1.98 }
 
 export function GenteStage({ variant, head = 'A', view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; head?: HeadKey; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
   // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
   // and the fox comparison keep the scene's own scale
   const cfg = useMemo(() => {
     const c = VIEWS[view]
-    const k = view === 'lineup' || view === 'withfox' || view === 'heads' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
+    const k = view === 'lineup' || view === 'withfox' || view === 'heads' || view === 'compare' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
     return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
   }, [view, variant])
@@ -331,6 +337,15 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
               <GenteBody variant={v.key} anim={anim} freeze={freeze} />
             </group>
           ))
+        ) : view === 'compare' ? (
+          <>
+            <group position={[0, 0, COMPARE.quijoteZ]}>
+              <GenteBody variant="quijote" head={head} anim={anim} freeze={freeze} hide={PROPS} />
+            </group>
+            <group position={[0, 0, COMPARE.refZ]}>
+              <RefModel dir="Ladybug_3D/Gabriel Agreste" obj="Model.obj" height={COMPARE.height} />
+            </group>
+          </>
         ) : view === 'heads' ? (
           HEAD_KEYS.map((k, i) => (
             <group key={k} position={[0, 0, ((HEAD_KEYS.length - 1) / 2 - i) * HEADS_GAP]}>
@@ -352,12 +367,14 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
       <div className={s.label}>
         {view === 'lineup'
           ? `${VARIANTS.map((v) => v.key).join(' · ')} (left → right from the front)`
-          : view === 'heads'
+          : view === 'compare'
+            ? `Don Quijote (head ${head}) · Gabriel Agreste (the user's reference, docs/reference/humans/Ladybug_3D; dev only)`
+            : view === 'heads'
             ? `Don Quijote's heads, left → right: ${HEAD_KEYS.map((k) => `${k} ${HEAD_NAMES[k]}`).join('  ·  ')}`
             : `${VARIANTS.find((v) => v.key === variant)!.name}${variant === 'quijote' ? ` · head ${head}` : ''}`}
       </div>
-      {bar && view !== 'lineup' && view !== 'heads' && <VariantBar variant={variant} view={view} anim={anim} />}
-      {bar && variant === 'quijote' && view !== 'lineup' && view !== 'heads' && <HeadBar head={head} view={view} anim={anim} />}
+      {bar && view !== 'lineup' && view !== 'heads' && view !== 'compare' && <VariantBar variant={variant} view={view} anim={anim} />}
+      {bar && (variant === 'quijote' || view === 'compare') && view !== 'lineup' && view !== 'heads' && <HeadBar head={head} view={view} anim={anim} />}
     </div>
   )
 }
