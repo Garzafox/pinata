@@ -1229,9 +1229,19 @@ export interface CiclopePose {
   /** climbing: the body pitched nose up (rad, about CLIMB.pivot) and lifted up the trunk (model units) */
   pitch: number
   lift: number
-  /** climbing: where each foot holds (model space, FL, FR, BL, BR), reached by two-bone IK; null = the hip and knee
-   * angles above */
+  /** where the body pitches about (x, y): under the belly; the throw rears up about its hind hips */
+  pivot: [number, number]
+  /** where each foot holds (model space, FL, FR, BL, BR), reached by two-bone IK (climbing, throwing); null = the hip
+   * and knee angles above. `poles`: each knee's bend, as a direction from its hip (model space; null = CLIMB_POLE) */
   feet: [V3, V3, V3, V3] | null
+  poles: [V3, V3, V3, V3] | null
+  /** the thrown stone: where it is (model space) and its spin (rad); null = not shown */
+  stone: { p: V3; spin: number } | null
+  /** the laser: the iris charging (0 … 1: the stroma's colour, the pupil closing, the glow), the stroma's spin (rad) and
+   * the beam (0 … 1) */
+  charge: number
+  spin: number
+  beam: number
   /** neck raise, head nod (rad, + = up) and head turn (+ = toward its left) */
   neck: number
   nod: number
@@ -1265,7 +1275,13 @@ export const FROZEN: CiclopePose = {
   sway: 0,
   pitch: 0,
   lift: 0,
+  pivot: [0, 0.35],
   feet: null,
+  poles: null,
+  stone: null,
+  charge: 0,
+  spin: 0,
+  beam: 0,
   neck: 0,
   nod: 0,
   headYaw: 0,
@@ -1437,6 +1453,7 @@ export function climbPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMO
   const breath = Math.sin((2 * Math.PI * t) / 3.2)
   return {
     ...FROZEN,
+    pivot: CLIMB.pivot,
     pitch: CLIMB.pitch,
     lift: CLIMB.base + climbed(s),
     breath: 1 + a.bob * 0.01 * breath,
@@ -1462,6 +1479,285 @@ export function climbPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMO
     rippleT: t * 1.3,
     look: [a.eye * (0.5 * glance), a.eye * (0.3 * top)],
     blink: a.eye * blinkAt(u, CLIMB_LENGTH, 4.1),
+  }
+}
+
+/** a rest-pose point pitched by `pitch` about `pivot` (x, y) and moved up by `dy` (as applyPose moves the root) */
+const pitched = (p: V3, pivot: [number, number], pitch: number, dy = 0): V3 => {
+  const c = Math.cos(pitch)
+  const s = Math.sin(pitch)
+  const x = p[0] - pivot[0]
+  const y = p[1] - pivot[1]
+  return [pivot[0] + x * c - y * s, pivot[1] + x * s + y * c + dy, p[2]]
+}
+const vadd = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+const vlerp = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+
+/** a path through keyed points, eased between them; each point is worked out at the time asked (a point riding the
+ * moving hip stays on it), held before the first key and after the last */
+function pathAt(keys: [number, () => V3][], u: number): V3 {
+  if (u <= keys[0]![0]) return keys[0]![1]()
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, p1] = keys[i]!
+    const [t0, p0] = keys[i - 1]!
+    if (u <= t1) {
+      const k = (u - t0) / (t1 - t0)
+      return vlerp(p0(), p1(), k * k * (3 - 2 * k))
+    }
+  }
+  return keys[keys.length - 1]![1]()
+}
+
+/** each foot's rest place (model space: FL, FR, BL, BR) */
+const REST_FEET: V3[] = [
+  FRONT.foot,
+  [FRONT.foot[0], FRONT.foot[1], -FRONT.foot[2]],
+  HIND.foot,
+  [HIND.foot[0], HIND.foot[1], -HIND.foot[2]],
+]
+const REST_HIPS: V3[] = [FRONT.pts[0], [FRONT.pts[0][0], FRONT.pts[0][1], -FRONT.pts[0][2]], HAUNCH.c, [HAUNCH.c[0], HAUNCH.c[1], -HAUNCH.c[2]]]
+
+/**
+ * The throw: it leans to a stone on the ground in front of its left hand (the side the side and three-quarter cameras
+ * see; thrown with the far hand, the wind-up was hidden), picks it up, rears up on its hind legs
+ * (pitched about the hind hips, the hind feet and the tail's coil on the ground), winds the stone back over its
+ * shoulder, and hurls it forward overarm; the stone flies off in an arc (out of the frame) as it watches, then it drops
+ * back onto its front feet. Its feet are placed by the same IK as the climb's (the hind feet stay where they stand).
+ */
+export const THROW = {
+  length: 4.4,
+  /** the stone: where it lies (model space), its radius, its speed as it leaves the hand, gravity, and when it's let go */
+  at: [0.3, 0.06, 0.11] as V3,
+  r: 0.06,
+  v: [3.0, 1.7, 0.15] as V3,
+  g: 6,
+  release: 2.25,
+  pivot: [-0.19, 0.25] as [number, number],
+}
+/** the throw's knee bends: the front elbows back and a little out (arms, while it stands), the hind knees forward and
+ * out, as they stand */
+const THROW_POLE: [V3, V3, V3, V3] = [
+  [-0.12, -0.04, 0.08],
+  [-0.12, -0.04, -0.08],
+  [0.12, -0.13, 0.08],
+  [0.12, -0.13, -0.08],
+]
+
+const throwPitch = (u: number) =>
+  keyed(
+    [
+      [0, 0],
+      [0.5, -0.14],
+      [1.15, -0.14],
+      [1.8, 0.72],
+      [2.1, 0.78],
+      [2.3, 0.58],
+      [2.9, 0.62],
+      [3.55, 0],
+    ],
+    u,
+  )
+/** where the throwing (left) hand lets the stone go, relative to its hip, and how far the stone sits under the hand */
+const RELEASE: V3 = [0.26, 0.12, 0.03]
+const PALM = 0.065
+
+export function throwPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMOUNT): CiclopePose {
+  const u = (t * a.rate) % THROW.length
+  const pitch = throwPitch(u)
+  const hip = (i: number) => pitched(REST_HIPS[i]!, THROW.pivot, pitch)
+  const grab = vadd(THROW.at, [0, PALM, 0])
+  // the throwing hand (FL): to the stone, up high over the shoulder, whipped forward, and back to its foot
+  const arm = pathAt(
+    [
+      [0.45, () => REST_FEET[0]!],
+      [1.05, () => grab],
+      [1.2, () => grab],
+      [1.75, () => vadd(hip(0), [0.06, 0.06, 0.08])],
+      // (wound back beside the head, out to the side: its arm is short, and drawn straight back the stone hid behind
+      // the neck)
+      [2.05, () => vadd(hip(0), [-0.1, 0.24, 0.18])],
+      [2.12, () => vadd(hip(0), [-0.11, 0.25, 0.18])],
+      [THROW.release, () => vadd(hip(0), RELEASE)],
+      [2.45, () => vadd(hip(0), [0.2, -0.17, 0.02])],
+      [2.9, () => vadd(hip(0), [0.16, -0.22, 0.02])],
+      [3.55, () => REST_FEET[0]!],
+    ],
+    u,
+  )
+  // the other hand (FR): stays down while it picks the stone up, tucked to the chest as it rears, swung back a little
+  // against the throw for balance, down again as it lands
+  const other = pathAt(
+    [
+      [1.2, () => REST_FEET[1]!],
+      [1.75, () => vadd(hip(1), [0.1, -0.15, -0.02])],
+      [2.1, () => vadd(hip(1), [0.1, -0.15, -0.02])],
+      [2.35, () => vadd(hip(1), [0.0, -0.14, -0.09])],
+      [2.9, () => vadd(hip(1), [0.08, -0.2, -0.05])],
+      [3.55, () => REST_FEET[1]!],
+    ],
+    u,
+  )
+  // the stone: on the ground, then in the hand (just under the palm), then flying
+  let stone: V3
+  let spin = 0
+  if (u < 1.05) stone = THROW.at
+  else if (u < THROW.release) stone = vadd(arm, [0, -PALM, 0])
+  else {
+    const from = vadd(vadd(pitched(REST_HIPS[0]!, THROW.pivot, throwPitch(THROW.release)), RELEASE), [0, -PALM, 0])
+    const dt = u - THROW.release
+    const y = from[1] + THROW.v[1] * dt - 0.5 * THROW.g * dt * dt
+    stone = [from[0] + THROW.v[0] * dt, Math.max(THROW.r, y), from[2] + THROW.v[2] * dt]
+    spin = 9 * dt
+  }
+  // the head: down to the stone, back with the wind-up, forward with the throw, then up after the stone
+  const nod = keyed(
+    [
+      [0, 0],
+      [0.5, -0.32],
+      [1.2, -0.32],
+      [1.8, 0.02],
+      [2.1, 0.12],
+      [2.35, -0.14],
+      [2.6, 0.05],
+      [3.2, 0.1],
+      [3.8, 0],
+    ],
+    u,
+  )
+  const windup = keyed(
+    [
+      [1.5, 0],
+      [2.05, 1],
+      [2.15, 1],
+      [2.35, 0],
+    ],
+    u,
+  )
+  const follow = keyed(
+    [
+      [2.2, 0],
+      [2.4, 1],
+      [3.3, 1],
+      [3.8, 0],
+    ],
+    u,
+  )
+  // reared up, the head bends back down to look ahead, where the stone goes (else the eye faces the sky)
+  const rear = Math.max(0, pitch) / 0.78
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    pivot: THROW.pivot,
+    pitch,
+    breath: 1 + a.bob * 0.01 * breath,
+    neck: a.head * (0.12 * windup - 0.08 * follow - 0.22 * rear),
+    nod: a.head * (nod - 0.5 * rear),
+    headYaw: headYaw * (1 - follow) + a.head * (-0.12 * windup),
+    // a grunt with the effort
+    jaw: a.head * 0.16 * keyed([[2.1, 0], [2.25, 1], [2.5, 1], [2.8, 0]], u),
+    // the tail's coil pressed to the ground as it rears (a prop), whipped round with the throw
+    tailLift: a.tail * -0.25 * smooth(1.2, 1.8, u) * (1 - smooth(2.9, 3.6, u)),
+    curl: [a.tail * (-0.2 * windup + 0.25 * follow), a.tail * (-0.3 * windup + 0.3 * follow), a.tail * (-0.2 * windup + 0.2 * follow)],
+    feet: [arm, other, REST_FEET[2]!, REST_FEET[3]!],
+    poles: THROW_POLE,
+    stone: { p: stone, spin },
+    fan: a.crest * (0.5 * windup + 0.3 * follow),
+    rise: a.crest * (0.3 * windup),
+    ripple: a.crest * (0.4 + 0.8 * follow * (1 - smooth(2.4, 3.4, u))),
+    rippleT: t * 1.6,
+    look: [a.eye * 0.25 * follow, a.eye * (-0.7 * keyed([[0.2, 0], [0.5, 1], [1.3, 1], [1.7, 0]], u) + 0.35 * follow)],
+    blink: a.eye * (0.2 * windup + blinkAt(u, THROW.length, 3.9)),
+  }
+}
+
+/** The laser: it crouches and charges for a good while (the stroma swirling faster and faster as its colour runs from
+ * cyan through violet and magenta to a white-hot orange, the pupil closing, the crest trembling up), aims at the ground
+ * ahead, fires a beam from the eye that sweeps a little across it, recoiling, then cools back down to cyan. */
+export const LASER = { length: 6.2, fire: 3.15, off: 4.25 }
+const laserCharge = (u: number) =>
+  keyed(
+    [
+      [0.4, 0],
+      [3.0, 1],
+      [LASER.off, 1],
+      [5.9, 0],
+    ],
+    u,
+  )
+/** the stroma's spin speed (rad/s): slow at rest, whirling at full charge */
+const spinSpeed = (u: number) => 0.4 + 16 * laserCharge(u) ** 2
+const spinTo = (u: number) => {
+  let sum = 0
+  for (let x = 0; x < u; x += 0.01) sum += spinSpeed(x) * Math.min(0.01, u - x)
+  return sum
+}
+/** one clip's spin, scaled to a whole number of the stroma's 24 spokes, so it loops without a jump */
+const SPIN_SCALE = (() => {
+  const total = spinTo(LASER.length)
+  const step = (2 * Math.PI) / 24
+  return (Math.round(total / step) * step) / total
+})()
+
+export function laserPose(t: number, headYaw = 0, a: CiclopeAmount = CICLOPE_AMOUNT): CiclopePose {
+  const u = (t * a.rate) % LASER.length
+  const charge = laserCharge(u)
+  const beam = keyed(
+    [
+      [LASER.fire - 0.04, 0],
+      [LASER.fire + 0.06, 1],
+      [LASER.off - 0.2, 1],
+      [LASER.off, 0],
+    ],
+    u,
+  )
+  // the head aims down at the ground ahead while charging, stays on it through the shot
+  const aim = keyed(
+    [
+      [0.4, 0],
+      [1.4, 1],
+      [LASER.off + 0.2, 1],
+      [5.2, 0],
+    ],
+    u,
+  )
+  // the building charge (before the shot): crouch and tremble
+  const build = charge * (1 - smooth(LASER.fire - 0.05, LASER.fire + 0.05, u))
+  const tremble = build * build * Math.sin(2 * Math.PI * 11 * t)
+  // the shot's kick, and the beam sweeping across the ground
+  const kick = keyed(
+    [
+      [LASER.fire, 0],
+      [LASER.fire + 0.08, 1],
+      [LASER.fire + 0.5, 0.35],
+      [LASER.off, 0],
+    ],
+    u,
+  )
+  const sweep = beam * Math.sin(2 * Math.PI * 0.55 * (u - LASER.fire))
+  const breath = Math.sin((2 * Math.PI * t) / 3.2)
+  return {
+    ...FROZEN,
+    bob: a.bob * (-0.028 * build + 0.004 * tremble),
+    breath: 1 + a.bob * 0.01 * breath,
+    rock: a.bob * (-0.035 * kick),
+    // (aimed about 40° down: the beam meets the ground well inside the frame)
+    neck: a.head * (-0.25 * aim),
+    nod: a.head * (-0.72 * aim + 0.07 * kick + 0.01 * tremble),
+    headYaw: headYaw * (1 - aim) + a.head * 0.16 * sweep,
+    hip: [0, 0, a.legs * 0.06 * build, a.legs * 0.06 * build],
+    knee: [0, 0, a.legs * 0.12 * build, a.legs * 0.12 * build],
+    tailLift: a.tail * (0.1 * build - 0.05 * kick),
+    curl: [a.tail * 0.2 * charge, a.tail * 0.3 * charge, a.tail * 0.35 * charge],
+    fan: a.crest * (0.55 * charge + 0.2 * kick),
+    rise: a.crest * 0.3 * charge,
+    grow: a.crest * 0.08 * charge,
+    ripple: a.crest * (0.3 + 1.1 * build),
+    rippleT: t * 1.3 + 0.25 * spinTo(u),
+    look: [0, 0],
+    blink: a.eye * blinkAt(u, LASER.length, 5.5),
+    charge,
+    spin: SPIN_SCALE * spinTo(u),
+    beam,
   }
 }
 
@@ -1639,7 +1935,7 @@ const CLIMB_POLE: V3[] = [
  * bone runs from the hip pivot to the knee's, the lower from there to the foot. A hold out of reach is met as near as
  * the leg stretches (never quite straight).
  */
-function reachFeet(bones: THREE.Bone[], rig: CiclopeRig, root: THREE.Bone, feet: [V3, V3, V3, V3]) {
+function reachFeet(bones: THREE.Bone[], rig: CiclopeRig, root: THREE.Bone, feet: [V3, V3, V3, V3], poles: V3[]) {
   root.updateMatrix()
   _m.copy(root.matrix).invert()
   for (let i = 0; i < 4; i++) {
@@ -1652,7 +1948,7 @@ function reachFeet(bones: THREE.Bone[], rig: CiclopeRig, root: THREE.Bone, feet:
     const l2 = _f0.distanceTo(_k0)
     _t.set(...feet[i]!).applyMatrix4(_m)
     // the pole: the hip's place in model space, plus the bend's direction, back into the root's space
-    _p.copy(_h).applyMatrix4(root.matrix).add(_d.set(...CLIMB_POLE[i]!)).applyMatrix4(_m)
+    _p.copy(_h).applyMatrix4(root.matrix).add(_d.set(...poles[i]!)).applyMatrix4(_m)
     _u.subVectors(_t, _h)
     const d = Math.min(Math.max(_u.length(), Math.abs(l1 - l2) + 1e-4), (l1 + l2) * 0.995)
     _u.normalize()
@@ -1679,7 +1975,7 @@ export function applyPose(bones: THREE.Bone[], rig: CiclopeRig, jawShut: number,
   // (pitched about the climb's pivot, not the root's own, which is on the ground under the body)
   const c = Math.cos(pose.pitch)
   const s = Math.sin(pose.pitch)
-  const [px, py] = CLIMB.pivot
+  const [px, py] = pose.pivot
   root.position.set(pose.rock + px - (c * px - s * py), pose.bob + pose.lift + py - (s * px + c * py), 0)
   root.rotation.set(pose.sway, 0, pose.pitch)
   root.scale.set(1, pose.breath, 1 + (pose.breath - 1) * 0.6)
@@ -1703,7 +1999,7 @@ export function applyPose(bones: THREE.Bone[], rig: CiclopeRig, jawShut: number,
     // front elbows fold back (−z), hind knees forward
     bones[LEG_LOW + i]!.rotation.set(0, 0, (i < 2 ? -1 : 1) * pose.knee[i]!)
   }
-  if (pose.feet) reachFeet(bones, rig, root, pose.feet)
+  if (pose.feet) reachFeet(bones, rig, root, pose.feet, pose.poles ?? CLIMB_POLE)
   // the leaves (in the head's frame): risen (the leaning ones swung up about the head's side axis, the outer ones most,
   // the upright middle one hardly: it would tip over the eye), then fanned apart about its forward axis (each out to
   // its own side, the ones between the middle and the ends most: the outer ones, already near level, stop about

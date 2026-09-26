@@ -34,10 +34,14 @@ import {
   CLIMB,
   CLIMB_LENGTH,
   CLIMB_YAW,
+  LASER,
+  THROW,
   TREE_X,
   applyPose,
   climbPose,
   displayPose,
+  laserPose,
+  throwPose,
   eatPose,
   idlePose,
   walkPose,
@@ -392,6 +396,99 @@ function ciclopeSkin(model: Ciclope, paper: PaperMode, strips: StripLook, tiles:
   }
 }
 
+/** A paper stone for the throw clip: a faceted grey pebble. */
+function paperStone() {
+  const geo = new THREE.IcosahedronGeometry(THROW.r, 0)
+  geo.scale(1, 0.8, 0.9)
+  const mat = new THREE.MeshStandardMaterial({ color: '#9b93a6', roughness: 1, flatShading: true })
+  const mesh = new THREE.Mesh(geo, mat)
+  mesh.visible = false
+  return { mesh, dispose: () => (geo.dispose(), mat.dispose()) }
+}
+
+/** the stroma's colour as the laser charges (0 → 1): the eye's own cyan, violet, magenta, orange, white-hot */
+const STROMA = ['#2fe0ff', '#8a5cff', '#ff2e9a', '#ff8a1f', '#fff1b8'].map((c) => new THREE.Color(c))
+/** the iris under it, heating from its deep blue to a deep ember, always well under the stroma's value so the spokes
+ * stay spokes (heated as brightly, they melted into one disc) */
+const IRIS_HEAT = ['#1d3ce8', '#2e1c9a', '#5a0f62', '#7a1420', '#8a2a08'].map((c) => new THREE.Color(c))
+const PUPIL = new THREE.Color('#0c0605')
+const PUPIL_HOT = new THREE.Color('#fff6e0')
+const RAYS = new THREE.Color('#ffd31f')
+const RAYS_HOT = new THREE.Color('#fff6c8')
+const WHITE = new THREE.Color('#ffffff')
+/** the beam's glow round its white core: the stroma's magenta (in the white-hot stroma's own colour it read as a plain
+ * white bar) */
+const BEAM = new THREE.Color('#ff2e7a')
+const ramp = (stops: THREE.Color[], k: number, out: THREE.Color) => {
+  const x = Math.min(0.9999, Math.max(0, k)) * (stops.length - 1)
+  const i = Math.floor(x)
+  return out.lerpColors(stops[i]!, stops[i + 1]!, x - i)
+}
+
+/**
+ * The laser's charge on the eye (the shared Eye's iris group, `g`: its children are the stroma's spokes, the iris, the
+ * pupil and the glint; the eyeball's rays are a sibling): the stroma runs through STROMA and spins, pulsing toward
+ * white faster as it fills; the iris heats; the pupil closes, and turns white-hot while the beam is on; the rays
+ * brighten. At charge 0 every colour is the eye's own. Returns the stroma's colour (for the glow and the beam).
+ */
+function chargeEye(g: THREE.Group, charge: number, spin: number, beam: number, t: number, out: THREE.Color) {
+  const [spokes, iris, pupil] = g.children as THREE.Mesh[]
+  const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (2 + 10 * charge) * t)
+  ramp(STROMA, charge, out).lerp(WHITE, 0.35 * charge * charge * pulse + 0.5 * beam)
+  if (spokes) {
+    ;(spokes.material as THREE.MeshBasicMaterial).color.copy(out)
+    spokes.rotation.z = spin
+  }
+  if (iris) {
+    const m = iris.material as THREE.MeshStandardMaterial
+    ramp(IRIS_HEAT, charge, m.color)
+    m.emissive.copy(m.color).multiplyScalar(0.3 * charge)
+  }
+  if (pupil) {
+    const k = 1 - 0.45 * charge
+    pupil.scale.set(k, k, 0.35)
+    ;(pupil.material as THREE.MeshStandardMaterial).color.lerpColors(PUPIL, PUPIL_HOT, beam)
+  }
+  const rays = g.parent?.children.find((o) => (o as THREE.Mesh).material instanceof THREE.MeshBasicMaterial) as THREE.Mesh | undefined
+  if (rays) (rays.material as THREE.MeshBasicMaterial).color.lerpColors(RAYS, RAYS_HOT, charge * (0.4 + 0.6 * pulse))
+  return out
+}
+
+/** The laser's beam (a white-hot core in an additive glow, a unit long up +y, scaled to length), a flare where it hits
+ * the ground, and a scorch there that fades after. */
+function laserBeam() {
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true)
+  cyl.translate(0, 0.5, 0)
+  const ball = new THREE.SphereGeometry(1, 16, 12)
+  const disc = new THREE.CircleGeometry(1, 28)
+  const coreMat = new THREE.MeshBasicMaterial({ color: '#fffbe8' })
+  // (normal blending: added onto the light background, the glow saturated to plain white)
+  const glowMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false })
+  const flareMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
+  const scorchMat = new THREE.MeshBasicMaterial({ color: '#2a1030', transparent: true, opacity: 0, depthWrite: false })
+  const core = new THREE.Mesh(cyl, coreMat)
+  const glow = new THREE.Mesh(cyl, glowMat)
+  const flare = new THREE.Mesh(ball, flareMat)
+  const scorch = new THREE.Mesh(disc, scorchMat)
+  scorch.rotation.x = -Math.PI / 2
+  const beam = new THREE.Group()
+  beam.add(core, glow, flare)
+  const group = new THREE.Group()
+  group.add(beam, scorch)
+  return {
+    group,
+    beam,
+    core,
+    glow,
+    flare,
+    scorch,
+    dispose: () => {
+      for (const g of [cyl, ball, disc]) g.dispose()
+      for (const m of [coreMat, glowMat, flareMat, scorchMat]) m.dispose()
+    },
+  }
+}
+
 /**
  * A paper tree for the climb clip (shown only then): a faceted cardboard trunk flaring at its foot, standing where the
  * cíclope's feet meet it once it pitches up (TREE_X), two short branches out to the back and sides with clumps of
@@ -500,8 +597,10 @@ const CICLOPE_ANIM: AnimSpec = {
     { key: 'eat', label: 'Eat' },
     { key: 'display', label: 'Display' },
     { key: 'climb', label: 'Climb a tree' },
+    { key: 'throw', label: 'Throw a stone' },
+    { key: 'laser', label: 'Laser eye' },
   ],
-  duration: Math.max(6.4, CLIMB_LENGTH),
+  duration: Math.max(6.4, CLIMB_LENGTH, THROW.length, LASER.length),
   channels: [
     { key: 'legs', label: 'Legs', value: 1 },
     { key: 'head', label: 'Head and jaw', value: 1 },
@@ -509,10 +608,10 @@ const CICLOPE_ANIM: AnimSpec = {
     { key: 'crest', label: 'Crest', value: 1 },
     { key: 'tail', label: 'Tail coil', value: 1 },
     { key: 'bob', label: 'Body (bob, rock, sway)', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'display', 'climb'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'display', 'climb', 'throw', 'laser'] },
   ],
 }
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, display: displayPose, climb: climbPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, display: displayPose, climb: climbPose, throw: throwPose, laser: laserPose } as const
 
 type Props = {
   cfg: ViewConfig
@@ -648,6 +747,13 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
   const flower = useMemo(() => paperFlower(model.food), [model])
   useEffect(() => () => flower.dispose(), [flower])
   const tree = useMemo(() => paperTree(), [])
+  const stone = useMemo(() => paperStone(), [])
+  useEffect(() => () => stone.dispose(), [stone])
+  const laser = useMemo(() => laserBeam(), [])
+  useEffect(() => () => laser.dispose(), [laser])
+  const outer = useRef<THREE.Group>(null)
+  const glow = useRef<THREE.PointLight>(null)
+  const fx = useMemo(() => ({ color: new THREE.Color(), p: new THREE.Vector3(), d: new THREE.Vector3(), hit: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), heat: 0 }), [])
   const turn = useRef<THREE.Group>(null)
   useEffect(() => () => tree.dispose(), [tree])
 
@@ -672,6 +778,48 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     if (turn.current) turn.current.rotation.y = tree.mesh.visible ? CLIMB_YAW : 0
     ;(turn.current ?? rig.group).updateMatrixWorld()
     updateEyes(state.camera, pose.blink)
+    // the thrown stone
+    stone.mesh.visible = pose.stone !== null
+    if (pose.stone) {
+      stone.mesh.position.set(...pose.stone.p)
+      stone.mesh.rotation.set(0.4, 0.2, -pose.stone.spin)
+    }
+    // the laser: the iris charging, the glow on the face, the beam from the eye to the ground
+    const now = freeze && at !== undefined ? at : anim.time
+    if (iris.current) chargeEye(iris.current, pose.charge, pose.spin, pose.beam, now, fx.color)
+    fx.heat = pose.beam > 0.01 ? 1 : Math.max(0, fx.heat - dt / 1.6)
+    const e = model.eyes[0]
+    const o = outer.current
+    if (e && o) {
+      rig.headAttach.getWorldQuaternion(fx.q)
+      fx.d.set(...e.n).applyQuaternion(fx.q).normalize()
+      fx.p.set(...e.p).applyMatrix4(rig.headAttach.matrixWorld).addScaledVector(fx.d, EYEBALL * model.eyeScale * 0.45)
+      if (glow.current) {
+        glow.current.position.copy(fx.p).addScaledVector(fx.d, 0.12)
+        o.worldToLocal(glow.current.position)
+        glow.current.color.copy(fx.color)
+        glow.current.intensity = 0.5 * pose.charge ** 2 + 1.0 * pose.beam
+      }
+      const len = fx.d.y < -0.02 ? Math.min(6, fx.p.y / -fx.d.y) : 6
+      fx.hit.copy(fx.p).addScaledVector(fx.d, len)
+      laser.beam.visible = pose.beam > 0.01
+      if (laser.beam.visible) {
+        const w = pose.beam * (1 + 0.12 * Math.sin(2 * Math.PI * 23 * now))
+        o.worldToLocal(laser.beam.position.copy(fx.p))
+        fx.q.setFromUnitVectors(fx.up, fx.d)
+        laser.beam.quaternion.copy(o.getWorldQuaternion(fx.q2).invert().multiply(fx.q))
+        laser.core.scale.set(0.007 * w, len, 0.007 * w)
+        laser.glow.scale.set(0.022 * w, len, 0.022 * w)
+        ;(laser.glow.material as THREE.MeshBasicMaterial).color.copy(BEAM)
+        laser.flare.position.set(0, len, 0)
+        laser.flare.scale.setScalar(0.075 * w * (1 + 0.3 * Math.sin(2 * Math.PI * 17 * now)))
+        ;(laser.flare.material as THREE.MeshBasicMaterial).color.copy(BEAM)
+        if (len < 6) o.worldToLocal(laser.scorch.position.copy(fx.hit).setY(0.004))
+      }
+      laser.scorch.visible = fx.heat > 0 && len < 6
+      laser.scorch.scale.setScalar(0.09)
+      ;(laser.scorch.material as THREE.MeshBasicMaterial).opacity = 0.55 * fx.heat
+    }
     flower.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
     if (shadow.current) {
       const k = 1 + pose.bob * 2
@@ -683,12 +831,16 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
   useEffect(() => () => shadowTex.dispose(), [shadowTex])
 
   return (
-    <group position={cfg.at.pos} rotation-y={cfg.at.yaw}>
+    <group ref={outer} position={cfg.at.pos} rotation-y={cfg.at.yaw}>
       {/* turned with its tree while climbing (CLIMB_YAW) */}
       <group ref={turn}>
         <primitive object={rig.group} />
         <primitive object={tree.mesh} />
+        <primitive object={stone.mesh} />
       </group>
+      <primitive object={laser.group} />
+      {/* the laser's glow on the face (always there, dark unless charging, so the lights never change count) */}
+      <pointLight ref={glow} intensity={0} distance={1.4} decay={2} />
       <primitive object={flower.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig would strand the eye on the old head */}
       <Fragment key={rig.group.uuid}>

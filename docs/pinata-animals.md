@@ -265,6 +265,14 @@ tassel, wing tabs.
   length. Make the trunk thin so the hands wrap round it, and turn the animal and its tree so the main camera sees it
   from its side and a little behind: straight from behind the body hides the limbs, and with the tree in front the
   trunk hides the animal. Come down by rewinding the way up.
+- **Throwing** (the cíclope's `throwPose`): the climb's foot IK drives it too. Rear up about the hind hips (a `pivot`
+  pose field) with the hind feet pinned where they stand, and give the stone to the hand the main cameras see (with the
+  far hand the wind-up was hidden). With short arms, wind back out to the side beside the head, not straight back
+  (behind the neck). Bend the head back down against the rear so the eye looks where the stone goes.
+- **Eye effects** (the cíclope's laser, `chargeEye`): change the shared Eye's iris per frame from the stage (its iris
+  group's children: stroma spokes, iris, pupil, glint), and return every colour to the eye's own at rest. Keep the
+  iris well darker than the stroma while it heats, or the spokes melt into one disc. On a light background an
+  additive glow saturates to white: blend a beam's glow normally, in a saturated colour round a white core.
 - An eat clip needs the mouth to reach the food: check it with forward kinematics on the pivots before posing. A
   toy's neck is short for its height (the llama's natural graze stops ~0.5 above the ground; lying the neck flat or
   stretching it read worse), so bring the food up to the mouth: the llama grazes a clump of tall paper grass shown
