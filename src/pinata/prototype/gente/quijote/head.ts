@@ -1,19 +1,21 @@
-// PROTOTYPE — throwaway look test (see ./index.ts): Don Quijote's head option B · Tallado. A carved and painted wooden
-// Quixote, like the folk carvings sold in Guanajuato: the face cut in long, angular planes (a convex block of chisel
-// planes cut out of a smooth long head, softened a little at the edges), a heavy carved brow over big deep-set painted
-// eyes, a long straight ridge of a nose flowing out of the brow, high cheekbone planes with gentle dips under them, the
-// moustache carved as two big upturned hooks of three strands each, and a long wavy beard in deep grooved locks to the
-// chest. Grey hair in grooved locks round the back, all of it under the basin. Mambrino's basin carved in facets and
-// painted silver-grey, with painted rivets and the half-moon notch. Paint (matte folk colours, the wood's grain
-// showing through): ./b.paint.ts. Everything here is in the kit's coordinates (facing +x, y up); the stage stretches
-// the figure [0.9, 1.12, 0.9], so the face is built a little wide and short. Node-safe: baked on the dev server.
+// PROTOTYPE — throwaway look test (see ../gente.ts): Don Quijote's head, the one the user picked from five options
+// (the others are in the history: commits fafe81f, bd093e0). A carved and painted wooden Quixote, like the folk
+// carvings sold in Guanajuato: the face cut in long, angular planes, a heavy carved brow over big deep-set painted eyes,
+// a short nose carved as a clean pyramid (two flat sides and a flat underside meeting at a crisp ridge and a point),
+// high cheekbone planes with gentle dips under them, the moustache carved as two big upturned hooks of three strands
+// each, and a long wavy beard in deep grooved locks to the chest. The chin, lower lip and beard are one piece hinged
+// under the ears (the 'jaw' bone), so he can talk (the recite clip). Grey hair in grooved locks round the back, all of
+// it under Mambrino's basin: punched tin like his breastplate, no plume, fitted to his skull. Paint (matte folk colours,
+// the wood's grain and chisel marks in the relief): ./headPaint.ts. Everything here is in the kit's coordinates (facing
+// +x, y up); the stage stretches the figure [0.9, 1.12, 0.9], so the face is built a little wide and short.
+// Node-safe: baked on the dev server.
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
-import { simplifyMesh } from '../../../paper/simplify'
-import { NO_INFO, SIDES, add, cross, fieldWith, grown, lerp3, meshOf, norm, smax, sub, unionOf, within } from '../../../humano/body'
-import type { QuijoteHead } from './types'
+import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
+import { simplifyMesh } from '../../paper/simplify'
+import { NO_INFO, SIDES, add, cross, fieldWith, grown, lerp3, meshOf, norm, smax, sub, unionOf, within } from '../../humano/body'
+import type { Kit } from '../../humano/body'
 
-// ── numbers the paint (./b.paint.ts) reads ──────────────────────────────────────────────────────────────────────
+// ── numbers the paint (./headPaint.ts) reads ──────────────────────────────────────────────────────────────────────
 export const B_EYE = { y: 1.553, z: 0.061, r: 0.037 }
 /** the lids' edges, as a fraction of the eye's radius above (upper) and below (lower) its middle */
 export const B_LIDS = { upper: 0.3, lower: -0.56 }
@@ -189,20 +191,22 @@ export interface NoseSpec {
   stacheDy: number
 }
 
-/** head B's first nose: a long straight ridge from the brow to the tip */
-export const NOSE_B: NoseSpec = {
+/** the nose: a clean carved pyramid (the user picked it from five, then asked for it more angular, and without the
+ * nostril balls) */
+const NOSE: NoseSpec = {
   ridge: [
     [0.166, 1.596],
-    [0.258, 1.462],
+    [0.236, 1.478],
   ],
-  spread: [0.463, 0.463],
-  round: 0.0045,
-  tip: { at: [0.249, 1.46], r: 0.011 },
-  under: [-0.3, -0.95],
-  drop: 0.004,
-  wing: [0.212, 1.473],
-  wingR: [0.013, 0.0095, 0.01],
-  stacheDy: 0,
+  spread: [0.56, 0.64],
+  round: 0.0012,
+  tip: { at: [0.236, 1.478], r: 0 },
+  under: [-0.26, -0.97],
+  underK: 0.003,
+  drop: 0,
+  // (where the crease from the nose's base starts)
+  wing: [0.204, 1.47],
+  stacheDy: 0.012,
 }
 
 /**
@@ -271,16 +275,22 @@ function nose(spec: NoseSpec): Part[] {
   return parts
 }
 
-export const B_FACE_FIELD = (spec: NoseSpec = NOSE_B) => fieldOf([carvedCore(spec), BROW(), ...nose(spec)])
+export const B_FACE_FIELD = (spec: NoseSpec = NOSE) => fieldOf([carvedCore(spec), BROW(), ...nose(spec)])
 
-/** head B with a nose */
-export function makeHead(spec: NoseSpec, name: string): QuijoteHead {
-  return { name, build: (K, ctx) => buildHead(K, ctx, spec) }
+/** what the head gets from the figure (read-only; don't import ./quijote.ts, which imports this file) */
+export interface HeadContext {
+  /** the basin's bone: a child of 'head' (the clips wobble it) */
+  hatBone: string
+  /** the jaw's bone: a child of 'head', hinged under the ears (rotating it about −z drops the chin) */
+  jawBone: string
 }
 
-export const HEAD = makeHead(NOSE_B, 'Tallado · carved folk figure')
+/** the head: face, eyes, hair, moustache on the head; chin, lower lip and beard on the jaw; the basin on its bone */
+export function buildHead(K: Kit, ctx: HeadContext) {
+  build(K, ctx, NOSE)
+}
 
-function buildHead(K: Parameters<QuijoteHead['build']>[0], ctx: Parameters<QuijoteHead['build']>[1], spec: NoseSpec) {
+function build(K: Kit, ctx: HeadContext, spec: NoseSpec) {
   {
     const PLAIN = B_FACE_FIELD(spec)
     // the face without its nose, for laying the moustache on the lip (a long nose hangs over it)
@@ -435,7 +445,7 @@ function buildHead(K: Parameters<QuijoteHead['build']>[0], ctx: Parameters<Quijo
   }
 }
 
-function basin(K: Parameters<QuijoteHead['build']>[0], bone: string) {
+function basin(K: Kit, bone: string) {
   const { bowlR, bowlH, brimR, holeR, notchR, sz } = B_BASIN
   const M = basinMatrix()
   // the bowl: a smooth lathe, bottom to top (faces outward): a beaded foot ring, the wall, a dome over the crown
@@ -481,87 +491,4 @@ function basin(K: Parameters<QuijoteHead['build']>[0], bone: string) {
   brim.translate(0, -0.008, 0)
   brim.rotateY(B_BASIN.notchYaw)
   K.rigid('bHelmet', brim.scale(1, 1, sz).applyMatrix4(M), bone)
-}
-
-/** nose options for head B (the user liked its wood and asked for a nose job): B1…B4, each head B with another nose */
-export const NOSES: Record<'B1' | 'B2' | 'B3' | 'B4', NoseSpec> = {
-  // the classic Quijote: long and thin, a gentle hook in the upper bridge, a pointed tip dipping a little
-  B1: {
-    ridge: [
-      [0.166, 1.598],
-      [0.2, 1.585],
-      [0.23, 1.56],
-      [0.252, 1.522],
-      [0.264, 1.482],
-      [0.266, 1.458],
-      [0.261, 1.442],
-    ],
-    spread: [0.36, 0.36, 0.36, 0.36, 0.34, 0.32, 0.3],
-    round: 0.005,
-    tip: { at: [0.256, 1.448], r: 0.0085 },
-    under: [-0.5, -0.87],
-    drop: 0.0,
-    wing: [0.212, 1.468],
-    wingR: [0.012, 0.009, 0.009],
-    stacheDy: 0,
-  },
-  // roman and bony: a high hard bump on the bridge, broad planed sides, long and straight below it
-  B2: {
-    ridge: [
-      [0.166, 1.598],
-      [0.214, 1.568],
-      [0.221, 1.553],
-      [0.27, 1.462],
-    ],
-    spread: [0.58, 0.58, 0.57, 0.54],
-    round: 0.0042,
-    tip: { at: [0.26, 1.461], r: 0.012 },
-    bump: { c: [0.207, 1.568, 0], r: [0.013, 0.014, 0.016] },
-    under: [-0.3, -0.95],
-    drop: 0.005,
-    wing: [0.215, 1.472],
-    wingR: [0.015, 0.011, 0.012],
-    stacheDy: 0,
-  },
-  // long and drooping: a thin bridge running far down, the tip hanging over the moustache, narrow wings
-  B3: {
-    ridge: [
-      [0.166, 1.598],
-      [0.21, 1.538],
-      [0.246, 1.482],
-      [0.267, 1.44],
-      [0.269, 1.418],
-    ],
-    spread: [0.33, 0.33, 0.33, 0.34, 0.32],
-    round: 0.005,
-    tip: { at: [0.26, 1.424], r: 0.01 },
-    under: [-0.6, -0.8],
-    drop: 0.0,
-    wing: [0.211, 1.462],
-    wingR: [0.011, 0.008, 0.008],
-    stacheDy: 0,
-  },
-  // smaller and carved as a clean pyramid: three flat planes (two sides and the underside) meeting in crisp edges
-  // and a pointed tip, its base a triangle on the face from the brow down to the cheeks; no wings
-  B4: {
-    ridge: [
-      [0.166, 1.596],
-      [0.236, 1.478],
-    ],
-    spread: [0.56, 0.64],
-    round: 0.0012,
-    tip: { at: [0.236, 1.478], r: 0 },
-    under: [-0.26, -0.97],
-    underK: 0.003,
-    drop: 0,
-    // (where the crease from the nose's base starts)
-    wing: [0.204, 1.47],
-    stacheDy: 0.012,
-  },
-}
-export const NOSE_HEADS: Record<'B1' | 'B2' | 'B3' | 'B4', QuijoteHead> = {
-  B1: makeHead(NOSES.B1, 'Tallado · aquiline nose'),
-  B2: makeHead(NOSES.B2, 'Tallado · roman nose'),
-  B3: makeHead(NOSES.B3, 'Tallado · long drooping nose'),
-  B4: makeHead(NOSES.B4, 'Tallado · smaller, softer nose'),
 }

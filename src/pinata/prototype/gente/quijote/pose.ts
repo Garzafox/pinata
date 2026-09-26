@@ -1,6 +1,6 @@
 // PROTOTYPE — throwaway look test (see ./quijote.ts): Don Quijote's own clip, "Tilting at windmills" (a 7.6 s loop).
 // He stands noble, lance planted and chin up; spots the giant and points the lance at it; crouches and couches the
-// lance, charges on the spot (knees pumping, the plume streaming back); lunges; hits (a jolt up the lance) and is
+// lance, charges on the spot (knees pumping); lunges; hits (a jolt up the lance) and is
 // flung back, then staggers about dizzy, the head wobbling and Mambrino's basin sliding round on it; and recovers his
 // noble pose. The pose is keyframed (key poses eased into one another) with the running, the jolt and the dizziness
 // laid over it. The right hand keeps the lance through the two-bone IK (../../mariachi/pose.ts `reach`): each key
@@ -356,8 +356,6 @@ export function tilting(t: number, a: Amounts): Pose {
     0.25 * DIZ * Math.sin(w * 0.5 - 0.5) * a.head,
     (-0.16 * DIZ * Math.cos(w - 0.9) - 0.22 * hit + 0.02 * RUN * Math.sin(run * 2 - 0.6)) * a.head,
   ]
-  // the plume streams back in the charge and whips about at the hit and in the dizziness
-  rot.plume = [(0.25 * DIZ * Math.sin(w - 1.8) + 0.3 * buzz) * a.head, 0, (0.35 * RUN + 0.12 * RUN * Math.sin(run * 2 - 1.2) + 0.3 * DIZ * Math.cos(w - 1.8) + 0.4 * hit) * a.head]
 
   return { rot, curl: { R: 0.95, L: k.cL * a.hands }, lift }
 }
@@ -416,9 +414,8 @@ function recite(t0: number, a: Amounts): Pose {
   rot.neck = [0, 0.1 * Math.sin(t * 0.55) * a.head, 0.08 * lineStart * a.head]
   rot.head = [0.05 * Math.sin(t * 0.8) * a.head, 0.12 * Math.sin(t * 0.43 + 1) * a.head, (0.14 * lineStart - 0.06 * stress * Math.sin(t * 8) - 0.05 * (1 - armOn)) * a.head]
   rot.jaw = [0, 0, -0.2 * open * a.head]
-  // the basin shifts a touch with the head's bobs; the plume sways
+  // the basin shifts a touch with the head's bobs
   rot.basin = [0.02 * Math.sin(t * 3.1) * a.head, 0, -0.03 * lineStart * a.head]
-  rot.plume = [0.1 * Math.sin(t * 2.3) * a.head, 0, 0.12 * Math.sin(t * 1.7 + 1) * a.head]
 
   // the free arm: the gesture of the line being said, easing from the hip and back
   const lift: Euler3 = STAND.lift as Euler3

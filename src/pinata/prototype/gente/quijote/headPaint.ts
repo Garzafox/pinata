@@ -1,12 +1,13 @@
-// PROTOTYPE — throwaway look test (see ./b.ts): head option B's materials, a carved figure in matte folk paint. The
-// face warm peach-ochre with round rosy spots on the cheeks and a red lip, shallow gouge marks all over (bump); the
-// grey carving (hair, brows, moustache, beard) with a darker wash sinking into its grooves, the wood's grain showing
-// through the grey and a little bare wood where the paint wore off the crests; big painted eyes, a thin black outline
-// round each; the basin painted silver-grey over its facets, painted rivets, a dark painted line round the brim.
+// PROTOTYPE — throwaway look test (see ./head.ts): the head's materials, a carved figure in matte folk paint. The face
+// warm peach-ochre with round rosy spots on the cheeks and a red lip; the wood in the relief (bump): grain lines along
+// the face, ring bands, long chisel cuts, gouges and pores, fading with distance, the colour following the grain and
+// the paint worn paler on the ridges; the grey carving (hair, brows, moustache, beard) with a darker wash sinking into
+// its grooves, grained faintly; big painted eyes, a thin black outline round each, glancing and blinking; a dark mouth
+// with painted teeth behind the jaw; the basin in punched tin, dented and worn.
 import * as THREE from 'three'
-import { type PaintSpec, paintMaterial } from '../../../humano/paint'
-import { BEARD_W, B_BASIN, B_BEARD, B_EYE, B_LIDS, HAIR_LOCKS, JAW_CUT, LOCKS, MOUTH, WAVE } from './b'
-import type { HeadPaint } from './types'
+import { type PaintSpec, paintMaterial } from '../../humano/paint'
+import { BEARD_W, B_BASIN, B_BEARD, B_EYE, B_LIDS, HAIR_LOCKS, JAW_CUT, LOCKS, MOUTH, WAVE } from './head'
+import type { Materials, PaintedEyes } from '../../humano/paint'
 
 const f = (x: number) => x.toFixed(4)
 const vec3 = (hex: string) => `vec3(${[1, 3, 5].map((i) => f(parseInt(hex.slice(i, i + 2), 16) / 255)).join(', ')})`
@@ -204,7 +205,8 @@ const HELMET: PaintSpec = {
   envIntensity: 0.6,
 }
 
-export const paint: HeadPaint = (env, eyes) => {
+/** every piece key ./head.ts makes; `eyes` are the stage-driven glance/blink uniforms */
+export function headMaterials(env: THREE.Texture | null, eyes: PaintedEyes): Materials {
   const P = (s: PaintSpec) => paintMaterial(s, env)
   const mask = P(MASK)
   const grey = P(greySpec(NO_CREST))

@@ -1,8 +1,7 @@
 // PROTOTYPE — throwaway look test (see ./gente.ts): one candidate human per variant on a plain stage, or all of them in a
 // row. Copied from ../humano/HumanoStage.tsx.
 // ?variant=viejito|pinatero|chinelo|curandera|alebrijero|calavera|quijote|sancho|luchador|mariposa (← / →, or the bar)
-// ?view=front|threequarter|side|face|torso|legs|back|withfox|lineup|heads (Don Quijote's head options side by side)
-// ?head=A|B|C|D|E Don Quijote's head option (↑ / ↓, or the second bar; see ./quijote/heads/index.ts)
+// ?view=front|threequarter|side|face|below|torso|legs|back|withfox|lineup
 // ?clip=idle|walk|wave|hands|special (the character's own clip; also in the animation panel) · ?freeze=1 holds a
 // relaxed standing pose (screenshots).
 // ?wire=1 starts in the panel's mesh-only view.
@@ -22,10 +21,9 @@ import { CLIPS, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import { type Gente, type GenteVariant, VARIANTS } from './gente'
 import { MOTIONS, PAINTS } from './looks'
 import { poseOf } from './posing'
-import { ALL_HEAD_KEYS, HEAD_KEYS, HEAD_NAMES, type HeadKey, NOSE_KEYS } from './quijote/heads'
 import s from './Gente.module.css'
 
-export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'below' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'noses' | 'nosesSide'
+export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'below' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup'
 
 interface ViewConfig {
   bg: string
@@ -46,11 +44,6 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   torso: { bg: '#f4efe6', cam: [1.9, 1.25, -1.3], target: [0.05, 0.98, 0], fov: 30 },
   legs: { bg: '#f4efe6', cam: [1.2, 0.5, -1.7], target: [0.03, 0.25, 0], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
-  // Don Quijote's heads in a row (his figure stands 1.12 tall: the heads at ~1.78)
-  heads: { bg: '#f4efe6', cam: [7.6, 2.2, -0.8], target: [0, 1.9, 0], fov: 26 },
-  // head B's noses in a row: three-quarter from the front, and in profile (each figure turned to face left)
-  noses: { bg: '#f4efe6', cam: [5.9, 1.95, -1.2], target: [0, 1.78, 0], fov: 23 },
-  nosesSide: { bg: '#f4efe6', cam: [5.6, 1.85, 0], target: [0, 1.78, 0], fov: 22 },
   lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
 
@@ -140,16 +133,15 @@ const GENTE_ANIM: AnimSpec = {
   ],
 }
 
-export function GenteBody({ variant, head, anim, freeze, hide }: { variant: GenteVariant; head?: HeadKey; anim: AnimControls; freeze: boolean; hide?: RegExp }) {
-  // only Don Quijote has head options; the others bake as before (same cache key)
-  const h = useBaked('gente', ...((variant === 'quijote' && head ? [variant, head] : [variant]) as [GenteVariant, HeadKey?]))
-  return h ? <GenteModel h={h} anim={anim} freeze={freeze} hide={hide} /> : null
+export function GenteBody({ variant, anim, freeze }: { variant: GenteVariant; anim: AnimControls; freeze: boolean }) {
+  const h = useBaked('gente', variant)
+  return h ? <GenteModel h={h} anim={anim} freeze={freeze} /> : null
 }
 
-function GenteModel({ h, anim, freeze, hide }: { h: Gente; anim: AnimControls; freeze: boolean; hide?: RegExp }) {
+function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze: boolean }) {
   const env = useRoomEnv()
   const group = useMemo(() => {
-    const { mats, eyes } = PAINTS[h.variant](env, h.head)
+    const { mats, eyes } = PAINTS[h.variant](env)
     const g = new THREE.Group()
     // the bones, each at its pivot relative to its parent's, unrotated
     const byName = new Map(h.bones.map((b, i) => [b.name, i]))
@@ -167,7 +159,6 @@ function GenteModel({ h, anim, freeze, hide }: { h: Gente; anim: AnimControls; f
     g.updateMatrixWorld(true)
     const skeleton = new THREE.Skeleton(bones)
     for (const p of h.pieces) {
-      if (hide?.test(p.key)) continue
       const mat = mats[p.key]
       if (!mat) console.warn(`[gente/${h.variant}] no material for ${p.key}`)
       const m = new THREE.SkinnedMesh(p.geo, mat ?? new THREE.MeshNormalMaterial())
@@ -198,7 +189,7 @@ function GenteModel({ h, anim, freeze, hide }: { h: Gente; anim: AnimControls; f
       }
     }
     return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), dispose }
-  }, [h, env, hide])
+  }, [h, env])
   useEffect(() => () => group.dispose(), [group])
   useFrame((_, dt) => {
     advance(anim, dt)
@@ -263,51 +254,12 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
   )
 }
 
-/** Don Quijote's head options: a second bar, ↑ / ↓ */
-function HeadBar({ head, view, anim }: { head: HeadKey; view: GenteView; anim: AnimControls }) {
-  const navigate = useNavigate()
-  const i = ALL_HEAD_KEYS.indexOf(head)
-  const go = (d: number) =>
-    navigate({ to: '/prototype/gente', search: { variant: 'quijote', head: ALL_HEAD_KEYS[(i + d + ALL_HEAD_KEYS.length) % ALL_HEAD_KEYS.length]!, view, clip: anim.clip in CLIPS || anim.clip === 'special' ? (anim.clip as HumanoClip | 'special') : undefined }, replace: true })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable) return
-      if (e.key === 'ArrowUp') (e.preventDefault(), go(-1))
-      if (e.key === 'ArrowDown') (e.preventDefault(), go(1))
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  })
-  if (!import.meta.env.DEV) return null
-  return (
-    <div className={`${sw.bar} ${s.headBar}`}>
-      <button type="button" onClick={() => go(-1)} aria-label="Previous head">
-        ▲
-      </button>
-      <span>
-        Head {head} ({HEAD_NAMES[head]})
-      </span>
-      <button type="button" onClick={() => go(1)} aria-label="Next head">
-        ▼
-      </button>
-    </div>
-  )
-}
-
-/** in the heads view, the options stand this far apart along z */
-const HEADS_GAP = 0.9
-/** in the noses views, head B's nose options stand this far apart */
-const NOSES_GAP = 0.62
-/** the knight's lance and shield, left out of the heads view so they don't cross the faces */
-const PROPS = /^(lance|pennant|tin|shield|grip)$/
-
-export function GenteStage({ variant, head = 'A', view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; head?: HeadKey; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
+export function GenteStage({ variant, view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
   // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
   // and the fox comparison keep the scene's own scale
   const cfg = useMemo(() => {
     const c = VIEWS[view]
-    const k = view === 'lineup' || view === 'withfox' || view === 'heads' || view === 'noses' || view === 'nosesSide' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
+    const k = view === 'lineup' || view === 'withfox' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
     return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
   }, [view, variant])
@@ -331,20 +283,8 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
               <GenteBody variant={v.key} anim={anim} freeze={freeze} />
             </group>
           ))
-        ) : view === 'noses' || view === 'nosesSide' ? (
-          NOSE_KEYS.map((k, i) => (
-            <group key={k} position={[0, 0, ((NOSE_KEYS.length - 1) / 2 - i) * NOSES_GAP]} rotation-y={view === 'nosesSide' ? Math.PI / 2 : 0}>
-              <GenteBody variant="quijote" head={k} anim={anim} freeze={freeze} hide={PROPS} />
-            </group>
-          ))
-        ) : view === 'heads' ? (
-          HEAD_KEYS.map((k, i) => (
-            <group key={k} position={[0, 0, ((HEAD_KEYS.length - 1) / 2 - i) * HEADS_GAP]}>
-              <GenteBody variant="quijote" head={k} anim={anim} freeze={freeze} hide={PROPS} />
-            </group>
-          ))
         ) : (
-          <GenteBody variant={variant} head={head} anim={anim} freeze={freeze} />
+          <GenteBody variant={variant} anim={anim} freeze={freeze} />
         )}
         {view === 'withfox' && (
           <group position={FOX_AT}>
@@ -358,14 +298,9 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
       <div className={s.label}>
         {view === 'lineup'
           ? `${VARIANTS.map((v) => v.key).join(' · ')} (left → right from the front)`
-          : view === 'noses' || view === 'nosesSide'
-            ? `Head B's noses, left → right: ${NOSE_KEYS.map((k) => `${k} ${HEAD_NAMES[k]}`).join('  ·  ')}`
-            : view === 'heads'
-            ? `Don Quijote's heads, left → right: ${HEAD_KEYS.map((k) => `${k} ${HEAD_NAMES[k]}`).join('  ·  ')}`
-            : `${VARIANTS.find((v) => v.key === variant)!.name}${variant === 'quijote' ? ` · head ${head}` : ''}`}
+            : `${VARIANTS.find((v) => v.key === variant)!.name}`}
       </div>
-      {bar && view !== 'lineup' && view !== 'heads' && view !== 'noses' && view !== 'nosesSide' && <VariantBar variant={variant} view={view} anim={anim} />}
-      {bar && variant === 'quijote' && view !== 'lineup' && view !== 'heads' && view !== 'noses' && view !== 'nosesSide' && <HeadBar head={head} view={view} anim={anim} />}
+      {bar && view !== 'lineup' && <VariantBar variant={variant} view={view} anim={anim} />}
     </div>
   )
 }

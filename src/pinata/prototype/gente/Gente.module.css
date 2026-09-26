@@ -15,8 +15,3 @@
   font: 600 13px system-ui, sans-serif;
   pointer-events: none;
 }
-
-/* the head options' bar sits above the variant bar */
-.headBar {
-  bottom: 64px !important;
-}

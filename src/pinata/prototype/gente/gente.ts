@@ -7,7 +7,7 @@
 //   curandera  · the vet: a burnished black-clay (barro negro) sun mask, a rebozo, a bundle of herbs
 //   alebrijero · the builder: a copal-wood alebrije mask painted in Oaxacan dots, an apron, a chisel
 //   calavera   · the night visitor: a sugar-skull mask with a cempasúchil crown, a flat printed dress
-//   quijote    · Don Quijote: a gaunt carved face under Mambrino's brass basin, punched-tin armour, a lance; tall, thin
+//   quijote    · Don Quijote: a carved wooden face with a talking jaw under Mambrino's tin basin, punched-tin armour, a lance; tall, thin
 //   sancho     · Sancho Panza: a round jolly bearded face, a straw hat, a peasant's vest and saddlebag; short, round
 //   luchador   · a kid: a papier-mâché luchador helmet-mask, a cape, boots
 //   mariposa   · a kid: a monarch-butterfly mask with antennae, paper wings on her back
@@ -21,7 +21,6 @@ import { buildCurandera } from './curandera/curandera'
 import { buildLuchador } from './luchador/luchador'
 import { buildMariposa } from './mariposa/mariposa'
 import { buildPinatero } from './pinatero/pinatero'
-import type { HeadKey } from './quijote/heads'
 import { buildQuijote } from './quijote/quijote'
 import { buildSancho } from './sancho/sancho'
 import { buildViejito } from './viejito/viejito'
@@ -41,9 +40,9 @@ export const VARIANTS: { key: GenteVariant; name: string }[] = [
   { key: 'mariposa', name: 'Mariposa · a kid' },
 ]
 
-export type Gente = Figure<GenteVariant> & { head?: HeadKey }
+export type Gente = Figure<GenteVariant>
 
-const BUILDERS: Record<GenteVariant, (head?: HeadKey) => Figure<string>> = {
+const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
   viejito: buildViejito,
   pinatero: buildPinatero,
   chinelo: buildChinelo,
@@ -56,7 +55,6 @@ const BUILDERS: Record<GenteVariant, (head?: HeadKey) => Figure<string>> = {
   mariposa: buildMariposa,
 }
 
-/** `head`: a head option, for the characters that have them (Don Quijote: ./quijote/heads) */
-export function buildGente(variant: GenteVariant = 'viejito', head?: HeadKey): Gente {
-  return { ...BUILDERS[variant](head), variant, head }
+export function buildGente(variant: GenteVariant = 'viejito'): Gente {
+  return { ...BUILDERS[variant](), variant }
 }
