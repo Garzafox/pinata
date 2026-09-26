@@ -9,8 +9,6 @@
 // ?clip=walk (default) | idle | eat | moo — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison); ?wire=1 shows the triangles.
 // ?panel=0 hides the animation panel (for walk strips of the live animation).
-// ?variant=A (default) | B | C — PROTOTYPE v3: three head-and-neck answers (A hung head, B toy head with a collar ruff,
-// C proud head with a blaze), flipped with the floating bar at the bottom or ←/→.
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -18,7 +16,6 @@ import { VacaStage } from '~/pinata/prototype/vaca/VacaStage'
 
 export const Route = createFileRoute('/prototype/vaca')({
   validateSearch: z.object({
-    variant: z.enum(['A', 'B', 'C']).catch('A'),
     view: z.enum(['side', 'threequarter', 'front', 'back', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
@@ -36,6 +33,6 @@ export const Route = createFileRoute('/prototype/vaca')({
 })
 
 function Vaca() {
-  const { variant, view, freeze, paper, flaps, mesh, wire, knobs, clip, at, panel } = Route.useSearch()
-  return <VacaStage variant={variant} view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} mesh={mesh} wire={wire ?? false} knobs={knobs} clip={clip} at={at} panel={panel !== 0} />
+  const { view, freeze, paper, flaps, mesh, wire, knobs, clip, at, panel } = Route.useSearch()
+  return <VacaStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} mesh={mesh} wire={wire ?? false} knobs={knobs} clip={clip} at={at} panel={panel !== 0} />
 }
