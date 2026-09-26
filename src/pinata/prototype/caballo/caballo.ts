@@ -2698,9 +2698,9 @@ const clampPose = (p: CaballoPose): CaballoPose => ({
   // the neck
   tailSwing: [Math.max(-0.5, Math.min(0.5, p.tailSwing[0])), Math.max(-0.45, Math.min(0.45, p.tailSwing[1]))],
   tailLift: [Math.max(-0.03, Math.min(0.9, p.tailLift[0])), Math.max(-0.05, Math.min(0.6, p.tailLift[1]))],
-  // (small: the locks lie on the neck; lifted far they flare off the crest as loose sticks)
-  maneLift: Math.max(0, Math.min(0.18, p.maneLift)),
-  maneBack: Math.max(-0.06, Math.min(0.16, p.maneBack)),
+  // (the paper strips can fly well off the neck in the canter; the walk and idle stay far below these)
+  maneLift: Math.max(0, Math.min(0.32, p.maneLift)),
+  maneBack: Math.max(-0.06, Math.min(0.38, p.maneBack)),
 })
 
 /** The four-beat walk on the spot, with a slow breath under it. */
@@ -2761,11 +2761,12 @@ export function canterPose(t: number, headYaw = 0, a: CaballoAmount = CABALLO_AM
     earOut: [0.02, 0.02],
     tailSwing: [a.tail * 0.08 * Math.sin(ph + 0.9), a.tail * 0.14 * Math.sin(ph + 0.2)],
     tailLift: [a.tail * (0.55 + 0.12 * Math.sin(ph - 1.2)), a.tail * (0.3 + 0.15 * Math.sin(ph - 2))],
-    // (lifting back off the neck at the top of each stride)
-    maneLift: a.mane * (0.11 + 0.06 * Math.sin(ph - 1.5)),
-    maneBack: a.mane * (0.1 + 0.05 * Math.sin(ph - 1.8)),
-    maneWave: a.mane * 0.1,
-    maneTime: ph,
+    // (streaming back in the wind of the gait and lifting off the neck at the top of each stride, a strong ripple running
+    // down the crest twice a stride, so the strips flow rather than swing as one curtain)
+    maneLift: a.mane * (0.19 + 0.1 * Math.sin(ph - 1.5)),
+    maneBack: a.mane * (0.27 + 0.1 * Math.sin(ph - 1.8)),
+    maneWave: a.mane * 0.26,
+    maneTime: 2 * ph,
     hip,
     knee,
     jaw: 0,
@@ -2906,8 +2907,9 @@ export function eatPose(t: number, headYaw = 0, a: CaballoAmount = CABALLO_AMOUN
   })
 }
 
-/** the mane's ripple: this many waves along the crest at once */
+/** the mane's ripple: this many waves along the crest at once, and how much more of it the strips' lower bones take */
 const RIPPLE = 1.3
+const TIP_WHIP = 1.6
 /** the body pitches about this point (the barrel's middle) */
 const PITCH_C: V3 = [-0.12, 0.8, 0]
 const maneAxis = new THREE.Vector3(...MANE_CREST_DIR)
@@ -2942,7 +2944,8 @@ export function applyPose(bones: THREE.Bone[], pose: CaballoPose, rig: CaballoRi
   for (const m of rig.mane) {
     const vary = 0.75 + 0.5 * m.phase
     const off = (m.phase - 0.5) * lowered
-    const wave = pose.maneWave * Math.sin(pose.maneTime + 2 * Math.PI * RIPPLE * m.u + 1.2 * m.phase - (m.level === 1 ? 0.9 : 0))
+    // (the lower bone takes more of the ripple, a beat later: the tips whip after the roots)
+    const wave = (m.level ? TIP_WHIP : 1) * pose.maneWave * Math.sin(pose.maneTime + 2 * Math.PI * RIPPLE * m.u + 1.2 * m.phase - (m.level === 1 ? 1.1 : 0))
     const swing = (m.level ? -0.5 * pose.maneBack * vary + 0.16 * off : maneGravity(m.u) * lowered * (1 + 0.24 * (m.phase - 0.5)) - pose.maneBack * (1 + 0.25 * m.tier) * vary) + wave
     const lift = (m.level ? 0.4 : 1 - 0.2 * m.tier) * pose.maneLift * vary + (m.level ? 0 : 0.5 * (Math.abs(pose.maneWave) + wave))
     bones[m.bone]!.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, swing), q2.setFromAxisAngle(maneAxis, -MANE_Z * lift))
