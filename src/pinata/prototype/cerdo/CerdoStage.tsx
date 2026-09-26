@@ -65,6 +65,8 @@ const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
 const EYE: EyeStyle = {
   // small (pigs have small eyes), well under the burro's
   scale: 0.8,
+  // half the segments: at this size a piñata eye looks the same, in about a quarter of the triangles
+  detail: 0.5,
   mound: false,
   iris: 0.64,
   rim: 'pink',

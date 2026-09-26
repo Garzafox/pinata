@@ -35,10 +35,13 @@ export const VOX = 0.0227
 /** Mesher cell size. */
 const MESH_H = 0.0105
 /**
- * The body's simplification: the surface moves at most 0.002 (a fifth of a mesher cell). The normals' weight is what
- * the tiles need: lower, the paper along a band's edge picks up notches of the neighbouring plane's tiles.
+ * The body's simplification: the surface moves at most 0.006 (about half a mesher cell), 82k → 16k triangles. At 0.002
+ * with the normals weighed 8 (the burro's) it kept 34k, and side by side the renders, the belt's edges, the face and the
+ * open mouth look the same; at 0.008 (13.6k) the tiles round the brow and the ear roots start to jumble. The normals'
+ * weight is what the tiles need: much lower, the paper along a band's edge picks up notches of the neighbouring plane's
+ * tiles. (The locked ink features barely count: under 3.5k vertices.)
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, planeBias: 4 } }
 /** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 

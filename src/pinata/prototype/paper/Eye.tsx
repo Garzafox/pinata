@@ -16,6 +16,10 @@ export interface EyeSpec {
 export interface EyeStyle {
   /** overall size (the socket grows with it) */
   scale: number
+  /** the spheres' and rings' segment counts × this (default 1): a small eye far from the camera looks the same with
+   * far fewer triangles. Only what doesn't shape the outline: seen head-on, a sphere's outline is its rows (its poles
+   * are up and down), which stay; its columns and the rings' tube sections thin. The cerdo draws its eyes at 0.5. */
+  detail?: number
   /** seat the eye on a raised mound */
   mound: boolean
   /** iris radius as a fraction of the eyeball's */
@@ -74,6 +78,9 @@ export const EYEBALL = 0.058
  * further over the eye (both lids), rotation.z slants it further (× `inner`, as `tilt`). */
 export type LidRef = (which: 'upper' | 'lower', g: THREE.Group | null, inner: number) => void
 
+/** a segment count `n` at `detail` (see EyeStyle), never under `min` */
+const seg = (n: number, detail = 1, min = 4) => Math.max(min, Math.round(n * detail))
+
 /** `cam` is the camera position in the same space as the eye spec. */
 export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle; lidRef?: LidRef }) {
   const { quaternion, iris, inner } = useMemo(() => {
@@ -97,12 +104,12 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
       {style.rim === 'pink' ? (
         <>
           <mesh position-z={0.014}>
-            <torusGeometry args={[style.rimRadius ?? 0.07, style.rimTube ?? 0.014, 12, 40]} />
+            <torusGeometry args={[style.rimRadius ?? 0.07, style.rimTube ?? 0.014, seg(12, style.detail), seg(40, style.detail, 28)]} />
             <meshStandardMaterial color={style.rimColors?.[0] ?? '#b3262f'} roughness={0.8} />
           </mesh>
           {(style.innerTube ?? 0.008) > 0 && (
             <mesh position-z={0.02}>
-              <torusGeometry args={[0.057, style.innerTube ?? 0.008, 10, 40]} />
+              <torusGeometry args={[0.057, style.innerTube ?? 0.008, seg(10, style.detail), seg(40, style.detail, 28)]} />
               <meshStandardMaterial color={style.rimColors?.[1] ?? '#f3a6b0'} roughness={0.8} />
             </mesh>
           )}
@@ -110,35 +117,35 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
       ) : (
         <>
           <mesh position-z={0.016} scale={[1, 1, 1.3]}>
-            <torusGeometry args={[style.rimRadius ?? 0.068, style.rimTube ?? 0.013, 12, 40]} />
+            <torusGeometry args={[style.rimRadius ?? 0.068, style.rimTube ?? 0.013, seg(12, style.detail), seg(40, style.detail, 28)]} />
             <meshStandardMaterial color={style.rimColors?.[0] ?? '#6e1420'} roughness={0.75} />
           </mesh>
           <mesh position-z={0.024}>
-            <torusGeometry args={[0.0585, 0.0035, 8, 40]} />
+            <torusGeometry args={[0.0585, 0.0035, seg(8, style.detail), seg(40, style.detail, 28)]} />
             <meshStandardMaterial color={style.rimColors?.[1] ?? '#f2d2cf'} roughness={0.8} />
           </mesh>
         </>
       )}
       <mesh scale={[1, 1, 0.5]}>
-        <sphereGeometry args={[EYEBALL, 32, 16]} />
+        <sphereGeometry args={[EYEBALL, seg(32, style.detail, 12), 16]} />
         <meshStandardMaterial color={style.ball ?? '#ffffff'} roughness={0.5} />
       </mesh>
       <group position={[iris[0], iris[1], 0.024]}>
         <mesh scale={[1, 1, 0.35]}>
-          <sphereGeometry args={[ir, 32, 16]} />
+          <sphereGeometry args={[ir, seg(32, style.detail, 12), 16]} />
           <meshStandardMaterial color={style.irisColor ?? '#5b2410'} roughness={0.45} />
         </mesh>
         <mesh position-z={style.pupilLift ?? 0.009} scale={[1, style.pupilAspect ?? 1, 0.35]}>
-          <sphereGeometry args={[ir * (style.pupil ?? 0.5), 24, 12]} />
+          <sphereGeometry args={[ir * (style.pupil ?? 0.5), seg(24, style.detail, 10), 12]} />
           <meshStandardMaterial color="#0c0605" roughness={0.4} />
         </mesh>
         <mesh position={[ir * (style.glint?.[0] ?? 0.32), ir * (style.glint?.[1] ?? 0.36), 0.017]}>
-          <sphereGeometry args={[ir * 0.2, 12, 8]} />
+          <sphereGeometry args={[ir * 0.2, seg(12, style.detail, 6), 8]} />
           <meshBasicMaterial color="#ffffff" />
         </mesh>
       </group>
-      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} lidRef={lidRef} />}
-      {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} />}
+      {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} lidRef={lidRef} detail={style.detail} />}
+      {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} detail={style.detail} />}
     </group>
   )
 }
@@ -153,6 +160,7 @@ function Lid({
   inner,
   lower = false,
   lidRef,
+  detail,
 }: {
   ir: number
   irisY: number
@@ -160,6 +168,7 @@ function Lid({
   inner: number
   lower?: boolean
   lidRef?: LidRef
+  detail?: number
 }) {
   const r = EYEBALL * 1.04
   const edge = Math.min(r * 0.95, irisY + ir * (1 - 2 * lid.cover))
@@ -172,13 +181,13 @@ function Lid({
       <group ref={lidRef && ((g: THREE.Group | null) => lidRef(lower ? 'lower' : 'upper', g, inner))}>
         <group rotation-x={-(lid.arch ?? 0)}>
           <mesh>
-            <sphereGeometry args={[r, 32, 10, 0, Math.PI * 2, 0, theta]} />
+            <sphereGeometry args={[r, seg(32, detail, 28), seg(10, detail), 0, Math.PI * 2, 0, theta]} />
             <meshStandardMaterial color={lid.color} roughness={0.9} />
           </mesh>
           {/* the lash line: a band just below the lid's edge, a hair under the lid so the lid covers all but that band */}
           {lid.line && (
             <mesh scale={0.992}>
-              <sphereGeometry args={[r, 32, 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05]} />
+              <sphereGeometry args={[r, seg(32, detail, 28), 4, 0, Math.PI * 2, theta - 0.05, lid.line.width + 0.05]} />
               <meshStandardMaterial color={lid.line.color} roughness={0.9} />
             </mesh>
           )}
