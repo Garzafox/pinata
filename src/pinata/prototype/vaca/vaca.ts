@@ -310,6 +310,8 @@ const JOWL = { c: [-0.05, -0.15, 0] as V3, r: [0.16, 0.15, 0.135] as V3, k: 0.1 
  * hinge fade (JAW.fade), so they ride the head, not the jaw, and below the ears' roots. Their outer edge stands ~0.07
  * past the cranium's side (at 0.03 past, the user's "more volume in the cheeks" barely showed head-on). */
 const CHEEK = { c: [0.05, -0.1, 0.155] as V3, r: [0.155, 0.125, 0.11] as V3, k: 0.08 }
+/** v6: the lower face's fill either side of the bridge, between the cheeks and the pad (head-local centre, radii, blend) */
+const MUZZLE_FILL = { c: [0.27 + SNOUT * 0.6, -0.05, 0.075] as V3, r: [0.14, 0.1, 0.1] as V3, k: 0.08 }
 /** v4: the jowls fuller too (× x, y, z): a rounder, deeper back corner of the jaw in profile */
 const JOWL_FULL: V3 = [1.08, 1.1, 1.15]
 /** the lower jaw: a tapering tube from under the jowls forward to a full chin under the nose pad, reaching nearly as
@@ -609,6 +611,9 @@ function bodyParts(): Part[] {
   // the face narrows under the eyes (a round tube squeezed side to side), then flares into the wide nose pad
   const faceTube = tube('face', [hat([0.06, 0.0, 0]), hat([0.3 + SNOUT, -0.015, 0])], [0.15 * HEAD_K * SLIM.d, 0.108 * HEAD_K * SLIM.d], 0.07, hdir([0, 1, 0]))
   parts.push(squashed(faceTube, HEAD_C, [0, 0, 1], FACE_SQUEEZE))
+  // v6: the lower face fuller either side of the bridge just above the pad (squeezed to FACE_SQUEEZE all the way down,
+  // the face pinched in there head-on and from above, a waist between the cheeks and the pad)
+  for (const side of [1, -1]) parts.push(ellipsoid('face', hat([MUZZLE_FILL.c[0], MUZZLE_FILL.c[1], MUZZLE_FILL.c[2] * side]), hr(MUZZLE_FILL.r), MUZZLE_FILL.k, HEAD_AXES))
   parts.push(MUZZLE, MUZZLE_FLARE)
   // the lower jaw: full at the jowls, tapering to a tight chin tucked under the pad, blended into both
   const jaw = tube('chin', JAW_TUBE.map(([x, y]) => hat([x, y, 0])), JAW_TUBE.map(([, , r], i) => r * HEAD_K * (i === 0 ? SLIM.d : 1)), JAW_K, hdir([0, 1, 0]))
