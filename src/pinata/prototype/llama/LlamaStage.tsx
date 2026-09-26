@@ -1,4 +1,4 @@
-// PROTOTYPE — la llama on a plain stage (?view=side|threequarter|front|withfox, plus close-up views, ?clip=walk|idle|pronk|eat,
+// PROTOTYPE — la llama on a plain stage (?view=side|threequarter|front|withfox, plus close-up views, ?clip=walk|idle|pronk|eat|spit,
 // ?freeze=1), with the animation panel. Same paper, lights and eye as the burro, the fox and the colibrí so they read as
 // one world; `withfox` stands it next to the fox. The views' background is a pale sky tint (the ivory wool would vanish
 // on white).
@@ -37,6 +37,9 @@ import {
   REGIONS,
   TAIL_BONE,
   applyPose,
+  HEAD_FWD,
+  SPIT,
+  spitPose,
   eatPhase,
   eatPose,
   idlePose,
@@ -207,6 +210,7 @@ const LLAMA_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'pronk', label: 'Pronk' },
     { key: 'eat', label: 'Eat' },
+    { key: 'spit', label: 'Spit' },
   ],
   duration: 8,
   channels: [
@@ -220,7 +224,41 @@ const LLAMA_ANIM: AnimSpec = {
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose, eat: eatPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, pronk: pronkPose, eat: eatPose, spit: spitPose } as const
+
+/**
+ * The spit clip's spit (llama space): a glob that leaves the lips at SPIT.release along the head's forward at `speed`
+ * with a `lift` upward, falls under `g`, stretched along its flight, `drops` smaller droplets trailing it `lag` s
+ * apart; where it lands, a splat spreads to `splat` across in `grow` s and fades out over `fade` s.
+ */
+const SPIT_FX = { speed: 2.1, lift: 1.25, g: -7.5, r: 0.042, drops: 4, lag: 0.04, splat: 0.11, grow: 0.12, fade: [0.8, 1.6] as [number, number] }
+/** a bright lime, so the glob reads in flight against the sky and the paper */
+const SPIT_COLOR = '#a9e36f'
+
+/** The spit's meshes: the glob, its trailing droplets, the splat and the splat's specks. */
+function spitMeshes() {
+  const geo = new THREE.SphereGeometry(1, 16, 10)
+  const disc = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2)
+  const flying = new THREE.MeshStandardMaterial({ color: SPIT_COLOR, roughness: 0.25, transparent: true, opacity: 0.88 })
+  const landed = new THREE.MeshStandardMaterial({ color: SPIT_COLOR, roughness: 0.3, transparent: true, opacity: 0.85, depthWrite: false })
+  const glob = new THREE.Mesh(geo, flying)
+  const drops = Array.from({ length: SPIT_FX.drops }, () => new THREE.Mesh(geo, flying))
+  const splat = new THREE.Group()
+  splat.add(new THREE.Mesh(disc, landed))
+  // specks thrown round the splat
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.4 * Math.sin(i * 7.1)
+    const d = new THREE.Mesh(geo, landed)
+    // (the splat group is scaled across only, so a speck's height is its own: flat drops, not upright sticks)
+    const k = 0.12 + 0.08 * ((i * 37) % 3)
+    d.position.set(Math.cos(a) * (1.35 + 0.3 * (i % 2)), 0, Math.sin(a) * (1.35 + 0.3 * (i % 2)))
+    d.scale.set(k, 0.006, k)
+    splat.add(d)
+  }
+  const group = new THREE.Group()
+  group.add(glob, ...drops, splat)
+  return { group, glob, drops, splat, landed, dispose: () => (geo.dispose(), disc.dispose(), flying.dispose(), landed.dispose()) }
+}
 
 /**
  * The eat clip's clump of tall grass, in front of the llama where its grazing mouth reaches (llama space): `n` paper
@@ -384,6 +422,22 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
     const held = freeze && at !== undefined
     const t = held ? at : anim.time
     const pose = freeze && !held ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](t, cfg.headYaw, amount)
+    // the spit: once released, where it left the lips and how fast, found by posing the rig at the release
+    const spitting = (!freeze || held) && clip === 'spit'
+    const su = ((t % SPIT.period) + SPIT.period) % SPIT.period
+    const flying = spitting && su >= SPIT.release
+    if (flying) {
+      applyPose(rig.bones, spitPose(t - su + SPIT.release, cfg.headYaw, amount))
+      rig.group.updateMatrixWorld()
+      fx.p.set(...llama.lips)
+      rig.headAttach.localToWorld(fx.p)
+      rig.group.worldToLocal(fx.p)
+      rig.headAttach.getWorldQuaternion(fx.q)
+      rig.group.getWorldQuaternion(fx.q2)
+      fx.q.premultiply(fx.q2.invert())
+      fx.v.set(...HEAD_FWD).applyQuaternion(fx.q).multiplyScalar(SPIT_FX.speed)
+      fx.v.y += SPIT_FX.lift
+    }
     applyPose(rig.bones, pose)
     // the tongue only while the mouth is open: shut, it would peek through the lips' hairline gap
     rig.tongue.visible = pose.jaw > TONGUE_SHOWS
@@ -398,6 +452,39 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
         grass.current.rotation.set(0.05 * tug * Math.sin(anim.time * 40), 0, -0.06 * tug)
       }
     }
+    spit.group.visible = flying
+    if (flying) {
+      // a ballistic arc from the lips until it lands, then a splat that spreads and fades
+      const tau = su - SPIT.release
+      const g = SPIT_FX.g
+      const land = (fx.v.y + Math.sqrt(fx.v.y * fx.v.y - 2 * g * (fx.p.y - 0.004))) / -g
+      const at = (s: number, out: THREE.Vector3) => out.copy(fx.p).addScaledVector(fx.v, s).setY(fx.p.y + fx.v.y * s + 0.5 * g * s * s)
+      const inAir = tau < land
+      spit.glob.visible = inAir
+      if (inAir) {
+        at(tau, spit.glob.position)
+        fx.dir.copy(fx.v).setY(fx.v.y + g * tau).normalize()
+        spit.glob.quaternion.setFromUnitVectors(fx.up, fx.dir)
+        spit.glob.scale.set(SPIT_FX.r, SPIT_FX.r * 1.7, SPIT_FX.r)
+      }
+      spit.drops.forEach((d, i) => {
+        const s = tau - (i + 1) * SPIT_FX.lag
+        d.visible = s > 0 && s < land
+        if (!d.visible) return
+        at(s, d.position)
+        const r = SPIT_FX.r * (0.55 - 0.1 * i)
+        d.scale.set(r, r, r)
+      })
+      const since = tau - land
+      spit.splat.visible = since >= 0 && since < SPIT_FX.fade[1]
+      if (spit.splat.visible) {
+        at(land, spit.splat.position).setY(0.004)
+        const k = SPIT_FX.splat * (0.3 + 0.7 * Math.min(1, since / SPIT_FX.grow))
+        spit.splat.scale.set(k, 1, k)
+        const f = Math.min(1, Math.max(0, (since - SPIT_FX.fade[0]) / (SPIT_FX.fade[1] - SPIT_FX.fade[0])))
+        spit.landed.opacity = 0.85 * (1 - f)
+      }
+    }
     if (shadow.current) {
       // the shadow shrinks as the body lifts off (the pronk) and tightens a touch as it dips
       const k = 1 - Math.max(-0.05, Math.min(0.35, pose.bob * 2.5))
@@ -407,6 +494,9 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
 
   const shadowTex = useMemo(() => shadowTexture(), [])
   useEffect(() => () => shadowTex.dispose(), [shadowTex])
+  const spit = useMemo(() => spitMeshes(), [])
+  useEffect(() => () => spit.dispose(), [spit])
+  const fx = useMemo(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), dir: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), [])
   const grass = useRef<THREE.Group>(null)
   const grassMesh = useMemo(() => flapMesh(grassBlades(), GRASS_LOOK), [])
   useEffect(
@@ -440,6 +530,7 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
           rig.headAttach,
         )}
       </Fragment>
+      <primitive object={spit.group} visible={false} />
       {/* the grass pivots about its root, so it bends rather than slides */}
       <group ref={grass} position={GRASS.at} visible={false}>
         <primitive object={grassMesh} position={[-GRASS.at[0], 0, -GRASS.at[2]]} />

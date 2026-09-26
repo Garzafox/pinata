@@ -119,6 +119,8 @@ const hlocal = (p: V3): V3 => {
   return [q[0] * HC + q[1] * HS, -q[0] * HS + q[1] * HC, q[2]]
 }
 const HEAD_AXES: [V3, V3, V3] = [hdir([1, 0, 0]), hdir([0, 1, 0]), [0, 0, 1]]
+/** the head's forward (the muzzle's direction), rest pose */
+export const HEAD_FWD = HEAD_AXES[0]
 /** the blunt muzzle (head-local): a softly tapered rounded box, short (it stands out from the cranium about half as
  * far as the burro's), narrowing toward its blunt front, its top easing down toward the nose; `round` is its corners'
  * radius, `half` its half-width at the back and the front */
@@ -1046,7 +1048,7 @@ function face(f: Field, eyeScale: number) {
     return 1 - NOSTRIL_SHADE.dark * k * k * (3 - 2 * k)
   }
   const nose = hitSurface(f, hat(MUZZLE_END), hdir([1, 0.2, 0])).p
-  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, tongue }
+  return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, tongue, lips: hat(front) }
 }
 
 // ── flaps ───────────────────────────────────────────────────────────────────
@@ -1289,6 +1291,8 @@ export interface Llama {
   hair: Flap[]
   /** the tongue (rides the jaw): an ellipsoid's centre, radii and axes, rest-pose llama space */
   tongue: { c: V3; r: V3; axes: [V3, V3, V3] }
+  /** the front of the lips (rest pose, rides the head): where the spit leaves from */
+  lips: V3
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1345,7 +1349,7 @@ const LEG_TOE_BIAS = 0.6
 export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Llama {
   const parts = bodyParts()
   const plain = llamaField(parts)
-  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare, tongue } = face(plain, eyeScale)
+  const { eyes, nose, mouth, carve, inkAt, lineAt, shadeAt, jawShare, tongue, lips } = face(plain, eyeScale)
   const f = carve(plain)
   const b = bounds(parts, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
@@ -1442,7 +1446,7 @@ export function buildLlama(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f), hair: topknotHair(f), tongue }
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards(f), hair: topknotHair(f), tongue, lips }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1682,6 +1686,52 @@ export function eatPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): 
     // little each time with a sideways grind
     jaw: a.head * (JAW_OPEN.bite * bite + JAW_OPEN.chew * chewing * Math.max(0, chew)),
     jawSide: a.head * 0.06 * chewing * Math.sin(2 * Math.PI * EAT.chew * t - Math.PI / 2),
+  }
+}
+
+/**
+ * The spit (s from the clip's start, a `period` cycle): standing, then the wind-up (`wind`: the ears pin back, the
+ * head rears up and back, a few quick chomps gather it), the snap (`snap`: the head throws forward and down, the jaw
+ * pops open at `release`, when the spit leaves the lips; see Spit in ./LlamaStage.tsx), the follow-through, then a
+ * smug recovery: head up, a little shake, the ears coming back up.
+ */
+export const SPIT = { period: 4.6, wind: [0.3, 1.25] as [number, number], snap: [1.25, 1.45] as [number, number], release: 1.4, settle: [1.6, 2.4] as [number, number] }
+
+/** The spit clip: see SPIT. */
+export function spitPose(t: number, headYaw = 0, a: LlamaAmount = LLAMA_AMOUNT): LlamaPose {
+  const u = ((t % SPIT.period) + SPIT.period) % SPIT.period
+  // 0 … 1 rearing back through the wind-up, released by the snap
+  const rear = smooth(SPIT.wind[0], SPIT.wind[1] - 0.25, u) * (1 - smooth(SPIT.snap[0], SPIT.snap[1], u))
+  // 0 … 1 thrown forward by the snap, easing back as it settles
+  const thrust = smooth(SPIT.snap[0], SPIT.snap[1], u) * (1 - smooth(SPIT.settle[0], SPIT.settle[1], u))
+  // the gathering chomps: three quick closes of the jaw while reared back
+  const g = (u - (SPIT.wind[0] + 0.3)) / 0.55
+  const chomp = g > 0 && g < 1 ? Math.max(0, Math.sin(g * 3 * Math.PI)) : 0
+  // the pop: the jaw opens just before the release and shuts soon after
+  const pop = Math.exp(-(((u - SPIT.release) / 0.07) ** 2))
+  // smug: head up, a little shake that dies away, the ears slowly back up
+  const smug = smooth(SPIT.settle[0], SPIT.settle[1], u) * (1 - smooth(SPIT.period - 0.5, SPIT.period, u))
+  const shake = u > SPIT.settle[0] ? Math.sin((u - SPIT.settle[0]) * 18) * Math.exp(-(u - SPIT.settle[0]) * 3.5) : 0
+  const ears = Math.max(rear, thrust, 1 - smooth(SPIT.settle[0], SPIT.period - 0.6, u)) * smooth(SPIT.wind[0] - 0.2, SPIT.wind[0] + 0.15, u)
+  const breath = Math.sin((2 * Math.PI * t) / 3.4)
+  return {
+    ...FROZEN,
+    bob: a.bob * (-0.005 * (1 - breath) - 0.012 * thrust),
+    breath: 1 + a.bob * 0.01 * breath,
+    // rocking back onto the haunches for the wind-up, forward with the throw
+    pitch: a.bob * (0.035 * rear - 0.03 * thrust),
+    neckLow: a.neck * (0.14 * rear - 0.2 * thrust),
+    neckHigh: a.neck * (0.22 * rear - 0.12 * thrust),
+    nod: a.head * (0.3 * rear - 0.3 * thrust + 0.03 * chomp + 0.16 * smug),
+    headYaw: headYaw + a.head * 0.1 * shake,
+    // ears pinned flat back: the llama's warning
+    earBack: [a.ears * 0.95 * ears, a.ears * 0.95 * ears],
+    earOut: [a.ears * 0.2 * ears, a.ears * 0.2 * ears],
+    tailSwing: 0,
+    tailLift: a.tail * (0.25 * rear + 0.1 * thrust),
+    // braced: the front legs push forward a touch as it rears
+    hip: [a.legs * 0.08 * rear, a.legs * 0.08 * rear, -a.legs * 0.04 * rear, -a.legs * 0.04 * rear],
+    jaw: a.head * (0.06 * chomp + 0.3 * pop),
   }
 }
 
