@@ -315,36 +315,33 @@ function TecoloteModel({
         attach[i]!.add(m)
         flapMeshes.push(m)
       })
-    // the wings: each arm hinged at the shoulder on the body (its folded rest place is its mesh's own), and the hand,
-    // drawn open, turned back into the arm's folded frame and hinged at the wrist (see wingRig)
+    // the wings: each hinged at the shoulder on the body: folded, the plate on the flank (its mesh's own rest place);
+    // opening, the open wing, drawn in the wing's frame (turned back into the arm's folded one), grown out along its
+    // span, its hand hinged at the wrist (see wingRig)
     const wingPaper = wingSkin(owl, tileLook, disc)
     const pv = owl.wings.pivot
     const o = owl.wings.open
     const wings = ([0, 1] as const).map((side) => {
       const m = side ? -1 : 1
+      const [armGeo, innerGeo, outerGeo] = owl.wings.pieces.slice(side * 3, side * 3 + 3) as [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]
       const arm = new THREE.Group()
-      // the arm's plate laid flat as it opens: its baked `flat` positions as a morph target
-      const armGeo = owl.wings.pieces[side * 2]!
-      if (!armGeo.morphAttributes.position && armGeo.attributes.flat) {
-        armGeo.morphAttributes.position = [armGeo.attributes.flat as THREE.BufferAttribute]
-        armGeo.morphAttributes.normal = [armGeo.attributes.flatN as THREE.BufferAttribute]
-      }
       const armMesh = new THREE.Mesh(armGeo, wingPaper.material)
-      armMesh.updateMorphTargets()
       armMesh.position.set(-pv[0], -pv[1], -pv[2] * m)
       // the open frame back into the folded one (the inverse of the open turn, mirrored for the right)
       const frame = new THREE.Group()
       frame.quaternion.set(-o[0] * m, -o[1] * m, -o[2], o[3])
+      const grow = new THREE.Group()
       const wrist = new THREE.Group()
       wrist.position.set(0, 0, WRIST * m)
-      const handMesh = new THREE.Mesh(owl.wings.pieces[side * 2 + 1], wingPaper.material)
+      const handMesh = new THREE.Mesh(outerGeo, wingPaper.material)
       handMesh.position.set(0, 0, -WRIST * m)
       wrist.add(handMesh)
-      frame.add(wrist)
+      grow.add(new THREE.Mesh(innerGeo, wingPaper.material), wrist)
+      frame.add(grow)
       arm.add(armMesh, frame)
       attach[BODY_BONE]!.add(arm)
-      const at: WingRig = { armPos: new THREE.Vector3(), armQ: new THREE.Quaternion(), handQ: new THREE.Quaternion(), handGrow: 0, flat: 0 }
-      return { side, arm, armMesh, wrist, handMesh, at }
+      const at: WingRig = { armPos: new THREE.Vector3(), armQ: new THREE.Quaternion(), handQ: new THREE.Quaternion(), grow: 1, open: false }
+      return { side, arm, armMesh, frame, grow, wrist, at }
     })
     const group = new THREE.Group()
     group.add(body, ...shells)
@@ -413,9 +410,9 @@ function TecoloteModel({
       w.arm.position.copy(w.at.armPos)
       w.arm.quaternion.copy(w.at.armQ)
       w.wrist.quaternion.copy(w.at.handQ)
-      w.wrist.scale.set(1, 1, Math.max(0.02, w.at.handGrow))
-      w.handMesh.visible = w.at.handGrow > 0.01
-      if (w.armMesh.morphTargetInfluences) w.armMesh.morphTargetInfluences[0] = w.at.flat
+      w.grow.scale.set(1, 1, w.at.grow)
+      w.armMesh.visible = !w.at.open
+      w.frame.visible = w.at.open
     }
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
