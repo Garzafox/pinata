@@ -1,5 +1,5 @@
 // PROTOTYPE — el tecolote on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|hoot|fly,
-// ?disc=cream|marigold|cinnamon|pink, ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z:
+// ?disc=cream|marigold|cinnamon|pink, ?scheme=cobalto|rosa|naranja|cacao (the colours, see LOOKS), ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z:
 // any camera), with the animation panel.
 // Same paper, lights and eye as the fox and the gallo so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
@@ -26,6 +26,7 @@ import {
   BONES,
   DISCS,
   type Disc,
+  type Look,
   EYE_GROW,
   FOOD,
   FROZEN,
@@ -179,8 +180,8 @@ function paperGrasshopper(x: number, y: number) {
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper. */
-function tecoloteSkin(owl: Tecolote, paper: PaperMode, strips: StripLook, tiles: TileLook, eyeScale: number, disc: Disc) {
-  const colors = tecolotePaper(disc)
+function tecoloteSkin(owl: Tecolote, paper: PaperMode, strips: StripLook, tiles: TileLook, eyeScale: number, disc: Disc, scheme: Look) {
+  const colors = tecolotePaper(disc, scheme)
   if (paper === 'strips') {
     const keepOff = owl.eyes.map((e) => ({ p: e.p, r: 0.085 * eyeScale }))
     const p = stripPaper(owl.tiles, strips, colors, { keepOff, bare: BARE })
@@ -198,8 +199,8 @@ function tecoloteSkin(owl: Tecolote, paper: PaperMode, strips: StripLook, tiles:
 }
 
 /** The wings' paper: always the tile mosaic (they are rigid pieces of their own, see Wings in ./tecolote.ts). */
-function wingSkin(owl: Tecolote, tiles: TileLook, disc: Disc) {
-  const { material, texture } = tileMaterial(owl.wings.tiles, tiles, tecolotePaper(disc))
+function wingSkin(owl: Tecolote, tiles: TileLook, disc: Disc, scheme: Look) {
+  const { material, texture } = tileMaterial(owl.wings.tiles, tiles, tecolotePaper(disc, scheme))
   return { material: material as THREE.Material, dispose: () => (material.dispose(), texture.dispose()) }
 }
 
@@ -232,9 +233,11 @@ export type TecoloteMesh = 'simple' | 'full'
 function TecoloteBody({
   mesh,
   disc,
+  scheme,
   ...props
 }: {
   disc: Disc
+  scheme: Look
   cfg: ViewConfig
   freeze: boolean
   at?: number
@@ -245,13 +248,14 @@ function TecoloteBody({
   tileLook: TileLook
   anim: AnimControls
 }) {
-  const owl = useBaked('tecolote', bakers.tecolote, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  const owl = useBaked('tecolote', bakers.tecolote, EYE.scale, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY, scheme)
   const eye = useMemo(() => ({ ...EYE, scale: EYE.scale * EYE_GROW, lid: { ...EYE.lid!, color: DISCS[disc].lid } }), [disc])
-  return owl ? <TecoloteModel {...props} disc={disc} owl={owl} eye={eye} /> : null
+  return owl ? <TecoloteModel {...props} disc={disc} scheme={scheme} owl={owl} eye={eye} /> : null
 }
 
 function TecoloteModel({
   disc,
+  scheme,
   cfg,
   freeze,
   at,
@@ -264,6 +268,7 @@ function TecoloteModel({
   anim,
 }: {
   disc: Disc
+  scheme: Look
   cfg: ViewConfig
   freeze: boolean
   at?: number
@@ -276,7 +281,7 @@ function TecoloteModel({
   anim: AnimControls
 }) {
   const rig = useMemo(() => {
-    const skin = tecoloteSkin(owl, paper, look, tileLook, eye.scale, disc)
+    const skin = tecoloteSkin(owl, paper, look, tileLook, eye.scale, disc, scheme)
     const P = owl.rig.pivots
     // the bones, each at its pivot relative to its parent's
     const bones = BONES.map(() => new THREE.Bone())
@@ -318,7 +323,7 @@ function TecoloteModel({
     // the wings: each hinged at the shoulder on the body: folded, the plate on the flank (its mesh's own rest place);
     // opening, the open wing, drawn in the wing's frame (turned back into the arm's folded one), grown out along its
     // span, its hand hinged at the wrist (see wingRig)
-    const wingPaper = wingSkin(owl, tileLook, disc)
+    const wingPaper = wingSkin(owl, tileLook, disc, scheme)
     const pv = owl.wings.pivot
     const o = owl.wings.open
     const wings = ([0, 1] as const).map((side) => {
@@ -354,7 +359,7 @@ function TecoloteModel({
       }
     }
     return { group, bones, wings, headAttach: attach[HEAD_BONE]!, dispose }
-  }, [owl, paper, flaps, look, tileLook, eye.scale, disc])
+  }, [owl, paper, flaps, look, tileLook, eye.scale, disc, scheme])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => owl.body.dispose(), [owl])
 
@@ -460,6 +465,7 @@ const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0
 export function TecoloteStage({
   view,
   disc = 'cream',
+  scheme = 'cobalto',
   freeze,
   paper,
   flaps,
@@ -473,6 +479,8 @@ export function TecoloteStage({
   view: TecoloteView
   /** the facial disc's colour (see DISCS) */
   disc?: Disc
+  /** the colour scheme (see LOOKS) */
+  scheme?: Look
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
@@ -505,7 +513,7 @@ export function TecoloteStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <TecoloteBody disc={disc} cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        <TecoloteBody disc={disc} scheme={scheme} cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />

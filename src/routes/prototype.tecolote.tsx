@@ -5,6 +5,8 @@
 // withfox (next to the fox)
 // ?disc=cream (default: a pale ivory) | marigold (a bright cempasúchil orange) | cinnamon (a warm tawny) | pink (a soft
 // piñata pink) — the facial disc's colour.
+// ?scheme=cobalto (default: a cobalt alebrije on warm yellow) | rosa (a hot-pink piñata) | naranja (cempasúchil orange) |
+// cacao (the first, brown) — the colours over the same painted pattern.
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look;
 // ?flaps=1|0 — the silhouette flaps on/off; ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
 // ?clip=walk (default: the waddle) | idle (the head swivel) | eat (a paper grasshopper on a tuft) | hoot | fly (lift off, a circle, the
@@ -22,6 +24,7 @@ export const Route = createFileRoute('/prototype/tecolote')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     disc: z.enum(['marigold', 'cinnamon', 'cream', 'pink']).catch('cream'),
+    scheme: z.enum(['cobalto', 'rosa', 'naranja', 'cacao']).catch('cobalto'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
@@ -38,13 +41,14 @@ export const Route = createFileRoute('/prototype/tecolote')({
 })
 
 function Tecolote() {
-  const { view, disc, freeze, paper, flaps, mesh, knobs, clip, at, cam, target } = Route.useSearch()
+  const { view, disc, scheme, freeze, paper, flaps, mesh, knobs, clip, at, cam, target } = Route.useSearch()
   const camAt = useMemo(() => vec3(cam), [cam])
   const targetAt = useMemo(() => vec3(target), [target])
   return (
     <TecoloteStage
       view={view}
       disc={disc}
+      scheme={scheme}
       freeze={freeze ?? false}
       paper={paper}
       flaps={flaps}

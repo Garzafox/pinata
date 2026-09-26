@@ -668,7 +668,7 @@ function beakParts(S: Shape, F: BeakFrame): Part[] {
 const LOWER_END = 0.84
 
 // ── paint ───────────────────────────────────────────────────────────────────
-export const REGIONS = ['body', 'dark', 'belly', 'bar', 'bib', 'disc', 'rim', 'brow', 'turq', 'magenta', 'leg', 'beak', 'talon'] as const
+export const REGIONS = ['body', 'dark', 'belly', 'bar', 'bib', 'disc', 'rim', 'brow', 'turq', 'magenta', 'leg', 'beak', 'talon', 'sun', 'fire', 'leaf', 'violet'] as const
 export type Region = (typeof REGIONS)[number]
 export const PALETTE: Record<Region, Rgb> = {
   // a warm cacao / cinnamon brown, and a deeper one for the back's bars
@@ -686,7 +686,46 @@ export const PALETTE: Record<Region, Rgb> = {
   leg: [0xf1, 0xe2, 0xbe],
   beak: [0x3b, 0x3f, 0x4c],
   talon: [0x2a, 0x2a, 0x33],
+  // the alebrije's other colours (see LOOKS)
+  sun: [0xff, 0xd0, 0x3a],
+  fire: [0xff, 0x7a, 0x1e],
+  leaf: [0x8c, 0xcf, 0x3f],
+  violet: [0x7b, 0x4f, 0xd1],
 }
+
+/**
+ * The colour schemes (?look=): the body and its darker shade, the breast and trousers, and the accents recoloured over
+ * the same painted pattern (the flaps are baked in the look's colours, so each look bakes on its own). rosa: a hot
+ * pink piñata; cobalto: a cobalt alebrije on warm yellow; naranja: a cempasúchil orange; cacao: the first, brown.
+ */
+export type Look = 'rosa' | 'cobalto' | 'naranja' | 'cacao'
+export const LOOKS: Record<Look, Partial<Record<Region, Rgb>>> = {
+  rosa: {
+    body: [0xe8, 0x45, 0x8f],
+    dark: [0x9c, 0x1f, 0x5c],
+    bar: [0xe8, 0x45, 0x8f],
+    magenta: [0x7b, 0x4f, 0xd1],
+    violet: [0x3f, 0x2a, 0x9e],
+  },
+  cobalto: {
+    body: [0x2d, 0x56, 0xd6],
+    dark: [0x1b, 0x2b, 0x7c],
+    belly: [0xff, 0xe7, 0x9e],
+    leg: [0xff, 0xe7, 0x9e],
+    bar: [0x2d, 0x56, 0xd6],
+    turq: [0x22, 0xc7, 0xb8],
+    magenta: [0xe8, 0x45, 0x8f],
+    sun: [0xff, 0xf3, 0xe0],
+  },
+  naranja: {
+    body: [0xf0, 0x7c, 0x1c],
+    dark: [0xa8, 0x3a, 0x0e],
+    bar: [0xf0, 0x7c, 0x1c],
+    fire: [0xd8, 0x2a, 0x3c],
+  },
+  cacao: {},
+}
+const lookPalette = (look: Look): Record<Region, Rgb> => ({ ...PALETTE, ...LOOKS[look] })
 
 /** The facial disc's colour options (?disc=): each with its brow V and the eyes' lid in the disc's colour. cream (the
  * default, the user's pick): a pale ivory like the bib (its V a whiter cream); marigold: a bright cempasúchil orange;
@@ -700,8 +739,8 @@ export const DISCS: Record<Disc, { disc: Rgb; brow: Rgb; lid: string }> = {
 }
 /** no paper on the beak and talons */
 export const BARE_REGIONS: Region[] = ['beak', 'talon']
-export const tecolotePaper = (disc: Disc = 'cream'): Paper => ({
-  colors: REGIONS.map((r) => (r === 'disc' ? DISCS[disc].disc : r === 'brow' ? DISCS[disc].brow : PALETTE[r])),
+export const tecolotePaper = (disc: Disc = 'cream', look: Look = 'cobalto'): Paper => ({
+  colors: REGIONS.map((r) => (r === 'disc' ? DISCS[disc].disc : r === 'brow' ? DISCS[disc].brow : lookPalette(look)[r])),
   tileW: TILE_W,
   tileH: TILE_H,
   vox: VOX,
@@ -783,41 +822,82 @@ function faceRegion(p: V3, ctx: PaintCtx, jit: number): Region | null {
  * tile row; the back and flanks brown with a few dark bars; the wings banded across; the tufts' tips turquoise and
  * magenta; the tail barred; the trousers and toes cream.
  */
+/** the alebrije's accents, in the order its bands and rows run through them */
+const ACCENTS: Region[] = ['magenta', 'sun', 'turq', 'fire', 'leaf', 'violet']
+/** the breast's chevron rows (owl breast feathers, a V pointing down): how much a row rises per unit out from the
+ * middle, every how many tile rows a band starts and how many rows it is (two: a one-row band is thinner than the
+ * region grid's cells and breaks into scattered tiles), and the colours in turn (on the pale breast) */
+const CHEVRON = { rise: 0.55, every: 4, rows: 2, colors: ['magenta', 'turq', 'fire', 'violet'] as Region[] }
+/** the back's piñata rings: every how many tile rows, how many rows thick, cycling the accents; between them sparse
+ * single-tile dots */
+const RINGS = { every: 6, rows: 2, dots: 0.12 }
+/** the trousers' cuffs (y, whole tile rows): a magenta ring over the hock, a turquoise one over the toes */
+const CUFFS: [number, number, Region][] = [
+  [0.1, 0.125, 'magenta'],
+  [0.05, 0.075, 'turq'],
+]
+
+/** sparse single-tile dots (an alebrije's speckle) in the accents, on every other tile row */
+const dotAt = (p: V3, keep: number, seed: number): Region | null => {
+  const row = rowOf(p[1])
+  if (row % 2 !== 0) return null
+  const col = Math.floor((p[2] + 1) / TILE_W + (row % 4) * 0.5)
+  const deep = Math.floor((p[0] + 1) / TILE_W)
+  return hash(row, col, deep, seed) < keep ? ACCENTS[Math.floor(hash(row, col, deep, seed + 1) * ACCENTS.length)]! : null
+}
+
 function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCtx): Region {
   const { S } = ctx
-  if (name === 'legL' || name === 'legR') return info.a === LEG_SUB.talon ? 'talon' : 'leg'
+  if (name === 'legL' || name === 'legR') {
+    if (info.a === LEG_SUB.talon) return 'talon'
+    // (cuffs as whole rings on tile rows: no jitter)
+    if (info.a === LEG_SUB.trousers) for (const [lo, hi, r] of CUFFS) if (p[1] >= lo && p[1] < hi) return r
+    return 'leg'
+  }
   if (name === 'beak' || name === 'culmen') return toL(ctx.beak, p)[0] > BEAK_FACE_U + 0.03 ? 'beak' : 'disc'
   if (name === 'ruff') return faceRegion(p, ctx, jit) ?? 'body'
   if (name.startsWith('tuft')) {
     // (no pale inside: head-on it reads as a cat ear's)
     const t = info.t + jit
-    // a stepped tip band, magenta then turquoise at the points; a plum line up the outer edge, the rim running on
-    if (t > 0.84) return 'turq'
-    if (t > 0.64) return 'magenta'
+    // stepped bands up to the points (sun, fire, magenta, turquoise at the tips); a plum line up the outer edge, the
+    // rim running on
+    if (t > 0.86) return 'turq'
+    if (t > 0.72) return 'magenta'
+    if (t > 0.58) return 'fire'
+    if (t > 0.44) return 'sun'
     return info.r < TUFT_EDGE + jit * 0.3 ? 'rim' : 'body'
   }
   if (name === 'wingL' || name === 'wingR') {
-    // the shoulder's coverts darker than the flank (so the folded wing's outline reads), a turquoise and a magenta
-    // band across, the primaries dark with cream bars
+    // the shoulder's coverts darker than the flank (so the folded wing's outline reads), dotted; a rainbow of bands
+    // across (sun, turquoise, magenta, fire); the primaries dark with bars in the sun's colour
     const t = info.t + jit * 1.2
-    if (t < 0.22) return 'dark'
-    if (t < 0.38) return 'turq'
-    if (t < 0.54) return 'magenta'
+    if (t < 0.2) return dotAt(p, 0.2, 31) ?? 'dark'
+    if (t < 0.3) return 'sun'
+    if (t < 0.4) return 'turq'
+    if (t < 0.5) return 'magenta'
+    if (t < 0.6) return 'fire'
     // (the primaries dark, barred only here and there: their tips must read against the tail's paler fan)
-    return barAt(p, 3, 0.35, 5) ? 'belly' : 'dark'
+    return barAt(p, 3, 0.5, 5) ? 'sun' : 'dark'
   }
   if (name === 'openL' || name === 'openR') {
     // the open wing in the folded plate's colours, banded across it the same way: the flank's brown at the root, the
     // inner wing dark (its secondaries barred cream parallel to the trailing edge), a turquoise and a magenta band
     // across, then the primaries dark barred cream across the span (a stripe along the span read as a racing stripe)
+    // (the same rainbow as the folded plate, and the inner wing's coverts dotted)
     const t = info.t + jit * 0.8
     if (t < 0.08) return 'body'
-    if (t < 0.36) return info.r > 0.55 && Math.floor((info.r - 0.55) / 0.12) % 2 === 0 ? 'belly' : 'dark'
+    if (t < 0.3) return info.r > 0.55 ? (Math.floor((info.r - 0.55) / 0.12) % 2 === 0 ? 'sun' : 'dark') : (dotAt(p, 0.2, 37) ?? 'dark')
+    if (t < 0.37) return 'sun'
     if (t < 0.44) return 'turq'
-    if (t < 0.52) return 'magenta'
-    return Math.floor((t - 0.52) / 0.075) % 2 === 1 ? 'belly' : 'dark'
+    if (t < 0.51) return 'magenta'
+    if (t < 0.58) return 'fire'
+    return Math.floor((t - 0.58) / 0.075) % 2 === 1 ? 'sun' : 'dark'
   }
-  if (name === 'tail') return barAt(p, 2, 0.9, 7) ? 'belly' : 'body'
+  // the tail striped across in the accents, every other tile row
+  if (name === 'tail') {
+    const row = rowOf(p[1])
+    return row % 2 === 0 ? ACCENTS[(row / 2) % ACCENTS.length]! : 'body'
+  }
   if (name === 'head') {
     const f = faceRegion(p, ctx, jit)
     if (f) return f
@@ -829,12 +909,18 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3, ctx: PaintCt
   const front = p[0] - axisX(S, p[1])
   const bibLo = dishBottom - BIB.bottom
   if (front > 0.05 && p[1] + jit < dishBottom - BIB.top && p[1] + jit > bibLo && Math.abs(p[2]) + jit < BIB.w + BIB.spread * (p[1] - bibLo)) return 'bib'
-  // (no bars on the head: a row of them reads as a headband)
-  if (name === 'head') return 'body'
-  // the breast and belly: cream round the front, barred
+  // (no bars or rings on the head: a row of them reads as a headband; dots only)
+  if (name === 'head') return dotAt(p, RINGS.dots, 41) ?? 'body'
+  // the breast and belly: cream round the front, with rows of chevrons (a V pointing down) in the accents
   const ang = Math.atan2(Math.abs(p[2]), front)
-  if (ang + jit * 3 < 0.95 && p[1] < bibY + 0.02) return barAt(p, 3, 0.55, 13) ? 'bar' : 'belly'
-  return barAt(p, 4, 0.4, 17) ? 'dark' : 'body'
+  if (ang + jit * 3 < 0.95 && p[1] < bibY + 0.02) {
+    const row = rowOf(p[1] + CHEVRON.rise * Math.abs(p[2]))
+    return row % CHEVRON.every < CHEVRON.rows ? CHEVRON.colors[Math.floor(row / CHEVRON.every) % CHEVRON.colors.length]! : 'belly'
+  }
+  // the back and flanks: the body colour ringed like a piñata (whole tile rows, cycling the accents), dotted between
+  const row = rowOf(p[1])
+  if (row % RINGS.every < RINGS.rows) return ACCENTS[Math.floor(row / RINGS.every) % ACCENTS.length]!
+  return dotAt(p, RINGS.dots, 17) ?? 'body'
 }
 
 function paint(parts: Part[], min: V3, dims: V3, ctx: PaintCtx): Tiles {
@@ -1406,11 +1492,11 @@ function withMouth(geo: THREE.BufferGeometry, m: MouthPiece): THREE.BufferGeomet
 const FLAP_KEEP = [0, 0.12, 0, 0, 0.07, 0, 0, 0, 0.2, 0, 0.22, 0.22, 0.18, 0.18, 0, 0]
 /** a flap only where one bone holds this much of the skin (riding it rigidly, it would float off a bending joint) */
 const FLAP_SOLE = 0.95
-const FLAP_REGIONS: Region[] = ['body', 'dark', 'turq', 'magenta', 'leg']
+const FLAP_REGIONS: Region[] = ['body', 'dark', 'leg', ...ACCENTS]
 
 /** Silhouette flaps, grouped by the bone they ride on, thinned per bone (FLAP_KEEP); the body's hang down and back, the
  * tufts' point along the tuft. */
-function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[], wing: Part): Flap[][] {
+function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, avoid: { p: V3; r: number }[], wing: Part, palette: Record<Region, Rgb>): Flap[][] {
   const toward = norm([-0.55, -1, 0])
   const tufts = [tuftFrame(S, 1), tuftFrame(S, -1)]
   const flaps = outlineFlaps(
@@ -1435,7 +1521,7 @@ function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: Outlin
       if (b === HEAD_BONE && p[1] < S.head.c[1] + 0.03) return null
       // (the trousers' only on their outer sides, well above the feet: head-on a card off a leg's back floats)
       if (r === 'leg' && (p[1] < S.leg.hock[1] || Math.abs(p[2]) < S.leg.z[1])) return null
-      return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? PALETTE[r] : null
+      return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? palette[r] : null
     },
     (p) => {
       const b = dominant(weights(p))
@@ -1722,7 +1808,7 @@ const AO_MIN = 0.5
 const FACE_BIAS = 0.35
 
 /** `simplify`: null keeps the mesher's full grid. */
-export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Tecolote {
+export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, look: Look = 'cobalto'): Tecolote {
   const S = SHAPE
   const { parts: headless, legs, wings: wingParts } = headlessParts(S)
   const F = beakFrame(S, owlField(headless, legs))
@@ -1781,7 +1867,7 @@ export function buildTecolote(eyeScale: number, flapSettings: OutlineFlapSetting
   const ctx: PaintCtx = { S, eyes: fc.eyes.map((e) => e.p), beak: F }
   const tiles = paint(all, b.min, dims, ctx)
   const avoid = fc.eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale }))
-  const flaps = bodyFlaps(S, body, tiles, flapSettings, weights, avoid, wingParts[0])
+  const flaps = bodyFlaps(S, body, tiles, flapSettings, weights, avoid, wingParts[0], lookPalette(look))
   const wings = wingPieces(S, wingParts, ctx, simplify !== null)
   return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig, wings }
 }
