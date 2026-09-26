@@ -12,7 +12,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -392,15 +392,8 @@ function MurcielagoModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = m.flaps[i]!
-        if (!list.length) return
-        const fm = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(fm)
-        flapMeshes.push(fm)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: m.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     // inside the mouth, shown only while it's open: a pink tongue on the jaw, two small white canines on the head
     const mouthMats = [new THREE.MeshStandardMaterial({ color: '#e8708e', roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: '#fbf6ec', roughness: 0.4 })]
     const tongue = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mouthMats[0])
@@ -424,7 +417,7 @@ function MurcielagoModel({
     cloak.visible = false
     attach[0]!.add(cloak)
     const group = new THREE.Group()
-    group.add(body, ...wings)
+    group.add(body, ...wings, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       for (const fm of flapMeshes) {

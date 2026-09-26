@@ -13,7 +13,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -334,19 +334,19 @@ function VacaModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        for (const [list, flook] of [
-          [vaca.flaps[i]!, OUTLINE.look],
-          [vaca.cards[i]!, CARD_LOOK],
-        ] as const) {
-          if (!list.length) continue
-          const m = flapMesh(list, flook)
-          attach[i]!.add(m)
-          flapMeshes.push(m)
-        }
-      })
+    // every bone's flaps and cards in one mesh per look, each riding its bone
+    const flapMeshes = flaps
+      ? riggedFlaps(
+          bones.flatMap((_, i) =>
+            (
+              [
+                [vaca.flaps[i]!, OUTLINE.look],
+                [vaca.cards[i]!, CARD_LOOK],
+              ] as const
+            ).map(([list, look]) => ({ flaps: list, look, parent: attach[i]! })),
+          ),
+        )
+      : []
     // the bell: its pivot at the strap's top, just off the collar under the throat, riding the neck
     const bell = bellMesh()
     bell.group.scale.setScalar(VACA_SCALE * BELL_SIZE)
@@ -358,7 +358,7 @@ function VacaModel({
     bellPivot.add(bell.group)
     attach[NECK_BONE]!.add(bellPivot)
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       bell.dispose()

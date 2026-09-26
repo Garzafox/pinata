@@ -11,7 +11,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -317,19 +317,19 @@ function CaballoModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      BONES.forEach((_, i) => {
-        for (const [list, flook] of [
-          [caballo.flaps[i]!, OUTLINE.look],
-          ...(Object.keys(CARD_LOOKS) as CardKind[]).map((k) => [caballo.cards[k][i]!, CARD_LOOKS[k]] as const),
-        ] as const) {
-          if (!list.length) continue
-          const m = flapMesh(list, flook)
-          attach[i]!.add(m)
-          flapMeshes.push(m)
-        }
-      })
+    // every bone's flaps and cards in one mesh per look, each riding its bone
+    const flapMeshes = flaps
+      ? riggedFlaps(
+          BONES.flatMap((_, i) =>
+            (
+              [
+                [caballo.flaps[i]!, OUTLINE.look],
+                ...(Object.keys(CARD_LOOKS) as CardKind[]).map((k) => [caballo.cards[k][i]!, CARD_LOOKS[k]] as const),
+              ] as const
+            ).map(([list, look]) => ({ flaps: list, look, parent: attach[i]! })),
+          ),
+        )
+      : []
     // the free mane and forelock: their own mesh on the whole skeleton (made after the body's bind, so every bone's
     // world matrix is the rest pose's)
     const hairMat = hairMaterial()
@@ -338,7 +338,7 @@ function CaballoModel({
     hm.frustumCulled = false
     shells.push(hm)
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       hairMat.dispose()

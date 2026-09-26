@@ -15,7 +15,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -377,19 +377,12 @@ function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLo
       bone.add(grp)
       return grp
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = gorila.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: gorila.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     const canines = canineMesh(gorila.canines)
     attach[HEAD_BONE]!.add(canines)
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       canines.geometry.dispose()
       ;(canines.material as THREE.Material).dispose()

@@ -9,7 +9,7 @@ import { OrbitControls } from '@react-three/drei'
 import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
-import { flapMesh, type OutlineFlapSettings } from '../paper/flaps'
+import { riggedFlaps, type OutlineFlapSettings } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
@@ -155,17 +155,18 @@ function HumanoModel({ h, anim, freeze }: { h: Humano; anim: AnimControls; freez
       m.frustumCulled = false
       g.add(m)
     }
-    // fringes ride their bone, placed in rest coordinates under an offset group
-    const flaps = h.fringes.map((f) => {
-      const m = flapMesh(f.flaps, f.look)
-      const i = byName.get(f.bone)!
-      const at = new THREE.Group()
-      const pv = h.bones[i]!.pivot
-      at.position.set(-pv[0], -pv[1], -pv[2])
-      at.add(m)
-      bones[i]!.add(at)
-      return m
-    })
+    // fringes ride their bone, placed in rest coordinates under an offset group; every bone's in one mesh per look
+    const flaps = riggedFlaps(
+      h.fringes.map((f) => {
+        const i = byName.get(f.bone)!
+        const at = new THREE.Group()
+        const pv = h.bones[i]!.pivot
+        at.position.set(-pv[0], -pv[1], -pv[2])
+        bones[i]!.add(at)
+        return { flaps: f.flaps, look: f.look, parent: at }
+      }),
+    )
+    if (flaps.length) g.add(...flaps)
     const dispose = () => {
       for (const m of Object.values(mats)) m.dispose()
       for (const f of flaps) {

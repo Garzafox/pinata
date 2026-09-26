@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -310,15 +310,8 @@ function TecoloteModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = owl.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: owl.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     // the wings: each hinged at the shoulder on the body: folded, the plate on the flank (its mesh's own rest place);
     // opening, the open wing, drawn in the wing's frame (turned back into the arm's folded one), grown out along its
     // span, its hand hinged at the wrist (see wingRig)
@@ -348,7 +341,7 @@ function TecoloteModel({
       return { side, arm, armMesh, frame, grow, wrist, at }
     })
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       wingPaper.dispose()

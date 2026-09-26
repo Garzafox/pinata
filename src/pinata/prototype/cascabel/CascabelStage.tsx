@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileFrame, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -312,15 +312,8 @@ function CascabelModel({ cfg, freeze, at, snake, paper, flaps, look, tileLook, a
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = snake.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: snake.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     const jaw = new THREE.SkinnedMesh(snake.jaw, skin.jaw)
     jaw.bind(skeleton, body.bindMatrix)
     jaw.frustumCulled = false
@@ -347,7 +340,7 @@ function CascabelModel({ cfg, freeze, at, snake, paper, flaps, look, tileLook, a
     const eggMaterial = new THREE.MeshStandardMaterial({ color: EGG.color, roughness: 0.85 })
     const egg = new THREE.Mesh(eggGeometry(), eggMaterial)
     const group = new THREE.Group()
-    group.add(body, jaw, cheeks, egg, ...shells)
+    group.add(body, jaw, cheeks, egg, ...shells, ...flapMeshes)
     applyPose(bones, eatPose(EAT_EGG.reach, sp), sp)
     group.updateMatrixWorld(true)
     const floorAt = (slide: number, out: THREE.Vector3) => {

@@ -9,7 +9,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -267,15 +267,8 @@ function TortugaModel({ cfg, freeze, at, tortuga, paper, flaps, wire, look, tile
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = tortuga.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: tortuga.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     // the lower jaw rides its bone, its back bending from the head's (skinned: see jawShare in ./tortuga.ts); the
     // membranes at the mouth's sides stretch between the head and the jaw
     const jaw = new THREE.SkinnedMesh(tortuga.jaw, skin.face)
@@ -289,7 +282,7 @@ function TortugaModel({ cfg, freeze, at, tortuga, paper, flaps, wire, look, tile
     cheeks.bind(skeleton, body.bindMatrix)
     cheeks.frustumCulled = false
     const group = new THREE.Group()
-    group.add(body, jaw, cheeks, ...shells)
+    group.add(body, jaw, cheeks, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       cheekMaterial.dispose()

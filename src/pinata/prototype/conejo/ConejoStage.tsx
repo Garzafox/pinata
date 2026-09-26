@@ -8,7 +8,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -218,21 +218,21 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
     // the nose piece rides the head
     const noseMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })
     attach[HEAD_BONE]!.add(new THREE.Mesh(conejo.nose.geometry, noseMaterial))
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        for (const [list, flook] of [
-          [conejo.flaps[i]!, OUTLINE.look],
-          [conejo.cards[i]!, CARD_LOOK],
-        ] as const) {
-          if (!list.length) continue
-          const m = flapMesh(list, flook)
-          attach[i]!.add(m)
-          flapMeshes.push(m)
-        }
-      })
+    // every bone's flaps and cards in one mesh per look, each riding its bone
+    const flapMeshes = flaps
+      ? riggedFlaps(
+          bones.flatMap((_, i) =>
+            (
+              [
+                [conejo.flaps[i]!, OUTLINE.look],
+                [conejo.cards[i]!, CARD_LOOK],
+              ] as const
+            ).map(([list, look]) => ({ flaps: list, look, parent: attach[i]! })),
+          ),
+        )
+      : []
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       wireMaterial?.dispose()

@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -275,15 +275,8 @@ function GalloModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = gallo.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: gallo.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     // the wings: each an arm hinged on the body (its folded rest pose undone, so it turns in its own open frame) and a
     // hand hinged on the arm's wrist (see wingRig)
     const f = gallo.wings.fold
@@ -306,7 +299,7 @@ function GalloModel({
       return { side, arm, hand, at }
     })
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       for (const m of flapMeshes) {

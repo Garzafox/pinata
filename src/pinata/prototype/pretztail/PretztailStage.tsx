@@ -7,7 +7,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type Flap, type OutlineFlapSettings, flapMesh, outlineFlaps } from '../paper/flaps'
+import { type Flap, type OutlineFlapSettings, outlineFlaps, riggedFlaps } from '../paper/flaps'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
@@ -266,7 +266,7 @@ function FoxModel({
     },
     [fox],
   )
-  const fringe = useMemo(() => {
+  const fringeLists = useMemo(() => {
     if (!outline) return null
     const keepOff = [...fox.eyes.map((e) => ({ p: e.p, r: 0.1 * cfg.eye.scale })), { p: fox.nose.p, r: 0.08 }]
     const flaps = outlineFlaps(
@@ -278,17 +278,8 @@ function FoxModel({
     // grouped by the bone each rides on
     const byBone: Flap[][] = BONES.map(() => [])
     for (const f of flaps) byBone[boneAt(fox.boneGrid, f.p)]!.push(f)
-    return byBone.map((fs) => flapMesh(fs, outline.look))
+    return byBone
   }, [fox, cfg, outline])
-  useEffect(
-    () => () => {
-      for (const m of fringe ?? []) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
-    },
-    [fringe],
-  )
   const strips = useMemo(() => (showStrips && fox.strips && fox.stripBones ? splitByBone(fox.strips, fox.stripBones) : null), [fox, showStrips])
 
   // the skeleton: bones at their pivots; the body (and its shells) skinned to it; everything else riding on a bone
@@ -334,6 +325,21 @@ function FoxModel({
     return { group, bones, attach, rest: bones.map((b) => b.position.clone()) }
   }, [fox, skin, jawSkin, cheekMaterial])
 
+  // every bone's flaps in one mesh, each riding its bone
+  const fringe = useMemo(
+    () => (fringeLists && outline ? riggedFlaps(fringeLists.map((flaps, i) => ({ flaps, look: outline.look, parent: rig.attach[i]! }))) : null),
+    [fringeLists, outline, rig],
+  )
+  useEffect(
+    () => () => {
+      for (const m of fringe ?? []) {
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+      }
+    },
+    [fringe],
+  )
+
   const head = BONES.indexOf('head')
   useFrame(() => {
     const v = anim?.values ?? {}
@@ -358,7 +364,8 @@ function FoxModel({
   return (
     <group>
       <primitive object={rig.group} />
-      {/* keyed by the rig: a portal keeps its first container. The flaps and strips go in by portal too (not added
+      {fringe?.map((m, i) => <primitive key={i} object={m} />)}
+      {/* keyed by the rig: a portal keeps its first container. The strips go in by portal too, and the flaps as their own primitives (not added
           inside the memo), so a memo run twice (React's strict mode) can't steal them from the rig that's shown */}
       <Fragment key={rig.group.uuid}>
         {createPortal(
@@ -374,7 +381,6 @@ function FoxModel({
           <Fragment key={i}>
             {createPortal(
               <>
-                {fringe?.[i] && <primitive object={fringe[i]} />}
                 {strips?.[i] && <primitive object={strips[i]} />}
               </>,
               g,

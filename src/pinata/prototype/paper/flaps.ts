@@ -127,8 +127,8 @@ const OUTLINE_VERTEX = {
 }
 
 /**
- * Flaps riding several bones in one draw call: `bone[i]` is flap i's bone, and `matrices[b]` (kept up to date by the
- * caller every frame, after posing) takes bone b's rest-pose coordinates to the mesh's own space. Each flap is placed
+ * Flaps riding several bones in one draw call: `bone[i]` is flap i's bone, and `matrices[b]` (kept up to date before
+ * each draw, see riggedFlaps) takes bone b's rest-pose coordinates to the mesh's own space. Each flap is placed
  * as if it hung under that bone, so the flaps of every bone share one mesh instead of one mesh per bone.
  */
 export interface FlapRig {
@@ -241,6 +241,46 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   mesh.count = flaps.length
   mesh.frustumCulled = false
   return mesh
+}
+
+/** one bone's (or any moving part's) flaps: laid out in `parent`'s own coordinates, as if added under it */
+export interface FlapSet {
+  flaps: Flap[]
+  look: FlapLook
+  parent: THREE.Object3D
+}
+
+/**
+ * Every set's flaps merged into one mesh per look (sets whose looks are equal share a mesh), each flap still riding
+ * its own parent: one draw call per look instead of one per bone. Add the meshes anywhere in the same scene (the
+ * rig's group); before each draw a mesh reads its parents' world matrices, so the stage needs no per-frame call.
+ */
+export function riggedFlaps(sets: FlapSet[]): THREE.InstancedMesh[] {
+  const parents = [...new Set(sets.filter((s) => s.flaps.length).map((s) => s.parent))]
+  const matrices = parents.map(() => new THREE.Matrix4())
+  // looks equal in value share a mesh, even as separate objects
+  const byLook = new Map<string, { look: FlapLook; flaps: Flap[]; bone: number[] }>()
+  for (const s of sets) {
+    if (!s.flaps.length) continue
+    const key = JSON.stringify(s.look)
+    const g = byLook.get(key) ?? { look: s.look, flaps: [], bone: [] }
+    const b = parents.indexOf(s.parent)
+    for (const f of s.flaps) {
+      g.flaps.push(f)
+      g.bone.push(b)
+    }
+    byLook.set(key, g)
+  }
+  const toMesh = new THREE.Matrix4()
+  return [...byLook.values()].map(({ look, ...g }) => {
+    const mesh = flapMesh(g.flaps, look, { bone: g.bone, matrices })
+    // the scene's world matrices are up to date by now (the renderer updates them before drawing)
+    mesh.onBeforeRender = () => {
+      toMesh.copy(mesh.matrixWorld).invert()
+      parents.forEach((p, i) => matrices[i]!.multiplyMatrices(toMesh, p.matrixWorld))
+    }
+    return mesh
+  })
 }
 
 export interface OutlineFlapSettings {

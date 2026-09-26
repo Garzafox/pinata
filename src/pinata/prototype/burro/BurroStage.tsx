@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type Flap, type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -277,26 +277,15 @@ function BurroModel({
       bone.add(g)
       return g
     })
-    // the flaps and cards of every bone in one mesh per look, each placed by its bone (see FlapRig), updated per frame
-    const flapBones = bones.map(() => new THREE.Matrix4())
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps) {
-      const byLook = new Map<FlapLook, { list: Flap[]; bone: number[] }>()
-      bones.forEach((_, i) => {
-        for (const [list, flook] of [
-          [burro.flaps[i]!, OUTLINE.look],
-          [burro.cards[i]!, i === TAIL_BONE ? CARD_LOOK : MANE_CARD_LOOK],
-        ] as const) {
-          const g = byLook.get(flook) ?? { list: [], bone: [] }
-          for (const f of list) {
-            g.list.push(f)
-            g.bone.push(i)
-          }
-          byLook.set(flook, g)
-        }
-      })
-      for (const [flook, g] of byLook) if (g.list.length) flapMeshes.push(flapMesh(g.list, flook, { bone: g.bone, matrices: flapBones }))
-    }
+    // the flaps and cards of every bone in one mesh per look, each riding its bone
+    const flapMeshes = flaps
+      ? riggedFlaps(
+          bones.flatMap((_, i) => [
+            { flaps: burro.flaps[i]!, look: OUTLINE.look, parent: attach[i]! },
+            { flaps: burro.cards[i]!, look: i === TAIL_BONE ? CARD_LOOK : MANE_CARD_LOOK, parent: attach[i]! },
+          ]),
+        )
+      : []
     const group = new THREE.Group()
     group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
@@ -307,13 +296,7 @@ function BurroModel({
         ;(m.material as THREE.Material).dispose()
       }
     }
-    const toGroup = new THREE.Matrix4()
-    /** the flaps' bone matrices from the posed rig (after its world matrices are updated) */
-    const poseFlaps = () => {
-      toGroup.copy(group.matrixWorld).invert()
-      flapBones.forEach((m, i) => m.multiplyMatrices(toGroup, attach[i]!.matrixWorld))
-    }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, poseFlaps, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
   }, [burro, paper, flaps, wire, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => burro.body.dispose(), [burro])
@@ -360,7 +343,6 @@ function BurroModel({
     const pose = freeze ? (at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw)) : CLIPS[clip](anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
     rig.group.updateMatrixWorld()
-    rig.poseFlaps()
     updateEyes(state.camera)
     // the grass only grows for the eat clip (not under the frozen standing pose)
     grass.mesh.visible = clip === 'eat' && !(freeze && at === undefined)

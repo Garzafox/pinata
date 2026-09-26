@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeSpec, type EyeStyle } from '../paper/Eye'
-import { type Flap, type FlapLook, type OutlineFlapSettings, type Rgb, flapMesh, seeded } from '../paper/flaps'
+import { type Flap, type FlapLook, type OutlineFlapSettings, type Rgb, flapMesh, riggedFlaps, seeded } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -347,20 +347,20 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        for (const [list, flook] of [
-          [llama.flaps[i]!, OUTLINE.look],
-          [llama.cards[i]!, cardLook(i)],
-          [i === HEAD_BONE ? llama.hair : [], HAIR_LOOK],
-        ] as const) {
-          if (!list.length) continue
-          const m = flapMesh(list, flook)
-          attach[i]!.add(m)
-          flapMeshes.push(m)
-        }
-      })
+    // every bone's flaps and cards in one mesh per look, each riding its bone
+    const flapMeshes = flaps
+      ? riggedFlaps(
+          bones.flatMap((_, i) =>
+            (
+              [
+                [llama.flaps[i]!, OUTLINE.look],
+                [llama.cards[i]!, cardLook(i)],
+                [i === HEAD_BONE ? llama.hair : [], HAIR_LOOK],
+              ] as const
+            ).map(([list, look]) => ({ flaps: list, look, parent: attach[i]! })),
+          ),
+        )
+      : []
     // the tongue rides the jaw, inside the mouth's pocket (see TONGUE in ./llama.ts)
     const tongueGeo = new THREE.SphereGeometry(1, 24, 14)
     const tongueMat = new THREE.MeshStandardMaterial({ color: TONGUE_COLOR, roughness: 0.75 })
@@ -370,7 +370,7 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
     tongue.matrixAutoUpdate = false
     attach[JAW_BONE]!.add(tongue)
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       tongueGeo.dispose()

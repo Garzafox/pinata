@@ -8,7 +8,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -303,26 +303,22 @@ function ColibriModel({
     const headAttach = attach(head, NECK)
     const tailAttach = attach(tail, TAIL_PIVOT)
     const tabLook: FlapLook = { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs }
-    const flapMeshes = flaps ? bird.flaps.map((f) => flapMesh(f, bodyLook)) : []
-    if (flaps) {
-      root.add(flapMeshes[0]!)
-      headAttach.add(flapMeshes[1]!)
-      tailAttach.add(flapMeshes[2]!)
-    }
+    // the body's, head's and tail's flaps in one mesh, each riding its part
+    const flapMeshes = flaps ? riggedFlaps([root, headAttach, tailAttach].map((parent, i) => ({ flaps: bird.flaps[i]!, look: bodyLook, parent }))) : []
     const wings = ([1, -1] as const).map((side, i) => {
       const pivot = new THREE.Group()
       pivot.position.set(SHOULDER[0], SHOULDER[1], SHOULDER[2] * side)
       const mesh = new THREE.Mesh(bird.wings[i as 0 | 1], material)
       mesh.position.set(-SHOULDER[0], -SHOULDER[1], -SHOULDER[2] * side)
-      const tabs = flapMesh(bird.tabs[i as 0 | 1], tabLook)
-      flapMeshes.push(tabs)
-      mesh.add(tabs)
       for (const m of skin.shells) mesh.add(new THREE.Mesh(bird.wings[i as 0 | 1], m))
       pivot.add(mesh)
-      return { pivot, side }
+      return { pivot, side, mesh }
     })
+    // both wings' tabs in one mesh, each riding its wing
+    const tabs = riggedFlaps(wings.map((w, i) => ({ flaps: bird.tabs[i as 0 | 1], look: tabLook, parent: w.mesh })))
+    flapMeshes.push(...tabs)
     const group = new THREE.Group()
-    group.add(body, ...shells, ...wings.map((w) => w.pivot))
+    group.add(body, ...shells, ...wings.map((w) => w.pivot), ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       for (const m of flapMeshes) {

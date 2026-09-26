@@ -431,9 +431,10 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
   Now: eyes merged by default (`EyeStyle.merge`: 2 draw calls per still eye, 3 with a moving iris, animated lids
   kept per part; pixel-identical), with `detail: 0.5, front: true`; the body simplified to about half a mesher cell
   with the normals weighed 3 (the cerdo, the vaca: ~23k triangles and 15 draw calls in the vaca's scene); small props
-  merged per material. Flaps and cards of every bone in one mesh per look (`flapMesh(…, rig)`: each flap carries its
-  bone, and the stage refreshes the bones' matrices after posing), not one mesh per bone: the burro's 16 flap draw
-  calls became 3 (page 55.6k triangles / 20 calls → 20.4k / 7).
+  merged per material. Flaps and cards of every bone in one mesh per look (`riggedFlaps` in `paper/flaps.ts`: each
+  flap carries its bone, and the mesh reads its bones' world matrices before each draw), not one mesh per bone: the
+  burro's 16 flap draw calls became 3 (page 55.6k triangles / 20 calls → 20.4k / 7), the venado 13 → 7, the ciclope
+  23 → 12. A new stage passes `{ flaps, look, parent: attach[i] }` per bone and adds the meshes to its rig's group.
 
 ## Pitfalls
 

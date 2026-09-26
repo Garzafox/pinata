@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -288,17 +288,9 @@ function MonarcaModel({
     }
     const headAttach = attach(head, NECK)
     const abdomenAttach = attach(abdomen, WAIST)
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps) {
-      const bodyLook = scaled(OUTLINE, fs).look
-      ;[root, headAttach, abdomenAttach].forEach((g, i) => {
-        const list = m.flaps[i]!
-        if (!list.length) return
-        const fm = flapMesh(list, bodyLook)
-        flapMeshes.push(fm)
-        g.add(fm)
-      })
-    }
+    // the thorax's, head's and abdomen's flaps in one mesh, each riding its part
+    const bodyLook = scaled(OUTLINE, fs).look
+    const flapMeshes = flaps ? riggedFlaps([root, headAttach, abdomenAttach].map((parent, i) => ({ flaps: m.flaps[i]!, look: bodyLook, parent }))) : []
     // the antennae: rigid, each hinged at its root on the head
     const antennaMaterial = new THREE.MeshStandardMaterial({ color: ANTENNA_COLOR, roughness: 0.7 })
     const antennae = m.antennae.map((geo, i) => {
@@ -316,17 +308,17 @@ function MonarcaModel({
       pivot.position.set(SHOULDER[0], SHOULDER[1], SHOULDER[2] * side)
       const mesh = new THREE.Mesh(m.wings[i as 0 | 1], skin.wingMaterial)
       mesh.position.set(-SHOULDER[0], -SHOULDER[1], -SHOULDER[2] * side)
-      if (flaps && m.wingFlaps[i as 0 | 1].length) {
-        const tabs = flapMesh(m.wingFlaps[i as 0 | 1], { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs })
-        flapMeshes.push(tabs)
-        mesh.add(tabs)
-      }
       for (const sm of skin.shells) mesh.add(new THREE.Mesh(m.wings[i as 0 | 1], sm))
       pivot.add(mesh)
-      return { pivot, side }
+      return { pivot, side, mesh }
     })
+    // both wings' tabs in one mesh, each riding its wing
+    if (flaps) {
+      const tabLook = { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs }
+      flapMeshes.push(...riggedFlaps(wings.map((w, i) => ({ flaps: m.wingFlaps[i as 0 | 1], look: tabLook, parent: w.mesh }))))
+    }
     const group = new THREE.Group()
-    group.add(body, ...shells, ...wings.map((w) => w.pivot))
+    group.add(body, ...shells, ...wings.map((w) => w.pivot), ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       antennaMaterial.dispose()

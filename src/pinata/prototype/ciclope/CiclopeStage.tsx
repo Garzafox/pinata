@@ -9,7 +9,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { EYEBALL, Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -658,15 +658,8 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = model.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, _look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: model.flaps[i]!, look: _look, parent: attach[i]! }))) : []
     // the tongue: a flat pink paper tongue lying on the mouth's floor, riding the jaw: thick at the root, tapering to
     // a neck and a round, slightly bulbous tip. It flicks out along its length: the taper stretches (scaled along x),
     // the tip stays round and rides its end.
@@ -692,7 +685,7 @@ function CiclopeModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, an
     tongue.add(tongueBody, tongueTip)
     attach[3]!.add(tongue)
     const group = new THREE.Group()
-    group.add(body, ...shells)
+    group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       tongueGeo.dispose()

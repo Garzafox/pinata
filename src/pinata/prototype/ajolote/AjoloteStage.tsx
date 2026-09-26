@@ -9,7 +9,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -366,21 +366,17 @@ function AjoloteModel({
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
+    // every bone's flaps in one mesh, each riding its bone; the gills' filaments hang under their own bones
+    const flapMeshes: THREE.InstancedMesh[] = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: ajolote.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
+    const group = new THREE.Group()
+    group.add(body, ...shells, ...flapMeshes)
     if (flaps)
       bones.forEach((_, i) => {
-        const meshes = [
-          ajolote.flaps[i]!.length ? flapMesh(ajolote.flaps[i]!, OUTLINE.look) : null,
-          ajolote.cards[i]!.length ? filamentMesh(ajolote.cards[i]!) : null,
-        ]
-        for (const m of meshes)
-          if (m) {
-            attach[i]!.add(m)
-            flapMeshes.push(m)
-          }
+        if (!ajolote.cards[i]!.length) return
+        const m = filamentMesh(ajolote.cards[i]!)
+        attach[i]!.add(m)
+        flapMeshes.push(m)
       })
-    const group = new THREE.Group()
-    group.add(body, ...shells)
     const dispose = () => {
       skin.dispose()
       for (const m of flapMeshes) {

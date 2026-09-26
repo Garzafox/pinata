@@ -13,7 +13,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
-import { type OutlineFlapSettings, flapMesh } from '../paper/flaps'
+import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
@@ -292,15 +292,8 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       bone.add(g)
       return g
     })
-    const flapMeshes: THREE.InstancedMesh[] = []
-    if (flaps)
-      bones.forEach((_, i) => {
-        const list = jaguar.flaps[i]!
-        if (!list.length) return
-        const m = flapMesh(list, OUTLINE.look)
-        attach[i]!.add(m)
-        flapMeshes.push(m)
-      })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: jaguar.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
     // the nose piece rides the head
     // (a little glossy, so the domed pad catches a highlight)
     const nose = new THREE.Mesh(jaguar.nose.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }))
@@ -312,7 +305,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
     const lowerTeeth = new THREE.Mesh(jaguar.lowerTeeth.geometry, toothMat)
     attach[JAW_BONE]!.add(lowerTeeth)
     const group = new THREE.Group()
-    group.add(body, collar, ...shells)
+    group.add(body, collar, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
       collarMat.material.dispose()
