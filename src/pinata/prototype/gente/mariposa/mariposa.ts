@@ -1,14 +1,13 @@
 // PROTOTYPE — throwaway look test (see ../gente.ts): Mariposa, a little girl dressed as a monarch butterfly for the
-// Michoacán monarch festival. A round papier-mâché head-mask: a black hood dotted white (the monarch's head) framing a
-// peach face, a monarch painted across the upper face with its wings spread over her big glancing eyes (orange panes,
-// smooth black veins, a white-dotted black border, the garden's monarca's own wing plan) and its dotted body down the
-// forehead; a small smile, rosy cheeks. Two antennae on thin stalks with black pom balls (each on its own bone, so they
-// bob). Paper-and-wire costume wings on her back, forewings over hindwings, on a bone each off the chest so they flap.
+// Michoacán monarch festival. Her head is being redone (the user didn't like it at all): the options are
+// ./heads/<key>.ts, picked with ?look= (see ./heads/index.ts); two antenna bones stand ready for them (they bob).
+// Paper-and-wire costume wings on her back, forewings over hindwings, on a bone each off the chest so they flap.
 // A black top printed with white dots, puff sleeves, an orange two-tier tutu printed like a wing (veins from the waist,
 // a dotted black hem), white socks, black Mary Janes, two short pigtails with orange bows. Built in the adult kit's
 // coordinates (../../humano/body.ts) with a child's big head, chunky hands and straight waist; the stage scales her
 // down (Motion.size in ./pose.ts). Node-safe: baked on the dev server.
 import * as THREE from 'three'
+import { HEADS, HEAD_KEYS, type HeadKey } from './heads/index'
 import { simplifyMesh } from '../../paper/simplify'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import {
@@ -165,37 +164,7 @@ function wingPlate(plan: P2[], s: number, off: number) {
   return geo
 }
 
-// ── the mask ─────────────────────────────────────────────────────────────────────────────────────────────────────
-/** the mask's centre (its paint measures round it) and its plain shape: a child's round head, full cheeks, small chin */
-export const MASK_C: V3 = [0.035, 1.555, 0]
-export const MASK_R = 0.232
-function maskParts(): Part[] {
-  return [
-    ellipsoid('cranium', MASK_C, [0.222, MASK_R, 0.236], 0),
-    ellipsoid('cheeks', [0.075, 1.445, 0], [0.18, 0.15, 0.205], 0.09),
-    ellipsoid('chin', [0.118, 1.375, 0], [0.105, 0.075, 0.12], 0.06),
-  ]
-}
-const PLAIN = fieldOf(maskParts())
-const onMask = (y: number, z: number) => hitSurface(PLAIN, [0.7, y, z], [-1, 0, 0])
-
-export const EYE_R = 0.052
-/** the face's features on the plain mask (the paint uses them too) */
-export const FACE = {
-  eyes: SIDES.map((s) => onMask(1.5, s * 0.092)),
-  nose: onMask(1.438, 0),
-}
-
-/** the antennae: a stalk from the crown curving up, out and forward, a pom ball at the tip; a bone each at the base */
-function antennaPath(s: number): V3[] {
-  return [
-    [0.03, 1.765, s * 0.05],
-    [0.05, 1.86, s * 0.075],
-    [0.085, 1.95, s * 0.11],
-    [0.135, 2.01, s * 0.145],
-    [0.18, 2.035, s * 0.165],
-  ]
-}
+/** two antenna bones on the head (a head option hangs its antennae on them; the clips bob them) */
 export const ANT_BONES: BoneDef[] = SIDES.map((s) => ({ name: `ant${s > 0 ? 'R' : 'L'}`, parent: 'head', pivot: [0.03, 1.77, s * 0.05] as V3 }))
 
 // ── the tutu ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -240,8 +209,6 @@ function tierPart(T: Tier): Part {
 }
 export const SKIRT_BONE: BoneDef = { name: 'skirt', parent: 'pelvis', pivot: [SKIRT.cx, 0.88, 0] }
 
-/** which way each pigtail points (side s): out, a little down and back */
-export const PIGTAIL_DIR = (s: number): V3 => norm([-0.5, -0.5, s])
 
 /** the puff sleeves end this far down the upper arm (see sleeve's `until`) */
 export const SLEEVE_UNTIL = -0.42
@@ -249,7 +216,8 @@ export const SLEEVE_UNTIL = -0.42
 export const SOCK_TOP = 0.15
 
 // ── the figure ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function buildMariposa(): Figure<string> {
+/** `head`: which head option (./heads/index.ts) */
+export function buildMariposa(head: HeadKey = HEAD_KEYS[0]!): Figure<string> {
   const K = new Kit([SKIRT_BONE, ...WING_BONES, ...ANT_BONES])
 
   // chubby child's arms with big soft hands, bare only below the puff sleeves
@@ -372,75 +340,8 @@ export function buildMariposa(): Figure<string> {
     K.cloth('strap', lean(meshOf([within(grown(topU, 0.006), strap)], { h: 0.0045 }), 0.006), ['chest', ...side(s, 'upperarm')])
   }
 
-  // ── the mask: rigid on the head ────────────────────────────────────────────────────────────────────────────────
-  const sockets = FACE.eyes.map((e) => ellipsoid('socket', add(e.p, e.n, 0.004), [0.053, 0.053, 0.053], 0))
-  const nose = ellipsoid('nose', add(FACE.nose.p, FACE.nose.n, -0.004), [0.022, 0.02, 0.026], 0.02)
-  K.rigid('mask', meshOf([...maskParts(), nose], { h: 0.0055, holes: sockets, holeK: 0.012 }))
-  // big eyes set in the sockets
-  for (const e of FACE.eyes) {
-    const g = new THREE.SphereGeometry(EYE_R, 22, 14)
-    g.translate(...add(e.p, e.n, -0.035))
-    K.rigid('eye', g)
-  }
-
-  // the antennae: stalks, a bead at each root, pom balls
-  for (const s of SIDES) {
-    const bone = `ant${s > 0 ? 'R' : 'L'}`
-    const path = antennaPath(s)
-    K.rigid('antenna', fine([path], 0.0085), bone)
-    const tip = path[path.length - 1]!
-    const dir = norm(sub(tip, path[path.length - 2]!))
-    K.rigid('pom', meshOf([ellipsoid('pom', add(tip, dir, 0.022), [0.036, 0.036, 0.036], 0)], { h: 0.004 }), bone)
-    K.rigid('antenna', meshOf([ellipsoid('bead', [0.028, 1.772, s * 0.05], [0.018, 0.012, 0.018], 0)], { h: 0.003 }), 'head')
-  }
-
-  // two short bunches sticking out from under the mask's sides, tied with orange bows on their fronts
-  const hair: Part[] = []
-  const tails: Part[] = []
-  const bows: Part[] = []
-  // the hair at the nape below the mask
-  hair.push(within(grown(tube('nape', [[0, 1.26, 0], [0.012, 1.42, 0]], [0.052, 0.047], 0), 0.012), { name: 'back', k: 0, bc: [0, 1.35, 0], br: 0.2, dist: (x, y) => Math.max(x + 0.01, 1.285 - y), info: NO_INFO }))
-  for (const s of SIDES) {
-    // a short braid: a chain of lobes leaning left and right in turn, from the tie out and down behind the shoulder,
-    // tied off above a tapered tuft
-    const root: V3 = [-0.05, 1.405, s * 0.15]
-    const tie: V3 = [-0.058, 1.4, s * 0.198]
-    const dir: V3 = PIGTAIL_DIR(s)
-    tails.push(tube('root', [root, tie], [0.028, 0.019], 0.01))
-    const path: V3[] = [tie, add(tie, dir, 0.035), add(add(tie, dir, 0.07), [0, -0.012, 0]), add(add(tie, dir, 0.098), [0, -0.03, 0])]
-    let prev = path[0]!
-    let n = 0
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1]!
-      const b = path[i]!
-      const steps = Math.ceil(Math.hypot(...sub(b, a)) / 0.019)
-      for (let k = 1; k <= steps; k++) {
-        const p = lerp3(a, b, k / steps)
-        const along = norm(sub(p, prev))
-        const acr = norm(cross(along, [1, 0, 0]))
-        const lr = n++ % 2 ? 1 : -1
-        const r = 0.0235 - 0.006 * ((i - 1 + k / steps) / (path.length - 1))
-        const c = add(p, acr, lr * 0.006)
-        tails.push(squashed(ellipsoid('lobe', c, [r, r, r], 0.005), c, along, 0.78))
-        prev = p
-      }
-    }
-    const end = path[path.length - 1]!
-    const ed = norm(sub(end, path[path.length - 2]!))
-    tails.push(ellipsoid('band', add(end, ed, 0.012), [0.012, 0.012, 0.012], 0.004))
-    tails.push(tube('tuft', [add(end, ed, 0.014), add(add(end, ed, 0.042), [0, -0.006, 0])], [0.015, 0.004], 0.008))
-    tails.push(ellipsoid('tie', tie, [0.02, 0.02, 0.013], 0.006))
-    // the bow on the tie's front: a knot, two loops up and down, two short tails
-    const fwd: V3 = norm([1, 0.05, s * 0.3])
-    const c = add(tie, fwd, 0.017)
-    const acr: V3 = norm(cross(fwd, [0, 1, 0]))
-    bows.push(ellipsoid('knot', c, [0.009, 0.011, 0.011], 0.004))
-    for (const k of [1, -1]) bows.push(ellipsoid('loop', add(add(c, [0, k * 0.024, 0]), fwd, -0.004), [0.009, 0.022, 0.017], 0.008, [fwd, [0, 1, 0], acr]))
-    for (const k of [1, -1]) bows.push(tube('tail', [c, add(add(c, [0, -0.02, 0]), acr, 0.012 * k), add(add(c, [0, -0.036, 0]), acr, 0.02 * k)], [0.008, 0.008, 0.006], 0.005))
-  }
-  K.rigid('hair', lean(meshOf(hair, { h: 0.0045 }), 0.004))
-  K.rigid('pigtail', lean(meshOf(tails, { h: 0.003 }), 0.0025))
-  K.rigid('bow', meshOf(bows, { h: 0.0032 }))
+  // ── the head: one of the options ──────────────────────────────────────────────────────────────────────────────
+  HEADS[head].build(K)
 
   return K.done('mariposa')
 }

@@ -1,14 +1,15 @@
 // PROTOTYPE — throwaway look test (see ./mariposa.ts): Mariposa's materials. The monarch's wing plan (the garden's
 // monarca: orange panes burnt by the root, smooth black veins, a black border with a row of white dots, a black apex
-// with two pale spots) is one GLSL pattern of plan coordinates, used on the costume's paper plates and, turned and
-// shrunk, painted across the mask's upper face; the mask is satin papier-mâché (a dotted black hood, a peach face, rosy
-// cheeks, a small smile). Cloth: a black top and puff sleeves printed with white dots, an orange tutu printed like a
+// with two pale spots) is one GLSL pattern of plan coordinates (WING_GLSL, exported for the head options to paint
+// with), used on the costume's paper plates. The head's materials are its option's (./heads/<key>.paint.ts). Cloth: a black top and puff sleeves printed with white dots, an orange tutu printed like a
 // wing, white socks, patent Mary Janes. Every pattern is branch-free, measured along the curve.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
 import { joints, upperArmDir } from '../../humano/body'
 import type { V3 } from '../../paper/sdf'
-import { FACE, FORE, PIGTAIL_DIR, FORE_VEINS, HIND, HIND_VEINS, MASK_C, ROOT, SKIRT, SZ, SLEEVE_UNTIL, TIERS, type Tier, WINGS, spline, wingAxes } from './mariposa'
+import { HEAD_PAINTS } from './heads/paints'
+import { HEAD_KEYS, type HeadKey } from './heads/index'
+import { FORE, FORE_VEINS, HIND, HIND_VEINS, ROOT, SKIRT, SZ, SLEEVE_UNTIL, TIERS, type Tier, WINGS, spline, wingAxes } from './mariposa'
 
 type P2 = [number, number]
 const f = (x: number) => x.toFixed(4)
@@ -21,7 +22,6 @@ const BURNT = 'vec3(0.878, 0.439, 0.102)'
 const INK = 'vec3(0.169, 0.145, 0.133)'
 const WHITE = 'vec3(0.965, 0.945, 0.894)'
 const APRICOT = 'vec3(0.976, 0.78, 0.494)'
-const PEACH = 'vec3(0.98, 0.8, 0.66)'
 
 // ── the wing pattern, in the monarca's plan coordinates (x toward the head, s out from the body) ──────────────────
 /** a closed polygon's GLSL: (signed distance, the outline's outward normal there, arc length round it) */
@@ -71,7 +71,7 @@ float ${name}_dist(vec2 p) {
 }`
 }
 
-const WING_GLSL = /* glsl */ `
+export const WING_GLSL = /* glsl */ `
 ${polyGlsl('FOREP', spline(FORE, 5, true))}
 ${polyGlsl('HINDP', spline(HIND, 5, true))}
 ${linesGlsl('FOREV', FORE_VEINS.map((v) => spline(v, 4, false)))}
@@ -143,114 +143,6 @@ function plateSpec(fore: boolean): PaintSpec {
     }`,
     bump: /* glsl */ `float bump(vec3 p) { return 0.00025 * fbm(p * 160.0); }`,
     envIntensity: 0.35,
-  }
-}
-
-// ── the mask ─────────────────────────────────────────────────────────────────────────────────────────────────────
-/** the monarch painted on the face: plan coordinates from (u along the curve from the middle, y), at this size */
-export const FACE_WING = { k: 0.245, phi: 0.62, u0: 0.004, v0: 1.503, R: 0.215 }
-/** the face's oval (the rest is the black hood): half-width in yaw, height range */
-export const FACE_OVAL = { yaw: 1.18, y0: 1.285, y1: 1.775 }
-/** the hood's white dots: a Fibonacci sphere of directions from the mask's centre, kept where the hood is */
-const HOOD_DOTS: [V3, number][] = (() => {
-  const out: [V3, number][] = []
-  const N = 70
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2
-    const r = Math.sqrt(1 - y * y)
-    const a = i * 2.39996
-    const d: V3 = [Math.cos(a) * r, y, Math.sin(a) * r]
-    const yaw = Math.atan2(d[2], d[0])
-    const py = MASK_C[1] + d[1] * 0.232
-    const e = (yaw / FACE_OVAL.yaw) ** 2 + ((py - (FACE_OVAL.y0 + FACE_OVAL.y1) / 2) / ((FACE_OVAL.y1 - FACE_OVAL.y0) / 2)) ** 2
-    // on the hood, clear of the face's edge, not under the chin or on the antennae's roots
-    if (e < 1.5 || d[1] < -0.55 || (d[1] > 0.8 && Math.abs(d[2]) < 0.35)) continue
-    out.push([d, i % 3 === 0 ? 0.021 : 0.015])
-  }
-  return out
-})()
-
-const MASK_SPEC: PaintSpec = {
-  paint: /* glsl */ `
-  ${WING_GLSL}
-  const vec3 HD[${HOOD_DOTS.length}] = vec3[${HOOD_DOTS.length}](${HOOD_DOTS.map(([d]) => v3(d)).join(', ')});
-  const float HR[${HOOD_DOTS.length}] = float[${HOOD_DOTS.length}](${HOOD_DOTS.map(([, r]) => f(r)).join(', ')});
-  vec4 paint(vec3 p, vec3 n) {
-    vec3 c = ${v3(MASK_C)};
-    float yaw = atan(p.z, p.x - c.x);
-    float u = yaw * ${f(FACE_WING.R)};
-    // the face: warm peach papier-mâché
-    vec3 col = ${PEACH} * (0.95 + 0.06 * fbm(p * 70.0));
-    // rosy cheeks
-    float ch = length(vec2(abs(u) - 0.13, (p.y - 1.383) * 1.1));
-    col = mix(col, vec3(0.97, 0.56, 0.52), 0.75 * smoothstep(0.042, 0.012, ch));
-    // a small smile, the corners lifting
-    float su = clamp(u, -0.036, 0.036);
-    float smile = length(vec2(u - su, p.y - (1.36 + 9.0 * su * su)));
-    col = mix(col, vec3(0.55, 0.2, 0.18), fill(smile - 0.0042));
-    // the hood: the monarch's black head, dotted white, all round the face's oval
-    float e = pow(yaw / ${f(FACE_OVAL.yaw)}, 2.0) + pow((p.y - ${f((FACE_OVAL.y0 + FACE_OVAL.y1) / 2)}) / ${f((FACE_OVAL.y1 - FACE_OVAL.y0) / 2)}, 2.0);
-    float hood = fill(1.0 - e);
-    vec3 hd = normalize(p - c);
-    float dots = 0.0;
-    for (int i = 0; i < ${HOOD_DOTS.length}; i++) dots = max(dots, fill(length(hd - HD[i]) * 0.232 - HR[i]));
-    col = mix(col, mix(${INK}, ${WHITE}, dots), hood);
-    // the monarch across the upper face: hindwings, then forewings over them
-    vec2 q = planOf(abs(u) - ${f(FACE_WING.u0)}, p.y - ${f(FACE_WING.v0)}, ${f(FACE_WING.k)}, ${f(FACE_WING.phi)});
-    vec4 hw = hindWing(q, 0.03, 0.03);
-    vec4 fw = foreWing(q, 0.03, 0.03);
-    col = mix(col, hw.rgb, hw.a);
-    col = mix(col, fw.rgb, fw.a);
-    // its body down the middle of the forehead: a black thorax and abdomen dotted white, a round head on top
-    float by = clamp(p.y, 1.462, 1.6);
-    float bw = mix(0.009, 0.017, smoothstep(1.47, 1.56, p.y));
-    float body = length(vec2(u, p.y - by)) - bw;
-    body = min(body, length(vec2(u, p.y - 1.622)) - 0.018);
-    col = mix(col, ${INK}, fill(body));
-    float bd = min(length(vec2(u, p.y - 1.572)), length(vec2(u, p.y - 1.527)));
-    col = mix(col, ${WHITE}, fill(bd - 0.0055) * fill(body));
-    // the sockets' walls round the eyes, dark
-    vec3 e0 = ${v3(FACE.eyes[0]!.p)};
-    vec3 e1 = ${v3(FACE.eyes[1]!.p)};
-    float s0 = step(length(p - e0), 0.066) * step(dot(p - e0, ${v3(FACE.eyes[0]!.n)}), -0.001);
-    float s1 = step(length(p - e1), 0.066) * step(dot(p - e1, ${v3(FACE.eyes[1]!.n)}), -0.001);
-    col = mix(col, ${INK} * 0.6, clamp(s0 + s1, 0.0, 1.0));
-    return vec4(col, 0.72 + 0.06 * vnoise(p * 300.0));
-  }`,
-  // papier-mâché: a matte, chalky gesso with the paper's fibres and soft brush strokes under the paint
-  bump: /* glsl */ `float bump(vec3 p) {
-    float fibre = fbm(p * 420.0);
-    float brush = vnoise(vec3(p.x * 90.0, p.y * 260.0, p.z * 90.0));
-    return 0.00009 * fibre + 0.00022 * brush + 0.0005 * fbm(p * 40.0);
-  }`,
-  envIntensity: 0.18,
-}
-
-/** the eyes: white, a big dark-brown iris with two highlights following uLook; a peach lid for blinks */
-function eyeSpec(uniforms: Record<string, THREE.IUniform>): PaintSpec {
-  return {
-    uniforms,
-    paint: /* glsl */ `
-    uniform vec2 uLook;
-    uniform float uBlink;
-    vec4 paint(vec3 p, vec3 n) {
-      vec3 look = normalize(vec3(1.0, 0.3 * uLook.y + 0.04, 0.42 * uLook.x + 0.1 * sign(p.z)));
-      float di = length(n - look);
-      vec3 col = vec3(0.98, 0.97, 0.95);
-      col = mix(col, vec3(0.2, 0.11, 0.07), fill(di - 0.76));
-      col = mix(col, vec3(0.45, 0.26, 0.13), fill(di - 0.6) * (1.0 - fill(di - 0.34)));
-      col = mix(col, vec3(0.03), fill(di - 0.33));
-      col = mix(col, vec3(1.0), fill(length(n - normalize(look + vec3(0.0, 0.3, -0.22))) - 0.13));
-      col = mix(col, vec3(1.0), fill(length(n - normalize(look + vec3(0.0, -0.22, 0.2))) - 0.055));
-      // the upper lid: resting over the top of the eye, sweeping down to close; a dark lash line along its edge
-      float edge = 0.7 - 1.6 * uBlink;
-      float lid = fill(edge - n.y);
-      col = mix(col, ${PEACH} * 0.82, lid);
-      col = mix(col, vec3(0.16, 0.09, 0.07), fill(abs(n.y - edge) - 0.04) * step(-0.9, edge));
-      return vec4(col, mix(0.1, 0.55, lid));
-    }`,
-    clearcoat: 0.9,
-    envIntensity: 0.8,
   }
 }
 
@@ -344,7 +236,8 @@ const BODY_SPEC: PaintSpec = {
   }`,
 }
 
-export function materials(env: THREE.Texture | null): { mats: Materials; eyes: PaintedEyes | null } {
+/** `head`: the head option; its own materials join the body's */
+export function materials(env: THREE.Texture | null, head: HeadKey = HEAD_KEYS[0]!): { mats: Materials; eyes: PaintedEyes | null } {
   const P = (s: PaintSpec) => paintMaterial(s, env)
   const eyes: PaintedEyes = { look: new THREE.Vector2(), blink: { value: 0 } }
   const two = (m: THREE.Material) => Object.assign(m, { side: THREE.DoubleSide })
@@ -352,13 +245,6 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
     eyes,
     mats: {
       skin: plainMaterial('#c98b62', 0.62),
-      mask: P(MASK_SPEC),
-      eye: P(eyeSpec({ uLook: { value: eyes.look }, uBlink: eyes.blink })),
-      antenna: plainMaterial('#221d1c', 0.45),
-      pom: P({
-        paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { return vec4(vec3(0.13, 0.11, 0.11) * (0.8 + 0.4 * vnoise(p * 900.0)), 0.95); }`,
-        bump: /* glsl */ `float bump(vec3 p) { return 0.0012 * vnoise(p * 700.0); }`,
-      }),
       top: P(TOP_SPEC),
       sleeve: P(SLEEVE_SPEC),
       strap: plainMaterial('#1e1a1b', 0.7),
@@ -375,26 +261,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
       }),
       shoe: new THREE.MeshPhysicalMaterial({ color: '#191416', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15, envMap: env, envMapIntensity: 0.9 }),
       button: plainMaterial('#f2ede2', 0.35),
-      pigtail: P({
-        // strands: noise stretched along each pigtail's direction (mirrored), fine across it
-        paint: /* glsl */ `
-        float strands(vec3 p) {
-          vec3 q = vec3(p.x, p.y, abs(p.z));
-          vec3 D = ${v3(PIGTAIL_DIR(1))};
-          float al = dot(q, D);
-          vec3 ac = q - D * al;
-          return 0.6 * vnoise(ac * 700.0 + D * al * 40.0) + 0.4 * vnoise(ac * 1500.0 + D * al * 90.0);
-        }
-        vec4 paint(vec3 p, vec3 n) { float s = strands(p); return vec4(vec3(0.17, 0.1, 0.065) * (0.6 + 0.8 * s), 0.5 - 0.15 * s); }`,
-        bump: /* glsl */ `float bump(vec3 p) { vec3 q = vec3(p.x, p.y, abs(p.z)); vec3 D = ${v3(PIGTAIL_DIR(1))}; float al = dot(q, D); vec3 ac = q - D * al; return 0.0007 * vnoise(ac * 700.0 + D * al * 40.0); }`,
-        clearcoat: 0.2,
-      }),
-      hair: P({
-        paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float s = vnoise(vec3(p.x * 420.0, p.y * 40.0, p.z * 420.0)); return vec4(vec3(0.17, 0.1, 0.065) * (0.6 + 0.8 * s), 0.5); }`,
-        bump: /* glsl */ `float bump(vec3 p) { return 0.0008 * vnoise(vec3(p.x * 420.0, p.y * 40.0, p.z * 420.0)); }`,
-        clearcoat: 0.2,
-      }),
-      bow: plainMaterial('#f28a1c', 0.5),
+      ...HEAD_PAINTS[head](env, eyes),
     },
   }
 }
