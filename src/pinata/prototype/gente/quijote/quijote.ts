@@ -1,14 +1,15 @@
 // PROTOTYPE — throwaway look test (see ../gente.ts): Don Quijote de la Mancha, the dreamy knight (Guanajuato, home of
-// the Festival Cervantino, is Mexico's Quijote capital). The mask is the character: a long, bony carved-wood face in
-// pale ochre satin — a high furrowed forehead, a heavy brow over big deep-set eyes (painted, they glance and blink:
-// see ./paint.ts), strong cheekbones over sunken cheeks, a big bony nose, a heavy grey moustache curling up at the
-// ends and a long wavy grey beard in carved locks, grey hair round the back. On it, Mambrino's helmet: the barber's
-// basin worn upside down, in dented punched tin like his armour, the half-moon notch in its rim over his brow, a small
-// red plume on a stalk from its crown. A punched-tin (hojalata) breastplate over a faded slate doublet, a white ruff,
-// puffed sleeves with lace cuffs, paned breeches over thin hose, tall cavalier boots. A long lance with a tin tip and
-// a red pennant in the right hand, a big round punched-tin shield (rodela) on the left forearm. The figure is tall and
-// thin: the stage scales the one adult kit (./pose.ts MOTION.size), and the clothes here are cut lean. Built on the
-// humans' body kit (../../humano/body.ts, docs/pinata-humans.md). Node-safe: baked on the dev server.
+// the Festival Cervantino, is Mexico's Quijote capital). The mask is the character: a long, lean face with the soft
+// planes of an animation head, painted matte in warm peach — a tall narrow cranium, a straight brow ridge over big
+// almond eyes (painted, they glance and blink: see ./paint.ts), soft cheekbones over gently hollowed cheeks, a long
+// straight nose, a heavy grey moustache curling up at the ends and a long wavy grey beard in carved locks, grey hair
+// round the back. On it, Mambrino's helmet: the barber's basin worn upside down, in dented punched tin like his armour,
+// the half-moon notch in its rim over his brow, a small red plume on a stalk from its crown. A punched-tin (hojalata)
+// breastplate over a faded slate doublet, a white ruff, puffed sleeves with lace cuffs, paned breeches over thin hose,
+// tall cavalier boots. A long lance with a tin tip and a red pennant in the right hand, a big round punched-tin shield
+// (rodela) on the left forearm. The figure is tall and thin: the stage scales the one adult kit (./pose.ts
+// MOTION.size), and the clothes here are cut lean. Built on the humans' body kit (../../humano/body.ts,
+// docs/pinata-humans.md). Node-safe: baked on the dev server.
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import { simplifyMesh } from '../../paper/simplify'
@@ -48,9 +49,9 @@ import {
 
 // ── numbers the paint (./paint.ts) and the clip (./pose.ts) read ─────────────────────────────────────────────────
 export const HEAD_C: V3 = [0.035, 1.57, 0]
-export const EYE_Y = 1.577
-export const EYE_Z = 0.058
-export const EYE_R = 0.037
+export const EYE_Y = 1.58
+export const EYE_Z = 0.06
+export const EYE_R = 0.038
 /** the sleeves end this far down the forearm (0…1), the lace cuffs just past it */
 export const UNTIL = 0.9
 /** the breeches' hem, the hose's top and bottom, the boots' tops */
@@ -69,10 +70,17 @@ export const plateTop = (z: number) => {
   return PLATE.top - PLATE.drop * t * t * (3 - 2 * t)
 }
 /** the ruff: centre, ring radius, pleats */
-export const RUFF = { c: [0.014, 1.264, 0] as V3, R: 0.082, pleats: 22 }
+export const RUFF = { c: [0.014, 1.274, 0] as V3, R: 0.082, pleats: 22 }
+/**
+ * The head is modelled at the kit's head height and then lowered by this much (the mask, eyes, hair and beard; the
+ * basin sits lower with them), so less neck shows between the ruff and the jaw. ./paint.ts undoes it to paint in
+ * the modelled coordinates.
+ */
+export const MASK_DY = -0.035
+const lowered = (geo: THREE.BufferGeometry) => geo.translate(0, MASK_DY, 0)
 
 /** Mambrino's helmet: the basin's base centre, its tilt (XYZ Euler), bowl and brim radii, the notch in the rim */
-export const BASIN = { c: [0.03, 1.715, 0] as V3, tilt: [-0.09, 0, 0.2] as V3, bowlR: 0.16, bowlH: 0.13, brimR: 0.27, holeR: 0.07, notchR: 0.1, notchYaw: 0.3 }
+export const BASIN = { c: [0.03, 1.715 + MASK_DY, 0] as V3, tilt: [-0.09, 0, 0.2] as V3, bowlR: 0.16, bowlH: 0.13, brimR: 0.27, holeR: 0.07, notchR: 0.1, notchYaw: 0.3 }
 export function basinMatrix() {
   return new THREE.Matrix4().compose(new THREE.Vector3(...BASIN.c), new THREE.Quaternion().setFromEuler(new THREE.Euler(...BASIN.tilt)), new THREE.Vector3(1, 1, 1))
 }
@@ -208,7 +216,7 @@ function clothes(K: Kit) {
   K.cloth('cuirass', lean(meshOf(plateParts, { h: 0.0065 }), 0.0058), TORSO)
 
   // the ruff (gorguera): a pleated white ring round the neck
-  K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.048, 0.022, RUFF.pleats, 0.3, 4, 10), ['chest', 'neck'])
+  K.cloth('ruff', pleatMesh(RUFF.c, [0, 1, 0], RUFF.R, 0.05, 0.028, RUFF.pleats, 0.3, 4, 10), ['chest', 'neck'])
 
   // paned, puffed breeches (greguescos) in one piece, the legs parting below the crotch; pumpkin ribs between panes
   const breeches: Part[] = [HIPS(0.034), cut(BELLY(0.02), [0, 0.885, 0], [0, 1, 0])]
@@ -257,14 +265,28 @@ function clothes(K: Kit) {
 }
 
 // ── the mask ─────────────────────────────────────────────────────────────────────────────────────────────────────
-/** the carved form without its features: a long bony skull, a narrow jaw and chin, strong cheekbones, a heavy brow */
+/**
+ * The carved form without its features, after a stylised animation head (smooth planes, no lumps): a tall narrow
+ * cranium, the forehead sloping back a little, a deep rounded back of the skull; a squarish tapered jaw and a defined
+ * chin; soft cheekbones; a pronounced straight brow ridge
+ */
+const TILT = 0.12
+const SKULL = () => [
+  ellipsoid('head', HEAD_C, [0.15, 0.205, 0.155], 0, [[Math.cos(TILT), Math.sin(TILT), 0], [-Math.sin(TILT), Math.cos(TILT), 0], [0, 0, 1]]),
+  // a deep rounded back of the skull, so the head fills the basin front to back
+  ellipsoid('occiput', [-0.04, 1.6, 0], [0.145, 0.162, 0.15], 0.05),
+]
+const JAW = () => [
+  ellipsoid('jaw', [0.075, 1.43, 0], [0.09, 0.1, 0.106], 0.06),
+  ...SIDES.map((s) => ellipsoid('jawAngle', [0.03, 1.405, s * 0.088], [0.045, 0.035, 0.03], 0.04)),
+  ellipsoid('chin', [0.135, 1.36, 0], [0.04, 0.042, 0.05], 0.04),
+]
 function maskCore(): Part[] {
   return [
-    ellipsoid('head', HEAD_C, [0.135, 0.22, 0.138], 0),
-    ellipsoid('jaw', [0.08, 1.425, 0], [0.088, 0.1, 0.092], 0.06),
-    ellipsoid('chin', [0.13, 1.355, 0], [0.042, 0.045, 0.044], 0.04),
-    ...SIDES.map((s) => ellipsoid('cheekbone', [0.118, 1.532, s * 0.094], [0.046, 0.03, 0.052], 0.035)),
-    tube('browridge', [[0.14, 1.62, -0.1], [0.171, 1.632, -0.042], [0.176, 1.63, 0], [0.171, 1.632, 0.042], [0.14, 1.62, 0.1]], [0.024, 0.03, 0.027, 0.03, 0.024], 0.03),
+    ...SKULL(),
+    ...JAW(),
+    ...SIDES.map((s) => ellipsoid('cheekbone', [0.12, 1.53, s * 0.1], [0.045, 0.026, 0.05], 0.04)),
+    tube('browridge', [[0.14, 1.625, -0.1], [0.17, 1.629, -0.04], [0.175, 1.629, 0], [0.17, 1.629, 0.04], [0.14, 1.625, 0.1]], [0.02, 0.024, 0.022, 0.024, 0.02], 0.03),
   ]
 }
 const PLAIN = fieldOf(maskCore())
@@ -274,81 +296,71 @@ const onFace = (y: number, z: number, out = 0) => {
   return { p: add(p, n, out), n }
 }
 
-/** each eye: where its socket opens and the way it faces (s = +1 the figure's right); the ball set deep in it */
+/** each eye: where its socket opens and the way it faces (s = +1 the figure's right); the ball set in under the brow */
 export const EYES = SIDES.map((s) => {
   const { p, n } = onFace(EYE_Y, s * EYE_Z)
-  return { s, p, n, c: add(p, n, -0.04) }
+  return { s, p, n, c: add(p, n, -0.032) }
 })
 
 function mask(K: Kit) {
   const core = maskCore()
-  // the nose: big and bony, a hump on the bridge, a heavy tip, flared wings
-  core.push(tube('bridge', [[0.176, 1.606, 0], [0.205, 1.555, 0], [0.233, 1.5, 0]], [0.016, 0.02, 0.021], 0.02))
-  core.push(ellipsoid('hump', [0.203, 1.562, 0], [0.02, 0.024, 0.017], 0.015))
-  core.push(ellipsoid('tip', [0.236, 1.487, 0], [0.025, 0.023, 0.022], 0.012))
-  for (const s of SIDES) core.push(ellipsoid('wing', [0.206, 1.478, s * 0.022], [0.02, 0.015, 0.016], 0.01))
-  // thick cupped ears
-  for (const s of SIDES) core.push(ellipsoid('ear', [0.022, 1.545, s * 0.134], [0.028, 0.052, 0.022], 0.015))
+  // the nose: long, straight and narrow, its bridge running out of the brow ridge (a dip where they meet), a neat tip
+  // (straight in profile: the bridge a straight line from the brow to the tip, the underside running back and up from it)
+  const NOSE_TIP: V3 = [0.238, 1.49, 0]
+  core.push(tube('bridge', [[0.177, 1.614, 0], lerp3([0.177, 1.614, 0], NOSE_TIP, 0.5), NOSE_TIP], [0.012, 0.013, 0.0085], 0.016))
+  core.push(tube('septum', [NOSE_TIP, [0.216, 1.497, 0]], [0.0085, 0.008], 0.005))
+  for (const s of SIDES) core.push(ellipsoid('wing', [0.21, 1.494, s * 0.016], [0.012, 0.009, 0.01], 0.006))
+  // fairly large cupped ears, set behind the middle of the head
+  for (const s of SIDES) core.push(ellipsoid('ear', [0.0, 1.54, s * 0.15], [0.032, 0.058, 0.022], 0.015))
 
   const holes: Part[] = []
-  // deep sockets under the heavy brow
+  // sockets under the brow ridge for the big almond eyes
   for (const e of EYES) {
     const a2 = perpTo([0, 1, 0], e.n)
-    holes.push(ellipsoid('socket', e.p, [0.056, 0.037, 0.049], 0, [e.n, a2, cross(e.n, a2)]))
+    holes.push(ellipsoid('socket', e.p, [0.046, 0.034, 0.052], 0, [e.n, a2, cross(e.n, a2)]))
   }
-  // sunken cheeks under the cheekbones
-  for (const s of SIDES) holes.push(ellipsoid('hollow', [0.148, 1.462, s * 0.09], [0.034, 0.05, 0.034], 0))
+  // cheeks gently hollowed under the cheekbones
+  for (const s of SIDES) holes.push(ellipsoid('hollow', [0.146, 1.462, s * 0.094], [0.028, 0.046, 0.03], 0))
   // the ears' cups
-  for (const s of SIDES) holes.push(ellipsoid('cup', [0.028, 1.545, s * 0.15], [0.016, 0.034, 0.011], 0))
-  // two worried furrows across the high forehead, rising in the middle
-  for (const [y0, w] of [
-    [1.695, 0.075],
-    [1.72, 0.06],
-  ] as [number, number][]) {
-    const pts: V3[] = []
-    for (let i = 0; i <= 8; i++) {
-      const z = -w + (2 * w * i) / 8
-      pts.push(onFace(y0 + 0.014 * (1 - (z / w) ** 2), z).p)
-    }
-    holes.push(tube('furrow', pts, pts.map((_, i) => 0.0034 * Math.sin(Math.PI * (0.1 + 0.8 * (i / 8)))), 0))
-  }
-  K.rigid('mask', meshOf(core, { h: 0.0048, holes, holeK: 0.012 }))
+  for (const s of SIDES) holes.push(ellipsoid('cup', [0.008, 1.54, s * 0.166], [0.018, 0.038, 0.011], 0))
+  K.rigid('mask', lowered(meshOf(core, { h: 0.0048, holes, holeK: 0.016 })))
 
   // big eyeballs set deep in the sockets (the paint glances and blinks them)
-  for (const e of EYES) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 18, 12), e.c))
+  for (const e of EYES) K.rigid('eye', lowered(placed(new THREE.SphereGeometry(EYE_R, 18, 12), e.c)))
 
   // grey hair: carved, combed down the back and over the ears' tops, under the basin
-  const skull = unionOf('skull', maskCore().slice(0, 2))
+  const skull = unionOf('skull', SKULL())
   // (the forehead bare; the sides reaching forward over the ears' tops; the nape ending in scalloped locks; soft edges)
   const hairR = region('hairR', [0, 1.58, 0], 0.3, (x, y, z) => {
     const side = Math.min(1, Math.max(0, (Math.abs(z) - 0.07) / 0.04))
     const front = -0.012 + Math.max(0, y - 1.56) * 1.1 * side
     const th = Math.atan2(z, -x)
-    const bottom = 1.435 + 0.03 * (1 - Math.abs(Math.cos(th * 3.5))) + 0.05 * Math.max(0, Math.abs(th) - 1.2)
+    const bottom = 1.4 + 0.03 * (1 - Math.abs(Math.cos(th * 3.5))) + 0.07 * Math.max(0, Math.abs(th) - 1.2)
     return Math.max(bottom - y, x - front)
   })
   const shell = grown(skull, 0.014)
   const hair: Part = { ...shell, dist: (x, y, z) => smax(shell.dist(x, y, z), hairR.dist(x, y, z), 0.012) }
-  K.rigid('hair', lean(meshOf([hair], { h: 0.005 }), 0.0045))
+  K.rigid('hair', lowered(lean(meshOf([hair], { h: 0.005 }), 0.0045)))
 
   // the grey pieces carved on the face: heavy brows, the moustache curling up, the long wavy beard in locks
   const grey: Part[] = []
   for (const s of SIDES) {
-    // heavy brows over the deep sockets, the inner ends raised a little (worried)
-    const bp = ([[1.652, 0.018], [1.654, 0.046], [1.645, 0.074], [1.628, 0.098], [1.608, 0.112]] as [number, number][]).map(([y, z]) => onFace(y, s * z, 0.008).p)
-    grey.push(tube('brow', bp, [0.011, 0.016, 0.017, 0.013, 0.006], 0.01))
+    // heavy grey brows, low on the brow ridge and nearly straight, angled a little down toward the nose
+    const bp = ([[1.641, 0.02], [1.646, 0.048], [1.645, 0.076], [1.634, 0.102], [1.62, 0.116]] as [number, number][]).map(([y, z]) => onFace(y, s * z, 0.007).p)
+    grey.push(tube('brow', bp, [0.01, 0.014, 0.014, 0.011, 0.005], 0.01))
     // the moustache: heavy along the upper lip, then sweeping out and curling up at the ends
     const m = ([[1.458, 0.006], [1.448, 0.03], [1.434, 0.054]] as [number, number][]).map(([y, z]) => onFace(y, s * z, 0.012).p)
     const e = m[2]!
-    m.push(add(e, [-0.008, -0.002, s * 0.032]), add(e, [-0.012, 0.02, s * 0.066]), add(e, [-0.012, 0.048, s * 0.074]), add(e, [-0.02, 0.058, s * 0.058]))
+    m.push(add(e, [-0.012, -0.002, s * 0.032]), add(e, [-0.03, 0.018, s * 0.068]), add(e, [-0.042, 0.044, s * 0.078]), add(e, [-0.05, 0.056, s * 0.064]))
     grey.push(tube('moustache', m, [0.015, 0.023, 0.023, 0.019, 0.015, 0.012, 0.01], 0.012))
   }
   // the beard: a carved mass over the jaw and chin under the lip, and wavy locks hanging from it to the chest
-  const jawU = unionOf('jawU', maskCore().slice(1, 3))
+  const jawU = unionOf('jawU', JAW())
+  // (rising along the jaw to the sideburns, and fading out toward the ear rather than ending in a cut)
   const beardTop = (z: number) => 1.444 + 0.4 * Math.max(0, Math.abs(z) - 0.03)
-  const baseR = region('beardR', [0.1, 1.4, 0], 0.2, (x, y, z) => Math.max(y - beardTop(z), 0.015 - x))
+  const baseR = region('beardR', [0.1, 1.4, 0], 0.2, (x, y, z) => Math.max(y - beardTop(z), -0.01 - x))
   const baseShell = grown(jawU, 0.014)
-  grey.push({ ...baseShell, k: 0.012, dist: (x, y, z) => smax(baseShell.dist(x, y, z), baseR.dist(x, y, z), 0.01) })
+  grey.push({ ...baseShell, k: 0.012, dist: (x, y, z) => smax(baseShell.dist(x, y, z) + 0.012 * Math.max(0, Math.min(1, (0.05 - x) / 0.06)), baseR.dist(x, y, z), 0.016) })
   // (seven locks, each a chain of swelling lobes waving side to side, blended only a little so each reads on its own)
   for (let i = 0; i < 7; i++) {
     const u = (i - 3) / 3
@@ -366,7 +378,7 @@ function mask(K: Kit) {
     }
     grey.push(squashed(tube('lock', pts, radii, 0.006), pts[4]!, [1, 0, 0], 0.75))
   }
-  K.rigid('grey', lean(meshOf(grey, { h: 0.0034 }), 0.0036))
+  K.rigid('grey', lowered(lean(meshOf(grey, { h: 0.0034 }), 0.0036)))
 }
 
 // ── Mambrino's helmet ────────────────────────────────────────────────────────────────────────────────────────────

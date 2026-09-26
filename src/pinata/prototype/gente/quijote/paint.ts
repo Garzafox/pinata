@@ -1,61 +1,65 @@
 // PROTOTYPE — throwaway look test (see ./quijote.ts): Don Quijote's materials. As for the other humans
-// (../../humano/paint.ts), every pattern is a branch-free GLSL function of the rest-pose position: the mask's pale
-// ochre carved wood in a matte satin (hollow cheeks and sockets shaded, the furrows darkened), the eyes that gaze up
-// and glance and blink (uniforms), grey carved hair, Mambrino's hammered brass basin, punched tin (the breastplate, the
+// (../../humano/paint.ts), every pattern is a branch-free GLSL function of the rest-pose position: the mask's warm
+// peach, matte, in soft painted gradients, the big almond eyes that glance and blink (uniforms), grey carved hair, Mambrino's hammered brass basin, punched tin (the breastplate, the
 // shield, Mambrino's basin), a faded slate doublet, paned breeches, knitted hose, leather boots, the lance.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
-import { BASIN, BREECH_HEM, EYE_Y, EYE_Z, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
+import { BASIN, BREECH_HEM, EYES, EYE_Y, EYE_Z, MASK_DY, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
 
 const f = (x: number) => x.toFixed(4)
 /** a hex colour as the paint's sRGB vec3 (the material takes it back to linear) */
 const vec3 = (hex: string) => `vec3(${[1, 3, 5].map((i) => f(parseInt(hex.slice(i, i + 2), 16) / 255)).join(', ')})`
 const v3 = (p: readonly number[]) => `vec3(${p.map(f).join(', ')})`
 
-const OCHRE = '#ecd09e'
-const SHADE = '#b98d57'
-const ROSE = '#e39a7a'
+/** how far out to the side the eyes face (their sockets' normal, z): the almond lids centre on it */
+const EN_Z = Math.abs(EYES[0]!.n[2] / Math.hypot(...EYES[0]!.n))
+
+const SKIN = '#d9956a'
+const ROSE = '#d07f5c'
+const COOL = '#b49690'
+const SHADE = '#b97a58'
 const SLATE = '#6a7b92'
 const GOLD = '#c19a52'
 const RED = '#c8322c'
 const GREY = '#c2beb6'
 
-/** the mask: pale ochre carved wood, satin. Features are carved; the paint only colours and shades them. */
+/**
+ * The mask: warm peach, matte, painted in soft gradients like an animation head's skin: rosy on the cheeks, the nose
+ * tip and the ears, a cool grey-violet shade along the jaw under the beard, soft shadows in the sockets and hollows, a
+ * faint fold from the nose's wings.
+ */
 const MASK: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
-    vec3 col = ${vec3(OCHRE)} * (0.95 + 0.07 * fbm(p * 9.0));
-    // the grain, faint under the paint
-    col *= 0.975 + 0.025 * sin(p.y * 160.0 + fbm(p * 6.0) * 9.0);
+    // back to the modelled coordinates (see MASK_DY)
+    p.y -= ${f(MASK_DY)};
+    vec3 col = ${vec3(SKIN)} * (0.97 + 0.05 * fbm(p * 7.0));
     float front = smoothstep(0.05, 0.12, p.x);
-    // the hollows under the cheekbones, shaded
-    float hol = 1.0 - smoothstep(0.25, 1.0, length(vec3(p.x - 0.14, p.y - 1.462, abs(p.z) - 0.09) / vec3(0.05, 0.06, 0.045)));
-    col = mix(col, ${vec3(SHADE)}, 0.5 * hol);
-    // a soft shadow round the sockets, deeper toward the outer corners (tired, dreamy)
-    vec2 eo = vec2(p.y - ${f(EYE_Y)}, abs(p.z) - ${f(EYE_Z)} - 0.006);
-    float ring = 1.0 - smoothstep(0.6, 1.15, length(eo / vec2(0.042, 0.055)));
-    col = mix(col, ${vec3(SHADE)} * 0.9, front * 0.55 * ring * (0.7 + 0.3 * smoothstep(-0.02, 0.03, eo.y * -1.0 + abs(p.z) - 0.05)));
-    // a warm nose tip and a touch on the cheekbones
-    float nz = length(vec3(p.x - 0.236, p.y - 1.486, p.z) / vec3(0.03, 0.028, 0.028));
-    col = mix(col, ${vec3(ROSE)}, 0.4 * (1.0 - smoothstep(0.3, 1.0, nz)));
-    float cb = length(vec2(p.y - 1.528, abs(p.z) - 0.1) / vec2(0.026, 0.032));
-    col = mix(col, ${vec3(ROSE)}, front * 0.25 * (1.0 - smoothstep(0.2, 1.0, cb)));
-    // the furrows across the forehead, darkened in their grooves
-    float w1 = 1.0 - pow(p.z / 0.075, 2.0);
-    float w2 = 1.0 - pow(p.z / 0.06, 2.0);
-    float f1 = step(0.0, w1) * fill(abs(p.y - 1.695 - 0.014 * w1) - 0.0028);
-    float f2 = step(0.0, w2) * fill(abs(p.y - 1.72 - 0.014 * w2) - 0.0028);
-    col = mix(col, ${vec3(SHADE)} * 0.85, 0.55 * front * max(f1, f2));
-    // the ears' cups, a little darker where they face forward
-    float cup = step(0.1, abs(p.z) - 0.02) * smoothstep(0.66, 0.8, abs(n.z)) * step(p.x, 0.06);
-    col = mix(col, ${vec3(SHADE)}, 0.35 * cup);
-    return vec4(col, 0.64);
+    // rosy warmth: the cheeks, the nose tip, the ears
+    float ck = 1.0 - smoothstep(0.2, 1.0, length(vec2(p.y - 1.515, abs(p.z) - 0.1) / vec2(0.045, 0.045)));
+    float nz = 1.0 - smoothstep(0.3, 1.0, length(vec3(p.x - 0.235, p.y - 1.49, p.z) / vec3(0.035, 0.035, 0.03)));
+    float ear = smoothstep(0.13, 0.15, abs(p.z)) * step(p.x, 0.04) * (1.0 - smoothstep(0.03, 0.07, abs(p.y - 1.54)));
+    col = mix(col, ${vec3(ROSE)}, 0.45 * front * ck + 0.25 * nz + 0.45 * ear);
+    // the cool shade along the jaw and under the beard, and under the brow ridge round the eyes
+    float jaw = 1.0 - smoothstep(1.42, 1.5, p.y);
+    col = mix(col, ${vec3(COOL)}, 0.5 * jaw);
+    vec2 eo = vec2(p.y - ${f(EYE_Y)}, abs(p.z) - ${f(EYE_Z)});
+    float sock = 1.0 - smoothstep(0.55, 1.1, length(eo / vec2(0.042, 0.058)));
+    col = mix(col, ${vec3(COOL)} * 0.95, front * 0.4 * sock);
+    // the hollows under the cheekbones, a soft shade
+    float hol = 1.0 - smoothstep(0.25, 1.0, length(vec3(p.x - 0.14, p.y - 1.462, abs(p.z) - 0.094) / vec3(0.05, 0.055, 0.04)));
+    col = mix(col, ${vec3(SHADE)}, 0.3 * hol);
+    // a faint fold from each nose wing down toward the moustache
+    vec2 fo = vec2(abs(p.z) - 0.036 - 0.35 * (1.475 - p.y), p.y - 1.455);
+    float fold = front * step(abs(fo.y), 0.022) * fill(abs(fo.x) - 0.0025);
+    col = mix(col, ${vec3(SHADE)}, 0.35 * fold);
+    return vec4(col, 0.72);
   }`,
-  bump: /* glsl */ `float bump(vec3 p) { return 0.0004 * sin(p.y * 160.0 + fbm(p * 6.0) * 9.0) + 0.0005 * fbm(p * 45.0); }`,
-  envIntensity: 0.22,
+  envIntensity: 0.18,
 }
 
-/** the eyeballs: a big hazel iris gazing up (dreamy) and glancing (uLook); heavy lids drooping at the outer corners */
+/** the eyeballs: big almond eyes, plenty of white, a blue-grey iris gazing a little up and glancing (uLook); the lids
+ * drawn as clear lines, meeting at the corners; a blink closes the upper one */
 const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
   uniforms,
   paint: /* glsl */ `
@@ -63,23 +67,28 @@ const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
   uniform float uBlink;
   vec4 paint(vec3 p, vec3 n) {
     float sd = sign(p.z);
-    vec3 look = normalize(vec3(1.0, 0.36 + 0.22 * uLook.y, 0.1 * sd + 0.38 * uLook.x));
+    vec3 look = normalize(vec3(1.0, 0.2 + 0.22 * uLook.y, ${f(EN_Z * 0.55)} * sd + 0.38 * uLook.x));
     float di = length(n - look);
-    vec3 col = vec3(0.97, 0.95, 0.9);
-    col = mix(col, vec3(0.42, 0.33, 0.16), fill(di - 0.56));
-    col = mix(col, vec3(0.3, 0.22, 0.1), fill(di - 0.56) * smoothstep(0.2, 0.5, di));
-    col = mix(col, vec3(0.04), fill(di - 0.25));
-    col = mix(col, vec3(1.0), fill(length(n - normalize(look + vec3(0.0, 0.3, 0.25))) - 0.1));
-    // the upper lid over the top of the iris, lower toward the outer corner (melancholy); a blink closes it
-    float outer = clamp(n.z * sd, 0.0, 1.0);
-    float up = 0.52 - 0.3 * outer - 1.7 * uBlink;
+    vec3 col = vec3(0.97, 0.96, 0.93);
+    col = mix(col, vec3(0.36, 0.5, 0.62), fill(di - 0.46));
+    col = mix(col, vec3(0.2, 0.3, 0.42), fill(di - 0.46) * smoothstep(0.25, 0.46, di));
+    col = mix(col, vec3(0.03), fill(di - 0.2));
+    col = mix(col, vec3(1.0), fill(length(n - normalize(look + vec3(0.0, 0.3, 0.25))) - 0.09));
+    // almond lids: the opening narrows toward both corners (measured across the eye, from its middle)
+    float across = n.z * sd - ${f(EN_Z)};
+    float up = 0.5 - 0.9 * across * across - 0.12 * max(0.0, across) - 1.7 * uBlink;
+    float lo = -0.44 + 0.7 * across * across;
     float upper = fill(up - n.y);
-    float lower = fill(n.y + 0.6 - 0.12 * outer);
-    col = mix(col, ${vec3(OCHRE)} * 0.93, max(upper, lower));
-    col = mix(col, vec3(0.22, 0.14, 0.09), fill(abs(n.y - up) - 0.05) * step(0.1, n.x));
-    return vec4(col, mix(0.2, 0.64, max(upper, lower)));
+    float lower = fill(n.y - lo);
+    col = mix(col, ${vec3(SKIN)} * 0.9, max(upper, lower));
+    // the lid lines, the upper one heavier
+    // (only across the opening: past the corners the curves run on over the lids)
+    float open = step(lo, up + 0.04);
+    col = mix(col, vec3(0.25, 0.15, 0.12), open * fill(abs(n.y - up) - 0.05) * step(0.1, n.x));
+    col = mix(col, vec3(0.45, 0.28, 0.22), open * 0.6 * fill(abs(n.y - lo) - 0.025) * step(0.1, n.x));
+    return vec4(col, mix(0.25, 0.72, max(upper, lower)));
   }`,
-  clearcoat: 0.5,
+  clearcoat: 0.4,
 })
 
 /** grey hair, carved wood painted grey: smooth lobes, a faint combed grain, a little darker deep between the locks */
@@ -322,7 +331,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
   return {
     eyes,
     mats: {
-      skin: plainMaterial('#e3bd93', 0.62),
+      skin: plainMaterial(SKIN, 0.7),
       doublet: P(DOUBLET),
       sleeve: P(SLEEVE),
       cuff: P(CUFF),
