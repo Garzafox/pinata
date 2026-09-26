@@ -598,12 +598,13 @@ Birds (the gallo)
 - Owl tufts: one broad flat feather blade per side whose tip lobes part only over the last fifth; lobes parting halfway
   up splay into fingers in profile. A sculpted nape mass keeps the back line running from crown to tail (no neck).
 - Owl wings that fly (the tecolote's `fly` clip): the folded plate sculpted onto the flank came out of the body and
-  became a piece of its own, meshed where it lay (the standing owl unchanged), hinged at the shoulder, with a barred
-  primaries fan (the hand) fanning out from under its tip as it opens. A plate bent round the flank opened as a curved
-  strip (a stick, not a wing): flatten it as it opens with a morph target (`flattened`; the bake has no morph
-  attributes, so it ships as plain `flat`/`flatN` attributes the stage turns into one). The paper reads the pre-morph
-  position, so the tiles don't slide. Undo the body's pitch on the open wing so it stays level as the body tips
-  forward, and put flight on the root (lift, path, heading, bank) so the legs go with it.
+  became a piece of its own, meshed where it lay (the standing owl unchanged), hinged at the shoulder. Opened, that
+  plate is the wrong shape for a wing: bent round the flank it read as a stick, and flattened with a barred paddle
+  under its tip the user saw two paddles with a seam. Swap it as the wing starts to open for one open wing drawn in the
+  wing's frame (rounded, broadest mid-span, scalloped trailing edge), grown out along its span as it opens and split at
+  the wrist (the hand a hair thinner, tucked under the inner piece, so no seam opens). Band it across the wing like the
+  folded plate; bands along the span read as a racing stripe. Undo the body's pitch on the open wing so it stays level
+  as the body tips forward, and put flight on the root (lift, path, heading, bank) so the legs go with it.
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.
