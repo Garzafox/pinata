@@ -1403,64 +1403,107 @@ const keyed = (tab: [number, number][], t: number) => {
   return tab[tab.length - 1]![1]
 }
 
-/** the head-butt's loop (s) */
-const BUTT = 2.2
+/** the head-butt's loop (s): one charge, the same length as the animation panel's timeline */
+const BUTT = 6.6
 /** how far apart the front and hind hooves are (the body rocks about whichever pair stays down) */
 const FRONT_X = LEG_X.FL
 const HIND_X = LEG_X.BL
+/** how far it backs off before the charge, and where the lunge lands (past its mark) and it recoils to */
+const BACK_OFF = 0.6
+const IMPACT = 0.14
+const RECOIL = 0.07
+/** how far the body travels per step cycle, walking back and galloping: the hip swing × the leg's length (~HIP_Y) × 2,
+ * so the hoof on the ground keeps still while the body moves over it */
+const BACK_SWING = 0.3
+const BACK_LEN = 2 * HIP_Y * BACK_SWING
+const GALLOP_SWING = 0.5
+const GALLOP_LEN = 2 * HIP_Y * GALLOP_SWING
+/** the gallop's legs: the front pair reaches while the hind pair pushes (a bound), each pair a little staggered */
+const GALLOP_PHASE = [0, 0.45, Math.PI, Math.PI + 0.45]
+/** the charge's key times (s): alert, backed off, pawing, done pawing, gathered, charging, reared, impact, recoiled,
+ * walked back to its mark, rest */
+const BUTT_KEYS = [0, 0.3, 2.1, 2.45, 2.8, 3.0, 3.7, 3.9, 4.1, 4.5, 5.6, 6.6]
+
+/** 0 → 1 over [a, a + e], back to 0 over [b − e, b] */
+const during = (u: number, a: number, b: number, e: number) => smooth(a, a + e, u) * (1 - smooth(b - e, b, u))
 
 /**
- * The ram's butt: it lowers its head (0–0.35 s), rears back and sinks onto its hind legs, the front hooves lifting
- * (–0.8 s), lunges forward horns first (–1 s), shakes its head on the impact and settles back (–1.9 s), then stands a
- * moment, every 2.2 s. The poses are big enough to read in a few frames.
+ * The ram's charge: it lifts its head at its target (0.3 s), backs off a few steps (–2.1 s), paws the ground twice
+ * with a front hoof while its head goes down (–2.8 s), sinks onto its hind legs (–3 s), gallops in horns first,
+ * speeding up (–3.7 s), rears on the last stride and slams down into the butt (4.1 s), shakes its head on the impact
+ * and recoils, walks back to its mark (–5.6 s) and stands, blowing. The steps are driven by how far the body moves, so
+ * the hooves don't skate.
  */
 export function buttPose(t: number, headYaw = 0, a: CarneroAmount = CARNERO_AMOUNT): CarneroPose {
   const u = (t * a.rate) % BUTT
-  const T = (v: [number, number, number, number, number, number]) =>
+  const T = (v: number[]) =>
     keyed(
-      [
-        [0, 0],
-        [0.35, v[0]],
-        [0.8, v[1]],
-        [1.0, v[2]],
-        [1.3, v[3]],
-        [1.9, v[4]],
-        [2.2, v[5]],
-      ],
+      BUTT_KEYS.map((k, i) => [k, v[i]!] as [number, number]),
       u,
     )
-  const lean = a.bob * T([0.03, 0.22, -0.09, -0.06, 0, 0])
-  // (the lunge is mostly the lean and the neck driving the horns forward: the front hooves stay planted under it)
-  const surge = a.bob * T([-0.01, -0.07, 0.015, 0.012, 0, 0])
-  // the rear sinks onto the hind legs while it rears back
-  const sink = a.bob * T([0, -0.055, -0.01, 0, 0, 0])
+  // where it stands: the charge speeds up all the way into the impact (the rest eases)
+  const S0 = -BACK_OFF - 0.03
+  const surge =
+    u >= 3.0 && u < 4.1
+      ? S0 + (IMPACT - S0) * ((u - 3.0) / 1.1) ** 1.6
+      : T([0, 0, -BACK_OFF, -BACK_OFF, -BACK_OFF, S0, S0, S0, IMPACT, RECOIL, 0, 0])
+  // walking back (off, and to its mark after the recoil): a walk run backwards
+  const walk = during(u, 0.3, 2.1, 0.2) + during(u, 4.5, 5.6, 0.2)
+  const phW = (2 * Math.PI * surge) / BACK_LEN
+  // the gallop
+  const gallop = during(u, 3.0, 3.88, 0.15)
+  const phG = (2 * Math.PI * (surge - S0)) / GALLOP_LEN
+  // pawing: two scrapes of the near front hoof, reaching forward lifted and dragging back down
+  const paw = during(u, 2.15, 2.8, 0.1)
+  const pp = (2 * Math.PI * (u - 2.15)) / 0.3
+  const lean = a.bob * (T([0, 0, -0.02, -0.03, -0.04, 0.06, -0.05, 0.2, -0.09, -0.03, 0, 0]) + gallop * 0.08 * Math.sin(phG))
+  // the rear sinks onto the hind legs as it gathers and as it rears; each bound has a moment in the air
+  const sink = a.bob * (T([0, 0, 0, 0, 0, -0.03, 0, -0.045, -0.01, 0, 0, 0]) + gallop * 0.03 * (0.5 + 0.5 * Math.cos(phG)))
   // rock about the hooves that stay down: the hind pair while it rears, the front pair while it lunges
   const px = lean > 0 ? HIND_X : FRONT_X
-  const neck = a.head * T([-0.14, -0.1, -0.26, -0.22, 0, 0])
-  const nod = a.head * T([-0.46, -0.4, -0.56, -0.45, 0, 0])
+  const neck = a.head * T([0, 0.08, -0.05, -0.12, -0.2, -0.22, -0.2, -0.1, -0.26, -0.2, 0, 0])
+  // head down and steady through the gallop (a little counter-nod keeps the horns level), a nod with each scrape
+  const nod = a.head * (T([0, 0.05, -0.15, -0.3, -0.45, -0.5, -0.5, -0.4, -0.56, -0.45, 0, 0]) - gallop * 0.06 * Math.sin(phG) + paw * 0.05 * Math.sin(pp))
   // the shake after the impact, dying away
-  const shake = u > 1.0 ? Math.sin((u - 1.0) * 2 * Math.PI * 4.5) * Math.exp(-(u - 1.0) * 4) : 0
-  // the legs in world terms (the hips turn with the body, so its lean is taken back out): the hind legs crouch under it
-  // while it rears and the front ones fold up; in the lunge the hind ones push back and the front ones stay planted
-  const frontHip = a.legs * T([0.02, 0.4, -0.13, -0.12, 0, 0])
-  const hindHip = a.legs * T([0, 0.3, -0.34, -0.26, 0, 0])
-  const frontKnee = a.legs * T([0, 0.95, 0.1, 0.05, 0, 0])
-  const hindKnee = a.legs * T([0, 0.5, 0.05, 0, 0, 0])
-  const ears = a.ears * T([0.15, 0.35, 0.55, 0.3, 0, 0])
+  const shake = u > 4.1 ? Math.sin((u - 4.1) * 2 * Math.PI * 4.5) * Math.exp(-(u - 4.1) * 4) : 0
+  // blowing after the charge
+  const blow = during(u, 4.3, 6.6, 0.4) * Math.sin((2 * Math.PI * (u - 4.3)) / 0.9)
+  // the legs in world terms (the hips turn with the body, so its lean is taken back out): the rear and lunge's poses,
+  // plus the steps
+  const frontHip = a.legs * T([0, 0, 0, 0, 0, 0.05, 0, 0.4, -0.13, -0.05, 0, 0])
+  const hindHip = a.legs * T([0, 0, 0, 0, 0, 0.15, 0, 0.3, -0.34, -0.15, 0, 0])
+  const frontKnee = a.legs * T([0, 0, 0, 0, 0, 0.1, 0, 0.95, 0.1, 0, 0, 0])
+  const hindKnee = a.legs * T([0, 0, 0, 0, 0, 0.25, 0, 0.5, 0.05, 0, 0, 0])
+  const hip = [0, 1, 2, 3].map((i) => {
+    const front = i < 2
+    const w = walk * BACK_SWING * Math.sin(phW + LEG_PHASE[i]!)
+    const g = gallop * (front ? GALLOP_SWING : GALLOP_SWING * 0.9) * Math.sin(phG + GALLOP_PHASE[i]!)
+    const p = i === 0 ? paw * 0.28 * Math.sin(pp) : 0
+    return (front ? frontHip : hindHip) + a.legs * (w + g + p) - lean
+  }) as CarneroPose['hip']
+  const knee = [0, 1, 2, 3].map((i) => {
+    const front = i < 2
+    const w = walk * 0.75 * Math.max(0, Math.cos(phW + LEG_PHASE[i]!)) ** 1.3
+    const g = gallop * (front ? 1.1 : 0.8) * Math.max(0, Math.cos(phG + GALLOP_PHASE[i]!)) ** 1.3
+    const p = i === 0 ? paw * 0.8 * Math.max(0, Math.cos(pp)) ** 1.3 : 0
+    return (front ? frontKnee : hindKnee) + a.legs * (w + g + p)
+  }) as CarneroPose['knee']
+  const ears = a.ears * T([0, -0.1, 0.1, 0.3, 0.45, 0.5, 0.6, 0.4, 0.55, 0.3, 0, 0])
   return {
     ...FROZEN,
     bob: -px * Math.sin(lean) + sink,
     surge: surge + px * (1 - Math.cos(lean)),
     lean,
+    breath: 1 + a.bob * 0.02 * blow,
     neck,
     nod,
     headYaw: headYaw + a.head * 0.18 * shake,
     earBack: [ears, ears],
     earDroop: [a.ears * 0.25 * shake, -a.ears * 0.25 * shake],
-    tailSwing: a.tail * 0.35 * shake,
-    tailLift: 0.05 + a.tail * T([0.05, 0.25, 0.4, 0.2, 0, 0]),
-    hip: [frontHip - lean, frontHip - lean, hindHip - lean, hindHip - lean],
-    knee: [frontKnee, frontKnee, hindKnee, hindKnee],
+    tailSwing: a.tail * (0.35 * shake + 0.2 * paw * Math.sin(pp * 0.5)),
+    tailLift: 0.05 + a.tail * T([0, 0.05, 0.05, 0.15, 0.2, 0.25, 0.4, 0.3, 0.4, 0.2, 0.05, 0]),
+    hip,
+    knee,
   }
 }
 
