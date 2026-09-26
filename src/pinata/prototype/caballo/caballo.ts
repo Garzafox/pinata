@@ -1182,6 +1182,9 @@ const PAPER_STRIPS = {
   hug: [0.84, 0.97] as [number, number],
   hugK: 0.3,
 }
+/** where along the stretch from a strip's root to its bend (fractions of it) the neck's weight hands over to the
+ * strip's root bone: none at the root (anchored in the crest), all of it by ROOT_HAND[1] */
+const ROOT_HAND: [number, number] = [0.1, 0.75]
 /** a strip's half-width along it (0 root … 1 tip, its curl included): full at the root (cut from a band), a little
  * narrower down the hang, squarish at the tip */
 const STRIP_W: [number, number][] = [
@@ -1274,19 +1277,33 @@ function freeHair(c: FreeCtx): FreeHairBuild {
       const tint = 0.94 + 0.12 * rand()
       const hue = rand() < S.mix ? S.colors.filter((r) => r !== tier.color)[rand() < 0.5 ? 0 : 1]! : tier.color
       const color = (k: number) => hairRgb(hue, tint * tier.shade * (tier.dark + (1 - tier.dark) * smooth(0, bend, ts[k]!)))
-      const b0 = bone({ pivot: pts[bi]!, parent: 1, u: u0, level: 0, tier: longTier, phase: rand() })
+      // a root bone at the strip's root, so the stretch lying over the crest moves too (the user: 'this part of the hair
+      // isn't moving at all'): the neck's weight hands over to it from just past the root (which stays anchored) to the
+      // bend, and the bend's and mid bones ride on it
+      const br = bone({ pivot: pts[0]!, parent: 1, u: u0, level: 2, tier: longTier, phase: rand() })
+      const b0 = bone({ pivot: pts[bi]!, parent: br, u: u0, level: 0, tier: longTier, phase: rand() })
+      const hood = (t: number) => smooth(ROOT_HAND[0] * bend, ROOT_HAND[1] * bend, t)
       let skin: (k: number) => [number, number][]
-      if (short) skin = (k) => handOver(bodySkin(pts[k]!), smooth(bend - 0.04, bend + 0.1, ts[k]!), [[b0, 1]])
+      if (short)
+        skin = (k) => {
+          const h = smooth(bend - 0.04, bend + 0.1, ts[k]!)
+          return handOver(bodySkin(pts[k]!), hood(ts[k]!), [
+            [br, 1 - h],
+            [b0, h],
+          ])
+        }
       else {
         const mi = bi + Math.round(H * S.mid)
         const mid = ts[mi]!
         const b1 = bone({ pivot: pts[mi]!, parent: b0, u: u0, level: 1, tier: longTier, phase: rand() })
         skin = (k) => {
           const t = ts[k]!
+          const h = smooth(bend - 0.04, bend + 0.1, t)
           const f = smooth(mid - 0.1, mid + 0.1, t)
-          return handOver(bodySkin(pts[k]!), smooth(bend - 0.04, bend + 0.1, t), [
-            [b0, 1 - f],
-            [b1, f],
+          return handOver(bodySkin(pts[k]!), hood(t), [
+            [br, 1 - h],
+            [b0, h * (1 - f)],
+            [b1, h * f],
           ])
         }
       }
@@ -2927,6 +2944,10 @@ const WITHERS_FLOW = 0.4
  * its own speed and phase: the stream-back swings in the side's plane, so from behind or above the mane read as a rigid
  * comb riding the body (the user: 'not moving at all'); outward only, so it never flaps into the neck */
 const FLAP = 1.3
+/** a strip's root bone (the stretch lying over the crest): how far it lifts off the crest and sways along the neck, ×
+ * the ripple (plus a little of the lift) */
+const ROOT_LIFT = 1.1
+const ROOT_SWAY_Z = 0.5
 /** the body pitches about this point (the barrel's middle) */
 const PITCH_C: V3 = [-0.12, 0.8, 0]
 const maneAxis = new THREE.Vector3(...MANE_CREST_DIR)
@@ -2959,6 +2980,16 @@ export function applyPose(bones: THREE.Bone[], pose: CaballoPose, rig: CaballoRi
   // down the crest (RIPPLE waves along it), the lower bones a beat behind.
   const lowered = -(pose.neck + pose.pitch)
   for (const m of rig.mane) {
+    if (m.level === 2) {
+      // a strip's root bone: the stretch over the crest lifts off it and sways along the neck, on its own time (never
+      // down into the crest: the lift only ever turns it outward)
+      const k = Math.abs(pose.maneWave) + 0.3 * pose.maneLift
+      const tt = pose.maneTime * (0.8 + 0.5 * m.phase) + 2 * Math.PI * ((m.phase * 4.1) % 1)
+      const rootLift = ROOT_LIFT * k * (0.55 + 0.45 * Math.sin(tt))
+      const rootSway = ROOT_SWAY_Z * k * Math.sin(tt * 1.3 + 2 * Math.PI * RIPPLE * m.u)
+      bones[m.bone]!.quaternion.multiplyQuaternions(q1.setFromAxisAngle(Z, rootSway), q2.setFromAxisAngle(maneAxis, -MANE_Z * rootLift))
+      continue
+    }
     const vary = 0.75 + 0.5 * m.phase
     const off = (m.phase - 0.5) * lowered
     // (the lower bone takes more of the ripple, a beat later: the tips whip after the roots; each strip flutters on its
