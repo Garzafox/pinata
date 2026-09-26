@@ -112,7 +112,7 @@ const SNOUT_DIR = hdir([SPC, SPS, 0])
  * under the disc, a second small snout head-on, and a double lobe side-on). Its top tucks just under the snout, so the
  * mouth runs in the crease between them.
  */
-const LOWER_JAW = { a: [0.03, -0.172] as [number, number], b: [0.23, -0.148] as [number, number], ry: [0.075, 0.022] as [number, number], rz: [0.13, 0.052] as [number, number], k: 0.06 }
+const LOWER_JAW = { a: [0.03, -0.172] as [number, number], b: [0.215, -0.15] as [number, number], ry: [0.075, 0.022] as [number, number], rz: [0.13, 0.052] as [number, number], k: 0.06 }
 
 /** the wide cheeks and jowls (head-local centre and radii), heavy under the head */
 const JOWL = { c: [-0.01, -0.08, 0] as V3, r: [0.16, 0.14, 0.2] as V3 }
@@ -736,9 +736,10 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
-/** the jaw's hinge (head-local): behind the mouth's corners (at the snout's root), a little above the slit, so as it
- * drops the whole lower lip swings down, the mouth opening as a wedge from the corners (shut) to under the disc (widest) */
-const JAW_HINGE: V3 = [0.09, -0.075, 0]
+/** the jaw's hinge (head-local): at the mouth's corners, a little above the slit, so as it drops the whole lower lip
+ * swings down, the mouth opening as a wedge from the corners (shut) to under the disc (widest). (Behind the corners the
+ * corners gaped as wide as the middle: a torn, square hole down the side of the snout.) */
+const JAW_HINGE: V3 = [0.13, -0.1, 0]
 
 /** The jaw's rest: lifted this far along the head's up (cerdo units: a little more than the slit's full height,
  * 2 × SLIT.h, so the lips' rounded edges press together too, leaving a fine line rather than a dark crescent) so the
@@ -792,6 +793,8 @@ const SKIN_TAU = 0.03
 /** Bone weights (all 15) for a rest-pose point on the body; `jawShare` is how much of the head's weight the jaw takes
  * there (see face). */
 function skinner(parts: Part[], jawShare: (p: V3) => number) {
+  const snout = parts.find((q) => q.name === 'snout')!
+  const chin = parts.find((q) => q.name === 'chin')!
   const d = new Float64Array(GROUPS)
   const w = new Float64Array(BONES.length)
   return (p: V3): Float64Array => {
@@ -820,9 +823,11 @@ function skinner(parts: Part[], jawShare: (p: V3) => number) {
       w[6 + i] = lw * (1 - low)
       w[10 + i] = lw * low
     }
-    // the jaw: whatever of the head lies under the mouth's slit
+    // the jaw: whatever of the head lies under the mouth's slit, except the snout's underside in front of the mouth (the
+    // slit's plane runs on under the disc, and that went with the jaw: the disc's rim tore open)
     if (w[HEAD_BONE]! > 1e-4) {
-      const j = jawShare(p)
+      const front = smooth(JAW.snout[0], JAW.snout[1], hlocal(p)[0])
+      const j = jawShare(p) * (1 - front * smooth(JAW.part, -JAW.part, snout.dist(...p) - chin.dist(...p)))
       w[JAW_BONE] = w[HEAD_BONE]! * j
       w[HEAD_BONE] = w[HEAD_BONE]! * (1 - j)
     }
@@ -876,12 +881,12 @@ const MOUTH_CTRL: [number, number, number][] = [
   [0.125, -0.38, 0.0082],
   [0.155, -0.58, 0.0086],
   [0.19, -0.72, 0.009],
-  [0.23, -0.84, 0.009],
-  [0.262, -0.98, 0.009],
+  [0.225, -0.84, 0.009],
+  [0.26, -0.98, 0.009],
 ]
 /** the smile's middle joins the two sides under the snout, at the crease just behind the disc: [head-local x of the
  * centre the rays leave from, how far round it turns (rad, each way), ray drop] */
-const MOUTH_FRONT = { x: 0.248, th: 0.9, drop: -2.0, steps: 10, r: 0.0088 }
+const MOUTH_FRONT = { x: 0.245, th: 0.9, drop: -2.0, steps: 10, r: 0.0088 }
 /** samples along the finished line (it is smoothed and dropped back onto the surface, so the groove never lifts off
  * it or kinks where the sides meet the front) */
 const MOUTH_STEPS = 72
@@ -904,19 +909,19 @@ const GROOVE = { wide: 1.7, depth: 0.34, ends: 0.14, ink: 0, lip: 2.2, bead: { w
  * along it. `h` is its half-height where it leaves the surface (the mesher needs about two cells to keep the lips
  * apart), growing by `grow` per unit of depth up to `hMax`; it reaches `depth` in under the surface (so the two sides'
  * pockets never meet: a slit right through would show the background from the side) and ends at head-local x `back`
- * (the corners), closing over `close` before them, and never past head-local x `front` (the pocket reaches `depth`
- * from the line every way, forward too: past the front of the smile it cut a dark crack up into the snout's disc),
- * with its edges rounded by `k`. Opened, the pocket's floor stretches into the dark back of the mouth.
+ * (the corners), closing over `close` before them, with its edges rounded by `k`. Opened, the pocket's floor stretches into the dark back of the mouth.
  */
-const SLIT = { h: 0.0098, grow: 0.5, hMax: 0.03, depth: 0.04, back: 0.132, close: 0.025, front: 0.27, k: 0.01 }
+const SLIT = { h: 0.0098, grow: 0.5, hMax: 0.03, depth: 0.04, back: 0.132, close: 0.025, k: 0.01 }
 /** how fast the slit's walls darken with depth under the plain surface (ink per unit depth; see MOUTH_INK) */
-const SLIT_INK = 9
+const SLIT_INK = 3
 /** the slit's walls' ink right at the lips: just clear of the first band, so the lips' skin stays paper */
 const SLIT_LIP = 0.0075
 /** the jaw's share of the head's weight: a step across the slit's mid-surface (head-local half-width `ramp` at the
  * slit, widening to `rampBack` behind the corners, where the cheek stretches instead of splitting), fading out
- * behind the corners from head-local x `fade[1]` back to `fade[0]` */
-const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.1, 0.19] as [number, number] }
+ * behind the corners from head-local x `fade[1]` back to `fade[0]` (further back it took the jowls, which swung down
+ * with every bite as a hanging flap). From head-local x `snout[0]` to `snout[1]` on, whatever is nearer the snout than
+ * the chin (by `part` either side) stays with the head. */
+const JAW = { ramp: 0.004, rampBack: 0.06, fade: [0.1, 0.19] as [number, number], snout: [0.25, 0.28] as [number, number], part: 0.006 }
 /** The mouth's and nostrils' ink: a dark crease along the groove's floor and the nostrils' insides, with a deeper
  * shade where they are sunk furthest (so the nostrils read as holes, not flat decals), smooth-edged (per fragment,
  * not per tile). */
@@ -1107,7 +1112,7 @@ function face(f: Field, eyeScale: number) {
     const h = Math.min(SLIT.hMax, SLIT.h * smooth(SLIT.back, SLIT.back + SLIT.close, l[0]) + SLIT.grow * Math.max(0, depth))
     const dy = Math.abs(l[1] - slitY(l[0], l[2])) * HEAD_K - h
     // the largest of the three (a smooth max): inside only where all say inside
-    return -smin(smin(smin(-dy, SLIT.depth - lineDist(p), SLIT.k), (l[0] - SLIT.back) * HEAD_K, SLIT.k), (SLIT.front - l[0]) * HEAD_K, SLIT.k)
+    return -smin(smin(-dy, SLIT.depth - lineDist(p), SLIT.k), (l[0] - SLIT.back) * HEAD_K, SLIT.k)
   }
   /** how much of the head's weight at p the jaw takes: all of it under the slit, none over it */
   const jawShare = (p: V3) => {
@@ -1675,7 +1680,7 @@ const GRAZE = { neck: -0.42, nod: -0.06, hipF: [0.1, -0.06] as [number, number] 
 /** the grass tuft the cerdo eats: its centre (x, cerdo space, on the ground) and its height */
 export const GRASS = { x: 0.89, h: 0.15 }
 /** how wide the jaw opens (rad): for each bite, and while chewing */
-const JAW_OPEN = { bite: 0.55, chew: 0.22 }
+const JAW_OPEN = { bite: 0.5, chew: 0.2 }
 
 /**
  * Eating: the head dips to the tuft (–0.8 s) and the snout roots about in it (quick nods and side-to-side, –1.3 s);

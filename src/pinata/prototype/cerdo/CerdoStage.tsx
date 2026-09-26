@@ -186,6 +186,29 @@ function paperApple() {
   }
 }
 
+/**
+ * The deepest band of MOUTH_INK (the back of the open mouth) drawn flat, after the lights (the burro's): when the jaw
+ * drops, that part of the skin stretches into sheets across the mouth, and any shading on them (even near black) reads
+ * as a shape in there. Flat, it is just the dark of a hollow.
+ */
+function flatMouth(material: THREE.Material) {
+  const deepest = MOUTH_INK.length - 1
+  const compile = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `#include <opaque_fragment>
+      {
+        float aa = fwidth(vInk) * 0.75 + 1e-5;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${deepest}] - aa, uInkBelow[${deepest}] + aa, vInk));
+      }`,
+    )
+  }
+  const key = material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey = () => `${key()}-flatmouth`
+}
+
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
 function cerdoSkin(cerdo: Cerdo, paper: PaperMode, strips: StripLook, tiles: TileLook) {
   if (paper === 'strips') {
@@ -194,6 +217,7 @@ function cerdoSkin(cerdo: Cerdo, paper: PaperMode, strips: StripLook, tiles: Til
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
   const { material, texture } = tileMaterial(cerdo.tiles, tiles, CERDO_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true, frame: CERDO_FRAME })
+  flatMouth(material)
   return {
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
