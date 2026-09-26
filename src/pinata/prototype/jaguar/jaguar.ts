@@ -41,6 +41,7 @@ import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
+import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import * as THREE from 'three'
 
 /** Paper tile size — the fox's paper (the jaguar is built in fox units, standing on y = 0 like the fox). */
@@ -53,6 +54,24 @@ const LIFT_BAND = 0.035
 export const VOX = TILE_H / 2
 /** Mesher cell size. */
 const MESH_H = 0.0105
+/**
+ * The body's simplification (../paper/simplify.ts): the surface moves at most 0.002 (a fifth of a mesher cell). The
+ * normals weigh 8, as on the other animals: tileMaterial picks each pixel's tile plane and band colour from the
+ * interpolated normal, and below that a band's or a spot's edge picks up notches of the neighbouring plane's tiles;
+ * the plane bias and the baked shade (ear cups, toe creases) weigh too.
+ */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4, shade: 6 } }
+/** the separately meshed pieces, on their own finer grids, each at about a fifth to a seventh of its cell: the collar
+ * (COLLAR_MESH_H), the nose (NOSE_H) and the teeth (TEETH_H: a quarter, as they only show in the open mouth), the
+ * last two weighing their vertex colours */
+const PIECE_SIMPLIFY: Record<'collar' | 'nose' | 'teeth', SimplifySettings> = {
+  collar: { error: 0.001, weights: { normal: 8, planeBias: 4 } },
+  nose: { error: 0.0004, weights: { normal: 8, color: 8 } },
+  teeth: { error: 0.0006, weights: { normal: 8, color: 8 } },
+}
+/** Vertices this close to an ink feature (the mouth's lip line, the whisker dots, the tears, the ear cups' edge) or
+ * under a baked shade keep the fine mesh's spacing: their looks are interpolated between vertices. */
+const INK_KEEP = 0.03
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -2370,9 +2389,10 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 65
+export const JAGUAR_REV = 66
 
-export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, rev = JAGUAR_REV): Jaguar {
+/** `simplify`: null keeps the mesher's full grids (for comparison, ?mesh=full). */
+export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, rev = JAGUAR_REV): Jaguar {
   void rev
   const parts = bodyParts()
   const plain = jaguarField(parts)
@@ -2430,6 +2450,7 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings,
     return [bx, by, bz]
   }
   const bias = new Float32Array(pos.count * 3)
+  const lock = new Uint8Array(pos.count)
   const earInfo: PartInfo = { t: 0, a: 0, r: 0 }
   // (unclamped, so it stays linear across the edge: near the ears there is no other ink)
   const earInk = (p: V3) => {
@@ -2456,6 +2477,8 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings,
     }
     shade[i] = sh
     bias.set(biasAt(p, [nrm.getX(i), nrm.getY(i), nrm.getZ(i)], weights(p)), i * 3)
+    const line = inkLine.subarray(i * 4, i * 4 + 3)
+    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
@@ -2497,7 +2520,21 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings,
   }
   const tiles = paint(parts, f, gmin, dims, { marks, under, axisAt })
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.05 }))]
-  return { body, tiles, eyes, nose, teeth, lowerTeeth, collar: collarPiece(plain, weights), flaps: bodyFlaps(body, tiles, flapSettings, weights, avoid) }
+  // the flaps are scattered over the full mesh, so they sit the same with or without simplification
+  const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
+  const collar = collarPiece(plain, weights)
+  if (!simplify) return { body, tiles, eyes, nose, teeth, lowerTeeth, collar, flaps }
+  const thin = (piece: Nose, s: SimplifySettings): Nose => ({ ...piece, geometry: simplifyMesh(piece.geometry, s) })
+  return {
+    body: simplifyMesh(body, simplify, lock),
+    tiles,
+    eyes,
+    nose: thin(nose, PIECE_SIMPLIFY.nose),
+    teeth: thin(teeth, PIECE_SIMPLIFY.teeth),
+    lowerTeeth: thin(lowerTeeth, PIECE_SIMPLIFY.teeth),
+    collar: { ...collar, geometry: simplifyMesh(collar.geometry, PIECE_SIMPLIFY.collar) },
+    flaps,
+  }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

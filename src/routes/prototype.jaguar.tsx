@@ -7,6 +7,7 @@
 // ?clip=walk (default) | idle | attack | eat — the animation to start with (also picked in the panel).
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look; ?flaps=1|0 — the silhouette flaps on/off;
 // ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
+// ?mesh=simple (default: the thinned meshes) | full (the mesher's whole grids, for comparison).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; ?panel=0 hides the animation panel.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/prototype/jaguar')({
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
     clip: z.enum(['walk', 'idle', 'attack', 'eat']).optional().catch(undefined),
+    mesh: z.enum(['simple', 'full']).catch('simple'),
     panel: z.coerce.number().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Jaguar — prototype' }] }),
@@ -28,6 +30,6 @@ export const Route = createFileRoute('/prototype/jaguar')({
 })
 
 function Jaguar() {
-  const { view, freeze, paper, flaps, knobs, clip, panel } = Route.useSearch()
-  return <JaguarStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} showPanel={panel !== 0} />
+  const { view, freeze, paper, flaps, knobs, clip, mesh, panel } = Route.useSearch()
+  return <JaguarStage view={view} freeze={freeze ?? false} paper={paper} flaps={flaps} knobs={knobs} clip={clip} mesh={mesh} showPanel={panel !== 0} />
 }

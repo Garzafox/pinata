@@ -6,7 +6,8 @@
 // the teeth are vertex-coloured pieces riding the head (the upper ones) and the jaw (the lower ones). ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips
 // (../paper/stripPaper.ts); ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips);
 // ?knobs=relief:0.7,… look overrides. Not frozen, an animation panel (../paper/AnimPanel.tsx) drives the prowl (?panel=0
-// hides it, for clean walk captures).
+// hides it, for clean walk captures). ?mesh=simple (default: the thinned meshes, see MESH_SIMPLIFY) | full (the mesher's
+// whole grids, for comparison).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -35,6 +36,7 @@ import {
   JAGUAR_PAPER,
   JAGUAR_REV,
   JAW_BONE,
+  MESH_SIMPLIFY,
   type Jaguar,
   type JaguarPose,
   MOUTH_INK,
@@ -229,11 +231,15 @@ interface ModelProps {
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
+  /** the thinned meshes (default) or the mesher's full grids */
+  mesh?: JaguarMesh
 }
+
+export type JaguarMesh = 'simple' | 'full'
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 function JaguarBody(props: ModelProps) {
-  const jaguar = useBaked('jaguar', bakers.jaguar, EYE.scale, OUTLINE, JAGUAR_REV)
+  const jaguar = useBaked('jaguar', bakers.jaguar, EYE.scale, OUTLINE, props.mesh === 'full' ? null : MESH_SIMPLIFY, JAGUAR_REV)
   return jaguar ? <JaguarModel {...props} jaguar={jaguar} /> : null
 }
 
@@ -474,6 +480,7 @@ export function JaguarStage({
   flaps,
   knobs,
   clip,
+  mesh = 'simple',
   showPanel = true,
 }: {
   view: JaguarView
@@ -482,6 +489,7 @@ export function JaguarStage({
   flaps?: boolean
   knobs?: string
   clip?: JaguarClip
+  mesh?: JaguarMesh
   showPanel?: boolean
 }) {
   const cfg = VIEWS[view]
@@ -503,7 +511,7 @@ export function JaguarStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <JaguarBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} />
+        <JaguarBody cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} look={look} tileLook={tileLook} anim={anim} mesh={mesh} />
         {!freeze && <Clock anim={anim} />}
         {cfg.fox && (
           <group position={cfg.fox}>
