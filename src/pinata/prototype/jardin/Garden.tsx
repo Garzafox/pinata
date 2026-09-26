@@ -11,6 +11,7 @@ import { DebugHandle, Hint, Horizon, Lights, Shadowed, Wanderer, useHotkeys } fr
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
+import { BenchDriver, type BenchRow } from './bench'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { POT_TOP, type PropKey, TREE_ROOST, prop } from './props'
 import { skirtGeometry } from './skirt'
@@ -167,7 +168,7 @@ function Sculptor({ field, brush, ring }: { field: Heightfield; brush: React.Ref
   return null
 }
 
-export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) => void }) {
+export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: FlatKey) => void; bench?: { onDone: (rows: BenchRow[]) => void } }) {
   const field = useMemo(() => new Heightfield(), [])
   const leaf = useMemo(() => leafMaterial(flat), [flat])
   const skirt = useMemo(skirtGeometry, [])
@@ -186,9 +187,35 @@ export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) =
   const [phase, setPhase] = useState<Phase>('away')
   const [toast, setToast] = useState<string | null>(null)
   const [, setTick] = useState(0)
+  // on a phone the panel starts folded, so the garden isn't hidden behind it
+  const [panelOpen, setPanelOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 700)
+  const [benchReady, setBenchReady] = useState(false)
+  const benchOut = useRef<HTMLParagraphElement>(null)
   const occ = useMemo(() => new Int32Array(PLOT * PLOT).fill(-1), [])
   const nextId = useRef(1)
   const clock = useRef(0)
+  // the benchmark's garden: a mound with a cantera face, a pond, cempasúchil already in bloom, a tree, a nopal, feeders
+  useEffect(() => {
+    if (!bench) return
+    for (let i = 0; i < 40; i++) field.sculpt('raise', -4, -3, 1.6, 0.05)
+    for (let i = 0; i < 30; i++) field.sculpt('cantera', -3, -3, 1.3, 0.05)
+    for (let i = 0; i < 26; i++) field.sculpt('dig', 4, 3, 1.7, 0.05)
+    const layout: [PropKey, number, number][] = [
+      ['maceta', 1, -5], ['maceta', 2, -5], ['maceta', 1, -4], ['maceta', -1, 1], ['arbol', -6, 4], ['arbol', 6, -6],
+      ['nopal', -2, 5], ['comedero', 6, -1], ['comedero', 0, 6],
+    ]
+    const placed = layout.map(([key, x, z]): Placed => {
+      const tx = x + PLOT / 2
+      const tz = z + PLOT / 2
+      const id = nextId.current++
+      occ[tz * PLOT + tx] = id
+      return { id, key, tx, tz, rot: id % 4, at: clock.current - GROW_S }
+    })
+    setPieces(placed)
+    setVersion((v) => v + 1)
+    setBenchReady(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const speedRef = useRef(speed)
   speedRef.current = speed
   const piecesRef = useRef(pieces)
@@ -384,9 +411,22 @@ export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) =
         <Confetti c={confetti} />
         <OrbitControls ref={controls as never} makeDefault target={[0, 0, 0]} maxPolarAngle={1.42} minDistance={4} maxDistance={60} enableDamping />
         <PerfProbe perf={perf} />
+        {bench && (
+          <BenchDriver
+            ready={benchReady}
+            flat={PATTERNS[flat].name}
+            apply={(p) => {
+              setShadows(p.shadows)
+              setGrass(p.grass)
+            }}
+            onDone={bench.onDone}
+            out={benchOut}
+          />
+        )}
         <DebugHandle />
       </Canvas>
-      <div className={s.bar} role="toolbar" aria-label="Pieces and tools">
+      {bench && <p ref={benchOut} className={s.benchPill} />}
+      <div className={s.bar} role="toolbar" aria-label="Pieces and tools" hidden={!!bench}>
         {TOOLS.map((t, i) => (
           <button key={t.key} type="button" className={s.slot} aria-pressed={i === toolIdx} onClick={() => setToolIdx(i)}>
             <span className={s.swatch} style={{ background: t.color }} />
@@ -396,10 +436,13 @@ export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) =
         ))}
       </div>
       {toast && <p className={s.toast}>{toast}</p>}
-      <section className={s.panel} aria-label="Garden state">
-        <p className={s.title}>
-          Jardín · {PATTERNS[flat].name} — walls of tierra, or cantera where you paint it (C); soil where dug
-        </p>
+      <section className={s.panel} aria-label="Garden state" hidden={!!bench} data-open={panelOpen}>
+        <button type="button" className={s.title} aria-expanded={panelOpen} onClick={() => setPanelOpen((o) => !o)}>
+          {panelOpen ? '▾' : '▸'} Jardín · {PATTERNS[flat].name}
+          {panelOpen && ' — walls of tierra, or cantera where you paint it (C); soil where dug'}
+        </button>
+        {panelOpen && (
+          <>
         <Hint>
           {tool.kind === 'brush'
             ? tool.brush === 'cantera' || tool.brush === 'tierra'
@@ -445,6 +488,8 @@ export function Garden({ flat, onFlat }: { flat: FlatKey; onFlat: (f: FlatKey) =
             <input type="checkbox" checked={shadows} onChange={(e) => setShadows(e.target.checked)} /> Shadows
           </label>
         </details>
+          </>
+        )}
       </section>
       <PerfPanel perf={perf} />
     </div>

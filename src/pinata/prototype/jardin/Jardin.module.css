@@ -167,3 +167,72 @@
   font: 500 11px ui-monospace, monospace;
   text-align: right;
 }
+
+/* the panel's title folds it (on a phone it starts folded) */
+button.title {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid rgb(43 29 22 / 0.14);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel[data-open='false'] {
+  width: auto;
+}
+
+.panel[data-open='false'] button.title {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.panel[hidden],
+.bar[hidden] {
+  display: none;
+}
+
+/* the benchmark's progress, top centre where the toolbar was */
+.benchPill {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(43 29 22 / 0.82);
+  color: #fff;
+  font: 600 12px system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* a phone: the toolbar is one row you swipe along, not a wall of buttons */
+@media (max-width: 700px) {
+  .bar {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    transform: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-width: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .slot {
+    flex: none;
+    min-width: 52px;
+    font-size: 9px;
+  }
+
+  .panel {
+    bottom: 8px;
+    left: 8px;
+  }
+}

@@ -2,20 +2,46 @@
 // Garden builder, round 7. Round 1 settled on pieces over voxels, round 2 on the mosaic ground, round 3 added grass,
 // shadows, hills and the perf panel (P), rounds 4–5 settled the flat ground on Flecos or Briznas, round 6 the walls on
 // soil (Tierra, the default) or cantera, which the player now paints on with a brush (see git log).
-// ?flat=C (Flecos, default) or B (Briznas).
+// ?flat=C (Flecos, default) or B (Briznas). ?bench=1 runs the benchmark for a phone: a busy garden, the camera orbiting
+// it, each setting timed, once with Flecos and once with Briznas, ending on the results to copy.
+import { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
+import { BENCH_PHASES, BenchResults, type BenchRow } from '~/pinata/prototype/jardin/bench'
 import { Garden } from '~/pinata/prototype/jardin/Garden'
 
+const flag = z
+  .union([z.boolean(), z.number(), z.string()])
+  .transform((v) => v === true || v === 1 || v === '1' || v === 'true')
+  .catch(false)
+
 export const Route = createFileRoute('/prototype/jardin')({
-  validateSearch: z.object({ flat: z.enum(['B', 'C']).catch('C') }),
+  validateSearch: z.object({ flat: z.enum(['B', 'C']).catch('C'), bench: flag }),
   head: () => ({ meta: [{ title: 'Jardín — prototype' }] }),
   ssr: false,
   component: Jardin,
 })
 
+/** the benchmark's flat patterns, in the order it runs them */
+const BENCH_FLATS = ['C', 'B'] as const
+
 function Jardin() {
-  const { flat } = Route.useSearch()
+  const { flat, bench } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  return <Garden key={flat} flat={flat} onFlat={(f) => navigate({ search: { flat: f }, replace: true })} />
+  const [rows, setRows] = useState<BenchRow[]>([])
+  const [run, setRun] = useState(0)
+  if (!bench) return <Garden key={flat} flat={flat} onFlat={(f) => navigate({ search: (prev) => ({ ...prev, flat: f }), replace: true })} />
+  const step = rows.length / BENCH_PHASES.length
+  const current = BENCH_FLATS[step]
+  if (!current)
+    return (
+      <BenchResults
+        rows={rows}
+        onAgain={() => {
+          setRows([])
+          setRun((r) => r + 1)
+        }}
+      />
+    )
+  return <Garden key={`${run}-${current}`} flat={current} onFlat={() => {}} bench={{ onDone: (r) => setRows((prev) => [...prev, ...r]) }} />
 }
