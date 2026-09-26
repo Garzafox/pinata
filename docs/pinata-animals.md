@@ -374,10 +374,12 @@ Shape
   hood's fillet tears a skin fin when the head moves; keep it clear.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
-- An opened jaw that swings the jowls reads as a hanging flap (a dewlap): give the jaw only the chin under the
-  mouth (the cerdo's `JAW.fade`) and bring the chin's tip to just behind the snout's end, so the open mouth is a
-  wedge under the snout. The slit's pocket reaches its depth from the line every way: clip it at the front
-  (`SLIT.front`) or it cracks the nose.
+- A snout over the mouth (the cerdo): hinge the jaw at the mouth's corners (behind them the corners gape as wide as
+  the middle, a torn square hole), let it take only the lips back to the corners (further back the jowls swing
+  down as a flap), and keep the snout's underside in front of the mouth on the head (nearer the snout than the
+  chin: under the disc the slit's plane runs on, and the disc tore open with every bite). Don't move the mouth or
+  the chin up to the nose to open it wider; the lips then jut and gape when closed. A deep pocket (the burro's)
+  broke out of the pig's small snout as dark blotches.
 - A separate jaw that swings off a throat that stays put leaves a step under the chin, and the chin's underside turns
   to face forward (a boot, the tortuga). Give the throat's skin a share of the jaw bone under the mouth's surface,
   fading back along the neck, and the same share on the jaw's back face so the seam holds (the tortuga's `THROAT`).
