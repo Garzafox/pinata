@@ -76,14 +76,56 @@ export type Baker<A extends unknown[], T> = {
 
 const memo = new Map<string, Promise<unknown>>()
 
+// The memo outlives hot updates, so on the dev server a page kept showing the model it first fetched after an edit to
+// the model's builder (the server bakes the new code, the page never asked again: a figure lost its new guitar bone
+// and got its old inside-out sombrero back). So after each hot update the dev page asks again for every model it has
+// fetched, and swaps in the ones whose baked JSON changed (unrelated edits leave the text the same: nothing redraws).
+interface Fetched {
+  url: string
+  unpack: (data: unknown) => unknown
+  /** the baked JSON as fetched, to compare with */
+  text: string
+}
+const fetched = new Map<string, Fetched>()
+const swapped = new Set<(key: string) => void>()
+
+async function recheck() {
+  for (const [key, f] of fetched) {
+    const text = await fetch(f.url).then((r) => (r.ok ? r.text() : null)).catch(() => null)
+    if (text === null || text === f.text) continue
+    f.text = text
+    memo.set(key, Promise.resolve(f.unpack(decode(JSON.parse(text)))))
+    for (const fn of swapped) fn(key)
+  }
+}
+
+if (import.meta.hot) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // several files often land together: wait for them to settle
+  import.meta.hot.on('vite:afterUpdate', () => {
+    clearTimeout(timer)
+    timer = setTimeout(recheck, 800)
+  })
+}
+
 /**
  * The model for `name(args)`: fetched pre-built (from the dev server, or a build's static file) when possible, else
- * built here. Returns null until it's ready. Results are memoized per page, so switching views back and forth is instant.
+ * built here. Returns null until it's ready. Results are memoized per page, so switching views back and forth is
+ * instant; on the dev server a rebuilt model replaces the memoized one after a hot update (see recheck).
  */
 export function useBaked<A extends unknown[], T>(name: string, baker: Baker<A, T>, ...args: A): T | null {
   const argsJson = JSON.stringify(args)
   const key = `${name}:${argsJson}`
   const [state, setState] = useState<{ key: string; value: T } | null>(null)
+  // bumped when recheck swaps in a rebuilt model for this key
+  const [generation, setGeneration] = useState(0)
+  useEffect(() => {
+    const onSwap = (k: string) => k === key && setGeneration((g) => g + 1)
+    swapped.add(onSwap)
+    return () => {
+      swapped.delete(onSwap)
+    }
+  }, [key])
   useEffect(() => {
     let live = true
     let p = memo.get(key) as Promise<T> | undefined
@@ -91,11 +133,12 @@ export function useBaked<A extends unknown[], T>(name: string, baker: Baker<A, T
       const url = import.meta.env.DEV
         ? `/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(argsJson)}`
         : `${import.meta.env.BASE_URL}${bakedFile(name, argsJson)}`
+      const unpack = (data: unknown) => (baker.unpack ? baker.unpack(data) : (data as T))
       p = fetch(url)
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`bake ${r.status}`))))
-        .then((json) => {
-          const data = decode(json)
-          return baker.unpack ? baker.unpack(data) : (data as T)
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`bake ${r.status}`))))
+        .then((text) => {
+          if (import.meta.hot) fetched.set(key, { url, unpack, text })
+          return unpack(decode(JSON.parse(text)))
         })
         .catch((err) => {
           console.warn(`[pinata] no baked ${name}, building in the browser`, err)
@@ -107,8 +150,8 @@ export function useBaked<A extends unknown[], T>(name: string, baker: Baker<A, T
     return () => {
       live = false
     }
-    // args are captured by `key`
+    // args are captured by `key`; `generation` re-reads the memo after a swap
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, generation])
   return state?.key === key ? state.value : null
 }
