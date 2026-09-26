@@ -1,0 +1,91 @@
+/* PROTOTYPE — the garden builders: a full-window canvas, the hotbar across the top and a state card in the corner. */
+.page {
+  position: fixed;
+  inset: 0;
+  background: #f6d9c4;
+  touch-action: none;
+}
+
+.bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border-radius: 12px;
+  background: rgb(43 29 22 / 0.82);
+  backdrop-filter: blur(6px);
+}
+
+.slot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 58px;
+  padding: 5px 6px 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  font: 600 10px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.slot[aria-pressed='true'] {
+  border-color: #f5c22b;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.key {
+  opacity: 0.55;
+  font-size: 9px;
+}
+
+.panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: grid;
+  gap: 6px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid rgb(43 29 22 / 0.14);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgb(43 29 22 / 0.12);
+  color: #2b1d16;
+  font: 500 12px/1.35 system-ui, sans-serif;
+}
+
+.title {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgb(43 29 22 / 0.14);
+  font-weight: 700;
+}
+
+.stats {
+  margin: 0;
+  font: 500 11px/1.4 ui-monospace, monospace;
+  white-space: pre-line;
+}
+
+@media (max-width: 700px) {
+  .panel {
+    bottom: 70px;
+  }
+}
