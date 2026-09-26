@@ -64,10 +64,24 @@ export interface EyeStyle {
   glint?: [number, number]
   /** the eyeball's colour round the iris (default white; a big cat's eye shows no white: a darker iris colour) */
   ball?: string
+  /** painted radial lines (opt-in, the cíclope's alebrije eye): on the iris round the pupil, and on the eyeball round
+   * the iris, each lying on its dome */
+  spokes?: { iris?: EyeSpokes; ball?: EyeSpokes }
+}
+
+/** `count` thin radial lines of `color`, `width` wide (eye units), from `from` to `to` of the dome's radius */
+export interface EyeSpokes {
+  color: string
+  count: number
+  width: number
+  from: number
+  to: number
 }
 
 export interface EyeLid {
   color: string
+  /** a texture over the cap (opt-in, the cíclope's tiled paper lids; its colour tints it): unset, a plain cap */
+  map?: THREE.Texture
   cover: number
   tilt?: number
   line?: { color: string; width: number }
@@ -82,11 +96,15 @@ export const EYEBALL = 0.058
  * further over the eye (both lids), rotation.z slants it further (× `inner`, as `tilt`). */
 export type LidRef = (which: 'upper' | 'lower', g: THREE.Group | null, inner: number) => void
 
+/** The iris's group (its position is the gaze), handed to `Eye`'s optional `irisRef` so a stage can move it per frame:
+ * position.x / y slide it across the eyeball from the rest gaze (which is its position when handed over). */
+export type IrisRef = (g: THREE.Group | null) => void
+
 /** a segment count `n` at `detail` (see EyeStyle), never under `min` */
 const seg = (n: number, detail = 1, min = 4) => Math.max(min, Math.round(n * detail))
 
 /** `cam` is the camera position in the same space as the eye spec. */
-export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle; lidRef?: LidRef }) {
+export function Eye({ e, cam, style, lidRef, irisRef }: { e: EyeSpec; cam: THREE.Vector3; style: EyeStyle; lidRef?: LidRef; irisRef?: IrisRef }) {
   const { quaternion, iris, inner } = useMemo(() => {
     const z = new THREE.Vector3(...e.n)
     const up = new THREE.Vector3(...e.up)
@@ -134,7 +152,9 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
         <Dome r={EYEBALL} columns={seg(32, style.detail, 12)} rows={16} front={style.front} />
         <meshStandardMaterial color={style.ball ?? '#ffffff'} roughness={0.5} />
       </mesh>
-      <group position={[iris[0], iris[1], 0.024]}>
+      {style.spokes?.ball && <Spokes s={style.spokes.ball} radius={EYEBALL} depth={0.5} lift={0.0006} z={0} />}
+      <group position={[iris[0], iris[1], 0.024]} ref={irisRef}>
+        {style.spokes?.iris && <Spokes s={style.spokes.iris} radius={ir} depth={0.35} lift={0.0005} z={0} />}
         <mesh scale={[1, 1, 0.35]}>
           <Dome r={ir} columns={seg(32, style.detail, 12)} rows={16} front={style.front} />
           <meshStandardMaterial color={style.irisColor ?? '#5b2410'} roughness={0.45} />
@@ -151,6 +171,37 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
       {style.lid && <Lid ir={ir} irisY={iris[1]} lid={style.lid} inner={inner} lidRef={lidRef} detail={style.detail} />}
       {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} detail={style.detail} />}
     </group>
+  )
+}
+
+/** Radial lines lying on a dome (a sphere of `radius` squashed to `depth` along z, centred at `z`), a hair above it. */
+function Spokes({ s, radius, depth, lift, z }: { s: EyeSpokes; radius: number; depth: number; lift: number; z: number }) {
+  const geo = useMemo(() => {
+    const pos: number[] = []
+    const steps = 6
+    const at = (r: number, a: number, side: number): [number, number, number] => {
+      const w = (s.width / 2) * side
+      const x = Math.cos(a) * r - Math.sin(a) * w
+      const y = Math.sin(a) * r + Math.cos(a) * w
+      const rr = Math.min(radius * 0.999, Math.hypot(x, y))
+      return [x, y, z + depth * Math.sqrt(radius * radius - rr * rr) + lift]
+    }
+    for (let i = 0; i < s.count; i++) {
+      const a = ((i + 0.5) / s.count) * Math.PI * 2
+      for (let k = 0; k < steps; k++) {
+        const r0 = radius * (s.from + ((s.to - s.from) * k) / steps)
+        const r1 = radius * (s.from + ((s.to - s.from) * (k + 1)) / steps)
+        pos.push(...at(r0, a, -1), ...at(r0, a, 1), ...at(r1, a, 1), ...at(r0, a, -1), ...at(r1, a, 1), ...at(r1, a, -1))
+      }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    return g
+  }, [s, radius, depth, lift, z])
+  return (
+    <mesh geometry={geo}>
+      <meshBasicMaterial color={s.color} side={THREE.DoubleSide} />
+    </mesh>
   )
 }
 
@@ -192,7 +243,7 @@ function Lid({
         <group rotation-x={-(lid.arch ?? 0)}>
           <mesh>
             <sphereGeometry args={[r, seg(32, detail, 28), seg(10, detail), 0, Math.PI * 2, 0, theta]} />
-            <meshStandardMaterial color={lid.color} roughness={0.9} />
+            <meshStandardMaterial color={lid.color} roughness={0.9} {...(lid.map ? { map: lid.map } : {})} />
           </mesh>
           {/* the lash line: a band just below the lid's edge, a hair under the lid so the lid covers all but that band */}
           {lid.line && (
