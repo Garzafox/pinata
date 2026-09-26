@@ -5,7 +5,7 @@
 // round each; the basin painted silver-grey over its facets, painted rivets, a dark painted line round the brim.
 import * as THREE from 'three'
 import { type PaintSpec, paintMaterial } from '../../../humano/paint'
-import { BEARD_W, B_BASIN, B_BEARD, B_EYE, B_LIDS, HAIR_LOCKS, LOCKS, WAVE } from './b'
+import { BEARD_W, B_BASIN, B_BEARD, B_EYE, B_LIDS, HAIR_LOCKS, JAW_CUT, LOCKS, MOUTH, WAVE } from './b'
 import type { HeadPaint } from './types'
 
 const f = (x: number) => x.toFixed(4)
@@ -17,6 +17,8 @@ const ROSY = '#d65a4c'
 const LIP = '#b0413a'
 const GREY = '#bdb8ae'
 const WOOD = '#a4703e'
+/** bare wood where the paint wears thin */
+const RAW = '#c9975f'
 
 /** shared: gouge marks (shallow dishes, ridged where two meet), the surface's curvature (to sink a wash into grooves
  * and wear the paint off crests), the wood's grain running up the figure */
@@ -29,6 +31,21 @@ float curv(vec3 p, vec3 n) {
   return 0.5 * (dot(dnx, dpx) / max(dot(dpx, dpx), 1e-12) + dot(dny, dpy) / max(dot(dpy, dpy), 1e-12));
 }
 float grain(vec3 p) { return 0.5 + 0.5 * sin((p.z * 0.9 + p.x * 0.5) * 260.0 + fbm(p * vec3(24.0, 3.0, 24.0)) * 9.0); }
+/** how much of a pattern of \`freq\` cycles per unit survives at this pixel's size (fades the fine wood out from afar) */
+float near(vec3 p, float freq) { return 1.0 - smoothstep(0.35, 1.1, length(fwidth(p)) * freq); }
+/** fine grain lines running up the figure (stretched noise) */
+float lines(vec3 p) { return vnoise(vec3(p.x * 380.0, p.y * 11.0, p.z * 380.0)); }
+/** the growth rings of a trunk standing behind the figure: flat-sawn bands across the face */
+float rings(vec3 p) { float r = length(vec2(p.x + 0.25, p.z * 1.1)) * 240.0 + fbm(p * vec3(9.0, 2.5, 9.0)) * 4.0; return pow(0.5 + 0.5 * sin(r), 5.0); }
+/** the grain's open pores: tiny dashes along it */
+float pores(vec3 p) { return smoothstep(0.74, 0.9, vnoise(vec3(p.x * 900.0, p.y * 90.0, p.z * 900.0))); }
+/** chisel marks: long shallow cuts running down the grain */
+float chisel(vec3 p) { vec2 c = cell(p * vec3(24.0, 10.0, 24.0)); return c.x * c.x; }
+/** the whole wood surface: gouges and chisel cuts, the rings, the lines, the pores (height, object units) */
+float woodBump(vec3 p) {
+  float nl = near(p, 380.0);
+  return 0.0016 * gouge(p, 27.0) + 0.0009 * chisel(p) + 0.00016 * rings(p) * near(p, 60.0) + 0.00007 * lines(p) * nl - 0.00005 * pores(p) * near(p, 900.0);
+}
 `
 
 /** the face: peach-ochre, folk rosy spots, a red lip, a grey scalp under the basin; sockets and creases a little darker */
@@ -37,13 +54,15 @@ const MASK: PaintSpec = {
   ${CARVE}
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = ${vec3(OCHRE)} * (0.95 + 0.07 * fbm(p * 9.0));
-    col *= 0.97 + 0.04 * grain(p);
+    // the wood under the thin paint: darker in the grain lines and ring bands, a few open pores
+    col *= 1.0 - 0.07 * rings(p) * near(p, 60.0) - 0.06 * lines(p) * near(p, 380.0) - 0.08 * pores(p) * near(p, 900.0);
     float front = smoothstep(0.07, 0.11, p.x);
     // round rosy spots on the cheekbones, soft-edged like a brush dab
     float ck = 1.0 - smoothstep(0.019, 0.027, length(vec2(p.y - 1.497, abs(p.z) - 0.072)));
     col = mix(col, ${vec3(ROSY)}, 0.7 * front * ck);
-    // the nose tip a touch rosy, the lower lip red
-    float nz = 1.0 - smoothstep(0.3, 1.0, length(vec3(p.x - 0.248, p.y - 1.46, p.z) / vec3(0.03, 0.028, 0.026)));
+    // the nose's tip a touch rosy, the lower lip red
+    // (whatever nose it has: the front of anything on the middle line between the eyes and the moustache)
+    float nz = smoothstep(0.215, 0.25, p.x) * (1.0 - smoothstep(0.012, 0.028, abs(p.z))) * (1.0 - smoothstep(1.5, 1.53, p.y)) * step(1.4, p.y);
     col = mix(col, ${vec3(ROSY)}, 0.3 * nz);
     float lip = 1.0 - smoothstep(0.7, 1.0, length(vec3(p.x - 0.18, p.y - 1.392, p.z) / vec3(0.03, 0.016, 0.03)));
     col = mix(col, ${vec3(LIP)}, lip * step(0.162, p.x));
@@ -54,12 +73,23 @@ const MASK: PaintSpec = {
     // the wash settles in the carved creases
     float k = curv(p, n);
     col *= 1.0 - 0.18 * smoothstep(-8.0, -40.0, k);
+    // the paint thinner on the carving's ridges, the pale wood showing through
+    col = mix(col, ${vec3(RAW)}, 0.35 * smoothstep(40.0, 140.0, k) * (0.4 + 0.6 * lines(p)));
+    // the mouth: the jaw's seam faces and the cavity behind the lips near-black, a row of painted teeth along the
+    // upper jaw's front edge
+    float az = abs(p.z);
+    float seam = min(${f(JAW_CUT.top)}, ${f(JAW_CUT.y)} + 0.5 * max(0.0, az - 0.06) + 1.2 * max(0.0, az - 0.1) + 0.25 * max(0.0, 0.12 - p.x));
+    float cap = (1.0 - smoothstep(0.0055, 0.0075, abs(p.y - seam - ${f(JAW_CUT.over / 2)}))) * smoothstep(0.86, 0.94, abs(n.y)) * step(${f(JAW_CUT.back + 0.003)}, p.x);
+    float cav = 1.0 - smoothstep(1.0, 1.2, length((p - ${v3(MOUTH.c)}) / ${v3(MOUTH.r)}));
+    col = mix(col, vec3(0.07, 0.035, 0.03), max(cap, cav));
+    float teeth = cap * step(n.y, -0.6) * smoothstep(0.14, 0.15, p.x) * (1.0 - smoothstep(0.036, 0.042, az)) * (1.0 - smoothstep(0.38, 0.45, abs(fract(p.z / 0.011) - 0.5)));
+    col = mix(col, vec3(0.88, 0.83, 0.7), teeth);
     // the scalp under the hair and the basin, painted grey
     float scalp = smoothstep(-0.0, -0.025, p.x) * step(1.38, p.y) * step(abs(p.z), 0.14);
     col = mix(col, ${vec3(GREY)} * 0.88, scalp);
     return vec4(col, 0.8);
   }`,
-  bump: /* glsl */ `float bump(vec3 p) { return 0.0026 * gouge(p, 27.0); }`,
+  bump: /* glsl */ `float bump(vec3 p) { return woodBump(p); }`,
   envIntensity: 0.14,
 }
 
@@ -73,6 +103,7 @@ const greySpec = (crest: string, rough = 0.8): PaintSpec => ({
     // the grain shows through the thin grey
     float g = grain(p);
     col = mix(col, col * vec3(0.86, 0.82, 0.76), 0.35 * g);
+    col *= 1.0 - 0.05 * lines(p) * near(p, 380.0) - 0.05 * rings(p) * near(p, 60.0);
     // a darker wash sunk into the grooves (the locks' and any other hollow of the carving)
     float gr = 1.0 - crest(p);
     float k = curv(p, n);
@@ -83,7 +114,7 @@ const greySpec = (crest: string, rough = 0.8): PaintSpec => ({
     col = mix(col, ${vec3(WOOD)}, 0.6 * worn);
     return vec4(col, ${f(rough)});
   }`,
-  bump: /* glsl */ `float bump(vec3 p) { return 0.0005 * gouge(p, 70.0) + 0.00025 * grain(p); }`,
+  bump: /* glsl */ `float bump(vec3 p) { return 0.0005 * gouge(p, 70.0) + 0.00025 * grain(p) + 0.00005 * lines(p) * near(p, 380.0) + 0.0001 * rings(p) * near(p, 60.0); }`,
   envIntensity: 0.14,
 })
 
@@ -140,40 +171,37 @@ const binv = (() => {
   return `mat3(${m.elements.map(f).join(', ')})`
 })()
 
-/** the basin: silver-grey paint over carved facets, painted rivets round the foot and the brim, a dark line at the
- * brim's edge and round the foot ring */
+/** Mambrino's helmet: punched tin like the breastplate (after head A's), satin rather than chrome: a ring of dimples
+ * round the bowl, an engraved line round the brim, broad dents (in the bump), dull patches of wear */
 const HELMET: PaintSpec = {
   paint: /* glsl */ `
-  ${CARVE}
-  float rivets(float a, float r, float v, float n, float rad) {
-    float du = (fract(a * n / 6.28318) - 0.5) * 6.28318 * r / n;
-    return fill(length(vec2(du, v)) - rad);
+  float dents(vec3 p) {
+    vec2 c = cell(p * 11.0);
+    return smoothstep(0.42, 0.0, c.x) * step(0.55, c.y);
+  }
+  /** the basin's frame, its bowl made round again (it's narrower side to side) */
+  vec3 basinQ(vec3 p) { vec3 q = ${binv} * (p - ${v3(B_BASIN.c)}); return vec3(q.x, q.y, q.z / ${f(B_BASIN.sz)}); }
+  float dotRings(vec3 q) {
+    float a = atan(q.z, q.x) * ${f(B_BASIN.bowlR)};
+    float du = (fract(a / 0.016) - 0.5) * 0.016;
+    float up = step(0.003, q.y) * step(length(q.xz), ${f(B_BASIN.bowlR + 0.012)});
+    return up * (smoothstep(0.0042, 0.002, length(vec2(du, q.y - 0.035))) + smoothstep(0.0038, 0.0018, length(vec2((fract(a / 0.02) - 0.5) * 0.02, q.y - 0.064))));
   }
   vec4 paint(vec3 p, vec3 n) {
-    vec3 q = ${binv} * (p - ${v3(B_BASIN.c)});
+    vec3 q = basinQ(p);
     float r = length(q.xz);
-    float a = atan(q.z, q.x);
-    vec3 col = vec3(0.74, 0.75, 0.76) * (0.92 + 0.1 * fbm(p * 20.0));
-    col *= 0.96 + 0.05 * grain(p.zyx);
+    vec3 col = vec3(0.8, 0.81, 0.82) * (0.9 + 0.1 * fbm(p * 30.0));
+    float wear = smoothstep(0.45, 0.75, fbm(p * 9.0 + 3.0));
+    col = mix(col, vec3(0.58, 0.56, 0.52), 0.35 * wear);
+    col *= 1.0 - 0.12 * dents(p);
     float brim = max(step(q.y, -0.001), step(${f(B_BASIN.bowlR + 0.014)}, r));
-    // a dark painted line round the brim's edge and along the foot ring
-    col = mix(col, vec3(0.3, 0.31, 0.33), brim * fill(${f(B_BASIN.brimR - 0.006)} - r));
-    col = mix(col, vec3(0.3, 0.31, 0.33), (1.0 - brim) * fill(abs(q.y - 0.006) - 0.007));
-    // painted rivets: a dark dot with a pale glint
-    float top = step(0.5, (${binv} * n).y);
-    float rb = brim * top * rivets(a, ${f(B_BASIN.brimR - 0.036)}, r - ${f(B_BASIN.brimR - 0.036)}, 30.0, 0.0065);
-    float rw = (1.0 - brim) * rivets(a, ${f(B_BASIN.bowlR)}, q.y - 0.026, 20.0, 0.006);
-    float riv = max(rb, rw);
-    col = mix(col, vec3(0.28, 0.29, 0.31), riv);
-    float glint = brim * top * rivets(a + 0.004, ${f(B_BASIN.brimR - 0.036)}, r - ${f(B_BASIN.brimR - 0.036)} - 0.002, 30.0, 0.0022) + (1.0 - brim) * rivets(a + 0.005, ${f(B_BASIN.bowlR)}, q.y - 0.028, 20.0, 0.002);
-    col = mix(col, vec3(0.95), glint);
-    // a thin dark wash round the bowl's crown
-    col *= 1.0 - 0.1 * smoothstep(0.1, 0.125, q.y);
-    return vec4(col, 0.62);
+    col = mix(col, col * 0.62, brim * fill(abs(r - ${f(B_BASIN.brimR - 0.028)}) - 0.0018));
+    col *= 1.0 - 0.25 * dotRings(q);
+    return vec4(col, 0.5 + 0.2 * wear);
   }`,
-  bump: /* glsl */ `float bump(vec3 p) { return 0.0008 * gouge(p, 40.0); }`,
-  metalness: 0.25,
-  envIntensity: 0.45,
+  bump: /* glsl */ `float bump(vec3 p) { return -0.004 * dents(p) - 0.0012 * dotRings(basinQ(p)) + 0.0003 * fbm(p * 60.0); }`,
+  metalness: 0.72,
+  envIntensity: 0.6,
 }
 
 export const paint: HeadPaint = (env, eyes) => {

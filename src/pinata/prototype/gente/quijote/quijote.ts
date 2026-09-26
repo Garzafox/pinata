@@ -106,6 +106,9 @@ function keepInBasin(x: number, y: number, z: number) {
 /** the eyelids' edges, as a fraction of the eye's radius above (upper) and below (lower) its middle */
 export const LIDS = { upper: 0.26, lower: -0.6 }
 export const BASIN_BONE: BoneDef = { name: 'basin', parent: 'head', pivot: BASIN.c }
+/** the jaw's hinge, under the ears: a head option with a carved jaw (B · Tallado) hangs its chin, lower lip and beard
+ * on it, and the recite clip opens it on the syllables */
+export const JAW_BONE: BoneDef = { name: 'jaw', parent: 'head', pivot: [0.0, 1.47, 0] }
 export const PLUME_BONE: BoneDef = { name: 'plume', parent: 'basin', pivot: basinPt(0, BASIN.bowlH + 0.002, 0) }
 
 // ── helpers ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -597,13 +600,13 @@ function shield(K: Kit) {
 
 /** `head`: which head option (./heads/index.ts); A is this file's own mask and basin */
 export function buildQuijote(head: HeadKey = 'A'): Figure<string> {
-  const K = new Kit([BASIN_BONE, PLUME_BONE])
+  const K = new Kit([BASIN_BONE, PLUME_BONE, JAW_BONE])
   clothes(K)
   if (head === 'A') {
     mask(K)
     basin(K)
   } else {
-    HEADS[head].build(K, { hatBone: 'basin', hatPivot: BASIN_BONE.pivot, plumeBone: 'plume', plumePivot: PLUME_BONE.pivot, headC: HEAD_C })
+    HEADS[head].build(K, { hatBone: 'basin', hatPivot: BASIN_BONE.pivot, plumeBone: 'plume', plumePivot: PLUME_BONE.pivot, jawBone: 'jaw', jawPivot: JAW_BONE.pivot, headC: HEAD_C })
   }
   lance(K)
   shield(K)

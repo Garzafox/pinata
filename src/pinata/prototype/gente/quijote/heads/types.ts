@@ -12,6 +12,10 @@ export interface HeadContext {
   /** a bone off the headgear's crown for a plume or a feather; the clip swings it */
   plumeBone: 'plume'
   plumePivot: V3
+  /** a jaw's bone (a child of 'head', hinged under the ears at `jawPivot`): a carved jaw rigid on it opens with the
+   * syllables in the recite clip (rotating it about −z opens the mouth: the chin swings down and back) */
+  jawBone: 'jaw'
+  jawPivot: V3
   /** the head's centre in the kit (the neck joint is at y 1.38; the ruff's top at ~1.3) */
   headC: V3
 }

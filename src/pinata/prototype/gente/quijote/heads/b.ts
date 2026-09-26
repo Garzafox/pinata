@@ -10,7 +10,7 @@
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
 import { simplifyMesh } from '../../../paper/simplify'
-import { NO_INFO, SIDES, add, cross, grown, lerp3, meshOf, norm, smax, sub, unionOf, within } from '../../../humano/body'
+import { NO_INFO, SIDES, add, cross, fieldWith, grown, lerp3, meshOf, norm, smax, sub, unionOf, within } from '../../../humano/body'
 import type { QuijoteHead } from './types'
 
 // ── numbers the paint (./b.paint.ts) reads ──────────────────────────────────────────────────────────────────────
@@ -18,7 +18,12 @@ export const B_EYE = { y: 1.553, z: 0.061, r: 0.037 }
 /** the lids' edges, as a fraction of the eye's radius above (upper) and below (lower) its middle */
 export const B_LIDS = { upper: 0.3, lower: -0.56 }
 /** the basin: its base centre (= the hat bone's pivot), tilt (XYZ Euler), bowl and brim radii, the notch */
-export const B_BASIN = { c: [0.03, 1.68, 0] as V3, tilt: [-0.09, 0, 0.2] as V3, bowlR: 0.158, bowlH: 0.128, brimR: 0.265, holeR: 0.07, notchR: 0.1, notchYaw: 0.3, segs: 22 }
+/**
+ * Mambrino's helmet, fitted to his carved head: the barber's basin in punched tin like his breastplate (after head A's),
+ * its bowl a little narrower side to side (sz) to hug his long skull, seated low and nearly level so the brim sits
+ * just over the brows, the half-moon notch centred over his face. Its base centre, tilt (XYZ Euler), bowl and brim radii
+ */
+export const B_BASIN = { c: [0.0, 1.645, 0] as V3, tilt: [0, 0, 0.06] as V3, bowlR: 0.15, bowlH: 0.1, sz: 0.86, brimR: 0.25, holeR: 0.07, notchR: 0.09, notchYaw: 0 }
 /** the long beard: from the jaw (top) to its point (bottom); its centre and half-width by t (0 at the top … 1 at the point) */
 export const B_BEARD = { top: 1.4, bottom: 1.07 }
 export const beardT = (y: number) => Math.min(1, Math.max(0, (B_BEARD.top - y) / (B_BEARD.top - B_BEARD.bottom)))
@@ -43,6 +48,20 @@ export function hairCrest(x: number, y: number, z: number) {
   const u = (th * HAIR_LOCKS) / Math.PI + 0.12 * Math.sin(y * 55)
   return Math.sqrt(Math.abs(Math.cos(Math.PI * u)))
 }
+
+/**
+ * The carved jaw (a marionette's): everything of the face under this seam, in front of x = JAW_CUT.back, hangs on the
+ * jaw bone with the lower lip and the beard. The seam runs just under the moustache in front and dips under the beard
+ * toward the sides, rising toward the back (so the jaw swings clear of the head as it opens about the hinge by the
+ * ears), and never above the hinge
+ */
+export const JAW_CUT = { y: 1.408, back: -0.01, top: 1.466, over: 0.003 }
+export const jawSeam = (x: number, z: number) => {
+  const az = Math.abs(z)
+  return Math.min(JAW_CUT.top, JAW_CUT.y + 0.5 * Math.max(0, az - 0.06) + 1.2 * Math.max(0, az - 0.1) + 0.25 * Math.max(0, 0.12 - x))
+}
+/** the mouth's cavity behind the lips, across the seam (painted near-black) */
+export const MOUTH = { c: [0.108, 1.41, 0] as V3, r: [0.03, 0.016, 0.036] as V3 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -73,9 +92,9 @@ const basinLocal = (x: number, y: number, z: number) => bv.set(x, y, z).applyMat
 /** negative where the head may stay: below the brim, or inside the bowl a little in from its wall */
 function keepInBasin(x: number, y: number, z: number) {
   const q = basinLocal(x, y, z)
-  const h = B_BASIN.bowlH - 0.014
-  const rin = (B_BASIN.bowlR - 0.014) * Math.sqrt(Math.max(0, 1 - (Math.max(0, q.y) / h) ** 2))
-  return Math.min(q.y + 0.004, Math.hypot(q.x, q.z) - rin)
+  const h = B_BASIN.bowlH - 0.012
+  const rin = (B_BASIN.bowlR - 0.012) * Math.sqrt(Math.max(0, 1 - (Math.max(0, q.y) / h) ** 2))
+  return Math.min(q.y + 0.004, Math.hypot(q.x, q.z / B_BASIN.sz) - rin)
 }
 
 // ── the carved head ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -104,21 +123,22 @@ const PLANES: [V3, V3][] = [
     plane([0.62, -0.26, s * 0.74], [0.125, 1.43, s * 0.058]),
     plane([0.08, -0.3, s * 0.95], [0.04, 1.4, s * 0.085]),
   ]),
-  // the crease from the nose's wing down past the moustache
-  ...SIDES.map((s) => plane([0.72, -0.1, s * 0.69], [0.186, 1.45, s * 0.03])),
   plane([0.97, -0.24, 0], [0.176, 1.35, 0]),
   plane([0.42, -0.9, 0], [0.135, 1.31, 0]),
 ]
 const FACET_K = 0.0045
 
-function carvedCore(): Part {
+function carvedCore(spec: NoseSpec): Part {
   const smooth = unionOf('smooth', [...SKULL(), ...JAW(), ...CHEEKBONES()])
+  // (and the crease from each of the nose's wings down past the moustache)
+  const [wx, wy] = spec.wing
+  const planes = [...PLANES, ...SIDES.map((s) => plane([0.72, -0.1, s * 0.69], [wx - 0.026, wy - 0.023, s * 0.03]))]
   return {
     ...smooth,
     k: 0,
     dist(x, y, z) {
       let d = smooth.dist(x, y, z)
-      for (const [n, p] of PLANES) d = smax(d, (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2], FACET_K)
+      for (const [n, p] of planes) d = smax(d, (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2], FACET_K)
       return d
     },
   }
@@ -143,45 +163,127 @@ const BROW = (): Part => {
   return { ...t, dist: (x, y, z) => smax(t.dist(x, y, z), (x - 0.16) * n[0] + (y - 1.589) * n[1], 0.004) }
 }
 
-/** the nose: a long straight ridge from the brow to the tip, its sides cut as two planes, the underside running back */
-const NOSE_ROOT: V3 = [0.166, 1.596, 0]
-const NOSE_TIP: V3 = [0.258, 1.462, 0]
-function nose(): Part[] {
-  const a = norm(sub(NOSE_TIP, NOSE_ROOT))
-  const f: V3 = [-a[1], a[0], 0]
-  const L = Math.hypot(...sub(NOSE_TIP, NOSE_ROOT))
-  // the underside: from just under the tip back and up to the lip
-  const under = norm([-0.3, -0.95, 0])
-  const U0 = add(NOSE_TIP, [0, -0.004, 0])
-  const wedge = region(
+/**
+ * A nose, carved on the face's middle plane (z = 0): its ridge as a profile from the root on the brow down to the tip
+ * (x forward, y up), how wide its planed sides spread per unit of depth under the ridge (per profile point), how round
+ * the ridge is, the tip's ball, the underside running back to the lip, the wings, an optional bony bump, and how far
+ * the moustache's middle moves up (+) under a short nose
+ */
+export interface NoseSpec {
+  ridge: [number, number][]
+  spread: number[]
+  round: number
+  tip: { at: [number, number]; r: number; k?: number }
+  /** the underside's outward normal (x, y), through the last ridge point less `drop` */
+  under: [number, number]
+  drop: number
+  wing: [number, number]
+  wingR: V3
+  bump?: { c: V3; r: V3 }
+  /** a flat plane cut across the tip (normal x, y; a point on it), and how crisp (smooth-max k) */
+  front?: { n: [number, number]; at: [number, number]; k: number }
+  /** how crisp the underside's edge is (default 0.012), the wings' blend (default 0.02) */
+  underK?: number
+  wingK?: number
+  stacheDy: number
+}
+
+/** head B's first nose: a long straight ridge from the brow to the tip */
+export const NOSE_B: NoseSpec = {
+  ridge: [
+    [0.166, 1.596],
+    [0.258, 1.462],
+  ],
+  spread: [0.463, 0.463],
+  round: 0.0045,
+  tip: { at: [0.249, 1.46], r: 0.011 },
+  under: [-0.3, -0.95],
+  drop: 0.004,
+  wing: [0.212, 1.473],
+  wingR: [0.013, 0.0095, 0.01],
+  stacheDy: 0,
+}
+
+/**
+ * The nose's parts: the ridge (planed sides falling from a rounded ridge line that follows the profile, measured from
+ * the profile as a 2-D polyline so its bends have no seams), cut under by the underside plane and blended wide into
+ * the brow and cheeks; the tip's ball, the wings, a bump
+ */
+function nose(spec: NoseSpec): Part[] {
+  const P = spec.ridge
+  const segs = P.slice(1).map((b, i) => {
+    const a = P[i]!
+    const d = [b[0] - a[0], b[1] - a[1]]
+    const L = Math.hypot(d[0]!, d[1]!)
+    return { a, t: [d[0]! / L, d[1]! / L], L }
+  })
+  const cum: number[] = [0]
+  for (const g of segs) cum.push(cum[cum.length - 1]! + g.L)
+  const under = norm([spec.under[0], spec.under[1], 0])
+  const front = spec.front && { ...spec.front, n: norm([spec.front.n[0], spec.front.n[1], 0]) }
+  const last = P[P.length - 1]!
+  const U0: V3 = [last[0], last[1] - spec.drop, 0]
+  const lo: V3 = [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), 0]
+  const hi: V3 = [Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1])), 0]
+  const ridge = region(
     'noseRidge',
-    lerp3(NOSE_ROOT, NOSE_TIP, 0.5),
-    L / 2 + 0.06,
+    lerp3(lo, hi, 0.5),
+    Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2 + 0.08,
     (x, y, z) => {
-      const q: V3 = [x - NOSE_ROOT[0], y - NOSE_ROOT[1], z - NOSE_ROOT[2]]
-      const u = dot(q, a)
-      const v = dot(q, f)
-      const rw = Math.hypot(z, 0.0045)
-      const sides = 0.42 * v + 0.907 * rw - 0.004
-      const bottom = dot(sub([x, y, z], U0), under)
-      let d = smax(sides, bottom, 0.012)
-      d = smax(d, -u - 0.02, 0.01)
+      // the nearest point of the profile: signed height above it (+ outward), arclength along it
+      let best = Infinity
+      let v = 0
+      let sArc = 0
+      let spread = spec.spread[0]!
+      segs.forEach((g, i) => {
+        const qx = x - g.a[0]
+        const qy = y - g.a[1]
+        const uRaw = qx * g.t[0]! + qy * g.t[1]!
+        const u = Math.min(g.L, Math.max(0, uRaw))
+        const dx = qx - g.t[0]! * u
+        const dy = qy - g.t[1]! * u
+        const dd = Math.hypot(dx, dy)
+        if (dd < best) {
+          best = dd
+          // outward: the segment's normal (−ty, tx) points forward and up for a ridge running down and forward
+          const side = dx * -g.t[1]! + dy * g.t[0]!
+          v = side >= 0 ? dd : -dd
+          sArc = cum[i]! + (i === 0 ? uRaw : u)
+          const f = u / g.L
+          spread = spec.spread[i]! + (spec.spread[i + 1]! - spec.spread[i]!) * f
+        }
+      })
+      const rw = Math.hypot(z, spec.round)
+      const sides = (spread * v + rw) / Math.hypot(spread, 1) - 0.004
+      let d = smax(sides, (x - U0[0]) * under[0] + (y - U0[1]) * under[1], spec.underK ?? 0.012)
+      if (front) d = smax(d, (x - front.at[0]) * front.n[0] + (y - front.at[1]) * front.n[1], front.k)
+      d = smax(d, -sArc - 0.02, 0.01)
       d = smax(d, -v - 0.07, 0.01)
       return d
     },
     0.022,
   )
-  const tip = ellipsoid('noseTip', add(NOSE_TIP, [-0.009, -0.002, 0]), [0.011, 0.011, 0.011], 0.014)
-  const wings = SIDES.map((s) => ellipsoid('noseWing', [0.212, 1.473, s * 0.017], [0.013, 0.0095, 0.01], 0.02))
-  return [wedge, tip, ...wings]
+  const parts: Part[] = [ridge]
+  if (spec.tip.r > 0) parts.push(ellipsoid('noseTip', [spec.tip.at[0], spec.tip.at[1], 0], [spec.tip.r, spec.tip.r, spec.tip.r], spec.tip.k ?? 0.014))
+  if (spec.bump) parts.push(ellipsoid('noseBump', spec.bump.c, spec.bump.r, 0.012))
+  for (const s of SIDES) parts.push(ellipsoid('noseWing', [spec.wing[0], spec.wing[1], s * 0.017], spec.wingR, spec.wingK ?? 0.02))
+  return parts
 }
 
-export const B_FACE_FIELD = () => fieldOf([carvedCore(), BROW(), ...nose()])
+export const B_FACE_FIELD = (spec: NoseSpec = NOSE_B) => fieldOf([carvedCore(spec), BROW(), ...nose(spec)])
 
-export const HEAD: QuijoteHead = {
-  name: 'Tallado · carved folk figure',
-  build(K, ctx) {
-    const PLAIN = B_FACE_FIELD()
+/** head B with a nose */
+export function makeHead(spec: NoseSpec, name: string): QuijoteHead {
+  return { name, build: (K, ctx) => buildHead(K, ctx, spec) }
+}
+
+export const HEAD = makeHead(NOSE_B, 'Tallado · carved folk figure')
+
+function buildHead(K: Parameters<QuijoteHead['build']>[0], ctx: Parameters<QuijoteHead['build']>[1], spec: NoseSpec) {
+  {
+    const PLAIN = B_FACE_FIELD(spec)
+    // the face without its nose, for laying the moustache on the lip (a long nose hangs over it)
+    const NO_NOSE = fieldOf([carvedCore(spec), BROW()])
     const onFace = (y: number, z: number, out = 0) => {
       const { p, n } = hitSurface(PLAIN, [0.6, y, z], [-1, 0, 0])
       return { p: add(p, n, out), n }
@@ -189,7 +291,7 @@ export const HEAD: QuijoteHead = {
     /** the face's surface round the head at height y, `deg` degrees from the front (+ to the figure's right) */
     const onFaceAt = (y: number, deg: number, out = 0) => {
       const a = (deg * Math.PI) / 180
-      const { p, n } = hitSurface(PLAIN, [0.03 + 0.6 * Math.cos(a), y, 0.6 * Math.sin(a)], [-Math.cos(a), 0, -Math.sin(a)], 0.6)
+      const { p, n } = hitSurface(NO_NOSE, [0.03 + 0.6 * Math.cos(a), y, 0.6 * Math.sin(a)], [-Math.cos(a), 0, -Math.sin(a)], 0.6)
       return { p: add(p, n, out), n }
     }
     const EYES = SIDES.map((s) => {
@@ -200,7 +302,7 @@ export const HEAD: QuijoteHead = {
     })
 
     // ── the face: the carved block, the brow, the nose, a lower lip, the ears; sockets and dips carved out ──
-    const core: Part[] = [carvedCore(), BROW(), ...nose()]
+    const core: Part[] = [carvedCore(spec), BROW(), ...nose(spec)]
     core.push(ellipsoid('lip', [0.174, 1.392, 0], [0.014, 0.011, 0.026], 0.012))
     for (const s of SIDES) core.push(squashed(ellipsoid('ear', [0.0, 1.525, s * 0.128], [0.028, 0.048, 0.02], 0.015), [0.0, 1.525, s * 0.128], [0, 0, 1], 0.8))
     const holes: Part[] = []
@@ -213,7 +315,18 @@ export const HEAD: QuijoteHead = {
     for (const s of SIDES) holes.push(ellipsoid('cup', [0.008, 1.525, s * 0.142], [0.015, 0.031, 0.009], 0))
     // nothing of the head above the brim outside the basin's bowl
     holes.push(region('outsideBasin', B_BASIN.c, 0.5, (x, y, z) => -keepInBasin(x, y, z)))
-    K.rigid('bMask', lean(meshOf(core, { h: 0.0048, holes, holeK: 0.014 }), 0.0036))
+    // split at the jaw's seam: the face above rides the head, the chin, the lower lip and the cheeks under the beard ride
+    // the jaw; a cavity carved behind the lips across the seam, so an open mouth shows a dark inside
+    holes.push(ellipsoid('mouth', MOUTH.c, MOUTH.r, 0))
+    const faceF = fieldWith(core, holes, 0.014)
+    const jawD = (x: number, y: number, z: number, over = 0) => Math.max(y - jawSeam(x, z) - over, JAW_CUT.back - over - x)
+    const all = unionOf('face', core)
+    const upper: Part = { ...all, k: 0, dist: (x, y, z) => Math.max(faceF(x, y, z), -jawD(x, y, z)) }
+    // (the jaw's piece reaching a hair above the seam, under the head's: at rest its skin covers the seam's edge, so
+    // no sliver of the inside shows along it)
+    const lower: Part = { ...all, k: 0, dist: (x, y, z) => Math.max(faceF(x, y, z), jawD(x, y, z, JAW_CUT.over)) }
+    K.rigid('bMask', lean(meshOf([upper], { h: 0.0042 }), 0.0028))
+    K.rigid('bMask', lean(meshOf([lower], { h: 0.0042 }), 0.0028), ctx.jawBone)
 
     // carved lids wrapping the eyeballs: a heavy upper lid, a thin lower one
     const lids: Part[] = []
@@ -256,7 +369,7 @@ export const HEAD: QuijoteHead = {
         [1.49, 56, 0.01],
         [1.512, 54, 0.008],
         [1.522, 48, 0.006],
-      ] as [number, number, number][]).map(([y, deg, out]) => onFaceAt(y, s * deg, out))
+      ] as [number, number, number][]).map(([y, deg, out], i, all) => onFaceAt(y + spec.stacheDy * Math.max(0, 1 - i / (all.length - 4)), s * deg, out))
       const radii = [0.015, 0.021, 0.022, 0.02, 0.017, 0.014, 0.011, 0.008, 0.004]
       for (const [off, rs] of [
         [0.011, 0.78],
@@ -300,7 +413,7 @@ export const HEAD: QuijoteHead = {
       0.03,
     )
     const grooves = (x: number, y: number, z: number) => 0.0065 * (1 - lockCrest(y, z)) * Math.min(1, Math.max(0, (x - 0.08) / 0.05))
-    K.rigid('bBeard', lean(meshOf([beardBase, hanging], { h: 0.0042, bumps: grooves }), 0.0062))
+    K.rigid('bBeard', lean(meshOf([beardBase, hanging], { h: 0.0042, bumps: grooves }), 0.0062), ctx.jawBone)
 
     // ── the hair: grey, carved in grooved locks round the back and over the ears' tops, all under the basin ──
     const skull = unionOf('skull', SKULL())
@@ -318,30 +431,30 @@ export const HEAD: QuijoteHead = {
 
     // ── Mambrino's basin, carved in facets and painted ──
     basin(K, ctx.hatBone)
-  },
+  }
 }
 
 function basin(K: Parameters<QuijoteHead['build']>[0], bone: string) {
-  const { bowlR, bowlH, brimR, holeR, notchR, segs } = B_BASIN
+  const { bowlR, bowlH, brimR, holeR, notchR, sz } = B_BASIN
   const M = basinMatrix()
-  // the bowl: a lathe, bottom to top (faces outward), cut in flat facets like a knife-carved bowl
+  // the bowl: a smooth lathe, bottom to top (faces outward): a beaded foot ring, the wall, a dome over the crown
   const prof: [number, number][] = [
     [bowlR - 0.004, -0.004],
-    [bowlR + 0.009, 0.0],
-    [bowlR + 0.01, 0.012],
-    [bowlR + 0.001, 0.018],
-    [bowlR, 0.034],
-    [bowlR - 0.01, 0.07],
-    [bowlR - 0.03, 0.1],
-    [bowlR - 0.064, 0.12],
+    [bowlR + 0.008, 0.0],
+    [bowlR + 0.009, 0.008],
+    [bowlR + 0.002, 0.013],
+    [bowlR, 0.026],
+    [bowlR - 0.012, 0.05],
+    [bowlR - 0.034, 0.072],
+    [bowlR - 0.068, 0.09],
+    [bowlR - 0.105, bowlH - 0.002],
     [0.0, bowlH],
   ]
   const bowl = new THREE.LatheGeometry(
     prof.map(([r, y]) => new THREE.Vector2(r, y)),
-    segs,
-  ).toNonIndexed()
-  bowl.computeVertexNormals()
-  K.rigid('bHelmet', bowl.applyMatrix4(M), bone)
+    40,
+  )
+  K.rigid('bHelmet', bowl.scale(1, 1, sz).applyMatrix4(M), bone)
 
   // the brim: a flat ring with the half-moon notch bitten out of its front
   const shape = new THREE.Shape()
@@ -366,5 +479,90 @@ function basin(K: Parameters<QuijoteHead['build']>[0], bone: string) {
   brim.rotateX(-Math.PI / 2)
   brim.translate(0, -0.008, 0)
   brim.rotateY(B_BASIN.notchYaw)
-  K.rigid('bHelmet', brim.applyMatrix4(M), bone)
+  K.rigid('bHelmet', brim.scale(1, 1, sz).applyMatrix4(M), bone)
+}
+
+/** nose options for head B (the user liked its wood and asked for a nose job): B1…B4, each head B with another nose */
+export const NOSES: Record<'B1' | 'B2' | 'B3' | 'B4', NoseSpec> = {
+  // the classic Quijote: long and thin, a gentle hook in the upper bridge, a pointed tip dipping a little
+  B1: {
+    ridge: [
+      [0.166, 1.598],
+      [0.2, 1.585],
+      [0.23, 1.56],
+      [0.252, 1.522],
+      [0.264, 1.482],
+      [0.266, 1.458],
+      [0.261, 1.442],
+    ],
+    spread: [0.36, 0.36, 0.36, 0.36, 0.34, 0.32, 0.3],
+    round: 0.005,
+    tip: { at: [0.256, 1.448], r: 0.0085 },
+    under: [-0.5, -0.87],
+    drop: 0.0,
+    wing: [0.212, 1.468],
+    wingR: [0.012, 0.009, 0.009],
+    stacheDy: 0,
+  },
+  // roman and bony: a high hard bump on the bridge, broad planed sides, long and straight below it
+  B2: {
+    ridge: [
+      [0.166, 1.598],
+      [0.214, 1.568],
+      [0.221, 1.553],
+      [0.27, 1.462],
+    ],
+    spread: [0.58, 0.58, 0.57, 0.54],
+    round: 0.0042,
+    tip: { at: [0.26, 1.461], r: 0.012 },
+    bump: { c: [0.207, 1.568, 0], r: [0.013, 0.014, 0.016] },
+    under: [-0.3, -0.95],
+    drop: 0.005,
+    wing: [0.215, 1.472],
+    wingR: [0.015, 0.011, 0.012],
+    stacheDy: 0,
+  },
+  // long and drooping: a thin bridge running far down, the tip hanging over the moustache, narrow wings
+  B3: {
+    ridge: [
+      [0.166, 1.598],
+      [0.21, 1.538],
+      [0.246, 1.482],
+      [0.267, 1.44],
+      [0.269, 1.418],
+    ],
+    spread: [0.33, 0.33, 0.33, 0.34, 0.32],
+    round: 0.005,
+    tip: { at: [0.26, 1.424], r: 0.01 },
+    under: [-0.6, -0.8],
+    drop: 0.0,
+    wing: [0.211, 1.462],
+    wingR: [0.011, 0.008, 0.008],
+    stacheDy: 0,
+  },
+  // smaller and carved in planes: short, a straight bridge with crisp edges, a faceted wedge of a tip (a flat front
+  // plane, planed sides, a crisp underside back to the lip)
+  B4: {
+    ridge: [
+      [0.166, 1.596],
+      [0.232, 1.484],
+    ],
+    spread: [0.62, 0.66],
+    round: 0.0022,
+    tip: { at: [0.214, 1.486], r: 0 },
+    front: { n: [0.86, -0.51], at: [0.226, 1.49], k: 0.003 },
+    under: [-0.28, -0.96],
+    underK: 0.004,
+    drop: 0.008,
+    wing: [0.204, 1.482],
+    wingR: [0.013, 0.01, 0.011],
+    wingK: 0.012,
+    stacheDy: 0.012,
+  },
+}
+export const NOSE_HEADS: Record<'B1' | 'B2' | 'B3' | 'B4', QuijoteHead> = {
+  B1: makeHead(NOSES.B1, 'Tallado · aquiline nose'),
+  B2: makeHead(NOSES.B2, 'Tallado · roman nose'),
+  B3: makeHead(NOSES.B3, 'Tallado · long drooping nose'),
+  B4: makeHead(NOSES.B4, 'Tallado · smaller, softer nose'),
 }

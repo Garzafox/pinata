@@ -21,4 +21,6 @@ export interface Motion {
   size?: [number, number, number]
   /** the relaxed standing pose for stills (?freeze=1), when the shared one won't do (a lance planted, not swinging) */
   stand?: Pose
+  /** more clips of its own, by the panel's clip key (Don Quijote's 'recite') */
+  more?: Record<string, Special>
 }

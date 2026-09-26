@@ -365,8 +365,89 @@ export function tilting(t: number, a: Amounts): Pose {
 /** his stills: the noble pose (the lance planted upright beside him, the left fist on the hip behind the shield, chin up) */
 const STAND = tilting(0, { arms: 1, legs: 1, body: 1, head: 1, hands: 1, rate: 1 })
 
+/**
+ * Reciting a poem to Dulcinea: the lance planted as in his stills, four lines of verse with a breath between. Each line
+ * the jaw opens on the syllables (a carved jaw on the 'jaw' bone: rotating it about −z drops the chin), the head lifts
+ * at the line's start and nods on the stresses, the chest swells on the breath; the free left arm, shield and all,
+ * declaims — raised to the sky, swept out to the side, pointed far off to the horizon, and back to the hip.
+ */
+const RECITE = 10
+/** the four lines: when each starts and ends (s) */
+const LINES: [number, number][] = [
+  [0.4, 2.5],
+  [2.9, 5.0],
+  [5.4, 7.6],
+  [8.0, 9.6],
+]
+/** the free arm on each line: the wrist (world, the kit's coordinates), the way the shield faces, the fingers' curl */
+const GESTURES = [
+  // (kept well out to the side and forward, so the hand and the shield never cross the face)
+  { wrist: V(0.3, 1.62, -0.6), face: V(0.5, 0.5, -0.7).normalize(), curl: 0.08 },
+  { wrist: V(0.05, 1.3, -0.66), face: V(0.7, 0.1, -0.7).normalize(), curl: 0.12 },
+  { wrist: V(0.48, 1.2, -0.62), face: V(0.15, -0.35, -1).normalize(), curl: 0.55 },
+  { wrist: V(0.34, 1.12, -0.46), face: V(0.5, 0.3, -0.8).normalize(), curl: 0.15 },
+]
+/** 0 … 1 while line `i` is being said (eased in and out), and the syllables' opening in it */
+function line(t: number, i: number) {
+  const [a, b] = LINES[i]!
+  const on = sm(a - 0.25, a + 0.1, t) * (1 - sm(b - 0.1, b + 0.25, t))
+  // uneven syllables, a stressed one now and then
+  const u = (t - a) * 4.3
+  const syl = Math.max(0, Math.sin(u * Math.PI + 0.6 * Math.sin(u * 1.7))) ** 1.5
+  const stress = 0.5 + 0.5 * Math.max(0, Math.sin(u * Math.PI * 0.5 + 1))
+  return { on, open: on * syl * (0.55 + 0.45 * stress), stress: on * stress }
+}
+
+function recite(t0: number, a: Amounts): Pose {
+  const t = (t0 * a.rate) % RECITE
+  const rot: Record<string, Euler3> = { ...STAND.rot }
+  // which gesture the arm is in: blended over from one line to the next, back to the hip at the end
+  const w = LINES.map((_, i) => line(t, i))
+  const arm = w.map((l) => l.on)
+  const armOn = Math.min(1, arm.reduce((s, x) => s + x, 0))
+  const open = w.reduce((s, l) => s + l.open, 0)
+  const stress = w.reduce((s, l) => s + l.stress, 0)
+  const lineStart = LINES.reduce((s, [st]) => s + sm(st - 0.3, st, t) * (1 - sm(st + 0.4, st + 1.1, t)), 0)
+  const breath = Math.sin(t * TAU * 0.25)
+
+  // the body: chest swelling on the breath, leaning into each line; head up at a line's start, nodding on stresses
+  rot.spine = [0, 0.04 * Math.sin(t * 0.7) * a.body, (0.02 * breath - 0.03 * armOn) * a.body]
+  rot.chest = [0.02 * Math.sin(t * 0.9) * a.body, (0.08 * armOn * Math.sin(t * 0.5)) * a.body, (0.03 * breath + 0.04 * armOn) * a.body]
+  rot.neck = [0, 0.1 * Math.sin(t * 0.55) * a.head, 0.08 * lineStart * a.head]
+  rot.head = [0.05 * Math.sin(t * 0.8) * a.head, 0.12 * Math.sin(t * 0.43 + 1) * a.head, (0.14 * lineStart - 0.06 * stress * Math.sin(t * 8) - 0.05 * (1 - armOn)) * a.head]
+  rot.jaw = [0, 0, -0.2 * open * a.head]
+  // the basin shifts a touch with the head's bobs; the plume sways
+  rot.basin = [0.02 * Math.sin(t * 3.1) * a.head, 0, -0.03 * lineStart * a.head]
+  rot.plume = [0.1 * Math.sin(t * 2.3) * a.head, 0, 0.12 * Math.sin(t * 1.7 + 1) * a.head]
+
+  // the free arm: the gesture of the line being said, easing from the hip and back
+  const lift: Euler3 = STAND.lift as Euler3
+  const M = chestMatrix(rot, lift)
+  const wrist = V(0, 0, 0)
+  const face = V(0, 0, 0)
+  let curl = 0
+  const total = arm.reduce((s, x) => s + x, 0) || 1
+  GESTURES.forEach((g, i) => {
+    const k = arm[i]! / total
+    wrist.addScaledVector(g.wrist, k)
+    face.addScaledVector(g.face, k)
+    curl += g.curl * k
+  })
+  // a little flourish on the stresses
+  wrist.add(V(0, 0.02 * stress * Math.sin(t * 7), 0.015 * stress * Math.cos(t * 5)))
+  if (armOn > 0.001) {
+    const rest = { upper: STAND.rot.upperarmL!, fore: STAND.rot.forearmL! }
+    holdShield(rot, M, wrist, V(-0.3, -0.6, -1), face.normalize(), a.arms)
+    rot.upperarmL = mixE(rest.upper, rot.upperarmL!, armOn)
+    rot.forearmL = mixE(rest.fore, rot.forearmL!, armOn)
+    rot.handL = mixE(STAND.rot.handL ?? [0, 0, 0], [0.2 * Math.sin(t * 3) * a.hands, -0.3, -0.2], armOn)
+  }
+  return { rot, curl: { R: 0.95, L: STAND.curl.L + (curl - STAND.curl.L) * armOn }, lift }
+}
+
 export const MOTION: Motion = {
   special: { label: 'Tilting at windmills', pose: tilting },
+  more: { recite: { label: 'Reciting a poem', pose: recite } },
   stand: STAND,
   stride: 1,
   grip: { R: 0.85 },

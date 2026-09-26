@@ -22,11 +22,10 @@ import { CLIPS, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import { type Gente, type GenteVariant, VARIANTS } from './gente'
 import { MOTIONS, PAINTS } from './looks'
 import { poseOf } from './posing'
-import { GABRIEL_RIG, RefModel } from './RefModel'
-import { HEAD_KEYS, HEAD_NAMES, type HeadKey } from './quijote/heads'
+import { ALL_HEAD_KEYS, HEAD_KEYS, HEAD_NAMES, type HeadKey, NOSE_KEYS } from './quijote/heads'
 import s from './Gente.module.css'
 
-export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'compare'
+export type GenteView = 'front' | 'threequarter' | 'side' | 'face' | 'torso' | 'legs' | 'back' | 'withfox' | 'lineup' | 'heads' | 'noses' | 'nosesSide'
 
 interface ViewConfig {
   bg: string
@@ -47,8 +46,9 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
   // Don Quijote's heads in a row (his figure stands 1.12 tall: the heads at ~1.78)
   heads: { bg: '#f4efe6', cam: [7.6, 2.2, -0.8], target: [0, 1.9, 0], fov: 26 },
-  // Don Quijote beside the user's reference model (dev only, see ./RefModel.tsx)
-  compare: { bg: '#f4efe6', cam: [6.2, 1.35, -0.2], target: [0, 1.1, -0.2], fov: 30 },
+  // head B's noses in a row: three-quarter from the front, and in profile (each figure turned to face left)
+  noses: { bg: '#f4efe6', cam: [5.9, 1.95, -1.2], target: [0, 1.78, 0], fov: 23 },
+  nosesSide: { bg: '#f4efe6', cam: [5.6, 1.85, 0], target: [0, 1.78, 0], fov: 22 },
   lineup: { bg: '#f4efe6', cam: [11.2, 1.7, -1.4], target: [0, 1.0, 0], fov: 32 },
 }
 
@@ -119,6 +119,8 @@ const GENTE_ANIM: AnimSpec = {
   pinata: 'gente',
   clips: [
     { key: 'special', label: 'Own clip (dance, cane…)' },
+    // Don Quijote's second clip (Motion.more); the others stand idle
+    { key: 'recite', label: 'Recite a poem (Don Quijote)' },
     { key: 'idle', label: 'Idle' },
     { key: 'walk', label: 'Walk' },
     { key: 'wave', label: 'Wave' },
@@ -262,9 +264,9 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
 /** Don Quijote's head options: a second bar, ↑ / ↓ */
 function HeadBar({ head, view, anim }: { head: HeadKey; view: GenteView; anim: AnimControls }) {
   const navigate = useNavigate()
-  const i = HEAD_KEYS.indexOf(head)
+  const i = ALL_HEAD_KEYS.indexOf(head)
   const go = (d: number) =>
-    navigate({ to: '/prototype/gente', search: { variant: 'quijote', head: HEAD_KEYS[(i + d + HEAD_KEYS.length) % HEAD_KEYS.length]!, view, clip: anim.clip in CLIPS || anim.clip === 'special' ? (anim.clip as HumanoClip | 'special') : undefined }, replace: true })
+    navigate({ to: '/prototype/gente', search: { variant: 'quijote', head: ALL_HEAD_KEYS[(i + d + ALL_HEAD_KEYS.length) % ALL_HEAD_KEYS.length]!, view, clip: anim.clip in CLIPS || anim.clip === 'special' ? (anim.clip as HumanoClip | 'special') : undefined }, replace: true })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement
@@ -293,26 +295,23 @@ function HeadBar({ head, view, anim }: { head: HeadKey; view: GenteView; anim: A
 
 /** in the heads view, the options stand this far apart along z */
 const HEADS_GAP = 0.9
+/** in the noses views, head B's nose options stand this far apart */
+const NOSES_GAP = 0.62
 /** the knight's lance and shield, left out of the heads view so they don't cross the faces */
 const PROPS = /^(lance|pennant|tin|shield|grip)$/
-/** view=compare: Don Quijote (his current ?head=) and the reference the user gave for his head, Gabriel Agreste
- * (docs/reference/humans/Ladybug_3D, dev only), stood the same height to the crown, a stride apart */
-const COMPARE = { quijoteZ: 0.6, refZ: -1.0, height: 1.98 }
 
 export function GenteStage({ variant, head = 'A', view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; head?: HeadKey; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
   // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
   // and the fox comparison keep the scene's own scale
   const cfg = useMemo(() => {
     const c = VIEWS[view]
-    const k = view === 'lineup' || view === 'withfox' || view === 'heads' || view === 'compare' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
+    const k = view === 'lineup' || view === 'withfox' || view === 'heads' || view === 'noses' || view === 'nosesSide' ? 1 : (MOTIONS[variant].size?.[1] ?? 1)
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
     return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
   }, [view, variant])
   const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
-  // view=compare: the reference moves with Don Quijote's pose (the panel's clip)
-  const comparePose = useMemo(() => () => poseOf('quijote', anim, freeze), [anim, freeze])
   const foxCfg = useMemo(() => {
     const cam: V3 = [cfg.cam[0] - FOX_AT[0], cfg.cam[1] - FOX_AT[1], cfg.cam[2] - FOX_AT[2]]
     return withPaper({ ...FOX_VIEWS.threequarter, cam }, 'relief', undefined)
@@ -330,15 +329,12 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
               <GenteBody variant={v.key} anim={anim} freeze={freeze} />
             </group>
           ))
-        ) : view === 'compare' ? (
-          <>
-            <group position={[0, 0, COMPARE.quijoteZ]}>
-              <GenteBody variant="quijote" head={head} anim={anim} freeze={freeze} hide={PROPS} />
+        ) : view === 'noses' || view === 'nosesSide' ? (
+          NOSE_KEYS.map((k, i) => (
+            <group key={k} position={[0, 0, ((NOSE_KEYS.length - 1) / 2 - i) * NOSES_GAP]} rotation-y={view === 'nosesSide' ? Math.PI / 2 : 0}>
+              <GenteBody variant="quijote" head={k} anim={anim} freeze={freeze} hide={PROPS} />
             </group>
-            <group position={[0, 0, COMPARE.refZ]}>
-              <RefModel dir="Ladybug_3D/Gabriel Agreste" obj="Model.obj" height={COMPARE.height} rig={GABRIEL_RIG} pose={comparePose} />
-            </group>
-          </>
+          ))
         ) : view === 'heads' ? (
           HEAD_KEYS.map((k, i) => (
             <group key={k} position={[0, 0, ((HEAD_KEYS.length - 1) / 2 - i) * HEADS_GAP]}>
@@ -360,14 +356,14 @@ export function GenteStage({ variant, head = 'A', view, bar = true, freeze = fal
       <div className={s.label}>
         {view === 'lineup'
           ? `${VARIANTS.map((v) => v.key).join(' · ')} (left → right from the front)`
-          : view === 'compare'
-            ? `Don Quijote (head ${head}) · Gabriel Agreste (the user's reference, docs/reference/humans/Ladybug_3D; dev only)`
+          : view === 'noses' || view === 'nosesSide'
+            ? `Head B's noses, left → right: ${NOSE_KEYS.map((k) => `${k} ${HEAD_NAMES[k]}`).join('  ·  ')}`
             : view === 'heads'
             ? `Don Quijote's heads, left → right: ${HEAD_KEYS.map((k) => `${k} ${HEAD_NAMES[k]}`).join('  ·  ')}`
             : `${VARIANTS.find((v) => v.key === variant)!.name}${variant === 'quijote' ? ` · head ${head}` : ''}`}
       </div>
-      {bar && view !== 'lineup' && view !== 'heads' && view !== 'compare' && <VariantBar variant={variant} view={view} anim={anim} />}
-      {bar && (variant === 'quijote' || view === 'compare') && view !== 'lineup' && view !== 'heads' && <HeadBar head={head} view={view} anim={anim} />}
+      {bar && view !== 'lineup' && view !== 'heads' && view !== 'noses' && view !== 'nosesSide' && <VariantBar variant={variant} view={view} anim={anim} />}
+      {bar && variant === 'quijote' && view !== 'lineup' && view !== 'heads' && view !== 'noses' && view !== 'nosesSide' && <HeadBar head={head} view={view} anim={anim} />}
     </div>
   )
 }
