@@ -63,9 +63,13 @@ export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0036, weights: { norma
 /** The tail's paper tongues (thin, curled, and colour-banded along their own length, so their shading forgives far more)
  * get a second, coarser pass: TAIL_SIMPLIFY × MESH_SIMPLIFY's error, the rest of the body pinned; after the first pass
  * they still held a third of the body's triangles */
-const TAIL_SIMPLIFY = 2.5
+const TAIL_SIMPLIFY = 6
 /** and its normals weigh this (the body's 8 holds every curl of the thin tongues) */
 const TAIL_NORMAL = 2
+/** the tail pass leaves the rump alone in front of this x (a thin band round the tail's root) */
+const TAIL_ROOT_PIN = -0.5
+/** and the tiles' plane bias weighs this there (each tongue's flat face holds its own plane; at the body's 4 its edges kept every vertex) */
+const TAIL_BIAS = 0.5
 /** The groin (between the hind legs, under the rump, inner thighs: hardly ever seen, and away from any band or ink)
  * gets a coarser pass too: this box, GROIN_SIMPLIFY × the error */
 const GROIN = { x: [-0.68, -0.12] as [number, number], y: [0.36, 0.74] as [number, number], z: 0.1 }
@@ -79,12 +83,19 @@ function simplifyRegion(geo: THREE.BufferGeometry, s: SimplifySettings, inside: 
 }
 function simplifyTail(geo: THREE.BufferGeometry, s: SimplifySettings, tail: Field): THREE.BufferGeometry {
   // (vertices off the tail stay put, and so does a thin band round the tail's root, so the seam onto the rump holds)
-  const tailed = simplifyRegion(geo, s, (x, y, z) => tail(x, y, z) <= 0.004 && x <= -0.48, TAIL_SIMPLIFY, TAIL_NORMAL)
+  const tailed = simplifyRegion(geo, { ...s, weights: { ...s.weights, planeBias: TAIL_BIAS } }, (x, y, z) => tail(x, y, z) <= 0.004 && x <= TAIL_ROOT_PIN, TAIL_SIMPLIFY, TAIL_NORMAL)
   // (inside the box, and not the tail: its tongues hang through it)
   const inGroin = (x: number, y: number, z: number) =>
     x > GROIN.x[0] && x < GROIN.x[1] && y > GROIN.y[0] && y < GROIN.y[1] && Math.abs(z) < GROIN.z && tail(x, y, z) > 0.02
-  return simplifyRegion(tailed, s, inGroin, GROIN_SIMPLIFY, s.weights.normal ?? 8)
+  const groined = simplifyRegion(tailed, s, inGroin, GROIN_SIMPLIFY, s.weights.normal ?? 8)
+  // the crest roll's edge down the neck to the withers: the tiles' plane bias steps there on purpose (see ROLL_BIAS), and
+  // held at full weight the step kept a dense seam the length of the neck (the user: 'a line in the neck', 'a small bump
+  // in the upper back'); the step still lands on the roll's crease, where the plane changes anyway
+  const onCrest = (x: number, y: number, z: number) => Math.abs(z) < CREST_PASS.z && y > CREST_PASS.y && x > CREST_PASS.x[0] && x < CREST_PASS.x[1]
+  return simplifyRegion(groined, { ...s, weights: { ...s.weights, planeBias: CREST_PASS.bias } }, onCrest, 1, s.weights.normal ?? 8)
 }
+/** the crest pass's box (the roll from the withers to behind the ears), and its planeBias weight */
+const CREST_PASS = { x: [-0.2, 0.52] as [number, number], y: 0.95, z: 0.11, bias: 0.5 }
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -2222,10 +2233,10 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   /** in the mouth: on the slit's walls or in its pocket */
   const inMouth = (p: V3) => slit(p) < 0.01
   /** on the lips or inside the mouth: where the mesh is refined (see refineMesh) */
-  const nearLips = (p: V3) =>
+  const nearLips = (p: V3, level = 0) =>
     (slit(p) < LIP_REFINE.reach && Math.max(0, -f(...p), inwardAt(mloc(p))) < LIP_REFINE.depth) ||
     // (and the nostrils: at the mesher's cells their small teardrops came out as faceted kites)
-    nearest(nostrils, p, 0.02) < LIP_REFINE.nostril
+    (level < LIP_REFINE.nostrilLevels && nearest(nostrils, p, 0.02) < LIP_REFINE.nostril)
   return { eyes, nose, mouth: line, carve, inkAt, lineAt, shadeAt, jawShare, inMouth, pocketAt, nearLips, slit, slitInto }
 }
 
@@ -2473,7 +2484,7 @@ function jawRest(p: V3, share: number): V3 {
  * torn edge. The mesh is split `levels` times (each triangle into four, its new vertices dropped onto the surface)
  * within `reach` of the slit and `depth` of its rim (not the pocket's even dark inside), so the rounded lips and the
  * ink's edges along them are smooth; and within `nostril` of the nostrils. */
-const LIP_REFINE = { levels: 2, reach: 0.012, depth: 0.022, nostril: 0.005 }
+const LIP_REFINE = { levels: 2, reach: 0.012, depth: 0.022, nostril: 0.0025, nostrilLevels: 2 }
 
 /** `geo` with every triangle whose middle is `sel` split into four (and the triangles beside them into two or three,
  * so no crack opens), the new vertices dropped onto `f`'s surface with their normals from it. */
@@ -2562,7 +2573,8 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
   // (the mesher and the painter only need the exact field near the surface: `banded` skips it elsewhere)
   const fast = banded(f, b.min, b.max, BAND.H, BAND.band)
   let body = surfaceNets(fast, b.min, b.max, MESH_H)
-  for (let l = 0; l < LIP_REFINE.levels; l++) body = refineMesh(body, f, nearLips)
+  // (the nostrils once: unrefined, their outline came out angular; twice held ~2.5k triangles)
+  for (let l = 0; l < LIP_REFINE.levels; l++) body = refineMesh(body, f, (p) => nearLips(p, l))
   const weights = skinner(parts, mane, tail, jawShare)
   // the free mane and forelock, and the soft shadow they cast on the coat
   const free = freeHair({ cast: neckCaster(neck), neck, roll: mane.roll, head: headField, weights })
@@ -2606,7 +2618,8 @@ export function buildCaballo(eyeScale: number, flapSettings: OutlineFlapSettings
     // (the ink, the ear cups' and nostrils' shade and the hair's grooves are narrow: the simplifier keeps the fine mesh
     // there, or they smear across its big triangles; the coat's soft shadow under the hair needn't)
     // (the ink's band edges are pinned below, see inkEdges)
-    lock[i] = sh < 0.95 ? 1 : 0
+    // (not the tail's grooves: its tongues get their own coarse pass, and pinned they held 2.9k vertices)
+    lock[i] = sh < 0.95 && !(hair === tail && dh < 0.006) ? 1 : 0
     if (hair && dh >= 0.006 && dh < HAIR_SHADE.reach) sh *= 1 - HAIR_SHADE.coat * (1 - smooth(0.006, HAIR_SHADE.reach, dh))
     sh *= 1 - FREE_SHADE.dark * (1 - smooth(FREE_SHADE.near, FREE_SHADE.reach, freeNear(p)))
     // the crease between the two round quarters, down the back of the rump under the tail
