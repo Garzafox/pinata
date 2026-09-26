@@ -121,6 +121,10 @@ with `holes`, then separate rigid pieces set into them (mirror discs, eyeballs, 
   faces the viewer (`smoothstep(0.66, 0.78, n.x)`), so the mask's colour rims it from the front.
 - **Teeth** spread out: fangs at the mouth corners, the lower pair further in. Four clustered teeth read as a comb.
 - **Whiskers**: three a side, thin tubes (`strands`).
+- **A mouth that moves** on a rigid mask: cut the mask in two at a hinge line (`cut` of the whole union, each half meshed
+  with the same holes), the jaw rigid on its own bone off `head`, hinged at the back (`mariachi/`: `JAW_BONE`, sings in
+  the play clip). Paint the mouth's inside and both cut faces black, and the hinge as a grout line, so at rest it reads
+  as a carved mask and open it's a dark mouth.
 - **Eyes that move**: mesh eyes (pupils) can glance like the animals'; painted eyes glance and blink through shader
   uniforms (`uLook`, `uBlink`, driven by `eyesAt(t)` in `pose.ts`). The user asked for eye movement and blinking.
 - **Hair under a mask**: combed down flat at the nape, textured with strands (noise stretched along x). A bun reads as

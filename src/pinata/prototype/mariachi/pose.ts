@@ -1,7 +1,8 @@
 // PROTOTYPE — throwaway look test (see ./mariachi.ts): the mariachi's clips. Idle, walk, wave and the hands joint
 // check are the humans' own (../humano/pose.ts); `play` is new: the arms reach the guitar through a two-bone IK
 // (reach), solved in the chest's frame, which the guitar rides, so the torso can sway while the hands stay on the
-// strings. `reach` can also turn the hand to a wanted rotation (for a prop held in the hand).
+// strings; he sings as he plays (singAt: the mask's jaw opens). `reach` can also turn the hand to a wanted rotation
+// (for a prop held in the hand).
 import * as THREE from 'three'
 import { joints } from '../humano/body'
 import { type Amounts, type Euler3, type Pose, CLIPS as HUMAN_CLIPS, idlePose } from '../humano/pose'
@@ -45,12 +46,32 @@ export function reach(s: 1 | -1, target: THREE.Vector3, pole: THREE.Vector3, han
 /** a point in the guitar's frame (x across, y up the neck, z out of the face; origin the lower bout's centre) */
 const onGuitar = (g: GuitarSpec, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(guitarFrame(g))
 
-/** Playing the guitar: the right hand strumming over the soundhole, the left hand on the neck. */
-function strum(g: GuitarSpec, t: number, a: Amounts): Pose {
+const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
+
+/**
+ * Singing, as he plays: phrases of syllables with a breath between (the jaw opening and closing on each), and a held
+ * note at the top of each phrase — the jaw wide, the head tipped back, the eyes squeezed (see MariachiStage).
+ * `open` 0…1 (how far the jaw drops), `held` 0…1 (how much of a held note this is).
+ */
+export function singAt(t: number, rate: number) {
+  const line = Math.sin(t * TAU * 0.2 * rate)
+  const phrase = smooth(-0.35, 0.05, line)
+  const held = smooth(0.7, 0.95, line)
+  // syllables at an uneven pace, so it doesn't read as a metronome
+  const syl = 0.5 + 0.5 * Math.sin(t * TAU * 2.4 * rate + 1.2 * Math.sin(t * TAU * 0.7 * rate))
+  return { open: phrase * (0.2 + 0.8 * syl * syl + (1 - syl * syl) * 0.75 * held), held: phrase * held }
+}
+
+/** how far the jaw opens (rad) at full voice */
+const JAW_OPEN = 0.34
+
+/** Playing the guitar and singing: the right hand strumming over the soundhole, the left hand on the neck. */
+function strum(g: GuitarSpec, t: number, a: Amounts, sing: number): Pose {
   const idle = idlePose(t, { ...a, arms: 0, hands: 0 })
   const beat = t * TAU * 1.6 * a.rate
   const flick = Math.sin(beat)
   const face = g.depth + 0.016
+  const voice = singAt(t, a.rate)
   // the right wrist rides above the lower bout's treble side, the hand falling across the soundhole
   const right = onGuitar(g, -g.lower * 0.2, g.span * 0.45 + 0.018 * flick * a.hands, face + 0.055)
   const R = reach(1, right, V([-0.2, -0.6, 0.8]))
@@ -66,9 +87,11 @@ function strum(g: GuitarSpec, t: number, a: Amounts): Pose {
     upperarmL: L.upper,
     forearmL: L.fore,
     handL: [0, -0.3, 0.8],
-    // nodding to the beat, a small sway
-    head: [0.03 * Math.sin(beat / 2) * a.head, 0.1 * a.head, 0.05 * Math.abs(Math.sin(beat / 2)) * a.head - 0.03],
-    chest: [0.03 * Math.sin(beat / 4) * a.body, 0, -0.02 * a.body],
+    // nodding to the beat, a small sway; on a held note the head tips back and the chest lifts
+    head: [0.03 * Math.sin(beat / 2) * a.head, 0.1 * a.head, (0.05 * Math.abs(Math.sin(beat / 2)) - 0.03 - 0.16 * voice.held * sing) * a.head],
+    neck: [0, 0, -0.05 * voice.held * sing * a.head],
+    chest: [0.03 * Math.sin(beat / 4) * a.body, 0, (-0.02 - 0.05 * voice.held * sing) * a.body],
+    jaw: [0, 0, -JAW_OPEN * voice.open * sing],
     thighR: [0, 0, 0],
     thighL: [0, 0, 0],
   }
@@ -78,7 +101,7 @@ function strum(g: GuitarSpec, t: number, a: Amounts): Pose {
 export type MariachiClip = keyof typeof HUMAN_CLIPS | 'play'
 export const CLIP_KEYS: MariachiClip[] = ['idle', 'walk', 'wave', 'hands', 'play']
 
-/** the clip at time t */
-export function clipPose(clip: MariachiClip, t: number, a: Amounts): Pose {
-  return clip === 'play' ? strum(GUITAR, t, a) : HUMAN_CLIPS[clip](t, a)
+/** the clip at time t; `sing` scales the singing while he plays (0: plays without singing) */
+export function clipPose(clip: MariachiClip, t: number, a: Amounts, sing = 1): Pose {
+  return clip === 'play' ? strum(GUITAR, t, a, sing) : HUMAN_CLIPS[clip](t, a)
 }

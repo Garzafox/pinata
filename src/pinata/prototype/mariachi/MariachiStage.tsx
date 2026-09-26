@@ -18,7 +18,7 @@ import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { FROZEN, applyPose, eyesAt } from '../humano/pose'
 import { type Mariachi, type MariachiVariant, VARIANTS } from './mariachi'
 import { materialsFor } from './paint'
-import { CLIP_KEYS, type MariachiClip, clipPose } from './pose'
+import { CLIP_KEYS, type MariachiClip, clipPose, singAt } from './pose'
 import { type Sling, gripArms, guitarPlace, newSling, slingState, stepSling } from './sling'
 import s from './Mariachi.module.css'
 
@@ -120,6 +120,7 @@ const MARIACHI_ANIM: AnimSpec = {
     { key: 'head', label: 'Head', value: 1 },
     { key: 'hands', label: 'Hands & fingers', value: 1 },
     { key: 'eyes', label: 'Eyes', value: 1 },
+    { key: 'sing', label: 'Singing', value: 1, only: ['play'] },
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
     // a switch: slung in front or on the back; playing always brings it round to the front
     { key: 'back', label: 'Guitar on the back', value: 0, toggle: true, locked: ['play'], lockedNote: 'Playing brings it to the front' },
@@ -200,7 +201,8 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     const v = anim.values
     const amounts = { arms: v.arms ?? 1, legs: v.legs ?? 1, body: v.body ?? 1, head: v.head ?? 1, hands: v.hands ?? 1, rate: v.rate ?? 1 }
     const clip = (CLIP_KEYS as string[]).includes(anim.clip) ? (anim.clip as MariachiClip) : 'play'
-    let pose = freeze ? FROZEN : clipPose(clip, anim.time, amounts)
+    const sing = v.sing ?? 1
+    let pose = freeze ? FROZEN : clipPose(clip, anim.time, amounts, sing)
     // the guitar goes between front (0) and back (1) by hand (see ./sling.ts): hands closing while they hold it
     let hold = { e: 0, right: 0, left: 0 }
     if (group.guitar >= 0) {
@@ -243,7 +245,9 @@ function MariachiModel({ h, anim, freeze, bare }: { h: Mariachi; anim: AnimContr
     if (group.eyes) {
       const e = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, v.eyes ?? 1)
       group.eyes.look.set(e.look[0]!, e.look[1]!)
-      group.eyes.blink.value = e.blink
+      // singing, the eyes squeeze on the held notes
+      const held = clip === 'play' && !freeze ? singAt(anim.time, amounts.rate).held * sing : 0
+      group.eyes.blink.value = Math.max(e.blink, 0.3 * held)
     }
   })
   const shadowTex = useMemo(() => shadowTexture(), [])
