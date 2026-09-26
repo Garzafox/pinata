@@ -31,6 +31,8 @@ export const PINATAS = [
   { key: 'xexook', label: 'Xexook', to: '/prototype/xexook' },
   { key: 'gorila', label: 'Gorila', to: '/prototype/gorila' },
   { key: 'cascabel', label: 'Cascabel', to: '/prototype/cascabel' },
+  { key: 'venado', label: 'Venado', to: '/prototype/venado' },
+  { key: 'cierva', label: 'Cierva', to: '/prototype/cierva' },
   { key: 'oso', label: 'Oso', to: '/prototype/oso' },
   // the people, listed apart from the animals (see PINATA_GROUPS)
   { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano', human: true },
