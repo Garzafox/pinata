@@ -572,7 +572,8 @@ Texture
   and looks the same (the cerdo 34k → 16k, the carnero 51k → 23k, the burro 49k → 16.5k), plus eyes at `detail: 0.5`.
   Check what the `lock` pins, too: the burro pinned every shaded vertex (both ear cups) and its whole mouth pocket
   plus a 0.03 band round the mouth line, 4.3k vertices; weighing the shade (4) and ink (3) and pinning only the lips'
-  rim within 0.015 looked the same. Parts with their own
+  rim within 0.015 looked the same. The jaguar the same way (body 30k → 21k, and its collar, nose and teeth pieces
+  16k → 11k), except its toe creases: unpinned, their shade went ragged, so only they stay pinned. Parts with their own
   tile frame (the carnero's horns) need `tileFrame` weighed too (2), or the seam where the world tiles hand over to
   the tube's rows flattens and jumbles.
 - Pin only what must not move (the mouth's slit and lips), not every dark vertex: the xexook pinned all ink under

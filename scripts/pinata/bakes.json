@@ -309,7 +309,7 @@
   },
   {
     "name": "jaguar",
-    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.005,\"weights\":{\"normal\":8,\"planeBias\":4,\"shade\":6}},72]",
+    "args": "[0.8,{\"density\":700,\"lift\":0.3,\"liftJitter\":0.06,\"spinJitter\":0.1,\"tilt\":[0.55,1],\"look\":{\"mode\":\"outline\",\"width\":0.03,\"length\":0.034,\"curl\":0.12,\"silhouette\":{\"lo\":0.18,\"hi\":0.34,\"min\":0}}},{\"error\":0.006,\"weights\":{\"normal\":3,\"planeBias\":4,\"shade\":6,\"ink\":3,\"inkLine\":20}},73]",
     "from": [
       "/prototype/jaguar?view=side",
       "/prototype/jaguar?view=threequarter",

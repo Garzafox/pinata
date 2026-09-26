@@ -55,25 +55,25 @@ export const VOX = TILE_H / 2
 /** Mesher cell size. */
 const MESH_H = 0.0105
 /**
- * The body's simplification (../paper/simplify.ts): the surface moves at most 0.005 (about half a mesher cell),
- * 115k → 30k triangles. Against the full grid (?mesh=full) only the tiles' edges shift by a pixel here and there (most
- * where the crown's rows arc); the spots, bands, face and mouth match (at 0.002, 49k, it was no closer to the eye). The
- * normals weigh 8, as on the other animals: tileMaterial picks each pixel's tile plane and band colour from the
- * interpolated normal, and below that a band's or a spot's edge picks up notches of the neighbouring plane's tiles;
- * the plane bias and the baked shade (ear cups, toe creases) weigh too.
+ * The body's simplification (../paper/simplify.ts): the surface moves at most 0.006 (about half a mesher cell) with
+ * the normals weighed 3, like the other animals', 115k → 21k triangles; the plane bias (the face's, breast's, jaw's
+ * and forehead's tile planes), the baked shade (ear cups, toe creases) and the ink weigh too. At 0.005 with the
+ * normals at 8 and every shaded vertex pinned it kept 30k and looked the same; without the plane bias it would
+ * keep 3k fewer, but the tuned plane seams need it.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.005, weights: { normal: 8, planeBias: 4, shade: 6 } }
-/** the separately meshed pieces, on their own finer grids: the collar (COLLAR_MESH_H, at about half its cell, 48k →
- * 8k), the nose (NOSE_H, 9k → 3k) and the teeth (TEETH_H, 19k → 8k: they only show in the open mouth), the last two
- * weighing their vertex colours */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, planeBias: 4, shade: 6, ink: 3, inkLine: 20 } }
+/** the separately meshed pieces, on their own finer grids: the collar (COLLAR_MESH_H, 48k → 4k), the nose (NOSE_H,
+ * 9k → 2k) and the teeth (TEETH_H, 19k → 5k: they only show in the open mouth), the last two weighing their vertex
+ * colours. (At 0.003, 0.0012 and 0.0015 with the normals at 8 they kept 16k between them and looked the same.) */
 const PIECE_SIMPLIFY: Record<'collar' | 'nose' | 'teeth', SimplifySettings> = {
-  collar: { error: 0.003, weights: { normal: 8, planeBias: 4 } },
-  nose: { error: 0.0012, weights: { normal: 8, color: 8 } },
-  teeth: { error: 0.0015, weights: { normal: 8, color: 8 } },
+  collar: { error: 0.005, weights: { normal: 3, planeBias: 4 } },
+  nose: { error: 0.002, weights: { normal: 4, color: 8 } },
+  teeth: { error: 0.003, weights: { normal: 4, color: 8 } },
 }
-/** Vertices this close to an ink feature (the mouth's lip line, the whisker dots, the tears, the ear cups' edge) or
- * under a baked shade keep the fine mesh's spacing: their looks are interpolated between vertices. */
-const INK_KEEP = 0.03
+/** Vertices this close to an ink feature (the mouth's lip line, the whisker dots, the tears, the ear cups' edge) keep
+ * the fine mesh's spacing: their looks are interpolated between vertices. So do the toe creases' (shadeAt), which
+ * went ragged unpinned; the ear cups' shade is only weighed (pinned, they kept ~1.4k more triangles for nothing). */
+const INK_KEEP = 0.015
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -2391,7 +2391,7 @@ const FACE_DOWN: [number, number] = [0.3, 0.55]
 
 /** the model's revision, passed to the bake as an argument (see JaguarStage's useBaked): bumped with each edit, it
  * gives the dev server's bake cache a new key even when its source hash misses an edit (it has served stale builds) */
-export const JAGUAR_REV = 72
+export const JAGUAR_REV = 73
 
 /** `simplify`: null keeps the mesher's full grids (for comparison, ?mesh=full). */
 export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null, rev = JAGUAR_REV): Jaguar {
@@ -2472,6 +2472,8 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings,
     inkLine.set(lineAt(p), i * 4)
     // the ear cups darken toward their deepest point, and the toe creases
     let sh = shadeAt(p)
+    // (the toe creases: pinned, see INK_KEEP)
+    const toe = sh < 0.999
     for (const e of EARS) {
       if (len(sub(p, e.solid.bc)) > e.solid.br) continue
       const k = Math.min(1, Math.max(0, -e.solid.dist(...p) / EAR_CUP_SHADE.depth))
@@ -2480,7 +2482,7 @@ export function buildJaguar(eyeScale: number, flapSettings: OutlineFlapSettings,
     shade[i] = sh
     bias.set(biasAt(p, [nrm.getX(i), nrm.getY(i), nrm.getZ(i)], weights(p)), i * 3)
     const line = inkLine.subarray(i * 4, i * 4 + 3)
-    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || toe ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
