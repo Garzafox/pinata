@@ -354,6 +354,10 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   variants the verifier asked for, on the front view → fix); about 2 hours and 1.55 M tokens. The variant round costs
   about as much as a fix round (~33 min, ~0.5 M). The front view's jump came partly from the round-3 variants trying a
   higher front camera, so check a view's framing hasn't changed before reading its score as progress.
+  Xexook (a hydra alebrije from the user's own papier-mâché figure: mantis-shrimp body, clam head, three goblin-shark
+  heads) 6 → 6.5 → 6.5 → 7 → 6.5 in 5 rounds (variants, the user took B's head colour onto the verifier's C with
+  notes → fix → fix → claw-only variants the verifier asked for, A → fix), not approved: ~2 h 55 min and 1.94 M tokens.
+  The claws ate three rounds; the last fix laid them flat and they read as a second pair of legs.
   The user then rejected its open mouth (see the slit pitfall): a seeded mouth revision (3 fix rounds, 6.5 → 7.5 → 7)
   rebuilt it with the tortuga's jaw, but the verifier, told "nothing shows through", called round 6's see-through gape
   a blocker and round 7 walled it in; one more builder pass (by hand, no verifier) reopened it and moved the teeth to

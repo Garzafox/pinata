@@ -20,6 +20,7 @@ import { buildLlama } from '../llama/llama'
 import { buildTecolote } from '../tecolote/tecolote'
 import { buildTortuga } from '../tortuga/tortuga'
 import { buildVaca } from '../vaca/vaca'
+import { buildXexook } from '../xexook/xexook'
 import { buildFox, stripMaterial, type Fox } from '../pretztail/fox'
 import type { Baker } from './bake'
 
@@ -45,6 +46,7 @@ export const bakers = {
   cocodrilo: { build: buildCocodrilo } satisfies Baker<Parameters<typeof buildCocodrilo>, ReturnType<typeof buildCocodrilo>>,
   tecolote: { build: buildTecolote } satisfies Baker<Parameters<typeof buildTecolote>, ReturnType<typeof buildTecolote>>,
   ciclope: { build: buildCiclope } satisfies Baker<Parameters<typeof buildCiclope>, ReturnType<typeof buildCiclope>>,
+  xexook: { build: buildXexook } satisfies Baker<Parameters<typeof buildXexook>, ReturnType<typeof buildXexook>>,
   fox: {
     build: buildFox,
     // the strips are an InstancedMesh with a custom material: ship their data, rebuild the mesh here
