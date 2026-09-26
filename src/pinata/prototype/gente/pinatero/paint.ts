@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { type Materials, type PaintedEyes, type PaintSpec, paintMaterial, plainMaterial } from '../../humano/paint'
 import { joints, upperArmDir, sleeveEnd } from '../../humano/body'
-import { CONES, MASK_DROP, OLLA, OLLA_R, PALO_AXIS, PALO_BACK, PALO_GRIP } from './pinatero'
+import { CONE_R0, CONE_START, CONE_TIP, CONES, MASK_DROP, OLLA, OLLA_R, PALO_AXIS, PALO_BACK, PALO_GRIP } from './pinatero'
 
 const v3 = (p: readonly number[]) => `vec3(${p.map((x) => x.toFixed(4)).join(', ')})`
 const rgb = (hex: string) => v3([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))
@@ -88,24 +88,49 @@ const OLLA_SPEC: PaintSpec = {
 }
 
 // ── the cones: tissue wound round in overlapping bands, a band of the fringe colour at the tip ────────────────────
-const coneSpec = (i: number): PaintSpec => {
-  const c = CONES[i]!
-  return {
-    paint: /* glsl */ `
-    vec4 paint(vec3 p, vec3 n) {
-      float d = dot(p - ${v3(OLLA)}, ${v3(c.dir)});
-      vec3 col = ${rgb(c.color)};
-      // overlapping bands of tissue: each a touch lighter toward its free edge
-      float band = fract(d * 26.0);
-      col *= 0.9 + 0.12 * band + 0.06 * fbm(p * 70.0);
-      // the tip wrapped in the fringe's colour, under the tassel
-      float tip = smoothstep(${(c.len - 0.055).toFixed(4)}, ${(c.len - 0.05).toFixed(4)}, d);
-      col = mix(col, ${rgb(c.fringe)} * (0.95 + 0.05 * fbm(p * 70.0)), tip);
-      return vec4(col, 0.72);
+// All seven in one mesh (one draw call): each point takes the colours of the cone whose surface it lies nearest
+// (they're well apart outside the pot), then the same paint every cone had on its own.
+const CONE_PICK = /* glsl */ `
+  // d: the distance along the cone's axis; col, fr: its colour and fringe's; len: its length
+  void coneAt(vec3 p, out float d, out vec3 col, out vec3 fr, out float len) {
+    vec3 q = p - ${v3(OLLA)};
+    float best = 1e9;
+    d = 0.0; col = vec3(0.0); fr = vec3(0.0); len = 1.0;
+    ${CONES.map(
+      (c) => `{
+      vec3 ax = ${v3(c.dir)};
+      float di = dot(q, ax);
+      // the distance to its surface (the axis clamped to the cone's own length, so no cone reaches past its ends)
+      float dc = clamp(di, ${CONE_START.toFixed(4)}, ${c.len.toFixed(4)});
+      float r = length(q - ax * dc) - (${CONE_R0.toFixed(4)} + ${((CONE_TIP - CONE_R0) / (c.len - CONE_START)).toFixed(5)} * (dc - ${CONE_START.toFixed(4)}));
+      float w = step(r, best);
+      best = mix(best, r, w);
+      d = mix(d, di, w);
+      col = mix(col, ${rgb(c.color)}, w);
+      fr = mix(fr, ${rgb(c.fringe)}, w);
+      len = mix(len, ${c.len.toFixed(4)}, w);
     }`,
-    bump: /* glsl */ `float bump(vec3 p) { float d = dot(p - ${v3(OLLA)}, ${v3(c.dir)}); return 0.0009 * fract(d * 26.0) + 0.0005 * fbm(p * 110.0); }`,
-    envIntensity: 0.35,
-  }
+    ).join('\n    ')}
+  }`
+const CONE: PaintSpec = {
+  paint: /* glsl */ `
+  ${CONE_PICK}
+  vec4 paint(vec3 p, vec3 n) {
+    float d, len;
+    vec3 col, fr;
+    coneAt(p, d, col, fr, len);
+    // overlapping bands of tissue: each a touch lighter toward its free edge
+    float band = fract(d * 26.0);
+    col *= 0.9 + 0.12 * band + 0.06 * fbm(p * 70.0);
+    // the tip wrapped in the fringe's colour, under the tassel
+    float tip = smoothstep(len - 0.055, len - 0.05, d);
+    col = mix(col, fr * (0.95 + 0.05 * fbm(p * 70.0)), tip);
+    return vec4(col, 0.72);
+  }`,
+  // (coneAt comes with the paint, in the same shader)
+  bump: /* glsl */ `
+  float bump(vec3 p) { float d, len; vec3 col, fr; coneAt(p, d, col, fr, len); return 0.0009 * fract(d * 26.0) + 0.0005 * fbm(p * 110.0); }`,
+  envIntensity: 0.35,
 }
 
 // ── the shirt: broad red stripes on cream, a navy pinstripe in the cream ────────────────────────────────────────
@@ -242,7 +267,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
     ferrule: plainMaterial('#c9c9c4', 0.3, 0.9, env, 1),
     bristle: plainMaterial('#efe6cf', 0.8),
     scissors: plainMaterial('#ff7a14', 0.4),
+    cone: P(CONE),
   }
-  CONES.forEach((_, i) => (mats[`cone${i}`] = P(coneSpec(i))))
   return { mats, eyes }
 }

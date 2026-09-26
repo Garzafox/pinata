@@ -5,6 +5,7 @@
 // torso and a hollow bell skirt on the pelvis, its open hem beaded), wide bell sleeves to the wrist, white gloves,
 // black shoes at the hem, and a big beaded sun on the back. Node-safe: baked on the dev server.
 import * as THREE from 'three'
+import { simplifyMesh } from '../../paper/simplify'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import {
   type BoneDef,
@@ -52,6 +53,21 @@ function smoothTube(name: string, pts: V3[], radii: number[], k: number, n = 18)
   return tube(name, out, rs, k)
 }
 
+/**
+ * Thins the meshed pieces `build` adds harder than Kit's own pass (SIMPLIFY, error 0.003), after they're weighted on
+ * the fine mesh: every pattern is painted per pixel, so the big smooth pieces don't need the triangles.
+ */
+function lean(K: Kit, error: number, build: () => void) {
+  const from = K.pieces.length
+  build()
+  for (const p of K.pieces.slice(from)) {
+    if (!p.geo.index || p.geo.attributes.uv) continue
+    const out = simplifyMesh(p.geo, { error, weights: { normal: 2 } })
+    p.geo.dispose()
+    p.geo = out
+  }
+}
+
 /** where the plumes are rooted: the middle of the hat's top */
 export const HAT_TOP: V3 = [0.0, 2.08, 0]
 const PLUME_BONE: BoneDef = { name: 'plume', parent: 'head', pivot: HAT_TOP }
@@ -67,15 +83,15 @@ function hat(): THREE.BufferGeometry {
     [0.164, 1.698],
   ]
   // the flared crown, a slight belly to the cone
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8
     pts.push([0.166 + 0.098 * t + 0.012 * Math.sin(t * Math.PI), 1.705 + 0.345 * t])
   }
   // a rolled rim at the top, then the top itself, a little dished
   pts.push([0.276, 2.056], [0.282, 2.068], [0.278, 2.08], [0.264, 2.084], [0.2, 2.078], [0.1, 2.072], [0.0, 2.07])
   return new THREE.LatheGeometry(
     pts.map(([r, y]) => new THREE.Vector2(r, y)),
-    64,
+    48,
   )
 }
 
@@ -98,7 +114,8 @@ function plumes(): THREE.BufferGeometry {
   const idx: number[] = []
   const N = 11
   const ALONG = 22
-  const ACROSS = 6
+  // the droop and the shade are linear in |sv| on each half: the spine and the two edges carry the whole shape
+  const ACROSS = 2
   for (let i = 0; i < N; i++) {
     // round the back and sides; the front stays open for the hat's star
     const a = Math.PI * (0.3 + (1.4 * i) / (N - 1))
@@ -161,21 +178,21 @@ export function buildChinelo(): Figure<string> {
     cut(squashed(tube('flare', [[0.005, 0.96, 0], [0.005, 0.8, 0]], [0.155, 0.185], 0.06), [0.005, 0.88, 0], [1, 0, 0], 0.84), [0, 0.79, 0], [0, -1, 0]),
     ringY('collar', [0.014, 1.24, 0], 0.066, 0.016, 0.02, 0.95),
   ]
-  K.cloth('robe', meshOf(top, { h: 0.0085, holes: [neckHole(1.265, 0.064), ellipsoid('inside', [0.005, 0.76, 0], [0.12, 0.12, 0.16], 0)], holeK: 0.02 }), TORSO)
+  lean(K, 0.0065, () => K.cloth('robe', meshOf(top, { h: 0.0085, holes: [neckHole(1.265, 0.064), ellipsoid('inside', [0.005, 0.76, 0], [0.12, 0.12, 0.16], 0)], holeK: 0.02 }), TORSO))
 
   // the skirt: a bell from the waist to the ankles on the pelvis alone, hollow so the hem is an open edge
   const bell = (g: number, bottom: number) =>
     squashed(tube('skirt', [[0.0, 0.93, 0], [0.004, 0.55, 0], [0.004, bottom, 0]], [0.14 - g, 0.22 - g, 0.28 - g], 0), [0, 0.55, 0], [1, 0, 0], 0.92)
   const skirt = cut(bell(0, 0.08), [0, 0.1, 0], [0, -1, 0])
   const hollow = cut(bell(0.02, -0.2), [0, 0.8, 0], [0, 1, 0])
-  K.cloth('skirt', meshOf([skirt], { h: 0.008, holes: [hollow], holeK: 0.01 }), ['pelvis'])
+  lean(K, 0.007, () => K.cloth('skirt', meshOf([skirt], { h: 0.008, holes: [hollow], holeK: 0.01 }), ['pelvis']))
 
   // wide bell sleeves to the wrist, each on its own arm (as Kit.sleeves), hollowed so the cuff is an open bell
   for (const s of SIDES) {
     const j = joints(s)
     const { at, dir } = sleeveEnd(s, SLEEVE_UNTIL)
     const inner = tube('bellIn', [lerp3(j.elbow, at, 0.35), add(at, dir, 0.06)], [0.045, 0.11], 0)
-    K.cloth('sleeve', meshOf([sleeve(s, SLEEVE_UNTIL, [0.066, 0.07, 0.106])], { h: 0.007, holes: [inner], holeK: 0.006 }), side(s, 'upperarm', 'forearm'))
+    lean(K, 0.006, () => K.cloth('sleeve', meshOf([sleeve(s, SLEEVE_UNTIL, [0.066, 0.07, 0.106])], { h: 0.007, holes: [inner], holeK: 0.006 }), side(s, 'upperarm', 'forearm')))
   }
 
   // dark trousers in one piece under the robe, and black shoes
@@ -184,7 +201,8 @@ export function buildChinelo(): Figure<string> {
     const j = joints(s)
     trousers.push(cut(tube('leg', [j.hip, j.knee, [0.0, 0.12, s * 0.1]], [0.078, 0.06, 0.05], 0.02), [0, 0.1, 0], [0, -1, 0]))
   }
-  K.cloth('pants', meshOf(trousers, { h: 0.01 }), ['pelvis', ...both('thigh', 'shin')])
+  // (under the robe: only a glimpse at the hem mid-stride)
+  lean(K, 0.008, () => K.cloth('pants', meshOf(trousers, { h: 0.01 }), ['pelvis', ...both('thigh', 'shin')]))
   for (const s of SIDES) {
     const z = s * 0.1
     const shoe: Part[] = [
@@ -194,7 +212,7 @@ export function buildChinelo(): Figure<string> {
       tube('ankle', [[0.0, 0.06, z], [0.0, 0.12, z]], [0.052, 0.05], 0.03),
       ellipsoid('welt', [0.045, 0.01, z], [0.14, 0.011, 0.068], 0.008),
     ]
-    K.cloth('shoe', meshOf(shoe, { h: 0.007 }), side(s, 'shin', 'foot'))
+    lean(K, 0.0045, () => K.cloth('shoe', meshOf(shoe, { h: 0.007 }), side(s, 'shin', 'foot')))
   }
 
   // white gloves, their cuffs tucked up into the sleeves
@@ -227,7 +245,7 @@ export function buildChinelo(): Figure<string> {
     cut(ellipsoid('hood', [0.0, 1.53, 0], [0.15, 0.198, 0.165], 0), [0.025, 0, 0], [1, 0, 0]),
     tube('hoodneck', [[-0.005, 1.44, 0], [0.004, 1.3, 0], [0.01, 1.22, 0]], [0.1, 0.07, 0.078], 0.04),
   ]
-  K.cloth('hood', meshOf(hood, { h: 0.0065 }), ['chest', 'neck', 'head'])
+  lean(K, 0.006, () => K.cloth('hood', meshOf(hood, { h: 0.0065 }), ['chest', 'neck', 'head']))
 
   // thick black brows, arched high
   const brows: Part[] = []
@@ -235,7 +253,7 @@ export function buildChinelo(): Figure<string> {
     const path = [0.02, 0.05, 0.08, 0.11, 0.128].map((z, i) => onFace(1.612 + [0.0, 0.022, 0.03, 0.022, 0.004][i]!, s * z, 0.004))
     brows.push(smoothTube('brow', path, [0.011, 0.016, 0.016, 0.012, 0.005], 0.01, 14))
   }
-  K.rigid('black', meshOf(brows, { h: 0.0035 }))
+  lean(K, 0.0035, () => K.rigid('black', meshOf(brows, { h: 0.0035 })))
 
   // the moustache: two thick sweeps from under the nose, out and up to curled tips
   const tash: Part[] = []
@@ -250,7 +268,7 @@ export function buildChinelo(): Figure<string> {
     ]
     tash.push(smoothTube('tash', path, [0.017, 0.021, 0.017, 0.011, 0.007, 0.004], 0.012, 20))
   }
-  K.rigid('black', meshOf(tash, { h: 0.0035 }))
+  lean(K, 0.0035, () => K.rigid('black', meshOf(tash, { h: 0.0035 })))
 
   // the beard: carved, a horn from the chin jutting forward and curling up to a point
   const chin = onFace(1.375, 0, -0.03)

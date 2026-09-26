@@ -7,6 +7,7 @@
 // docs/pinata-humans.md). Node-safe: baked on the dev server (see ../../paper/bake.ts).
 import * as THREE from 'three'
 import { seeded } from '../../paper/flaps'
+import { simplifyMesh } from '../../paper/simplify'
 import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import {
   BELLY,
@@ -71,6 +72,28 @@ function placed(geo: THREE.BufferGeometry, c: V3, dir: V3 = [0, 1, 0]) {
   return geo
 }
 
+/**
+ * Thins the meshed pieces `build` adds harder than Kit's own pass (SIMPLIFY, error 0.003), after they're weighted on
+ * the fine mesh: every pattern is painted per pixel, so the big smooth pieces don't need the triangles. Fringes are
+ * sampled inside `build`, on the fine surface. `keep` pins the vertices where the detail is the character (the face).
+ */
+function lean(K: Kit, error: number, build: () => void, keep?: (x: number, y: number, z: number) => boolean) {
+  const from = K.pieces.length
+  build()
+  for (const p of K.pieces.slice(from)) {
+    if (!p.geo.index || p.geo.attributes.uv) continue
+    let lock: Uint8Array | null = null
+    if (keep) {
+      const a = p.geo.attributes.position!
+      lock = new Uint8Array(a.count)
+      for (let v = 0; v < a.count; v++) lock[v] = keep(a.getX(v), a.getY(v), a.getZ(v)) ? 1 : 0
+    }
+    const out = simplifyMesh(p.geo, { error, weights: { normal: 2 } }, lock)
+    p.geo.dispose()
+    p.geo = out
+  }
+}
+
 /** a custom part from a distance function (a hole, a region) */
 function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z: number) => number): Part {
   return { name, k: 0, bc, br, dist, info: NO_INFO }
@@ -79,9 +102,11 @@ function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z
 // ── the body and clothes ─────────────────────────────────────────────────────────────────────────────────────────
 function clothes(K: Kit) {
   // skin only where it shows: below the cuffs and the trouser hems
-  K.bareArms(0.84)
-  K.bareLegs(HEM_Y)
-  K.neck()
+  lean(K, 0.0035, () => {
+    K.bareArms(0.84)
+    K.bareLegs(HEM_Y)
+  })
+  lean(K, 0.006, () => K.neck())
 
   // the manta shirt: loose to the hips, hollow below the waist, with a small stand collar; long sleeves on their own
   const shirt: Part[] = [
@@ -91,8 +116,10 @@ function clothes(K: Kit) {
     cut(squashed(tube('tunic', [[0.005, 0.95, 0], [0.005, SHIRT_HEM - 0.01, 0]], [0.162, 0.18], 0.08), [0.005, 0.8, 0], [1, 0, 0], 0.8), [0, SHIRT_HEM, 0], [0, -1, 0]),
     ringY('collar', [0.014, 1.245, 0], 0.06, 0.014, 0.012, 0.95),
   ]
-  K.cloth('shirt', meshOf(shirt, { h: 0.0085, holes: [neckHole(1.27, 0.066), ellipsoid('inside', [0.005, SHIRT_HEM - 0.02, 0], [0.11, 0.2, 0.15], 0)], holeK: 0.02 }), TORSO)
-  K.sleeves('sleeve', 0.84, [0.064, 0.058, 0.055])
+  lean(K, 0.007, () => {
+    K.cloth('shirt', meshOf(shirt, { h: 0.0085, holes: [neckHole(1.27, 0.066), ellipsoid('inside', [0.005, SHIRT_HEM - 0.02, 0], [0.11, 0.2, 0.15], 0)], holeK: 0.02 }), TORSO)
+    K.sleeves('sleeve', 0.84, [0.064, 0.058, 0.055])
+  })
 
   // manta trousers in one piece to the ankle; legs blended small so they part below the crotch
   const trousers: Part[] = [HIPS(0.016)]
@@ -100,7 +127,7 @@ function clothes(K: Kit) {
     const j = joints(s)
     trousers.push(cut(tube('leg', [j.hip, j.knee, [0.002, HEM_Y - 0.02, s * 0.1]], [0.08, 0.066, 0.068], 0.02), [0, HEM_Y, 0], [0, -1, 0]))
   }
-  K.cloth('pants', meshOf(trousers, { h: 0.0075 }), ['pelvis', ...both('thigh', 'shin')])
+  lean(K, 0.007, () => K.cloth('pants', meshOf(trousers, { h: 0.0075 }), ['pelvis', ...both('thigh', 'shin')]))
 
   // the sarape terciado: a thick folded band over the left shoulder, across the chest and back to the right hip,
   // grown from the shirt's own union (shoulders included), so the shirt never comes through it
@@ -120,16 +147,18 @@ function clothes(K: Kit) {
     [add(knotC, across, -0.014), add(add(knotC, across, -0.026), kd, 0.018).map((v, i) => v + [0, -0.1, 0][i]!) as V3, add(add(knotC, across, -0.036), kd, 0.026).map((v, i) => v + [0, -0.18, 0][i]!) as V3],
   ]
   for (const [i, t] of tails.entries()) sarape.push(squashed(tube(`tail${i}`, t, [0.03, 0.034, 0.036], 0.014), t[1], kd, 0.32))
-  const sarapeGeo = K.cloth('sarape', meshOf(sarape, { h: 0.0095 }), [...TORSO])
-  // woollen fringe at the tails' ends, in the stripes' colours
-  const FR = ['#d6245a', '#f2a81d', '#1f8a5b', '#2b5fb8', '#f3ede0'].map(hex)
-  let fi = 0
-  K.fringe(
-    'sarapeEnds',
-    'pelvis',
-    { width: 0.008, length: 0.06, curl: 0.05, silhouette: null },
-    hangingFringe(sarapeGeo, 20000, (p) => (tails.some((t) => Math.hypot(p[0] - t[2][0], p[2] - t[2][2]) < 0.06 && p[1] < t[2][1] + 0.03 && p[1] > t[2][1] - 0.02) ? FR[fi++ % FR.length]! : null), 0.05, 13),
-  )
+  lean(K, 0.0065, () => {
+    const sarapeGeo = K.cloth('sarape', meshOf(sarape, { h: 0.0095 }), [...TORSO])
+    // woollen fringe at the tails' ends, in the stripes' colours
+    const FR = ['#d6245a', '#f2a81d', '#1f8a5b', '#2b5fb8', '#f3ede0'].map(hex)
+    let fi = 0
+    K.fringe(
+      'sarapeEnds',
+      'pelvis',
+      { width: 0.008, length: 0.06, curl: 0.05, silhouette: null },
+      hangingFringe(sarapeGeo, 8500, (p) => (tails.some((t) => Math.hypot(p[0] - t[2][0], p[2] - t[2][2]) < 0.06 && p[1] < t[2][1] + 0.03 && p[1] > t[2][1] - 0.02) ? FR[fi++ % FR.length]! : null), 0.05, 13),
+    )
+  })
 
   // huaraches: a wooden sole and woven leather straps lying on the foot
   for (const s of SIDES) {
@@ -138,13 +167,13 @@ function clothes(K: Kit) {
     const strap = (name: string, c: V3, half: V3) => within(grown(foot, 0.004), rbox(name, c, half, 0.002, 0))
     // the sole follows the foot's own outline, a little proud of it all round
     const sole = within(grown(foot, 0.014), rbox('slab', [0.04, 0.003, z], [0.3, 0.011, 0.2], 0.004, 0))
-    K.cloth('sole', meshOf([sole], { h: 0.004 }), side(s, 'foot', 'toes'))
+    lean(K, 0.005, () => K.cloth('sole', meshOf([sole], { h: 0.005 }), side(s, 'foot', 'toes')))
     const straps: Part[] = [
       strap('toeStrap', [0.1, 0.05, z], [0.008, 0.045, 0.08]),
       strap('instep', [0.035, 0.055, z], [0.009, 0.05, 0.08]),
       strap('ankleStrap', [-0.01, 0.08, z], [0.08, 0.007, 0.08]),
     ]
-    K.cloth('strap', meshOf(straps, { h: 0.0075 }), side(s, 'foot', 'toes'))
+    lean(K, 0.005, () => K.cloth('strap', meshOf(straps, { h: 0.0075 }), side(s, 'foot', 'toes')))
   }
 }
 
@@ -180,10 +209,12 @@ function mask(K: Kit) {
     const pts = ([[1.5, 0.062], [1.47, 0.1], [1.438, 0.124], [1.41, 0.13]] as [number, number][]).map(([y, z]) => hitSurface(plain, [0.6, y, s * z], [-1, 0, 0]).p)
     return tube('fold', pts, [0.005, 0.0065, 0.006, 0.004], 0)
   })
-  const maskGeo = K.rigid('mask', meshOf(core, { h: 0.006, holes: [mouth, ...sockets, ...folds], holeK: 0.006 }))
+  // the back and top of the head, under the hat and the hair, thinned hard; the face as it was carved
+  let maskGeo!: THREE.BufferGeometry
+  lean(K, 0.006, () => (maskGeo = K.rigid('mask', meshOf(core, { h: 0.006, holes: [mouth, ...sockets, ...folds], holeK: 0.006 }))), (x) => x > 0.09)
 
   // eyeballs set in the sockets (the paint glances and blinks them)
-  for (const e of eyes) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 18, 12), add(e.p, e.n, -0.019)))
+  for (const e of eyes) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 14, 10), add(e.p, e.n, -0.019)))
 
   // a row of big white teeth under the upper lip, following the grin
   const teeth: Part[] = []
@@ -194,7 +225,7 @@ function mask(K: Kit) {
     const x = GRIN_FLOOR.F0 + 0.024 - 1.4 * z * z
     teeth.push(rbox('tooth', [x, top - hgt / 2, z], [0.012, hgt / 2, 0.0105], 0.0055, 0))
   }
-  K.rigid('tooth', meshOf(teeth, { h: 0.0034 }))
+  K.rigid('tooth', meshOf(teeth, { h: 0.0042 }))
 
   // bushy white brows: an arch of tufts over each eye, drooping at the outer end
   const brows: Part[] = []
@@ -213,13 +244,13 @@ function mask(K: Kit) {
       if (i >= 3) brows.push(tube('wisp', [c, add(c, dir, 0.022 + 0.006 * i)], [r * 0.7, 0.003], 0.01))
     }
   }
-  K.rigid('brow', meshOf(brows, { h: 0.0034 }))
+  lean(K, 0.0042, () => K.rigid('brow', meshOf(brows, { h: 0.0034 })))
 
   // long white ixtle hair hanging from under the hat, round the sides and the back
   const white = hex('#f4f1ea')
   const hair = hangingFringe(
     maskGeo,
-    6500,
+    2500,
     (p) => {
       const back = p[0] < 0.0
       const sideLock = p[0] < 0.06 && Math.abs(p[2]) > 0.13
@@ -240,15 +271,13 @@ function hat(): THREE.BufferGeometry {
     [0.08, 0.088],
     [0.13, 0.05],
     [0.152, 0.0],
-    [0.2, -0.002],
-    [0.26, -0.003],
+    [0.24, -0.003],
     [BRIM_R - 0.012, -0.002],
     [BRIM_R - 0.002, 0.0],
     [BRIM_R + 0.002, 0.007],
     [BRIM_R - 0.002, 0.014],
     [BRIM_R - 0.012, 0.015],
-    [0.26, 0.014],
-    [0.2, 0.016],
+    [0.23, 0.015],
     [0.168, 0.022],
     [0.162, 0.04],
     [0.156, 0.09],
@@ -259,7 +288,7 @@ function hat(): THREE.BufferGeometry {
   ]
   const geo = new THREE.LatheGeometry(
     pts.map(([r, y]) => new THREE.Vector2(r, y)),
-    48,
+    40,
   )
   geo.translate(...HAT)
   return geo
@@ -301,7 +330,7 @@ function ribbons(): THREE.BufferGeometry[] {
     const flare = 0.02 + rand() * 0.03
     const c = new THREE.Color(RIBBON_COLS[ci % RIBBON_COLS.length]!)
     const shade = 0.9 + rand() * 0.15
-    const N = 14
+    const N = 7
     const base = pos.length / 3
     for (let i = 0; i <= N; i++) {
       const t = i / N
@@ -385,7 +414,7 @@ function cane(K: Kit) {
     handle.push(tube('antler', [ab, a1, a2], [0.0055, 0.0042, 0.003], 0.004))
     handle.push(tube('prong', [a1, add(add(a1, e2, 0.014), up, 0.014)], [0.0038, 0.0025], 0.003))
   }
-  K.rigid('cane', meshOf(handle, { h: 0.0022 }), 'handR')
+  lean(K, 0.0032, () => K.rigid('cane', meshOf(handle, { h: 0.0022 }), 'handR'))
   // black eyes, set into the head
   const eyes: Part[] = [1, -1].map((s) => ellipsoid('deye', add(add(add(F, e2, 0.014), up, 0.008), sd, s * 0.019), [0.0055, 0.0055, 0.0055], 0))
   eyes.push(ellipsoid('nose', snoutTip, [0.008, 0.007, 0.009], 0))
