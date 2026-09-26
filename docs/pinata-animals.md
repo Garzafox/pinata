@@ -524,6 +524,10 @@ Texture
   and looks the same (the cerdo 34k → 16k, the carnero 51k → 23k), plus eyes at `detail: 0.5`. Parts with their own
   tile frame (the carnero's horns) need `tileFrame` weighed too (2), or the seam where the world tiles hand over to
   the tube's rows flattens and jumbles.
+- Pin only what must not move (the mouth's slit and lips), not every dark vertex: the xexook pinned all ink under
+  0.03, and the clam's two hollow valves kept 12k triangles of plain black. Unpinned (the ink weighed at 3) and at
+  error 0.01 with normals 3, its body went 44k → 30k and looked the same; at 0.012 the long necks' outlines began to
+  kink. Count triangles per dominant bone to find where they go before loosening the error.
 
 Eyes
 - Slim single rim (`innerTube: 0` or thin); both eyes visible from the front; far eye hidden per frame against the

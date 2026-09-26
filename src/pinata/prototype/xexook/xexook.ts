@@ -33,9 +33,10 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
-/** The body's simplification (the cerdo's and carnero's lean settings): the decals' ids weigh heavily, so a triangle
- * never spans two decals, and the ink holds the clam's and the mouths' dark edges. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3.5, decal: 6, ink: 3 } }
+/** The body's simplification: the decals' ids weigh heavily, so a triangle never spans two decals, and the ink holds
+ * the clam's dark edges (its inside isn't pinned: pinned, its hollows kept 12k triangles of plain black). Looser than
+ * the cerdo's 0.006: at this long body's size it keeps 30k triangles, not 44k, and looks the same. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.01, weights: { normal: 3, decal: 6, ink: 3 } }
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -998,7 +999,6 @@ export function buildXexook(flapSettings: OutlineFlapSettings, simplify: Simplif
       lock[i] = 1
     }
     ink[i] = k
-    if (k < 0.03) lock[i] = 1
     if (hm < 0 && k > 0) {
       // the claws' net
       const c = clawOf(p)
