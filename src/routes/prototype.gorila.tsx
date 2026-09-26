@@ -8,7 +8,7 @@
 // ?clip=walk (default) | idle | eat | chestbeat — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison); ?wire=1 shows the triangles.
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
-// ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
+// ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups). ?iris=<hex> tries an eye colour.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { GorilaStage } from '~/pinata/prototype/gorila/GorilaStage'
@@ -27,6 +27,7 @@ export const Route = createFileRoute('/prototype/gorila')({
     at: z.coerce.number().optional().catch(undefined),
     cam: z.string().optional().catch(undefined),
     target: z.string().optional().catch(undefined),
+    iris: z.string().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Gorila — prototype' }] }),
   ssr: false,
@@ -34,7 +35,7 @@ export const Route = createFileRoute('/prototype/gorila')({
 })
 
 function Gorila() {
-  const { view, palette, freeze, paper, flaps, mesh, wire, knobs, clip, at, cam, target } = Route.useSearch()
+  const { view, palette, freeze, paper, flaps, mesh, wire, knobs, clip, at, cam, target, iris } = Route.useSearch()
   return (
     <GorilaStage
       view={view}
@@ -49,6 +50,7 @@ function Gorila() {
       at={at}
       cam={cam}
       target={target}
+      iris={iris}
     />
   )
 }

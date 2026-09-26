@@ -519,6 +519,9 @@ Texture
 - A face patch (a cream muzzle) cut by planes or rows reads as a flat band or rectangle head-on at this tile size
   (the conejo): paint it from the sculpted pads' own distance so its edge follows their lobes.
 - Tile size like the fox's mosaic; one region per tile; stepped bands.
+- A patch ringed in bands on a curved back (the gorila's saddle): lay its oval in the back's own slope frame and measure
+  its side edge round the flank (the skin's turn from the back's up × the back's radius), so the rings keep their
+  width. A slice of a 3D ellipsoid, or a normal-angle test alone, smeared the ring down the rump and the flanks.
 - No shells or second paper layer; fluff only at the outline, and sparse.
 - Mouth and nostrils in ink (`ink`, `line`), not tile-painted (stepped edges).
 - Watch plane seams: muzzle tops (≈65° up) and three-plane corners; fix with `planeBias`, and keep colour edges off

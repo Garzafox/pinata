@@ -73,7 +73,10 @@ const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
  * looking ahead, with a small level lid in the face's dark (calm, not sleepy). Half the segments, front halves only,
  * merged: 2 draw calls each.
  */
-const eyeStyle = (scale: number): EyeStyle => ({
+/** the iris's colour: honey (miel), the user's pick (?iris=<hex> tries another) */
+const IRIS = '#a8641c'
+
+const eyeStyle = (scale: number, iris = IRIS): EyeStyle => ({
   scale,
   mound: false,
   iris: 0.9,
@@ -85,7 +88,7 @@ const eyeStyle = (scale: number): EyeStyle => ({
   rimTube: 0.0028,
   rimRadius: 0.056,
   innerTube: 0,
-  irisColor: '#5a2c14',
+  irisColor: iris,
   slide: 1,
   converge: 0.35,
   detail: 0.5,
@@ -319,6 +322,8 @@ interface BodyProps {
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
+  /** the iris's colour, or the default */
+  iris?: string
 }
 
 function GorilaBody({ mesh, ...props }: BodyProps) {
@@ -326,10 +331,10 @@ function GorilaBody({ mesh, ...props }: BodyProps) {
   return g ? <GorilaModel {...props} gorila={g} /> : null
 }
 
-function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLook, anim }: Omit<BodyProps, 'mesh'> & { gorila: Gorila }) {
+function GorilaModel({ cfg, freeze, at, gorila, paper, flaps, wire, look, tileLook, anim, iris }: Omit<BodyProps, 'mesh'> & { gorila: Gorila }) {
   const spec = SPEC
   const pv = useMemo(() => gorilaPivots(spec), [spec])
-  const eye = useMemo(() => eyeStyle(spec.eye.scale), [spec])
+  const eye = useMemo(() => eyeStyle(spec.eye.scale, iris), [spec, iris])
   const rig = useMemo(() => {
     const skin = gorilaSkin(gorila, paper, look, tileLook, spec.eye.scale)
     // the bones, each at its pivot relative to its parent's
@@ -518,6 +523,7 @@ export function GorilaStage({
   at,
   cam,
   target,
+  iris,
 }: {
   view: GorilaView
   palette?: PaletteKey
@@ -534,6 +540,8 @@ export function GorilaStage({
   /** the view's camera and its target, overridden ("x,y,z") */
   cam?: string
   target?: string
+  /** the iris's colour as a hex (no #), to try colours */
+  iris?: string
 }) {
   const cfg = useMemo(() => {
     const v = (s: string | undefined) => {
@@ -560,7 +568,7 @@ export function GorilaStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <GorilaBody palette={palette} cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} />
+        <GorilaBody palette={palette} cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} wire={wire} look={look} tileLook={tileLook} anim={anim} iris={iris && /^[0-9a-f]{6}$/i.test(iris) ? `#${iris}` : undefined} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
