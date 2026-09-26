@@ -16,6 +16,7 @@ import {
   Kit,
   NO_INFO,
   SIDES,
+  SIMPLIFY,
   TORSO,
   add,
   cross,
@@ -67,10 +68,21 @@ function fine(paths: V3[][], r: number) {
  * the sash) or many small lumps (icing, braids) keep far more triangles than they need. Used on rigid pieces (one bone,
  * so thinning first is safe) and on cloth that barely bends (braids, shoes, the collar).
  */
-function lean(geo: THREE.BufferGeometry, error: number) {
-  const out = simplifyMesh(geo, { error, weights: { normal: 1.5 } })
+function lean(geo: THREE.BufferGeometry, error: number, normal = 0.8) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
   if (out !== geo) geo.dispose()
   return out
+}
+
+/** thin some skinned pieces further than Kit does (their weights ride along on the kept vertices) */
+function thinner(K: Kit, error: Record<string, number>) {
+  for (const p of K.pieces) {
+    const e = error[p.key]
+    if (e === undefined || !p.geo.index || p.geo.attributes.uv) continue
+    const out = simplifyMesh(p.geo, { ...SIMPLIFY, error: e })
+    if (out !== p.geo) p.geo.dispose()
+    p.geo = out
+  }
 }
 
 /** two unit vectors across `n` */
@@ -178,13 +190,13 @@ function veladora(K: Kit) {
   const { up, grip, across, top, H, r, bottom } = CANDLE
   const at = (h: number) => add(bottom, up, h)
   // the glass: open at the top, a thick bottom
-  K.rigid('glass', placed(new THREE.CylinderGeometry(r, r * 0.95, H, 36, 1, true), at(H / 2), up), 'handR')
-  K.rigid('glass', placed(new THREE.CylinderGeometry(r * 0.95, r * 0.95, 0.006, 36), at(0.003), up), 'handR')
+  K.rigid('glass', placed(new THREE.CylinderGeometry(r, r * 0.95, H, 24, 1, true), at(H / 2), up), 'handR')
+  K.rigid('glass', placed(new THREE.CylinderGeometry(r * 0.95, r * 0.95, 0.006, 24), at(0.003), up), 'handR')
   // the printed wrapper round its middle
-  K.rigid('label', placed(new THREE.CylinderGeometry(r + 0.0012, r * 0.96 + 0.0012, 0.092, 48, 1, true), at(0.014 + 0.046), up), 'handR')
+  K.rigid('label', placed(new THREE.CylinderGeometry(r + 0.0012, r * 0.96 + 0.0012, 0.092, 32, 1, true), at(0.014 + 0.046), up), 'handR')
   // the wax, a wick and the flame
   const wax = 0.108
-  K.rigid('wax', placed(new THREE.CylinderGeometry(r * 0.9, r * 0.88, wax, 32), at(0.006 + wax / 2), up), 'handR')
+  K.rigid('wax', placed(new THREE.CylinderGeometry(r * 0.9, r * 0.88, wax, 24), at(0.006 + wax / 2), up), 'handR')
   K.rigid('wire', placed(new THREE.CylinderGeometry(0.0015, 0.0015, 0.01, 6), at(0.006 + wax + 0.004), up), 'handR')
   const flame = new THREE.LatheGeometry(
     [[0, 0], [0.0075, 0.004], [0.0105, 0.013], [0.0088, 0.025], [0.0045, 0.036], [0, 0.046]].map(([x, y]) => new THREE.Vector2(x, y)),
@@ -196,7 +208,7 @@ function veladora(K: Kit) {
     12,
   )
   K.rigid('flameCore', placed(core, at(0.006 + wax + 0.007), up), 'handR')
-  K.rigid('glow', placed(new THREE.SphereGeometry(0.05, 14, 10), at(0.006 + wax + 0.024), up), 'handR')
+  K.rigid('glow', placed(new THREE.SphereGeometry(0.05, 12, 8), at(0.006 + wax + 0.024), up), 'handR')
   // the bail: from the rim on each side up through the fist
   const rim = (s: number) => add(top, across, s * (r + 0.002))
   const path: V3[] = [
@@ -211,14 +223,14 @@ function veladora(K: Kit) {
   ]
   K.rigid('wire', fine([path], 0.0018), 'handR')
   // a ring round the rim that the bail hooks into
-  K.rigid('wire', placed(new THREE.TorusGeometry(r + 0.002, 0.0022, 8, 40).rotateX(Math.PI / 2), top, up), 'handR')
+  K.rigid('wire', placed(new THREE.TorusGeometry(r + 0.002, 0.0022, 6, 28).rotateX(Math.PI / 2), top, up), 'handR')
 }
 
 // ── the flowers: C's cempasúchil (a core with petal flaps on a Fibonacci sphere), with its own up ────────────────
 function marigold(K: Kit, petals: Flap[], c: V3, up: V3, rad: number, n: number, yellow: number, seed: number) {
   const [t1, t2] = basis(up)
   const axes: [V3, V3, V3] = [t1, up, t2]
-  K.rigid('flower', lean(meshOf([ellipsoid('flower', c, [rad, rad * 0.88, rad], 0, axes)], { h: 0.005 }), 0.005))
+  K.rigid('flower', lean(meshOf([ellipsoid('flower', c, [rad, rad * 0.88, rad], 0, axes)], { h: 0.006 }), 0.006))
   const pr = seeded(seed)
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * 1.3
@@ -244,7 +256,7 @@ export function buildCalavera(): Figure<string> {
   // grown from the foot, and a strap across the instep
   for (const s of SIDES) {
     const feet = footParts(s).filter((p) => p.name !== 'toe')
-    K.add('tights', meshOf([...shinParts(s), ...feet], { h: 0.0045 }), side(s, 'shin', 'foot', 'toes'))
+    K.add('tights', meshOf([...shinParts(s), ...feet], { h: 0.006 }), side(s, 'shin', 'foot', 'toes'))
     const z = s * 0.1
     const last = unionOf('last', [...feet.filter((p) => p.name !== 'ankleIn' && p.name !== 'ankleOut'), ellipsoid('toebox', [0.112, 0.027, z + s * 0.002], [0.058, 0.027, 0.052], 0.03)])
     const upperLine: Part = { name: 'line', k: 0, bc: [0.05, 0.05, z], br: 0.2, dist: (x, y) => y - Math.max(0.046, 0.04 + 0.45 * (x - 0.03)), info: NO_INFO }
@@ -254,7 +266,7 @@ export function buildCalavera(): Figure<string> {
       ellipsoid('heelblock', [-0.03, 0.012, z], [0.036, 0.014, 0.036], 0.01),
       within(grown(unionOf('instep', feet), 0.0055), rbox('strap', [0.03, 0.07, z], [0.009, 0.06, 0.08], 0.003, 0)),
     ]
-    K.cloth('shoe', lean(meshOf(shoe, { h: 0.0042 }), 0.0035), side(s, 'foot', 'toes'))
+    K.cloth('shoe', lean(meshOf(shoe, { h: 0.0045 }), 0.006), side(s, 'foot', 'toes'))
   }
 
   // the bodice: fitted, a round neck, shoulders over the sleeves' caps; it runs down inside the skirt
@@ -277,13 +289,13 @@ export function buildCalavera(): Figure<string> {
     },
     info: NO_INFO,
   }
-  K.cloth('collar', lean(meshOf([collar], { h: 0.0045 }), 0.0035), ['chest', 'neck'])
+  K.cloth('collar', lean(meshOf([collar], { h: 0.0045 }), 0.006), ['chest', 'neck'])
   // long sleeves, flaring a little at the cuff
   K.sleeves('sleeve', 0.82, [0.06, 0.049, 0.064])
 
   // the skirt: a hollow bell to the ankles, open at the hem, with a ruffle; on its own bone off the pelvis
   const skirt = skirtPart()
-  K.rigid('skirt', lean(meshOf([skirt], { h: 0.0062 }), 0.0075), SKIRT_BONE.name)
+  K.rigid('skirt', lean(meshOf([skirt], { h: 0.0075 }), 0.006, 0.4), SKIRT_BONE.name)
 
   // the marigold sash round the waist (standing clear of skirt and bodice), a bow at the back and two tails
   const skirtF = fieldWith([skirt])
@@ -301,7 +313,7 @@ export function buildCalavera(): Figure<string> {
     })
     sash.push(squashed(tube('tail', pts, [0.02, 0.024, 0.026, 0.024], 0.012), lerp3(pts[0]!, pts[3]!, 0.5), [-1, 0, 0], 0.32))
   }
-  K.rigid('sash', lean(meshOf(sash, { h: 0.006 }), 0.006), SKIRT_BONE.name)
+  K.rigid('sash', lean(meshOf(sash, { h: 0.007 }), 0.01), SKIRT_BONE.name)
 
   // black hair combed flat at the nape under the skull, and two braids over the shoulders tied with pink bows
   braids(K)
@@ -316,10 +328,10 @@ export function buildCalavera(): Figure<string> {
     const ax = norm([0, 1, -s * NOSE.tilt])
     return ellipsoid('nose', c, [0.016, NOSE.along, NOSE.across], 0, [[1, 0, 0], ax, norm(cross([1, 0, 0], ax))])
   })
-  K.rigid('mask', meshOf(skull, { h: 0.0055, holes: [...sockets, ...nose], holeK: 0.007 }))
+  K.rigid('mask', lean(meshOf(skull, { h: 0.0055, holes: [...sockets, ...nose], holeK: 0.007 }), 0.004))
 
   // eyeballs, bulging a little out of the sockets
-  for (const e of FACE.eyes) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 26, 16), add(e.p, e.n, -0.012)))
+  for (const e of FACE.eyes) K.rigid('eye', placed(new THREE.SphereGeometry(EYE_R, 20, 12), add(e.p, e.n, -0.012)))
 
   // piped icing: a ring of petals round each socket, a flower on the brow, curls on the cheeks, the smile line
   const pink: Part[] = []
@@ -418,9 +430,9 @@ export function buildCalavera(): Figure<string> {
   }
   for (const s of SIDES) sideFlower(norm([-0.25, -0.12, s]), 6, 0.017, 0.011)
   sideFlower(norm([-1, -0.25, 0]), 8, 0.024, 0.015)
-  K.rigid('mask', meshOf(teeth, { h: 0.0022 }))
-  K.rigid('icingPink', lean(meshOf(pink, { h: 0.0021 }), 0.0035))
-  K.rigid('icingTurq', lean(meshOf(turq, { h: 0.0021 }), 0.0035))
+  K.rigid('mask', lean(meshOf(teeth, { h: 0.0022 }), 0.0035))
+  K.rigid('icingPink', lean(meshOf(pink, { h: 0.0021 }), 0.0042))
+  K.rigid('icingTurq', lean(meshOf(turq, { h: 0.0021 }), 0.0042))
 
   // ── the crown of cempasúchil, and one tall marigold on a stalk ──────────────────────────────────────────────
   const petals: Flap[] = []
@@ -435,7 +447,7 @@ export function buildCalavera(): Figure<string> {
     // lower at the back, higher over the brow, so the forehead flower stays clear
     const h = ring(a, crownPolar(a))
     const rad = i % 2 ? 0.04 : 0.045
-    marigold(K, petals, add(h.p, h.n, rad * 0.5), norm(add(h.n, [0, 1, 0], 0.25)), rad, i % 2 ? 120 : 140, i % 3 === 1 ? 0.72 : 0.3, 40 + i)
+    marigold(K, petals, add(h.p, h.n, rad * 0.5), norm(add(h.n, [0, 1, 0], 0.25)), rad, i % 2 ? 60 : 68, i % 3 === 1 ? 0.72 : 0.3, 40 + i)
     // a leaf between this flower and the next, lying along the ring
     const b = ((i + 0.5) / NF) * Math.PI * 2
     const hl = ring(b, crownPolar(b) + 0.07)
@@ -448,11 +460,13 @@ export function buildCalavera(): Figure<string> {
   leaves.push(tube('stalk', stalk, [0.012, 0.011, 0.0095, 0.009], 0))
   leaves.push(squashed(tube('leafA', [[0.01, 1.83, 0], [0.05, 1.86, 0.03], [0.09, 1.87, 0.05], [0.12, 1.86, 0.058]], [0.006, 0.024, 0.018, 0.004], 0.01), [0.07, 1.865, 0.04], [0.3, 1, -0.1], 0.3, { lateral: [0, 0, 1], amount: 5 }))
   leaves.push(squashed(tube('leafB', [[0.012, 1.8, 0], [-0.03, 1.83, -0.03], [-0.07, 1.85, -0.055], [-0.1, 1.85, -0.07]], [0.006, 0.022, 0.016, 0.004], 0.01), [-0.05, 1.84, -0.045], [-0.3, 1, 0.1], 0.3, { lateral: [1, 0, 0], amount: 5 }))
-  K.rigid('leaf', lean(meshOf(leaves, { h: 0.004 }), 0.0035))
-  marigold(K, petals, [0.034, 1.99, 0], norm([0.12, 1, 0]), 0.056, 220, 0.35, 5)
-  K.fringe('petals', 'head', { width: 0.03, length: 0.034, curl: 0.3, silhouette: null }, petals)
+  K.rigid('leaf', lean(meshOf(leaves, { h: 0.004 }), 0.0065))
+  marigold(K, petals, [0.034, 1.99, 0], norm([0.12, 1, 0]), 0.056, 112, 0.35, 5)
+  K.fringe('petals', 'head', { width: 0.039, length: 0.039, curl: 0.3, silhouette: null }, petals)
 
   veladora(K)
+  // the skinned pieces, thinned again past Kit's own pass where they're broad and smooth (or mostly hidden: the tights)
+  thinner(K, { skin: 0.0045, tights: 0.008, bodice: 0.0065, sleeve: 0.0052 })
   return K.done('calavera')
 }
 
@@ -511,6 +525,6 @@ function braids(K: Kit) {
     bows.push(ellipsoid('bow2', add(add(tie, out, 0.024), [0, 0.006, -s * 0.022]), [0.008, 0.013, 0.018], 0.006))
   }
   // (braids barely bend, so their weights are fine on the thinned mesh)
-  K.cloth('hair', lean(meshOf(hair, { h: 0.0055 }), 0.0045), ['head', 'neck', 'chest'])
-  K.cloth('ribbon', meshOf(bows, { h: 0.004 }), ['head', 'neck', 'chest'])
+  K.cloth('hair', lean(meshOf(hair, { h: 0.0055 }), 0.005), ['head', 'neck', 'chest'])
+  K.cloth('ribbon', lean(meshOf(bows, { h: 0.004 }), 0.004), ['head', 'neck', 'chest'])
 }

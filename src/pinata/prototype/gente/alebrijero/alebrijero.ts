@@ -17,6 +17,7 @@ import {
   Kit,
   NO_INFO,
   SIDES,
+  SIMPLIFY,
   TORSO,
   BONE_INDEX,
   add,
@@ -77,10 +78,21 @@ function fine(paths: V3[][], r: number) {
  * Thinned a little harder than Kit's own pass (SIMPLIFY, error 0.003) for the big smooth pieces, to keep the figure
  * near its ~30k triangle budget; all the patterns are painted per pixel, so they don't need the triangles.
  */
-function lean(geo: THREE.BufferGeometry, error = 0.0045) {
-  const out = simplifyMesh(geo, { error, weights: { normal: 1.8 } })
+function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 1.0) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
   geo.dispose()
   return out
+}
+
+/** thin some of Kit's pieces further than its own pass */
+function thinner(K: Kit, error: Record<string, number>) {
+  for (const p of K.pieces) {
+    const e = error[p.key]
+    if (e === undefined || !p.geo.index || p.geo.attributes.uv) continue
+    const out = simplifyMesh(p.geo, { ...SIMPLIFY, error: e })
+    if (out !== p.geo) p.geo.dispose()
+    p.geo = out
+  }
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -259,7 +271,7 @@ function carving(K: Kit) {
     ellipsoid('snout', P(0.066, 0.002, 0), [0.024, 0.019, 0.021], 0.012, axes),
     ...[1, -1].map((w) => tube('ear', [P(0.026, 0.03, w * 0.016), P(0.016, 0.066, w * 0.026)], [0.012, 0.004], 0.008)),
   ]
-  K.rigid('block', lean(meshOf(parts, { h: 0.0022 }), 0.003), 'handL')
+  K.rigid('block', lean(meshOf(parts, { h: 0.0022 }), 0.0035), 'handL')
 }
 
 /** a rounded box in its own axes */
@@ -441,12 +453,12 @@ export function buildAlebrijero(): Figure<string> {
     tube('grin', grin, grin.map((_, i) => 0.0125 - 0.004 * Math.abs(i / 7 - 1)), 0),
     ...SIDES.map((s) => ellipsoid('nostrilHole', [MASK.nostril.c[0], MASK.nostril.c[1], s * MASK.nostril.c[2]], [0.018, 0.012, 0.011], 0)),
   ]
-  K.rigid('mask', big(lean(meshOf(core, { h: 0.0055, holes, holeK: 0.006 }), 0.0035)))
+  K.rigid('mask', big(lean(meshOf(core, { h: 0.0055, holes, holeK: 0.006 }), 0.0035, 1.8)))
 
   // the eyes: domed balls in yellow carved rims (painted pupils that glance and blink, see ./paint.ts)
   for (const e of EYES) {
-    K.rigid('eye', big(new THREE.SphereGeometry(MASK.eyeR, 24, 16).translate(...e.c)))
-    const ring = new THREE.TorusGeometry(0.05, 0.0085, 8, 36)
+    K.rigid('eye', big(new THREE.SphereGeometry(MASK.eyeR, 20, 12).translate(...e.c)))
+    const ring = new THREE.TorusGeometry(0.05, 0.0085, 6, 28)
     ring.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...e.n)))
     ring.translate(...add(e.p, e.n, 0.004))
     K.rigid('rim', big(ring))
@@ -465,17 +477,19 @@ export function buildAlebrijero(): Figure<string> {
   K.rigid('fang', big(meshOf(teeth, { h: 0.0025 })))
 
   // curled ram horns and a crest of flame fins
-  K.rigid('horn', big(lean(meshOf(SIDES.map((s) => { const h = hornPath(s); return tube('horn', h.pts, h.r, 0.01) }), { h: 0.0045 }))))
-  K.rigid('fin', big(lean(meshOf(fins(), { h: 0.0035 }))))
+  K.rigid('horn', big(lean(meshOf(SIDES.map((s) => { const h = hornPath(s); return tube('horn', h.pts, h.r, 0.01) }), { h: 0.0045 }), 0.0045, 1.8)))
+  K.rigid('fin', big(lean(meshOf(fins(), { h: 0.0035 }), 0.0045, 1.8)))
 
   // the topper: a carved fiddlehead curl on a stalk, and a bead at the curl's heart
   const tp = topperPath()
   const heart = tp.pts[tp.pts.length - 1]!
-  K.rigid('topper', big(lean(meshOf([tube('curl', tp.pts, tp.r, 0.01), ellipsoid('bead', heart, [0.013, 0.013, 0.013], 0.006)], { h: 0.004 }))))
+  K.rigid('topper', big(lean(meshOf([tube('curl', tp.pts, tp.r, 0.01), ellipsoid('bead', heart, [0.013, 0.013, 0.013], 0.006)], { h: 0.004 }), 0.0045, 1.8)))
 
   // ── the tools ──
   gouge(K)
   carving(K)
 
+  // the skinned pieces Kit meshed on its own, thinned again (their weights ride along on the kept vertices)
+  thinner(K, { skin: 0.0042, shirt: 0.0055, sleeve: 0.005 })
   return K.done('alebrijero')
 }

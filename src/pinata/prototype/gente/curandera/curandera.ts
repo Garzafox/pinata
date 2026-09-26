@@ -119,7 +119,8 @@ function mask(K: Kit) {
   }
   // meshed on its own, finer (the calado), over just the plate's slab
   const plate = surfaceNets(fieldWith(rays, holes, 0.004), [RAY_X - 0.05, cy - 0.32, -0.38], [RAY_X + 0.03, cy + 0.38, 0.38], 0.0035)
-  K.rigid('mask', plate)
+  // a flat plate: its broad faces need few triangles, only its rounded rims and the calado keep them
+  K.rigid('mask', lean(plate, 0.0045, 0.6))
 
   // the topper: a crescent moon on a short stalk from the crown, behind the rays
   const moon: Part[] = [
@@ -212,7 +213,7 @@ function clothes(K: Kit) {
   }
   const fajaGeo = K.cloth('faja', meshOf(faja, { h: 0.0055 }), ['pelvis', 'spine'])
   const red = hex('#b3262a')
-  K.fringe('fajaEnds', 'pelvis', { width: 0.007, length: 0.05, curl: 0.05, silhouette: null }, hangingFringe(fajaGeo, 16000, (p) => (p[1] < knot[1] - 0.17 && p[1] > knot[1] - 0.26 && p[2] > 0.12 ? red : null), 0.05, 9))
+  K.fringe('fajaEnds', 'pelvis', { width: 0.007, length: 0.05, curl: 0.05, silhouette: null }, hangingFringe(fajaGeo, 11000, (p) => (p[1] < knot[1] - 0.17 && p[1] > knot[1] - 0.26 && p[2] > 0.12 ? red : null), 0.05, 9))
 
   // the rebozo: grown from the blouse's union (shoulders included) and, below it, the faja and the skirt it hangs
   // over — a mantle over the upper back and the shoulders, and two bands crossing on the chest, each running on down
@@ -242,7 +243,7 @@ function clothes(K: Kit) {
   const reb: Part = { ...within(under, region), bc: [0.0, 1.0, 0], br: 0.43 }
   const rebGeo = K.cloth('rebozo', meshOf([reb], { h: 0.007, holes: [neckHole(1.275, 0.084)], holeK: 0.01 }), TORSO)
   const rose = hex('#c42a74')
-  K.fringe('rebozoEnds', 'pelvis', { width: 0.006, length: 0.075, curl: 0.06, silhouette: null }, hangingFringe(rebGeo, 26000, (p, n) => (p[1] < 0.69 && p[0] > 0.12 && n[0] > 0.45 ? rose : null), 0.06, 13))
+  K.fringe('rebozoEnds', 'pelvis', { width: 0.006, length: 0.075, curl: 0.06, silhouette: null }, hangingFringe(rebGeo, 18000, (p, n) => (p[1] < 0.69 && p[0] > 0.12 && n[0] > 0.45 ? rose : null), 0.06, 13))
 
   // huaraches: a sole and woven straps following the foot
   for (const s of SIDES) {
@@ -355,8 +356,8 @@ function sahumerio(K: Kit) {
     [0.036, 0.0],
     [0.0, -0.005],
   ].map(([r, y]) => new THREE.Vector2(r, y))
-  K.rigid('clay', placed(new THREE.LatheGeometry(prof, 40), cup), 'handL')
-  K.rigid('ember', placed(new THREE.CylinderGeometry(0.043, 0.043, 0.012, 32), add(cup, [0, 0.008, 0])), 'handL')
+  K.rigid('clay', placed(new THREE.LatheGeometry(prof, 26), cup), 'handL')
+  K.rigid('ember', placed(new THREE.CylinderGeometry(0.043, 0.043, 0.012, 22), add(cup, [0, 0.008, 0])), 'handL')
   // copal smoke: soft puffs blended into one rising, curling wisp
   const puffs: Part[] = []
   for (let i = 0; i < 12; i++) {
@@ -368,12 +369,21 @@ function sahumerio(K: Kit) {
   K.rigid('smoke', meshOf(puffs, { h: 0.004 }), 'handL')
 }
 
+/** thinned before Kit's own pass (a rigid piece, so its weights don't care) */
+function lean(geo: THREE.BufferGeometry, error: number, normal: number) {
+  const out = simplifyMesh(geo, { error, weights: { normal } })
+  if (out !== geo) geo.dispose()
+  return out
+}
+
 /** thin some pieces further than Kit does (hidden, or broad and smooth): the figure stays near ~30k triangles */
-function thinner(K: Kit, error: Record<string, number>) {
+function thinner(K: Kit, error: Record<string, number | [number, number]>) {
   for (const p of K.pieces) {
     const e = error[p.key]
     if (e === undefined || !p.geo.index || p.geo.attributes.uv) continue
-    const out = simplifyMesh(p.geo, { ...SIMPLIFY, error: e })
+    // [error, normal weight]: a lighter normal weight where the piece is smooth and its vertex normals carry the shading
+    const [err, normal] = typeof e === 'number' ? [e, SIMPLIFY.weights.normal!] : e
+    const out = simplifyMesh(p.geo, { error: err, weights: { ...SIMPLIFY.weights, normal } })
     if (out !== p.geo) p.geo.dispose()
     p.geo = out
   }
@@ -394,6 +404,6 @@ export function buildCurandera(): Figure<string> {
   mask(K)
   herbs(K)
   sahumerio(K)
-  thinner(K, { skin: 0.0042, mask: 0.004, moon: 0.0045, sleeve: 0.0045, hair: 0.007, skirt: 0.006, sole: 0.0065, rebozo: 0.0052, faja: 0.0058, blouse: 0.0045, clay: 0.005, smoke: 0.006 })
+  thinner(K, { skin: 0.0045, mask: 0.004, moon: [0.0045, 1.5], sleeve: [0.005, 1.5], hair: [0.006, 1.2], skirt: [0.0055, 1.0], sole: [0.007, 1.5], rebozo: [0.0065, 1.2], faja: [0.0065, 1.2], blouse: [0.0055, 1.5], clay: 0.005, smoke: [0.007, 1.2] })
   return K.done('curandera')
 }
