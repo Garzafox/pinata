@@ -1,16 +1,16 @@
-// PROTOTYPE — throwaway look test (see ./b.ts): Sancho option B's motion. His own clip, "Merienda": he looks at the
+// PROTOTYPE — throwaway look test (see ./sancho.ts): Sancho Panza's motion. His own clip, "Merienda": he looks at the
 // wedge of Manchego in his fist, brings it up, opens wide and bites the point off (the carved jaw drops on its hinge
 // and snaps shut, as Quijote's does when he recites), then chews with his jaw working and his head bobbing, patting his
 // belly with the other hand, swallows with a little lift of the chin, and lowers the cheese. 7 s a loop. The arms reach
 // through the two-bone IK in ../../../mariachi/pose.ts (a wrist target and the hand's wanted rotation, in the chest's
 // frame), blended with a relaxed hanging pose. Short and round on the stage (SIZE in ./b.ts).
 import * as THREE from 'three'
-import { BONES, handFrame, joints } from '../../../humano/body'
-import type { Amounts, Euler3, Pose } from '../../../humano/pose'
-import type { V3 } from '../../../paper/sdf'
-import { reach } from '../../../mariachi/pose'
-import type { Motion } from '../../special'
-import { CHEESE, MOUTH_AT, SIZE, toKit } from './b'
+import { BONES, handFrame, joints } from '../../humano/body'
+import type { Amounts, Euler3, Pose } from '../../humano/pose'
+import type { V3 } from '../../paper/sdf'
+import { reach } from '../../mariachi/pose'
+import type { Motion } from '../special'
+import { CHEESE, MOUTH_AT, SIZE, toKit } from './sancho'
 
 const LOOP = 7
 const TAU = Math.PI * 2

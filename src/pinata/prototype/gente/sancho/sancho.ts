@@ -1,5 +1,5 @@
-// PROTOTYPE — throwaway look test (see ./index.ts): Sancho Panza, option B · Gemelo. The twin figure from the carver who
-// made the Don Quijote (../../quijote/head.ts): the same craft and the same face language, cut short and round where
+// PROTOTYPE — throwaway look test (see ../gente.ts): Sancho Panza (picked from three options: B · Gemelo). The twin
+// figure from the carver who made the Don Quijote (../quijote/head.ts): the same craft and the same face language, cut short and round where
 // Quijote is long and gaunt. A round head in angular chisel planes (full cheeks, jowls, a broad chin), a heavy carved
 // brow, a short broad pyramid nose with its tip planed flat, painted outlined eyes that glance and blink, round rosy
 // folk spots; carved black hair in grooved locks, a bushy drooping moustache in three strands a side and a SHORT black
@@ -13,8 +13,8 @@
 // HS about HP, which undoes the stage's squat scale (SIZE): on the stage it stands round, not squashed. The paint maps
 // back (./b.paint.ts), so the carving's grain, spots and eyes are painted in that natural frame. Node-safe (baked).
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
-import { simplifyMesh } from '../../../paper/simplify'
+import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
+import { simplifyMesh } from '../../paper/simplify'
 import {
   BELLY,
   type BoneDef,
@@ -51,8 +51,8 @@ import {
   sub,
   unionOf,
   within,
-} from '../../../humano/body'
-import type { NoseSpec } from '../../quijote/head'
+} from '../../humano/body'
+import type { NoseSpec } from '../quijote/head'
 
 // ── his size, and the head's frame ─────────────────────────────────────────────────────────────────────────────────
 /** the stage's scale for him, [depth, height, width]: short and round beside the tall thin knight ([0.9, 1.12, 0.9]) */
@@ -665,7 +665,7 @@ function cheese(K: Kit) {
   K.rigid('cheese', lean(meshOf([wedge], { h: 0.0032, holes: bites, holeK: 0.003 }), 0.0012), 'handR')
 }
 
-export function build(): Figure<string> {
+export function buildSancho(): Figure<string> {
   const K = new Kit([JAW_BONE, HAT_BONE])
   clothes(K)
   head(K)

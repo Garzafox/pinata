@@ -1,5 +1,5 @@
-// PROTOTYPE — throwaway look test (see ./d.ts): Sancho D · Escudero's materials, in Don Quijote's craft and palette. The
-// head is carved wood in matte folk paint, as Quijote's (../../quijote/headPaint.ts): a warm peach-ochre face over the
+// PROTOTYPE — throwaway look test (see ./guardia1.ts): Background medieval guard 1's materials, in Don Quijote's craft and palette. The
+// head is carved wood in matte folk paint, as Quijote's (../quijote/headPaint.ts): a warm peach-ochre face over the
 // wood's relief (grain lines, ring bands, chisel cuts, gouges, pores, in the bump), round rosy spots on the cheeks,
 // the wash settling in the carving's creases and the paint worn pale on its ridges; big painted eyes with a thin black
 // outline that glance and blink; a near-black mouth with painted teeth top and bottom (seen when the jaw drops); the
@@ -7,8 +7,8 @@
 // punched tin (satin, dented, worn). His clothes in Quijote's slate and ochre, the leather brown, the linen white.
 // The head's pieces are built in a design frame and mapped into the kit's (./d.ts toKit): the paint maps them back.
 import * as THREE from 'three'
-import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../../humano/paint'
-import { BAG, BELT, BITES, BITE_R, BREAD_AXIS, BREAD_C, BREAD_SIDE, BREAD_UP, BREECH_HEM, CANTEEN, CAP, EYE, H0, HEAD_DROP, HEM, JAW_CUT, LIDS, MOUTH, PANES, ROSY, SIZE, SLING, UNTIL, capMatrix } from './d'
+import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
+import { BAG, BELT, BITES, BITE_R, BREAD_AXIS, BREAD_C, BREAD_SIDE, BREAD_UP, BREECH_HEM, CANTEEN, CAP, EYE, H0, HEAD_DROP, HEM, JAW_CUT, LIDS, MOUTH, PANES, ROSY, SIZE, SLING, UNTIL, capMatrix } from './guardia1'
 
 const f = (x: number) => x.toFixed(4)
 const vec3 = (hex: string) => `vec3(${[1, 3, 5].map((i) => f(parseInt(hex.slice(i, i + 2), 16) / 255)).join(', ')})`
@@ -23,7 +23,6 @@ const RAW = '#c9975f'
 const SLATE = '#6a7b92'
 const GOLD = '#c19a52'
 const LEATHER = '#7b4a28'
-const SKIN = '#d38c5e'
 
 /** the design frame (./d.ts toKit, inverted): a head piece's rest position and normal as designed */
 const DESIGN = /* glsl */ `
@@ -87,6 +86,35 @@ const MASK: PaintSpec = {
     return vec4(col, 0.8);
   }`,
   bump: /* glsl */ `float bump(vec3 p) { return woodBump(dsg(p)); }`,
+  envIntensity: 0.14,
+}
+
+/**
+ * The bare skin (hands, neck): the same carved wood as the face, in the kit's own frame. The grain and the chisel cuts
+ * run down the limbs and the hanging fingers (along y); the face's peach-ochre, washed darker between the fingers and
+ * in the creases, worn pale on the knuckles and the fingers' crests (curvature thresholds higher than the face's: the
+ * fingers are thin, so they curve hard everywhere); gouges finer than the face's, so the fingers stay clean
+ */
+const SKIN_WOOD: PaintSpec = {
+  paint: /* glsl */ `
+  ${CARVE}
+  float lengthwise(vec3 p) { return vnoise(vec3(p.x * 420.0, p.y * 14.0, p.z * 420.0)); }
+  /** long grain streaks down the limb, wavering */
+  float streaks(vec3 p) { return pow(0.5 + 0.5 * sin((p.x * 0.7 + p.z) * 330.0 + fbm(p * vec3(22.0, 3.0, 22.0)) * 8.0), 3.0); }
+  /** chisel cuts: long shallow facets running down */
+  float cuts(vec3 p) { vec2 c = cell(p * vec3(34.0, 11.0, 34.0)); return c.x * c.x; }
+  vec4 paint(vec3 p, vec3 n) {
+    vec3 col = ${vec3(OCHRE)} * (0.95 + 0.07 * fbm(p * 9.0));
+    col *= 1.0 - 0.14 * streaks(p) * near(p, 330.0) - 0.1 * lengthwise(p) * near(p, 420.0) - 0.1 * pores(p) * near(p, 900.0);
+    float k = curv(p, n);
+    col *= 1.0 - 0.22 * smoothstep(-12.0, -60.0, k);
+    col = mix(col, ${vec3(RAW)}, 0.45 * smoothstep(110.0, 260.0, k) * (0.4 + 0.6 * lengthwise(p)));
+    return vec4(col, 0.8);
+  }`,
+  bump: /* glsl */ `
+  float bump(vec3 p) {
+    return 0.0011 * gouge(p, 38.0) + 0.0011 * cuts(p) + 0.00012 * streaks(p) * near(p, 330.0) + 0.0001 * lengthwise(p) * near(p, 420.0) - 0.00006 * pores(p) * near(p, 900.0);
+  }`,
   envIntensity: 0.14,
 }
 
@@ -401,7 +429,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
   return {
     eyes,
     mats: {
-      skin: plainMaterial(SKIN, 0.72),
+      skin: P(SKIN_WOOD),
       sleeve: P(SLEEVE),
       cuff: P(CUFF),
       jerkin: P(JERKIN),

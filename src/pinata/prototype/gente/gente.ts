@@ -8,9 +8,11 @@
 //   alebrijero · the builder: a copal-wood alebrije mask painted in Oaxacan dots, an apron, a chisel
 //   calavera   · the night visitor: a sugar-skull mask with a cempasúchil crown, a flat printed dress
 //   quijote    · Don Quijote: a carved wooden face with a talking jaw under Mambrino's tin basin, punched-tin armour, a lance; tall, thin
-//   sancho     · Sancho Panza: short, round, straw hat, saddlebag; being redone to fit Quijote (options: ./sancho/looks)
+//   sancho     · Sancho Panza: carved by Quijote's carver, short and round, straw hat, a jaw that chews
 //   luchador   · a kid: a papier-mâché luchador helmet-mask, a cape, boots
 //   mariposa   · a kid: a monarch-butterfly mask with antennae, paper wings on her back
+//   pirata1    · background pirate 1: a round carved figure, clean-shaven, a felt hat (built as a Sancho option)
+//   guardia1   · background medieval guard 1: a carved squire in a punched-tin kettle hat (built as a Sancho option)
 // Taller, rounder or smaller figures are the one adult body kit scaled on the stage (Motion.size in ./special.ts).
 // Each lives in ./<name>/ (builder, paint, pose). Node-safe: baked on the dev server (see ../paper/bake.ts).
 import type { Figure } from '../humano/body'
@@ -22,10 +24,12 @@ import { buildLuchador } from './luchador/luchador'
 import { buildMariposa } from './mariposa/mariposa'
 import { buildPinatero } from './pinatero/pinatero'
 import { buildQuijote } from './quijote/quijote'
-import { LOOK_BUILDERS, LOOK_KEYS, LOOK_NAMES, type LookKey } from './sancho/looks'
+import { buildGuardia1 } from './guardia1/guardia1'
+import { buildPirata1 } from './pirata1/pirata1'
+import { buildSancho } from './sancho/sancho'
 import { buildViejito } from './viejito/viejito'
 
-export type GenteVariant = 'viejito' | 'pinatero' | 'chinelo' | 'curandera' | 'alebrijero' | 'calavera' | 'quijote' | 'sancho' | 'luchador' | 'mariposa'
+export type GenteVariant = 'viejito' | 'pinatero' | 'chinelo' | 'curandera' | 'alebrijero' | 'calavera' | 'quijote' | 'sancho' | 'luchador' | 'mariposa' | 'pirata1' | 'guardia1'
 
 export const VARIANTS: { key: GenteVariant; name: string }[] = [
   { key: 'viejito', name: 'Viejito · the elder' },
@@ -38,13 +42,13 @@ export const VARIANTS: { key: GenteVariant; name: string }[] = [
   { key: 'sancho', name: 'Sancho Panza · the squire' },
   { key: 'luchador', name: 'Luchadorcito · a kid' },
   { key: 'mariposa', name: 'Mariposa · a kid' },
+  { key: 'pirata1', name: 'Background pirate 1' },
+  { key: 'guardia1', name: 'Background medieval guard 1' },
 ]
 
-/** a character's options, when it has them (Sancho Panza's looks: ./sancho/looks) */
-export type Look = LookKey
-export type Gente = Figure<GenteVariant> & { look?: Look }
+export type Gente = Figure<GenteVariant>
 
-const BUILDERS: Record<GenteVariant, (look?: Look) => Figure<string>> = {
+const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
   viejito: buildViejito,
   pinatero: buildPinatero,
   chinelo: buildChinelo,
@@ -52,17 +56,13 @@ const BUILDERS: Record<GenteVariant, (look?: Look) => Figure<string>> = {
   alebrijero: buildAlebrijero,
   calavera: buildCalavera,
   quijote: buildQuijote,
-  sancho: (look) => LOOK_BUILDERS[look ?? 'B'](),
+  sancho: buildSancho,
   luchador: buildLuchador,
   mariposa: buildMariposa,
+  pirata1: buildPirata1,
+  guardia1: buildGuardia1,
 }
 
-/** `look`: an option, for a character that has them (see OPTIONS) */
-export function buildGente(variant: GenteVariant = 'viejito', look?: Look): Gente {
-  return { ...BUILDERS[variant](look), variant, look }
-}
-
-/** the characters with options to pick from, their keys and names (the stage's second bar, ?look=) */
-export const OPTIONS: Partial<Record<GenteVariant, { keys: Look[]; names: Record<Look, string> }>> = {
-  sancho: { keys: LOOK_KEYS, names: LOOK_NAMES },
+export function buildGente(variant: GenteVariant = 'viejito'): Gente {
+  return { ...BUILDERS[variant](), variant }
 }

@@ -1,5 +1,5 @@
-// PROTOTYPE — throwaway look test (see ./index.ts): Sancho option C · Redondo, built from scratch. The same craft as Don
-// Quijote's head (../../quijote/head.ts: carved and painted wood, matte folk paint, painted eyes with a thin black
+// PROTOTYPE — throwaway look test (see ../gente.ts): Background pirate 1 (a background character; first built as Sancho
+// option C · Redondo, the user kept it for the background). The same craft as Don Quijote's head (../quijote/head.ts: carved and painted wood, matte folk paint, painted eyes with a thin black
 // outline, round rosy spots, a jaw hinged under the ears), but cut ROUND: where Quijote is long, gaunt and angular,
 // Sancho is a roly-poly carving of broad soft planes. A big round face widest at the jowls, apple cheeks that push up
 // under small twinkly eyes, a small snub nose, a wide smile with a full lower lip, clean-shaven, a double chin; dark
@@ -12,7 +12,7 @@
 // Short and wide: the stage scales the one adult kit by SIZE; the head is built in its own true proportions and
 // un-scaled into the kit (headGeo), so it reads round on the stage. Node-safe: baked on the dev server.
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
+import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
 import {
   BELLY,
   type BoneDef,
@@ -45,8 +45,8 @@ import {
   sub,
   unionOf,
   within,
-} from '../../../humano/body'
-import { simplifyMesh } from '../../../paper/simplify'
+} from '../../humano/body'
+import { simplifyMesh } from '../../paper/simplify'
 
 // ── his proportions ─────────────────────────────────────────────────────────────────────────────────────────────
 /** the stage's scale of the adult kit: [depth, height, width] — short and wide */
@@ -202,21 +202,6 @@ const FACE = (): Part[] => [
   ellipsoid('chin', [0.125, 1.39, 0], [0.046, 0.036, 0.062], 0.03),
   ellipsoid('dblchin', [0.07, 1.352, 0], [0.095, 0.042, 0.1], 0.05),
 ]
-/** a soft brow ridge */
-const BROW = () =>
-  tube(
-    'brow',
-    [
-      [0.118, 1.588, -0.1],
-      [0.146, 1.598, -0.05],
-      [0.153, 1.6, 0],
-      [0.146, 1.598, 0.05],
-      [0.118, 1.588, 0.1],
-    ],
-    [0.011, 0.015, 0.014, 0.015, 0.011],
-    0.03,
-  )
-
 /** the facets: broad soft planes cut across the rounds (direction, a point inside the head it's aimed through, depth) */
 const FACETS: [V3, V3, number][] = [
   [[0.93, 0.36, 0], [0.0, 1.63, 0], 0.007],
@@ -276,7 +261,8 @@ const jawD = (x: number, y: number, z: number, over = 0) =>
   Math.max(y - mouthY(z) - over, Math.abs(z) - MOUTH.slot - over, CREASE.y + CREASE.slope * (x - CREASE.x) - y - over, CREASE.back - x - over)
 
 function head(K: Kit) {
-  const core: Part[] = [carved(), BROW(), nose()]
+  // (no separate brow ridge: it stood in front of the carved brows as a second layer; the brows lie on the forehead)
+  const core: Part[] = [carved(), nose()]
   const PLAIN = fieldOf(core)
   const onFace = (y: number, z: number, out = 0) => {
     const { p, n } = hitSurface(PLAIN, [0.6, y, z], [-1, 0, 0])
@@ -593,12 +579,12 @@ function cheese(): THREE.BufferGeometry {
   return geo
 }
 
-export function build(): Figure<string> {
+export function buildPirata1(): Figure<string> {
   const K = new Kit([JAW_BONE, HAT_BONE, MORSEL_BONE])
   clothes(K)
   head(K)
   K.rigid('hat', headGeo(hatGeo()), HAT_BONE.name)
   K.rigid('garlic', headGeo(lean(meshOf(garlic(), { h: 0.0026 }), 0.0015)), HAT_BONE.name)
   K.rigid('cheese', cheese(), 'handR')
-  return K.done('sancho')
+  return K.done('pirata1')
 }

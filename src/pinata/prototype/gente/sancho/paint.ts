@@ -1,5 +1,5 @@
-// PROTOTYPE — throwaway look test (see ./b.ts): Sancho option B's materials, the same carver's paint as Don Quijote's
-// (../../quijote/headPaint.ts): matte folk colours over real wood relief (grain lines, ring bands, chisel cuts, gouges
+// PROTOTYPE — throwaway look test (see ./sancho.ts): Sancho Panza's materials, the same carver's paint as Don Quijote's
+// (../quijote/headPaint.ts): matte folk colours over real wood relief (grain lines, ring bands, chisel cuts, gouges
 // and pores in the bump), the colour following the grain, a wash sunk in the grooves, the paint worn thin on crests.
 // His face tanned peach with round rosy spots; big painted eyes with a thin black outline, glancing and blinking; a dark
 // mouth with a row of painted teeth on each jaw (they show when he chews); black carved hair, moustache and beard, the
@@ -8,8 +8,8 @@
 // striped woven alforja. Every pattern is branch-free, a function of the rest position; the head's are in its natural
 // frame (see HS in ./b.ts), mapped back here.
 import * as THREE from 'three'
-import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial } from '../../../humano/paint'
-import { BAG, BEARD_LOCKS, BITES, BITE_R, CHEESE, DROP, EYE, HAIR_LOCKS, HAT, HP, HS, JERKIN, LIDS, MOUTH, SEAM, SPOT, STRAP, WAIST } from './b'
+import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial } from '../../humano/paint'
+import { BAG, BEARD_LOCKS, BITES, BITE_R, CHEESE, DROP, EYE, HAIR_LOCKS, HAT, HP, HS, JERKIN, LIDS, MOUTH, SEAM, SPOT, STRAP, WAIST } from './sancho'
 
 const f = (x: number) => x.toFixed(4)
 const vec3 = (hex: string) => `vec3(${[1, 3, 5].map((i) => f(parseInt(hex.slice(i, i + 2), 16) / 255)).join(', ')})`
@@ -206,20 +206,36 @@ const SPOON: PaintSpec = {
   envIntensity: 0.2,
 }
 
+/**
+ * His bare skin (hands, forearms, neck, shins and feet) is the same carved and painted wood as his face: the face's
+ * peach-ochre over the wood's relief, the grain running along the limbs and fingers, fine chisel cuts and pores, a wash
+ * in the creases (between the fingers, round the toes), the paint worn paler on the ridges (knuckles, ankle bones). The
+ * relief is gentler than the face's, so the hands stay readable. And the abarcas' cords wound criss-cross up each shin.
+ */
 const SKIN: PaintSpec = {
-  // tanned; and the abarcas' cords wound criss-cross up each shin to below the knee
   paint: /* glsl */ `
+  ${CARVE}
   vec4 paint(vec3 p, vec3 n) {
-    vec3 col = ${vec3('#d28a5c')} * (0.95 + 0.06 * fbm(p * 20.0));
+    vec3 col = ${vec3(FACE)} * (0.95 + 0.07 * fbm(p * 12.0));
+    // the grain along the limbs: long darker lines, a few pores
+    col *= 1.0 - 0.09 * lines(p) * near(p, 380.0) - 0.08 * pores(p) * near(p, 900.0);
+    col = mix(col, col * vec3(0.9, 0.84, 0.78), 0.25 * grain(p * vec3(1.0, 0.25, 1.0)) * near(p, 260.0));
+    float k = curv(p, n);
+    col *= 1.0 - 0.2 * smoothstep(-10.0, -60.0, k);
+    col = mix(col, ${vec3(RAW)}, 0.4 * smoothstep(50.0, 180.0, k) * (0.4 + 0.6 * lines(p)));
     float a = atan(abs(p.z) - 0.1, p.x) / 6.2832;
     float c1 = abs(fract(a + p.y * 7.0) - 0.5);
     float c2 = abs(fract(-a + p.y * 7.0) - 0.5);
     float cord = max(fill(c1 - 0.03), fill(c2 - 0.03)) * step(0.13, p.y) * step(p.y, 0.33);
     col = mix(col, ${vec3('#cdb487')} * (0.9 + 0.1 * sin(p.y * 900.0)), cord);
     col = mix(col, col * 0.8, fill(abs(p.y - 0.33) - 0.006) * step(p.y, 0.4));
-    return vec4(col, mix(0.72, 0.8, cord));
+    return vec4(col, mix(0.82, 0.8, cord));
   }`,
-  envIntensity: 0.3,
+  // the wood's relief, gentler than the face's: shallow gouges and chisel cuts, the grain lines, the pores
+  bump: /* glsl */ `float bump(vec3 p) {
+    return 0.0008 * gouge(p, 34.0) + 0.0006 * chisel(p) + 0.00008 * lines(p) * near(p, 380.0) + 0.00012 * grain(p * vec3(1.0, 0.25, 1.0)) * near(p, 260.0) - 0.00005 * pores(p) * near(p, 900.0);
+  }`,
+  envIntensity: 0.14,
 }
 
 const HOMESPUN = /* glsl */ `vec3 homespun(vec3 p) { return ${vec3('#e9ddc0')} * (0.93 + 0.06 * fbm(p * 60.0)) * (0.97 + 0.03 * sin(p.y * 800.0) * sin((p.x + p.z) * 800.0)); }`

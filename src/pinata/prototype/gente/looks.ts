@@ -1,8 +1,13 @@
 // PROTOTYPE — throwaway look test (see ./gente.ts): per character, its materials and its motion (browser side).
 import type * as THREE from 'three'
 import type { Materials, PaintedEyes } from '../humano/paint'
-import type { GenteVariant, Look } from './gente'
-import { LOOK_MOTIONS, LOOK_PAINTS } from './sancho/looks/browser'
+import type { GenteVariant } from './gente'
+import { materials as guardia1Paint } from './guardia1/paint'
+import { MOTION as guardia1Motion } from './guardia1/pose'
+import { materials as pirata1Paint } from './pirata1/paint'
+import { MOTION as pirata1Motion } from './pirata1/pose'
+import { materials as sanchoPaint } from './sancho/paint'
+import { MOTION as sanchoMotion } from './sancho/pose'
 import type { Motion } from './special'
 import { materials as alebrijeroPaint } from './alebrijero/paint'
 import { MOTION as alebrijeroMotion } from './alebrijero/pose'
@@ -23,7 +28,7 @@ import { MOTION as pinateroMotion } from './pinatero/pose'
 import { materials as viejitoPaint } from './viejito/paint'
 import { MOTION as viejitoMotion } from './viejito/pose'
 
-type Paint = (env: THREE.Texture | null, look?: Look) => { mats: Materials; eyes: PaintedEyes | null }
+type Paint = (env: THREE.Texture | null) => { mats: Materials; eyes: PaintedEyes | null }
 
 export const PAINTS: Record<GenteVariant, Paint> = {
   viejito: viejitoPaint,
@@ -33,13 +38,12 @@ export const PAINTS: Record<GenteVariant, Paint> = {
   alebrijero: alebrijeroPaint,
   calavera: calaveraPaint,
   quijote: quijotePaint,
-  sancho: (env, look) => LOOK_PAINTS[look ?? 'B'](env),
+  sancho: sanchoPaint,
   luchador: luchadorPaint,
   mariposa: mariposaPaint,
+  pirata1: pirata1Paint,
+  guardia1: guardia1Paint,
 }
-
-/** a character's motion, for its option when it has them */
-export const motionOf = (variant: GenteVariant, look?: Look): Motion => (variant === 'sancho' ? LOOK_MOTIONS[look ?? 'B'] : MOTIONS[variant])
 
 export const MOTIONS: Record<GenteVariant, Motion> = {
   viejito: viejitoMotion,
@@ -49,7 +53,9 @@ export const MOTIONS: Record<GenteVariant, Motion> = {
   alebrijero: alebrijeroMotion,
   calavera: calaveraMotion,
   quijote: quijoteMotion,
-  sancho: LOOK_MOTIONS.B,
+  sancho: sanchoMotion,
   luchador: luchadorMotion,
   mariposa: mariposaMotion,
+  pirata1: pirata1Motion,
+  guardia1: guardia1Motion,
 }

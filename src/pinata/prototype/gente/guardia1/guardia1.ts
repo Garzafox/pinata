@@ -1,5 +1,5 @@
-// PROTOTYPE — throwaway look test (see ./index.ts): Sancho option D · Escudero, built from scratch as Don Quijote's
-// squire, a matched pair with his knight: the same carved and painted wooden folk figure (like Guanajuato's Quixote
+// PROTOTYPE — throwaway look test (see ../gente.ts): Background medieval guard 1 (a background character; first built as
+// Sancho option D · Escudero, Don Quijote's squire, a matched pair with his knight: the same carved and painted wooden folk figure (like Guanajuato's Quixote
 // carvings), the same craft on a round honest face. The head is cut in soft angular planes (a round skull, full jowls,
 // apple cheeks, a short broad carved nose with a faceted tip, a carved brow), painted eyes with a thin black outline
 // that glance and blink, round rosy folk spots, a dark moustache in grooved carved strands drooping to the corners, and
@@ -14,8 +14,8 @@
 // half loaf of country bread, already bitten, in his right fist. Built on the humans' body kit (../../../humano/body.ts,
 // docs/pinata-humans.md). Node-safe: baked on the dev server.
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../../paper/sdf'
-import { simplifyMesh } from '../../../paper/simplify'
+import { type Part, type V3, ellipsoid, fieldOf, hitSurface, squashed, tube } from '../../paper/sdf'
+import { simplifyMesh } from '../../paper/simplify'
 import {
   BELLY,
   type BoneDef,
@@ -47,7 +47,7 @@ import {
   sub,
   unionOf,
   within,
-} from '../../../humano/body'
+} from '../../humano/body'
 
 // ── the figure's scale, and the head's frame ─────────────────────────────────────────────────────────────────────
 /** the stage's scale for him, [depth, height, width]: short and round (read by ./d.pose.ts) */
@@ -715,10 +715,10 @@ function bread(K: Kit) {
   K.rigid('bread', lean(meshOf([softWithin(loaf, flat, 0.018)], { h: 0.0036, holes: [...bites, ...scores], holeK: 0.004 }), 0.0025), 'handR')
 }
 
-export function build(): Figure<string> {
+export function buildGuardia1(): Figure<string> {
   const K = new Kit([JAW_BONE, CAP_BONE])
   clothes(K)
   head(K)
   bread(K)
-  return K.done('sancho')
+  return K.done('guardia1')
 }

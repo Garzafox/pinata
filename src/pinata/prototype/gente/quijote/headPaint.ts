@@ -203,6 +203,27 @@ const HELMET: PaintSpec = {
 }
 
 /** every piece key ./head.ts makes; `eyes` are the stage-driven glance/blink uniforms */
+/**
+ * His bare skin (the hands, the neck under the ruff) as the same carved and painted wood as his face: the face's
+ * peach-ochre in matte folk paint, darker in the grain, paler on the ridges; a finer relief than the face's (small
+ * gouges and chisel cuts, the rings, grain lines running up the figure, so along the hanging forearms and fingers,
+ * pores), so the fingers and the fist stay clean
+ */
+export const SKIN_WOOD: PaintSpec = {
+  paint: /* glsl */ `
+  ${CARVE}
+  vec4 paint(vec3 p, vec3 n) {
+    vec3 col = ${vec3(OCHRE)} * (0.95 + 0.07 * fbm(p * 12.0));
+    col *= 1.0 - 0.07 * rings(p) * near(p, 60.0) - 0.07 * lines(p) * near(p, 380.0) - 0.08 * pores(p) * near(p, 900.0);
+    float k = curv(p, n);
+    col *= 1.0 - 0.14 * smoothstep(-15.0, -60.0, k);
+    col = mix(col, ${vec3(RAW)}, 0.3 * smoothstep(60.0, 200.0, k) * (0.4 + 0.6 * lines(p)));
+    return vec4(col, 0.8);
+  }`,
+  bump: /* glsl */ `float bump(vec3 p) { float nl = near(p, 380.0); return 0.0005 * gouge(p, 55.0) + 0.0004 * chisel(p * 1.8) + 0.00012 * rings(p) * near(p, 60.0) + 0.00007 * lines(p) * nl - 0.00005 * pores(p) * near(p, 900.0); }`,
+  envIntensity: 0.14,
+}
+
 export function headMaterials(env: THREE.Texture | null, eyes: PaintedEyes): Materials {
   const P = (s: PaintSpec) => paintMaterial(s, env)
   const mask = P(MASK)

@@ -1,4 +1,4 @@
-// PROTOTYPE — throwaway look test (see ./c.ts): Sancho option C's materials. The head in Quijote's craft (matte folk paint
+// PROTOTYPE — throwaway look test (see ./pirata1.ts): Background pirate 1's materials. The head in Quijote's craft (matte folk paint
 // over carved wood: grain lines, rings, chisel cuts, gouges and pores in the relief, a wash sunk into the carved creases,
 // the paint worn thin on the crests): warm peach-ochre, big round rosy spots on the apple cheeks, a rosy nose and lower
 // lip, a dark mouth with painted teeth behind the jaw's seam; painted eyes with a thin black outline that glance and
@@ -7,8 +7,8 @@
 // smock with slate and red stitching, slate breeches, a red sash, leather, the manchego's zigzag rind.
 // The head was built true to shape and un-scaled into the kit (see headGeo in ./c.ts): its paint undoes that first.
 import * as THREE from 'three'
-import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../../humano/paint'
-import { BOTA, CAVITY, CHEEK, CHEESE, CREASE, EYE, GARLIC, HAT, HD, HEAD_DROP, GRIN, HP, MOUTH, SASH, SLING, SMOCK_HEM, UNTIL, WEDGE, hatMatrix } from './c'
+import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
+import { BOTA, CAVITY, CHEEK, CHEESE, CREASE, EYE, GARLIC, HAT, HD, HEAD_DROP, GRIN, HP, MOUTH, SASH, SLING, SMOCK_HEM, UNTIL, WEDGE, hatMatrix } from './pirata1'
 
 const f = (x: number) => x.toFixed(4)
 /** a hex colour as the paint's sRGB vec3 */
@@ -110,6 +110,21 @@ const FACE: PaintSpec = {
 }
 
 /** the dark carved hair and brows: grooved locks with a darker wash in them, the grain showing, worn to wood on crests */
+/** the bare hands, neck, shins and feet: the same carved and painted wood as the face (peach-ochre over the grain,
+ * chisel cuts and pores; paler where the paint wears on the ridges), its grain running down the limbs */
+const SKIN_SPEC: PaintSpec = {
+  paint: /* glsl */ `
+  ${CARVE}
+  vec4 paint(vec3 p, vec3 n) {
+    vec3 col = ${vec3(OCHRE)} * (0.95 + 0.07 * fbm(p * 9.0));
+    col = overWood(col, p, n, 0.2, 0.35);
+    return vec4(col, 0.8);
+  }`,
+  // (finer, shallower gouges than the face's, so the fingers stay clean)
+  bump: /* glsl */ `float bump(vec3 p) { return 0.0007 * gouge(p, 48.0) + 0.0006 * chisel(p * 1.6) + 0.00016 * rings(p) * near(p, 60.0) + 0.00008 * lines(p) * near(p, 380.0) - 0.00005 * pores(p) * near(p, 900.0); }`,
+  envIntensity: 0.14,
+}
+
 const HAIR_SPEC: PaintSpec = {
   paint: /* glsl */ `
   ${CARVE}
@@ -355,7 +370,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
   return {
     eyes,
     mats: {
-      skin: plainMaterial('#d99a6a', 0.72),
+      skin: P(SKIN_SPEC),
       smock: P(SMOCK),
       sleeve: P(SLEEVE),
       breeches: P(BREECHES),

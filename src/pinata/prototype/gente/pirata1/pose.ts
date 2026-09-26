@@ -1,4 +1,4 @@
-// PROTOTYPE — throwaway look test (see ./c.ts): Sancho option C's motion: his size, and his own clip, "Merienda". He
+// PROTOTYPE — throwaway look test (see ./pirata1.ts): Background pirate 1's motion: his size, and his own clip, "Merienda". He
 // eyes the manchego in his fist, brings it up with his mouth opening wide (the carved jaw on its hinge), bites — the jaw
 // snaps shut, the head dips onto it and pulls the wedge away — and chews, the jaw working and the head bobbing, the
 // morsel showing between his teeth, his left hand patting his belly; a gulp, then a big belly laugh, head back, jaw
@@ -6,12 +6,12 @@
 // ../../../mariachi/pose.ts (a wrist target, an elbow pole and the hand's wanted rotation, all in the chest's frame),
 // blended with a relaxed hanging pose.
 import * as THREE from 'three'
-import { BONES, handFrame, joints } from '../../../humano/body'
-import type { Amounts, Euler3, Pose } from '../../../humano/pose'
-import { reach } from '../../../mariachi/pose'
-import type { V3 } from '../../../paper/sdf'
-import type { Motion } from '../../special'
-import { MORSEL_HIDE, SIZE, WEDGE, toKit } from './c'
+import { BONES, handFrame, joints } from '../../humano/body'
+import type { Amounts, Euler3, Pose } from '../../humano/pose'
+import { reach } from '../../mariachi/pose'
+import type { V3 } from '../../paper/sdf'
+import type { Motion } from '../special'
+import { MORSEL_HIDE, SIZE, WEDGE, toKit } from './pirata1'
 
 const LOOP = 8
 const TAU = Math.PI * 2

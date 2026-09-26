@@ -1,4 +1,4 @@
-// PROTOTYPE — throwaway look test (see ./d.ts): Sancho D · Escudero's own clip, "Merienda" (8 s a loop), and his size.
+// PROTOTYPE — throwaway look test (see ./guardia1.ts): Background medieval guard 1's own clip, "Merienda" (8 s a loop), and his size.
 // He eyes the half loaf in his right fist, brings it up with his mouth already open, bites (the head dips onto it, the
 // carved jaw shuts), tears it off with a tug, and chews with the jaw working hard and the head bobbing while his left
 // hand pats his belly; he swallows, can't resist a second bite, chews that one swaying contentedly, and settles. The
@@ -6,12 +6,12 @@
 // rattles a little on its own bone as he chews. Both arms reach through the two-bone IK in ../../../mariachi/pose.ts
 // (`reach`): a wrist target and the hand's wanted rotation in the chest's frame, blended with a relaxed hanging pose.
 import * as THREE from 'three'
-import { BONES, joints } from '../../../humano/body'
-import type { Amounts, Euler3, Pose } from '../../../humano/pose'
-import type { V3 } from '../../../paper/sdf'
-import { reach } from '../../../mariachi/pose'
-import type { Motion } from '../../special'
-import { BREAD_AXIS, BREAD_C, BREAD_HALF, BREAD_UP, LIPS, SIZE, toKit } from './d'
+import { BONES, joints } from '../../humano/body'
+import type { Amounts, Euler3, Pose } from '../../humano/pose'
+import type { V3 } from '../../paper/sdf'
+import { reach } from '../../mariachi/pose'
+import type { Motion } from '../special'
+import { BREAD_AXIS, BREAD_C, BREAD_HALF, BREAD_UP, LIPS, SIZE, toKit } from './guardia1'
 
 const LOOP = 8
 const TAU = Math.PI * 2

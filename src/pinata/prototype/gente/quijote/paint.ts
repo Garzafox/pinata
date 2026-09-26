@@ -4,7 +4,7 @@
 // own materials (the carved wood, the eyes, the basin) are ./headPaint.ts.
 import * as THREE from 'three'
 import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainMaterial, sleeveBand } from '../../humano/paint'
-import { headMaterials } from './headPaint'
+import { SKIN_WOOD, headMaterials } from './headPaint'
 import { BREECH_HEM, PANES, PLATE, RUFF, UNTIL, shieldRest } from './quijote'
 
 const f = (x: number) => x.toFixed(4)
@@ -12,7 +12,6 @@ const f = (x: number) => x.toFixed(4)
 const vec3 = (hex: string) => `vec3(${[1, 3, 5].map((i) => f(parseInt(hex.slice(i, i + 2), 16) / 255)).join(', ')})`
 const v3 = (p: readonly number[]) => `vec3(${p.map(f).join(', ')})`
 
-const SKIN = '#d9956a'
 const SLATE = '#6a7b92'
 const GOLD = '#c19a52'
 const RED = '#c8322c'
@@ -212,7 +211,8 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
   return {
     eyes,
     mats: {
-      skin: plainMaterial(SKIN, 0.7),
+      // his bare skin carved and painted like his face
+      skin: P(SKIN_WOOD),
       doublet: P(DOUBLET),
       sleeve: P(SLEEVE),
       cuff: P(CUFF),
