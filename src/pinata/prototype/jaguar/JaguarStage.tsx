@@ -78,6 +78,10 @@ const LID_COLOR = '#e8962a'
 const EYE: EyeStyle = {
   // smaller than a baby-faced cartoon's
   scale: 0.8,
+  // half the segments, and only the domes' front halves (the eye sits deep in its socket): about 5.3k → 2k triangles
+  // an eye, the same to the eye in the face close-ups
+  detail: 0.5,
+  front: true,
   mound: false,
   // the iris fills almost the whole opening between the lids, and round it the eyeball is a deeper amber, not white:
   // no white shows (an intense stare, not a googly eye)

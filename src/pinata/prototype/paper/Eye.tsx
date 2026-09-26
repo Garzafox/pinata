@@ -20,6 +20,10 @@ export interface EyeStyle {
    * far fewer triangles. Only what doesn't shape the outline: seen head-on, a sphere's outline is its rows (its poles
    * are up and down), which stay; its columns and the rings' tube sections thin. The cerdo draws its eyes at 0.5. */
   detail?: number
+  /** draw the eyeball, the iris, the pupil and the glint as their front halves only (default false): what's behind
+   * them is inside the head (the eyeball's back, sunk in its socket) or inside the dome behind (the iris's, the
+   * pupil's, the glint's), so for an eye seated in a socket it looks the same with half their triangles */
+  front?: boolean
   /** seat the eye on a raised mound */
   mound: boolean
   /** iris radius as a fraction of the eyeball's */
@@ -127,20 +131,20 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
         </>
       )}
       <mesh scale={[1, 1, 0.5]}>
-        <sphereGeometry args={[EYEBALL, seg(32, style.detail, 12), 16]} />
+        <Dome r={EYEBALL} columns={seg(32, style.detail, 12)} rows={16} front={style.front} />
         <meshStandardMaterial color={style.ball ?? '#ffffff'} roughness={0.5} />
       </mesh>
       <group position={[iris[0], iris[1], 0.024]}>
         <mesh scale={[1, 1, 0.35]}>
-          <sphereGeometry args={[ir, seg(32, style.detail, 12), 16]} />
+          <Dome r={ir} columns={seg(32, style.detail, 12)} rows={16} front={style.front} />
           <meshStandardMaterial color={style.irisColor ?? '#5b2410'} roughness={0.45} />
         </mesh>
         <mesh position-z={style.pupilLift ?? 0.009} scale={[1, style.pupilAspect ?? 1, 0.35]}>
-          <sphereGeometry args={[ir * (style.pupil ?? 0.5), seg(24, style.detail, 10), 12]} />
+          <Dome r={ir * (style.pupil ?? 0.5)} columns={seg(24, style.detail, 10)} rows={12} front={style.front} />
           <meshStandardMaterial color="#0c0605" roughness={0.4} />
         </mesh>
         <mesh position={[ir * (style.glint?.[0] ?? 0.32), ir * (style.glint?.[1] ?? 0.36), 0.017]}>
-          <sphereGeometry args={[ir * 0.2, seg(12, style.detail, 6), 8]} />
+          <Dome r={ir * 0.2} columns={seg(12, style.detail, 6)} rows={8} front={style.front} />
           <meshBasicMaterial color="#ffffff" />
         </mesh>
       </group>
@@ -148,6 +152,12 @@ export function Eye({ e, cam, style, lidRef }: { e: EyeSpec; cam: THREE.Vector3;
       {style.lowerLid && <Lid ir={ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} detail={style.detail} />}
     </group>
   )
+}
+
+/** A sphere of `columns` × `rows` (its poles up and down), or with `front` only its half facing +z (half the
+ * columns, swept over z > 0): the eye's domes, of which only the front ever shows. */
+function Dome({ r, columns, rows, front = false }: { r: number; columns: number; rows: number; front?: boolean }) {
+  return front ? <sphereGeometry args={[r, Math.max(3, Math.round(columns / 2)), rows, 0, Math.PI]} /> : <sphereGeometry args={[r, columns, rows]} />
 }
 
 /** A cap over the top of the eyeball, its lower edge across the top of the iris (`lower`: over the bottom, its upper
