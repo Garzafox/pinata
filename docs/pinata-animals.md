@@ -371,6 +371,10 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
   feet don't slide.
 - **Performance budget**: triangles per animal (finer `MESH_H` costs), one material per animal, flaps instanced, many
   animals on screen (LOD: coarser mesh and no flaps far away).
+  Now: eyes merged by default (`EyeStyle.merge`: 2 draw calls per still eye, 3 with a moving iris, animated lids
+  kept per part; pixel-identical), with `detail: 0.5, front: true`; the body simplified to about half a mesher cell
+  with the normals weighed 3 (the cerdo, the vaca: ~23k triangles and 15 draw calls in the vaca's scene); small props
+  merged per material.
 
 ## Pitfalls
 

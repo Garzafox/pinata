@@ -40,6 +40,14 @@ changing anything; this file is the short version.
 8. **Baking**: register in `paper/bakers.ts`, load with `useBaked`; every build input is an argument.
 9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
    portal, per-frame eye hide, paper modes, knobs, freeze, `withfox`, the animation panel).
+   **Geometry budget** (check it with `<SceneStats>`; aim for ~20–25k triangles and ~15 draw calls in the scene):
+   - Eyes are merged by default (`EyeStyle.merge`: 2 draw calls per still eye, 3 with a moving iris). Leave it on and
+     set `detail: 0.5, front: true`; only spokes or a lid texture need the per-part eye.
+   - Body: `MESH_SIMPLIFY` error about half a mesher cell with the normals weighed 3 (the cerdo's, the vaca's); compare
+     against `?mesh=full` side by side before keeping it.
+   - A model built at a scale (`VACA_SCALE`) meshes at `MESH_H` × that scale, or it doubles its cells; and a mouth slit
+     stays at least 1.5 mesher cells high, or the lips fuse into a curtain when it opens.
+   - Small props (a bell): few segments, and parts merged per material.
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc).
     - Round 1 is a **variant round**: the builder makes 3 different takes (`?variant=A|B|C`) and comparison sheets,
