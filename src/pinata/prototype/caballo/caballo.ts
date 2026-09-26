@@ -375,8 +375,15 @@ const JAW_HINGE: V3 = [0.338, -0.148, 0]
  * with the lower one tucked behind the upper and its dark inner wall showed as a ragged band). The hinge stays where it
  * was, a little further over the lips. */
 const MOUTH_LOWER = 0.007
+/** The lips and mouth sit this much lower still (world y; the user: 'a lot lower', his pick of four heights, see the
+ * branch prototype/caballo-mane-variants): the mouth line and the jaw's hinge together, on the unchanged head. */
+const MOUTH_DROP = 0.035
+/** The slit's slab turns this far nose-down (rad): level in world space it cuts the muzzle's front cleanly, but down at
+ * MOUTH_DROP the muzzle faces the ground and a level slab slices it at a glancing angle (wide dark cuts, lips that
+ * can't meet), so it turns to meet the surface there. */
+const MOUTH_TILT = 0.5
 /** the jaw's hinge in caballo space */
-const jawHinge = (h: HeadSpec): V3 => hat([JAW_HINGE[0] + h.long, JAW_HINGE[1], 0])
+const jawHinge = (h: HeadSpec): V3 => add(hat([JAW_HINGE[0] + h.long, JAW_HINGE[1], 0]), [0, -MOUTH_DROP, 0])
 
 /** leg keys, and each leg's hip → knee (hock) → fetlock (left legs at +z) */
 const LEGS = ['FL', 'FR', 'BL', 'BR'] as const
@@ -1724,6 +1731,7 @@ export interface CaballoRig {
 }
 function rigOf(free: FreeBone[]): CaballoRig {
   const pivots = BONE_PIVOT.slice()
+  pivots[JAW_BONE] = jawHinge(HEAD)
   const parents = BASE_PARENT.slice()
   const out: ManeRig[] = []
   free.forEach((fb, i) => {
@@ -1975,7 +1983,7 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   // mouth: one narrow groove from a small lifted corner at the back of the muzzle on one side, forward nearly level
   // along the lower lip, round the muzzle's lower front and back to the other corner, the upper lip swelling over it
   const rough: { p: V3; r: number }[] = []
-  const front = add(hat([MOUTH_FRONT.at[0] + h.long, MOUTH_FRONT.at[1], 0]), [0, -MOUTH_FRONT.lower, 0])
+  const front = add(hat([MOUTH_FRONT.at[0] + h.long, MOUTH_FRONT.at[1], 0]), [0, -MOUTH_FRONT.lower - MOUTH_DROP, 0])
   const sideLine = (side: number) => MOUTH_CTRL.map(([x, y, r]) => ({ p: hitSurface(f, add(front, hdir([x, y, 0])), [0, 0, side], 0.6).p, r }))
   rough.push(...sideLine(1))
   for (let i = 1; i < MOUTH_FRONT.steps; i++) {
@@ -2042,7 +2050,12 @@ function face(f: Field, eyeScale: number, h: HeadSpec) {
   // the slit's mid-surface: the line's height, blended by nearness across (x, z). (In the head's rest frame, unturned:
   // the horse's mouth runs nearly level along the lower lip, so its slit is a level slab, while in the pitched head's
   // own frame the line climbs steeply toward the front and a slab laid in it broke out of the muzzle's side)
-  const mloc = (p: V3): V3 => sub(p, HEAD_C)
+  const mloc = (p: V3): V3 => {
+    const q = sub(p, HEAD_C)
+    const c = Math.cos(MOUTH_TILT)
+    const sn = Math.sin(MOUTH_TILT)
+    return [q[0] * c - q[1] * sn, q[0] * sn + q[1] * c, q[2]]
+  }
   const lineLocal = line.map(mloc)
   const rearmost = Math.min(...lineLocal.map((q) => q[0]))
   const slitY = (x: number, z: number) => {
@@ -2424,7 +2437,7 @@ function inkEdges(body: THREE.BufferGeometry, ink: Float32Array, inkLine: Float3
 /** p turned up about the jaw's hinge by `share` of JAW_SHUT (the jaw bone turns about the head's z, see applyPose) */
 function jawRest(p: V3, share: number): V3 {
   if (share <= 0) return p
-  const c = BONE_PIVOT[JAW_BONE]!
+  const c = jawHinge(HEAD)
   const a = JAW_SHUT * share
   const dx = p[0] - c[0]
   const dy = p[1] - c[1]
