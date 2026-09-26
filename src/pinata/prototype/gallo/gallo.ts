@@ -39,8 +39,21 @@ export const VOX = 0.02
 /** Mesher cell size: the comb's points and the sickles are 3–4 cells thick at this size, and the beak's closed slit
  * stays a thin line. */
 const MESH_H = 0.008
-/** The body's simplification (the burro's): the surface moves at most 0.002, the normals weigh 8. */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4, shade: 6 } }
+/**
+ * The body's simplification, in two passes (see simplifyGallo): 102k → 32k triangles. The tail on its own first: the
+ * sickles are thin plates whose normals turn right round at every rim, so the burro's normal weight (8) kept 30k of
+ * their 41k triangles; their tiles stay on the side plane anyway (TAIL_BIAS), which is what that weight protects
+ * elsewhere, so the tail's is light (0.5: 10k, the rims and paper as the full mesh's). Then everything else at the
+ * burro's weights with the tail pinned, at twice its error (0.004, half a cell): comb, beak slit, lobes unchanged.
+ */
+export interface GalloSimplify {
+  body: SimplifySettings
+  tail: SimplifySettings
+}
+export const MESH_SIMPLIFY: GalloSimplify = {
+  body: { error: 0.004, weights: { normal: 8, planeBias: 4, shade: 6 } },
+  tail: { error: 0.004, weights: { normal: 0.5, shade: 3 } },
+}
 /** Vertices this close to ink (the beak and its slit, the ear lobes) keep the fine mesh's spacing. */
 const INK_KEEP = 0.025
 
@@ -1324,9 +1337,9 @@ const HAND_TUCK = 0.07
 const WING_TH = 0.011
 const WING_RIM = 0.008
 const WING_H = 0.006
-/** The wings' simplification: tighter than the body's (a plate 0.011 thick with a 0.008 rim), the normals weighing as
- * much, since the wings carry the same tile paper. */
-const WING_SIMPLIFY: SimplifySettings = { error: 0.0015, weights: { normal: 8 } }
+/** The wings' simplification, 29k → 5k triangles: plates like the sickles, so a light normal weight; the error a
+ * quarter of the plate's thickness (0.011), which keeps the rim's round and the folded wing's tiles as the full mesh's. */
+const WING_SIMPLIFY: SimplifySettings = { error: 0.003, weights: { normal: 2 } }
 /** the folded wing's slope along the flank (rad: its front higher than its back) */
 const WING_TILT = 0.12
 const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -1639,7 +1652,7 @@ const AO_K = 0.9
 const AO_MIN = 0.45
 
 /** `simplify`: null keeps the mesher's full grid. */
-export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Gallo {
+export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: GalloSimplify | null): Gallo {
   const core = bodyParts()
   const plume = plumePart()
   const parts = [...core, plume]
@@ -1708,7 +1721,25 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: HEAD_C, r: 0.2 }]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
+  return { body: simplify ? simplifyGallo(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
+}
+
+/** each vertex's share of the tail bone (from its skin) */
+function tailShare(geo: THREE.BufferGeometry) {
+  const si = geo.attributes.skinIndex!.array
+  const sw = geo.attributes.skinWeight!.array
+  const out = new Float32Array(si.length / 4)
+  for (let v = 0; v < out.length; v++) for (let j = 0; j < 4; j++) if (si[v * 4 + j] === TAIL_BONE) out[v] = out[v]! + sw[v * 4 + j]!
+  return out
+}
+
+/** The tail thinned at its own settings with the rest pinned, then the rest with the tail pinned; `lock` (the ink) in both. */
+function simplifyGallo(body: THREE.BufferGeometry, s: GalloSimplify, lock: Uint8Array) {
+  const tail0 = tailShare(body)
+  const first = simplifyMesh(body, s.tail, lock.map((l, v) => (l || tail0[v]! < 0.5 ? 1 : 0)))
+  const tail1 = tailShare(first)
+  const ink = first.attributes.ink!.array
+  return simplifyMesh(first, s.body, Uint8Array.from(tail1, (t, v) => (t >= 0.5 || ink[v]! < INK_KEEP ? 1 : 0)))
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
