@@ -379,6 +379,11 @@ Shape
   Pin the rim's vertices near the cut when simplifying, or its underside shreds. Keep the hood over the neck thin, and
   paint its underside light: head-on, a dark underside either side of the head reads as fins. A neck raised into the
   hood's fillet tears a skin fin when the head moves; keep it clear.
+- A mouth slit's half-height is a mesh quantity, not a head proportion: keep it at 1.5 mesher cells or more (the
+  vaca's `SLIT_CELLS`). Scaled down with a smaller head, or left as is under a coarser mesh, the gap falls to about one
+  cell, the mesher bridges the lips, and opened they stretch into a curtain of dark strips. To see through an open
+  mouth, run the slit right through the muzzle in front of the corners (the vaca's `SLIT.through`) and let the shut
+  pose (`JAW_SHUT`, the whole gap) close it.
 - A mouth slit cut right through the muzzle shows the background from the side; a shallow pocket reads as a lump
   in the open mouth; a deep one needs a solid core in the middle and must rise away from the jaw's skin (step 3).
 - A snout over the mouth (the cerdo): hinge the jaw at the mouth's corners (behind them the corners gape as wide as
