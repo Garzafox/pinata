@@ -41,9 +41,11 @@ export const VOX = 0.0125
 /** Mesher cell size: fine enough to hold the mouth's groove and the scutes' seams. */
 const MESH_H = 0.009
 /** The body's simplification: the surface moves at most 0.006, the normals weigh 3 (like the other animals'; at 8 it
- * kept 46k triangles for the same look, now 27k), and the seams' ink 1.2 (its clamped distance keeps its edge within
- * about a tenth of the line's width). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, planeBias: 4, ink: 1.2 } }
+ * kept 46k triangles for the same look), and the seams' ink 1.2 (its clamped distance keeps its edge within about a
+ * tenth of the line's width). The tile planes (planeBias) aren't weighed: they switch per vertex, under the seams and
+ * round the centres' discs, and weighed the thinned mesh kept those switches' grid staircases as dense zig-zag bands
+ * (6k triangles) for no change in the paper. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, ink: 1.2 } }
 /** Vertices this close to a face ink feature (nostrils, the mouth) keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 
@@ -134,18 +136,9 @@ const rimY = (phi: number, hq: number) =>
 const SCUTE = { thM: Math.acos((0.4 - 0.24) / 0.48), vz: [0.22, 0.37] as [number, number], vb: [-0.7, -0.25, 0.25, 0.66], cb: [-0.48, 0, 0.48], nm: 24, R: 0.5 }
 /** the seams' inked half-width, and the bright centre (areola): a round disc of radius `r` (measured straight through
  * space, so it's round on the curved plate, not stretched by the dome's radii) round the scute's middle, the same on
- * every vertebral and costal */
+ * every vertebral and costal; its tiles keep the centre's plane out to `step` past its edge (see shellPlane) */
 const SEAM_HALF = 0.0085
-const AREOLA = { r: 0.075 }
-/**
- * A growth ring round each vertebral's and costal's centre (a real scute's concentric rings round its areola): a thin
- * line of the seams' ink, `r` from the plate's middle (measured like the areola), but no nearer than `margin` to the
- * plate's own seams (smaller plates, a smaller ring). Inside it the tiles keep the centre's plane; outside it each
- * point's own (see shellPlane): the plane change that ran across the tall costals as a curved step now runs under the
- * ring's ink (like the seams'), save a tile or so from the ring out to the side seams.
- */
-const GROWTH = { r: 0.112, min: AREOLA.r + 0.024, margin: 0.024, half: 0.0045 }
-const growthR = (mid: { d: number }) => Math.max(GROWTH.min, Math.min(GROWTH.r, mid.d - GROWTH.margin))
+const AREOLA = { r: 0.075, step: 0.03 }
 /** the seams' ink distance is clamped to this (only the line's edge matters: see MESH_SIMPLIFY) */
 const SEAM_CLAMP = 0.012
 /** the sculpted plates: seams sunk `depth` (a Gaussian `w` wide), each plate raised `bump` toward its centre */
@@ -589,9 +582,13 @@ export const TORTUGA_PAPER = (tileScale = 1): Paper => ({
   tileH: TILE_H * tileScale,
   vox: VOX,
 })
-/** the vertebral scutes: all hot pink plates, their centres yellow and orange in turn back to front (symmetric) */
-const V_CENTRE: Region[] = ['yellow', 'orange', 'yellow', 'orange', 'yellow']
-const V_RING: Region = 'hotpink'
+/** the vertebral scutes, tail to neck: hot pink and orange plates in turn, their centres varied (symmetric) */
+const V_PLATE: Region[] = ['hotpink', 'orange', 'hotpink', 'orange', 'hotpink']
+const V_CENTRE: Region[] = ['yellow', 'turquoise', 'orange', 'turquoise', 'yellow']
+/** the costal scutes, tail to neck (the same both sides): turquoise and yellow plates in turn (never the colour of a
+ * vertebral beside them), their centres varied, none the colour of its plate */
+const C_PLATE: Region[] = ['turquoise', 'yellow', 'turquoise', 'yellow']
+const C_CENTRE: Region[] = ['hotpink', 'turquoise', 'orange', 'hotpink']
 /** the marginal scutes' blocks, from the front one round each side */
 const MARGINALS: Region[] = ['hotpink', 'yellow', 'turquoise', 'orange']
 /** the plastron's orange band across (x range), only on its flat underside (not up its edge) */
@@ -661,8 +658,8 @@ function shellRegion(p: V3): Region {
   // tile's region up at its centre lifted onto the surface, which wanders a little along the plane's axis over the
   // tile, so a tile whose centre fell on the disc's edge flipped colour part-way across itself, into specks)
   const areola = mid !== null && midDist(alongPlane(p, platePlane(sc, mid.u)), mid) < AREOLA.r
-  if (sc.kind === 'v') return areola ? V_CENTRE[sc.i]! : V_RING
-  return areola ? 'yellow' : 'turquoise'
+  if (sc.kind === 'v') return areola ? V_CENTRE[sc.i]! : V_PLATE[sc.i]!
+  return (areola ? C_CENTRE : C_PLATE)[sc.i % 4]!
 }
 
 /** the plastron's underside, plain (see BARE_REGIONS), up round its edge to this over the plastron */
@@ -792,11 +789,11 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 /**
- * Which tile plane each point of the shell keeps (0 x, 1 y, 2 z), so the planes change where they do least harm: a
- * vertebral takes x or y and a costal y or z by the plain dome's normal (a smooth curve, not the sculpted plates' bumps),
- * except round its centre, which keeps the centre's own plane well past the areola's edge (AREOLA_PLANE: a plane seam through the
- * bright disc tore it into a jagged crown); each marginal x or z by its centre's azimuth; where the rim's flared skirt
- * faces down, and on the rim's underside, the plane its true normal `n` faces most.
+ * Which tile plane each point of the shell keeps (0 x, 1 y, 2 z), so the planes change where they do least harm (under
+ * the seams): a vertebral takes x or y and a costal y or z by the plain dome's normal (a smooth curve, not the sculpted
+ * plates' bumps), except its centre's disc and a tile past it, which keep the plane the centre faces (a plane seam
+ * through the bright disc tore it into a jagged crown); each marginal x or z by its centre's azimuth; where the rim's
+ * flared skirt faces down, and on the rim's underside, the plane its true normal `n` faces most.
  */
 function shellPlane(p: V3, n: V3): number {
   const { l, rx, rz, ry0 } = domeAt(...p)
@@ -812,8 +809,10 @@ function shellPlane(p: V3, n: V3): number {
     return Math.abs(Math.cos(a)) / rx > Math.abs(Math.sin(a)) / rz ? 0 : 2
   }
   const mid = scuteMid(sc)
-  const q = mid && midDist(p, mid) < growthR(mid) ? mid.u : l
-  // (the plain dome's normal, ∝ q over each radius)
+  // (the centre's disc and a little past it on the centre's plane, so the step to the dome's own planes runs along the
+  // disc's colour edge, where the rows break anyway: out at a growth ring it needed the ring's ink over it, and the
+  // whole plate on one plane curved the tall costals' rows into a bowl; the plain dome's normal, ∝ q over each radius)
+  const q = mid && midDist(p, mid) < AREOLA.r + AREOLA.step ? mid.u : l
   return platePlane(sc, q)
 }
 
@@ -871,22 +870,6 @@ function seamInk(p: V3): number {
   const sc = scuteOn(l)
   const wob = SEAM_WOBBLE * Math.sin(p[0] * 83 + p[2] * 31 + 1.3) * Math.sin(p[1] * 71 - p[2] * 47 + p[0] * 19)
   return Math.min(lip, Math.max(-SEAM_CLAMP, Math.min(SEAM_CLAMP, sc.d - SEAM_HALF + wob)))
-}
-
-/** The growth ring's ink line at p on the shell (see tileMaterial's `line`): the offset from p to the nearest point of
- * its plate's ring (a circle `growthR` round the plate's middle, straight through space like the areola), which
- * interpolates exactly across the mesh's triangles where a scalar distance, thinner than them, broke into dashes; and
- * its half-width (as a negative taper). Far off any ring: an offset that never inks. */
-function growthLine(p: V3): [number, number, number, number] {
-  const { l, ry0 } = domeAt(...p)
-  const far: [number, number, number, number] = [0.1, 0, 0, 0]
-  if (p[1] < underTop(ry0)) return far
-  const mid = scuteMid(scuteOn(l))
-  if (!mid) return far
-  const v = sub(p, mid.c)
-  const d = Math.hypot(...v) || 1
-  const o = mul(v, growthR(mid) / d - 1)
-  return Math.hypot(...o) > 0.05 ? far : [o[0], o[1], o[2], -GROWTH.half]
 }
 
 // ── bones ───────────────────────────────────────────────────────────────────
@@ -1556,10 +1539,6 @@ const CROWN_SIDE = 0.3
  * the normal faces down (`down[0]` … `down[1]`) */
 const HEAD_LOW = { x: 0.3, bias: 0.55, down: [-0.15, 0.15] as [number, number] }
 
-/** the shell's vertices this near a growth ring's line keep the mesher's spacing. (The rim's lip was pinned too, 6.4k
- * vertices, against slivers streaking its relief at the normals' old weight 8; at 3 it thins cleanly and looks the
- * same, for 9k fewer triangles.) */
-const RING_LOCK = 0.004
 
 /** a soft vertex this much weighted to a leg or the tail (or, behind TUCK_NECK_X, the neck) goes dark tucked in */
 const TUCK_MOVED = 0.02
@@ -1610,10 +1589,8 @@ function paperAttributes(
     const tucks = soft !== null && (soft === 'leg' || (tuckOf?.(p) ?? false))
     const deep = tucks ? Math.min(dk.ink, DEEP_HIDE * 0.7) : dk.ink
     group[i] = isFace ? GROUP.face : nail < 0.0015 ? GROUP.nail : dk.open || tucks ? GROUP.deep : GROUP.rest
-    // the shell's growth rings (ink lines, and the tile plane's change under them) keep the fine mesh along them
-    if (shell) inkLine.set(growthLine(p), i * 4)
-    const ring = shell && Math.hypot(inkLine[i * 4]!, inkLine[i * 4 + 1]!, inkLine[i * 4 + 2]!) < RING_LOCK
-    lock[i] = isFace || nail < 0.02 || ring ? 1 : 0
+    // (the rim's lip isn't pinned: at the normals' old weight 8 slivers streaked its relief; at 3 it thins cleanly)
+    lock[i] = isFace || nail < 0.02 ? 1 : 0
     shade[i] = nostril * (soft === 'bridge' ? bridgeShade(p) : soft === 'leg' ? legShade(p) : soft ? rimShade(p) : 1)
     ink[i] = isFace ? fi : shell ? seamInk(p) : deep
     if (shell) bias[i * 3 + shellPlane(p, gradient(plain, ...p))] = 1

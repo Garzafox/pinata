@@ -575,7 +575,11 @@ Texture
   rim within 0.015 looked the same. The jaguar the same way (body 30k → 21k, and its collar, nose and teeth pieces
   16k → 11k), except its toe creases: unpinned, their shade went ragged, so only they stay pinned. The tortuga: the
   normals 8 → 3 and its shell rim's lip unpinned (6.4k vertices), body 46k → 27k. Keep an eye with a `lid` at full
-  `detail`: at 0.5 or 0.75 the lid's fewer rows sink its chords into the eyeball and its edge over the white vanishes. Parts with their own
+  `detail`: at 0.5 or 0.75 the lid's fewer rows sink its chords into the eyeball and its edge over the white vanishes.
+- Don't weigh `planeBias` where the tile plane is switched per vertex (one plane or another, as on the tortuga's
+  shell): the simplifier keeps each switch's grid staircase, dense zig-zag bands in the mesh (6k triangles on the
+  tortuga) for no change in the paper. A plane switch inside a colour field needs to sit a tile clear of any disc's
+  edge (a switch on the edge tears the disc into a crown), and a whole plate on one plane bends a tall plate's rows. Parts with their own
   tile frame (the carnero's horns) need `tileFrame` weighed too (2), or the seam where the world tiles hand over to
   the tube's rows flattens and jumbles.
 - Pin only what must not move (the mouth's slit and lips), not every dark vertex: the xexook pinned all ink under
