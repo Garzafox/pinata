@@ -424,7 +424,9 @@ Steps still ahead before an animal is a game asset. Decide them once, for all an
   Now: eyes merged by default (`EyeStyle.merge`: 2 draw calls per still eye, 3 with a moving iris, animated lids
   kept per part; pixel-identical), with `detail: 0.5, front: true`; the body simplified to about half a mesher cell
   with the normals weighed 3 (the cerdo, the vaca: ~23k triangles and 15 draw calls in the vaca's scene); small props
-  merged per material.
+  merged per material. Flaps and cards of every bone in one mesh per look (`flapMesh(…, rig)`: each flap carries its
+  bone, and the stage refreshes the bones' matrices after posing), not one mesh per bone: the burro's 16 flap draw
+  calls became 3 (page 55.6k triangles / 20 calls → 20.4k / 7).
 
 ## Pitfalls
 
@@ -554,8 +556,11 @@ Texture
   they came to ~2100 (8 triangles each, ten times the burro's), so its builder keeps half (`FLAP_KEEP`).
 - Inked lines on a simplified mesh: weigh the `ink` attribute in the simplifier (the monarca's `WING_SIMPLIFY`,
   `ink: 3`) rather than locking every vertex near the ink edge; locking kept 3× the triangles for the same line.
-- The burro's 0.002 / normals 8 keeps far more than a piñata needs: 0.006 with the normals at 3–4 halves the body
-  and looks the same (the cerdo 34k → 16k, the carnero 51k → 23k), plus eyes at `detail: 0.5`. Parts with their own
+- The old 0.002 / normals 8 keeps far more than a piñata needs: 0.006 with the normals at 3–4 halves the body
+  and looks the same (the cerdo 34k → 16k, the carnero 51k → 23k, the burro 49k → 16.5k), plus eyes at `detail: 0.5`.
+  Check what the `lock` pins, too: the burro pinned every shaded vertex (both ear cups) and its whole mouth pocket
+  plus a 0.03 band round the mouth line, 4.3k vertices; weighing the shade (4) and ink (3) and pinning only the lips'
+  rim within 0.015 looked the same. Parts with their own
   tile frame (the carnero's horns) need `tileFrame` weighed too (2), or the seam where the world tiles hand over to
   the tube's rows flattens and jumbles.
 - Pin only what must not move (the mouth's slit and lips), not every dark vertex: the xexook pinned all ink under

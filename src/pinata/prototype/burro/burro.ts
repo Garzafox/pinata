@@ -7,8 +7,8 @@
 //             opening onto a dark mouth pocket inside the muzzle) and two comma nostrils on the muzzle's upper corners
 //             are carved into it.
 //             Burro space: +x forward (muzzle), +y up (the ground is y = 0), +z the burro's left.
-//             The mesher's even grid is then thinned (../paper/simplify.ts) to about a third of its triangles, with
-//             the mouth's and nostrils' ink and shading pinned at full resolution.
+//             The mesher's even grid is then thinned (../paper/simplify.ts) to about an eighth of its triangles, with
+//             the lips' rim and the mouth's ink line pinned at full resolution.
 //   regions — a 3D grid of band regions painted per part (lilac body, cream muzzle and belly, pink inner ears,
 //             striped mane and tassel, a collar across the chest, a girth band and hoof cuffs); ../paper/tileMaterial.ts lays paper tiles over
 //             it, one region per tile, so band edges step like cut paper. Hooves stay bare.
@@ -32,13 +32,17 @@ export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
 /**
- * The body's simplification: the surface moves at most 0.002 (a fifth of a mesher cell), 117k → 43k triangles. The
- * normals' weight is what the tiles need: at 1 (26k triangles) or 4 (35k) the paper along a band's edge on the flank
- * picks up notches of the neighbouring plane's tiles; from 8 on it matches the full mesh.
+ * The body's simplification: the surface moves at most 0.006 (about half a mesher cell) with the normals weighed 3,
+ * the cerdo's and the vaca's, 123k → ~16k triangles. The ear cups' baked shade and the mouth's ink are weighed (the
+ * shade 4, the ink 3) rather than pinned, and only the lips' rim and the mouth's line keep the fine mesh (INK_KEEP):
+ * pinning every shaded or inked vertex, the ear cups and the whole mouth pocket, kept 49k triangles at 0.002 with
+ * the normals at 8, and looked the same.
  */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
-/** Vertices this close to an ink feature (nostril ink, the mouth's ink line) keep the fine mesh's spacing. */
-const INK_KEEP = 0.03
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 3, planeBias: 4, shade: 4, ink: 3, inkLine: 20 } }
+/** Vertices this close to an ink feature (the nostrils' rims, the mouth's ink line) keep the fine mesh's spacing;
+ * deeper into the nostrils and the mouth's pocket (ink under −INK_DEEP: near black) they may thin like the rest. */
+const INK_KEEP = 0.015
+const INK_DEEP = 0.015
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -1007,7 +1011,7 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const inkLine = new Float32Array(pos.count * 4)
   const shade = new Float32Array(pos.count)
   const bias = new Float32Array(pos.count * 3)
-  // the ink bands and the baked shade are interpolated between vertices: where they are, the vertices stay put
+  // the lips' rim and the mouth's line are interpolated between vertices: there the vertices stay put (see INK_KEEP)
   const lock = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
@@ -1030,7 +1034,7 @@ export function buildBurro(eyeScale: number, flapSettings: OutlineFlapSettings, 
     // side is a clean mosaic rather than a jumble of both planes
     bias[i * 3 + 2] = BELLY_BIAS * w[0]! * smooth(0.56, 0.46, p[1]) + NECK_BIAS * w[1]!
     const line = inkLine.subarray(i * 4, i * 4 + 3)
-    lock[i] = ink[i]! < INK_KEEP || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || shade[i]! < 0.999 ? 1 : 0
+    lock[i] = (ink[i]! < INK_KEEP && ink[i]! > -INK_DEEP) || Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))

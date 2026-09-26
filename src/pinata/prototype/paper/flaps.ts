@@ -126,12 +126,23 @@ const OUTLINE_VERTEX = {
     gl_Position = projectionMatrix * mvPosition;`,
 }
 
-export function flapMesh(flaps: Flap[], look: FlapLook): THREE.InstancedMesh {
+/**
+ * Flaps riding several bones in one draw call: `bone[i]` is flap i's bone, and `matrices[b]` (kept up to date by the
+ * caller every frame, after posing) takes bone b's rest-pose coordinates to the mesh's own space. Each flap is placed
+ * as if it hung under that bone, so the flaps of every bone share one mesh instead of one mesh per bone.
+ */
+export interface FlapRig {
+  bone: ArrayLike<number>
+  matrices: THREE.Matrix4[]
+}
+
+export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = null): THREE.InstancedMesh {
   const outline = look.mode === 'outline'
   const geo = flapGeometry(look)
   const normals = new Float32Array(flaps.length * 3)
   flaps.forEach((f, i) => normals.set(f.n, i * 3))
   geo.setAttribute('aN', new THREE.InstancedBufferAttribute(normals, 3))
+  if (rig) geo.setAttribute('aBone', new THREE.InstancedBufferAttribute(Float32Array.from(rig.bone), 1))
   if (outline) {
     const dirs = new Float32Array(flaps.length * 3)
     const params = new Float32Array(flaps.length * 4)
@@ -144,29 +155,44 @@ export function flapMesh(flaps: Flap[], look: FlapLook): THREE.InstancedMesh {
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })
   const sil = look.silhouette
+  // rigged: every use of instanceMatrix (the flap's root and, in three's own chunks, its normal) takes the bone's
+  // matrix too (a macro is never expanded inside itself, so the attribute stays reachable); and the outline and
+  // silhouette frames turn the flap's rest-pose normal and direction by it
+  const boneUniform = rig ? { value: rig.matrices } : null
+  const rigHead = rig
+    ? `
+    attribute float aBone;
+    uniform mat4 uBones[${rig.matrices.length}];
+    #define instanceMatrix (uBones[int(aBone + 0.5)] * instanceMatrix)`
+    : ''
+  const restMV = rig ? 'mat3(modelViewMatrix * uBones[int(aBone + 0.5)])' : 'mat3(modelViewMatrix)'
   material.onBeforeCompile = (shader) => {
     // both sides of a flap are lit as its outer face: seen from behind they'd otherwise go dark
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
     )
+    if (boneUniform) shader.uniforms.uBones = boneUniform
     if (outline) {
       const o = sil ?? { lo: 0.25, hi: 0.5, min: 0 }
       shader.uniforms.uSil = { value: new THREE.Vector3(o.lo, o.hi, o.min) }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${OUTLINE_VERTEX.head}`)
-        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${OUTLINE_VERTEX.frame}`)
+        .replace('#include <common>', `#include <common>${rigHead}${OUTLINE_VERTEX.head}`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${OUTLINE_VERTEX.frame.replaceAll('mat3(modelViewMatrix)', restMV)}`)
         // lit like the surface at the outline, turned a little toward the viewer
         .replace('#include <normal_vertex>', `#include <normal_vertex>\n    vNormal = normalize(fF + fN * 0.5);`)
         .replace('#include <project_vertex>', OUTLINE_VERTEX.project)
       return
     }
-    if (!sil) return
+    if (!sil) {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${rigHead}`)
+      return
+    }
     shader.uniforms.uSil = { value: new THREE.Vector3(sil.lo, sil.hi, sil.min) }
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>
+        `#include <common>${rigHead}
         attribute vec3 aN;
         uniform vec3 uSil;`,
       )
@@ -175,13 +201,14 @@ export function flapMesh(flaps: Flap[], look: FlapLook): THREE.InstancedMesh {
         `#include <begin_vertex>
         {
           vec4 root = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          vec3 nv = normalize(mat3(modelViewMatrix) * aN);
+          vec3 nv = normalize(${restMV} * aN);
           float facing = abs(dot(nv, normalize(-root.xyz)));
           transformed *= mix(1.0, uSil.z, smoothstep(uSil.x, uSil.y, facing));
         }`,
       )
   }
-  material.customProgramCacheKey = () => (outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps')
+  const key = outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps'
+  material.customProgramCacheKey = () => (rig ? `${key}-rig${rig.matrices.length}` : key)
   const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, flaps.length))
   const x = new THREE.Vector3()
   const y = new THREE.Vector3()
