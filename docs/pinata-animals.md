@@ -407,6 +407,12 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   fiesta (A with a longer upright neck, alebrije colours, a marigold zig-zag on the flank) → the user picked B with
   C's zig-zag, and said every variant's legs sat too far back → final pass (the legs 0.22 forward, under the middle
   of the body; the eat clip's neck bent further to still reach the grass). About 0.52 M tokens, ~27 min of loop.
+  Xolo (a xoloitzcuintle, the Mexican hairless dog) in 2 passes: variants A Xolo de piedra (the lean show dog, slate
+  grey, head high), B Xolito (toy-like: bigger head and ears, shorter muzzle and legs, terracotta with pink mottles), C
+  Xólotl (an ofrenda dog: longer and lower, charcoal, fuchsia ear cups, a marigold crest and petal ruff, tail rings) →
+  the user took C's colours on a shape halfway between A and B and found the ears too big in all three → final pass
+  (every shape number the A/B midpoint, the ears ~70% of A's height and broad-based). About 0.62 M tokens, ~38 min of
+  loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -500,6 +506,9 @@ Shape
 - A heavy animal (the vaca) reads heavy from the barrel's depth, not the legs' length: when the legs look short,
   deepen the belly and brisket (body depth ≈ leg length for cattle) instead of stretching the legs, which reads as a calf.
 - Ears need real volume and a real cup.
+- Bat ears (the xolo): briefed as "huge", all three variants came out too big (tall and narrow, a fennec's or a
+  jackal's); the user wanted them smaller. Brief them about a head-length above the skull, broad at the base and
+  splayed in a V; a new `earW` (width over length) keeps them triangles as they shrink.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
   a crest that starts on the back must grow out of the body as a blended ridge, or it reads as a loose sheet with
   tile shards along the spine. Make it clearly taller than the core it sits on, or the tail reads as a paddle.
