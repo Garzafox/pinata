@@ -104,8 +104,9 @@ const BLOBS = 32
  * Blob shadows under everything in the scene tagged `userData.perf === tag` (the piñatas and the gardener): one soft
  * disc per direct child of that group (each is one walker, moved as a whole), sized to it, sitting on the ground under
  * it and fading as it rises (a monarca in flight casts a faint, small one). One instanced draw for all of them.
+ * `ground` gives the height beyond the plot where the page has its own land (the park); the jardín's hills otherwise.
  */
-export function BlobShadows({ field, tag = 'piñatas' }: { field: Heightfield; tag?: string }) {
+export function BlobShadows({ field, tag = 'piñatas', ground: groundAt }: { field: Heightfield; tag?: string; ground?: (x: number, z: number) => number }) {
   const scene = useThree((st) => st.scene)
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(
@@ -155,7 +156,7 @@ export function BlobShadows({ field, tag = 'piñatas' }: { field: Heightfield; t
       }
       // nothing drawn yet (its model still on its way): no shadow either
       if (size.empty) continue
-      const ground = Math.abs(v.x) < HALF && Math.abs(v.z) < HALF ? field.at(v.x, v.z) : hills(v.x, v.z)
+      const ground = Math.abs(v.x) < HALF && Math.abs(v.z) < HALF ? field.at(v.x, v.z) : groundAt ? groundAt(v.x, v.z) : hills(v.x, v.z)
       const lift = Math.max(0, v.y - ground)
       const k = THREE.MathUtils.clamp(1 - lift / 3, 0.25, 1)
       m4.compose(v.set(v.x, ground + 0.03, v.z), q, s.setScalar(size.r * 2 * (0.6 + 0.4 * k)))

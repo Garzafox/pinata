@@ -2,7 +2,7 @@
 // outfit made in the Vestidor (../vestidor), held by the page (Garden) and passed down, so it can re-dress the
 // gardener the moment the Vestidor closes. Tap or click the ground to walk there;
 // on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
-// pieces, and to the park round the plot (60 m out). The camera follows it: whatever angle and distance you've orbited
+// pieces, and to the park round the plot (60 m out, or wherever the page's `world` allows). The camera follows it: whatever angle and distance you've orbited
 // to, it keeps them as the gardener moves.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -25,12 +25,20 @@ export interface GardenerState {
 }
 export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
 
+/** the world past the plot, when the page has one (the park, ../parque): its ground's height, and where you may walk.
+ * Without it, the jardín's hills, 60 m out. */
+export interface World {
+  ground: (x: number, z: number) => number
+  walkable: (x: number, z: number) => boolean
+}
+
 export function Gardener({
   state,
   field,
   blocked,
   active,
   outfit,
+  world,
 }: {
   state: GardenerState
   field: Heightfield
@@ -39,6 +47,8 @@ export function Gardener({
   active: boolean
   /** what it wears, from the Vestidor (Garden holds it, reloading it when the Vestidor closes) */
   outfit: Outfit
+  /** the park round the plot (see World) */
+  world?: World
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
@@ -59,8 +69,9 @@ export function Gardener({
     }
   }, [])
 
-  const groundY = (x: number, z: number) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? field.at(x, z) : hills(x, z))
-  const passable = (x: number, z: number) => Math.hypot(x, z) < REACH && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
+  const groundY = (x: number, z: number) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? field.at(x, z) : world ? world.ground(x, z) : hills(x, z))
+  const passable = (x: number, z: number) =>
+    (world ? world.walkable(x, z) : Math.hypot(x, z) < REACH) && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
   const fwd = useMemo(() => new THREE.Vector3(), [])
 
   useFrame((_, raw) => {

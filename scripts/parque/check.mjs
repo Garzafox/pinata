@@ -276,6 +276,14 @@ try {
     assert.ok(m.walkable(0.5, 0.5) && !m.walkable(1.5, 0.5) && !m.walkable(-3, 0))
     assert.ok(m.contains(1, 0.5) && !m.contains(3, 0.5))
   })
+  // ── the jardín hooks ────────────────────────────────────────────────────────────────────────────────────────────
+  await check('jardín: loopGeometry with the hills is the skirt, vertex for vertex', async () => {
+    const K = await load('/src/pinata/prototype/jardin/skirt.ts')
+    const T = await load('/src/pinata/prototype/jardin/terrain.ts')
+    const a = K.skirtGeometry().attributes.position.array
+    const b = K.loopGeometry([[11, 0.25], [11.5, 0.5], [12.5, 0.5]], T.hills, T.hillNormal).attributes.position.array
+    assert.deepEqual(Array.from(b), Array.from(a.slice(0, b.length)))
+  })
 } finally {
   await server.close()
 }

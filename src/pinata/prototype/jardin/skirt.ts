@@ -37,16 +37,26 @@ function loop(d: number, s: number): [number, number][] {
   return pts
 }
 
+/** the land round the shaped ground: the jardín's loops over its hills */
 export function skirtGeometry() {
+  return loopGeometry(LOOPS, hills, hillNormal)
+}
+
+/**
+ * Square loops of vertices round the origin, each at its own half-width and spacing, stitched loop to loop, standing on
+ * `height` with `normal`'s normals. The first loop at SPAN / 2 and 0.25 m meets the heightfield's edge vertex for vertex.
+ * (The park, ../parque, builds its own collar with this.)
+ */
+export function loopGeometry(loops: [number, number][], height: (x: number, z: number) => number, normal: (x: number, z: number) => THREE.Vector3) {
   const pos: number[] = []
   const nor: number[] = []
   const idx: number[] = []
-  const loops = LOOPS.map(([d, s]) => {
+  const rings = loops.map(([d, s]) => {
     const start = pos.length / 3
     const pts = loop(d, s)
     for (const [x, z] of pts) {
-      pos.push(x, hills(x, z), z)
-      const n = hillNormal(x, z)
+      pos.push(x, height(x, z), z)
+      const n = normal(x, z)
       nor.push(n.x, n.y, n.z)
     }
     return { start, n: pts.length }
@@ -61,9 +71,9 @@ export function skirtGeometry() {
     else idx.push(a, c, b)
   }
   // stitch each loop to the next, walking both round by how far along they are
-  for (let l = 0; l < loops.length - 1; l++) {
-    const A = loops[l]!
-    const B = loops[l + 1]!
+  for (let l = 0; l < rings.length - 1; l++) {
+    const A = rings[l]!
+    const B = rings[l + 1]!
     let i = 0
     let j = 0
     while (i < A.n || j < B.n) {

@@ -10,7 +10,7 @@ import { buildCards, crepeMaterial, pompomCards } from './crepe'
 import { type Heightfield, SPAN, WATER, hills } from './terrain'
 
 /** a tuft of paper blades: each one thin tapered triangle, leaning out from the clump, in four greens */
-function tuftGeometry(blades = 7, height = 0.34) {
+export function tuftGeometry(blades = 7, height = 0.34) {
   const greens = ['#3cb44a', '#2e9a45', '#62c85a', '#9ad34a'].map((c) => new THREE.Color(c))
   const pos: number[] = []
   const col: number[] = []
