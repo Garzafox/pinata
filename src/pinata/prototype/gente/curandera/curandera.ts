@@ -68,7 +68,7 @@ function keepUv(g: THREE.BufferGeometry) {
 }
 
 // ── the mask ─────────────────────────────────────────────────────────────────────────────────────────────────────
-function mask(K: Kit) {
+export function mask(K: Kit) {
   const [cx, cy] = [MASK_C[0], MASK_C[1]]
   // a round head, the face a fuller dome on its front
   const core: Part[] = [ellipsoid('head', MASK_C, [0.155, 0.185, 0.166], 0), ellipsoid('face', [0.07, cy - 0.01, 0], [0.13, 0.176, 0.156], 0.04)]
@@ -131,7 +131,7 @@ function mask(K: Kit) {
 }
 
 // ── hair ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-function hair(K: Kit) {
+export function hair(K: Kit) {
   // combed down flat at the nape under the mask; two braids down the back, over the rebozo, tied with red ribbon
   K.rigid('hair', meshOf([cut(ellipsoid('nape', [-0.012, 1.39, 0], [0.072, 0.09, 0.082], 0), [0.008, 0, 0], [1, 0, 0])], { h: 0.005 }))
   const lobes: Part[] = []

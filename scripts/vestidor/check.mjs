@@ -61,6 +61,10 @@ try {
     'pinatero.pantalon': { slot: 'bottom', keys: ['pants'] },
     'pinatero.mandil': { slot: 'extra', keys: ['apron', 'bristle', 'ferrule', 'scissors', 'strings', 'wood'] },
     'pinatero.huaraches': { slot: 'shoes', keys: ['sole'] },
+    'curandera.sol': { slot: 'mask', keys: ['hair', 'mask', 'moon', 'ribbon'] },
+    'curandera.blusa': { slot: 'top', keys: ['blouse', 'sleeve'] },
+    'curandera.enredo': { slot: 'bottom', keys: ['faja', 'skirt'], fringes: ['fajaEnds'] },
+    'curandera.rebozo': { slot: 'extra', keys: ['rebozo'], fringes: ['rebozoEnds'] },
   }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
