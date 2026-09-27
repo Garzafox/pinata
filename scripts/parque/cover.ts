@@ -21,9 +21,9 @@ export function classify(r: number, g: number, b: number): number {
   const min = Math.min(r, g, b)
   const v = max / 255
   const s = max ? (max - min) / max : 0
-  if (s < 0.25 || v > 0.82) return COVER.paved
-  if (g >= r && g > b) return v < 0.28 ? COVER.canopy : COVER.lawn
-  if (r > b + 40) return v < 0.3 ? COVER.canopy : COVER.dry
+  if (s < 0.22 || v > 0.82) return COVER.paved
+  if (g >= r && g > b) return v < 0.25 ? COVER.canopy : COVER.lawn
+  if (r > b + 30) return v < 0.3 ? COVER.canopy : COVER.dry
   return COVER.paved
 }
 

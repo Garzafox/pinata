@@ -114,9 +114,10 @@ try {
   const { PNG } = (await import('pngjs')).default
   const readCover = (png, rect) => {
     const img = PNG.sync.read(fs.readFileSync(png))
+    const cell = 2
     const cls = (x, z) => {
-      const i = Math.floor((x - rect.x0) / 2)
-      const j = Math.floor((z - rect.z0) / 2)
+      const i = Math.floor((x - rect.x0) / cell)
+      const j = Math.floor((z - rect.z0) / cell)
       if (i < 0 || j < 0 || i >= img.width || j >= img.height) return -1
       return Math.round(img.data[(j * img.width + i) * 4] / C.COVER_STEP)
     }
@@ -132,7 +133,28 @@ try {
         }
       return hit / n
     }
-    return { img, cls, share }
+    // the share of cells whose centre falls inside any of `rings`, pooled (not averaged per ring), whose class is in `classes`
+    const pooled = (rings, classes) => {
+      let n = 0
+      let hit = 0
+      for (const ring of rings) {
+        const b = G.bbox(ring)
+        const i0 = Math.floor((b.x0 - rect.x0) / cell)
+        const i1 = Math.ceil((b.x1 - rect.x0) / cell)
+        const j0 = Math.floor((b.z0 - rect.z0) / cell)
+        const j1 = Math.ceil((b.z1 - rect.z0) / cell)
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const x = rect.x0 + (i + 0.5) * cell
+            const z = rect.z0 + (j + 0.5) * cell
+            if (!G.inside([x, z], ring)) continue
+            n++
+            if (classes.includes(cls(x, z))) hit++
+          }
+      }
+      return hit / n
+    }
+    return { img, cls, share, pooled }
   }
   if (fs.existsSync('src/pinata/prototype/parque/data/cover-traced.json')) {
     const meta = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/cover-traced.json', 'utf8'))
@@ -149,6 +171,23 @@ try {
     await check('traced cover: the NW meadow is open grass', () => {
       const s = traced.share([C.COVER.lawn, C.COVER.dry], -160, -550, 40)
       assert.ok(s > 0.5, `grass ${s.toFixed(2)}`)
+    })
+    // ground truth from OSM: closed ways tagged as parking or as garden/grass/flowerbed, pooled over every cell whose
+    // centre falls inside one of them (not one spot check each — a guard against overfitting to the 3 spots above)
+    const fence = F.fenceRing(osm, frame.project)
+    const wayRing = (id) => F.openRing(F.way(osm, id).geometry.map((g) => frame.project(g.lat, g.lon)))
+    const insideFence = (ring) => G.inside(G.centroid(ring), fence)
+    const PARKING_WAYS = [143126292, 175305233, 307782059, 431291261, 866930212, 1121947591] // amenity=parking
+    const GREEN_WAYS = [633422554, 718973976, 1105421705, 1262980989, 1516624776] // landuse=grass, leisure=garden, landuse=flowerbed
+    const parkingRings = PARKING_WAYS.map(wayRing).filter(insideFence)
+    const greenRings = GREEN_WAYS.map(wayRing).filter(insideFence)
+    await check('traced cover: OSM parking lots (pooled) read mostly paved', () => {
+      const s = traced.pooled(parkingRings, [C.COVER.paved])
+      assert.ok(s > 0.5, `paved ${s.toFixed(2)}`)
+    })
+    await check('traced cover: OSM gardens, grass and flowerbeds (pooled) read mostly not paved', () => {
+      const s = traced.pooled(greenRings, [C.COVER.lawn, C.COVER.dry, C.COVER.canopy])
+      assert.ok(s > 0.6, `not paved ${s.toFixed(2)}`)
     })
   }
 } finally {
