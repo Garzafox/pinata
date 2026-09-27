@@ -726,7 +726,7 @@ export class TreeRig {
     this.proxy.geometry.dispose()
     ;(this.proxy.material as THREE.Material).dispose()
     this.hang.dispose()
-    this.root.removeFromParent()
+    // not removed from the scene here: the page's <primitive> does that when it unmounts
   }
 }
 

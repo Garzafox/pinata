@@ -14,6 +14,9 @@ import { Fx } from './pieces'
 import type { Action, Hub } from './settings'
 import { TreeRig } from './tree'
 
+/** the worlds whose effect is mounted (see the disposal in Motion) */
+const LIVE = new Set<Director>()
+
 /** steps the world: first in the frame, before Dressed poses the rig from the clip it sets */
 function Step({ world }: { world: Director }) {
   useFrame((_, dt) => world.update(dt))
@@ -57,10 +60,18 @@ export function Motion({
       reset: () => world.reset(),
     }
     if (import.meta.env.DEV) (window as unknown as { __arboles: unknown }).__arboles = world
+    LIVE.add(world)
     return () => {
       hub.cmd = null
-      for (const t of world.trees) t.dispose()
-      world.fx.dispose()
+      // Freed only once it's really gone: effects can be torn down and run again on a world that's still drawn (a
+      // style switch through the router did, leaving every tree disposed and out of the scene), so wait a tick and
+      // free it only if it didn't come back.
+      LIVE.delete(world)
+      setTimeout(() => {
+        if (LIVE.has(world)) return
+        for (const t of world.trees) t.dispose()
+        world.fx.dispose()
+      }, 0)
     }
   }, [world, hub])
 
