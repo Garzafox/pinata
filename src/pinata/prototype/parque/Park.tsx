@@ -12,6 +12,7 @@ import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { BlobShadows, ShadowMap, Resolution, defaultQuality, isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
 import { type Outfit, loadOutfit } from '../vestidor/outfit'
+import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
 import { Buildings } from './buildings'
 import { type Chunk, chunksOver } from './chunks'
 import type { ParkData } from './data/types'
@@ -76,6 +77,7 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
   }, [park])
   const [outfit] = useState<Outfit>(loadOutfit)
   const [fly, setFly] = useState(false)
+  const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   useHotkeys((k) => k === 'f' && setFly((f) => !f))
   const perf = usePerf()
   const quality = useMemo(defaultQuality, [])
@@ -93,10 +95,11 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
         <PresetPlot plot={plot} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
-          <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly} outfit={outfit} world={world} />
+          <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} />
         </group>
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} /> : <Follow state={gardener} explore controls={controls as never} />}
+        {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
         <Where gardener={gardener} park={park} out={where} />
         <Resolution max={quality.dpr} />
         <ShadowMap enabled stamp={() => []} live={() => false} />
@@ -110,6 +113,7 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
         <p className={s.where} ref={where} />
       </div>
       <PerfPanel perf={perf} />
+      {rows && <ParkBenchResults rows={rows} />}
     </div>
   )
 }

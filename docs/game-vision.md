@@ -38,8 +38,12 @@ the player's home plot:
 - **The north-west meadow** by gate A3: about 3.4 ha of open lawn.
 - **The south woodland**: about 3.7 ha of dense grove between Horno 3 and Av. Constitución.
 
-The garden prototype already puts the Cerro de la Silla on the horizon and a Horno 3 silhouette in the distance, but in
-made-up places. Laying out the real park from the research is still to do.
+The park is laid out at real scale on `/prototype/parque` (spec: `superpowers/specs/2026-09-26-fundidora-park-design.md`):
+the home plot is in the north-west meadow (Zona Oriente is kept free for later plans), the whole main body is walkable,
+the paths, water, buildings, chimneys and gates come from OpenStreetMap, the trees and lawns from a satellite trace with a
+hand-edited layer, and the city and mountains stand round it at their real bearings. Buildings and trees are
+placeholders until the look rounds; Horno 3, the chimneys, Nave Lewis and Arena Monterrey get papercraft models of their
+own. Sources to credit are listed in [`credits.md`](credits.md).
 
 ## 3. The loops
 
@@ -61,7 +65,7 @@ their own: each gets built when a step needs it (flora and building pieces in st
 
 | Step | What | Status |
 | --- | --- | --- |
-| 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | walk mode done (the gardener explores the plot and hills; B edits); next: the real map |
+| 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | the real park walkable at 1:1 (/prototype/parque: the NW meadow plot, OSM paths, water, buildings, satellite trees, placeholders for looks); next: the look rounds, then riding the caballo |
 | 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5): five piñatas; next: saving, a day |
 | 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
 | 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
