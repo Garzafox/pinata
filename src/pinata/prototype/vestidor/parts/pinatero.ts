@@ -217,9 +217,9 @@ export function huaraches(K: Kit) {
 }
 
 export const PINATERO: PartDef[] = [
-  { key: 'pinatero.estrella', slot: 'mask', name: 'Estrella', from: 'Piñatero', colors: ['#f9c242', '#ff7384', '#33180f'], build: estrella },
-  { key: 'pinatero.camisa', slot: 'top', name: 'Camisa de rayas', from: 'Piñatero', colors: ['#db4233', '#f5ebd6', '#29336b'], sleeve: CAMISA_SLEEVE, build: camisa },
-  { key: 'pinatero.pantalon', slot: 'bottom', name: 'Pantalón índigo', from: 'Piñatero', colors: ['#303d6b', '#5c70a3', '#303d6b'], legsFrom: PANTALON_LEGS_FROM, stride: 1, build: pantalon },
-  { key: 'pinatero.mandil', slot: 'extra', name: 'Mandil', from: 'Piñatero', colors: ['#dbcca8', '#9e3329', '#ff408f'], build: mandil },
-  { key: 'pinatero.huaraches', slot: 'shoes', name: 'Huaraches', from: 'Piñatero', colors: ['#7a4a26', '#7a4a26', '#7a4a26'], build: huaraches },
+  { key: 'pinatero.estrella', slot: 'mask', name: 'Estrella', from: 'Piñatero', colors: ['#f9c242', '#ff7384', '#33180f'], tints: 3, build: estrella },
+  { key: 'pinatero.camisa', slot: 'top', name: 'Camisa de rayas', from: 'Piñatero', colors: ['#db4233', '#f5ebd6', '#29336b'], sleeve: CAMISA_SLEEVE, tints: 3, build: camisa },
+  { key: 'pinatero.pantalon', slot: 'bottom', name: 'Pantalón índigo', from: 'Piñatero', colors: ['#303d6b', '#5c70a3', '#303d6b'], legsFrom: PANTALON_LEGS_FROM, stride: 1, tints: 2, build: pantalon },
+  { key: 'pinatero.mandil', slot: 'extra', name: 'Mandil', from: 'Piñatero', colors: ['#dbcca8', '#9e3329', '#ff408f'], tints: 3, build: mandil },
+  { key: 'pinatero.huaraches', slot: 'shoes', name: 'Huaraches', from: 'Piñatero', colors: ['#7a4a26', '#7a4a26', '#7a4a26'], tints: 1, build: huaraches },
 ]

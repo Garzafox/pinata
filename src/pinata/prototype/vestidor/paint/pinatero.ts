@@ -3,17 +3,8 @@
 import * as THREE from 'three'
 import { type Materials, type PaintedEyes, paintMaterial, plainMaterial } from '../../humano/paint'
 import { APRON, CONE, OLLA_SPEC, PANTS, SHIRT, SLEEVE, STRINGS } from '../../gente/pinatero/paint'
-import { type ColorUniforms, withColors } from './colors'
+import { type ColorUniforms, plainFrom, withColors } from './colors'
 import type { PartLook } from './index'
-
-const plainFrom = (u: ColorUniforms, which: keyof ColorUniforms, roughness: number) => {
-  const m = plainMaterial('#ffffff', roughness)
-  const v = u[which].value
-  // plain materials take the colour directly (converted from sRGB), kept in step by the page (see Dressed)
-  m.userData.colorFrom = which
-  m.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace)
-  return m
-}
 
 export const PINATERO_LOOKS: Record<string, PartLook> = {
   'pinatero.estrella': {
@@ -74,7 +65,7 @@ export const PINATERO_LOOKS: Record<string, PartLook> = {
   },
   'pinatero.huaraches': {
     paint(_env, u) {
-      return { mats: { sole: plainFrom(u, 'uPrimary', 0.7) }, eyes: null }
+      return { mats: { sole: plainFrom('huaraches sole', u, 'uPrimary', 0.7) }, eyes: null }
     },
   },
 }

@@ -2,7 +2,7 @@
 // GLSL works in), and `withColors`, which makes a part's paint from its character's PaintSpec by swapping chosen GLSL
 // colour literals for those uniforms.
 import * as THREE from 'three'
-import type { PaintSpec } from '../../humano/paint'
+import { type PaintSpec, plainMaterial } from '../../humano/paint'
 import type { Colors } from '../contract'
 
 export interface ColorUniforms {
@@ -26,14 +26,20 @@ export function setColors(u: ColorUniforms, c: Colors) {
 /** literals asked to be replaced that weren't in their spec (the checks read this) */
 export const REPLACED = { misses: [] as string[] }
 
+/** every uniform a part really swapped in (its GLSL literal found and replaced, or a plain material tied to it with
+ * `plainFrom`), one entry per swap, in call order — the checks compare this against PartDef.tints */
+export const SWAPPED: { name: string; uniform: keyof ColorUniforms }[] = []
+
 /**
  * `spec` with each GLSL literal in `swap` replaced by its uniform ('uPrimary', 'uSecondary', 'uAccent'), and those
- * uniforms declared and bound to `u`. A literal that isn't found is recorded in REPLACED.misses.
+ * uniforms declared and bound to `u`. A literal that isn't found is recorded in REPLACED.misses; one that is found is
+ * recorded in SWAPPED.
  */
 export function withColors(name: string, spec: PaintSpec, swap: [string, keyof ColorUniforms][], u: ColorUniforms): PaintSpec {
   let paint = spec.paint
   for (const [lit, uni] of swap) {
     if (!paint.includes(lit)) REPLACED.misses.push(`${name}: ${lit}`)
+    else SWAPPED.push({ name, uniform: uni })
     paint = paint.split(lit).join(uni)
   }
   return {
@@ -41,4 +47,17 @@ export function withColors(name: string, spec: PaintSpec, swap: [string, keyof C
     paint: `uniform vec3 uPrimary;\nuniform vec3 uSecondary;\nuniform vec3 uAccent;\n${paint}`,
     uniforms: { ...(spec.uniforms ?? {}), ...u },
   }
+}
+
+/**
+ * A plain (untextured) material whose colour tracks `u[which]` directly, no GLSL swap needed (Dressed keeps it in
+ * step every frame via its `colorFrom` tag). Recorded in SWAPPED like a GLSL swap, for the same tints check.
+ */
+export function plainFrom(name: string, u: ColorUniforms, which: keyof ColorUniforms, roughness: number): THREE.MeshStandardMaterial {
+  const m = plainMaterial('#ffffff', roughness)
+  const v = u[which].value
+  m.userData.colorFrom = which
+  m.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace)
+  SWAPPED.push({ name, uniform: which })
+  return m
 }

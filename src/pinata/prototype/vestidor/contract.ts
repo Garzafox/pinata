@@ -4,7 +4,7 @@
 // bottom's waistband rises to WAIST_Y over it, grown WAIST_G. Extras (an apron, a rebozo) grow from the torso at
 // EXTRA_G and, below the waist, from `bottomEnvelope`, the widest bottom's outline, so they clear trousers and a long
 // skirt alike. A top declares its sleeve (where bare arms start), a bottom where bare legs start and its stride.
-import { type Part, ellipsoid, squashed, tube } from '../paper/sdf'
+import { type Part, squashed, tube } from '../paper/sdf'
 import { type BoneDef, type Fringe, type Kit, type Piece, BELLY, CHEST, cut, shoulders, unionOf } from '../humano/body'
 
 export type Slot = 'mask' | 'top' | 'bottom' | 'dress' | 'shoes' | 'extra'
@@ -57,9 +57,8 @@ export interface PartDef {
   legsFrom?: number
   /** bottoms and dresses: stride in the walk (a long skirt ~0.66) */
   stride?: number
+  /** how many of primary, secondary and accent its paint really swaps in (the Vestidor shows only these rows) */
+  tints: 1 | 2 | 3
   /** add its pieces to K (all rigid on 'head' for a mask) */
   build(K: Kit): void
 }
-
-/** a head-sized ellipsoid, for checks that a mask sits on the head */
-export const HEAD_REGION = ellipsoid('headRegion', [0.03, 1.55, 0], [0.4, 0.55, 0.4], 0)

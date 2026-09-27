@@ -99,6 +99,16 @@ try {
     // withColors records a miss here instead of throwing, so this reports them all
     assert.deepEqual(REPLACED.misses, [])
   })
+  await check('paint: every part swaps in exactly as many colours as it declares (PartDef.tints), not fewer', async () => {
+    const { SWAPPED } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
+    for (const [key, def] of Object.entries(PARTS)) {
+      const look = LOOKS[key]
+      const before = SWAPPED.length
+      look.paint(null, colorUniforms(def.colors))
+      const used = new Set(SWAPPED.slice(before).map((x) => x.uniform))
+      assert.equal(used.size, def.tints, `${key}: tints=${def.tints} but swapped ${used.size} (${[...used].join(', ') || 'none'})`)
+    }
+  })
   const O = await load('/src/pinata/prototype/vestidor/outfit.ts')
   await check('outfit: the default wears one part per slot it fills, all real parts', () => {
     const o = O.DEFAULT_OUTFIT
@@ -115,6 +125,12 @@ try {
   await check('outfit: normalize accepts junk', () => {
     assert.deepEqual(O.normalize(null), O.DEFAULT_OUTFIT)
     assert.deepEqual(O.normalize('x'), O.DEFAULT_OUTFIT)
+  })
+  await check('outfit: decodeOutfit falls back on bad base64 or bad JSON, never throws (?o= from the URL)', () => {
+    assert.deepEqual(O.decodeOutfit('%%bad'), O.loadOutfit())
+    assert.deepEqual(O.decodeOutfit(btoa('{oops')), O.loadOutfit())
+    // a well-formed outfit still round-trips
+    assert.deepEqual(O.decodeOutfit(btoa(JSON.stringify(O.DEFAULT_OUTFIT))), O.DEFAULT_OUTFIT)
   })
   await check('outfit: skin follows the top and the bottom', () => {
     const a = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'pinatero.camisa', bottom: 'pinatero.pantalon' })

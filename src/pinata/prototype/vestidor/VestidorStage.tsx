@@ -131,7 +131,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
                 </div>
                 {part && (
                   <div className={s.colors}>
-                    {([0, 1, 2] as const).map((i) => (
+                    {([0, 1, 2] as const).slice(0, part.tints).map((i) => (
                       <div key={i} className={s.swatches} role="radiogroup" aria-label={`${part.name}: color ${i + 1}`}>
                         {PALETTE.map((c) => (
                           <button
@@ -176,7 +176,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
           </div>
         </aside>
       )}
-      {!shot && <PerfPanel perf={perf} />}
+      {!shot && <PerfPanel perf={perf} startOpen={false} />}
     </div>
   )
 }

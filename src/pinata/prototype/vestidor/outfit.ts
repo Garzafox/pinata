@@ -92,6 +92,15 @@ export function randomOutfit(rand: () => number = Math.random): Outfit {
   })
 }
 
+/** decodes ?o=<base64 JSON outfit>: bad base64 or bad JSON falls back to the saved (or default) outfit, never throws */
+export function decodeOutfit(o: string): Outfit {
+  try {
+    return normalize(JSON.parse(atob(o)))
+  } catch {
+    return loadOutfit()
+  }
+}
+
 export function loadOutfit(): Outfit {
   try {
     const raw = globalThis.localStorage?.getItem(STORE_KEY)
