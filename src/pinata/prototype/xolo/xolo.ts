@@ -1607,8 +1607,10 @@ export function eatPose(t: number, headYaw = 0, a: XoloAmount = XOLO_AMOUNT): Xo
 /** one bow (s): down, bouncing, back up, a pause */
 const BOW = 5
 /** the play bow: the chest down on the fore arms (the body pitched about the hind hips, rad), the upper arms turned
- * back to stand under the shoulders, the fore arms flat along the ground (rad), the head up, the tail up and wagging */
-export const BOW_POSE = { rear: -0.62, foreHip: 0.05, foreKnee: -1.5, wrist: 1.4, neck: 0.6, nod: 0.3 }
+ * back to stand under the shoulders, the fore arms flat along the ground (rad), the head raised only enough to look
+ * ahead at its playmate (lifted to the sky, nose up, it read as sad), the tail up and wagging; `pant` opens the jaw
+ * into a panting grin (rad) */
+export const BOW_POSE = { rear: -0.62, foreHip: 0.05, foreKnee: -1.5, wrist: 1.4, neck: 0.42, nod: 0.02, pant: 0.16 }
 
 /**
  * The play bow: the chest drops onto the fore arms, rear up (–0.6 s), a little bounce on the front with the tail
@@ -1634,11 +1636,14 @@ export function bowPose(t: number, headYaw = 0, a: XoloAmount = XOLO_AMOUNT): Xo
     breath: 1 + 0.01 * breath,
     rear: r,
     neck: a.head * (BOW_POSE.neck * down - 0.05 * bounce),
-    nod: a.head * (BOW_POSE.nod * down + 0.06 * bounce),
+    nod: a.head * (BOW_POSE.nod * down + 0.04 * bounce),
     headYaw: headYaw * (1 - down),
-    tilt: a.head * 0.12 * down * Math.sin(2 * Math.PI * 0.5 * u),
-    earBack: [a.ears * (-0.12 * down + 0.05 * bounce), a.ears * (-0.12 * down + 0.05 * bounce)],
-    earOut: [a.ears * 0.05 * down, a.ears * 0.05 * down],
+    tilt: a.head * 0.14 * down * Math.sin(2 * Math.PI * 0.5 * u),
+    // ears pricked up and forward, a little in: eager, not pinned back
+    earBack: [a.ears * (-0.2 * down + 0.04 * bounce), a.ears * (-0.2 * down + 0.04 * bounce)],
+    earOut: [a.ears * -0.08 * down, a.ears * -0.08 * down],
+    // a quick pant: the mouth open in a grin, never shut while bowing
+    jaw: a.head * down * (BOW_POSE.pant + 0.04 * Math.sin(2 * Math.PI * 3.2 * t)),
     // the hind legs turn back by as much as the body pitches (they stay upright); the fore legs fold flat
     hip: [-r + BOW_POSE.foreHip * down * a.legs, -r + BOW_POSE.foreHip * down * a.legs, -r, -r],
     knee: [BOW_POSE.foreKnee * down * a.legs, BOW_POSE.foreKnee * down * a.legs, 0, 0],
