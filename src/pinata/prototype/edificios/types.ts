@@ -7,11 +7,11 @@ import type * as THREE from 'three'
 export const BUILDINGS = ['horno3'] as const
 export type BuildingKey = (typeof BUILDINGS)[number]
 
-export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
+export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'] as const
 export type VariantKey = (typeof VARIANTS)[number]
 
-/** the stage's three camera views: at the base, across the plaza, and from the garden in the NW meadow */
-export const VIEWS = ['close', 'mid', 'far'] as const
+/** the stage's camera views: at the base, across the plaza, from the garden in the NW meadow, and from a drone overhead */
+export const VIEWS = ['close', 'mid', 'far', 'drone'] as const
 export type ViewKey = (typeof VIEWS)[number]
 
 export interface BuildingBuilt {

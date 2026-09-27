@@ -1,7 +1,7 @@
 // PROTOTYPE — the hero buildings' stage (/prototype/edificios): one landmark at real scale on the garden's paper ground,
 // in the style of one variant (?b=horno3&variant=A…, ◀ ▶ or ← / →), the gardener at its foot for scale, the park's haze
 // and mountains behind, and three views (1 at the base, 2 across the plaza, 3 from the garden 570 m away, to judge the
-// silhouette), with the perf panel (P) and the build's triangles and time. Each variant is its own file in
+// silhouette, 4 a drone overhead), with the perf panel (P) and the build's triangles and time. Each variant is its own file in
 // ./<building>/variants, loaded when chosen, so variants can be made in parallel without touching each other.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
@@ -27,6 +27,7 @@ const CAMERAS: Record<ViewKey, { cam: [number, number, number]; target: [number,
   close: { cam: [30, 2, 112], target: [0, 17, 0] },
   mid: { cam: [110, 28, 150], target: [0, 30, 0] },
   far: { cam: [GARDEN_VIEW[0], 4, GARDEN_VIEW[1]], target: [0, 35, 0] },
+  drone: { cam: [-20, 230, 90], target: [0, 0, 0] },
 }
 
 function useVariant(building: BuildingKey, key: VariantKey) {
@@ -155,11 +156,11 @@ export function Edificios({ building, variant }: { building: BuildingKey; varian
         <div className={s.views}>
           {VIEWS.map((k, n) => (
             <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
-              {n + 1} · {k === 'close' ? 'at the base' : k === 'mid' ? 'across the plaza' : 'from the garden'}
+              {n + 1} · {k === 'close' ? 'at the base' : k === 'mid' ? 'across the plaza' : k === 'far' ? 'from the garden' : 'drone'}
             </button>
           ))}
         </div>
-        <p>Drag: orbit · scroll: zoom · ← / →: variant · 1 2 3: view · P: perf</p>
+        <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · P: perf</p>
       </div>
       {import.meta.env.DEV && (
         <div className={s.bar}>
