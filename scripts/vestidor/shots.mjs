@@ -2,7 +2,7 @@
 // Needs the dev server on :3003. usage:
 //   node scripts/vestidor/shots.mjs <out-dir> default            the default outfit
 //   node scripts/vestidor/shots.mjs <out-dir> combos             every mask × top × bottom × extra (shoes fixed)
-//   node scripts/vestidor/shots.mjs <out-dir> originals          the Piñatero and the Curandera: the gente page and
+//   node scripts/vestidor/shots.mjs <out-dir> originals          the Piñatero, the Curandera, the Luchador: the gente page and
 //                                                                their outfit here, side by side, for before/after
 // Exits 1 on any page error or console error.
 import { mkdirSync } from 'node:fs'
@@ -29,10 +29,10 @@ async function shoot(url, file) {
 }
 
 const PARTS = {
-  mask: ['pinatero.estrella', 'curandera.sol'],
-  top: ['pinatero.camisa', 'curandera.blusa'],
-  bottom: ['pinatero.pantalon', 'curandera.enredo'],
-  extra: ['pinatero.mandil', 'curandera.rebozo', null],
+  mask: ['pinatero.estrella', 'curandera.sol', 'luchador.mascara'],
+  top: ['pinatero.camisa', 'curandera.blusa', 'luchador.camiseta'],
+  bottom: ['pinatero.pantalon', 'curandera.enredo', 'luchador.short'],
+  extra: ['pinatero.mandil', 'curandera.rebozo', 'luchador.capa', null],
 }
 const base = { dress: null, shoes: 'pinatero.huaraches', colors: {}, body: 'average' }
 
@@ -51,6 +51,8 @@ if (mode === 'originals') {
   await shoot(outfitUrl({ ...base, mask: 'pinatero.estrella', top: 'pinatero.camisa', bottom: 'pinatero.pantalon', extra: 'pinatero.mandil' }), 'pinatero-after')
   await shoot(`${BASE}/prototype/gente?variant=curandera&view=threequarter&freeze=1`, 'curandera-before')
   await shoot(outfitUrl({ ...base, mask: 'curandera.sol', top: 'curandera.blusa', bottom: 'curandera.enredo', extra: 'curandera.rebozo' }), 'curandera-after')
+  await shoot(`${BASE}/prototype/gente?variant=luchador&view=threequarter&freeze=1`, 'luchador-before')
+  await shoot(outfitUrl({ ...base, mask: 'luchador.mascara', top: 'luchador.camiseta', bottom: 'luchador.short', extra: 'luchador.capa', shoes: 'luchador.botas' }), 'luchador-after')
 }
 await browser.close()
 if (errors) process.exit(1)

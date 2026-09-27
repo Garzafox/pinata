@@ -3,12 +3,13 @@ import type * as THREE from 'three'
 import { type Materials, type PaintedEyes, plainMaterial } from '../../humano/paint'
 import type { ColorUniforms } from './colors'
 import { CURANDERA_LOOKS } from './curandera'
+import { LUCHADOR_LOOKS } from './luchador'
 import { PINATERO_LOOKS } from './pinatero'
 
 export interface PartLook {
   paint(env: THREE.Texture | null, colors: ColorUniforms): { mats: Materials; eyes: PaintedEyes | null }
 }
 
-export const LOOKS: Record<string, PartLook> = { ...PINATERO_LOOKS, ...CURANDERA_LOOKS }
+export const LOOKS: Record<string, PartLook> = { ...PINATERO_LOOKS, ...CURANDERA_LOOKS, ...LUCHADOR_LOOKS }
 
 export const skinMaterial = () => plainMaterial('#a06a45', 0.62)

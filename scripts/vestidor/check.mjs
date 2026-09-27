@@ -113,6 +113,11 @@ try {
     'curandera.blusa': { slot: 'top', keys: ['blouse', 'sleeve'] },
     'curandera.enredo': { slot: 'bottom', keys: ['faja', 'skirt'], fringes: ['fajaEnds'] },
     'curandera.rebozo': { slot: 'extra', keys: ['rebozo'], fringes: ['rebozoEnds'] },
+    'luchador.mascara': { slot: 'mask', keys: ['crest', 'face', 'mask'] },
+    'luchador.camiseta': { slot: 'top', keys: ['sleeve', 'tee'] },
+    'luchador.short': { slot: 'bottom', keys: ['shorts'] },
+    'luchador.botas': { slot: 'shoes', keys: ['boot'] },
+    'luchador.capa': { slot: 'extra', keys: ['cape', 'tie'] },
   }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
@@ -147,7 +152,7 @@ try {
       }
     }
   }
-  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'] }
+  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'] }
   for (const [key, pieces] of Object.entries(CLOTH))
     await check(`layers: ${key} lies inside what extras grow from`, () => {
       const under = C.extraUnder()
@@ -255,6 +260,18 @@ try {
     assert.equal(o.shoes, null)
     assert.ok(!O.worn(o).includes(null))
     assert.equal(O.skinRequest(o).legsTo, null)
+  })
+  await check('part luchador.capa: rides a cape bone of its own, and moves back as the gardener walks', () => {
+    const f = B.buildVestidor({ part: 'luchador.capa' })
+    assert.deepEqual(f.extraBones.map((b) => b.name), ['cape'])
+    const idx = f.pieces.find((p) => p.key === 'cape').geo.attributes.skinIndex.array
+    assert.ok([...idx].includes(BONES.length))
+    const move = PARTS['luchador.capa'].bones[0].move
+    for (let t = 0; t < 2; t += 0.1) assert.ok(move(t, 'walk', 1)[2] < 0, 'the cape swung forward')
+  })
+  await check('outfit: the luchador boots cover the leg to their top', () => {
+    const o = O.normalize({ ...O.DEFAULT_OUTFIT, bottom: 'luchador.short', shoes: 'luchador.botas' })
+    assert.deepEqual(O.skinRequest(o), { sleeve: -0.12, legsFrom: 0.515, legsTo: 0.365 })
   })
 } finally {
   await server.close()

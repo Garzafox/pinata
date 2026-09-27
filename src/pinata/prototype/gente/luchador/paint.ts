@@ -12,10 +12,10 @@ import { BOOT_TOP, CAPE_HEM, CRANIUM, EYES, MOUTH, type Opening, SHORTS_HEM, SLE
 const f4 = (x: number) => x.toFixed(4)
 const v3 = (p: readonly number[]) => `vec3(${p.map(f4).join(', ')})`
 
-const BLUE = 'vec3(0.10, 0.36, 0.90)'
-const GOLD = 'vec3(1.00, 0.74, 0.16)'
-const WHITE = 'vec3(0.97, 0.96, 0.93)'
-const SKIN = 'vec3(0.78, 0.54, 0.37)'
+export const BLUE = 'vec3(0.10, 0.36, 0.90)'
+export const GOLD = 'vec3(1.00, 0.74, 0.16)'
+export const WHITE = 'vec3(0.97, 0.96, 0.93)'
+export const SKIN = 'vec3(0.78, 0.54, 0.37)'
 
 /** an opening's frame as GLSL constants: centre, up, across, radii (height, width) */
 const openingGlsl = (name: string, o: Opening) => `
@@ -101,7 +101,7 @@ float slitAt(vec3 p) {
   return step(p.x - CC.x, -0.06) * step(1.33, p.y) * step(p.y, 1.63) * fill(abs(vb) - 0.0035);
 }`
 
-const MASK: PaintSpec = {
+export const MASK: PaintSpec = {
   paint: /* glsl */ `
   ${MASK_DESIGN}
   vec4 paint(vec3 p, vec3 n) {
@@ -123,7 +123,7 @@ const MASK: PaintSpec = {
 }
 
 // ── his face, behind the openings: big eyes that glance and blink, a grin ────────────────────────────────────────
-const FACE: PaintSpec = {
+export const FACE: PaintSpec = {
   paint: /* glsl */ `
   uniform vec2 uLook;
   uniform float uBlink;
@@ -179,7 +179,7 @@ const FACE: PaintSpec = {
 }
 
 // ── the crest: gold papier-mâché, deepening to orange at the tips ────────────────────────────────────────────────
-const CREST: PaintSpec = {
+export const CREST: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     float r = length(p.xy - ${v3(CRANIUM.c)}.xy);
@@ -196,7 +196,7 @@ const CREST: PaintSpec = {
 
 // ── the tee: white cotton, a lucha-mask print on the chest, a blue collar ────────────────────────────────────────
 const COTTON = /* glsl */ `vec3 cotton(vec3 p) { return vec3(0.95 + 0.05 * fbm(p * 70.0)) * (0.97 + 0.03 * sin(p.y * 900.0) * sin((p.x + p.z) * 900.0)); }`
-const TEE: PaintSpec = {
+export const TEE: PaintSpec = {
   paint: /* glsl */ `
   ${COTTON}
   vec4 paint(vec3 p, vec3 n) {
@@ -222,7 +222,7 @@ const TEE: PaintSpec = {
 }
 
 const endOf = (s: number) => sleeveEnd(s, SLEEVE_UNTIL)
-const SLEEVE: PaintSpec = {
+export const SLEEVE: PaintSpec = {
   paint: /* glsl */ `
   ${COTTON}
   vec4 paint(vec3 p, vec3 n) {
@@ -239,7 +239,7 @@ const SLEEVE: PaintSpec = {
 }
 
 // ── blue shorts, a gold stripe down each side ────────────────────────────────────────────────────────────────────
-const SHORTS: PaintSpec = {
+export const SHORTS: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = vec3(0.12, 0.3, 0.8) * (0.9 + 0.12 * fbm(p * 45.0));
@@ -254,7 +254,7 @@ const SHORTS: PaintSpec = {
 }
 
 // ── the cape: red satin, a big gold star on the back, a gold hem ─────────────────────────────────────────────────
-const CAPE: PaintSpec = {
+export const CAPE: PaintSpec = {
   paint: /* glsl */ `
   ${STAR}
   vec4 paint(vec3 p, vec3 n) {
@@ -276,7 +276,7 @@ const CAPE: PaintSpec = {
 }
 
 // ── red leather boots: white laces up the front, a white padded top and a white sole ─────────────────────────────
-const BOOT: PaintSpec = {
+export const BOOT: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = vec3(0.84, 0.12, 0.13) * (0.93 + 0.08 * fbm(p * 40.0));

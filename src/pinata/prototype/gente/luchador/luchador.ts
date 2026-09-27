@@ -47,7 +47,7 @@ import { simplifyMesh } from '../../paper/simplify'
  * Thinned harder than Kit's own pass (SIMPLIFY, error 0.003) where a surface is big and smooth: every pattern is
  * painted per pixel, and he's a small kid on the stage (MOTION.size ≈ 0.64), so the shape needs fewer triangles.
  */
-function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 2) {
+export function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 2) {
   const out = simplifyMesh(geo, { error, weights: { normal } })
   geo.dispose()
   return out
@@ -68,7 +68,7 @@ const COVERED = 0.03
 export const CRANIUM: { c: V3; r: V3 } = { c: [0.025, 1.548, 0], r: [0.205, 0.205, 0.196] }
 export const JAW: { c: V3; r: V3 } = { c: [0.058, 1.415, 0], r: [0.162, 0.138, 0.152] }
 /** how far his face sits behind the mask's surface, seen through the openings */
-const RECESS = 0.017
+export const RECESS = 0.017
 
 /** a carved opening: centred on the mask's surface, its axes (n out of the mask, up, across) and radii */
 export interface Opening {
@@ -80,13 +80,13 @@ export interface Opening {
   r: V3
 }
 
-function maskParts(): Part[] {
+export function maskParts(): Part[] {
   return [ellipsoid('cranium', CRANIUM.c, CRANIUM.r, 0), ellipsoid('jaw', JAW.c, JAW.r, 0.085)]
 }
-const MASK_FIELD = fieldOf(maskParts())
+export const MASK_FIELD = fieldOf(maskParts())
 
 /** an opening on the mask's front at height y, across z, tilted (outer corner up) by `tilt` */
-function opening(y: number, z: number, r: V3, tilt: number): Opening {
+export function opening(y: number, z: number, r: V3, tilt: number): Opening {
   const hit = hitSurface(MASK_FIELD, [0.7, y, z], [-1, 0, 0], 1)
   const n = hit.n
   const s = z >= 0 ? 1 : -1
@@ -105,7 +105,7 @@ export const MOUTH: Opening = opening(1.384, 0, [0.055, 0.03, 0.064], 0)
 /** the nose: a small bump on the mask between them */
 export const NOSE: V3 = add(hitSurface(MASK_FIELD, [0.7, 1.462, 0], [-1, 0, 0], 1).p, [-0.006, 0, 0])
 
-const openingPart = (name: string, o: Opening, grow = 0): Part =>
+export const openingPart = (name: string, o: Opening, grow = 0): Part =>
   ellipsoid(name, o.c, [o.r[0] + grow, o.r[1] + grow, o.r[2] + grow], 0, [o.n, o.up, o.across])
 
 /** the crest: five papier-mâché flames on a ridge along the crown, leaning back */
@@ -143,10 +143,10 @@ export const CAPE_PIVOT: V3 = [-0.08, 1.2, 0]
 const CAPE_BONE: BoneDef = { name: 'cape', parent: 'chest', pivot: CAPE_PIVOT }
 /** the cape's hem at the middle of the back (the corners ride higher) */
 export const CAPE_HEM = 0.87
-const capeHem = (z: number) => CAPE_HEM + 0.035 * (z / 0.16) ** 2
+export const capeHem = (z: number) => CAPE_HEM + 0.035 * (z / 0.16) ** 2
 /** how far the cape stands off the tee: close at the shoulders, flaring toward the hem */
-const capeOff = (y: number) => 0.004 + 0.05 * Math.min(1, Math.max(0, (1.17 - y) / 0.3)) ** 1.4
-const capeHalfWidth = (y: number) => 0.112 + 0.05 * Math.min(1, Math.max(0, (1.24 - y) / 0.36))
+export const capeOff = (y: number) => 0.004 + 0.05 * Math.min(1, Math.max(0, (1.17 - y) / 0.3)) ** 1.4
+export const capeHalfWidth = (y: number) => 0.112 + 0.05 * Math.min(1, Math.max(0, (1.24 - y) / 0.36))
 
 /** the tee's belly: rounder and further forward than the adults' */
 const BELLY_KID = (g = 0) => ellipsoid('belly', [0.03, 0.895, 0], [0.138 + g, 0.136 + g, 0.166 + g], 0.07)
