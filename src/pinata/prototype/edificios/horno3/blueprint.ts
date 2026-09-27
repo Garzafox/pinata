@@ -5,8 +5,8 @@
 // ORIENTATION, and the evidence for it
 // - The museum hall runs along OSM's long straight west edge, bearing 22.8° west of north (HALL_YAW): the site plan
 //   (chat/site-plan) draws it as the slanted block whose west wall is that edge, 25 m wide (the OSM "north arm" is
-//   exactly 25 m wide), its louvred gable at the NORTH end (OSM's jog at z ≈ −40) and the furnace's round hearth in
-//   its SOUTH end. The aerial (chat/aerial-topdown) and drone frames agree: gable end away from the furnace, about 50 m.
+//   exactly 25 m wide), its louvred gable at the NORTH end (stretched past OSM's jog at z ≈ −40 to match the drone photo) and the furnace's round hearth in
+//   its SOUTH end. The aerial (chat/aerial-topdown) and drone frames agree: gable end away from the furnace; the photo reads longer than OSM, so the hall is ~72 m.
 // - The furnace (FURNACE, (−12, 6)) sits on the hall's axis at its south end, wrapped by the hall's octagonal louvred
 //   end (image copy 6). Most of the complex is therefore laid out in the hall's frame, with H(x, y, z): x across the
 //   hall toward ENE, z along it toward SSE, the furnace at the origin.
@@ -370,7 +370,9 @@ function stacks(): Part[] {
 
 // ── P6 · the museum hall ──────────────────────────────────────────────────────────────────────────────────────────
 
-const HALL_N = -49.5
+// the hall runs 58 m (plus the hearth house, ~72 m gable to hearth): longer than OSM's ~50 m, to match the top-down
+// drone photo (the user's call, 2026-09-27); it takes over OSM's thin north tip
+const HALL_N = -70
 const HALL_S = -12
 const HALL_HALF = 12.5
 
@@ -382,8 +384,6 @@ function hall(): Part[] {
       clerestory: { half: 6, base: 26, top: 30, ridgeHalf: 7 } },
     // the hall's octagonal louvred end round the hearth (image copy 6)
     { kind: 'vessel', id: 'hearth-house', group: g, role: 'grey', at: H(0, 0, 0), sides: 8, yaw: HALL_YAW + Math.PI / 8, profile: [[14, 0], [14, 12], [9, 18], [7.6, 18]] },
-    // the low white annex off the hall's north gable (OSM's north tip)
-    { kind: 'box', id: 'north-annex', group: g, role: 'white', at: H(-6.4, 0, (HALL_N - 68.5) / 2), size: [12.2, 6.5, 68.5 + HALL_N], yaw: HALL_YAW },
     // the office block between the skip bridge and the stoves, solar panels on its flat roof
     { kind: 'box', id: 'office', group: g, role: 'bluegrey', at: [0, 0, 24.5], size: [12, 16, 11] },
     { kind: 'box', id: 'office-solar', group: g, role: 'glass', at: [0.5, 16, 24.5], size: [8.5, 0.35, 7.5] },
@@ -401,7 +401,7 @@ const DRUM: V2 = [-31.5, 12]
 
 function garden(): Part[] {
   const g = 'P7' as const
-  const wallN = Hxz(-HALL_HALF, -68.5)
+  const wallN = Hxz(-HALL_HALF, HALL_N)
   const wallS = Hxz(-HALL_HALF, HALL_S)
   const out: V2 = [-C * 40, S * 40] // 40 m out from the hall's west wall, square to it
   return [
