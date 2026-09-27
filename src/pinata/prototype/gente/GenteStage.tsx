@@ -56,7 +56,7 @@ const LINEUP_Z = VARIANTS.map((_, i) => ((VARIANTS.length - 1) / 2 - i) * LINEUP
 const FOX_AT: V3 = [-1.35, 0, 0]
 
 /** Soft round shadow texture (radial falloff). */
-function shadowTexture() {
+export function shadowTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const g = c.getContext('2d')!
@@ -92,7 +92,7 @@ function roomScene() {
   return scene
 }
 
-function useRoomEnv() {
+export function useRoomEnv() {
   const gl = useThree((st) => st.gl)
   const env = useMemo(() => {
     const pm = new THREE.PMREMGenerator(gl)

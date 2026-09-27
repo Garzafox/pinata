@@ -1,0 +1,28 @@
+/* PROTOTYPE — the Vestidor: the gardener on a plinth, the wardrobe in a panel beside it (under it on a phone). */
+.page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(280px, 360px);
+  background: #f6d9c4;
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+}
+
+.panel {
+  overflow-y: auto;
+  padding: 14px 14px 20px;
+  background: rgb(255 255 255 / 0.9);
+  color: #2b1d16;
+  font: 500 13px/1.35 system-ui, sans-serif;
+}
+
+@media (max-width: 700px), (orientation: portrait) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55vh 1fr;
+  }
+}
