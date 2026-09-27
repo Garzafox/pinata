@@ -112,6 +112,20 @@ curl -s --data-urlencode data@query.overpassql https://overpass-api.de/api/inter
 
   Clip everything to the park polygon before using it.
 
+- **The edge pull** (`edge.json`, 2026-09-26, via the maps.mail.ru mirror): what lies round the park, for the game's city ring. It covers the buildings and the avenues in a box about 300 m past the park's bounding box, the former Plaza Sésamo (way 30988074), Arena Monterrey (way 476715983) and Cintermex (way 30987005).
+
+```overpassql
+[out:json][timeout:120][bbox:25.6689,-100.3013,25.6854,-100.2743];
+(
+  way[building];
+  way[highway~"^(trunk|primary|secondary|tertiary|trunk_link|primary_link|secondary_link)$"];
+  way(30988074);
+  way[leisure=stadium];
+  nwr[name~"Arena Monterrey|Cintermex|CINTERMEX"];
+);
+out body geom;
+```
+
 #### Feature counts in `osm.json` (408 elements: 350 ways, 56 nodes, 2 relations)
 
 | Key | Counts |
