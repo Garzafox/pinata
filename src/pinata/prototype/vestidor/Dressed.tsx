@@ -1,8 +1,8 @@
 // PROTOTYPE — an outfit, drawn: the skin for its sleeve and hem, then each part it wears (fetched baked, see
 // ../paper/bake.ts), all skinned to one skeleton built here from BONES; each part painted with its colours (uniforms,
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
-// stride; the painted eyes of the mask, if it has them, glancing and blinking; scaled to the body shape (a child's mask
-// relatively bigger). Parts appear one by one as each is fetched (baked, cached), not all at once.
+// stride; the painted eyes of the mask, if it has them, glancing and blinking; scaled to the body shape, the mask kept
+// its own shape (a child's relatively bigger). Parts appear one by one as each is fetched (baked, cached), not all at once.
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -123,7 +123,8 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
     const a = { arms: 1, legs: strideOf(outfit), body: 1, head: 1, hands: 1, rate: 1 }
     applyPose(r.bones, BONES.map((b) => b.name), r.rest, freeze ? FROZEN : CLIPS[clip](anim.time, a), CURL)
-    r.bones[head]!.scale.setScalar(body.head)
+    // undo the body's stretch on the head (its bone's axes stay close to the body's through the clips' small turns)
+    r.bones[head]!.scale.set(body.head / body.size[0], body.head / body.size[1], body.head / body.size[2])
     const e = eyes.current
     if (e) {
       const at = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, 1)

@@ -5,12 +5,15 @@ import type { Colors, Slot } from './contract'
 import { PARTS } from './parts'
 
 export type BodyKey = 'average' | 'tall' | 'round' | 'kid'
-/** sizes as ../gente's Motion.size ([depth, height, width]); `head` scales the mask (a child's is relatively bigger) */
+/**
+ * sizes as ../gente's Motion.size ([depth, height, width]); `head` is the mask's own size, the same every way (the body's
+ * stretch isn't passed on to it, so a round body keeps a round head; a child's is relatively bigger)
+ */
 export const BODIES: Record<BodyKey, { name: string; size: [number, number, number]; head: number }> = {
   average: { name: 'Mediano', size: [1, 1, 1], head: 1 },
   tall: { name: 'Alto', size: [0.9, 1.12, 0.9], head: 1 },
-  round: { name: 'Redondo', size: [1.1, 0.8, 1.12], head: 1 },
-  kid: { name: 'Niño', size: [0.64, 0.64, 0.66], head: 1.35 },
+  round: { name: 'Redondo', size: [1.1, 0.8, 1.12], head: 0.95 },
+  kid: { name: 'Niño', size: [0.64, 0.64, 0.66], head: 0.87 },
 }
 
 export interface Outfit {

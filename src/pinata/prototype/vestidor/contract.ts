@@ -17,11 +17,21 @@ export type Colors = [string, string, string]
 export const TOP_G_MAX = 0.02
 /** a top's hem: it tucks in under the bottom's waistband */
 export const TOP_HEM_Y = 0.9
+/** nothing a bottom wears rises above this (the enredo's faja reaches it); an extra's ties go round just over it */
+export const BOTTOM_TOP_Y = 0.99
 /** a bottom's waistband: up to here, grown this far from the belly (over any top) */
 export const WAIST_Y = 0.935
 export const WAIST_G = 0.032
 /** extras grow from the torso this far (over any top) */
 export const EXTRA_G = 0.03
+
+/**
+ * what every extra grows from: the torso grown EXTRA_G, blended below the waist into the widest bottom's outline grown
+ * EXTRA_G (cut at BOTTOM_TOP_Y). Every top and bottom lies inside it where an extra hangs in front (the waistband, the
+ * faja included), so an extra grown from it clears them all.
+ */
+export const extraUnder = (g = 0): Part =>
+  unionOf('under', [torsoUnion(EXTRA_G + g), { ...cut(bottomEnvelope(EXTRA_G + g), [0, BOTTOM_TOP_Y, 0], [0, 1, 0]), k: 0.05 }])
 
 /** a bottom's waistband over a tucked-in top: the belly grown WAIST_G, from its foot up to WAIST_Y */
 export const waistband = (): Part[] => [cut(cut(BELLY(WAIST_G), [0, WAIST_Y, 0], [0, 1, 0]), [0, 0.79, 0], [0, -1, 0])]

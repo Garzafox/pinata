@@ -49,6 +49,16 @@ export function withColors(name: string, spec: PaintSpec, swap: [string, keyof C
   }
 }
 
+/** `spec` with GLSL snippets rewritten (a part moved from where its character had it); misses go to REPLACED.misses */
+export function withEdits(name: string, spec: PaintSpec, edits: [string, string][]): PaintSpec {
+  let paint = spec.paint
+  for (const [from, to] of edits) {
+    if (!paint.includes(from)) REPLACED.misses.push(`${name}: ${from}`)
+    paint = paint.split(from).join(to)
+  }
+  return { ...spec, paint }
+}
+
 /**
  * A plain (untextured) material whose colour tracks `u[which]` directly, no GLSL swap needed (Dressed keeps it in
  * step every frame via its `colorFrom` tag). Recorded in SWAPPED like a GLSL swap, for the same tints check.

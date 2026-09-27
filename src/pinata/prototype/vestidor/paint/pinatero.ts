@@ -3,7 +3,8 @@
 import * as THREE from 'three'
 import { type Materials, type PaintedEyes, paintMaterial, plainMaterial } from '../../humano/paint'
 import { APRON, CONE, OLLA_SPEC, PANTS, SHIRT, SLEEVE, STRINGS } from '../../gente/pinatero/paint'
-import { type ColorUniforms, plainFrom, withColors } from './colors'
+import { POCKET_Y } from '../parts/pinatero'
+import { type ColorUniforms, plainFrom, withColors, withEdits } from './colors'
 import type { PartLook } from './index'
 
 export const PINATERO_LOOKS: Record<string, PartLook> = {
@@ -45,7 +46,9 @@ export const PINATERO_LOOKS: Record<string, PartLook> = {
   },
   'pinatero.mandil': {
     paint(env, u) {
-      const apron = withColors('mandil', APRON, [
+      // the pocket sits higher on the bib than on the Piñatero's own apron (the ties go round above every bottom)
+      const moved = withEdits('mandil pocket', APRON, [['sdBox2(vec2(p.y - 1.0, p.z + 0.035)', `sdBox2(vec2(p.y - ${POCKET_Y.toFixed(3)}, p.z + 0.035)`]])
+      const apron = withColors('mandil', moved, [
         ['vec3(0.86, 0.8, 0.66)', 'uPrimary'],
         ['vec3(0.62, 0.2, 0.16)', 'uSecondary'],
         ['vec3(1.0, 0.25, 0.56)', 'uAccent'],

@@ -83,6 +83,49 @@ try {
     for (let i = 0; i < shirt.count; i++) lo = Math.min(lo, shirt.getY(i))
     assert.ok(lo >= TOP_HEM_Y - 0.03, `shirt reaches down to ${lo.toFixed(3)}`)
   })
+  // layering: extras (an apron, a rebozo) are grown from C.extraUnder(); every top and bottom must lie inside it where
+  // an extra hangs in front (else a waistband or the faja pokes through the apron), and every extra's front outside it
+  const FRONT = (x, y, z) => x > 0 && y > 0.53 && y < 1.14 && Math.abs(z) < 0.16
+  /** the part's vertices in front where extras hang; `facing` keeps only those facing forward and ahead of the torso's
+   *  inside (not side or back faces, nor cut faces buried in the body) */
+  const vertices = function* (key, pieceKeys, facing = false) {
+    for (const p of B.buildVestidor({ part: key }).pieces) {
+      if (!pieceKeys.includes(p.key)) continue
+      const pos = p.geo.attributes.position
+      const nrm = p.geo.attributes.normal
+      for (let i = 0; i < pos.count; i++) {
+        const v = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+        if (FRONT(...v) && (!facing || (nrm.getX(i) > 0.3 && v[0] > 0.06))) yield v
+      }
+    }
+  }
+  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'] }
+  for (const [key, pieces] of Object.entries(CLOTH))
+    await check(`layers: ${key} lies inside what extras grow from`, () => {
+      const under = C.extraUnder()
+      let w = -Infinity
+      for (const v of vertices(key, pieces)) w = Math.max(w, under.dist(...v))
+      assert.ok(w <= 0, `pokes ${(w * 1000).toFixed(1)} mm out through an extra`)
+    })
+  for (const [key, pieces] of Object.entries({ 'pinatero.mandil': ['apron', 'strings'], 'curandera.rebozo': ['rebozo'] }))
+    await check(`layers: ${key}'s front sits outside what extras grow from`, () => {
+      // seen from the front: the front-most forward-facing vertex in each 1 cm cell (its cut faces sink into the body
+      // on purpose)
+      const under = C.extraUnder()
+      const front = new Map()
+      const cellOf = (y, z) => `${y},${z}`
+      for (const v of vertices(key, pieces, true)) {
+        const cell = cellOf(Math.round(v[1] * 100), Math.round(v[2] * 100))
+        if (!(front.get(cell)?.[0] >= v[0])) front.set(cell, v)
+      }
+      // inside the outline only: a rim's bevel runs down through the cloth's own thickness
+      let w = -Infinity
+      for (const v of front.values()) {
+        const [y, z] = [Math.round(v[1] * 100), Math.round(v[2] * 100)]
+        if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => front.has(cellOf(y + a, z + b)))) w = Math.max(w, -under.dist(...v))
+      }
+      assert.ok(w <= 0.002, `sinks ${(w * 1000).toFixed(1)} mm under it`)
+    })
   const { LOOKS } = await load('/src/pinata/prototype/vestidor/paint/index.ts')
   const { colorUniforms } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
   for (const key of Object.keys(PARTS)) {

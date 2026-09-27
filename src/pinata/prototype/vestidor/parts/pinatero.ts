@@ -36,7 +36,7 @@ import {
 } from '../../humano/body'
 import { simplifyMesh } from '../../paper/simplify'
 import { CONES, CONE_R0, CONE_START, CONE_TIP, MASK_DROP, OLLA, OLLA_R, type Ribbon, across, placed, ribbons } from '../../gente/pinatero/pinatero'
-import { EXTRA_G, type PartDef, TOP_G_MAX, TOP_HEM_Y, bottomEnvelope, torsoUnion, waistband } from '../contract'
+import { BOTTOM_TOP_Y, type PartDef, TOP_G_MAX, TOP_HEM_Y, extraUnder, waistband } from '../contract'
 
 /** thins the meshed pieces `build` adds, as the Piñatero's builder does (its `lean`) */
 function lean(K: Kit, error: number, build: () => void) {
@@ -146,18 +146,20 @@ function pantalon(K: Kit) {
   lean(K, 0.007, () => K.cloth('pants', meshOf(trousers, { h: 0.0085 }), ['pelvis', 'spine', ...both('thigh', 'shin')]))
 }
 
-/** the canvas apron: a bib with a pocket (a paste brush and scissors in it) and a neck strap, a skirt in front, the ties */
+/** the apron's ties go round here, just over everything a bottom wears (the enredo's faja reaches BOTTOM_TOP_Y) */
+const TIE_Y = BOTTOM_TOP_Y + 0.018
+/** the bib pocket's middle (the paint's stitching follows it) */
+export const POCKET_Y = 1.07
+/**
+ * the canvas apron: one panel, grown from what every extra grows from (over any top, any waistband, the faja): the bib
+ * narrowing to the top above the ties, the skirt below them; a pocket on the bib (a paste brush and scissors in it), a
+ * neck strap, the ties round the waist with a bow and two tails at the back
+ */
 function mandil(K: Kit) {
-  const U = torsoUnion(EXTRA_G)
-  const bib = within(U, {
-    name: 'bib',
-    k: 0,
-    bc: [0.1, 1.0, 0],
-    br: 0.25,
-    dist: (x, y, z) => Math.max(y - 1.135, 0.875 - y, Math.abs(z) - (0.088 + (1.135 - y) * 0.12), 0.04 - x),
-    info: NO_INFO,
-  })
-  const pocket = within(torsoUnion(EXTRA_G + 0.006), rbox('pocket', [0.2, 1.0, -0.035], [0.1, 0.04, 0.038], 0.008, 0))
+  const half = (y: number) => (y > TIE_Y ? 0.088 + (1.135 - y) * 0.12 : 0.15)
+  const region: Part = { name: 'panel', k: 0, bc: [0.1, 0.83, 0], br: 0.45, dist: (x, y, z) => Math.max(y - 1.135, 0.53 - y, Math.abs(z) - half(y), 0.01 - x), info: NO_INFO }
+  const panel = within(extraUnder(), region)
+  const pocket = within(extraUnder(0.006), rbox('pocket', [0.2, POCKET_Y, -0.035], [0.1, 0.035, 0.038], 0.008, 0))
   const strapPath = (s: number): V3[] => [
     [0.11, 1.12, s * 0.085],
     [0.07, 1.2, s * 0.08],
@@ -166,25 +168,25 @@ function mandil(K: Kit) {
     [-0.07, 1.26, s * 0.02],
     [-0.072, 1.26, 0],
   ]
-  const straps = SIDES.map((s) => within(torsoUnion(EXTRA_G + 0.002), tube('strap', strapPath(s), [0.017, 0.017, 0.017, 0.017, 0.017, 0.017], 0)))
-  lean(K, 0.005, () => K.cloth('apron', meshOf([bib, pocket, ...straps], { h: 0.0056 }), ['chest', 'spine', 'neck']))
-  // the skirt: a shell in front, grown from the widest bottom's outline so it clears trousers and a long skirt alike
-  const skirtShell = (g: number) => cut(cut(bottomEnvelope(0.014 + g), [0, 0.53, 0], [0, -1, 0]), [0, 0.894, 0], [0, 1, 0])
-  const front: Part = { name: 'front', k: 0, bc: [0.1, 0.7, 0], br: 0.4, dist: (x, _y, z) => Math.max(0.01 - x, Math.abs(z) - 0.15), info: NO_INFO }
-  lean(K, 0.006, () => K.cloth('apron', meshOf([within(skirtShell(0), front)], { h: 0.0065, holes: [skirtShell(-0.013)], holeK: 0.002 }), ['pelvis', 'spine', ...both('thigh')], 0.08))
-  // the ties: a band round the waist, a bow and two tails at the back
-  const waist = unionOf('waist', [grown(BELLY(EXTRA_G), 0.004), within(grown(skirtShell(0), 0.005), front)])
-  const ties: Part[] = [within(waist, rbox('tieband', [0, 0.886, 0], [0.4, 0.014, 0.4], 0.004, 0))]
-  const knot: V3 = [-0.16, 0.886, 0]
+  const straps = SIDES.map((s) => within(extraUnder(0.002), tube('strap', strapPath(s), [0.017, 0.017, 0.017, 0.017, 0.017, 0.017], 0)))
+  // a shell: below the waist there's nothing under the skirt but the bottom's own outline
+  lean(K, 0.003, () => K.cloth('apron', meshOf([panel, pocket], { h: 0.006, holes: [extraUnder(-0.013)], holeK: 0.002 }), ['pelvis', 'spine', 'chest', ...both('thigh')], 0.08))
+  lean(K, 0.005, () => K.cloth('apron', meshOf(straps, { h: 0.0056 }), ['chest', 'spine', 'neck']))
+  // the ties: a band round the waist, a bow and two tails at the back, hanging over whatever is under them
+  const outside = fieldOf([extraUnder(0.012)])
+  const ties: Part[] = [within(extraUnder(0.004), rbox('tieband', [0, TIE_Y, 0], [0.4, 0.014, 0.4], 0.004, 0))]
+  const knot: V3 = [hitSurface(outside, [-0.5, TIE_Y, 0], [1, 0, 0]).p[0] - 0.006, TIE_Y, 0]
   ties.push(ellipsoid('knot', knot, [0.014, 0.017, 0.018], 0.01))
+  const back = (y: number, z: number): V3 => [hitSurface(outside, [-0.5, y, z], [1, 0, 0]).p[0], y, z]
   for (const s of SIDES) {
     ties.push(squashed(tube('loop', [add(knot, [0, 0, s * 0.01]), add(knot, [-0.012, 0.03, s * 0.045]), add(knot, [-0.006, 0.004, s * 0.07]), add(knot, [0, -0.012, s * 0.03])], [0.01, 0.014, 0.012, 0.01], 0.01), add(knot, [0, 0, s * 0.04]), [1, 0, 0], 0.45))
-    ties.push(squashed(tube('tail', [add(knot, [0, -0.01, s * 0.006]), add(knot, [-0.012, -0.07, s * 0.022]), add(knot, [-0.018, -0.14, s * 0.03])], [0.011, 0.012, 0.011], 0.008), add(knot, [-0.01, -0.07, s * 0.02]), [1, 0, 0], 0.4))
+    const tail = [back(TIE_Y - 0.01, s * 0.006), back(TIE_Y - 0.07, s * 0.022), back(TIE_Y - 0.14, s * 0.03)]
+    ties.push(squashed(tube('tail', tail, [0.011, 0.012, 0.011], 0.008), tail[1]!, [1, 0, 0], 0.4))
   }
   lean(K, 0.005, () => K.cloth('strings', meshOf(ties, { h: 0.0068 }), ['pelvis', 'spine']))
   // in the pocket: a paste brush (bristles up) and scissors (the handles show)
   const pf = fieldWith([pocket])
-  const pTop = hitSurface(pf, [0.4, 1.035, -0.05], [-1, 0, 0]).p
+  const pTop = hitSurface(pf, [0.4, POCKET_Y + 0.035, -0.05], [-1, 0, 0]).p
   const brushAt: V3 = add(pTop, [-0.014, -0.045, 0.012])
   const brushDir = norm([0.12, 1, 0.1])
   K.rigid('wood', placed(new THREE.CylinderGeometry(0.008, 0.009, 0.08, 12), brushAt, brushDir), 'chest')
