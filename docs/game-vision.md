@@ -141,6 +141,10 @@ sculpting) and ends on results to copy.
   shadows. A filled garden is now ~45–48 fps in walk mode.
 - The piñatas are now the biggest cost (~60% of the triangles once the visitors come): simpler models for far or small
   piñatas are the next win when more of them are on screen.
+- The benchmark on the iPhone (busy garden, 1.5×, ~250k triangles, ~90–100 draw calls), the same in Chrome and
+  Safari: **Flecos 59–60 fps in every phase, sculpting included** (p95 frame 20 ms). **Briznas 60 fps at first, then
+  ~35 and ~30 fps** in the last two phases, likely the phone heating up after ~1.5 minutes: Briznas does ~6× Flecos's
+  work per pixel. So Flecos is the phone default; Briznas is a richer look that costs more.
 
 ## 7. Open questions
 
