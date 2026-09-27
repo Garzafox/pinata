@@ -194,6 +194,39 @@ if (import.meta.hot) {
   })
 }
 
+/** the memoized fetch (or local build) of model `name` with `args`, started on the first ask and shared after */
+function load<K extends BakerName>(name: K, args: Parameters<Build<K>>): Promise<Built<K>> {
+  const argsJson = JSON.stringify(args)
+  const key = `${name}:${argsJson}`
+  let p = memo.get(key) as Promise<Built<K>> | undefined
+  if (!p) {
+    const url = import.meta.env.DEV
+      ? `/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(argsJson)}`
+      : `${import.meta.env.BASE_URL}${bakedFile(name, argsJson)}`
+    const unpacker = (UNPACK[name] as (() => Promise<(data: unknown) => Built<K>>) | undefined)?.()
+    p = Promise.all([fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`bake ${r.status}`)))), unpacker])
+      .then(([buf, unpack]) => {
+        const up = unpack ?? ((data: unknown) => data as Built<K>)
+        if (import.meta.hot) fetched.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
+        return up(deserialize(buf))
+      })
+      .catch((err) => {
+        console.warn(`[pinata] no baked ${name}, building in the browser`, err)
+        return build(name, args)
+      })
+    memo.set(key, p)
+  }
+  return p
+}
+
+/**
+ * Starts fetching model `name` with `args` (as useBaked would) without a component, so a later useBaked of the same
+ * args finds it ready in the memo. For a page that knows what it's about to show; asking twice fetches once.
+ */
+export function preloadBaked<K extends BakerName>(name: K, ...args: Parameters<Build<K>>): Promise<Built<K>> {
+  return load(name, args)
+}
+
 /**
  * Model `name` built with `args` (as its builder in ./bakers.ts takes them): fetched pre-built (from the dev server, or
  * a build's static file) when possible, else built here. Returns null until it's ready. Results are memoized per page,
@@ -215,25 +248,7 @@ export function useBaked<K extends BakerName>(name: K, ...args: Parameters<Build
   }, [key])
   useEffect(() => {
     let live = true
-    let p = memo.get(key) as Promise<Built<K>> | undefined
-    if (!p) {
-      const url = import.meta.env.DEV
-        ? `/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(argsJson)}`
-        : `${import.meta.env.BASE_URL}${bakedFile(name, argsJson)}`
-      const unpacker = (UNPACK[name] as (() => Promise<(data: unknown) => Built<K>>) | undefined)?.()
-      p = Promise.all([fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`bake ${r.status}`)))), unpacker])
-        .then(([buf, unpack]) => {
-          const up = unpack ?? ((data: unknown) => data as Built<K>)
-          if (import.meta.hot) fetched.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
-          return up(deserialize(buf))
-        })
-        .catch((err) => {
-          console.warn(`[pinata] no baked ${name}, building in the browser`, err)
-          return build(name, args)
-        })
-      memo.set(key, p)
-    }
-    p.then((value) => live && setState({ key, value }))
+    load(name, args).then((value) => live && setState({ key, value }))
     return () => {
       live = false
     }

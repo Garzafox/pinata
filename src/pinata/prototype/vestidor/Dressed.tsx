@@ -3,8 +3,9 @@
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
 // stride; a part's own bones (a cape's) moved by the part itself; the painted eyes of the mask, if it has them,
 // glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). Parts
-// appear one by one as each is fetched (baked, cached), not all at once.
-import { useEffect, useMemo, useRef } from 'react'
+// appear one by one as each is fetched (baked, cached), not all at once; a part or skin being replaced stays drawn
+// until its replacement has loaded, so nothing vanishes during a switch.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
@@ -14,7 +15,7 @@ import { BONES, handFrame } from '../humano/body'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import type { PaintedEyes } from '../humano/paint'
 import { useRoomEnv } from '../gente/GenteStage'
-import type { Fragment } from './contract'
+import type { Fragment, PartBone } from './contract'
 import { REST } from './motion'
 import { BODIES, type Outfit, colorsOf, skinRequest, strideOf, worn } from './outfit'
 import { PARTS } from './parts'
@@ -97,48 +98,68 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
   }
 }
 
-/** one worn part: fetched, painted with its colours, attached to the rig while mounted, its own bones (if any) moved
- *  each frame by the part itself */
-function Part({ r, partKey, colors, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; colors: ColorUniforms; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
+/**
+ * one slot's part: fetched, painted with its colours, attached to the rig while mounted, its own bones (if any) moved
+ * each frame by the part itself. Keyed by slot, not by part, so choosing another part keeps the one shown (its
+ * fragment, its look, its colours, its bones) attached until the new one's fragment has loaded, then swaps them in one
+ * effect run: a switch never leaves the slot empty while the new part is fetched (or baked, the first time: seconds).
+ */
+function Part({ r, partKey, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
   const frag = useBaked('vestidor', { part: partKey })
-  const painted = useMemo(() => LOOKS[partKey]!.paint(env, colors), [partKey, env, colors])
-  const own = useRef<THREE.Bone[]>([])
+  // the part drawn: the last one whose fragment arrived (set while rendering, React's way to follow a changing value)
+  const [shown, setShown] = useState<{ key: string; frag: Fragment } | null>(null)
+  if (frag && frag !== shown?.frag) setShown({ key: partKey, frag })
+  const key = shown?.key
+  const colors = key ? uniforms.get(key)! : null
+  const painted = useMemo(() => (key && colors ? LOOKS[key]!.paint(env, colors) : null), [key, env, colors])
+  // what's attached now, for the frame: its own bones and the moves that turn them (the shown part's, not the chosen one's)
+  const own = useRef<{ bones: THREE.Bone[]; moves: PartBone[] }>({ bones: [], moves: [] })
   useFrame(() => {
-    for (const m of Object.values(painted.mats))
-      if (m instanceof THREE.MeshStandardMaterial && m.userData.colorFrom) {
-        const v = colors[m.userData.colorFrom as keyof ColorUniforms].value
-        m.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace)
-      }
-    const bones = PARTS[partKey]?.bones
-    if (!bones) return
+    if (painted && colors)
+      for (const m of Object.values(painted.mats))
+        if (m instanceof THREE.MeshStandardMaterial && m.userData.colorFrom) {
+          const v = colors[m.userData.colorFrom as keyof ColorUniforms].value
+          m.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace)
+        }
+    const { bones, moves } = own.current
+    if (!bones.length) return
     const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
-    bones.forEach((b, i) => {
-      const bone = own.current[i]
+    moves.forEach((b, i) => {
+      const bone = bones[i]
       if (bone) bone.quaternion.setFromEuler(eul.set(...(freeze ? REST : b.move(anim.time, clip, stride))))
     })
   })
+  // the old part's cleanup (detach, give up the eyes) runs just before the new part's setup, in the same effect run
   useEffect(() => {
-    if (!frag) return
+    if (!shown || !painted) return
     if (painted.eyes) eyes.current = painted.eyes
-    const a = attach(r, frag, painted.mats)
-    own.current = a.own
+    const a = attach(r, shown.frag, painted.mats)
+    own.current = { bones: a.own, moves: PARTS[shown.key]?.bones ?? [] }
     return () => {
       a.detach()
-      own.current = []
+      own.current = { bones: [], moves: [] }
       if (eyes.current === painted.eyes) eyes.current = null
     }
-  }, [r, frag, painted, eyes])
-  useEffect(() => () => Object.values(painted.mats).forEach((m) => m.dispose()), [painted])
+  }, [r, shown, painted, eyes])
+  // declared after the attaching effect, so a replaced part's materials are disposed after it's detached
+  useEffect(() => () => void (painted && Object.values(painted.mats).forEach((m) => m.dispose())), [painted])
   return null
 }
 
+/** the bare skin for the outfit's sleeve and hems; the variant shown stays attached until the next one has loaded */
 function Skin({ r, sleeve, legsFrom, legsTo }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number; legsTo: number | null }) {
   const frag = useBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+  const [shown, setShown] = useState<Fragment | null>(null)
+  if (frag && frag !== shown) setShown(frag)
   const mat = useMemo(skinMaterial, [])
-  useEffect(() => (frag ? attach(r, frag, { skin: mat }).detach : undefined), [r, frag, mat])
+  // the old variant is detached by this effect's cleanup and the new one attached by its setup, in one run
+  useEffect(() => (shown ? attach(r, shown, { skin: mat }).detach : undefined), [r, shown, mat])
   useEffect(() => () => mat.dispose(), [mat])
   return null
 }
+
+/** the slots, innermost first (worn's order: the order they're drawn in) */
+const SLOTS = ['bottom', 'dress', 'top', 'shoes', 'extra', 'mask'] as const
 
 export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim: AnimControls; freeze?: boolean }) {
   const r = useMemo(rig, [])
@@ -175,9 +196,11 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     <>
       <primitive object={r.g} />
       <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} />
-      {parts.map((k) => (
-        <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(outfit)} />
-      ))}
+      {SLOTS.map((slot) => {
+        const k = outfit[slot]
+        // a slot taken off unmounts at once: nothing to wait for
+        return k ? <Part key={slot} r={r} partKey={k} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(outfit)} /> : null
+      })}
     </>
   )
 }

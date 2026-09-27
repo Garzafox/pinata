@@ -2,15 +2,16 @@
 // the outfit being made, turning on a plinth; beside it (under it on a phone) one row per slot with ◀ ▶, a swatch per
 // colour the part uses opening a Saner palette (./PartColors.tsx), the body shapes, Idle / Walk, Sorpréndeme (a random outfit), and the perf panel
 // (P). Every change is saved, and the jardín's gardener wears it.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
+import { preloadBaked } from '../paper/bake'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import type { Colors, Slot } from './contract'
 import { Dressed } from './Dressed'
-import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit } from './outfit'
+import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit, skinRequest, worn } from './outfit'
 import { PARTS } from './parts'
 import { PartColors } from './PartColors'
 import s from './Vestidor.module.css'
@@ -36,6 +37,18 @@ function Plinth({ children, spin }: { children: React.ReactNode; spin: boolean }
   return <primitive object={g}>{children}</primitive>
 }
 
+/** the outfit ◀ (d = -1) or ▶ (d = 1) on a slot's row leads to: a dress takes the top and bottom slots, and choosing a
+ *  top or bottom takes the dress off */
+function stepped(outfit: Outfit, slot: Slot, optional: boolean, d: number): Outfit {
+  const list: (string | null)[] = [...(optional ? [null] : []), ...partsIn(slot).map((p) => p.key)]
+  const current = outfit[slot]
+  const next = list[(list.indexOf(current) + d + list.length) % list.length] ?? null
+  if (slot === 'dress') return { ...outfit, dress: next, top: next ? null : (outfit.top ?? partsIn('top')[0]!.key), bottom: next ? null : (outfit.bottom ?? partsIn('bottom')[0]!.key) }
+  const o: Outfit = { ...outfit, ...(slot === 'top' || slot === 'bottom' ? { dress: null } : {}) }
+  ;(o as Record<Slot, string | null>)[slot] = next
+  return o
+}
+
 export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot: boolean; onDone?: () => void }) {
   const [outfit, setOutfitState] = useState(initial)
   // the one open palette on the panel: a slot and which of its part's colours
@@ -50,18 +63,30 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
     setOutfitState(n)
     saveOutfit(n)
   }
-  const step = (slot: Slot, optional: boolean, d: number) => {
-    const list: (string | null)[] = [...(optional ? [null] : []), ...partsIn(slot).map((p) => p.key)]
-    const current = outfit[slot]
-    const next = list[(list.indexOf(current) + d + list.length) % list.length] ?? null
-    // a dress takes the top and bottom slots; choosing a top or bottom takes the dress off
-    if (slot === 'dress') setOutfit({ ...outfit, dress: next, top: next ? null : (outfit.top ?? partsIn('top')[0]!.key), bottom: next ? null : (outfit.bottom ?? partsIn('bottom')[0]!.key) })
-    else {
-      const o: Outfit = { ...outfit, ...(slot === 'top' || slot === 'bottom' ? { dress: null } : {}) }
-      ;(o as Record<Slot, string | null>)[slot] = next
-      setOutfit(o)
+  const step = (slot: Slot, optional: boolean, d: number) => setOutfit(stepped(outfit, slot, optional, d))
+  // what ◀ and ▶ reach from here, fetched ahead (idle work, after the frame is drawn): each would-be outfit's parts and
+  // the skin variant it asks for, so the next switch finds them in the memo. Asking again for one already fetched or
+  // on its way fetches nothing. Not in a shot: it has no buttons, and it waits for the network to settle.
+  useEffect(() => {
+    if (shot) return
+    const ahead = () => {
+      for (const { slot, optional } of SLOT_ROWS)
+        for (const d of [-1, 1]) {
+          const o = normalize(stepped(outfit, slot, optional, d))
+          for (const k of worn(o)) void preloadBaked('vestidor', { part: k })
+          const { sleeve, legsFrom, legsTo } = skinRequest(o)
+          // in Skin's order, so the request (and its memo key) is the one Skin will make
+          void preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+        }
     }
-  }
+    // Safari has no requestIdleCallback
+    if (!('requestIdleCallback' in globalThis)) {
+      const t = setTimeout(ahead, 200)
+      return () => clearTimeout(t)
+    }
+    const h = requestIdleCallback(ahead, { timeout: 1000 })
+    return () => cancelIdleCallback(h)
+  }, [outfit, shot])
   const recolor = (key: string, i: 0 | 1 | 2 | 3, c: string) => {
     const now = [...colorsOf(outfit, key)] as Colors
     now[i] = c
