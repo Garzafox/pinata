@@ -255,6 +255,9 @@ tassel, wing tabs.
   `anim.values`; put `<SceneStats controls={anim} />` inside the Canvas (triangles and draw calls) and `{panel}` after
   it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
   template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
+- A happy clip reads from the head (the xolo's play bow): the head lifted with the nose to the sky, the eyes turned up
+  and a shut mouth whose line slopes down to its corners read as sad. Keep the head level, looking at the playmate,
+  the ears pricked forward, and the mouth open in a pant (the jaw ≈ 0.16 rad, flickering).
 - Use `delta`-based damping (`1 − exp(−k·dt)`) for darting heads; reuse vectors in frame callbacks.
 - **Climbing** (the cíclope's `climbPose`): the walk's gait pitched upright read as "walking up a wall" (the user).
   What reads as climbing: the chest hugging the bark (pitch a little short of upright, the hind end out), one limb at
