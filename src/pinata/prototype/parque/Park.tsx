@@ -9,15 +9,20 @@ import { DebugHandle } from '../jardin/common'
 import type { FlatKey } from '../jardin/leafGround'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { Resolution, defaultQuality, isPhone } from '../jardin/quality'
-import { chunksOver } from './chunks'
+import { Buildings } from './buildings'
+import { type Chunk, chunksOver } from './chunks'
+import type { ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
+import { Edge } from './edge'
 import { ParkGround } from './ground'
 import { parkGroundMaterial } from './groundMaterial'
-import { heightFn, normalFn } from './height'
+import { type Height, type Normal, heightFn, normalFn } from './height'
 import { useLevels } from './levels'
 import { ParkLights } from './lights'
 import { type Loaded, useLoaded } from './load'
 import { Skyline } from './skyline'
+import { Trees } from './trees'
+import { ParkWater } from './water'
 import s from './Park.module.css'
 
 export interface OrbitLike {
@@ -55,7 +60,7 @@ function Scene({ loaded, flat }: { loaded: Loaded; flat: FlatKey; bench: boolean
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} camera={{ position: [-30, 25, -40], fov: 45, near: 0.1, far: 4000 }}>
         <ParkLights follow={focus} />
         <Skyline />
-        <Ground chunks={chunks} height={height} normal={normal} material={leaf.material} />
+        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} onTap={() => {}} />
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} maxDistance={1500} enableDamping dampingFactor={0.15} />
         <Resolution max={quality.dpr} />
         <PerfProbe perf={perf} />
@@ -70,7 +75,29 @@ function Scene({ loaded, flat }: { loaded: Loaded; flat: FlatKey; bench: boolean
   )
 }
 
-function Ground(props: Omit<React.ComponentProps<typeof ParkGround>, 'levels' | 'onTap'>) {
-  const levels = useLevels(props.chunks)
-  return <ParkGround {...props} levels={levels} onTap={() => {}} />
+function World({
+  park,
+  chunks,
+  height,
+  normal,
+  material,
+  onTap,
+}: {
+  park: ParkData
+  chunks: Chunk[]
+  height: Height
+  normal: Normal
+  material: THREE.Material
+  onTap: (p: THREE.Vector3) => void
+}) {
+  const levels = useLevels(chunks)
+  return (
+    <>
+      <ParkGround chunks={chunks} levels={levels} height={height} normal={normal} material={material} onTap={onTap} />
+      <ParkWater park={park} />
+      <Buildings park={park} height={height} />
+      <Trees park={park} levels={levels} height={height} />
+      <Edge park={park} height={height} />
+    </>
+  )
 }

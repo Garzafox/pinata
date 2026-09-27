@@ -35,6 +35,7 @@ export function ParkGround({
   const mid = useRef<THREE.Mesh>(null)
   const seen = useRef(-1)
   useEffect(() => () => cache.forEach((g) => g.dispose()), [cache])
+  useEffect(() => void (seen.current = -1), [far, cache])
   useFrame(() => {
     if (seen.current === levels.version) return
     seen.current = levels.version

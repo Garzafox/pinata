@@ -350,6 +350,27 @@ try {
     assert.equal(inner, 88 * 4)
     assert.equal(outer, 32 * 4)
   })
+  // ── shapes ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  const E = await load('/src/pinata/prototype/parque/shapes.ts')
+  await check('shapes: a strip is as wide as asked, a ribbon as tall', () => {
+    const flat = () => 0
+    const s = E.strip([[0, 0], [10, 0]], 4, flat).attributes.position
+    assert.equal(s.count, 4)
+    near(Math.abs(s.getZ(0) - s.getZ(1)), 4, 1e-6, 'width')
+    const r = E.ribbon([[0, 0], [10, 0], [10, 10]], true, flat, 1.8).attributes.position
+    let top = -Infinity
+    for (let v = 0; v < r.count; v++) top = Math.max(top, r.getY(v))
+    near(top, 1.8, 1e-6, 'top')
+  })
+  await check('shapes: a prism stands on its footprint, as tall as asked, from y', () => {
+    const g = E.prism([[0, 0], [10, 0], [10, 5], [0, 5]], 12, -0.5)
+    g.computeBoundingBox()
+    const b = g.boundingBox
+    near(b.min.y, -0.5, 1e-6, 'base')
+    near(b.max.y, 11.5, 1e-6, 'top')
+    near(b.min.z, 0, 1e-6, 'z0')
+    near(b.max.z, 5, 1e-6, 'z1')
+  })
 } finally {
   await server.close()
 }
