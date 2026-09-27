@@ -1,5 +1,6 @@
 // PROTOTYPE — the gardener: who you are when exploring (in edit mode you're the cursor instead). Dressed in the
-// outfit made in the Vestidor (../vestidor), kept in the browser. Tap or click the ground to walk there;
+// outfit made in the Vestidor (../vestidor), held by the page (Garden) and passed down, so it can re-dress the
+// gardener the moment the Vestidor closes. Tap or click the ground to walk there;
 // on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
 // pieces, and to the park round the plot (60 m out). The camera follows it: whatever angle and distance you've orbited
 // to, it keeps them as the gardener moves.
@@ -8,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import { Dressed } from '../vestidor/Dressed'
-import { loadOutfit } from '../vestidor/outfit'
+import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
 
 const HALF = SPAN / 2
@@ -29,16 +30,18 @@ export function Gardener({
   field,
   blocked,
   active,
+  outfit,
 }: {
   state: GardenerState
   field: Heightfield
   blocked: (x: number, z: number) => boolean
   /** exploring (it takes input); in edit mode it stands where it was */
   active: boolean
+  /** what it wears, from the Vestidor (Garden holds it, reloading it when the Vestidor closes) */
+  outfit: Outfit
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
-  const outfit = useMemo(loadOutfit, [])
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'idle', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
   const keys = useRef(new Set<string>())
   useEffect(() => {
@@ -104,7 +107,9 @@ export function Gardener({
       else if (passable(s.pos.x, nz)) s.pos.z = nz
       else s.goal = null
       anim.clip = 'walk'
-      anim.speed = speed / WALK
+      // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
+      // (a long skirt) must step faster for the same ground speed, or the feet slide
+      anim.speed = speed / (WALK * BODIES[outfit.body].size[1] * strideOf(outfit))
     } else {
       anim.clip = 'idle'
       anim.speed = 1

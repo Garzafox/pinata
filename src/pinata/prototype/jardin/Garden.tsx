@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { Line, OrbitControls } from '@react-three/drei'
-import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
 import { Follow, Gardener, newGardener } from './gardener'
@@ -22,6 +21,8 @@ import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
 import { Confetti, useConfetti } from './confetti'
 import { type Facts, readGarden } from './facts'
 import { SPECIES, met } from './species'
+import { type Outfit, loadOutfit } from '../vestidor/outfit'
+import { VestidorStage } from '../vestidor/VestidorStage'
 import { type Phase, Visitor } from './visitors'
 import s from './Jardin.module.css'
 
@@ -230,8 +231,11 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   // exploring (you're the gardener) or editing the garden (you're the cursor); B switches
   const [mode, setMode] = useState<'explore' | 'edit'>(() => (bench ? 'edit' : 'explore'))
   const explore = mode === 'explore'
-  const navigate = useNavigate()
   const gardener = useMemo(newGardener, [])
+  // the gardener's outfit, made in the Vestidor: held here (not read by Gardener itself) so closing the Vestidor
+  // overlay can re-dress it immediately
+  const [outfit, setOutfit] = useState<Outfit>(loadOutfit)
+  const [vestidorOpen, setVestidorOpen] = useState(false)
   const blockedTile = (x: number, z: number) => {
     const tx = Math.floor(x + HALF)
     const tz = Math.floor(z + HALF)
@@ -326,8 +330,10 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   }, [])
 
   useHotkeys((k) => {
+    // the Vestidor overlay is a full-screen layer of its own; its buttons handle input, not the jardín's hotkeys
+    if (vestidorOpen) return
     if (k === 'b' && !bench) setMode((m) => (m === 'explore' ? 'edit' : 'explore'))
-    if (k === 'v' && explore && !bench) navigate({ to: '/prototype/vestidor', search: { shot: false } })
+    if (k === 'v' && explore && !bench) setVestidorOpen(true)
     if (explore) return
     const i = TOOLS.findIndex((t) => t.key === k)
     if (i >= 0) setToolIdx(i)
@@ -388,8 +394,17 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const growing = pieces.filter((p) => p.key === 'maceta').map((p) => growthOf(p, clock.current))
 
   return (
+    <>
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
-      <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}>
+      <Canvas
+        flat
+        shadows
+        frameloop={vestidorOpen ? 'never' : 'always'}
+        gl={{ antialias: smoothEdges() }}
+        dpr={[1, quality.dpr]}
+        performance={{ min: 0.5, debounce: 250 }}
+        camera={{ position: [15, 11, 21], fov: 40, near: 0.1, far: 1500 }}
+      >
         <Lights shadows={shadows} follow={explore ? gardener : null} />
         <Horizon />
         <Clock clock={clock} speed={speedRef} />
@@ -467,7 +482,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         {/* the piñatas and the gardener cast blob shadows (BlobShadows), not shadow-map ones: they move all the time */}
         <group userData={{ perf: 'piñatas' }}>
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
-          <Gardener state={gardener} field={field} blocked={blockedTile} active={explore} />
+          <Gardener state={gardener} field={field} blocked={blockedTile} active={explore} outfit={outfit} />
           {SPECIES.map((sp) => (
             <Visitor
               key={sp.key}
@@ -524,7 +539,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           <span className={s.key}>B</span>
         </button>
         {explore && (
-          <button type="button" className={s.slot} onClick={() => navigate({ to: '/prototype/vestidor', search: { shot: false } })}>
+          <button type="button" className={s.slot} onClick={() => setVestidorOpen(true)}>
             <span className={s.swatch}>🎭</span>
             Vestidor
             <span className={s.key}>V</span>
@@ -624,6 +639,21 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
       </section>
       <PerfPanel perf={perf} />
     </div>
+    {/* the Vestidor as a full-screen overlay: Garden (and its canvas, frozen above) stays mounted underneath, so
+        nothing placed or sculpted is lost while you change outfits */}
+    {vestidorOpen && (
+      <div style={{ position: 'fixed', inset: 0, zIndex: 1000 }}>
+        <VestidorStage
+          initial={outfit}
+          shot={false}
+          onDone={() => {
+            setOutfit(loadOutfit())
+            setVestidorOpen(false)
+          }}
+        />
+      </div>
+    )}
+    </>
   )
 }
 
