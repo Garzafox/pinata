@@ -23,7 +23,7 @@ export type VariantKey = (typeof VARIANTS)[number]
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
 
 /** where each kind stands, along x (m), spaced for their crowns */
-const SPOT: Record<TreeKind, [number, number]> = { sabino: [-10, -1], encino: [-3, 0], anacahuita: [3.5, 1], paloVerde: [9, 0] }
+const SPOT: Record<TreeKind, [number, number]> = { sabino: [-9, -1], encino: [-3, 0], anacahuita: [2.5, 1], paloVerde: [7, 0] }
 
 interface Loaded {
   variant: TreeVariant
@@ -82,7 +82,7 @@ export function Arboles({ variant }: { variant: VariantKey }) {
   const perf = usePerf()
   const gardener = useMemo(() => {
     const g = newGardener()
-    g.pos.set(0.5, 0, 4.5)
+    g.pos.set(-0.3, 0, 4.5)
     g.yaw = -Math.PI / 2
     return g
   }, [])
