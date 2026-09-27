@@ -6,6 +6,7 @@
 // skirt alike. A top declares its sleeve (where bare arms start), a bottom where bare legs start and its stride.
 import { type Part, squashed, tube } from '../paper/sdf'
 import { type BoneDef, type Fringe, type Kit, type Piece, BELLY, CHEST, cut, shoulders, unionOf } from '../humano/body'
+import type { Euler3, HumanoClip } from '../humano/pose'
 
 export type Slot = 'mask' | 'top' | 'bottom' | 'dress' | 'shoes' | 'extra'
 export const SLOTS: Slot[] = ['mask', 'top', 'bottom', 'dress', 'shoes', 'extra']
@@ -50,6 +51,13 @@ export interface Fragment {
   extraBones: BoneDef[]
 }
 
+/** a bone of a part's own (a cape's, a skirt's, a hat ribbon's) and how it moves: its rotation (XYZ Euler, rad, in
+ * the bone's rest frame, as ../humano/pose.ts's) at time `t` (s) of the clip being played, with the stride worn */
+export interface PartBone {
+  def: BoneDef
+  move(t: number, clip: HumanoClip, stride: number): Euler3
+}
+
 /** a wardrobe part: how it's built (Node-safe; its paint is in ./paint) and what it declares to the contract */
 export interface PartDef {
   /** unique, '<from>.<name>' */
@@ -71,6 +79,8 @@ export interface PartDef {
   tints: 1 | 2 | 3 | 4
   /** what each colour is on this part ('barro', 'listón'), shown on its swatches; else principal, segundo… */
   labels?: string[]
+  /** bones of its own, their parents in BONES; its pieces may be skinned to them (Kit.rigid on the bone's name) */
+  bones?: PartBone[]
   /** add its pieces to K (all rigid on 'head' for a mask) */
   build(K: Kit): void
 }

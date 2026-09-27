@@ -53,6 +53,37 @@ try {
     const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
     assert.equal(typeof bakers.vestidor.build, 'function')
   })
+  await check('bones: a part with bones of its own emits them, its pieces skinned to them after BONES', async () => {
+    const { meshOf } = await load('/src/pinata/prototype/humano/body.ts')
+    const { ellipsoid } = await load('/src/pinata/prototype/paper/sdf.ts')
+    const def = {
+      key: 'test.flag',
+      slot: 'extra',
+      name: 'Bandera',
+      from: 'test',
+      colors: ['#000000', '#000000', '#000000'],
+      tints: 1,
+      bones: [{ def: { name: 'flag', parent: 'chest', pivot: [-0.1, 1.2, 0] }, move: () => [0, 0, 0] }],
+      build(K) {
+        K.rigid('flag', meshOf([ellipsoid('flag', [-0.15, 1.1, 0], [0.02, 0.1, 0.1], 0)], { h: 0.01 }), 'flag')
+      },
+    }
+    const f = B.buildPart(def)
+    assert.deepEqual(f.extraBones.map((b) => b.name), ['flag'])
+    const idx = f.pieces.find((p) => p.key === 'flag').geo.attributes.skinIndex.array
+    assert.ok([...idx].some((i) => i === BONES.length), 'nothing skinned to the part’s own bone')
+    assert.ok(skinned(f))
+  })
+  await check('motion: axisAngle turns about the axis given, walkPhase follows the walk clip', async () => {
+    const M = await load('/src/pinata/prototype/vestidor/motion.ts')
+    const e = M.axisAngle([0, 0, 1], 0.5)
+    assert.ok(Math.abs(e[0]) < 1e-9 && Math.abs(e[1]) < 1e-9 && Math.abs(e[2] - 0.5) < 1e-9, `got ${e}`)
+    const x = M.axisAngle([1, 0, 0], -0.3)
+    assert.ok(Math.abs(x[0] + 0.3) < 1e-9 && Math.abs(x[1]) < 1e-9 && Math.abs(x[2]) < 1e-9, `got ${x}`)
+    // walkPose (../humano/pose.ts) swings through one stride in 1/0.9 s
+    assert.ok(Math.abs(M.walkPhase(1 / 0.9) - 2 * Math.PI) < 1e-9)
+    assert.deepEqual(M.REST, [0, 0, 0])
+  })
   const { PARTS } = await load('/src/pinata/prototype/vestidor/parts/index.ts')
   const pieceKeys = (f) => [...new Set(f.pieces.map((p) => p.key))].sort()
   const EXPECT = {

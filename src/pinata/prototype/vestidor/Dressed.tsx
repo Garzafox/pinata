@@ -1,9 +1,10 @@
 // PROTOTYPE — an outfit, drawn: the skin for its sleeve and hem, then each part it wears (fetched baked, see
 // ../paper/bake.ts), all skinned to one skeleton built here from BONES; each part painted with its colours (uniforms,
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
-// stride; the painted eyes of the mask, if it has them, glancing and blinking; scaled to the body shape, the mask kept
-// its own shape (a child's relatively bigger). Parts appear one by one as each is fetched (baked, cached), not all at once.
-import { useEffect, useMemo } from 'react'
+// stride; a part's own bones (a cape's) moved by the part itself; the painted eyes of the mask, if it has them,
+// glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). Parts
+// appear one by one as each is fetched (baked, cached), not all at once.
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
@@ -14,9 +15,13 @@ import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pos
 import type { PaintedEyes } from '../humano/paint'
 import { useRoomEnv } from '../gente/GenteStage'
 import type { Fragment } from './contract'
+import { REST } from './motion'
 import { BODIES, type Outfit, colorsOf, skinRequest, strideOf, worn } from './outfit'
+import { PARTS } from './parts'
 import { type ColorUniforms, colorUniforms, setColors } from './paint/colors'
 import { LOOKS, skinMaterial } from './paint'
+
+const eul = new THREE.Euler()
 
 const CURL = { R: handFrame(1).curl, L: handFrame(-1).curl }
 
@@ -38,54 +43,88 @@ function rig() {
   return { g, bones, rest, byName, skeleton: new THREE.Skeleton(bones) }
 }
 
-/** one fragment's meshes and fringes, bound to the rig */
+/**
+ * one fragment's meshes and fringes, bound to the rig. A part with bones of its own (a cape's) gets them here, under
+ * their parents in the shared rig, and its meshes bind to a skeleton of the shared bones plus these, numbered after
+ * BONES as the Kit skinned them; detaching takes them off again, leaving the shared skeleton as it was.
+ */
 function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, THREE.Material>) {
   const objects: THREE.Object3D[] = []
+  const own = frag.extraBones.map((b) => {
+    const pi = r.byName.get(b.parent ?? '')
+    if (pi === undefined) throw new Error(`vestidor: bone ${b.name}'s parent ${b.parent} isn't in BONES`)
+    const pp = BONES[pi]!.pivot
+    const bone = Object.assign(new THREE.Bone(), { name: b.name })
+    bone.position.set(b.pivot[0] - pp[0], b.pivot[1] - pp[1], b.pivot[2] - pp[2])
+    r.bones[pi]!.add(bone)
+    return bone
+  })
+  // bind poses at rest, as rig() made the shared ones: a bone at rest sits at its pivot, unturned
+  const skeleton = own.length
+    ? new THREE.Skeleton([...r.bones, ...own], [...r.skeleton.boneInverses, ...frag.extraBones.map((b) => new THREE.Matrix4().makeTranslation(-b.pivot[0], -b.pivot[1], -b.pivot[2]))])
+    : r.skeleton
   for (const p of frag.pieces) {
     const m = new THREE.SkinnedMesh(p.geo, mats[p.key] ?? new THREE.MeshNormalMaterial())
-    m.bind(r.skeleton, new THREE.Matrix4())
+    m.bind(skeleton, new THREE.Matrix4())
     m.frustumCulled = false
     objects.push(m)
   }
+  const boneOf = (name: string) => own.find((b) => b.name === name) ?? r.bones[r.byName.get(name)!]!
+  const pivotOf = (name: string) => frag.extraBones.find((b) => b.name === name)?.pivot ?? BONES[r.byName.get(name)!]!.pivot
   const flaps = riggedFlaps(
     frag.fringes.map((f) => {
-      const i = r.byName.get(f.bone)!
       const at = new THREE.Group()
-      const pv = BONES[i]!.pivot
+      const pv = pivotOf(f.bone)
       at.position.set(-pv[0], -pv[1], -pv[2])
-      r.bones[i]!.add(at)
+      boneOf(f.bone).add(at)
       objects.push(at)
       return { flaps: f.flaps, look: f.look, parent: at }
     }),
   )
   objects.push(...flaps)
   for (const o of objects) if (!(o.parent instanceof THREE.Bone)) r.g.add(o)
-  return () => {
-    for (const o of objects) o.removeFromParent()
-    for (const f of flaps) {
-      f.geometry.dispose()
-      ;(f.material as THREE.Material).dispose()
-    }
+  return {
+    own,
+    detach() {
+      for (const o of objects) o.removeFromParent()
+      for (const b of own) b.removeFromParent()
+      if (skeleton !== r.skeleton) skeleton.dispose()
+      for (const f of flaps) {
+        f.geometry.dispose()
+        ;(f.material as THREE.Material).dispose()
+      }
+    },
   }
 }
 
-/** one worn part: fetched, painted with its colours, attached to the rig while mounted */
-function Part({ r, partKey, colors, eyes, env }: { r: ReturnType<typeof rig>; partKey: string; colors: ColorUniforms; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv> }) {
+/** one worn part: fetched, painted with its colours, attached to the rig while mounted, its own bones (if any) moved
+ *  each frame by the part itself */
+function Part({ r, partKey, colors, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; colors: ColorUniforms; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
   const frag = useBaked('vestidor', { part: partKey })
   const painted = useMemo(() => LOOKS[partKey]!.paint(env, colors), [partKey, env, colors])
+  const own = useRef<THREE.Bone[]>([])
   useFrame(() => {
     for (const m of Object.values(painted.mats))
       if (m instanceof THREE.MeshStandardMaterial && m.userData.colorFrom) {
         const v = colors[m.userData.colorFrom as keyof ColorUniforms].value
         m.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace)
       }
+    const bones = PARTS[partKey]?.bones
+    if (!bones) return
+    const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
+    bones.forEach((b, i) => {
+      const bone = own.current[i]
+      if (bone) bone.quaternion.setFromEuler(eul.set(...(freeze ? REST : b.move(anim.time, clip, stride))))
+    })
   })
   useEffect(() => {
     if (!frag) return
     if (painted.eyes) eyes.current = painted.eyes
-    const detach = attach(r, frag, painted.mats)
+    const a = attach(r, frag, painted.mats)
+    own.current = a.own
     return () => {
-      detach()
+      a.detach()
+      own.current = []
       if (eyes.current === painted.eyes) eyes.current = null
     }
   }, [r, frag, painted, eyes])
@@ -96,7 +135,7 @@ function Part({ r, partKey, colors, eyes, env }: { r: ReturnType<typeof rig>; pa
 function Skin({ r, sleeve, legsFrom }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number }) {
   const frag = useBaked('vestidor', { skin: { sleeve, legsFrom } })
   const mat = useMemo(skinMaterial, [])
-  useEffect(() => (frag ? attach(r, frag, { skin: mat }) : undefined), [r, frag, mat])
+  useEffect(() => (frag ? attach(r, frag, { skin: mat }).detach : undefined), [r, frag, mat])
   useEffect(() => () => mat.dispose(), [mat])
   return null
 }
@@ -137,7 +176,7 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
       <primitive object={r.g} />
       <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} />
       {parts.map((k) => (
-        <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} env={env} />
+        <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(outfit)} />
       ))}
     </>
   )
