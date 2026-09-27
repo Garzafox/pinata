@@ -11,7 +11,7 @@ const v3 = (p: readonly number[]) => `vec3(${p.map((x) => x.toFixed(4)).join(', 
 const rgb = (hex: string) => v3([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))
 
 // ── the olla: gold foil, a painted face measured along the pot's curve ──────────────────────────────────────────
-const OLLA_SPEC: PaintSpec = {
+export const OLLA_SPEC: PaintSpec = {
   paint: /* glsl */ `
   uniform vec2 uLook;
   uniform float uBlink;
@@ -112,7 +112,7 @@ const CONE_PICK = /* glsl */ `
     }`,
     ).join('\n    ')}
   }`
-const CONE: PaintSpec = {
+export const CONE: PaintSpec = {
   paint: /* glsl */ `
   ${CONE_PICK}
   vec4 paint(vec3 p, vec3 n) {
@@ -146,7 +146,7 @@ vec3 stripes(float u) {
 }
 vec3 cotton(vec3 p) { return vec3(0.94 + 0.06 * fbm(p * 70.0)) * (0.97 + 0.03 * sin(p.y * 900.0) * sin((p.x + p.z) * 900.0)); }
 `
-const SHIRT: PaintSpec = {
+export const SHIRT: PaintSpec = {
   paint: /* glsl */ `
   ${STRIPES}
   vec4 paint(vec3 p, vec3 n) {
@@ -160,7 +160,7 @@ const SHIRT: PaintSpec = {
 }
 
 const endOf = (s: number) => sleeveEnd(s, -0.12)
-const SLEEVE: PaintSpec = {
+export const SLEEVE: PaintSpec = {
   paint: /* glsl */ `
   ${STRIPES}
   vec4 paint(vec3 p, vec3 n) {
@@ -180,7 +180,7 @@ const SLEEVE: PaintSpec = {
   }`,
 }
 
-const PANTS: PaintSpec = {
+export const PANTS: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = vec3(0.19, 0.24, 0.42) * (0.88 + 0.16 * fbm(p * 45.0));
@@ -192,7 +192,7 @@ const PANTS: PaintSpec = {
 }
 
 // ── the apron: canvas, a stitched pocket, scraps of tissue stuck on it, smears of paste ──────────────────────────
-const APRON: PaintSpec = {
+export const APRON: PaintSpec = {
   paint: /* glsl */ `
   float stitch(float d, float along) { return fill(abs(d) - 0.0018) * step(0.45, fract(along * 80.0)); }
   vec4 paint(vec3 p, vec3 n) {
@@ -222,7 +222,7 @@ const APRON: PaintSpec = {
   }`,
 }
 
-const STRINGS: PaintSpec = {
+export const STRINGS: PaintSpec = {
   paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { vec3 c = vec3(0.74, 0.3, 0.2) * (0.9 + 0.12 * fbm(p * 60.0)); c *= 0.94 + 0.06 * sin(p.y * 1300.0); return vec4(c, 0.9); }`,
 }
 

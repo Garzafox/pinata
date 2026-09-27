@@ -83,6 +83,22 @@ try {
     for (let i = 0; i < shirt.count; i++) lo = Math.min(lo, shirt.getY(i))
     assert.ok(lo >= TOP_HEM_Y - 0.03, `shirt reaches down to ${lo.toFixed(3)}`)
   })
+  const { LOOKS } = await load('/src/pinata/prototype/vestidor/paint/index.ts')
+  const { colorUniforms } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
+  for (const key of Object.keys(PARTS)) {
+    await check(`look ${key}: a material for every piece, colour uniforms in its shaders`, () => {
+      const look = LOOKS[key]
+      assert.ok(look, 'no look')
+      const f = B.buildVestidor({ part: key })
+      const { mats } = look.paint(null, colorUniforms(PARTS[key].colors))
+      for (const k of pieceKeys(f)) assert.ok(mats[k], `no material for piece ${k}`)
+    })
+  }
+  await check('paint: every replaced literal is really in its spec (no silent no-op)', async () => {
+    const { REPLACED } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
+    // withColors records a miss here instead of throwing, so this reports them all
+    assert.deepEqual(REPLACED.misses, [])
+  })
 } finally {
   await server.close()
 }

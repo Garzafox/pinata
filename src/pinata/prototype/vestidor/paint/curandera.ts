@@ -1,0 +1,62 @@
+// PROTOTYPE — paint for the Curandera's parts (../parts/curandera.ts): her own specs (../../gente/curandera/paint.ts)
+// with their main colours as settings. The mask's clay stays barro negro (its incisions and sheen are the mask); its
+// turquoise inlay is the setting.
+import * as THREE from 'three'
+import { type PaintedEyes, paintMaterial, plainMaterial } from '../../humano/paint'
+import { BLOUSE, FAJA, HAIR, MASK, MOON, REBOZO, SKIRT, SLEEVE } from '../../gente/curandera/paint'
+import { type ColorUniforms, withColors } from './colors'
+import type { PartLook } from './index'
+
+const RED = 'vec3(0.72, 0.1, 0.14)'
+
+export const CURANDERA_LOOKS: Record<string, PartLook> = {
+  'curandera.sol': {
+    paint(env, u) {
+      const eyes: PaintedEyes = { look: new THREE.Vector2(), blink: { value: 0 } }
+      const mask = { ...MASK, uniforms: { uLook: { value: eyes.look }, uBlink: eyes.blink } }
+      return {
+        mats: {
+          mask: paintMaterial(mask, env),
+          moon: paintMaterial(MOON, env),
+          hair: paintMaterial(HAIR, env),
+          ribbon: plainMaterial('#c0282e', 0.55),
+        },
+        eyes,
+      }
+    },
+  },
+  'curandera.blusa': {
+    paint(env, u) {
+      const swap: [string, keyof ColorUniforms][] = [
+        ['vec3(0.97, 0.96, 0.93)', 'uPrimary'],
+        [RED, 'uSecondary'],
+      ]
+      return { mats: { blouse: paintMaterial(withColors('blusa', BLOUSE, swap, u), env), sleeve: paintMaterial(withColors('blusa sleeve', SLEEVE, swap, u), env) }, eyes: null }
+    },
+  },
+  'curandera.enredo': {
+    paint(env, u) {
+      return {
+        mats: {
+          skirt: paintMaterial(withColors('enredo', SKIRT, [['vec3(0.13, 0.17, 0.38)', 'uPrimary']], u), env),
+          faja: paintMaterial(withColors('faja', FAJA, [['vec3(0.72, 0.12, 0.14)', 'uSecondary'], ['vec3(0.97, 0.78, 0.25)', 'uAccent']], u), env),
+        },
+        eyes: null,
+      }
+    },
+  },
+  'curandera.rebozo': {
+    paint(env, u) {
+      return {
+        mats: {
+          rebozo: paintMaterial(withColors('rebozo', REBOZO, [
+            ['vec3(0.78, 0.16, 0.44)', 'uPrimary'],
+            ['vec3(0.97, 0.66, 0.8)', 'uSecondary'],
+            ['vec3(0.42, 0.06, 0.22)', 'uAccent'],
+          ], u), env),
+        },
+        eyes: null,
+      }
+    },
+  },
+}

@@ -80,7 +80,7 @@ vec3 marks(vec3 p, vec3 n) {
 }
 `
 
-const MASK: PaintSpec = {
+export const MASK: PaintSpec = {
   paint: /* glsl */ `
   ${CLAY}
   vec4 paint(vec3 p, vec3 n) {
@@ -103,7 +103,7 @@ const MASK: PaintSpec = {
   envIntensity: 1.25,
 }
 
-const MOON: PaintSpec = {
+export const MOON: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     float stroke = fbm(vec3(p.x * 30.0, p.y * 90.0, p.z * 90.0));
@@ -129,7 +129,7 @@ const MOON: PaintSpec = {
 const WHITE = /* glsl */ `vec3 cotton(vec3 p) { return vec3(0.97, 0.96, 0.93) * (0.95 + 0.05 * fbm(p * 70.0)) * (0.98 + 0.02 * sin(p.y * 900.0) * sin((p.x + p.z) * 900.0)); }`
 const RED = 'vec3(0.72, 0.1, 0.14)'
 
-const BLOUSE: PaintSpec = {
+export const BLOUSE: PaintSpec = {
   // white cotton, the neckline embroidered in one colour: a row of triangles, a line, little cross-stitches
   paint: /* glsl */ `
   ${WHITE}
@@ -147,7 +147,7 @@ const BLOUSE: PaintSpec = {
   }`,
 }
 
-const SLEEVE: PaintSpec = {
+export const SLEEVE: PaintSpec = {
   paint: /* glsl */ `
   ${WHITE}
   ${sleeveBand(SLEEVE_UNTIL, 0.034)}
@@ -160,7 +160,7 @@ const SLEEVE: PaintSpec = {
   }`,
 }
 
-const SKIRT: PaintSpec = {
+export const SKIRT: PaintSpec = {
   // indigo enredo: fine paler pinstripes, the wrap's edge down the front left, two stripes above the hem
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
@@ -177,7 +177,7 @@ const SKIRT: PaintSpec = {
   }`,
 }
 
-const FAJA: PaintSpec = {
+export const FAJA: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = vec3(0.72, 0.12, 0.14) * (0.9 + 0.12 * fbm(p * 50.0));
@@ -192,7 +192,7 @@ const FAJA: PaintSpec = {
   }`,
 }
 
-const REBOZO: PaintSpec = {
+export const REBOZO: PaintSpec = {
   // a rose rebozo de bolita: jaspe (ikat) flecks, and bands of stripes before the fringed ends
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
@@ -208,7 +208,7 @@ const REBOZO: PaintSpec = {
   }`,
 }
 
-const HAIR: PaintSpec = {
+export const HAIR: PaintSpec = {
   paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float s = vnoise(vec3(p.x * 30.0, p.y * 420.0, p.z * 420.0)); return vec4(vec3(0.1, 0.075, 0.065) * (0.75 + 0.6 * s), 0.42); }`,
   bump: `float bump(vec3 p) { return 0.0009 * vnoise(vec3(p.x * 30.0, p.y * 420.0, p.z * 420.0)); }`,
   clearcoat: 0.25,
