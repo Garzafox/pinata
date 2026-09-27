@@ -190,6 +190,78 @@ try {
       assert.ok(s > 0.6, `not paved ${s.toFixed(2)}`)
     })
   }
+  // ── park.json ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const PARK = 'src/pinata/prototype/parque/data/park.json'
+  await check('park.json exists and is under 500 KB', () => {
+    assert.ok(fs.existsSync(PARK), 'run node scripts/parque/build-park.mjs')
+    const kb = fs.statSync(PARK).size / 1024
+    assert.ok(kb < 500, `${kb.toFixed(0)} KB`)
+  })
+  if (fs.existsSync(PARK)) {
+    const park = JSON.parse(fs.readFileSync(PARK, 'utf8'))
+    const h3 = park.horno3
+    // a research offset (e, n) → the plot frame
+    const at = (e, n) => [h3[0] + e, h3[1] - n]
+    const big = (list) => list.reduce((a, b) => (G.area(b.ring) > G.area(a.ring) ? b : a))
+    await check('park: Nave Lewis is where the research puts it (−217, +367 from Horno 3)', () => {
+      const b = park.buildings.find((x) => x.hero === 'naveLewis')
+      const [x, z] = G.centroid(b.ring)
+      const [ex, ez] = at(-217, 367)
+      near(x, ex, 10, 'x')
+      near(z, ez, 10, 'z')
+    })
+    await check('park: Lago Aceración (+220, +432) is ~2.03 ha', () => {
+      const lake = big(park.water.filter((w) => w.name === 'Lago Aceración'))
+      const [x, z] = G.centroid(lake.ring)
+      const [ex, ez] = at(220, 432)
+      near(x, ex, 10, 'x')
+      near(z, ez, 10, 'z')
+      const ha = (G.area(lake.ring) - lake.holes.reduce((s, h) => s + G.area(h), 0)) / 1e4
+      near(ha, 2.03, 0.2, 'ha')
+    })
+    await check('park: gate A3 (−330, +610)', () => {
+      const g = park.points.find((p) => p.kind === 'gate' && p.name === 'A3')
+      const [ex, ez] = at(-330, 610)
+      near(g.at[0], ex, 15, 'x')
+      near(g.at[1], ez, 15, 'z')
+    })
+    await check('park: the fence is ~108 ha, the walkable main body 75–95 ha, Zona Oriente ~9.3 ha', () => {
+      near(G.area(park.fence) / 1e4, 108, 5, 'fence')
+      const walk = G.area(park.walk) / 1e4
+      assert.ok(walk > 75 && walk < 95, `walk ${walk.toFixed(1)} ha`)
+      near(G.area(park.oriente) / 1e4, 9.3, 1, 'oriente')
+    })
+    await check('park: the plot is clear (no path, road, building or water within its 26 m square) and walkable', () => {
+      assert.ok(G.inside([0, 0], park.walk))
+      for (let z = -13; z <= 13; z += 1)
+        for (let x = -13; x <= 13; x += 1) {
+          const p = [x, z]
+          for (const r of [...park.paths, ...park.roads]) for (let i = 0; i < r.line.length - 1; i++) assert.ok(G.segDist(p, r.line[i], r.line[i + 1]) >= r.width / 2, `a path at ${p}`)
+          for (const b of [...park.buildings, ...park.water, ...park.areas]) assert.ok(!G.inside(p, b.ring), `something at ${p}`)
+        }
+    })
+    await check('park: 1,500–15,000 trees, none on the plot, four kinds', () => {
+      const n = park.trees.length / 4
+      assert.ok(n > 1500 && n < 15000, `${n} trees`)
+      const kinds = new Set()
+      for (let t = 0; t < n; t++) {
+        assert.ok(Math.max(Math.abs(park.trees[t * 4]), Math.abs(park.trees[t * 4 + 1])) > 14, 'a tree on the plot')
+        kinds.add(park.trees[t * 4 + 2])
+      }
+      assert.equal(kinds.size, 4)
+    })
+    await check('park: 7 chimneys, the heroes, the city ring', () => {
+      assert.equal(park.points.filter((p) => p.kind === 'chimney').length, 7)
+      assert.deepEqual(new Set(park.buildings.filter((b) => b.hero).map((b) => b.hero)), new Set(['horno3', 'naveLewis', 'arena']))
+      assert.ok(park.buildings.filter((b) => b.city).length > 300)
+    })
+    await check('park: cover.png matches the map and the plot is lawn', () => {
+      const cov = readCover('src/pinata/prototype/parque/data/cover.png', park.map)
+      assert.equal(cov.img.width, Math.round((park.map.x1 - park.map.x0) / park.map.cover))
+      const s = cov.share([C.COVER.lawn], 0, 0, 12)
+      assert.ok(s > 0.95, `lawn ${s.toFixed(2)}`)
+    })
+  }
 } finally {
   await server.close()
 }
