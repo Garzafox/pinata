@@ -5,7 +5,8 @@ import { CALAVERA } from './calavera'
 import { CURANDERA } from './curandera'
 import { LUCHADOR } from './luchador'
 import { PINATERO } from './pinatero'
+import { VIEJITO } from './viejito'
 
-const LIST: PartDef[] = [...PINATERO, ...CURANDERA, ...LUCHADOR, ...CALAVERA, ...ALEBRIJERO]
+const LIST: PartDef[] = [...PINATERO, ...CURANDERA, ...LUCHADOR, ...CALAVERA, ...ALEBRIJERO, ...VIEJITO]
 
 export const PARTS: Record<string, PartDef> = Object.fromEntries(LIST.map((p) => [p.key, p]))

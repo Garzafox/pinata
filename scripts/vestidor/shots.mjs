@@ -3,8 +3,8 @@
 //   node scripts/vestidor/shots.mjs <out-dir> default            the default outfit
 //   node scripts/vestidor/shots.mjs <out-dir> combos             every mask × (top × bottom, or dress) × extra (shoes fixed)
 //   node scripts/vestidor/shots.mjs <out-dir> originals          the Piñatero, the Curandera, the Luchador, the Calavera, the
-//                                                                Alebrijero: the gente page and their outfit here, side by
-//                                                                side, for before/after
+//                                                                Alebrijero, the Viejito: the gente page and their outfit
+//                                                                here, side by side, for before/after
 // Exits 1 on any page error or console error.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -30,11 +30,11 @@ async function shoot(url, file) {
 }
 
 const PARTS = {
-  mask: ['pinatero.estrella', 'curandera.sol', 'luchador.mascara', 'calavera.calavera', 'alebrijero.alebrije'],
+  mask: ['pinatero.estrella', 'curandera.sol', 'luchador.mascara', 'calavera.calavera', 'alebrijero.alebrije', 'viejito.viejito'],
   top: ['pinatero.camisa', 'curandera.blusa', 'luchador.camiseta', 'alebrijero.camisa'],
-  bottom: ['pinatero.pantalon', 'curandera.enredo', 'luchador.short', 'alebrijero.pantalon'],
+  bottom: ['pinatero.pantalon', 'curandera.enredo', 'luchador.short', 'alebrijero.pantalon', 'viejito.calzon'],
   dress: ['calavera.vestido'],
-  extra: ['pinatero.mandil', 'curandera.rebozo', 'luchador.capa', null],
+  extra: ['pinatero.mandil', 'curandera.rebozo', 'luchador.capa', 'viejito.sarape', null],
 }
 const base = { dress: null, shoes: 'pinatero.huaraches', colors: {}, body: 'average' }
 
@@ -66,6 +66,9 @@ if (mode === 'originals') {
   await shoot(outfitUrl({ ...base, mask: 'calavera.calavera', top: null, bottom: null, dress: 'calavera.vestido', extra: null, shoes: 'calavera.zapatos' }), 'calavera-after')
   await shoot(`${BASE}/prototype/gente?variant=alebrijero&view=threequarter&freeze=1`, 'alebrijero-before')
   await shoot(outfitUrl({ ...base, mask: 'alebrijero.alebrije', top: 'alebrijero.camisa', bottom: 'alebrijero.pantalon', extra: null }), 'alebrijero-after')
+  // his loose manta shirt stays out: the Curandera's white blouse stands in for it
+  await shoot(`${BASE}/prototype/gente?variant=viejito&view=threequarter&freeze=1`, 'viejito-before')
+  await shoot(outfitUrl({ ...base, mask: 'viejito.viejito', top: 'curandera.blusa', bottom: 'viejito.calzon', extra: 'viejito.sarape' }), 'viejito-after')
 }
 await browser.close()
 if (errors) process.exit(1)

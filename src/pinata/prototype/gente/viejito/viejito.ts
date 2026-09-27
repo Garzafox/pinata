@@ -62,11 +62,11 @@ export const HEM_Y = 0.13
 /** the shirt's hem */
 export const SHIRT_HEM = 0.675
 
-const HEAD_C: V3 = [0.04, 1.545, 0]
+export const HEAD_C: V3 = [0.04, 1.545, 0]
 
 // ── helpers ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** a three.js primitive laid in place: axis y of the primitive → dir, centred at c */
-function placed(geo: THREE.BufferGeometry, c: V3, dir: V3 = [0, 1, 0]) {
+export function placed(geo: THREE.BufferGeometry, c: V3, dir: V3 = [0, 1, 0]) {
   geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...norm(dir))))
   geo.translate(...c)
   return geo
@@ -77,7 +77,7 @@ function placed(geo: THREE.BufferGeometry, c: V3, dir: V3 = [0, 1, 0]) {
  * the fine mesh: every pattern is painted per pixel, so the big smooth pieces don't need the triangles. Fringes are
  * sampled inside `build`, on the fine surface. `keep` pins the vertices where the detail is the character (the face).
  */
-function lean(K: Kit, error: number, build: () => void, keep?: (x: number, y: number, z: number) => boolean) {
+export function lean(K: Kit, error: number, build: () => void, keep?: (x: number, y: number, z: number) => boolean) {
   const from = K.pieces.length
   build()
   for (const p of K.pieces.slice(from)) {
@@ -95,7 +95,7 @@ function lean(K: Kit, error: number, build: () => void, keep?: (x: number, y: nu
 }
 
 /** a custom part from a distance function (a hole, a region) */
-function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z: number) => number): Part {
+export function region(name: string, bc: V3, br: number, dist: (x: number, y: number, z: number) => number): Part {
   return { name, k: 0, bc, br, dist, info: NO_INFO }
 }
 
@@ -178,10 +178,10 @@ function clothes(K: Kit) {
 }
 
 // ── the mask ─────────────────────────────────────────────────────────────────────────────────────────────────────
-const grinU = (z: number) => GRIN.U0 + GRIN.U2 * z * z
-const grinL = (z: number) => GRIN.L0 + GRIN.L2 * z * z
+export const grinU = (z: number) => GRIN.U0 + GRIN.U2 * z * z
+export const grinL = (z: number) => GRIN.L0 + GRIN.L2 * z * z
 
-function mask(K: Kit) {
+export function mask(K: Kit) {
   const core: Part[] = [
     ellipsoid('head', HEAD_C, [0.155, 0.205, 0.16], 0),
     // the top squared off where the hat sits, so the crown meets the head all round
@@ -263,7 +263,7 @@ function mask(K: Kit) {
 }
 
 // ── the hat and its ribbons ──────────────────────────────────────────────────────────────────────────────────────
-function hat(): THREE.BufferGeometry {
+export function hat(): THREE.BufferGeometry {
   // one closed profile, bottom to top (faces outward): the hollow under the crown, the brim's underside out to the
   // rolled edge, back along the brim's top, up the low crown and over its top
   const pts: [number, number][] = [
@@ -294,11 +294,11 @@ function hat(): THREE.BufferGeometry {
   return geo
 }
 
-const RIBBON_COLS = ['#ef4f8f', '#e0282e', '#2e9e4f', '#f7c928', '#2a73d1']
+export const RIBBON_COLS = ['#ef4f8f', '#e0282e', '#2e9e4f', '#f7c928', '#2a73d1']
 /** the face is kept clear: no ribbons within ±60° of the front */
-const RIB_FRONT = (60 * Math.PI) / 180
-const RIB_SECTORS = 6
-const RIB_SPAN = (2 * Math.PI - 2 * RIB_FRONT) / RIB_SECTORS
+export const RIB_FRONT = (60 * Math.PI) / 180
+export const RIB_SECTORS = 6
+export const RIB_SPAN = (2 * Math.PI - 2 * RIB_FRONT) / RIB_SECTORS
 
 /**
  * The ribbons hang in sectors round the brim, each on a bone of its own, a child of the head, pivoting at the brim
@@ -315,7 +315,7 @@ export const RIBBON_BONES = Array.from({ length: RIB_SECTORS }, (_, k) => {
 })
 
 /** thin flat strips hanging from under the brim all round except the face; vertex colours, a V cut at the ends */
-function ribbons(): THREE.BufferGeometry[] {
+export function ribbons(): THREE.BufferGeometry[] {
   const rand = seeded(77)
   const sectors = RIBBON_BONES.map(() => ({ pos: [] as number[], col: [] as number[], uv: [] as number[], idx: [] as number[] }))
   const add1 = (layer: number, a: number, len: number, ci: number) => {

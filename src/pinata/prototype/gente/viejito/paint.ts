@@ -7,17 +7,17 @@ import { type Materials, type PaintSpec, type PaintedEyes, paintMaterial, plainM
 import { EYE_Y, EYE_Z, GRIN, HAT, HEM_Y, SARAPE, SHIRT_HEM } from './viejito'
 
 const f = (x: number) => x.toFixed(4)
-const vec3 = (hex: string) => {
+export const vec3 = (hex: string) => {
   const c = new THREE.Color(hex)
   return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`
 }
 const v3 = (p: readonly number[]) => `vec3(${p.map(f).join(', ')})`
 
-const PINK = '#f7cfc0'
-const ROSE = '#ec8a8e'
+export const PINK = '#f7cfc0'
+export const ROSE = '#ec8a8e'
 
 /** the mask: satin pink wood. Features are carved; the paint only colours them. */
-const MASK: PaintSpec = {
+export const MASK: PaintSpec = {
   paint: /* glsl */ `
   float grinD(vec3 p) {
     float z2 = p.z * p.z;
@@ -54,7 +54,7 @@ const MASK: PaintSpec = {
 }
 
 /** the eyeballs: a warm brown iris following uLook, heavy pink lids (a kindly squint), a lash line along each lid */
-const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
+export const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
   uniforms,
   paint: /* glsl */ `
   uniform vec2 uLook;
@@ -79,13 +79,13 @@ const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
 })
 
 /** white hair: brows combed in strands */
-const BROW: PaintSpec = {
+export const BROW: PaintSpec = {
   paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float s = vnoise(vec3(p.x * 300.0, p.y * 300.0, p.z * 40.0)); return vec4(vec3(0.97, 0.96, 0.93) * (0.84 + 0.2 * s), 0.7); }`,
   bump: `float bump(vec3 p) { return 0.0007 * vnoise(vec3(p.x * 300.0, p.y * 300.0, p.z * 40.0)); }`,
 }
 
 /** woven palm straw: a fine weave, a pink-and-green woven band round the crown, a darker binding on the edge */
-const HAT_SPEC: PaintSpec = {
+export const HAT_SPEC: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 q = p - ${v3(HAT)};
@@ -123,7 +123,7 @@ const HAT_SPEC: PaintSpec = {
   envIntensity: 0.3,
 }
 
-const MANTA = /* glsl */ `
+export const MANTA = /* glsl */ `
 vec3 manta(vec3 p) { return vec3(0.95, 0.93, 0.87) * (0.94 + 0.06 * fbm(p * 70.0)) * (0.97 + 0.03 * sin(p.y * 900.0) * sin((p.x + p.z) * 900.0)); }`
 
 const SHIRT: PaintSpec = {
@@ -142,7 +142,7 @@ const SHIRT: PaintSpec = {
 const SLEEVE: PaintSpec = { paint: /* glsl */ `${MANTA}\nvec4 paint(vec3 p, vec3 n) { return vec4(manta(p), 0.95); }` }
 
 /** the trousers: manta, with small five-petal flowers (pink, blue, green) embroidered in a band round each hem */
-const PANTS: PaintSpec = {
+export const PANTS: PaintSpec = {
   paint: /* glsl */ `
   ${MANTA}
   vec4 paint(vec3 p, vec3 n) {
@@ -174,7 +174,7 @@ const PANTS: PaintSpec = {
 }
 
 /** the sarape: Saltillo stripes across the folded band (rainbow bands between fine black and white lines) */
-const SARAPE_SPEC: PaintSpec = {
+export const SARAPE_SPEC: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     // along the band (down from the shoulder); the tails hang, so there it's just the height

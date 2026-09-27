@@ -135,6 +135,9 @@ try {
     'alebrijero.alebrije': { slot: 'mask', keys: ['eye', 'fang', 'fin', 'horn', 'mask', 'rim', 'topper'] },
     'alebrijero.camisa': { slot: 'top', keys: ['shirt', 'sleeve'] },
     'alebrijero.pantalon': { slot: 'bottom', keys: ['pants'] },
+    'viejito.viejito': { slot: 'mask', keys: ['brow', 'eye', 'hat', 'mask', 'ribbon', 'tooth'], fringes: ['hair'] },
+    'viejito.calzon': { slot: 'bottom', keys: ['pants'] },
+    'viejito.sarape': { slot: 'extra', keys: ['sarape'], fringes: ['sarapeEnds'] },
   }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
@@ -170,7 +173,7 @@ try {
       }
     }
   }
-  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'], 'calavera.vestido': ['bodice', 'skirt', 'sash'], 'alebrijero.camisa': ['shirt'], 'alebrijero.pantalon': ['pants'] }
+  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'], 'calavera.vestido': ['bodice', 'skirt', 'sash'], 'alebrijero.camisa': ['shirt'], 'alebrijero.pantalon': ['pants'], 'viejito.calzon': ['pants'] }
   for (const [key, pieces] of Object.entries(CLOTH))
     await check(`layers: ${key} lies inside what extras grow from`, () => {
       const under = C.extraUnder()
@@ -178,7 +181,7 @@ try {
       for (const v of vertices(key, pieces)) w = Math.max(w, under.dist(...v))
       assert.ok(w <= 0, `pokes ${(w * 1000).toFixed(1)} mm out through an extra`)
     })
-  for (const [key, pieces] of Object.entries({ 'pinatero.mandil': ['apron', 'strings'], 'curandera.rebozo': ['rebozo'] }))
+  for (const [key, pieces] of Object.entries({ 'pinatero.mandil': ['apron', 'strings'], 'curandera.rebozo': ['rebozo'], 'viejito.sarape': ['sarape'] }))
     await check(`layers: ${key}'s front sits outside what extras grow from`, () => {
       // seen from the front: the front-most forward-facing vertex in each 1 cm cell (its cut faces sink into the body
       // on purpose)
@@ -300,6 +303,13 @@ try {
     const o = O.normalize({ ...O.DEFAULT_OUTFIT, dress: 'calavera.vestido' })
     assert.equal(o.top, null)
     assert.deepEqual(O.skinRequest(o), { sleeve: 0.82, legsFrom: 0.108, legsTo: null })
+  })
+  await check('part viejito.viejito: six ribbon bones on the head, each ribbon on its own', () => {
+    const f = B.buildVestidor({ part: 'viejito.viejito' })
+    assert.equal(f.extraBones.length, 6)
+    assert.ok(f.extraBones.every((b) => b.parent === 'head'))
+    const idx = new Set(f.pieces.find((p) => p.key === 'ribbon').geo.attributes.skinIndex.array)
+    for (let k = 0; k < 6; k++) assert.ok(idx.has(BONES.length + k), `nothing on ribbon${k}`)
   })
 } finally {
   await server.close()
