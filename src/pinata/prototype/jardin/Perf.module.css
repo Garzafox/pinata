@@ -1,0 +1,192 @@
+/* PROTOTYPE — the garden's performance panel, bottom right, monospace numbers. */
+.perf {
+  position: fixed;
+  bottom: 64px;
+  right: 12px;
+  z-index: 12;
+  display: grid;
+  gap: 6px;
+  width: min(290px, calc(100vw - 24px));
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.86);
+  backdrop-filter: blur(6px);
+  color: #f4efe8;
+  font: 500 11px/1.35 ui-monospace, monospace;
+}
+
+.perf header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.perf header button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.perf dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.perf dt {
+  opacity: 0.6;
+}
+
+.perf dd {
+  margin: 0;
+}
+
+.perf dd[data-bad='true'] {
+  color: #ff8a7a;
+}
+
+.perf table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.perf th,
+.perf td {
+  padding: 1px 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+.perf th[scope='row'],
+.perf thead th:first-child {
+  text-align: left;
+}
+
+.perf thead th {
+  opacity: 0.6;
+}
+
+.note {
+  margin: 0;
+  opacity: 0.55;
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+}
+
+.toggle {
+  position: fixed;
+  bottom: 64px;
+  right: 12px;
+  z-index: 12;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(20 16 14 / 0.86);
+  color: #f4efe8;
+  font: 600 11px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.perf td[data-bad='true'] {
+  color: #ff8a7a;
+}
+
+/* the benchmark's results, over the garden */
+.results {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgb(20 16 14 / 0.94);
+  transform: translate(-50%, -50%);
+  color: #f4efe8;
+  font: 500 12px/1.35 ui-monospace, monospace;
+}
+
+.results table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.results th,
+.results td {
+  padding: 2px 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+.results th[scope='row'],
+.results thead th:first-child {
+  text-align: left;
+}
+
+.results td[data-bad='true'] {
+  color: #ff8a7a;
+}
+
+.results textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.08);
+  color: inherit;
+  font: 500 10px/1.4 ui-monospace, monospace;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  flex: 1;
+  padding: 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #e8488a;
+  color: #fff;
+  font: 700 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.actions button + button {
+  background: rgb(255 255 255 / 0.14);
+}
+
+@media (max-width: 700px) {
+  .perf {
+    right: 8px;
+    bottom: 8px;
+    width: min(230px, calc(100vw - 16px));
+    font-size: 10px;
+  }
+}
+
+/* a phone on its side: just the headline numbers, not the breakdown */
+@media (max-height: 520px) {
+  .perf {
+    right: 8px;
+    bottom: 6px;
+    width: 210px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .perf table,
+  .perf .note {
+    display: none;
+  }
+}

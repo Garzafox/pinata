@@ -1,0 +1,85 @@
+// PROTOTYPE tooling — screenshots of a piñata animal route for the builder/verifier loop (docs/pinata-animals.md).
+// Needs the dev server on :3003 (`pnpm animales`, or set PINATA_URL). Waits for the baked model (/__pinata/bake)
+// and the scene to settle; exits 1 on any page error, console error or failed bake.
+//
+// usage: node scripts/pinata/shoot.mjs <route> <out-prefix> <shot> [<shot> ...]
+//   <shot> = <name>:<view>[+query]:full           the whole 1280×960 frame (frozen pose)      → <out-prefix>-<name>.png
+//          | <name>:<view>[+query]:<x>,<y>,<w>,<h> a close-up clip (CSS px), captured at 3×      → <out-prefix>-<name>.png
+//          | <name>:<view>[+query]:walk            4 frames of the live animation, side by side → <out-prefix>-<name>.png
+//   [+query] extra search params, comma-separated: side+paper=tiles,knobs=relief:0.7
+// e.g. node scripts/pinata/shoot.mjs /prototype/burro /tmp/burro/r1 side:side:full front:front:full \
+//        face:threequarter:700,250,400,300 walk:side:walk
+import { chromium } from 'playwright-core'
+import { readFileSync, unlinkSync } from 'node:fs'
+
+const BASE = process.env.PINATA_URL ?? 'http://localhost:3003'
+/** the walk strip's step between frames (ms): PINATA_WALK_MS, e.g. a quarter of a fast cycle */
+const WALK_MS = Number(process.env.PINATA_WALK_MS ?? 260)
+const [route, out, ...specs] = process.argv.slice(2)
+if (!route || !out || !specs.length) {
+  console.error('usage: node scripts/pinata/shoot.mjs <route> <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...')
+  process.exit(2)
+}
+
+const shots = specs.map((s) => {
+  const [name, viewq, how] = s.split(':')
+  const [view, extra = ''] = viewq.split('+')
+  const query = [`view=${view}`, ...(how === 'walk' ? [] : ['freeze=1']), ...(extra ? extra.split(',') : [])].join('&')
+  const clip = how === 'full' || how === 'walk' ? null : (([x, y, width, height]) => ({ x, y, width, height }))(how.split(',').map(Number))
+  return { name, query, walk: how === 'walk', clip }
+})
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
+let errors = 0
+
+/** A page at `query`, once its baked model has arrived and a few seconds have passed for the scene to settle. */
+async function open(query, scale) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: scale })
+  p.on('pageerror', (e) => (errors++, console.log(query, 'pageerror', e.message)))
+  p.on('console', (m) => m.type() === 'error' && (errors++, console.log(query, 'console', m.text().slice(0, 400))))
+  let pending = 0
+  let seen = 0
+  p.on('request', (r) => r.url().includes('__pinata/bake') && (pending++, seen++))
+  p.on('requestfinished', (r) => r.url().includes('__pinata/bake') && pending--)
+  p.on('requestfailed', (r) => r.url().includes('__pinata/bake') && (errors++, pending--))
+  await p.goto(`${BASE}${route}?${query}`)
+  // the first load after an edit rebuilds the model on the server (seconds, up to ~20 s for a fine mesh)
+  const t0 = Date.now()
+  while ((seen === 0 || pending > 0) && Date.now() - t0 < 180000) await p.waitForTimeout(200)
+  await p.waitForTimeout(3500)
+  return p
+}
+
+async function walkStrip(p, path) {
+  const frames = []
+  for (let i = 0; i < 4; i++) {
+    const f = `${path}.f${i}.png`
+    await p.screenshot({ path: f })
+    frames.push(f)
+    await p.waitForTimeout(WALK_MS)
+  }
+  const img = (f) => 'data:image/png;base64,' + readFileSync(f).toString('base64')
+  const g = await browser.newPage({ viewport: { width: 4 * 404, height: 310 } })
+  await g.setContent(`<body style="margin:0;display:flex;gap:4px;background:#ddd">${frames.map((f) => `<img src=${img(f)} style=width:400px>`).join('')}</body>`)
+  await g.waitForTimeout(300)
+  await g.screenshot({ path, fullPage: true })
+  await g.close()
+  frames.forEach((f) => unlinkSync(f))
+}
+
+// one page per distinct query; clips at 3× device pixels, full frames saved at CSS size
+const byQuery = Map.groupBy(shots, (s) => s.query)
+await Promise.all(
+  [...byQuery].map(async ([query, list]) => {
+    const p = await open(query, list.some((s) => s.clip) ? 3 : 1)
+    for (const s of list) {
+      const path = `${out}-${s.name}.png`
+      if (s.walk) await walkStrip(p, path)
+      else await p.screenshot(s.clip ? { path, clip: s.clip } : { path, scale: 'css' })
+    }
+    await p.close()
+  }),
+)
+await browser.close()
+console.log(`${shots.length} shots → ${out}-*.png (${errors} errors)`)
+if (errors) process.exit(1)

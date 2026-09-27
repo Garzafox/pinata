@@ -1,0 +1,17 @@
+/* PROTOTYPE — the gente look test's page */
+.page {
+  position: fixed;
+  inset: 0;
+}
+
+.label {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(17 17 17 / 0.8);
+  color: #fff;
+  font: 600 13px system-ui, sans-serif;
+  pointer-events: none;
+}

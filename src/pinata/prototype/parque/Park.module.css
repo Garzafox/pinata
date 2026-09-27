@@ -1,0 +1,104 @@
+/* PROTOTYPE — Parque Fundidora: a full-window canvas, a small card top left, and the debug map as a scrolling sheet. */
+.page {
+  position: fixed;
+  inset: 0;
+  background: #f6d9c4;
+  touch-action: none;
+  font: 13px/1.4 system-ui, sans-serif;
+  color: #2b1d16;
+}
+
+.hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  display: grid;
+  gap: 4px;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(255 248 238 / 0.88);
+  backdrop-filter: blur(6px);
+}
+
+.hud strong {
+  font-size: 14px;
+}
+
+.hint {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.where {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #2b1d16;
+}
+
+.map {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #efe6d8;
+  touch-action: auto;
+  color: #2b1d16;
+}
+
+.map canvas {
+  display: block;
+  max-width: none;
+}
+
+.legend {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(255 248 238 / 0.92);
+}
+
+.legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--c);
+  vertical-align: -1px;
+}
+
+.zoom {
+  display: flex;
+  gap: 4px;
+}
+
+.bench {
+  position: fixed;
+  right: 12px;
+  top: 12px;
+  z-index: 10;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgb(255 248 238 / 0.95);
+  white-space: pre;
+  font: 12px/1.4 ui-monospace, monospace;
+}

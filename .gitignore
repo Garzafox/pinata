@@ -6,4 +6,11 @@ dist
 *.local
 *.module.css.d.ts
 src/paraglide
-.claude/
+# pre-baked piñata models (pnpm pinata:bake)
+public/pinata
+.claude/*
+!.claude/skills/
+# heavy local-only references (videos, ripped 3D models)
+docs/reference/places/fundidora/images/horno3/video/
+docs/reference/humans/Ladybug_3D/
+docs/reference/humans/VP/

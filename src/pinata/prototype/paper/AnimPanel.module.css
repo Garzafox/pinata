@@ -1,0 +1,186 @@
+/* PROTOTYPE — the animation panel: a quiet card in the bottom-left corner, out of the model's way. */
+.panel {
+  --panel-bg: rgb(255 255 255 / 0.9);
+  --panel-ink: #2b1d16;
+  --panel-muted: #7a6a60;
+  --panel-line: rgb(43 29 22 / 0.14);
+  --panel-accent: #d9412b;
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 10;
+  width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgb(43 29 22 / 0.12);
+  color: var(--panel-ink);
+  font: 500 12px/1.3 system-ui, sans-serif;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 3px;
+}
+
+.field select {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--panel-ink);
+  font: inherit;
+}
+
+.field .label {
+  color: var(--panel-muted);
+}
+
+.statsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.stats {
+  min-width: 0;
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--panel-accent);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.play {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel-accent);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.scrub,
+.row input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--panel-accent);
+}
+
+.clock,
+.value {
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock {
+  width: 44px;
+  text-align: right;
+}
+
+.toggle,
+.reset {
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--panel-ink);
+  font: inherit;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+/* a channel that is on or off: a checkbox, its label, and why it's greyed out when it is */
+.switchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 2px 0;
+  cursor: pointer;
+}
+
+.switchRow input {
+  margin: 0;
+  accent-color: var(--panel-accent);
+}
+
+.switchRow:has(input:disabled) {
+  cursor: default;
+  color: var(--panel-muted);
+}
+
+.note {
+  flex-basis: 100%;
+  padding-left: 21px;
+  color: var(--panel-muted);
+  font-size: 11px;
+}
+
+.value {
+  text-align: right;
+}
+
+.reset {
+  justify-self: end;
+  margin-top: 4px;
+}
+
+.play:focus-visible,
+.toggle:focus-visible,
+.reset:focus-visible,
+.panel input:focus-visible,
+.panel select:focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 2px;
+}

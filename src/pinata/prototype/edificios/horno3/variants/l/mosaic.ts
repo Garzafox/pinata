@@ -1,0 +1,116 @@
+// PROTOTYPE — Horno 3, variant L: the tile-mosaic paper (after paper/tileMaterial.ts, the piñatas' paper), for whole
+// buildings. Each fragment projects onto the x, y or z plane (whichever the surface faces most, nudged per tile so the
+// seams step along tile edges) and snaps to a loose brick grid of tiles, sized per face from the sheet's `mosaic`
+// attribute (./sheet) and squared to the building's own frame (`tileFrame`: its yaw, and optionally one locked plane).
+// Per tile: its colour or the second colour (`alt`), a small value drift (mostly darker, so no light speckle), a
+// slightly darker gap round it, a turn of up to ±5°, a lighter lower lip, a little tilt of its normal. Every tile effect
+// fades to its average once a tile is only a few pixels tall, so far away the paper reads as clean flat colour, with no
+// moiré.
+import * as THREE from 'three'
+
+const DECL = /* glsl */ `
+varying vec4 vMosaic;
+varying vec4 vAlt;
+varying vec3 vMPos;
+varying vec3 vMN;
+varying vec2 vFrame;
+`
+
+const FRAG = /* glsl */ `
+${DECL}
+vec4 mTile;
+float mNear;
+float mh(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
+float mh2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float mEdge(float k, float row) { return k + (mh2(vec2(k, row)) - 0.5) * 0.3; }
+// the loose brick grid: each row slid by its own amount, each tile's width jittered ±15%
+vec2 mBrick(vec2 uv, vec2 tile, out vec2 f, out float w) {
+  vec2 g = uv / tile;
+  float row = floor(g.y);
+  float x = g.x + mh2(vec2(row, 3.7));
+  float k = floor(x);
+  float a = mEdge(k, row);
+  float b = mEdge(k + 1.0, row);
+  if (x < a) { k -= 1.0; b = a; a = mEdge(k, row); }
+  else if (x >= b) { k += 1.0; a = b; b = mEdge(k + 1.0, row); }
+  w = b - a;
+  f = vec2((x - a) / w, g.y - row);
+  return vec2(k, row);
+}
+vec2 mPlane(int a, vec3 p) { return a == 0 ? p.zy : a == 1 ? p.zx : p.xy; }
+`
+
+const COLOR = /* glsl */ `
+{
+  // into the building's turned frame
+  float fc = cos(vFrame.x);
+  float fs = sin(vFrame.x);
+  vec3 mp = vec3(vMPos.x * fc - vMPos.z * fs, vMPos.y, vMPos.x * fs + vMPos.z * fc);
+  vec3 on = normalize(vec3(vMN.x * fc - vMN.z * fs, vMN.y, vMN.x * fs + vMN.z * fc));
+  vec3 an = abs(on);
+  int lock = int(floor(vFrame.y + 0.5));
+  vec2 tile = vMosaic.xy;
+  int ax = 0;
+  float best = -1.0;
+  vec2 cid = vec2(0.0);
+  vec2 tf = vec2(0.5);
+  float tw = 1.0;
+  for (int i = 0; i < 3; i++) {
+    vec2 f;
+    float w;
+    vec2 ci = mBrick(mPlane(i, mp), tile, f, w);
+    float sc = lock >= 0 ? (i == lock ? 1.0 : -1.0) : an[i] + (mh(vec4(ci, float(i), 9.0)) - 0.5) * 0.3;
+    if (sc > best) { best = sc; ax = i; cid = ci; tf = f; tw = w; }
+  }
+  mTile = vec4(cid, float(ax) + (on[ax] > 0.0 ? 0.0 : 3.0), tile.x * 7.0 + tile.y);
+  // metres per pixel, and how near (tiles big enough on screen to draw)
+  float mpp = max(length(fwidth(vMPos)), 1e-4);
+  mNear = 1.0 - smoothstep(0.14, 0.4, mpp / tile.y);
+  // the tile's colour: its own, or the second one; far away, their mix
+  float pick = step(mh(mTile + 2.7), vAlt.w);
+  vec3 c = mix(diffuseColor.rgb, vAlt.rgb, mix(vAlt.w, pick, mNear));
+  // value drift, mostly darker
+  float v = 1.0 + (mh(mTile + 5.1) - 0.7) * 2.0 * vMosaic.z;
+  // the gap: measured in the tile's own turned frame
+  float ang = (mh(mTile + 8.3) - 0.5) * 0.175;
+  vec2 half_ = vec2(tw * tile.x, tile.y) * 0.5;
+  vec2 q = (tf - 0.5) * half_ * 2.0;
+  q = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * q;
+  vec2 e = half_ - abs(q);
+  float gw = min(0.05, tile.y * 0.08);
+  float gap = mix(vMosaic.w, 1.0, smoothstep(0.0, gw + mpp, min(e.x, e.y)));
+  // a lighter lower lip, like a laid paper square
+  float lip = mix(1.05, 0.95, tf.y);
+  float shade = mix(1.0 - (1.0 - vMosaic.w) * 0.12, v * gap * lip, mNear);
+  diffuseColor.rgb = c * shade;
+}
+`
+
+/** the mosaic paper for a sheet's mesh; `glass` makes it see-through (the gaps then read as mullions) */
+export function mosaicMaterial({ glass = false } = {}) {
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: glass ? 0.35 : 0.95,
+    metalness: 0,
+    side: THREE.DoubleSide,
+    shadowSide: THREE.BackSide,
+    transparent: glass,
+    opacity: glass ? 0.62 : 1,
+    depthWrite: !glass,
+  })
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 mosaic;\nattribute vec4 alt;\nattribute vec2 tileFrame;\n${DECL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = transformed; vMN = objectNormal; vFrame = tileFrame;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+normal = normalize(normal + (vec3(mh(mTile + 1.3), mh(mTile + 17.1), mh(mTile + 33.7)) - 0.5) * 0.16 * mNear);`,
+      )
+  }
+  m.customProgramCacheKey = () => `edificios-horno3-l-mosaic${glass ? '-glass' : ''}`
+  return m
+}

@@ -1,0 +1,1 @@
+iphone 14 pro can draw around 500k-1M triangles

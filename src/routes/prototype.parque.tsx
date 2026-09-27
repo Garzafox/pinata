@@ -1,0 +1,27 @@
+// PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
+// Parque Fundidora: the gardener walks out of the garden into the real park at real scale, laid out from OpenStreetMap
+// and the satellite (docs/superpowers/specs/2026-09-26-fundidora-park-design.md).
+// ?map=1 the park's data from above · ?flat=B (Briznas) or C (Flecos): the lawn's paper, by default Briznas on a desktop
+// and Flecos on a phone, as in the jardín · ?bench=1 a timed meadow, walk and fly-over for phones.
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+import { isPhone } from '~/pinata/prototype/jardin/quality'
+import { Park } from '~/pinata/prototype/parque/Park'
+
+const flag = z
+  .union([z.boolean(), z.number(), z.string()])
+  .transform((v) => v === true || v === 1 || v === '1' || v === 'true')
+  .catch(false)
+
+export const Route = createFileRoute('/prototype/parque')({
+  // no default for `flat` here: this also runs on the server, which can't tell a phone
+  validateSearch: z.object({ flat: z.enum(['B', 'C']).optional().catch(undefined), map: flag, bench: flag }),
+  head: () => ({ meta: [{ title: 'Parque Fundidora — prototype' }] }),
+  ssr: false,
+  component: Parque,
+})
+
+function Parque() {
+  const { flat, map, bench } = Route.useSearch()
+  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} />
+}

@@ -1,0 +1,186 @@
+// PROTOTYPE — the gardener: who you are when exploring (in edit mode you're the cursor instead). Dressed in the
+// outfit made in the Vestidor (../vestidor), held by the page (Garden) and passed down, so it can re-dress the
+// gardener the moment the Vestidor closes. Tap or click the ground to walk there;
+// on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
+// pieces, and to the park round the plot (60 m out, or wherever the page's `world` allows). The camera follows it: whatever angle and distance you've orbited
+// to, it keeps them as the gardener moves.
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { AnimControls } from '../paper/AnimPanel'
+import { Dressed } from '../vestidor/Dressed'
+import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
+import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
+
+const HALF = SPAN / 2
+const REACH = 60
+const WALK = 2.2
+const RUN = 4.2
+
+/** where the gardener is and where it's headed, shared with the page (the camera, the visitors' chips, the sun) */
+export interface GardenerState {
+  pos: THREE.Vector3
+  goal: THREE.Vector3 | null
+  yaw: number
+}
+export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
+
+/** the world past the plot, when the page has one (the park, ../parque): its ground's height, and where you may walk.
+ * Without it, the jardín's hills, 60 m out. */
+export interface World {
+  ground: (x: number, z: number) => number
+  walkable: (x: number, z: number) => boolean
+}
+
+export function Gardener({
+  state,
+  field,
+  blocked,
+  active,
+  outfit,
+  world,
+}: {
+  state: GardenerState
+  field: Heightfield
+  blocked: (x: number, z: number) => boolean
+  /** exploring (it takes input); in edit mode it stands where it was */
+  active: boolean
+  /** what it wears, from the Vestidor (Garden holds it, reloading it when the Vestidor closes) */
+  outfit: Outfit
+  /** the park round the plot (see World) */
+  world?: World
+}) {
+  const group = useRef<THREE.Group>(null)
+  const camera = useThree((st) => st.camera)
+  const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'idle', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
+  const keys = useRef(new Set<string>())
+  useEffect(() => {
+    const typing = () => document.activeElement instanceof HTMLInputElement
+    const down = (e: KeyboardEvent) => void (!typing() && keys.current.add(e.key.toLowerCase()))
+    const up = (e: KeyboardEvent) => void keys.current.delete(e.key.toLowerCase())
+    const clear = () => keys.current.clear()
+    addEventListener('keydown', down)
+    addEventListener('keyup', up)
+    addEventListener('blur', clear)
+    return () => {
+      removeEventListener('keydown', down)
+      removeEventListener('keyup', up)
+      removeEventListener('blur', clear)
+    }
+  }, [])
+
+  const groundY = (x: number, z: number) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? field.at(x, z) : world ? world.ground(x, z) : hills(x, z))
+  const passable = (x: number, z: number) =>
+    (world ? world.walkable(x, z) : Math.hypot(x, z) < REACH) && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
+  const fwd = useMemo(() => new THREE.Vector3(), [])
+
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.1)
+    const g = group.current
+    if (!g) return
+    const s = state
+    const k = keys.current
+    // keys walk relative to where the camera looks; a tap's goal otherwise
+    let mx = 0
+    let mz = 0
+    if (active) {
+      const f = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
+      const r = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0)
+      if (f || r) {
+        camera.getWorldDirection(fwd)
+        fwd.y = 0
+        fwd.normalize()
+        mx = fwd.x * f - fwd.z * r
+        mz = fwd.z * f + fwd.x * r
+        s.goal = null
+      } else if (s.goal) {
+        mx = s.goal.x - s.pos.x
+        mz = s.goal.z - s.pos.z
+        if (Math.hypot(mx, mz) < 0.15) {
+          s.goal = null
+          mx = mz = 0
+        }
+      }
+    }
+    const len = Math.hypot(mx, mz)
+    if (len > 1e-4) {
+      const speed = k.has('shift') ? RUN : WALK
+      const want = Math.atan2(-mz, mx)
+      let turn = want - s.yaw
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+      s.yaw += turn * Math.min(1, dt * 10)
+      const step = Math.min(speed * dt, s.goal ? len : Infinity)
+      const nx = s.pos.x + (mx / len) * step
+      const nz = s.pos.z + (mz / len) * step
+      // slide along what's in the way rather than stopping dead
+      if (passable(nx, nz)) s.pos.set(nx, s.pos.y, nz)
+      else if (passable(nx, s.pos.z)) s.pos.x = nx
+      else if (passable(s.pos.x, nz)) s.pos.z = nz
+      else s.goal = null
+      anim.clip = 'walk'
+      // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
+      // (a long skirt) must step faster for the same ground speed, or the feet slide
+      anim.speed = speed / (WALK * BODIES[outfit.body].size[1] * strideOf(outfit))
+    } else {
+      anim.clip = 'idle'
+      anim.speed = 1
+    }
+    s.pos.y += (groundY(s.pos.x, s.pos.z) - s.pos.y) * Math.min(1, dt * 12)
+    g.position.copy(s.pos)
+    g.rotation.y = s.yaw
+  })
+
+  return (
+    <group ref={group} userData={{ perf: 'gardener' }}>
+      <Dressed outfit={outfit} anim={anim} />
+    </group>
+  )
+}
+
+/**
+ * The camera between the modes. Exploring, it follows the gardener: each frame the orbit's target and the camera move
+ * by as much as the gardener did (so your orbit is kept), and the target eases onto the gardener's chest. Switching
+ * mode glides it: down behind the gardener to explore, up over the plot to edit.
+ */
+export function Follow({ state, explore, controls }: { state: GardenerState; explore: boolean; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null> }) {
+  const camera = useThree((st) => st.camera)
+  const last = useRef(state.pos.clone())
+  const glide = useRef<{ cam: THREE.Vector3; target: THREE.Vector3; t: number } | null>(null)
+  useEffect(() => {
+    const c = controls.current
+    if (c) {
+      c.minDistance = explore ? 2.5 : 4
+      c.maxDistance = explore ? 18 : 60
+    }
+    const p = state.pos
+    glide.current = explore
+      ? { target: new THREE.Vector3(p.x, p.y + 1.1, p.z), cam: new THREE.Vector3(p.x - Math.cos(state.yaw) * 6.5, p.y + 4, p.z + Math.sin(state.yaw) * 6.5), t: 0 }
+      : { target: new THREE.Vector3(0, 0, 0), cam: new THREE.Vector3(15, 11, 21), t: 0 }
+    last.current.copy(state.pos)
+  }, [explore, controls, state])
+  useFrame((_, raw) => {
+    const c = controls.current
+    if (!c) return
+    const dt = Math.min(raw, 0.1)
+    const gl = glide.current
+    if (gl) {
+      const k = 1 - Math.exp(-4 * dt)
+      gl.t += dt
+      if (explore) gl.target.set(state.pos.x, state.pos.y + 1.1, state.pos.z)
+      camera.position.lerp(gl.cam, k)
+      c.target.lerp(gl.target, k)
+      c.update()
+      if (gl.t > 1.6) glide.current = null
+      last.current.copy(state.pos)
+      return
+    }
+    if (!explore) return
+    const d = state.pos.clone().sub(last.current)
+    last.current.copy(state.pos)
+    camera.position.add(d)
+    c.target.add(d)
+    c.target.lerp(new THREE.Vector3(state.pos.x, state.pos.y + 1.1, state.pos.z), 1 - Math.exp(-3 * dt))
+    c.update()
+  })
+  return null
+}

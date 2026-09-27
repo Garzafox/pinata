@@ -1,0 +1,79 @@
+// PROTOTYPE — every slow model builder, in one place the dev server can load in Node (see paper/bake.ts).
+// Must stay free of browser-only APIs. Pages don't import it (useBaked names its model): it pulls in every builder,
+// and a page only needs one when its model isn't baked.
+import { buildAjolote } from '../ajolote/ajolote'
+import { buildBurro } from '../burro/burro'
+import { buildCaballo } from '../caballo/caballo'
+import { buildCarnero } from '../carnero/carnero'
+import { buildCascabel } from '../cascabel/cascabel'
+import { buildCerdo } from '../cerdo/cerdo'
+import { buildCiclope } from '../ciclope/ciclope'
+import { buildBird } from '../colibri/bird'
+import { buildCocodrilo } from '../cocodrilo/cocodrilo'
+import { buildConejo } from '../conejo/conejo'
+import { buildGallo } from '../gallo/gallo'
+import { buildGorila } from '../gorila/gorila'
+import { buildGente } from '../gente/gente'
+import { buildHumano } from '../humano/humano'
+import { buildJaguar } from '../jaguar/jaguar'
+import { buildKoi } from '../koi/koi'
+import { buildMariachi } from '../mariachi/mariachi'
+import { buildManta } from '../manta/manta'
+import { buildMedusa } from '../medusa/medusa'
+import { buildMonarca } from '../monarca/monarca'
+import { buildMurcielago } from '../murcielago/murcielago'
+import { buildOso } from '../oso/oso'
+import { buildPato } from '../pato/pato'
+import { buildRana } from '../rana/rana'
+import { buildLlama } from '../llama/llama'
+import { buildTecolote } from '../tecolote/tecolote'
+import { buildTiburon } from '../tiburon/tiburon'
+import { buildTortuga } from '../tortuga/tortuga'
+import { buildVaca } from '../vaca/vaca'
+import { buildVenado } from '../venado/venado'
+import { buildXexook } from '../xexook/xexook'
+import { buildXolo } from '../xolo/xolo'
+import { buildFox, type Fox } from '../pretztail/fox'
+import { packFox } from '../pretztail/foxBake'
+import { buildVestidor } from '../vestidor/build'
+import type { Baker } from './bake'
+
+export const bakers = {
+  colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
+  burro: { build: buildBurro } satisfies Baker<Parameters<typeof buildBurro>, ReturnType<typeof buildBurro>>,
+  caballo: { build: buildCaballo } satisfies Baker<Parameters<typeof buildCaballo>, ReturnType<typeof buildCaballo>>,
+  ajolote: { build: buildAjolote } satisfies Baker<Parameters<typeof buildAjolote>, ReturnType<typeof buildAjolote>>,
+  jaguar: { build: buildJaguar } satisfies Baker<Parameters<typeof buildJaguar>, ReturnType<typeof buildJaguar>>,
+  monarca: { build: buildMonarca } satisfies Baker<Parameters<typeof buildMonarca>, ReturnType<typeof buildMonarca>>,
+  llama: { build: buildLlama } satisfies Baker<Parameters<typeof buildLlama>, ReturnType<typeof buildLlama>>,
+  carnero: { build: buildCarnero } satisfies Baker<Parameters<typeof buildCarnero>, ReturnType<typeof buildCarnero>>,
+  cerdo: { build: buildCerdo } satisfies Baker<Parameters<typeof buildCerdo>, ReturnType<typeof buildCerdo>>,
+  conejo: { build: buildConejo } satisfies Baker<Parameters<typeof buildConejo>, ReturnType<typeof buildConejo>>,
+  gallo: { build: buildGallo } satisfies Baker<Parameters<typeof buildGallo>, ReturnType<typeof buildGallo>>,
+  humano: { build: buildHumano } satisfies Baker<Parameters<typeof buildHumano>, ReturnType<typeof buildHumano>>,
+  gente: { build: buildGente } satisfies Baker<Parameters<typeof buildGente>, ReturnType<typeof buildGente>>,
+  mariachi: { build: buildMariachi } satisfies Baker<Parameters<typeof buildMariachi>, ReturnType<typeof buildMariachi>>,
+  tortuga: { build: buildTortuga } satisfies Baker<Parameters<typeof buildTortuga>, ReturnType<typeof buildTortuga>>,
+  vaca: { build: buildVaca } satisfies Baker<Parameters<typeof buildVaca>, ReturnType<typeof buildVaca>>,
+  cocodrilo: { build: buildCocodrilo } satisfies Baker<Parameters<typeof buildCocodrilo>, ReturnType<typeof buildCocodrilo>>,
+  tecolote: { build: buildTecolote } satisfies Baker<Parameters<typeof buildTecolote>, ReturnType<typeof buildTecolote>>,
+  ciclope: { build: buildCiclope } satisfies Baker<Parameters<typeof buildCiclope>, ReturnType<typeof buildCiclope>>,
+  murcielago: { build: buildMurcielago } satisfies Baker<Parameters<typeof buildMurcielago>, ReturnType<typeof buildMurcielago>>,
+  tiburon: { build: buildTiburon } satisfies Baker<Parameters<typeof buildTiburon>, ReturnType<typeof buildTiburon>>,
+  xexook: { build: buildXexook } satisfies Baker<Parameters<typeof buildXexook>, ReturnType<typeof buildXexook>>,
+  oso: { build: buildOso } satisfies Baker<Parameters<typeof buildOso>, ReturnType<typeof buildOso>>,
+  venado: { build: buildVenado } satisfies Baker<Parameters<typeof buildVenado>, ReturnType<typeof buildVenado>>,
+  koi: { build: buildKoi } satisfies Baker<Parameters<typeof buildKoi>, ReturnType<typeof buildKoi>>,
+  manta: { build: buildManta } satisfies Baker<Parameters<typeof buildManta>, ReturnType<typeof buildManta>>,
+  medusa: { build: buildMedusa } satisfies Baker<Parameters<typeof buildMedusa>, ReturnType<typeof buildMedusa>>,
+  gorila: { build: buildGorila } satisfies Baker<Parameters<typeof buildGorila>, ReturnType<typeof buildGorila>>,
+  pato: { build: buildPato } satisfies Baker<Parameters<typeof buildPato>, ReturnType<typeof buildPato>>,
+  rana: { build: buildRana } satisfies Baker<Parameters<typeof buildRana>, ReturnType<typeof buildRana>>,
+  cascabel: { build: buildCascabel } satisfies Baker<Parameters<typeof buildCascabel>, ReturnType<typeof buildCascabel>>,
+  xolo: { build: buildXolo } satisfies Baker<Parameters<typeof buildXolo>, ReturnType<typeof buildXolo>>,
+  vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
+  // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
+  fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
+}
+
+export type BakerName = keyof typeof bakers
