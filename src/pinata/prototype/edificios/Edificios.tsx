@@ -105,8 +105,10 @@ export function Edificios({ building, variant }: { building: BuildingKey; varian
   const sun = useMemo(() => ({ pos: new THREE.Vector3(0, 0, 20) }), [])
   const outfit = useMemo(loadOutfit, [])
   const navigate = useNavigate()
-  const i = VARIANTS.indexOf(variant)
-  const go = (d: number) => navigate({ to: '/prototype/edificios', search: { b: building, variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]! }, replace: true })
+  // only the variants this building has (◀ ▶ skip the empty slots)
+  const have = VARIANTS.filter((k) => MODULES[`./${building}/variants/${k.toLowerCase()}.ts`])
+  const i = Math.max(0, have.indexOf(variant))
+  const go = (d: number) => navigate({ to: '/prototype/edificios', search: { b: building, variant: have[(i + d + have.length) % have.length] ?? variant }, replace: true })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
