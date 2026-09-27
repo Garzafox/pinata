@@ -88,6 +88,69 @@ try {
     near(frame.origin.lon, -100.28281, 0.0001, 'lon')
     near(G.area(F.fenceRing(osm, frame.project)) / 1e4, 108, 5, 'fence ha')
   })
+  // ── cover.ts ────────────────────────────────────────────────────────────────────────────────────────────────────
+  const C = await load('/scripts/parque/cover.ts')
+  await check('cover: the meadow falls in Esri tile 58047, 111711 at zoom 18', () => {
+    const [x, y] = C.lonLatToPixel(25.6813, -100.2845)
+    assert.deepEqual([Math.floor(x / 256), Math.floor(y / 256)], [58047, 111711])
+  })
+  await check('cover: tan grass is dry, green is lawn, dark green is canopy, white and grey are paved', () => {
+    assert.equal(C.classify(176, 160, 120), C.COVER.dry)
+    assert.equal(C.classify(110, 140, 80), C.COVER.lawn)
+    assert.equal(C.classify(40, 60, 35), C.COVER.canopy)
+    assert.equal(C.classify(225, 222, 215), C.COVER.paved)
+    assert.equal(C.classify(120, 120, 118), C.COVER.paved)
+  })
+  await check('cover: the majority filter drops a speck and keeps a block', () => {
+    const w = 7
+    const g = new Uint8Array(w * w)
+    g[3 * w + 3] = 2 // a lone speck
+    for (let j = 0; j < 3; j++) for (let i = 4; i < 7; i++) g[j * w + i] = 1 // a 3 × 3 block
+    const m = C.majority(g, w, w)
+    assert.equal(m[3 * w + 3], 0)
+    assert.equal(m[1 * w + 5], 1)
+  })
+  // ── the traced cover ────────────────────────────────────────────────────────────────────────────────────────────
+  const { PNG } = (await import('pngjs')).default
+  const readCover = (png, rect) => {
+    const img = PNG.sync.read(fs.readFileSync(png))
+    const cls = (x, z) => {
+      const i = Math.floor((x - rect.x0) / 2)
+      const j = Math.floor((z - rect.z0) / 2)
+      if (i < 0 || j < 0 || i >= img.width || j >= img.height) return -1
+      return Math.round(img.data[(j * img.width + i) * 4] / C.COVER_STEP)
+    }
+    // the share of cells within r of (x, z) whose class is in `classes`
+    const share = (classes, x, z, r) => {
+      let n = 0
+      let hit = 0
+      for (let dz = -r; dz <= r; dz += 2)
+        for (let dx = -r; dx <= r; dx += 2) {
+          if (dx * dx + dz * dz > r * r) continue
+          n++
+          if (classes.includes(cls(x + dx, z + dz))) hit++
+        }
+      return hit / n
+    }
+    return { img, cls, share }
+  }
+  if (fs.existsSync('src/pinata/prototype/parque/data/cover-traced.json')) {
+    const meta = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/cover-traced.json', 'utf8'))
+    const traced = readCover('src/pinata/prototype/parque/data/cover-traced.png', meta.rect)
+    // research offsets are (e, n); in the H3 frame x = e, z = −n
+    await check('traced cover: the south woodland is canopy', () => {
+      const s = traced.share([C.COVER.canopy], -190, 175, 30)
+      assert.ok(s > 0.4, `canopy ${s.toFixed(2)}`)
+    })
+    await check('traced cover: parking lot E6 is paved', () => {
+      const s = traced.share([C.COVER.paved], 306, -251, 40)
+      assert.ok(s > 0.5, `paved ${s.toFixed(2)}`)
+    })
+    await check('traced cover: the NW meadow is open grass', () => {
+      const s = traced.share([C.COVER.lawn, C.COVER.dry], -160, -550, 40)
+      assert.ok(s > 0.5, `grass ${s.toFixed(2)}`)
+    })
+  }
 } finally {
   await server.close()
 }
