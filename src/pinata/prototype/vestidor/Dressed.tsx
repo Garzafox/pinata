@@ -70,9 +70,8 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
 }
 
 /** one worn part: fetched, painted with its colours, attached to the rig while mounted */
-function Part({ r, partKey, colors, eyes }: { r: ReturnType<typeof rig>; partKey: string; colors: ColorUniforms; eyes: { current: PaintedEyes | null } }) {
+function Part({ r, partKey, colors, eyes, env }: { r: ReturnType<typeof rig>; partKey: string; colors: ColorUniforms; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv> }) {
   const frag = useBaked('vestidor', { part: partKey })
-  const env = useRoomEnv()
   const painted = useMemo(() => LOOKS[partKey]!.paint(env, colors), [partKey, env, colors])
   useFrame(() => {
     for (const m of Object.values(painted.mats))
@@ -104,6 +103,7 @@ function Skin({ r, sleeve, legsFrom }: { r: ReturnType<typeof rig>; sleeve: numb
 
 export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim: AnimControls; freeze?: boolean }) {
   const r = useMemo(rig, [])
+  const env = useRoomEnv()
   const eyes = useMemo(() => ({ current: null as PaintedEyes | null }), [])
   // one set of colour uniforms per part, kept for the page's life, updated in place when the colours change
   const uniforms = useMemo(() => new Map<string, ColorUniforms>(), [])
@@ -136,7 +136,7 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
       <primitive object={r.g} />
       <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} />
       {parts.map((k) => (
-        <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} />
+        <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} env={env} />
       ))}
     </>
   )
