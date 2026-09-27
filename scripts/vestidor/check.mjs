@@ -66,6 +66,17 @@ try {
     assert.ok(lo > 0.365 - 0.03 - 0.01, `leg skin reaches down to ${lo.toFixed(3)}`)
     assert.ok(inBand > 0, 'no bare leg between the boot and the hem')
   })
+  await check('skin: shorts above the knee leave a bare thigh down to the knee', () => {
+    const f = B.buildVestidor({ skin: { sleeve: null, legsFrom: 0.515, legsTo: 0.365 } })
+    let thigh = 0
+    // the band between the shin's round top (the knee, 0.42, + its radius 0.043) and the shorts' hem: only bare thigh
+    // lands here (the hands hang well above it)
+    for (const p of f.pieces) {
+      const pos = p.geo.attributes.position
+      for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.47 && pos.getY(i) < 0.51) thigh++
+    }
+    assert.ok(thigh > 0, 'no bare thigh under the shorts')
+  })
   await check('bakers: vestidor is registered', async () => {
     const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
     assert.equal(typeof bakers.vestidor.build, 'function')
