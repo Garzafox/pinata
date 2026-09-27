@@ -1,11 +1,11 @@
-// PROTOTYPE — a part's colours on the Vestidor: one swatch per colour it uses (PartDef.tints); tapping a swatch opens
-// the palette under it (ten Saner-style families in columns, light to dark down each), and one palette is open at a
-// time on the whole panel (the page holds which). Picked from four prototyped pickers (branch
+// PROTOTYPE — a part's colours on the Vestidor: one swatch per colour it uses (PartDef.tints, named by its labels);
+// tapping a swatch opens the palette under it (ten Saner-style families in columns, light to dark down each), and one
+// palette is open at a time on the whole panel (the page holds which). Picked from four prototyped pickers (branch
 // prototype/vestidor-color-pickers).
 import type { Colors, PartDef } from './contract'
 import s from './Vestidor.module.css'
 
-const ROLE = ['principal', 'segundo', 'detalle'] as const
+const ROLE = ['principal', 'segundo', 'detalle', 'cuarto'] as const
 
 export const FAMILIES: { name: string; shades: string[] }[] = [
   { name: 'rosa', shades: ['#f7a8cc', '#e8488a', '#c72970', '#7d1747'] },
@@ -32,21 +32,22 @@ export function PartColors({
   /** which of its colours has the palette open, if any */
   open: number | null
   onOpen: (i: number | null) => void
-  onPick: (i: 0 | 1 | 2, hex: string) => void
+  onPick: (i: 0 | 1 | 2 | 3, hex: string) => void
 }) {
   const at = open !== null && open < part.tints ? open : null
+  const label = (i: number) => part.labels?.[i] ?? ROLE[i]!
   return (
     <div className={s.colors}>
       <div className={s.swatches}>
         {colors.slice(0, part.tints).map((c, i) => (
           <button key={ROLE[i]} type="button" className={s.swatch} aria-expanded={at === i} onClick={() => onOpen(at === i ? null : i)}>
             <span className={s.dot} style={{ background: c }} />
-            {ROLE[i]}
+            {label(i)}
           </button>
         ))}
       </div>
       {at !== null && (
-        <div className={s.palette} role="radiogroup" aria-label={`${part.name}: ${ROLE[at]}`}>
+        <div className={s.palette} role="radiogroup" aria-label={`${part.name}: ${label(at)}`}>
           {FAMILIES.map((f) => (
             <div key={f.name} className={s.family}>
               {f.shades.map((c, k) => (
@@ -54,12 +55,12 @@ export function PartColors({
                   key={c}
                   type="button"
                   role="radio"
-                  aria-checked={colors[at]!.toLowerCase() === c}
+                  aria-checked={colors[at]?.toLowerCase() === c}
                   aria-label={`${f.name} ${k + 1}`}
                   title={f.name}
                   className={s.cell}
                   style={{ background: c }}
-                  onClick={() => onPick(at as 0 | 1 | 2, c)}
+                  onClick={() => onPick(at as 0 | 1 | 2 | 3, c)}
                 />
               ))}
             </div>

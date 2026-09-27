@@ -10,8 +10,8 @@ import { type BoneDef, type Fringe, type Kit, type Piece, BELLY, CHEST, cut, sho
 export type Slot = 'mask' | 'top' | 'bottom' | 'dress' | 'shoes' | 'extra'
 export const SLOTS: Slot[] = ['mask', 'top', 'bottom', 'dress', 'shoes', 'extra']
 
-/** primary, secondary, accent: '#rrggbb' */
-export type Colors = [string, string, string]
+/** primary, secondary, accent and, for a part that has one, a fourth: '#rrggbb' */
+export type Colors = [string, string, string, string?]
 
 /** tops are grown from the torso no thicker than this */
 export const TOP_G_MAX = 0.02
@@ -67,8 +67,10 @@ export interface PartDef {
   legsFrom?: number
   /** bottoms and dresses: stride in the walk (a long skirt ~0.66) */
   stride?: number
-  /** how many of primary, secondary and accent its paint really swaps in (the Vestidor shows only these rows) */
-  tints: 1 | 2 | 3
+  /** how many of its colours its paint really swaps in, in order (the Vestidor shows only these) */
+  tints: 1 | 2 | 3 | 4
+  /** what each colour is on this part ('barro', 'listón'), shown on its swatches; else principal, segundo… */
+  labels?: string[]
   /** add its pieces to K (all rigid on 'head' for a mask) */
   build(K: Kit): void
 }

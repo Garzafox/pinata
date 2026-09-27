@@ -52,7 +52,8 @@ export function normalize(v: unknown): Outfit {
   const colors: Record<string, Colors> = {}
   if (o.colors && typeof o.colors === 'object')
     for (const [k, c] of Object.entries(o.colors as Record<string, unknown>))
-      if (PARTS[k] && Array.isArray(c) && c.length === 3 && c.every((x) => typeof x === 'string' && hex.test(x))) colors[k] = c as Colors
+      // one per colour the part has: a list saved before a part gained a colour is stale, and dropped
+      if (PARTS[k] && Array.isArray(c) && c.length === PARTS[k].colors.length && c.every((x) => typeof x === 'string' && hex.test(x))) colors[k] = c as Colors
   return {
     mask: is(o.mask, 'mask') ? (o.mask as string) : d.mask,
     top: dress ? null : is(o.top, 'top') ? (o.top as string) : d.top,

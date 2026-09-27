@@ -175,6 +175,16 @@ try {
     // a well-formed outfit still round-trips
     assert.deepEqual(O.decodeOutfit(btoa(JSON.stringify(O.DEFAULT_OUTFIT))), O.DEFAULT_OUTFIT)
   })
+  await check('part curandera.sol: four named colours (clay, its paint, turquoise, ribbon)', () => {
+    const sol = PARTS['curandera.sol']
+    assert.equal(sol.tints, 4)
+    assert.equal(sol.colors.length, 4)
+    assert.deepEqual(sol.labels, ['barro', 'pintura', 'turquesa', 'listón'])
+  })
+  await check('outfit: a saved colour list of the wrong length for its part is dropped (the part wears its own)', () => {
+    const o = O.normalize({ ...O.DEFAULT_OUTFIT, mask: 'curandera.sol', colors: { 'curandera.sol': ['#e8488a', '#33c7bd', '#1a120e'] } })
+    assert.deepEqual(O.colorsOf(o, 'curandera.sol'), PARTS['curandera.sol'].colors)
+  })
   await check('outfit: skin follows the top and the bottom', () => {
     const a = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'pinatero.camisa', bottom: 'pinatero.pantalon' })
     assert.deepEqual(a, { sleeve: -0.12, legsFrom: 0.2 })

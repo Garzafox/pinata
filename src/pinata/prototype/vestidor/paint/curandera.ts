@@ -1,6 +1,6 @@
 // PROTOTYPE — paint for the Curandera's parts (../parts/curandera.ts): her own specs (../../gente/curandera/paint.ts)
-// with their main colours as settings. The mask's clay stays barro negro (its incisions and sheen are the mask); its
-// turquoise inlay is the secondary colour, the braid ribbon the primary.
+// with their main colours as settings. The sun mask has four: its clay (and the moon's), the paint in their incisions,
+// the turquoise inlay, the braid ribbon.
 import * as THREE from 'three'
 import { type PaintedEyes, paintMaterial } from '../../humano/paint'
 import { BLOUSE, FAJA, HAIR, MASK, MOON, REBOZO, SKIRT, SLEEVE } from '../../gente/curandera/paint'
@@ -10,19 +10,29 @@ import type { PartLook } from './index'
 const RED = 'vec3(0.72, 0.1, 0.14)'
 /** the mask's turquoise inlay (irises and brow sun): see MASK's `paint` in ../../gente/curandera/paint.ts */
 const TURQUOISE = 'vec3(0.2, 0.78, 0.74)'
+/** the barro negro, on the mask and the moon */
+const CLAY = 'vec3(0.3, 0.3, 0.32)'
 
 export const CURANDERA_LOOKS: Record<string, PartLook> = {
   'curandera.sol': {
     paint(env, u) {
       const eyes: PaintedEyes = { look: new THREE.Vector2(), blink: { value: 0 } }
       const maskSpec = { ...MASK, uniforms: { uLook: { value: eyes.look }, uBlink: eyes.blink } }
-      const mask = withColors('sol', maskSpec, [[TURQUOISE, 'uSecondary']], u)
+      const mask = withColors('sol', maskSpec, [
+        [CLAY, 'uPrimary'],
+        ['vec3(0.055, 0.052, 0.05)', 'uSecondary'],
+        [TURQUOISE, 'uAccent'],
+      ], u)
+      const moon = withColors('sol moon', MOON, [
+        [CLAY, 'uPrimary'],
+        ['vec3(0.055)', 'uSecondary'],
+      ], u)
       return {
         mats: {
           mask: paintMaterial(mask, env),
-          moon: paintMaterial(MOON, env),
+          moon: paintMaterial(moon, env),
           hair: paintMaterial(HAIR, env),
-          ribbon: plainFrom('sol ribbon', u, 'uPrimary', 0.55),
+          ribbon: plainFrom('sol ribbon', u, 'uFourth', 0.55),
         },
         eyes,
       }

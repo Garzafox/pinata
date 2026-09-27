@@ -62,7 +62,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
       setOutfit(o)
     }
   }
-  const recolor = (key: string, i: 0 | 1 | 2, c: string) => {
+  const recolor = (key: string, i: 0 | 1 | 2 | 3, c: string) => {
     const now = [...colorsOf(outfit, key)] as Colors
     now[i] = c
     setOutfit({ ...outfit, colors: { ...outfit.colors, [key]: now } })

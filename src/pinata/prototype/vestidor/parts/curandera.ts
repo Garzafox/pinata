@@ -77,10 +77,11 @@ function rebozo(K: Kit) {
   K.fringe('rebozoEnds', 'pelvis', { width: 0.006, length: 0.075, curl: 0.06, silhouette: null }, hangingFringe(rebGeo, 18000, (p, n) => (p[1] < 0.69 && p[0] > 0.12 && n[0] > 0.45 ? hex('#c42a74') : null), 0.06, 13))
 }
 
-// the mask's default colours: primary ties the braid ribbon (was a fixed '#c0282e'), secondary the turquoise inlay
-// ('vec3(0.2, 0.78, 0.74)' in ../../gente/curandera/paint.ts's MASK) — both keep the original look unchanged
+// the mask's default colours, each the original's exact value (../../gente/curandera/paint.ts's MASK and MOON), so it
+// looks unchanged until recoloured: the clay (vec3(0.3, 0.3, 0.32)), its paint in the incisions (vec3(0.055…)), the
+// turquoise inlay (vec3(0.2, 0.78, 0.74)), the braid ribbon (was a fixed '#c0282e')
 export const CURANDERA: PartDef[] = [
-  { key: 'curandera.sol', slot: 'mask', name: 'Sol de barro', from: 'Curandera', colors: ['#c0282e', '#33c7bd', '#1a120e'], tints: 2, build: sol },
+  { key: 'curandera.sol', slot: 'mask', name: 'Sol de barro', from: 'Curandera', colors: ['#4d4d52', '#0e0d0d', '#33c7bd', '#c0282e'], tints: 4, labels: ['barro', 'pintura', 'turquesa', 'listón'], build: sol },
   { key: 'curandera.blusa', slot: 'top', name: 'Blusa bordada', from: 'Curandera', colors: ['#f7f5ed', '#b81a24', '#b81a24'], sleeve: SLEEVE_UNTIL, tints: 2, build: blusa },
   { key: 'curandera.enredo', slot: 'bottom', name: 'Enredo y faja', from: 'Curandera', colors: ['#212b61', '#b81f24', '#f7c740'], legsFrom: ENREDO_LEGS_FROM, stride: 0.66, tints: 3, build: enredo },
   { key: 'curandera.rebozo', slot: 'extra', name: 'Rebozo', from: 'Curandera', colors: ['#c72970', '#f7a8cc', '#6b0f38'], tints: 3, build: rebozo },
