@@ -133,6 +133,11 @@ phone session's `ShadowMap`); nothing beyond casts. The gardener keeps its blob 
 engine. The gardener's fixed `REACH = 60` is replaced on this route by that grid, through optional props on `Gardener`
 (the ground height and passability): backwards-compatible, the jardín passes nothing and keeps its behaviour.
 
+**Deviations from this section, as built.** Buildings are one merged mesh at every distance, not per chunk. Far trees are
+individual 4-sided instances, not clumps per chunk. The heroes have no far version yet. The fence runs continuously
+across the gates. Tree meshes aren't frustum-culled. The look rounds should hold far trees to about 15 triangles or
+fewer each, or make them per-chunk clumps.
+
 ## 4. Build order, look rounds and testing
 
 Each step is playable before the next, and each is committed with the user's verdict in the message.

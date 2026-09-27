@@ -263,6 +263,101 @@ try {
       const s = cov.share([C.COVER.lawn], 0, 0, 12)
       assert.ok(s > 0.95, `lawn ${s.toFixed(2)}`)
     })
+    await check('park: the walk grid reaches Horno 3\'s edge, the lake shore and gate A3', () => {
+      const CELL = 2
+      const b = G.bbox(park.walk)
+      const w = Math.ceil((b.x1 - b.x0) / CELL)
+      const h = Math.ceil((b.z1 - b.z0) / CELL)
+      const cellAt = (i, j) => [b.x0 + (i + 0.5) * CELL, b.z0 + (j + 0.5) * CELL]
+      const roads = new G.SegmentIndex()
+      for (const r of park.roads) roads.addLine(r.line, r.width / 2)
+      const blockers = new G.RingIndex()
+      for (const bld of park.buildings) if (!bld.city) blockers.add(bld.ring)
+      for (const wt of park.water) blockers.add(wt.ring)
+      const walkableCell = (i, j) => {
+        if (i < 0 || j < 0 || i >= w || j >= h) return false
+        const p = cellAt(i, j)
+        return G.inside(p, park.walk) && !blockers.hit(p) && !roads.near(p)
+      }
+      // flood-fill from the gardener's start (0, 6): `seen` marks every cell visited once, `reached` the walkable ones
+      const seen = new Uint8Array(w * h)
+      const reached = new Uint8Array(w * h)
+      const queue = []
+      const visit = (i, j) => {
+        if (i < 0 || j < 0 || i >= w || j >= h) return
+        const k = j * w + i
+        if (seen[k]) return
+        seen[k] = 1
+        if (!walkableCell(i, j)) return
+        reached[k] = 1
+        queue.push(k)
+      }
+      visit(Math.floor((0 - b.x0) / CELL), Math.floor((6 - b.z0) / CELL))
+      for (let qi = 0; qi < queue.length; qi++) {
+        const i = queue[qi] % w
+        const j = Math.floor(queue[qi] / w)
+        visit(i + 1, j)
+        visit(i - 1, j)
+        visit(i, j + 1)
+        visit(i, j - 1)
+      }
+      const nearReached = (p, r) => {
+        const pi = Math.floor((p[0] - b.x0) / CELL)
+        const pj = Math.floor((p[1] - b.z0) / CELL)
+        const cells = Math.ceil(r / CELL) + 1
+        for (let dj = -cells; dj <= cells; dj++)
+          for (let di = -cells; di <= cells; di++) {
+            const i = pi + di
+            const j = pj + dj
+            if (i < 0 || j < 0 || i >= w || j >= h || !reached[j * w + i]) continue
+            const [cx, cz] = cellAt(i, j)
+            if (Math.hypot(cx - p[0], cz - p[1]) <= r) return true
+          }
+        return false
+      }
+      const closestOnRing = (ring, target) => {
+        let best = null
+        let bestD = Infinity
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i]
+          const c = ring[(i + 1) % ring.length]
+          const abx = c[0] - a[0]
+          const abz = c[1] - a[1]
+          const len2 = abx * abx + abz * abz
+          const t = len2 > 0 ? Math.max(0, Math.min(1, ((target[0] - a[0]) * abx + (target[1] - a[1]) * abz) / len2)) : 0
+          const p = [a[0] + abx * t, a[1] + abz * t]
+          const d = Math.hypot(target[0] - p[0], target[1] - p[1])
+          if (d < bestD) {
+            bestD = d
+            best = p
+          }
+        }
+        return best
+      }
+      const toward = (from, to, dist) => {
+        const dx = to[0] - from[0]
+        const dz = to[1] - from[1]
+        const len = Math.hypot(dx, dz) || 1
+        return [from[0] + (dx / len) * dist, from[1] + (dz / len) * dist]
+      }
+      const horno3 = park.buildings.find((bld) => bld.hero === 'horno3')
+      const horno3Edge = toward(closestOnRing(horno3.ring, [0, 0]), [0, 0], 3)
+      assert.ok(nearReached(horno3Edge, 6), `Horno 3's edge at ${horno3Edge} not within 6 m of a reached cell`)
+      const lake = big(park.water.filter((wt) => wt.name === 'Lago Aceración'))
+      const shore = closestOnRing(lake.ring, [0, 0])
+      assert.ok(nearReached(shore, 6), `the lake's shore at ${shore} not within 6 m of a reached cell`)
+      const gateA3 = park.points.find((p) => p.kind === 'gate' && p.name === 'A3')
+      assert.ok(nearReached(gateA3.at, 6), `gate A3 at ${gateA3.at} not within 6 m of a reached cell`)
+    })
+    await check("park: no road segment's midpoint falls inside the walk ring", () => {
+      for (const r of park.roads)
+        for (let i = 0; i < r.line.length - 1; i++) {
+          const a = r.line[i]
+          const c = r.line[i + 1]
+          const mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]
+          assert.ok(!G.inside(mid, park.walk), `a road midpoint at ${mid} is inside the walk ring`)
+        }
+    })
   }
   // ── groundMap.ts ────────────────────────────────────────────────────────────────────────────────────────────────
   const M = await load('/src/pinata/prototype/parque/groundMap.ts')

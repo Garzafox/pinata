@@ -3983,6 +3983,12 @@ Replace `<paste the table>` with the actual table from Step 3.
 5. **The walkable main body** is the fence polygon east of `TAIL_CUT_E` (520 m west of Horno 3).
 6. **Grass on this route** is a park-wide window of tufts round the gardener (`parkGrass.tsx`) instead of the jardín's `Grass`, whose tufts only follow the jardín's hills.
 7. **Outside the ground map** (the city ring), the ground is plain grey card.
+8. **Buildings are one merged mesh at every distance**, not per chunk.
+9. **Far trees are individual 4-sided instances**, not clumps per chunk.
+10. **The heroes have no far version yet.**
+11. **The fence runs continuously across the gates.**
+12. **Tree meshes aren't frustum-culled.**
+13. **The look rounds should hold far trees to about 15 triangles or fewer each**, or make them per-chunk clumps.
 
 ## Self-review notes
 
