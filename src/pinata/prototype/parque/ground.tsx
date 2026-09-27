@@ -34,14 +34,17 @@ export function ParkGround({
   const near = useRef<THREE.Mesh>(null)
   const mid = useRef<THREE.Mesh>(null)
   const seen = useRef(-1)
+  // the geometry currently shown on the near/mid meshes, in a plain ref (not the mesh refs: React nulls those out on
+  // unmount, in the mutation phase, before this effect's cleanup runs in the passive phase)
+  const shown = useRef<{ near: THREE.BufferGeometry | null; mid: THREE.BufferGeometry | null }>({ near: null, mid: null })
   useEffect(() => () => cache.forEach((g) => g.dispose()), [cache])
   useEffect(() => void (seen.current = -1), [far, cache])
   useEffect(() => () => collar.dispose(), [collar])
   useEffect(() => () => far.geometry.dispose(), [far])
   useEffect(
     () => () => {
-      near.current?.geometry.dispose()
-      mid.current?.geometry.dispose()
+      shown.current.near?.dispose()
+      shown.current.mid?.dispose()
     },
     [],
   )
@@ -66,15 +69,15 @@ export function ParkGround({
       }
       return geos.length ? mergeGeometries(geos) : null
     }
-    for (const [ref, level] of [
-      [near, 0],
-      [mid, 1],
+    for (const [ref, key, level] of [
+      [near, 'near', 0],
+      [mid, 'mid', 1],
     ] as const) {
       const m = ref.current
       if (!m) continue
       const g = merged(level)
       m.geometry.dispose()
-      m.geometry = g ?? new THREE.BufferGeometry()
+      m.geometry = shown.current[key] = g ?? new THREE.BufferGeometry()
       m.visible = !!g
     }
     const farSet = new Set(sets[2]!.map((c) => c.key))
