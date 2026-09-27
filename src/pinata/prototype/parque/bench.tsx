@@ -1,4 +1,7 @@
 // PROTOTYPE — ?bench=1 on the park, for phones: it runs by itself and ends on results to copy.
+//   (warm-up)      the camera already circling as in meadow, unmeasured: at least 3 s, until no frame in the last
+//                  1 s ran over 100 ms, capped at 20 s — so the meadow row isn't stuck with the page's cold-load
+//                  shader-compile stall
 //   meadow         8 s at the garden, the camera circling the gardener
 //   to Nave Lewis  the gardener carried at a run from the garden to the north side of Nave Lewis
 //   to the lake    from there to Lago Aceración's west shore
@@ -45,10 +48,33 @@ export function ParkBench({
     const lake = centroid(lakes.reduce((a, b) => (a.ring.length > b.ring.length ? a : b)).ring)
     return { start: [0, 6] as const, lewis: [lewis[0], lewis[1] - 60] as const, lake: [lake[0] - 200, lake[1]] as const }
   }, [park])
-  const st = useRef({ phase: 0, t: 0, frames: [] as number[], tris: 0, calls: 0, rows: [] as ParkBenchRow[], done: false })
+  const st = useRef({
+    phase: 0,
+    t: 0,
+    frames: [] as number[],
+    tris: 0,
+    calls: 0,
+    rows: [] as ParkBenchRow[],
+    done: false,
+    warm: { t: 0, recent: [] as { ms: number; at: number }[], done: false },
+  })
   useFrame((_, raw) => {
     const b = st.current
     if (b.done) return
+    if (!b.warm.done) {
+      // the same camera circling as the meadow phase, unmeasured, so the meadow row doesn't inherit the page's
+      // cold-load / shader-compile stall
+      b.warm.t += raw
+      b.warm.recent = [...b.warm.recent, { ms: raw * 1000, at: b.warm.t }].filter((f) => b.warm.t - f.at <= 1)
+      const p = gardener.pos
+      camera.position.set(p.x + Math.cos(b.warm.t * 0.6) * 8, p.y + 4, p.z + Math.sin(b.warm.t * 0.6) * 8)
+      const c = controls.current
+      c?.target.set(p.x, p.y + 1.1, p.z)
+      c?.update()
+      const stable = b.warm.recent.every((f) => f.ms <= 100)
+      if ((b.warm.t >= 3 && stable) || b.warm.t >= 20) b.warm.done = true
+      return
+    }
     b.t += raw
     if (b.t > 0.5) {
       b.frames.push(raw * 1000)
