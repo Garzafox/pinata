@@ -132,6 +132,9 @@ try {
     'calavera.calavera': { slot: 'mask', keys: ['eye', 'flower', 'foil', 'hair', 'icingPink', 'icingTurq', 'leaf', 'mask', 'ribbon'], fringes: ['petals'] },
     'calavera.vestido': { slot: 'dress', keys: ['bodice', 'collar', 'sash', 'skirt', 'sleeve'] },
     'calavera.zapatos': { slot: 'shoes', keys: ['shoe'] },
+    'alebrijero.alebrije': { slot: 'mask', keys: ['eye', 'fang', 'fin', 'horn', 'mask', 'rim', 'topper'] },
+    'alebrijero.camisa': { slot: 'top', keys: ['shirt', 'sleeve'] },
+    'alebrijero.pantalon': { slot: 'bottom', keys: ['pants'] },
   }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
@@ -142,14 +145,15 @@ try {
       assert.ok(skinned(f))
     })
   }
-  await check('part pinatero.camisa: tucked in (nothing below the top hem)', async () => {
-    const { TOP_HEM_Y } = C
-    const f = B.buildVestidor({ part: 'pinatero.camisa' })
-    const shirt = f.pieces.find((p) => p.key === 'shirt').geo.attributes.position
-    let lo = Infinity
-    for (let i = 0; i < shirt.count; i++) lo = Math.min(lo, shirt.getY(i))
-    assert.ok(lo >= TOP_HEM_Y - 0.03, `shirt reaches down to ${lo.toFixed(3)}`)
-  })
+  for (const [key, piece] of [['pinatero.camisa', 'shirt'], ['luchador.camiseta', 'tee'], ['alebrijero.camisa', 'shirt']])
+    await check(`part ${key}: tucked in (nothing below the top hem)`, async () => {
+      const { TOP_HEM_Y } = C
+      const f = B.buildVestidor({ part: key })
+      const pos = f.pieces.find((p) => p.key === piece).geo.attributes.position
+      let lo = Infinity
+      for (let i = 0; i < pos.count; i++) lo = Math.min(lo, pos.getY(i))
+      assert.ok(lo >= TOP_HEM_Y - 0.03, `${piece} reaches down to ${lo.toFixed(3)}`)
+    })
   // layering: extras (an apron, a rebozo) are grown from C.extraUnder(); every top and bottom must lie inside it where
   // an extra hangs in front (else a waistband or the faja pokes through the apron), and every extra's front outside it
   const FRONT = (x, y, z) => x > 0 && y > 0.53 && y < 1.14 && Math.abs(z) < 0.16
@@ -166,7 +170,7 @@ try {
       }
     }
   }
-  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'], 'calavera.vestido': ['bodice', 'skirt', 'sash'] }
+  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'], 'calavera.vestido': ['bodice', 'skirt', 'sash'], 'alebrijero.camisa': ['shirt'], 'alebrijero.pantalon': ['pants'] }
   for (const [key, pieces] of Object.entries(CLOTH))
     await check(`layers: ${key} lies inside what extras grow from`, () => {
       const under = C.extraUnder()

@@ -13,7 +13,7 @@ const f = (x: number) => x.toFixed(4)
 const v3 = (p: V3) => `vec3(${p.map(f).join(', ')})`
 
 // the palette, shared by the mask's pieces
-const PALETTE = /* glsl */ `
+export const PALETTE = /* glsl */ `
 const vec3 ORANGE = vec3(0.95, 0.4, 0.1);
 const vec3 TURQ = vec3(0.07, 0.64, 0.63);
 const vec3 BLK = vec3(0.06, 0.045, 0.045);
@@ -29,15 +29,15 @@ float dots(float u, float dv, float period, float rad) { return fill(length(vec2
 /** ringed segments along a winding (the horns, the topper's curl): ang runs along it; x: segment id, y: 0…1 within */
 vec2 seg(float ang, float perTurn) { float s = ang * perTurn / 6.2832; return vec2(floor(s), fract(s)); }
 `
-const WOOD = { envIntensity: 0.25 }
-const bumpWood = `float bump(vec3 p) { return 0.0004 * sin(p.y * 170.0 + fbm(p * 6.0) * 8.0) + 0.0006 * fbm(p * 40.0); }`
+export const WOOD = { envIntensity: 0.25 }
+export const bumpWood = `float bump(vec3 p) { return 0.0004 * sin(p.y * 170.0 + fbm(p * 6.0) * 8.0) + 0.0006 * fbm(p * 40.0); }`
 
 const eye = EYES[0]!
 const [EX, EY, EZ] = eye.c
 const EP = eye.p
 const EN = eye.n
 
-const mask: PaintSpec = {
+export const mask: PaintSpec = {
   ...WOOD,
   paint: /* glsl */ `
   ${PALETTE}
@@ -101,7 +101,7 @@ const mask: PaintSpec = {
 }
 
 // the horns and the topper's curl: ringed segments, turquoise and yellow between thin black rings, dots on the yellow
-const hornLike = (ground: string, alt: string, dotCol: string, perTurn: number, centre: string, uAxis: string) => /* glsl */ `
+export const hornLike = (ground: string, alt: string, dotCol: string, perTurn: number, centre: string, uAxis: string) => /* glsl */ `
   vec3 winding(vec3 p, float ang) {
     vec2 s = seg(ang, ${perTurn.toFixed(1)});
     float odd = mod(s.x, 2.0);
@@ -114,7 +114,7 @@ const hornLike = (ground: string, alt: string, dotCol: string, perTurn: number, 
   vec2 windAng(vec3 p) { vec3 q = p - ${centre}; return vec2(atan(q.y, dot(q, ${uAxis})), length(vec2(q.y, dot(q, ${uAxis})))); }
 `
 
-const horn: PaintSpec = {
+export const horn: PaintSpec = {
   ...WOOD,
   paint: /* glsl */ `
   ${PALETTE}
@@ -128,7 +128,7 @@ const horn: PaintSpec = {
 
 const T = MASK.topper
 const spiralC: V3 = [T.c[0] + T.u[0] * T.R0, T.c[1], T.c[2] + T.u[2] * T.R0]
-const topper: PaintSpec = {
+export const topper: PaintSpec = {
   ...WOOD,
   paint: /* glsl */ `
   ${PALETTE}
@@ -148,7 +148,7 @@ const topper: PaintSpec = {
   bump: bumpWood,
 }
 
-const fin: PaintSpec = {
+export const fin: PaintSpec = {
   ...WOOD,
   paint: /* glsl */ `
   ${PALETTE}
@@ -165,7 +165,7 @@ const fin: PaintSpec = {
   bump: bumpWood,
 }
 
-const rim: PaintSpec = {
+export const rim: PaintSpec = {
   ...WOOD,
   paint: /* glsl */ `
   ${PALETTE}
@@ -180,7 +180,7 @@ const rim: PaintSpec = {
 }
 
 const eyeN = eye.n
-const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
+export const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
   ...WOOD,
   uniforms,
   paint: /* glsl */ `
@@ -213,7 +213,7 @@ const eyeSpec = (uniforms: Record<string, THREE.IUniform>): PaintSpec => ({
 })
 
 // ── the clothes ──────────────────────────────────────────────────────────────────────────────────────────────────
-const PLAID = /* glsl */ `
+export const PLAID = /* glsl */ `
   float stripe(float x, float period, float w) { return fill(abs((fract(x / period) - 0.5) * period) - w); }
   vec3 plaid(vec3 p, float u, float v) {
     vec3 col = vec3(0.23, 0.44, 0.72) * (0.93 + 0.08 * fbm(p * 60.0));
@@ -225,13 +225,13 @@ const PLAID = /* glsl */ `
     return col;
   }`
 
-const shirt: PaintSpec = {
+export const shirt: PaintSpec = {
   paint: /* glsl */ `
   ${PLAID}
   vec4 paint(vec3 p, vec3 n) { return vec4(plaid(p, atan(p.z, p.x) * 0.16, p.y), 0.92); }`,
 }
 
-const sleeve: PaintSpec = {
+export const sleeve: PaintSpec = {
   paint: /* glsl */ `
   ${PLAID}
   vec4 paint(vec3 p, vec3 n) {
@@ -246,7 +246,7 @@ const sleeve: PaintSpec = {
   }`,
 }
 
-const pants: PaintSpec = {
+export const pants: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = vec3(0.37, 0.26, 0.18) * (0.88 + 0.16 * fbm(p * 45.0));

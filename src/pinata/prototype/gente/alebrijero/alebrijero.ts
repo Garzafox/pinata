@@ -41,7 +41,7 @@ import {
 
 // ── shapes ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** a torus about the axis n through c (a rolled cuff on a slanted arm) */
-function ringAt(name: string, c: V3, n: V3, R: number, r: number, k: number): Part {
+export function ringAt(name: string, c: V3, n: V3, R: number, r: number, k: number): Part {
   const [nx, ny, nz] = norm(n)
   return {
     name,
@@ -78,7 +78,7 @@ function fine(paths: V3[][], r: number) {
  * Thinned a little harder than Kit's own pass (SIMPLIFY, error 0.003) for the big smooth pieces, to keep the figure
  * near its ~30k triangle budget; all the patterns are painted per pixel, so they don't need the triangles.
  */
-function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 1.0) {
+export function lean(geo: THREE.BufferGeometry, error = 0.0045, normal = 1.0) {
   const out = simplifyMesh(geo, { error, weights: { normal } })
   geo.dispose()
   return out
@@ -120,13 +120,13 @@ export const MASK = {
  * spreads wider, as the VP masks do). ./paint.ts undoes this to paint in the modelled coordinates.
  */
 export const MASK_XF = { o: [0.03, 1.7, 0] as V3, s: 1.22 }
-function big(geo: THREE.BufferGeometry) {
+export function big(geo: THREE.BufferGeometry) {
   const { o, s } = MASK_XF
   return geo.translate(-o[0], -o[1], -o[2]).scale(s, s, s).translate(...o)
 }
 
 /** the mask's plain carved form (no holes): cranium, cheeks, snout, nostril bulbs */
-function maskCore(): Part[] {
+export function maskCore(): Part[] {
   const { head, snout } = MASK
   return [
     ellipsoid('head', head.c, head.r, 0),
@@ -158,7 +158,7 @@ export function grinPath(): V3[] {
 }
 
 /** the crest: flame fins down the midline of the crown, from behind the topper's stalk to the back */
-function fins(): Part[] {
+export function fins(): Part[] {
   const { c, r } = MASK.head
   const out: Part[] = []
   const specs: [number, number][] = [
