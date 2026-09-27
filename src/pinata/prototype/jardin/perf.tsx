@@ -97,9 +97,10 @@ export function PerfProbe({ perf }: { perf: { current: PerfStats | null } }) {
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
 
-/** The panel itself (outside the Canvas), bottom right. */
-export function PerfPanel({ perf }: { perf: { current: PerfStats | null } }) {
-  const [open, setOpen] = useState(true)
+/** The panel itself (outside the Canvas), bottom right. `startOpen` (default true): the jardín wants it open; the
+ * Vestidor, whose wardrobe panel it would cover, starts it closed. */
+export function PerfPanel({ perf, startOpen = true }: { perf: { current: PerfStats | null }; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen)
   const [, setTick] = useState(0)
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 500)

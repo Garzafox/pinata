@@ -2,7 +2,7 @@
 // ../paper/bake.ts), all skinned to one skeleton built here from BONES; each part painted with its colours (uniforms,
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
 // stride; the painted eyes of the mask, if it has them, glancing and blinking; scaled to the body shape (a child's mask
-// relatively bigger). Until every piece has arrived it shows nothing.
+// relatively bigger). Parts appear one by one as each is fetched (baked, cached), not all at once.
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'

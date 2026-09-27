@@ -118,8 +118,9 @@ monarca (cempasúchil in bloom, water, a tree), the gallo (a comedero, a tree, n
 comedero, level room), the ajolote (a deep pond, a tree by the water, a monarca living there) and the tortuga (a sandy
 bank, cantera by the water, quiet). Visitors that don't get what they want leave and come back later.
 
-**Walk mode** (after round 8): the garden opens as the gardener (the Piñatero, for now), walking where you tap or with
-WASD, into the hills round the plot; B switches to editing with the cursor. Walking up to a resident shows its name.
+**Walk mode** (after round 8): the garden opens as the gardener — your own, dressed however you like in the Vestidor —
+walking where you tap or with WASD, into the hills round the plot; B switches to editing with the cursor. Walking up
+to a resident shows its name.
 
 ## 6. Performance
 
