@@ -2,10 +2,58 @@
 // paths of cut paper on a darker kerb round the green roof and out of the plazas, drifts of other greens layered on
 // the green roof, planters with die-cut trees, timber benches, paper-lantern lamp posts, and strings of papel picado
 // between the lamps in front of the entrance. Everything stands on the ground or the plaza; nothing floats.
+// None of it is in the blueprint, so for the landmark effects (../../../fx) each piece borrows a part's index (Hosts):
+// the flat things (paths, benches, the green roof's drifts) the ground they lie on, so they come up with it; the tall
+// things (planters with their trees, lamps, papel picado) the nearest part standing on the ground there, since a 7 m
+// tree tagged with the plaza would make the plaza a standing part (it'd rise with the decks, twist, and fold up in
+// the pop-up). They take no stage light (glow OFF); the lanterns are lit by M's own paper (./paper.ts).
 import { type Part, planeY } from '../../blueprint'
-import type { Ctx } from './kinds'
+import { type Ctx, tagAs } from './kinds'
 import { PAPER } from './looks'
-import { PAT, type P2, type Sheet, UP, type V3, add, cross, len, mul, norm, shade, sub } from './sheet'
+import { GLOW, PAT, type P2, type Sheet, UP, type V3, add, cross, len, mul, norm, shade, sub } from './sheet'
+
+/** the parts the surroundings borrow indices from, by what's at a point on the ground */
+class Hosts {
+  /** each part's footprint: the xz box of its vertices below 1.5 m */
+  private foot: { x0: number; z0: number; x1: number; z1: number }[]
+  constructor(
+    ctx: Ctx,
+    private parts: Part[],
+  ) {
+    this.foot = parts.map(() => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity }))
+    for (const sh of [ctx.card, ctx.sheet]) {
+      for (let i = 0; i < sh.parts.length; i++) {
+        const f = this.foot[sh.parts[i]!]
+        if (!f || sh.pos[i * 3 + 1]! > 1.5) continue
+        const x = sh.pos[i * 3]!
+        const z = sh.pos[i * 3 + 2]!
+        f.x0 = Math.min(f.x0, x)
+        f.x1 = Math.max(f.x1, x)
+        f.z0 = Math.min(f.z0, z)
+        f.z1 = Math.max(f.z1, z)
+      }
+    }
+  }
+  private nearest(x: number, z: number, keep: (p: Part) => boolean) {
+    let best = -1
+    let bd = Infinity
+    this.parts.forEach((p, i) => {
+      const f = this.foot[i]!
+      if (!keep(p) || f.x0 > f.x1) return
+      const d = Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1))
+      if (d < bd) [best, bd] = [i, d]
+    })
+    return best
+  }
+  /** the ground a flat thing lies on: the plazas or the green roof */
+  ground(x: number, z: number) {
+    return this.nearest(x, z, (p) => (p.kind === 'deck' && p.role === 'concrete') || p.kind === 'slope')
+  }
+  /** the nearest part standing on the ground (not a deck, the sign or the flags) */
+  standing(x: number, z: number) {
+    return this.nearest(x, z, (p) => p.kind !== 'deck' && p.kind !== 'sign' && p.kind !== 'flags')
+  }
+}
 
 /** a smooth curve through the points (Catmull-Rom), `per` samples per span */
 function smooth(pts: P2[], per = 6): P2[] {
@@ -60,9 +108,12 @@ const PATHS: P2[][] = [
   [[46, 50], [58, 52], [70, 48]],
 ]
 
-function paths(card: Sheet) {
+function paths(ctx: Ctx, hosts: Hosts) {
+  const card = ctx.card
   for (const pts of PATHS) {
     const line = smooth(pts, 6)
+    const [mx, mz] = line[Math.floor(line.length / 2)]!
+    tagAs(ctx, hosts.ground(mx, mz), 'concrete', GLOW.OFF)
     card.card(ribbon(line, 4.6), [], flat(0.05), -0.05, 0, PAPER.kerb, { back: false, edge: false })
     card.card(ribbon(line, 3.4), [], flat(0.1), -0.05, 0, PAPER.path, { back: false, edge: shade(PAPER.path, -0.2), pattern: PAT.GRAVEL })
   }
@@ -91,17 +142,23 @@ function alongPaths(step: number, off: number): V3[] {
 
 // ── the furniture ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** where M's lanterns hang (./paper.ts lights the paving round them) */
+export const LANTERNS: V3[] = []
+
 /** a paper-lantern lamp post: a dark post, a pale lantern under a dark cap; returns the lantern's hook point */
-function lamp(ctx: Ctx, at: V3, h = 5): V3 {
+function lamp(ctx: Ctx, hosts: Hosts, at: V3, h = 5): V3 {
+  tagAs(ctx, hosts.standing(at[0], at[2]), 'steel', GLOW.OFF)
   ctx.card.box(at, [0.5, 0.25, 0.5], 0, PAPER.concreteDark)
   ctx.card.bar(add(at, [0, 0.25, 0]), add(at, [0, h, 0]), [1, 0, 0], 0.16, 0.16, PAPER.lampPost, false)
-  ctx.card.lathe(add(at, [0, h - 0.1, 0]), [[0.26, 0], [0.34, 0.25], [0.34, 0.75], [0.26, 0.95]], 8, 0.2, () => PAPER.lamp)
+  ctx.card.as(ctx.card.role, () => ctx.card.lathe(add(at, [0, h - 0.1, 0]), [[0.26, 0], [0.34, 0.25], [0.34, 0.75], [0.26, 0.95]], 8, 0.2, () => PAPER.lamp), GLOW.LANTERN)
+  LANTERNS.push(add(at, [0, h + 0.35, 0]))
   ctx.card.lathe(add(at, [0, h + 0.85, 0]), [[0.5, 0], [0.12, 0.4], [0, 0.45]], 8, 0.2, () => PAPER.lampPost)
   return add(at, [0, h - 0.2, 0])
 }
 
 /** a timber bench on two concrete legs, yawed; its back to `yaw`'s −z side */
-function bench(ctx: Ctx, at: V3, yaw: number) {
+function bench(ctx: Ctx, hosts: Hosts, at: V3, yaw: number) {
+  tagAs(ctx, hosts.ground(at[0], at[2]), 'concrete', GLOW.OFF)
   const c = Math.cos(yaw)
   const s = Math.sin(yaw)
   const P = (x: number, z: number): V3 => [at[0] + x * c + z * s, at[1], at[2] - x * s + z * c]
@@ -122,6 +179,7 @@ function tree(ctx: Ctx, at: V3, h: number, k: number) {
     crown.push([rr * Math.cos(a), cy + rr * Math.sin(a) * 1.08])
   }
   const leaf = PAPER.leaf[k % PAPER.leaf.length]!
+  tagAs(ctx, ctx.card.part, 'green', GLOW.OFF)
   for (const [j, ang] of [0.3 + k, 0.3 + k + Math.PI / 2].entries()) {
     const u: V3 = [Math.cos(ang), 0, Math.sin(ang)]
     const f = { o: at, u, v: UP, n: cross(u, UP) }
@@ -131,14 +189,17 @@ function tree(ctx: Ctx, at: V3, h: number, k: number) {
 }
 
 /** a concrete planter with a green top and a tree */
-function planter(ctx: Ctx, at: V3, yaw: number, k: number) {
+function planter(ctx: Ctx, hosts: Hosts, at: V3, yaw: number, k: number) {
+  tagAs(ctx, hosts.standing(at[0], at[2]), 'concrete', GLOW.OFF)
   ctx.card.box(at, [4, 0.6, 1.6], yaw, PAPER.concreteDark, PAPER.concrete)
   ctx.card.box(add(at, [0, 0.6, 0]), [3.6, 0.06, 1.2], yaw, PAPER.green[1]!, PAPER.green[1]!)
   tree(ctx, add(at, [0, 0.66, 0]), 5 + (k % 3) * 0.8, k)
 }
 
-/** a string of papel picado, sagging from a to b: a cord and little pennants */
+/** a string of papel picado, sagging from a to b: a cord and little pennants (catching the lanterns' light at night;
+ *  tagged like the lamp it hangs from) */
 function festoon(sheet: Sheet, a: V3, b: V3, sag: number, k0: number) {
+  sheet.glow = GLOW.CATCH
   const L = len(sub(b, a))
   const n = Math.max(3, Math.round(L / 0.9))
   const along = norm(sub(b, a))
@@ -177,7 +238,8 @@ function segDist(p: P2, a: P2, b: P2) {
   return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t)
 }
 
-function drifts(ctx: Ctx, slope: Extract<Part, { kind: 'slope' }>) {
+function drifts(ctx: Ctx, slope: Extract<Part, { kind: 'slope' }>, part: number) {
+  tagAs(ctx, part, 'green')
   const Y = (x: number, z: number) => Math.max(0.05, planeY(slope.plane, x, z))
   // the room a drift has at a point: to the outline's edges and to the holes' rims
   const room = (p: P2) => {
@@ -257,32 +319,35 @@ const centroidOf = (pts: P2[]): P2 => [pts.reduce((a, p) => a + p[0], 0) / pts.l
 // ── all of it ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function surroundings(ctx: Ctx, parts: Part[]) {
-  paths(ctx.card)
-  const slope = parts.find((p): p is Extract<Part, { kind: 'slope' }> => p.kind === 'slope')
-  if (slope) drifts(ctx, slope)
+  const hosts = new Hosts(ctx, parts)
+  LANTERNS.length = 0
+  paths(ctx, hosts)
+  const si = parts.findIndex((p) => p.kind === 'slope')
+  const slope = parts[si]
+  if (slope?.kind === 'slope') drifts(ctx, slope, si)
   // the plaza's south edge: planters with trees, benches before them, lamps between
   const PY = 0.12
   ;[-58, -40, -22, -4, 14, 32].forEach((x, k) => {
-    planter(ctx, [x, PY, 57.4], 0, k)
-    bench(ctx, [x, PY, 55.2], 0)
-    lamp(ctx, [x + 9, PY, 58.6])
+    planter(ctx, hosts, [x, PY, 57.4], 0, k)
+    bench(ctx, hosts, [x, PY, 55.2], 0)
+    lamp(ctx, hosts, [x + 9, PY, 58.6])
   })
   // the east plaza: planters and lamps down its east and west sides, benches facing the lone truss
   ;[-40, -20, 0, 20].forEach((z, k) => {
-    planter(ctx, [61, PY, z], Math.PI / 2, k + 2)
-    bench(ctx, [59.2, PY, z + 5], -Math.PI / 2)
-    lamp(ctx, [48.6, PY, z + 5])
+    planter(ctx, hosts, [61, PY, z], Math.PI / 2, k + 2)
+    bench(ctx, hosts, [59.2, PY, z + 5], -Math.PI / 2)
+    lamp(ctx, hosts, [48.6, PY, z + 5])
   })
   // lamps along the paths, off their sides
-  for (const p of alongPaths(20, 3.2)) lamp(ctx, p, 4.4)
+  for (const p of alongPaths(20, 3.2)) lamp(ctx, hosts, p, 4.4)
   // before the entrance, either side of the sign and the banners: papel picado strung from a lamp at the facade to
   // the plaza's south row of lamps, and a pair of benches
   // (the west lamp between the two pergolas, the east one clear of the boulders by the entrance's corner)
-  festoon(ctx.sheet, lamp(ctx, [-53.25, PY, 41.2], 5.4), [-49, PY + 4.8, 58.6], 0.9, 0)
-  festoon(ctx.sheet, lamp(ctx, [-20.5, PY, 38.8], 5.4), [-13, PY + 4.8, 58.6], 0.9, 3)
-  bench(ctx, [-42, PY, 43.2], Math.PI)
-  bench(ctx, [-29.5, PY, 43.2], Math.PI)
+  festoon(ctx.sheet, lamp(ctx, hosts, [-53.25, PY, 41.2], 5.4), [-49, PY + 4.8, 58.6], 0.9, 0)
+  festoon(ctx.sheet, lamp(ctx, hosts, [-20.5, PY, 38.8], 5.4), [-13, PY + 4.8, 58.6], 0.9, 3)
+  bench(ctx, hosts, [-42, PY, 43.2], Math.PI)
+  bench(ctx, hosts, [-29.5, PY, 43.2], Math.PI)
   // benches beside the boulders
-  bench(ctx, [-22, PY, 49.5], Math.PI / 2)
+  bench(ctx, hosts, [-22, PY, 49.5], Math.PI / 2)
 }
 

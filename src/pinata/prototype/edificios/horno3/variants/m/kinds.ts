@@ -3,12 +3,13 @@
 // papers. Closed things go into `card` (thick cut card, one side, pale cut edges); thin things into `sheet` (single
 // sheets, both sides). This map is the reusable piece for the building skill: a new building only needs its blueprint.
 import * as THREE from 'three'
+import { tagPart } from '../../../fx/tag'
 import type { Kind, Part, Role, V3 as BV3 } from '../../blueprint'
-import { planeY } from '../../blueprint'
+import { ROLES, planeY } from '../../blueprint'
 import { cladHall, entranceBox, officeBox, rustHut } from './hall'
 import { PAPER, paperOf } from './looks'
 import { horno3Sign } from './sign'
-import { PAT, type P2, type Sheet, UP, type V3, add, cross, edgeOf, frameAlong, hex, len, lerp3, mul, norm, shade, sub } from './sheet'
+import { GLOW, PAT, type P2, type Sheet, UP, type V3, add, cross, edgeOf, frameAlong, hex, len, lerp3, mul, norm, shade, sub } from './sheet'
 
 export interface Ctx {
   /** thick cut card, front-faced */
@@ -21,6 +22,25 @@ export interface Ctx {
 
 type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>, ctx: Ctx) => void
 const v = (p: BV3): V3 => [p[0], p[1], p[2]]
+
+// ── the landmark effects' tags (../../../fx/tag.ts) ─────────────────────────────────────────────────────────────────
+
+/** each role's index in ROLES (aRole) */
+export const ROLE = Object.fromEntries(ROLES.map((r, i) => [r, i])) as Record<Role, number>
+
+/** what both sheets tag new vertices with: the part (its index in PARTS), the role, the glow (./sheet.ts GLOW) */
+export function tagAs(ctx: Ctx, part: number, role: Role, glow: number = GLOW.FX) {
+  for (const s of [ctx.card, ctx.sheet]) {
+    s.part = part
+    s.role = ROLE[role]
+    s.glow = glow
+  }
+}
+
+/** draws `fn` with both sheets' role (and glow) switched: rails in 'accent', panes in 'glass', cladding unlit */
+export function asRole(ctx: Ctx, role: Role, fn: () => void, glow?: number) {
+  ctx.sheet.as(ROLE[role], () => ctx.card.as(ROLE[role], fn, glow), glow)
+}
 
 // ── vessels: faceted folded paper in courses, bands as proud collars ────────────────────────────────────────────────
 
@@ -239,12 +259,14 @@ export function railings(sheet: Sheet, outline: P2[], y: number, flags: boolean 
 function deck(p: Extract<Part, { kind: 'deck' }>, ctx: Ctx) {
   const ground = p.role === 'concrete'
   const top = ground ? PAPER.concrete : p.role === 'rust' ? PAPER.rustDeck : PAPER.steelDeck
+  // the paving is lit at night by M's own lanterns (./paper.ts), not the stage's lamp grid
+  if (ground) ctx.card.glow = GLOW.OFF
   ctx.card.card(p.outline, [], { o: [0, p.y, 0], u: [1, 0, 0], v: [0, 0, 1], n: [0, 1, 0] }, -p.thick, 0, top, {
     back: ground ? false : shade(top, -0.35),
     edge: ground ? PAPER.concreteDark : edgeOf(top, 0.3),
     pattern: ground ? PAT.PAVING : PAT.PLAIN,
   })
-  if (p.rails !== false) railings(ctx.sheet, p.outline, p.y, p.rails, p.railRole === 'accent' ? PAPER.rail : paperOf(p.railRole ?? p.role))
+  if (p.rails !== false) asRole(ctx, 'accent', () => railings(ctx.sheet, p.outline, p.y, p.rails as boolean | boolean[], p.railRole === 'accent' ? PAPER.rail : paperOf(p.railRole ?? p.role)))
 }
 
 /** one straight flight: a zig-zag folded strip of treads and risers between two stringers, a handrail each side */
@@ -267,12 +289,14 @@ export function flight(ctx: Ctx, lo: V3, hi: V3, width: number, rise = 0.33) {
   for (const s of [-1, 1]) {
     const o = mul(side, (s * width) / 2)
     ctx.sheet.strip(add(add(lo, o), [0, 0.1, 0]), add(add(hi, o), [0, 0.1, 0]), UP, 0.45, PAPER.rust[1]!)
-    ctx.sheet.strip(add(add(lo, o), [0, 1.05, 0]), add(add(hi, o), [0, 1.05, 0]), UP, 0.1, PAPER.rail)
-    const posts = Math.max(1, Math.round(len(sub(hi, lo)) / 3))
-    for (let k = 0; k <= posts; k++) {
-      const q = add(lerp3(lo, hi, k / posts), o)
-      ctx.sheet.strip(add(q, [0, 0.2, 0]), add(q, [0, 1.05, 0]), along, 0.08, PAPER.rail)
-    }
+    asRole(ctx, 'accent', () => {
+      ctx.sheet.strip(add(add(lo, o), [0, 1.05, 0]), add(add(hi, o), [0, 1.05, 0]), UP, 0.1, PAPER.rail)
+      const posts = Math.max(1, Math.round(len(sub(hi, lo)) / 3))
+      for (let k = 0; k <= posts; k++) {
+        const q = add(lerp3(lo, hi, k / posts), o)
+        ctx.sheet.strip(add(q, [0, 0.2, 0]), add(q, [0, 1.05, 0]), along, 0.08, PAPER.rail)
+      }
+    })
   }
 }
 
@@ -333,7 +357,7 @@ function disc(p: Extract<Part, { kind: 'disc' }>, ctx: Ctx) {
   const c: V3 = [x, 0, z]
   ctx.card.lathe(c, [[p.r, 0], [p.r + 0.8, 0], [p.r + 0.8, top], [p.r - 0.2, top], [p.r - 0.2, top - 0.8]], 48, 0, (row) => (row === 2 ? PAPER.white : shade(PAPER.white, -0.12)))
   // the glass, set down inside the rim
-  ctx.card.card(Array.from({ length: 48 }, (_, k) => [x + (p.r - 0.1) * Math.cos((k / 48) * Math.PI * 2), z + (p.r - 0.1) * Math.sin((k / 48) * Math.PI * 2)] as P2), [], { o: [0, top - 0.7, 0], u: [1, 0, 0], v: [0, 0, 1], n: [0, 1, 0] }, -0.1, 0, hex('#8fb2bf'), { back: false, edge: false })
+  asRole(ctx, 'glass', () => ctx.card.card(Array.from({ length: 48 }, (_, k) => [x + (p.r - 0.1) * Math.cos((k / 48) * Math.PI * 2), z + (p.r - 0.1) * Math.sin((k / 48) * Math.PI * 2)] as P2), [], { o: [0, top - 0.7, 0], u: [1, 0, 0], v: [0, 0, 1], n: [0, 1, 0] }, -0.1, 0, hex('#8fb2bf'), { back: false, edge: false }))
   // the ribs: two families of curved strips, sweeping each way from the hub to the rim (a sunflower's florets)
   const y = top - 0.35
   for (const turn of [1, -1]) {
@@ -464,7 +488,10 @@ function canopy(p: Extract<Part, { kind: 'canopy' }>, ctx: Ctx) {
 // ── the sign, the banners ────────────────────────────────────────────────────────────────────────────────────────────
 
 function sign(p: Extract<Part, { kind: 'sign' }>, ctx: Ctx) {
-  ctx.extra.push(horno3Sign(ctx.card, p.text, v(p.at), p.yaw, p.size))
+  const face = horno3Sign(ctx.card, p.text, v(p.at), p.yaw, p.size)
+  // the printed face rises and glows with its board
+  tagPart(face.geometry, ctx.card.part, ctx.card.role)
+  ctx.extra.push(face)
 }
 
 function flags(p: Extract<Part, { kind: 'flags' }>, ctx: Ctx) {
@@ -517,8 +544,9 @@ function rock(p: Extract<Part, { kind: 'rock' }>, ctx: Ctx) {
 
 export const KINDS_M: { [K in Kind]: Builder<K> } = { vessel, pipe, truss, beam, deck, stair, box, hall, disc, slope, wall, canopy, sign, flags, rock }
 
-/** builds one part */
-export function buildPart(p: Part, ctx: Ctx) {
+/** builds one part (index `i` in PARTS), every vertex tagged with it and, unless a builder says otherwise, its role */
+export function buildPart(p: Part, i: number, ctx: Ctx) {
+  tagAs(ctx, i, p.role)
   ;(KINDS_M[p.kind] as Builder<Kind>)(p as never, ctx)
 }
 

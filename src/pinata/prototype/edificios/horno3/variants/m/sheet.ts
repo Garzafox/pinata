@@ -5,7 +5,11 @@
 //            paler band where the knife went through, so every layer reads as a separate sheet
 //   strip    a thin single sheet (railings, lattices, stairs, flags), drawn double-sided
 // and a few folded forms built from them: faceted lathes, mitred polygon tubes, collars, boxes.
+// Every vertex also carries the landmark effects' tags (../../../fx/tag.ts): the part and the role the Sheet is set to
+// when it's written (`part`, `role`), and a `glow` of M's own (./paper.ts): 1 takes the stage's night light, 0 doesn't
+// (cladding and furniture), 2 is a lit lantern, 3 catches the lanterns' light (the papel picado).
 import * as THREE from 'three'
+import { FX_PART, FX_ROLE, pushTag } from '../../../fx/tag'
 
 export type V3 = [number, number, number]
 export type P2 = [number, number]
@@ -22,6 +26,8 @@ export const UP: V3 = [0, 1, 0]
 
 /** the print patterns (./paper.ts) */
 export const PAT = { PLAIN: 0, LOUVRE: 1, PAVING: 2, PLANTING: 3, SOLAR: 4, GLASS: 5, GRAVEL: 6 } as const
+/** how a vertex takes the night (./paper.ts): none, the stage's light, a lantern of M's own, or its lanterns' light */
+export const GLOW = { OFF: 0, FX: 1, LANTERN: 2, CATCH: 3 } as const
 export type Pattern = (typeof PAT)[keyof typeof PAT]
 
 /** a plane to lay a card in: (s, t) sits at o + s·u + t·v; the card's thickness runs along n */
@@ -74,15 +80,34 @@ export class Sheet {
   col: number[] = []
   pat: number[] = []
   idx: number[] = []
+  parts: number[] = []
+  roles: number[] = []
+  glows: number[] = []
   /** the pattern new vertices are printed with */
   pattern: Pattern = PAT.PLAIN
+  /** the tags new vertices get: the part's index in PARTS, the role's in ROLES, and the glow */
+  part = -1
+  role = 0
+  glow: number = GLOW.FX
 
   vert(p: V3, n: V3, c: THREE.Color) {
     this.pos.push(p[0], p[1], p[2])
     this.nor.push(n[0], n[1], n[2])
     this.col.push(c.r, c.g, c.b)
     this.pat.push(this.pattern)
+    pushTag(this.parts, this.roles, this.part, this.role, 1)
+    this.glows.push(this.glow)
     return this.pos.length / 3 - 1
+  }
+
+  /** draws `fn` with the role (and the glow) switched, then switches them back */
+  as(role: number, fn: () => void, glow: number = this.glow) {
+    const [r, g] = [this.role, this.glow]
+    this.role = role
+    this.glow = glow
+    fn()
+    this.role = r
+    this.glow = g
   }
 
   /** a triangle facing n (its winding fixed to match) */
@@ -334,6 +359,9 @@ export class Sheet {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     g.setAttribute('pat', new THREE.Float32BufferAttribute(this.pat, 1))
+    g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glows, 1))
+    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
+    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
     g.setIndex(this.idx)
     g.computeBoundingSphere()
     return g

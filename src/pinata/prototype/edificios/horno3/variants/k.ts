@@ -5,8 +5,11 @@
 // hearth house and entrance are grey louvred card in a few big panels of E's greys under a lighter roof, so the hall
 // never reads as part of the tower. The orange "horno³" board and H's pennants hang at the entrance. Every part of the
 // blueprint (../blueprint PARTS) goes through the per-kind styler (./k/kinds.ts STYLE), then the whole model is pressed
-// gently by hand (./k/card.ts wobble) and painted with one cardboard material (./k/paint.ts).
+// gently by hand (./k/card.ts wobble) and painted with one cardboard material (./k/paint.ts). Every vertex is tagged
+// with its part and role for the landmark effects (the rise, the pop-up, the night: ../../fx), decorations (ladders,
+// ledges, pennant rods, railings) with the part they're cut for; the paint lights its own panes at night.
 import type * as THREE from 'three'
+import { tagPart } from '../../fx/tag'
 import { type BuildingBuilt, type BuildingVariant } from '../../types'
 import { PARTS, ROLES, type Role } from '../blueprint'
 import { Card, wobble } from './k/card'
@@ -15,15 +18,24 @@ import { cartonPintadoMaterial } from './k/paint'
 
 function build(): BuildingBuilt {
   const cards = new Map<Role, Card>()
+  // the part being cut: every card handed out tags what's cut on it with it (the landmark effects, ../../fx/tag.ts)
+  let part = -1
   const out: Out = {
     card: (role) => {
       let c = cards.get(role)
-      if (!c) cards.set(role, (c = new Card()))
+      if (!c) cards.set(role, (c = new Card(ROLES.indexOf(role))))
+      c.part = part
       return c
     },
     extra: [],
   }
-  for (const p of PARTS) style(p, out)
+  PARTS.forEach((p, i) => {
+    part = i
+    const had = out.extra.length
+    style(p, out)
+    // the few meshes with their own material (the sign board) take the part and its role
+    for (const m of out.extra.slice(had)) tagPart(m.geometry, i, ROLES.indexOf(p.role))
+  })
 
   const material = cartonPintadoMaterial()
   const meshes: BuildingBuilt['meshes'] = []

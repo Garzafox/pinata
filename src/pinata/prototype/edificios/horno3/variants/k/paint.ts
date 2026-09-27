@@ -11,6 +11,7 @@
 // flecks, chips or speckle (round 1's C was read as pigeon droppings), and every line fades to its average colour
 // before it gets finer than a pixel, so the far view is clean colour with no moiré.
 import * as THREE from 'three'
+import { CIELO } from '../../../../cielo/uniforms'
 
 /** the patterns (pa.x) */
 export const PAT = {
@@ -205,12 +206,67 @@ vec3 paintK(vec3 c, vec3 p, vec3 n) {
 }
 `
 
+/**
+ * The night, on top of the landmark effects (../../../fx/night.ts), which patchFx splices in between kE0 and kNightK:
+ * `fx` is what they added. The paint keeps the fx's light but draws its own glazing, so the lit windows are the ones
+ * painted by day: the glass role's glow is cut into panes by dark frames; the entrance's glazed ground floor, the
+ * office's window bands and the hall's clerestory light up pane by pane through the dusk (each pane its own moment),
+ * in place of the fx's generic window grid, with a warm wash on the entrance's louvres above the glass.
+ */
+const NIGHT = /* glsl */ `
+uniform float kNight;
+uniform float kLook;
+float kPaneFrame(vec2 uv, vec2 cell) { return max(klines(uv.x, cell.x, 0.07), klines(uv.y, cell.y, 0.07)); }
+/** lit panes of size cell over uv (from y0), each switching on at its own point and some left dark */
+float kLitPanes(vec2 uv, vec2 cell, float rnd, float share) {
+  vec2 id = floor(uv / cell);
+  float h = h12(id + rnd * 31.0);
+  float on = smoothstep(0.3, 0.34, kNight - 0.12 * rnd - 0.1 * h12(id + 7.7 + rnd * 5.0));
+  float lit = step(1.0 - share, h);
+  return (1.0 - kPaneFrame(uv, cell)) * on * mix(0.12, 1.0, lit) * (0.8 + 0.35 * h12(id + 3.3));
+}
+vec3 kNightK(vec3 fx, vec3 n) {
+  int pat = int(vPA.x + 0.5);
+  float rnd = vPA.y;
+  vec2 uv = vPA.zw;
+  bool wall = abs(n.y) < 0.3;
+  vec3 warm = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.74, 0.42), kLook);
+  if (pat == 7) {
+    // glazing: the fx's glow, through the painted frames (walls; the disc's ribs frame it on top)
+    return wall ? fx * mix(1.0, 0.1, kPaneFrame(uv, vec2(2.4, 2.8))) : fx;
+  }
+  if (kNight < 0.2) return fx;
+  if (pat == 6) {
+    // the entrance: its glazed ground floor lit, a warm wash on the dark louvres above it
+    if (!wall) return vec3(0.0);
+    if (uv.y < 3.8) return warm * 1.1 * kLitPanes(uv, vec2(2.2, 3.8), rnd, 0.75);
+    float on = smoothstep(0.3, 0.36, kNight - 0.12 * rnd);
+    return warm * on * 0.2 * exp(-(uv.y - 3.8) / 1.1);
+  }
+  if (pat == 11) {
+    // the office: its two window bands
+    if (!wall) return vec3(0.0);
+    if (uv.y > 9.4 && uv.y < 12.4) return warm * 1.25 * kLitPanes(uv - vec2(0.0, 9.4), vec2(1.8, 3.0), rnd, 0.7);
+    if (uv.y > 0.4 && uv.y < 3.4) return warm * 1.25 * kLitPanes(uv - vec2(0.0, 0.4), vec2(1.8, 3.0), rnd, 0.8);
+    return vec3(0.0);
+  }
+  if (pat == 5 && wall && uv.y > 26.3 && uv.y < 29.6) {
+    // the hall's clerestory: a dim warm band (the hall stays dark so the steel pops), warmer in the storybook
+    return fx + warm * mix(0.35, 0.6, kLook) * kLitPanes(uv - vec2(0.0, 26.3), vec2(1.5, 3.3), rnd, 0.6);
+  }
+  return fx;
+}
+`
+
 /** the one painted-cardboard material every piece of the building is drawn with */
 export function cartonPintadoMaterial(o: { strip: number; relief: number } = { strip: 1.6, relief: 0.03 }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.BackSide })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uStrip = { value: o.strip }
     shader.uniforms.uRelief = { value: o.relief }
+    // the sky's night and look (../../../../cielo), under the paint's own names so they never clash with the fx's
+    shader.uniforms.kNight = CIELO.uniforms.uNight
+    shader.uniforms.kLook = CIELO.uniforms.uLook
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -224,7 +280,7 @@ export function cartonPintadoMaterial(o: { strip: number; relief: number } = { s
       )
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vObj = position; vObjN = normal; vCol = kcol; vPA = pa;`)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${LIB}\nuniform float uStrip;\nuniform float uRelief;\n${PAINT}`)
+      .replace('#include <common>', `#include <common>\n${LIB}\nuniform float uStrip;\nuniform float uRelief;\n${PAINT}\n${NIGHT}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -253,6 +309,12 @@ export function cartonPintadoMaterial(o: { strip: number; relief: number } = { s
           vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
           normal = normalize(abs(det) * normal - grad);
         }`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `vec3 kE0 = totalEmissiveRadiance;
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance = kE0 + kNightK(totalEmissiveRadiance - kE0, kN);`,
       )
   }
   m.customProgramCacheKey = () => 'carton-pintado-horno3-k'

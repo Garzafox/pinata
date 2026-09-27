@@ -8,7 +8,8 @@
 //   ./j/card.ts   the kit: printed card pieces, folded tubes, pipes, members, slabs, die-cut panels
 //   ./j/print.ts  the printed-card shader, the die-cut atlas, the sign board
 //   ./j/kinds.ts  one builder per blueprint kind, asking a Style for each slot's ink
-// This file is only the Style: which ink each role and slot is printed in, and a few decorative extras.
+// This file is only the Style: which ink each role and slot is printed in, and a few decorative extras. Every piece is
+// tagged for the landmark effects (the rise / pop-up intros and the night: ../../fx), the sign's face too.
 import * as THREE from 'three'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
 import { PARTS, type Part, checkBlueprint } from '../blueprint'
@@ -23,6 +24,8 @@ const ink = (color: string, pattern: number, margin = 0.05, param?: number): Ink
 const I = {
   // the steel structure: rust-orange lattices, rust-brown decks, yellow rails
   lattice: ink('#b65a2c', PR.RUST, 0),
+  // the skip bridge's lattice: the same rust by day; its param (2) whitens its night light (./j/print.ts's NIGHT)
+  skip: ink('#b65a2c', PR.RUST, 0, 2),
   latticeDark: ink('#8e4526', PR.RUST, 0),
   member: ink('#97492a', PR.RUST, 0.03),
   deck: ink('#7a4026', PR.GRATE, 0),
@@ -102,7 +105,7 @@ function inkOf(p: Part, slot: Slot): Ink {
   if (p.kind === 'deck' && slot === 'rail') return p.railRole === 'accent' ? I.rail : I.stairRail
   switch (p.role) {
     case 'rust':
-      if (p.kind === 'truss') return p.id.startsWith('frame-girder') || p.id.includes('-arm') ? I.latticeDark : I.lattice
+      if (p.kind === 'truss') return p.id === 'skip-bridge' ? I.skip : p.id.startsWith('frame-girder') || p.id.includes('-arm') ? I.latticeDark : I.lattice
       if (p.kind === 'deck') return slot === 'rim' ? I.deckRim : I.deck
       if (p.kind === 'vessel') return slot === 'cap' ? I.hole : slot === 'band' ? I.band : I.cup
       if (p.kind === 'wall') return slot === 'body' ? I.muro : I.muroCap
@@ -205,7 +208,7 @@ function build(): BuildingBuilt {
     if (!k) kits.set(key, (k = new JKit()))
     return k
   }
-  for (const p of PARTS) buildPart(kitOf(p), p, STYLE)
+  PARTS.forEach((p, i) => buildPart(kitOf(p), p, i, STYLE))
   const material = cardMaterial()
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
@@ -213,9 +216,10 @@ function build(): BuildingBuilt {
     meshes.push({ geometry: k.geometry(), material })
     triangles += k.triangles
   }
-  const sign = PARTS.find((p): p is Extract<Part, { kind: 'sign' }> => p.kind === 'sign')
-  if (sign) {
-    meshes.push({ geometry: signFace(sign), material: signMaterial() as THREE.Material })
+  const signAt = PARTS.findIndex((p) => p.kind === 'sign')
+  const sign = PARTS[signAt]
+  if (sign?.kind === 'sign') {
+    meshes.push({ geometry: signFace(sign, signAt), material: signMaterial() as THREE.Material })
     triangles += 2
   }
   return { meshes, triangles }

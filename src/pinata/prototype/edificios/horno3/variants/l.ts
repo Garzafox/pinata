@@ -15,7 +15,8 @@ import { Sheet } from './l/sheet'
 function build(): BuildingBuilt {
   for (const p of checkBlueprint(PARTS)) console.warn(`[horno3 L] blueprint: ${p}`)
   const s: Sheets = { steel: new Sheet(), hall: new Sheet(), ground: new Sheet(), glass: new Sheet(), extra: [] }
-  for (const p of PARTS) stylePart(s, p)
+  PARTS.forEach((p, i) => stylePart(s, p, i))
+  for (const [k, sh] of Object.entries(s)) if (sh instanceof Sheet && sh.untagged) console.warn(`[horno3 L] ${sh.untagged} untagged vertices on the ${k} sheet`)
   const paper = mosaicMaterial()
   const glass = mosaicMaterial({ glass: true })
   const meshes: BuildingBuilt['meshes'] = []

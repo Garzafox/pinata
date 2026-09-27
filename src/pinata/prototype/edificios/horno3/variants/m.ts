@@ -16,15 +16,16 @@ import { PARTS } from '../blueprint'
 import { type Ctx, buildPart } from './m/kinds'
 import { paperMaterial } from './m/paper'
 import { Sheet } from './m/sheet'
-import { surroundings } from './m/surroundings'
+import { LANTERNS, surroundings } from './m/surroundings'
 
 function build(): BuildingBuilt {
   const ctx: Ctx = { card: new Sheet(), sheet: new Sheet(), extra: [] }
-  for (const p of PARTS) buildPart(p, ctx)
+  // every vertex tagged with its part and role (the landmark effects: the intros and the night)
+  PARTS.forEach((p, i) => buildPart(p, i, ctx))
   surroundings(ctx, PARTS)
   const meshes: BuildingBuilt['meshes'] = [
-    { geometry: ctx.card.geometry(), material: paperMaterial(THREE.FrontSide) },
-    { geometry: ctx.sheet.geometry(), material: paperMaterial(THREE.DoubleSide) },
+    { geometry: ctx.card.geometry(), material: paperMaterial(THREE.FrontSide, LANTERNS) },
+    { geometry: ctx.sheet.geometry(), material: paperMaterial(THREE.DoubleSide, LANTERNS) },
   ]
   let triangles = ctx.card.triangles + ctx.sheet.triangles
   for (const e of ctx.extra) {

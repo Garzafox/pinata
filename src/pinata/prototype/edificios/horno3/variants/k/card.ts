@@ -6,9 +6,12 @@
 //   - lathe(): a body of revolution from a [radius, y] profile, each profile segment its own folded band of card, with
 //     raised rings pasted round it (the vessels' bands)
 //   - tube(): a round pipe along a polyline, mitred at the bends, painted along its length
+// Every vertex also carries the landmark effects' tags (aPart: the part it was cut for, aRole: the card's role), so
+// the intros move it with its part and the night lights it.
 // wobble() then presses the whole thing gently by hand: one smooth, low-frequency field moves every vertex, so parts
 // that touch stay touching, and nothing near the ground lifts off it.
 import * as THREE from 'three'
+import { FX_PART, FX_ROLE } from '../../../fx/tag'
 import type { V3 } from '../../blueprint'
 import { noise3 } from '../c/noise'
 
@@ -61,6 +64,14 @@ export class Card {
   nrm: number[] = []
   kcol: number[] = []
   pa: number[] = []
+  /** the landmark effects' tags (../../../fx/tag.ts): every vertex takes the part being cut now and the card's role */
+  parts: number[] = []
+  roles: number[] = []
+  /** the part index the next pieces belong to (set by whoever hands out the card) */
+  part = -1
+
+  /** role: the card's material role index in ROLES (aRole) */
+  constructor(readonly role = 0) {}
 
   get triangles() {
     return this.pos.length / 9
@@ -72,6 +83,8 @@ export class Card {
     this.nrm.push(n.x, n.y, n.z)
     this.kcol.push(col.r, col.g, col.b)
     this.pa.push(paint.pat, paint.rnd ?? 0.5, u, v)
+    this.parts.push(this.part)
+    this.roles.push(this.role)
   }
 
   /** one triangle; normals per corner (smooth) or one flat one from its winding */
@@ -245,6 +258,8 @@ export class Card {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3))
     g.setAttribute('kcol', new THREE.Float32BufferAttribute(this.kcol, 3))
     g.setAttribute('pa', new THREE.Float32BufferAttribute(this.pa, 4))
+    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
+    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
     g.computeBoundingSphere()
     return g
   }

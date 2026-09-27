@@ -3,8 +3,10 @@
 // cut edges (so the shader draws the dark keyline and the thin white card edge), its ink and pattern, and an alpha-atlas
 // coordinate (uv) for the die-cut pieces: lattice girders, railings, X-bracing and ladders are single flat panels whose
 // openwork is cut by the atlas (./print.ts), so the steel costs two triangles a face and its shadows still have holes.
-// One JKit is one merged, flat-shaded mesh.
+// One JKit is one merged, flat-shaded mesh. Every vertex also carries the landmark effects' tags (aPart / aRole,
+// ../../../fx/tag.ts): the kit stamps each piece with the part and role set by `tag` / `as` (see ./kinds.ts's buildPart).
 import * as THREE from 'three'
+import { FX_PART, FX_ROLE } from '../../../fx/tag'
 
 export type V3 = THREE.Vector3
 export type P2 = [number, number]
@@ -103,6 +105,25 @@ export class JKit {
   private edge: number[] = []
   private card: number[] = []
   private auv: number[] = []
+  private parts: number[] = []
+  private roles: number[] = []
+  /** the landmark effects' tags (../../../fx/tag.ts) every piece added now carries: its part's index and its role's */
+  part = -1
+  role = 0
+
+  /** sets the part and role the next pieces are tagged with */
+  tag(part: number, role: number) {
+    this.part = part
+    this.role = role
+  }
+
+  /** runs `fn` with the pieces it adds tagged `role` (a rail on a rust deck is 'accent', glass is 'glass'…) */
+  as(role: number, fn: () => void) {
+    const was = this.role
+    this.role = role
+    fn()
+    this.role = was
+  }
 
   get triangles() {
     return this.pos.length / 9
@@ -143,6 +164,8 @@ export class JKit {
         this.card.push(ink.pattern, ink.param ?? 0, 0, margin)
         const a = auv?.[k] ?? SOLID_UV
         this.auv.push(a[0], a[1])
+        this.parts.push(this.part)
+        this.roles.push(this.role)
       }
     }
   }
@@ -377,6 +400,8 @@ export class JKit {
     g.setAttribute('edge', new THREE.Float32BufferAttribute(this.edge, 4))
     g.setAttribute('card', new THREE.Float32BufferAttribute(this.card, 4))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.auv, 2))
+    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
+    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
     g.computeBoundingSphere()
     g.computeBoundingBox()
     return g

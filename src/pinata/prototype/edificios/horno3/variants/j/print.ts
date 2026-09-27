@@ -8,6 +8,7 @@
 // away, where the openwork is finer than a pixel, the panels fill in so the steel keeps its silhouette.
 // signTexture draws a big, crisp "horno³" board on canvas.
 import * as THREE from 'three'
+import { CIELO } from '../../../../cielo/uniforms'
 import { ROW, ROWS } from './card'
 
 const DECL = /* glsl */ `
@@ -25,6 +26,10 @@ ${DECL}
 
 const FRAG = /* glsl */ `
 ${DECL}
+uniform float uJNight;
+uniform float uJLook;
+// how much of this pixel is printed glazing (set by cardPrint; the night lights it)
+float jGlaze = 0.0;
 float jh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float jn(vec2 p) {
   vec2 i = floor(p);
@@ -90,8 +95,11 @@ vec3 cardPrint(vec3 ink) {
     // the glazed foot along the bottom 2.6 m (walls whose v starts at the ground)
     float foot = 1.0 - jstep(2.6, uv.y, px);
     vec3 g = vec3(0.16, 0.2, 0.24) * (1.0 + 0.4 * smoothstep(0.6, 0.7, fract((uv.x + uv.y) / 7.0)) * (1.0 - smoothstep(0.75, 0.85, fract((uv.x + uv.y) / 7.0))));
-    g = mix(g, vec3(0.08), jlines(uv.x, 2.25, 0.05, px));
-    c = mix(c, g, foot * step(-0.01, uv.y) * step(vCard.y, 0.5));
+    float mull = jlines(uv.x, 2.25, 0.05, px);
+    g = mix(g, vec3(0.08), mull);
+    float glazed = foot * step(-0.01, uv.y) * step(vCard.y, 0.5);
+    c = mix(c, g, glazed);
+    jGlaze = glazed * (1.0 - mull) * (1.0 - jline(uv.y - 2.6, 0.08, px));
   } else if (pat == 4.0) {
     // standing-seam roof: seams every 0.9 m, soft, a joint every 6 m down the slope
     c *= 0.96 + 0.06 * jn(uv * vec2(0.08, 0.05));
@@ -115,7 +123,9 @@ vec3 cardPrint(vec3 ink) {
     // glazing: dark frames, panes with one printed reflection band
     float r = fract((uv.x + uv.y * 0.7) / 6.0);
     c *= 0.9 + 0.35 * smoothstep(0.55, 0.62, r) * (1.0 - smoothstep(0.7, 0.8, r));
-    c = mix(c, vec3(0.06, 0.07, 0.08), max(jlines(uv.x, 1.6, 0.05, px), jlines(uv.y, 2.4, 0.05, px)));
+    float frame = max(jlines(uv.x, 1.6, 0.05, px), jlines(uv.y, 2.4, 0.05, px));
+    c = mix(c, vec3(0.06, 0.07, 0.08), frame);
+    jGlaze = 1.0 - frame;
   } else if (pat == 8.0) {
     // grating: a fine grid, fading to a slightly darker mean
     c *= 0.95 + 0.08 * jn(uv * 0.5);
@@ -137,7 +147,9 @@ vec3 cardPrint(vec3 ink) {
     rib = max(rib, jline(arc2 - (r - 9.5) * 0.35, 0.22, px) * step(9.5, r));
     vec3 glass = vec3(0.5, 0.64, 0.66) * (0.9 + 0.2 * smoothstep(0.4, 0.8, jn(uv * 0.12)));
     c = mix(glass, vec3(0.95, 0.94, 0.9), rib);
-    c = mix(c, vec3(0.95, 0.94, 0.9), 1.0 - jstep(6.2, r, px));
+    float hubIn = 1.0 - jstep(6.2, r, px);
+    c = mix(c, vec3(0.95, 0.94, 0.9), hubIn);
+    jGlaze = (1.0 - min(rib, 1.0)) * (1.0 - hubIn);
     c = mix(c, vec3(0.7, 0.7, 0.68), jline(r - 6.2, 0.12, px));
     c = mix(c, vec3(0.82, 0.8, 0.76), jline(r - 3.5, 0.08, px));
   } else if (pat == 12.0) {
@@ -165,8 +177,11 @@ vec3 cardPrint(vec3 ink) {
     float band2 = jstep(3.2, uv.y, px) * (1.0 - jstep(5.6, uv.y, px));
     c = mix(c, c * 0.88, jlines(uv.x, 3.0, 0.04, px));
     vec3 g = vec3(0.14, 0.19, 0.24) * (1.0 + 0.5 * smoothstep(0.55, 0.62, fract((uv.x + uv.y) / 6.0)) * (1.0 - smoothstep(0.7, 0.8, fract((uv.x + uv.y) / 6.0))));
-    g = mix(g, vec3(0.85, 0.87, 0.88), jlines(uv.x, 1.5, 0.05, px));
-    c = mix(c, g, max(band, band2));
+    float glazedO = max(band, band2);
+    float mullO = jlines(uv.x, 1.5, 0.05, px);
+    g = mix(g, vec3(0.85, 0.87, 0.88), mullO);
+    c = mix(c, g, glazedO);
+    jGlaze = glazedO * (1.0 - mullO);
     c = mix(c, c * 0.8, jline(uv.y - 8.7, 0.12, px));
   } else if (pat == 16.0) {
     // a red steel door: a frame line and two panels
@@ -188,7 +203,9 @@ vec3 cardPrint(vec3 ink) {
     float foot = 1.0 - jstep(3.4, uv.y, px);
     vec3 g = vec3(0.14, 0.17, 0.2) * (1.0 + 0.5 * smoothstep(0.55, 0.62, fract((uv.x + uv.y) / 6.0)) * (1.0 - smoothstep(0.7, 0.8, fract((uv.x + uv.y) / 6.0))));
     c = mix(c, g, foot);
-    c = mix(c, vec3(0.07), max(jlines(uv.x, 3.0, 0.07, px), jline(uv.y - 3.4, 0.1, px)));
+    float frameE = max(jlines(uv.x, 3.0, 0.07, px), jline(uv.y - 3.4, 0.1, px));
+    c = mix(c, vec3(0.07), frameE);
+    jGlaze = foot * (1.0 - frameE);
   } else if (pat == 21.0) {
     // the sail: a few seams
     c = mix(c, c * 0.88, jlines(uv.x, 3.5, 0.03, px));
@@ -205,9 +222,36 @@ vec3 cardPrint(vec3 ink) {
   if (m > 0.0) {
     float d = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));
     c = mix(c, c * 0.55, jline(d - m * 2.0, m * 0.5, px) * 0.7);
-    c = mix(c, CARD, jedge(d, m, px));
+    float cut = jedge(d, m, px);
+    c = mix(c, CARD, cut);
+    jGlaze *= 1.0 - cut;
   }
   return c;
+}
+`
+
+/**
+ * The night on the printed card, after the landmark fx's emissive (../../fx/night.ts, added by patchFx): the fx's
+ * glass glow and window grid are kept only where glazing is printed (so the frames, the skylight's ribs and hub, the
+ * louvres and the panels between window bands stay dark card), the office's and entrance's printed glazing gets a
+ * warm floor under the fx's lit windows, the hall's glazed foot (lit by nothing in the fx) glows warm, pane by pane,
+ * and the skip bridge's rust lattice is lit white rather than salmon.
+ */
+const NIGHT = /* glsl */ `
+{
+  float jPat = floor(vCard.x + 0.5);
+  float jOn = smoothstep(0.3, 0.6, uJNight);
+  vec3 jWarm = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.76, 0.44), uJLook);
+  float jPane = 0.35 + 0.65 * step(0.3, jh(floor(vCuv / vec2(2.25, 50.0)) + vCard.x * 3.1));
+  if (jPat == 7.0 || jPat == 11.0) totalEmissiveRadiance *= jGlaze;
+  else if (jPat == 15.0 || jPat == 20.0) totalEmissiveRadiance = totalEmissiveRadiance * jGlaze + jWarm * jGlaze * 0.35 * jOn;
+  else if (jPat == 3.0) totalEmissiveRadiance += jWarm * jGlaze * jPane * 0.8 * jOn;
+  // the skip bridge (RUST printed with param 2): its rust would tint the fx's white-and-cyan bridge light salmon, so
+  // it's lit white with a cool edge, as in the photos (the storybook keeps the fx's own soft light)
+  else if (jPat == 2.0 && vCard.y > 1.5) {
+    float jL = max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b);
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, jL * vec3(0.86, 0.94, 1.0), 0.75 * (1.0 - uJLook));
+  }
 }
 `
 
@@ -310,6 +354,10 @@ float cutFill = smoothstep(0.12, 0.4, cutPx);
 diffuseColor.a *= mix(cutT.g, 1.0, cutFill);
 diffuseColor.rgb *= 1.0 - 0.5 * cutT.r * (1.0 - cutFill);`,
       )
+      .replace('#include <lights_fragment_begin>', `${NIGHT}\n#include <lights_fragment_begin>`)
+    // the sky's night and look, by reference (declared as uJNight / uJLook, so the fx patch's own uNight can't clash)
+    shader.uniforms.uJNight = CIELO.uniforms.uNight
+    shader.uniforms.uJLook = CIELO.uniforms.uLook
   }
   m.customProgramCacheKey = () => 'edificios-horno3-j-card'
   return m

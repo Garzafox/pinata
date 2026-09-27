@@ -6,6 +6,8 @@
 // slightly darker gap round it, a turn of up to ±5°, a lighter lower lip, a little tilt of its normal. Every tile effect
 // fades to its average once a tile is only a few pixels tall, so far away the paper reads as clean flat colour, with no
 // moiré.
+// The landmark effects (../../../fx) patch it on top: the tiles are laid from the rest pose so they ride with a piece
+// through the intros, and the night's glow is shaded by the same tiles.
 import * as THREE from 'three'
 
 const DECL = /* glsl */ `
@@ -20,6 +22,7 @@ const FRAG = /* glsl */ `
 ${DECL}
 vec4 mTile;
 float mNear;
+float mShade = 1.0;
 float mh(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
 float mh2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mEdge(float k, float row) { return k + (mh2(vec2(k, row)) - 0.5) * 0.3; }
@@ -83,6 +86,7 @@ const COLOR = /* glsl */ `
   float lip = mix(1.05, 0.95, tf.y);
   float shade = mix(1.0 - (1.0 - vMosaic.w) * 0.12, v * gap * lip, mNear);
   diffuseColor.rgb = c * shade;
+  mShade = shade;
 }
 `
 
@@ -101,7 +105,9 @@ export function mosaicMaterial({ glass = false } = {}) {
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec4 mosaic;\nattribute vec4 alt;\nattribute vec2 tileFrame;\n${DECL}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = transformed; vMN = objectNormal; vFrame = tileFrame;')
+      // the rest pose (position, normal), so the tiles ride with a piece as the landmark effects (../../../fx) move and
+      // turn it, instead of reshuffling while it swings
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
@@ -110,6 +116,9 @@ export function mosaicMaterial({ glass = false } = {}) {
         `#include <normal_fragment_maps>
 normal = normalize(normal + (vec3(mh(mTile + 1.3), mh(mTile + 17.1), mh(mTile + 33.7)) - 0.5) * 0.16 * mNear);`,
       )
+      // the night's glow (the landmark effects add it to the emissive light, after <emissivemap_fragment>) goes through
+      // the tiles too: lit windows and floodlit steel read as laid paper squares with their gaps, not flat slabs
+      .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance *= mShade;\n#include <lights_physical_fragment>')
   }
   m.customProgramCacheKey = () => `edificios-horno3-l-mosaic${glass ? '-glass' : ''}`
   return m

@@ -3,9 +3,13 @@
 // (ink(part, slot)) and how many facets its tubes get, so a building's look is one table of inks (see ../j.ts) and the
 // construction stays the same for any building made of the same kinds. Detail is printed, not modelled: vessels are
 // folded tubes with their bands as printed strips, lattices, railings, bracing and ladders are die-cut single panels,
-// stairs a printed tread strip between cut railings, halls flat card walls printed with louvres.
+// stairs a printed tread strip between cut railings, halls flat card walls printed with louvres. Each part's pieces
+// (and its extras) are tagged with its index in PARTS and its role for the fx; deck rails take the deck's railRole
+// (the tower's yellow rails are 'accent', so the night strings lamps along them), the skylight 'glass', the garden
+// slope's retaining walls 'concrete', a canopy's posts 'steel'.
 import * as THREE from 'three'
-import { type Kind, type Part, SIGN_DEPTH, type V3 as B3, planeY } from '../../blueprint'
+import { tagPart } from '../../../fx/tag'
+import { type Kind, type Part, ROLES, type Role, SIGN_DEPTH, type V3 as B3, planeY } from '../../blueprint'
 import { fillet } from '../b/card'
 import { type Ink, JKit, type P2, ROW, UP, type V3, v3 } from './card'
 
@@ -35,6 +39,8 @@ export interface Style {
 }
 
 const v = (p: B3) => v3(p[0], p[1], p[2])
+/** a role's index in ROLES (the fx's aRole) */
+export const R = (role: Role) => ROLES.indexOf(role)
 
 /** the across (w) and the other way (d) directions of a member from → to; a vertical one turned by yaw */
 export function frameOf(from: V3, to: V3, yaw = 0) {
@@ -129,13 +135,15 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     if (p.rails === false) return
     const rail = st.ink(p, 'rail')
     const n = p.outline.length
-    for (let i = 0; i < n; i++) {
-      if (Array.isArray(p.rails) && !p.rails[i]) continue
-      const [x0, z0] = p.outline[i]!
-      const [x1, z1] = p.outline[(i + 1) % n]!
-      if (Math.hypot(x1 - x0, z1 - z0) < 0.3) continue
-      k.cut(v3(x0, p.y, z0), v3(x1, p.y, z1), v3(x1, p.y + 1.1, z1), v3(x0, p.y + 1.1, z0), ROW.RAIL, 1.8, rail)
-    }
+    k.as(R(p.railRole ?? p.role), () => {
+      for (let i = 0; i < n; i++) {
+        if (Array.isArray(p.rails) && !p.rails[i]) continue
+        const [x0, z0] = p.outline[i]!
+        const [x1, z1] = p.outline[(i + 1) % n]!
+        if (Math.hypot(x1 - x0, z1 - z0) < 0.3) continue
+        k.cut(v3(x0, p.y, z0), v3(x1, p.y, z1), v3(x1, p.y + 1.1, z1), v3(x0, p.y + 1.1, z0), ROW.RAIL, 1.8, rail)
+      }
+    })
   },
 
   stair: (k, p, st) => {
@@ -237,7 +245,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
       const a = (i / 36) * Math.PI * 2
       return [Math.cos(a) * p.r, Math.sin(a) * p.r] as P2
     })
-    k.face(ring.map(([dx, dz]) => v3(x + dx, top - 0.6, z + dz)), ring, st.ink(p, 'glass'), { edges: null, facing: UP })
+    k.as(R('glass'), () => k.face(ring.map(([dx, dz]) => v3(x + dx, top - 0.6, z + dz)), ring, st.ink(p, 'glass'), { edges: null, facing: UP }))
     // the hub, a low drum on the glass
     k.lathe(v3(x, top - 0.6, z), [[p.hub, 0], [p.hub, 0.9]], 24, () => rim, { cap: st.ink(p, 'roof') })
   },
@@ -269,8 +277,10 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
         k.wall(v3(x0, 0, z0), v3(x1, 0, z1), v3(x0, yAt(x0, z0), z0), v3(x1, yAt(x1, z1), z1), edge, out)
       })
     }
-    walls(p.outline, 1)
-    for (const h of holes) walls(h, -1)
+    k.as(R('concrete'), () => {
+      walls(p.outline, 1)
+      for (const h of holes) walls(h, -1)
+    })
   },
 
   wall: (k, p, st) => {
@@ -323,7 +333,9 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     }
     if (p.posts) {
       const post = st.ink(p, 'post')
-      for (const c of cs0) k.member(v3(c.x, 0, c.z), c, v3(1, 0, 0), v3(0, 0, 1), 0.25, 0.25, post)
+      k.as(R('steel'), () => {
+        for (const c of cs0) k.member(v3(c.x, 0, c.z), c, v3(1, 0, 0), v3(0, 0, 1), 0.25, 0.25, post)
+      })
     }
   },
 
@@ -401,14 +413,17 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
   },
 }
 
-/** builds one part into the kit, then its decorative extras */
-export function buildPart(k: JKit, p: Part, st: Style) {
+/** builds one part (PARTS[index]) into the kit, then its decorative extras, all tagged with the part (fx) */
+export function buildPart(k: JKit, p: Part, index: number, st: Style) {
+  k.tag(index, R(p.role))
   ;(KINDS[p.kind] as Builder<Kind>)(k, p as never, st)
+  k.tag(index, R(p.role))
   st.extra?.(k, p)
 }
 
-/** the printed face of a sign board, as its own little geometry (position, normal, uv) for the sign's material */
-export function signFace(p: Extract<Part, { kind: 'sign' }>) {
+/** the printed face of a sign board, as its own little geometry (position, normal, uv) for the sign's material, tagged
+ *  as PARTS[index] */
+export function signFace(p: Extract<Part, { kind: 'sign' }>, index: number) {
   const [w, h] = p.size
   const c = Math.cos(p.yaw)
   const s = Math.sin(p.yaw)
@@ -421,6 +436,7 @@ export function signFace(p: Extract<Part, { kind: 'sign' }>) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap((i) => q[i]!), 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(idx.flatMap(() => [s, 0, c]), 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(idx.flatMap((i) => uvs[i]!), 2))
+  tagPart(g, index, R(p.role))
   g.computeBoundingSphere()
   return g
 }

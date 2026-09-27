@@ -4,9 +4,9 @@
 // the walls. Also the entrance's panelled box, the blue-grey office, and the rust hut on the stair tower.
 import type * as THREE from 'three'
 import type { Part } from '../../blueprint'
-import type { Ctx } from './kinds'
+import { type Ctx, asRole } from './kinds'
 import { PAPER } from './looks'
-import { type Frame, PAT, type P2, UP, type V3, add, clipBand, cross, edgeOf, mul, norm, shade, sub } from './sheet'
+import { type Frame, GLOW, PAT, type P2, UP, type V3, add, clipBand, cross, edgeOf, mul, norm, shade, sub } from './sheet'
 
 type HallPart = Extract<Part, { kind: 'hall' }>
 
@@ -137,8 +137,10 @@ export function rustHut(ctx: Ctx, p: HallPart) {
   }
 }
 
-/** the entrance: a dark box in panels of two greys, a glazed door under the sign, a pale fascia */
+/** the entrance: a dark box in panels of two greys, a glazed door under the sign, a pale fascia (at night only the
+ *  door glows: the stage's lit-window storeys would print over the panels) */
 export function entranceBox(ctx: Ctx, at: V3, size: [number, number, number], yaw: number) {
+  ctx.card.glow = GLOW.OFF
   const [sx, sy, sz] = size
   ctx.card.box(at, size, yaw, PAPER.entrance, PAPER.roof)
   const c = Math.cos(yaw)
@@ -165,7 +167,7 @@ export function entranceBox(ctx: Ctx, at: V3, size: [number, number, number], ya
       ctx.card.card([[x0, 0.5], [x1, 0.5], [x1, sy - 1.1], [x0, sy - 1.1]], [], f, 0.02, 0.14, k % 2 ? PAPER.grey[0]! : shade(PAPER.grey[0]!, -0.14), { back: false, pattern: PAT.LOUVRE })
     }
     if (face.south) {
-      ctx.card.card([[-10.6, 0], [-1.4, 0], [-1.4, 3.1], [-10.6, 3.1]], [], f, 0.02, 0.1, PAPER.window, { back: false, pattern: PAT.GLASS })
+      asRole(ctx, 'glass', () => ctx.card.card([[-10.6, 0], [-1.4, 0], [-1.4, 3.1], [-10.6, 3.1]], [], f, 0.02, 0.1, PAPER.window, { back: false, pattern: PAT.GLASS }), GLOW.FX)
       ctx.card.card([[-10.6, 6.1], [-1.4, 6.1], [-1.4, sy - 1.1], [-10.6, sy - 1.1]], [], f, 0.02, 0.14, shade(PAPER.grey[0]!, -0.14), { back: false })
     }
     // the pale fascia round the top
@@ -173,8 +175,9 @@ export function entranceBox(ctx: Ctx, at: V3, size: [number, number, number], ya
   }
 }
 
-/** the office block: blue-grey card, two window bands, a pale parapet */
+/** the office block: blue-grey card, two window bands, a pale parapet (at night only the window bands glow) */
 export function officeBox(ctx: Ctx, at: V3, size: [number, number, number], yaw: number) {
+  ctx.card.glow = GLOW.OFF
   const [sx, sy, sz] = size
   ctx.card.box(at, size, yaw, PAPER.bluegrey, PAPER.bluegreyDark)
   const c = Math.cos(yaw)
@@ -192,7 +195,7 @@ export function officeBox(ctx: Ctx, at: V3, size: [number, number, number], yaw:
     const hw = face.w / 2
     for (const [y0, y1] of [[5.2, 7.6], [10.6, 13.2]] as const) {
       ctx.card.card([[-hw + 0.8, y0 - 0.35], [hw - 0.8, y0 - 0.35], [hw - 0.8, y1 + 0.35], [-hw + 0.8, y1 + 0.35]], [], f, 0.02, 0.12, shade(PAPER.bluegrey, 0.18), { back: false })
-      ctx.card.card([[-hw + 1.1, y0], [hw - 1.1, y0], [hw - 1.1, y1], [-hw + 1.1, y1]], [], f, 0.12, 0.2, PAPER.window, { back: false, pattern: PAT.GLASS })
+      asRole(ctx, 'glass', () => ctx.card.card([[-hw + 1.1, y0], [hw - 1.1, y0], [hw - 1.1, y1], [-hw + 1.1, y1]], [], f, 0.12, 0.2, PAPER.window, { back: false, pattern: PAT.GLASS }), GLOW.FX)
     }
     ctx.card.card([[-hw - 0.2, sy - 0.8], [hw + 0.2, sy - 0.8], [hw + 0.2, sy + 0.4], [-hw - 0.2, sy + 0.4]], [], f, 0.02, 0.25, PAPER.rib, { back: shade(PAPER.rib, -0.3) })
   }

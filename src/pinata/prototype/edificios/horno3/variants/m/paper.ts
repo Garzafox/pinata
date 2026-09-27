@@ -8,7 +8,16 @@
 //   SOLAR     the office roof's cells
 //   GLASS     glazing: mullions and transoms with a sky-lit upper half
 //   GRAVEL    the paths: a soft two-tone wash along the path
+// At night (the sky's uNight, ../../../../cielo) each vertex's glow (./sheet.ts GLOW) says how it takes the dark: the
+// stage's night light (../../../fx/night.ts, added to the emissive by patchFx) is kept on the steel, the glass and the
+// ground, and dropped on the cladding and the furniture; M's paper lanterns light up, pool warm light on the paving and
+// the paths under them, and catch the papel picado strung between them.
 import * as THREE from 'three'
+import { CIELO } from '../../../../cielo/uniforms'
+import type { V3 } from './sheet'
+
+/** the most lanterns the paper lights (./surroundings.ts LANTERNS) */
+const MAX_LANTERNS = 48
 
 const FRAG_HEAD = /* glsl */ `
 varying vec3 vW;
@@ -70,16 +79,74 @@ vec3 mprint(vec3 c) {
 }
 `
 
-/** the cut-paper material: `side` DoubleSide for the thin sheets, FrontSide for the closed cards */
-export function paperMaterial(side: THREE.Side) {
+const NIGHT_HEAD = /* glsl */ `
+#define M_LANTERNS ${MAX_LANTERNS}
+uniform float uMNight;
+uniform float uMLook;
+uniform vec4 uMLanterns[M_LANTERNS];
+uniform int uMLanternN;
+varying float vGlow;
+`
+
+/** after <emissivemap_fragment> (and the stage's night, which patchFx puts straight after it) */
+const NIGHT = /* glsl */ `
+{
+  float glow = floor(vGlow + 0.5);
+  // only glow 1 keeps the stage's light
+  if (abs(glow - 1.0) > 0.5) totalEmissiveRadiance = vec3(0.0);
+  float pat = floor(vPat + 0.5);
+  // lit glazing keeps its printed mullions and transoms (the stage lights a pane evenly)
+  if (pat == 5.0) {
+    float s = vW.x + vW.z;
+    float px = max(max(fwidth(s), fwidth(vW.y)), 1e-4);
+    totalEmissiveRadiance *= 1.0 - 0.85 * max(mlines(s, 1.8, 0.06, px), mlines(vW.y, 2.0, 0.06, px));
+  }
+  float on = smoothstep(0.26, 0.34, uMNight);
+  if (on > 0.0) {
+    vec3 warm = mix(vec3(1.0, 0.82, 0.55), vec3(1.0, 0.7, 0.38), uMLook);
+    vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix));
+    if (glow > 1.5 && glow < 2.5) {
+      // a lit paper lantern: brightest through its sides
+      totalEmissiveRadiance += warm * mix(1.35, 1.1, uMLook) * (0.8 + 0.2 * (1.0 - abs(nW.y))) * on;
+    } else if (glow > 2.5 || ((pat == 2.0 || pat == 6.0) && nW.y > 0.5)) {
+      // the lanterns' light: pools on the paving and the paths, a wash on the papel picado
+      float air = step(2.5, glow);
+      float sum = 0.0;
+      for (int i = 0; i < M_LANTERNS; i++) {
+        if (i >= uMLanternN) break;
+        vec3 d = vW - uMLanterns[i].xyz;
+        float r2 = mix(dot(d.xz, d.xz), dot(d, d), air);
+        sum += exp(-r2 / (2.0 * 2.3 * 2.3));
+      }
+      float m = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+      vec3 tex = 0.45 + 0.55 * diffuseColor.rgb / max(m, 0.03);
+      totalEmissiveRadiance += warm * tex * min(sum, 1.2) * mix(0.5, 0.42, uMLook) * mix(1.0, 2.2, air) * on;
+    }
+  }
+}
+`
+
+/** the cut-paper material: `side` DoubleSide for the thin sheets, FrontSide for the closed cards; `lanterns` light it at night */
+export function paperMaterial(side: THREE.Side, lanterns: readonly V3[] = []) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side })
+  const spots = Array.from({ length: MAX_LANTERNS }, (_, i) => {
+    const l = lanterns[i]
+    return l ? new THREE.Vector4(l[0], l[1], l[2], 1) : new THREE.Vector4()
+  })
   m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uMNight: CIELO.uniforms.uNight,
+      uMLook: CIELO.uniforms.uLook,
+      uMLanterns: { value: spots },
+      uMLanternN: { value: Math.min(lanterns.length, MAX_LANTERNS) },
+    })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying vec3 vW;\nvarying float vPat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;\nvPat = pat;')
+      .replace('#include <common>', '#include <common>\nattribute float pat;\nattribute float glow;\nvarying vec3 vW;\nvarying float vPat;\nvarying float vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;\nvPat = pat;\nvGlow = glow;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_HEAD}${NIGHT_HEAD}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mprint(diffuseColor.rgb);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${NIGHT}`)
   }
   m.customProgramCacheKey = () => `edificios-horno3-m-paper-${side}`
   return m

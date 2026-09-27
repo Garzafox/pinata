@@ -1,8 +1,10 @@
 // PROTOTYPE — Horno 3, variant L: a Sheet collects flat triangles, each carrying its paper (./paint): the colour, the
 // second colour and its share, and the tile size, drift and gap, as vertex attributes the mosaic shader (./mosaic)
-// reads. So one material paints every part of a sheet, and each sheet is one mesh (one draw call).
+// reads. So one material paints every part of a sheet, and each sheet is one mesh (one draw call). Every vertex also
+// carries the landmark effects' tags (../../../fx/tag.ts): the part it belongs to and its role (`tag`, `role`).
 import * as THREE from 'three'
-import type { V3 } from '../../blueprint'
+import { FX_PART, FX_ROLE } from '../../../fx/tag'
+import { ROLES, type Role, type V3 } from '../../blueprint'
 import type { Paint } from './paint'
 
 const lin = (hex: string) => new THREE.Color(hex)
@@ -22,6 +24,12 @@ export class Sheet {
   private alt: number[] = []
   private mos: number[] = []
   private frm: number[] = []
+  private parts: number[] = []
+  private roles: number[] = []
+  private part = -1
+  private roleIx = 0
+  /** vertices laid before any `tag` (should stay 0) */
+  untagged = 0
   private paint: { c: THREE.Color; a: THREE.Color; share: number; m: [number, number, number, number]; f: [number, number] } | null = null
 
   /** The paper the next faces are painted in. `yaw` squares the tile grid to a turned building (its rows then run
@@ -38,8 +46,27 @@ export class Sheet {
     return this
   }
 
+  /** the part (its index in PARTS) and role the next faces belong to */
+  tag(part: number, role: Role) {
+    this.part = part
+    return this.role(role)
+  }
+
+  /** changes only the role of the next faces (a rail on a rust deck is 'accent'; a window band 'glass') */
+  role(role: Role) {
+    this.roleIx = ROLES.indexOf(role)
+    return this
+  }
+
+  get currentRole(): Role {
+    return ROLES[this.roleIx]!
+  }
+
   private vert(p: V3) {
     const s = this.paint!
+    if (this.part < 0) this.untagged++
+    this.parts.push(this.part)
+    this.roles.push(this.roleIx)
     this.pos.push(p[0], p[1], p[2])
     this.col.push(s.c.r, s.c.g, s.c.b)
     this.alt.push(s.a.r, s.a.g, s.a.b, s.share)
@@ -107,6 +134,8 @@ export class Sheet {
     g.setAttribute('alt', new THREE.Float32BufferAttribute(this.alt, 4))
     g.setAttribute('mosaic', new THREE.Float32BufferAttribute(this.mos, 4))
     g.setAttribute('tileFrame', new THREE.Float32BufferAttribute(this.frm, 2))
+    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
+    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
     g.computeVertexNormals()
     g.computeBoundingSphere()
     return g

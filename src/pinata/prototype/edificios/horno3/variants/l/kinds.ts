@@ -5,8 +5,11 @@
 // the museum's louvred drums), pipes with rust flanges, decks with a deep rust fascia, the gabled halls as panels of a
 // few greys with ribs and a lighter roof, banded blocks (the office's window band, the entrance's vitrine), the
 // lettered board and H's fiesta banners. The building skill's pattern: part → kind styler → papers → one mesh a sheet.
+// Every face is tagged for the landmark effects with its part's index and its role (the massing piece's role: rails
+// 'accent', panes 'glass'; the office's window band and the entrance's vitrine 'glass', so they glow warm at night).
 import type * as THREE from 'three'
-import { HALL_YAW, type Kind, type Part, ROW_YAW, type Role, SIGN_DEPTH, type V3 } from '../../blueprint'
+import { tagPart } from '../../../fx/tag'
+import { HALL_YAW, type Kind, type Part, ROLES, ROW_YAW, type Role, SIGN_DEPTH, type V3 } from '../../blueprint'
 import { piecesOf } from '../../massing'
 import { BANNERS, PAINT, type Paint, type PaintKey } from './paint'
 import { Sheet, add, lerp, mul, norm, sub } from './sheet'
@@ -62,8 +65,11 @@ function roleKey(role: Role, as: 'solid' | 'deck' | 'member' = 'solid'): PaintKe
 function massing(sheet: Sheet, s: Sheets, p: Part, keys: PaintKey[], up = false, yaw = 0) {
   piecesOf(p).forEach((piece, i) => {
     const key = keys[Math.min(i, keys.length - 1)]!
-    ;(PAINT[key] === PAINT.glass || PAINT[key] === PAINT.skylight ? s.glass : sheet).use(PAINT[key], yaw).geometry(piece.geometry, up && i === 0 ? () => [0, 1, 0] : undefined)
+    ;(PAINT[key] === PAINT.glass || PAINT[key] === PAINT.skylight ? s.glass : sheet).role(piece.role).use(PAINT[key], yaw).geometry(piece.geometry, up && i === 0 ? () => [0, 1, 0] : undefined)
   })
+  // the part's own role again for what's laid after (a deck's fascia)
+  sheet.role(p.role)
+  s.glass.role(p.role)
 }
 
 // ── vessels ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -366,11 +372,12 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
     for (const [top, paint] of look.side(norm(out))) {
       const y1 = Math.min(top, sy)
       if (y1 <= y) continue
+      sheet.role(paint === PAINT.officeWin || paint === PAINT.vitrine ? 'glass' : p.role)
       sheet.use(paint, p.yaw ?? 0).face([P(x0, y, z0), P(x1, y, z1), P(x1, y1, z1), P(x0, y1, z0)], out)
       y = y1
     }
   }
-  sheet.use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, sy, z)), [0, 1, 0])
+  sheet.role(p.role).use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, sy, z)), [0, 1, 0])
   if (p.at[1] > 0.05) sheet.face(corners.map(([x, z]) => P(x, 0, z)), [0, -1, 0])
 }
 
@@ -436,8 +443,12 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   rock: (p, sheet, s) => massing(sheet, s, p, ['rock']),
 }
 
-/** lay one part onto the sheets */
-export function stylePart(s: Sheets, p: Part) {
+/** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
+export function stylePart(s: Sheets, p: Part, index: number) {
+  for (const sh of [s.steel, s.hall, s.ground, s.glass]) sh.tag(index, p.role)
+  const extras = s.extra.length
   ;(STYLE[p.kind] as Styler<Kind>)(p as never, sheetOf(s, p), s)
+  // meshes with their own material (the board's printed face) belong to the part too
+  for (const m of s.extra.slice(extras)) tagPart(m.geometry, index, ROLES.indexOf(p.role))
 }
 
