@@ -6,8 +6,8 @@
 // withfox (next to the fox)
 // ?paper=relief (default: the mosaic with per-tile relief normals) | tiles (flat mosaic) | strips — the paper look;
 // ?flaps=1|0 — the silhouette flaps on/off; ?knobs=relief:0.6,… — look overrides (see withKnobs in paper/stripPaper.ts).
-// ?clip=walk (default: the waddle) | idle | eat (dabbling in a tuft of grass, the bill chattering) | quack — the
-// animation to start with (also picked in the panel).
+// ?clip=walk (default: the waddle) | idle | eat (dabbling in a tuft of grass, the bill chattering) | quack | flap (the
+// wing-flap display) — the animation to start with (also picked in the panel).
 // ?mesh=simple (default: the thinned body) | full (the mesher's whole grid, for comparison).
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 // ?cam=x,y,z&target=x,y,z (or x_y_z): a camera of its own (close-ups from any side, e.g. low in front into the bill).
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/prototype/pato')({
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),
     knobs: z.string().optional().catch(undefined),
-    clip: z.enum(['walk', 'idle', 'eat', 'quack']).optional().catch(undefined),
+    clip: z.enum(['walk', 'idle', 'eat', 'quack', 'flap']).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
     at: z.coerce.number().optional().catch(undefined),
     cam: z.string().optional().catch(undefined),

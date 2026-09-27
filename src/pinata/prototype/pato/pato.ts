@@ -1,24 +1,27 @@
 // PROTOTYPE — el pato, the piñata mallard drake, built procedurally once, standing, then posed by bones.
 //   body    — ONE smooth implicit surface (../paper/sdf.ts): a long low boat of a body (a full round breast in front, a
-//             level back, a flat belly, the rear tapering up to a short pointed tail fan), a short thick neck carried
-//             upright over the breast's front, a rounded wedge of a head (flat crown, round cheeks, a steep forehead
-//             running straight into the bill), a long flat spatula bill, the folded wings as one smooth plate on each
-//             upper flank with their tips over the rump, the drake's curled black tail feathers (thin ribbons rolled up
-//             and forward in rings) and two short legs under the middle of the body with big webbed feet (three toes fanned forward and
-//             a thin scalloped web between them, soles cut flat on y = 0). Eye sockets are carved in; the bill is meshed
-//             whole and then cut along its gape (splitBeak, the tecolote's), and the mouth's inside (a rose roof, a floor
-//             with a pink tongue, the corners and the throat) is its own geometry merged in.
+//             level back, a flat belly, the rear sweeping up to a short pointed tail fan cocked above the rump line), a
+//             short thick neck carried upright over the breast's front, a rounded wedge of a head (flat crown, round
+//             cheeks, a steep forehead running straight into the bill), a long flat spatula bill and two short legs under
+//             the middle of the body with big webbed feet (three toes fanned forward and a thin scalloped web between
+//             them, soles cut flat on y = 0). Eye sockets are carved in; the bill is meshed whole and then cut along its
+//             gape (splitBeak, the tecolote's), and the mouth's inside (a rose roof, a floor with a pink tongue, the
+//             corners and the throat) is its own geometry merged in.
+//   wings   — rigid pieces meshed on their own (a plate sculpted into the body can't flap): folded, each the plate on the
+//             upper flank exactly as the body's field shaped it (the shell between the body with and without it, so the
+//             standing duck is unchanged); opening, it gives way to the open wing, a long pointed duck wing drawn in the
+//             wing's own frame and split at the wrist (the tecolote's swap; see wingPieces and wingPose).
 //             Pato space: +x forward (bill), +y up (the ground is y = 0), +z the pato's left.
 //   take    — 'Patito juguete', the toy take (SHAPE): a big round head, a short plump body, a short wide bill, big eyes
 //             and feet, the legs under the middle of the body, a marigold zig-zag across the flank.
 //   regions — a 3D grid of band regions painted per part (an emerald head with a darker bottle-green crown dithered into
 //             it, one crisp white collar ring on tile rows, a chestnut breast, pale silver flanks and belly, a taupe back
-//             and wing plates with a darker fold, the violet-blue speculum between white rows, a black rump and curls,
-//             a white-edged grey tail fan); ../paper/tileMaterial.ts lays paper tiles over it, one region per tile. The
+//             and wing plates with a darker fold, the violet-blue speculum between white rows, a black rump, a
+//             white-edged grey tail fan); ../paper/tileMaterial.ts lays paper tiles over it, one region per tile. The
 //             bill and the feet stay bare; the bill's yellow, its nail and nostrils, the gape's line and the mouth's
 //             inside are ink (smooth edges).
-//   skin    — body vertices are weighted to 15 bones (root, body, two neck bones, head, jaw, two wings, tail, a thigh,
-//             shank and foot per leg) by how near they are to each group of parts; only the nearest leg counts, so no
+//   skin    — body vertices are weighted to 15 bones (root, body, two neck bones, head, jaw, two wings (only the folded
+//             plates ride them), tail, a thigh, shank and foot per leg) by how near they are to each group of parts; only the nearest leg counts, so no
 //             web grows between the legs; the jaw takes the lower mandible, split from the head exactly along the gape.
 //   pose    — the legs are posed by two-bone IK from foot targets on the ground, so planted feet stay put.
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), and only on the back,
@@ -35,7 +38,7 @@ export const TILE_W = 0.032
 export const TILE_H = 0.025
 /** Region grid cell. */
 export const VOX = 0.02
-/** Mesher cell size: the curls and the webs are 3 cells through at this size. */
+/** Mesher cell size: the webs are 3 cells through at this size. */
 const MESH_H = 0.011
 /** The body's simplification: about half a mesher cell, the normals weighed 3 (the cerdo's, the vaca's), the ink
  * weighed so the nostrils and the nail keep their ovals; the bill and the mouth are pinned (see INK_KEEP). */
@@ -106,17 +109,6 @@ const PALETTE: Record<Region, Rgb> = {
 }
 
 // ── shape ───────────────────────────────────────────────────────────────────
-/** one curled tail feather: rising from `root` (x, y; z across), a short straight stem heading `a0` (deg from +x),
- * then rolled up and forward round a ring of radius `r` through `turn` degrees; `w` its half-width */
-interface Curl {
-  root: V3
-  a0: number
-  stem: number
-  r: number
-  turn: number
-  w: number
-}
-
 interface Shape {
   torso: { c: V3; r: V3; tilt: number }
   breast: { c: V3; r: V3 }
@@ -138,9 +130,8 @@ interface Shape {
   eye: { from: V3; dir: V3 }
   /** each folded wing (the left; z mirrored): a plate on the upper flank, its primaries' tips crossing over the rump */
   wing: { c: V3; r: V3; tilt: number; tip: [V3, V3]; tipR: [number, number] }
-  /** the tail fan: a flat pointed ellipsoid tilted up */
+  /** the tail fan: a flat pointed ellipsoid, its back end tilted up by −tilt (rad) */
   fan: { c: V3; r: V3; tilt: number }
-  curls: Curl[]
   /** the legs: hip (in the body) → hock (under the belly) → ankle; z out from the middle; radii; the feet's scale */
   leg: { hip: [number, number]; hock: [number, number]; ankle: [number, number]; z: number; thighR: [number, number, number]; shankR: [number, number]; foot: number }
   /** where the feathers end on the leg (y): below it the leg is bare orange */
@@ -160,18 +151,19 @@ interface Shape {
 }
 
 /** 'Patito juguete': a mallard drake, the toy take. A big round head on a short plump boat of a body with a full breast,
- * a short, wide, round spatula bill, two curls, big feet; the markings a little bold (a three-row collar and
+ * a short, wide, round spatula bill, the tail cocked up, big feet; the markings a little bold (a three-row collar and
  * speculum) and a marigold zig-zag across the flank. The legs stand under the middle of the body (the user's call over
  * the real drake's set-back legs): the feet under the centre of mass, between the wing's front and the speculum. */
 const SHAPE: Shape = {
   torso: { c: [-0.08, 0.53, 0], r: [0.55, 0.29, 0.35], tilt: 0.07 },
   breast: { c: [0.28, 0.56, 0], r: [0.32, 0.32, 0.33] },
   belly: { c: [-0.05, 0.41, 0], r: [0.42, 0.17, 0.31] },
+  // (the rear sweeps up to the tail, so its pointed tip rises above the rump line)
   rear: {
     pts: [
       [-0.4, 0.57, 0],
-      [-0.62, 0.64, 0],
-      [-0.77, 0.72, 0],
+      [-0.62, 0.655, 0],
+      [-0.77, 0.765, 0],
     ],
     r: [0.26, 0.15, 0.055],
   },
@@ -222,11 +214,8 @@ const SHAPE: Shape = {
     ],
     tipR: [0.09, 0.032],
   },
-  fan: { c: [-0.77, 0.72, 0], r: [0.15, 0.03, 0.12], tilt: 0.3 },
-  curls: [
-    { root: [-0.66, 0.77, 0.028], a0: 98, stem: 0.05, r: 0.07, turn: 310, w: 0.024 },
-    { root: [-0.68, 0.77, -0.028], a0: 102, stem: 0.045, r: 0.062, turn: 300, w: 0.023 },
-  ],
+  // (tilted back end up: the pointed tip cocked a little above the rump line)
+  fan: { c: [-0.79, 0.775, 0], r: [0.15, 0.03, 0.12], tilt: -0.35 },
   leg: { hip: [0.06, 0.37], hock: [-0.01, 0.21], ankle: [0.03, 0.058], z: 0.14, thighR: [0.08, 0.064, 0.04], shankR: [0.037, 0.033], foot: 1.45 },
   cuff: 0.21,
   collar: [0.875, 0.95],
@@ -312,139 +301,6 @@ function billPart(S: Shape, F: BeakFrame): Part {
 }
 
 // ── body parts ──────────────────────────────────────────────────────────────
-/**
- * A ribbon: a flat feather along a polyline (the gallo's), its flat faces toward ±`normal`. Per sample a half-width
- * `w`; its half-thickness `th` throughout. In section a rounded rectangle (edges rounded by `edge`). info: t along it.
- */
-function ribbon(name: string, pts: V3[], w: number[], normal: V3, th: number, edge: number): Part {
-  const segs = pts.slice(0, -1).map((a, i) => {
-    const b = pts[i + 1]!
-    const ab = sub(b, a)
-    const len = Math.hypot(...ab)
-    const n = norm(tangent(normal, norm(ab)))
-    return { a, ab, len, l2: len * len || 1, w0: w[i]!, w1: w[i + 1]!, n, mid: add(a, ab, 0.5), rad: len / 2 + Math.max(w[i]!, w[i + 1]!) + th }
-  })
-  const cum: number[] = [0]
-  for (const s of segs) cum.push(cum[cum.length - 1]! + s.len)
-  const total = cum[cum.length - 1]! || 1
-  const lo: V3 = [Infinity, Infinity, Infinity]
-  const hi: V3 = [-Infinity, -Infinity, -Infinity]
-  pts.forEach((p, i) => {
-    for (let j = 0; j < 3; j++) {
-      lo[j] = Math.min(lo[j]!, p[j]! - w[i]! - th)
-      hi[j] = Math.max(hi[j]!, p[j]! + w[i]! + th)
-    }
-  })
-  let raw = 0
-  const seg = (i: number, x: number, y: number, z: number) => {
-    const g = segs[i]!
-    const px = x - g.a[0]
-    const py = y - g.a[1]
-    const pz = z - g.a[2]
-    raw = (px * g.ab[0] + py * g.ab[1] + pz * g.ab[2]) / g.l2
-    const u = raw < 0 ? 0 : raw > 1 ? 1 : raw
-    const wa = g.w0 + (g.w1 - g.w0) * u
-    const dx = px - g.ab[0] * u
-    const dy = py - g.ab[1] * u
-    const dz = pz - g.ab[2] * u
-    const dn = dx * g.n[0] + dy * g.n[1] + dz * g.n[2]
-    const q = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - dn * dn))
-    const qx = q - Math.max(wa, edge + 0.002) + edge
-    const qy = Math.abs(dn) - th + edge
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - edge
-  }
-  const near = (i: number, x: number, y: number, z: number, m: number) => {
-    const g = segs[i]!
-    return dist3(x, y, z, g.mid) < m + g.rad
-  }
-  return {
-    name,
-    k: 0,
-    ...sphereOf(lo, hi),
-    dist(x, y, z) {
-      let m = Infinity
-      for (let i = 0; i < segs.length; i++) if (m === Infinity || near(i, x, y, z, m)) m = Math.min(m, seg(i, x, y, z))
-      return m
-    },
-    info(x, y, z, out) {
-      let m = Infinity
-      for (let i = 0; i < segs.length; i++) {
-        if (m !== Infinity && !near(i, x, y, z, m)) continue
-        const d = seg(i, x, y, z)
-        if (d < m) {
-          m = d
-          out.t = Math.min(1, Math.max(0, (cum[i]! + raw * segs[i]!.len) / total))
-        }
-      }
-      out.a = 0
-      out.r = m
-    },
-  }
-}
-
-/** a curl's half-thickness (≥ 1.5 mesh cells, so 3 cells through) and the rounding of its edges */
-const CURL_TH = 0.016
-const CURL_EDGE = 0.006
-
-/** One curl: a short straight stem, then rolled up and forward round its ring, its flat faces to the sides (so from the
- * side it shows as a ring, from behind as a thin edge). Its width narrows to a round tip. */
-function curlPart(c: Curl): Part {
-  const n = 28
-  const pts: V3[] = [c.root]
-  const w: number[] = [c.w * 1.1]
-  let a = (c.a0 * Math.PI) / 180
-  let x = c.root[0]
-  let y = c.root[1]
-  const stepStem = c.stem / 4
-  for (let i = 0; i < 4; i++) {
-    x += Math.cos(a) * stepStem
-    y += Math.sin(a) * stepStem
-    pts.push([x, y, c.root[2]])
-    w.push(c.w)
-  }
-  // rolling forward: the heading turns clockwise seen from the left (up → forward → down → back)
-  const dA = ((c.turn * Math.PI) / 180) / n
-  for (let i = 1; i <= n; i++) {
-    a -= dA
-    x += Math.cos(a) * c.r * dA
-    y += Math.sin(a) * c.r * dA
-    pts.push([x, y, c.root[2]])
-    w.push(c.w * lerpTable([[0, 1], [0.75, 0.9], [1, 0.45]], i / n))
-  }
-  return ribbon('curl', pts, w, [0, 0, 1], CURL_TH, CURL_EDGE)
-}
-
-/** The tail: every curl blended onto one another by a hair and onto the rump. */
-function curlsPart(S: Shape): Part {
-  const locks = S.curls.map(curlPart)
-  const lo: V3 = [Infinity, Infinity, Infinity]
-  const hi: V3 = [-Infinity, -Infinity, -Infinity]
-  for (const q of locks)
-    for (let j = 0; j < 3; j++) {
-      lo[j] = Math.min(lo[j]!, q.bc[j]! - q.br)
-      hi[j] = Math.max(hi[j]!, q.bc[j]! + q.br)
-    }
-  const dist = (x: number, y: number, z: number) => {
-    let d = 1e9
-    for (const q of locks) {
-      if (dist3(x, y, z, q.bc) - q.br > d) continue
-      d = Math.min(d, q.dist(x, y, z))
-    }
-    return d
-  }
-  return {
-    name: 'curl',
-    k: 0.02,
-    ...sphereOf(lo, hi),
-    dist,
-    info(x, y, z, out) {
-      out.t = 0
-      out.a = 0
-      out.r = dist(x, y, z)
-    },
-  }
-}
-
 /** leg sub-parts (PartInfo.a of a leg) */
 const LEG_SUB = { thigh: 0, shank: 1, toe: 2, web: 3 } as const
 /** the three front toes: [direction angle (rad, 0 = forward, + = outward), length (× the foot's scale)] and the small
@@ -577,8 +433,9 @@ function legPart(S: Shape, side: 1 | -1): Part {
   }
 }
 
-/** The body's parts, in blend order (the bill comes last, see buildPato). */
-function bodyParts(S: Shape): Part[] {
+/** The body's parts, in blend order (the bill comes last, see buildPato); `wings`: with the folded wings' plates (the
+ * field the folded wing pieces are cut from, see wingPieces) or without (the body under them). */
+function bodyParts(S: Shape, wings: boolean): Part[] {
   const parts: Part[] = []
   parts.push(ellipsoid('torso', S.torso.c, S.torso.r, 0, tilted(S.torso.tilt)))
   parts.push(ellipsoid('breast', S.breast.c, S.breast.r, 0.12))
@@ -588,7 +445,7 @@ function bodyParts(S: Shape): Part[] {
   parts.push(ellipsoid('fan', S.fan.c, S.fan.r, 0.04, tilted(S.fan.tilt)))
   // the folded wings: a plate proud of each upper flank (a small blend, so its lower edge shows as a step), the
   // primaries' tips tapering back over the rump
-  for (const side of [1, -1]) {
+  for (const side of wings ? [1, -1] : []) {
     const name = side === 1 ? 'wingL' : 'wingR'
     const c: V3 = [S.wing.c[0], S.wing.c[1], S.wing.c[2] * side]
     parts.push(ellipsoid(name, c, S.wing.r, 0.035, tilted(S.wing.tilt)))
@@ -601,7 +458,6 @@ function bodyParts(S: Shape): Part[] {
   parts.push(ellipsoid('head', S.head.c, S.head.r, 0.08))
   parts.push(ellipsoid('cheek', S.cheek.c, S.cheek.r, 0.06))
   parts.push(ellipsoid('brow', S.brow.c, S.brow.r, 0.05))
-  parts.push(curlsPart(S))
   return parts
 }
 
@@ -667,7 +523,6 @@ function regionOf(name: string, info: PartInfo, jit: number, dither: number, p: 
     // the bare horn a tile inside its root line (see billInk), so no bare tile pokes out onto the face
     if (l[0] > ctx.billRoot(l[1]) + 0.03) return 'bill'
   }
-  if (name === 'curl') return 'rump'
   if (name === 'fan') {
     // white-edged: the fan's rim in its own plane
     const q = sub(p, S.fan.c)
@@ -714,28 +569,38 @@ function regionOf(name: string, info: PartInfo, jit: number, dither: number, p: 
   return 'flank'
 }
 
-function paint(parts: Part[], min: V3, dims: V3, ctx: PaintCtx): Tiles {
+const cellInfo: PartInfo = { t: 0, a: 0, r: 0 }
+/** The region of the cell (i, j, k) centred at p, from the nearest of `parts` (−1: none near); `skip` leaves a part out. */
+function cellRegion(parts: Part[], p: V3, i: number, j: number, k: number, ctx: PaintCtx, skip?: (q: Part) => boolean): number {
+  let best = VOX * 3
+  let part: Part | null = null
+  for (const q of parts) {
+    if (dist3(...p, q.bc) - q.br > best || skip?.(q)) continue
+    const d = q.dist(...p)
+    if (d < best) {
+      best = d
+      part = q
+    }
+  }
+  if (!part) return -1
+  part.info(...p, cellInfo)
+  const jit = (hash(i, j, k, 1) - 0.5) * TILE_H
+  return REGIONS.indexOf(regionOf(part.name, cellInfo, jit, hash(i, j, k, 3), p, ctx))
+}
+
+const isWing = (q: Part) => q.name === 'wingL' || q.name === 'wingR'
+
+/** The body's paper: every cell from its nearest part, except under the folded wings (`under`: where the plates stand
+ * well proud of the flank), where the flank's own bands run on (they show when a wing lifts or opens). */
+function paint(parts: Part[], min: V3, dims: V3, ctx: PaintCtx, under: (p: V3) => boolean): Tiles {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
-  const info: PartInfo = { t: 0, a: 0, r: 0 }
   for (let k = 0; k < nk; k++)
     for (let j = 0; j < nj; j++)
       for (let i = 0; i < ni; i++) {
         const p: V3 = [min[0] + (i + 0.5) * VOX, min[1] + (j + 0.5) * VOX, min[2] + (k + 0.5) * VOX]
-        let best = VOX * 3
-        let part: Part | null = null
-        for (const q of parts) {
-          if (dist3(...p, q.bc) - q.br > best) continue
-          const d = q.dist(...p)
-          if (d < best) {
-            best = d
-            part = q
-          }
-        }
-        if (!part) continue
-        part.info(...p, info)
-        const jit = (hash(i, j, k, 1) - 0.5) * TILE_H
-        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(part.name, info, jit, hash(i, j, k, 3), p, ctx))
+        const r = cellRegion(parts, p, i, j, k, ctx, under(p) ? isWing : undefined)
+        if (r >= 0) data[i + ni * (j + nj * k)] = r
       }
   return { data, min, dims }
 }
@@ -808,7 +673,6 @@ const GROUP_OF: Record<string, number> = {
   wingL: 3,
   wingR: 4,
   fan: 5,
-  curl: 5,
   legL: 6,
   legR: 7,
 }
@@ -1243,49 +1107,329 @@ const FLAP_KEEP = [0, 0.14, 0, 0, 0, 0, 0.2, 0.2, 0.3, 0, 0, 0, 0, 0, 0]
 /** regions that may carry flaps (never the collar, breast, belly underside, bill or feet) */
 const FLAP_REGIONS: Region[] = ['back', 'fold', 'flank', 'rump', 'fan', 'white', 'zigzag']
 
-function bodyFlaps(S: Shape, body: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, curls: Part): Flap[][] {
+/**
+ * The flaps over `geo` (the body, or the left folded wing plate: `wing`), each on its bone: the body's by their skin,
+ * the plate's all on the left wing's bone (and mirrored onto the right's). `hidden(p)`: under something (the body under
+ * the wing plates, the plate's inside), no flap.
+ */
+function bodyFlaps(S: Shape, geo: THREE.BufferGeometry, tiles: Tiles, s: OutlineFlapSettings, weights: (p: V3) => Float64Array, hidden: (p: V3) => boolean, wing: boolean, out: Flap[][]) {
   const toward = norm([-1, -0.3, 0])
+  const boneOf = (p: V3) => (wing ? BONES.indexOf('wingL') : dominant(weights(p)))
   const flaps = outlineFlaps(
-    body,
+    geo,
     s,
     (p) => {
       const r = regionAt(tiles, p)
       if (!FLAP_REGIONS.includes(r)) return null
-      // the upper flanks only (none on the belly), and clear of the breast and the curls
-      if (p[1] < S.torso.c[1] + 0.02 || p[0] > S.breastX - 0.05) return null
-      if (curls.dist(...p) < 0.04) return null
-      const w = weights(p)
-      const b = dominant(w)
+      // the upper flanks only (none on the belly), and clear of the breast
+      if (p[1] < S.torso.c[1] + 0.02 || p[0] > S.breastX - 0.05 || hidden(p)) return null
+      const b = boneOf(p)
       // (only where one bone holds the skin: shared skin stretches under a flap riding one bone)
-      if (w[b]! < 0.95) return null
+      if (!wing && weights(p)[b]! < 0.95) return null
       return hash(Math.round(p[0] * 997), Math.round(p[1] * 997), Math.round(p[2] * 997), 7) < FLAP_KEEP[b]! ? S.palette[r] : null
     },
     () => toward,
-    23,
+    wing ? 29 : 23,
   )
-  const out: Flap[][] = BONES.map(() => [])
+  const mirror = (a: V3): V3 => [a[0], a[1], -a[2]]
   for (const f of flaps) {
     if (f.n[1] > 0.6) {
       // the top of the back: small and nearly flat, so the outline stays smooth
       f.scale *= 0.7
       f.lift *= 0.5
     }
-    out[dominant(weights(f.p))]!.push(f)
+    const b = boneOf(f.p)
+    out[b]!.push(f)
+    if (wing) out[b + 1]!.push({ ...f, p: mirror(f.p), n: mirror(f.n), dir: mirror(f.dir), spin: -(f.spin ?? 0), tilt: -(f.tilt ?? 0) })
   }
+}
+
+// ── wings ───────────────────────────────────────────────────────────────────
+/**
+ * Each wing is rigid pieces meshed on their own (a plate sculpted into the body can't open and beat: the gallo's and the
+ * tecolote's lesson). Folded, it is the plate on the flank exactly as the body's field shapes it: the shell between the
+ * field with the plates and the field without them, cut a hair proud of the flank round its rim and reaching well
+ * inside the body, so the standing duck is the same surface as before and the flank under it is whole when it lifts.
+ * As it starts to open it gives way to the open wing (the tecolote's swap), a long pointed duck wing drawn in the
+ * wing's own frame and split at the wrist. The open frame: the shoulder at the origin, the span along +z (the left
+ * wing), the leading edge toward +x, the upper face toward +y; its midsurface lies flat on a plane between two rows of
+ * region cells (`openY`), so the upper face and the underwing fall in different cells and take their own colours.
+ */
+/** the folded plate's shell: how far inside the flank it reaches, and how proud of the flank it must stand to count */
+const SHELL_IN = 0.03
+const SHELL_EPS = 0.004
+/** under a plate standing this proud, the body's paper is the flank's own (see paint: no ghost of the speculum or the
+ * fold on the flank when the wing opens; where the flank pokes through the plate's rim it is the colour beside it) */
+const UNDER = 0.006
+/** the flank under a plate is sunk this much (where the plate stands SINK_AT proud and more), so it never pokes through
+ * the plate's thin rim */
+const SINK = 0.01
+const SINK_AT: [number, number] = [0.004, 0.014]
+/** the open wing's mesher cell and its thinning (a flat slab: its faces collapse to a few big triangles, the error
+ * half its thickness at the root, which keeps the feathers' scallops; 12k → 7k triangles for all the pieces); the
+ * folded plates are thinned like the body */
+const WING_H = 0.0065
+const WING_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 1 } }
+const PLATE_SIMPLIFY: SimplifySettings = { error: 0.0055, weights: { normal: 3, shade: 2 } }
+/**
+ * The open wing, along its span z from the root (inside the body) to the pointed tip: the leading edge x (a little
+ * forward at the wrist, sweeping back into the tip) and the trailing edge (the secondaries' tips scalloped finely, the
+ * long primaries' more deeply: pitch, depth); its half-thickness at the root and the tip, the rims' rounding. About
+ * 1.1 per side, a little under the body's length: a duck's long narrow wing.
+ */
+const OPEN = {
+  z: [-0.05, 1.12] as [number, number],
+  le: [
+    [-0.05, 0.07],
+    [0.2, 0.09],
+    [0.46, 0.1],
+    [0.72, 0.055],
+    [0.95, -0.03],
+    [1.12, -0.12],
+  ] as [number, number][],
+  te: [
+    [-0.05, -0.17],
+    [0.25, -0.195],
+    [0.46, -0.198],
+    [0.72, -0.178],
+    [0.95, -0.145],
+    [1.12, -0.125],
+  ] as [number, number][],
+  sec: { pitch: 0.042, depth: 0.011 },
+  prim: { pitch: 0.06, depth: 0.018 },
+  th: [0.012, 0.0065] as [number, number],
+  rim: 0.006,
+}
+/** where the hand is hinged (z in the open frame): the wing is cut there */
+export const WRIST = 0.46
+/** below this much spread the folded plate shows, above it the open wing */
+const WING_SWAP = 0.16
+/** the open wing's shoulder (the left, rest pose): inside the body under the plate's front top */
+const SHOULDER: V3 = [0.12, 0.7, 0.16]
+/** opening, the open wing starts this much further out (on the flank, where the plate was) and comes in to the shoulder */
+const OPEN_OUT = 0.17
+/** the open wing's twist about its span (the leading edge up, so its face, not its edge, shows head-on) */
+const WING_TWIST = 1.0
+/** opening, the wing first swings down along the flank, face out (to this stroke, rad), then rises and spreads; this
+ * share of the opening is the swing */
+const DOWN_FLAP = -1.25
+const SWING = 0.45
+/** folded, the plate also lifts off the flank this much (rad) as the wing starts to open, before the swap */
+const FOLD_LIFT = 1.0
+/** a hidden piece's bone scale (it shrinks to a point inside the body) */
+const HIDDEN = 1e-4
+
+/** the trailing edge's line through the feather tips at z (x) */
+const openLe = (z: number) => lerpTable(OPEN.le, z)
+const openTe = (z: number) => lerpTable(OPEN.te, z)
+/** where across the chord x lies at z (0 the leading edge … 1 the trailing edge) */
+const openAcross = (x: number, z: number) => {
+  const le = openLe(z)
+  return Math.min(1, Math.max(0, (le - x) / (le - openTe(z) || 1)))
+}
+
+/** The open wing's outline in the open frame's (x, z): the leading edge out to the pointed tip, then back along the
+ * trailing edge, notched between the feathers' round tips (less toward the tip, where the chord runs out). */
+function openOutline(): [number, number][] {
+  const [z0, z1] = OPEN.z
+  const pts: [number, number][] = []
+  for (let z = z0; z < z1 - 0.004; z += 0.008) pts.push([openLe(z), z])
+  pts.push([(openLe(z1) + openTe(z1)) / 2, z1 + 0.006])
+  for (let z = z1 - 0.004; z > z0; z -= 0.003) {
+    const f = z < WRIST ? OPEN.sec : OPEN.prim
+    const q = (((((z < WRIST ? WRIST : z1) - z) / f.pitch) % 1) + 1) % 1
+    const chord = openLe(z) - openTe(z)
+    pts.push([openTe(z) + f.depth * Math.min(1, chord / 0.1) * (1 - Math.sqrt(Math.max(0, 1 - (q * 2 - 1) ** 2))), z])
+  }
+  pts.push([openTe(z0), z0])
+  return pts
+}
+
+/** The open wing's field (the left) in the open frame, its midsurface on y = `openY`: a slab thinning toward the tip,
+ * cut to its outline, with rounded rims. */
+function openWingField(openY: number): Field {
+  const d2 = outlineSdf(openOutline())
+  const [z0, z1] = OPEN.z
+  const half = (z: number) => OPEN.th[0] + (OPEN.th[1] - OPEN.th[0]) * Math.min(1, Math.max(0, (z - z0) / (z1 - z0)))
+  return (x, y, z) => {
+    const b = Math.abs(y - openY) - half(z) + OPEN.rim
+    // (far off the slab, its height alone: the outline is the dear part)
+    if (b > 0.02) return b
+    const a = d2(x, z) + OPEN.rim
+    return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - OPEN.rim
+  }
+}
+
+/**
+ * The open wing's colours at a point of the open frame (z ≥ 0): above, the taupe-grey coverts, then a white row, the
+ * violet-blue speculum and a white row along the secondaries' tips (a band across the secondaries, the arm only), the
+ * primaries dark grey-brown with taupe coverts at their root; under, the underwing white with grey flight feathers.
+ */
+function openRegion(x: number, y: number, z: number, openY: number): Region {
+  const v = openAcross(x, z)
+  if (y < openY) return v < 0.45 ? 'white' : 'fan'
+  if (z < 0.1) return 'back'
+  if (z < WRIST) {
+    const fromTe = x - openTe(z)
+    if (fromTe < 0.045) return 'white'
+    if (fromTe < 0.12) return 'speculum'
+    if (fromTe < 0.16) return 'white'
+    return 'back'
+  }
+  return z < WRIST + 0.16 && v < 0.34 ? 'back' : 'fold'
+}
+
+/** the folded turn the open wing opens from (the left): its span back along the plate from the shoulder to the
+ * primaries' tips over the rump, its upper face out, so its leading edge lies low (the tecolote's) */
+const FOLD_Q = (() => {
+  const d = norm(sub(SHAPE.wing.tip[1], SHOULDER))
+  const up = norm(tangent([0, 0, 1], d))
+  const le = cross(up, d)
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...le), new THREE.Vector3(...up), new THREE.Vector3(...d)))
+})()
+/** hanging down along the flank, face out, the leading edge forward */
+const DOWN_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -DOWN_FLAP)
+
+/** the left piece mirrored to the right (z → −z, the triangles turned over so they still face out) */
+function mirrored(geo: THREE.BufferGeometry) {
+  const g = geo.clone()
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const nrm = g.attributes.normal as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, -pos.getZ(i))
+    nrm.setZ(i, -nrm.getZ(i))
+  }
+  const idx = Array.from(g.index!.array)
+  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!]
+  g.setIndex(idx)
+  return g
+}
+
+/** The pieces merged into one geometry, each vertex bound whole to its piece's bone (`bone[i]`, see WING_BONES). */
+function mergedPieces(pieces: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let n = 0
+  for (const g of pieces) n += g.attributes.position!.count
+  const pos = new Float32Array(n * 3)
+  const nrm = new Float32Array(n * 3)
+  const shade = new Float32Array(n)
+  const skinIndex = new Uint16Array(n * 4)
+  const skinWeight = new Float32Array(n * 4)
+  const index: number[] = []
+  let base = 0
+  pieces.forEach((g, b) => {
+    const c = g.attributes.position!.count
+    pos.set(g.attributes.position!.array as Float32Array, base * 3)
+    nrm.set(g.attributes.normal!.array as Float32Array, base * 3)
+    const sh = g.attributes.shade
+    for (let v = 0; v < c; v++) {
+      shade[base + v] = sh ? sh.getX(v) : 1
+      skinIndex[(base + v) * 4] = b
+      skinWeight[(base + v) * 4] = 1
+    }
+    for (const i of Array.from(g.index!.array)) index.push(i + base)
+    base += c
+  })
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
+  out.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
+  out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4))
+  out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4))
+  out.setIndex(index)
   return out
+}
+
+/** The wing pieces' bones, in the order their vertices are bound: the folded plates ride the body's wing bones, the
+ * open wing and its hand bones of their own (the stage makes them, see wingPose). */
+export const WING_BONES = ['wingL', 'wingR', 'openL', 'openR', 'handL', 'handR'] as const
+
+export interface PatoWings {
+  /** [plate left, plate right, arm left, arm right, hand left, hand right] merged, bound to WING_BONES: the plates in
+   * their rest place, the open wing in its frame (its midsurface on y = openY), the hands too (hinged at WRIST) */
+  geo: THREE.BufferGeometry
+  tiles: Tiles
+  openY: number
+}
+
+/**
+ * The wings: the folded plates cut from the field with them (`withWings`) and without (`body`), their occlusion as the
+ * body's (`shadeField`); the open wing; and their paper on the body's own lattice (so the plates' tiles are the ones
+ * they always had): the plates' cells from the nearest part as before, the open wing's in its frame below them.
+ * Returns the left plate unthinned too, for its flaps.
+ */
+function wingPieces(withWings: Field, body: Field, shadeField: Field, parts: Part[], b: { min: V3; max: V3 }, ctx: PaintCtx, simplify: boolean): { wings: PatoWings; plate: THREE.BufferGeometry } {
+  const plateField: Field = (x, y, z) => {
+    const a = withWings(x, y, z)
+    const c = body(x, y, z)
+    return Math.max(a, -c - SHELL_IN, a - c + SHELL_EPS, -z)
+  }
+  const plate = surfaceNets(plateField, [-0.86, 0.4, -MESH_H], [0.36, 0.93, 0.43], MESH_H)
+  {
+    // occlusion as the body's had it (the plate's inside, hidden under it at rest, a little dim)
+    const pos = plate.attributes.position as THREE.BufferAttribute
+    const nrm = plate.attributes.normal as THREE.BufferAttribute
+    const shade = new Float32Array(pos.count)
+    for (let i = 0; i < pos.count; i++) {
+      const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+      if (body(...p) < -0.006) {
+        shade[i] = 0.75
+        continue
+      }
+      const n: V3 = [nrm.getX(i), nrm.getY(i), nrm.getZ(i)]
+      let occ = 0
+      for (const [h, k] of AO_STEPS) occ += (k * Math.max(0, h - shadeField(...add(p, n, h)))) / h
+      shade[i] = 1 - Math.min(1 - AO_MIN, AO_K * occ)
+    }
+    plate.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
+  }
+  // the open wing's midsurface on the lattice plane nearest y = 0
+  const openY = b.min[1] + Math.round(-b.min[1] / VOX) * VOX
+  const open = openWingField(openY)
+  const lo: V3 = [-0.24, openY - 0.03, OPEN.z[0] - 0.02]
+  const hi: V3 = [0.16, openY + 0.03, OPEN.z[1] + 0.03]
+  const arm = surfaceNets((x, y, z) => Math.max(open(x, y, z), z - WRIST), lo, [hi[0], hi[1], WRIST + 0.02], WING_H)
+  // (the hand a hair thinner and reaching in under the arm, so no seam opens at the wrist as it flexes)
+  const hand = surfaceNets((x, y, z) => Math.max(open(x, y, z) + 0.0015, WRIST - 0.016 - z), [lo[0], lo[1], WRIST - 0.04], hi, WING_H)
+  const [plateGeo, armGeo, handGeo] = [
+    simplify ? simplifyMesh(plate, PLATE_SIMPLIFY) : plate,
+    simplify ? simplifyMesh(arm, WING_SIMPLIFY) : arm,
+    simplify ? simplifyMesh(hand, WING_SIMPLIFY) : hand,
+  ] as [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]
+  const geo = mergedPieces([plateGeo, mirrored(plateGeo), armGeo, mirrored(armGeo), handGeo, mirrored(handGeo)])
+  // the paper: the body's lattice, reaching out to both wing tips and down to the open wing
+  const dk = Math.ceil((OPEN.z[1] + 0.1 + b.min[2]) / VOX)
+  const min: V3 = [b.min[0], b.min[1], b.min[2] - dk * VOX]
+  const dims: V3 = [Math.ceil((0.4 - min[0]) / VOX) + 1, Math.ceil((0.96 - min[1]) / VOX) + 1, Math.ceil((OPEN.z[1] + 0.1 - min[2]) / VOX) + 1]
+  const [ni, nj, nk] = dims
+  const data = new Uint8Array(ni * nj * nk)
+  const plates = parts.filter(isWing)
+  for (let k = 0; k < nk; k++)
+    for (let j = 0; j < nj; j++)
+      for (let i = 0; i < ni; i++) {
+        const p: V3 = [min[0] + (i + 0.5) * VOX, min[1] + (j + 0.5) * VOX, min[2] + (k + 0.5) * VOX]
+        let r = -1
+        if (p[1] > 0.3) {
+          // (the plates' cells as the body painted them, the same cell and jitter)
+          if (plates.some((q) => dist3(...p, q.bc) < q.br + 0.08)) r = cellRegion(parts, p, i, j, k - dk, ctx)
+        } else if (Math.abs(p[1] - openY) < 0.06) r = REGIONS.indexOf(openRegion(p[0], p[1], Math.abs(p[2]), openY))
+        if (r >= 0) data[i + ni * (j + nj * k)] = r
+      }
+  return { wings: { geo, tiles: { data, min, dims }, openY }, plate }
 }
 
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Pato {
-  /** the whole body, skinned to BONES; it carries `ink`, `inkLine`, `planeBias` and `shade` for tileMaterial */
+  /** the whole body, skinned to BONES; it carries `ink`, `inkLine` and `shade` for tileMaterial */
   body: THREE.BufferGeometry
   tiles: Tiles
   eyes: EyeSpec[]
-  /** silhouette flaps per bone */
+  /** silhouette flaps per bone (the folded plates' on the wing bones) */
   flaps: Flap[][]
   rig: PatoRig
   /** the bill's tip at rest (for the dabble's reach) */
   billTip: V3
+  /** the wing pieces (their own paper: `wings.tiles`) */
+  wings: PatoWings
 }
 
 function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
@@ -1307,8 +1451,8 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
 
 /**
  * Baked occlusion (the `shade` attribute): the field sampled a few steps out along each vertex's normal; where it is
- * nearer than the step (another surface over this one) the paper darkens: under the wing plates' edges, round the
- * curls, where the legs meet the belly. [step, weight]; the head and the bill are left out.
+ * nearer than the step (another surface over this one) the paper darkens: under the wing plates' edges, where the
+ * legs meet the belly. [step, weight]; the head and the bill are left out.
  */
 const AO_STEPS: [number, number][] = [
   [0.012, 0.5],
@@ -1317,21 +1461,33 @@ const AO_STEPS: [number, number][] = [
 ]
 const AO_K = 0.9
 const AO_MIN = 0.5
-/** how strongly the curls' tiles prefer the side plane */
-const CURL_BIAS = 0.45
 
 /** `simplify`: null keeps the mesher's full grid. */
 export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Pato {
   const S = SHAPE
   const F = beakFrame(S)
   const bill = billPart(S, F)
-  const parts = [...bodyParts(S), bill]
+  // the field with the folded plates (the standing duck's surface) and without them (the body under them)
+  const partsW = [...bodyParts(S, true), bill]
+  const parts = [...bodyParts(S, false), bill]
   const legs = [legPart(S, 1), legPart(S, -1)]
+  const plainW = patoField(partsW, legs)
   const plain = patoField(parts, legs)
-  const fc = face(S, plain, eyeScale, F, bill)
-  const f = fc.carve(plain)
+  const plates = partsW.filter(isWing)
+  const nearPlate = (x: number, y: number, z: number) => plates.some((q) => dist3(x, y, z, q.bc) < q.br + 0.06)
+  /** how far under the folded plates' surface p lies (0 away from them) */
+  const under = (p: V3) => (nearPlate(...p) ? Math.max(0, -plainW(...p)) : 0)
+  // the body meshed with the flank sunk a hair under the plates
+  const sunk: Field = (x, y, z) => {
+    const d = plain(x, y, z)
+    return nearPlate(x, y, z) ? d + SINK * smooth(SINK_AT[0], SINK_AT[1], d - plainW(x, y, z)) : d
+  }
+  const fc = face(S, plainW, eyeScale, F, bill)
+  const fW = fc.carve(plainW)
+  const f = fc.carve(sunk)
+  const allW = [...partsW, ...legs]
   const all = [...parts, ...legs]
-  const b = bounds(all, 0.03)
+  const b = bounds(allW, 0.03)
   const rig = rigFrom(S, F, fc.back)
   // the bill meshed whole, then cut along its gape; the mouth's inside merged in
   const { geo: whole, cut } = splitBeak(surfaceNets(f, b.min, b.max, MESH_H), F, (c) => {
@@ -1350,10 +1506,8 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
   const nrm = body.attributes.normal as THREE.BufferAttribute
   const ink = new Float32Array(pos.count)
   const inkLine = new Float32Array(pos.count * 4)
-  const bias = new Float32Array(pos.count * 3)
   const shade = new Float32Array(pos.count)
   const lock = new Uint8Array(pos.count)
-  const curls = parts.find((q) => q.name === 'curl')!
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     const mi = i - cut.length
@@ -1361,28 +1515,31 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
     ink[i] = mouthIn ? mouth.ink[mi]! : fc.inkAt(p)
     inkLine.set(mouthIn ? [0.1, 0, 0, 0] : fc.lineAt(p), i * 4)
     const w = weightsOf(i, p)
-    // the curls keep their tiles on the side plane round their thin edges
-    bias[i * 3 + 2] = curls.dist(...p) < 0.01 ? CURL_BIAS : 0
     lock[i] = mouthIn || ink[i]! < INK_KEEP ? 1 : 0
     shade[i] = mouthIn ? mouth.shade[mi]! : 1
     const onHead = w[HEAD_BONE]! + w[JAW_BONE]!
     if (!mouthIn && onHead < 0.9) {
       const n: V3 = [nrm.getX(i), nrm.getY(i), nrm.getZ(i)]
+      // (the flank under a plate, hidden until the wing lifts, by its own surface; the rest as the standing duck's)
+      const g = under(p) > 0.004 ? f : fW
       let occ = 0
-      for (const [h, k] of AO_STEPS) occ += (k * Math.max(0, h - f(...add(p, n, h)))) / h
+      for (const [h, k] of AO_STEPS) occ += (k * Math.max(0, h - g(...add(p, n, h)))) / h
       shade[i] = 1 - (1 - onHead) * Math.min(1 - AO_MIN, AO_K * occ)
     }
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
-  body.setAttribute('planeBias', new THREE.BufferAttribute(bias, 3))
   body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
   addSkin(body, weightsOf)
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
-  const tiles = paint(all, b.min, dims, { S, F, billRoot: fc.billRoot })
-  // the flaps are scattered over the full mesh, so they sit the same with or without simplification
-  const flaps = bodyFlaps(S, body, tiles, flapSettings, weights, curls)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig, billTip: toW(F, fc.tipU, 0, 0) }
+  const ctx: PaintCtx = { S, F, billRoot: fc.billRoot }
+  const tiles = paint(allW, b.min, dims, ctx, (p) => under(p) > UNDER)
+  const { wings, plate } = wingPieces(plainW, plain, fW, allW, b, ctx, simplify !== null)
+  // the flaps are scattered over the full meshes, so they sit the same with or without simplification
+  const flaps: Flap[][] = BONES.map(() => [])
+  bodyFlaps(S, body, tiles, flapSettings, weights, (p) => under(p) > 0.004, false, flaps)
+  bodyFlaps(S, plate, wings.tiles, flapSettings, weights, (p) => plain(...p) < 0.002, true, flaps)
+  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig, billTip: toW(F, fc.tipU, 0, 0), wings }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────
@@ -1412,8 +1569,14 @@ export interface PatoPose {
   tilt: number
   /** the bill open (rad, + = the lower mandible drops) */
   jaw: number
-  /** each wing lifted off the flank (rad) */
+  /** each wing [left, right]: folded, lifted off the flank (rad); opened out to the side (0 folded … 1 open) and, open,
+   * its stroke (rad, + = up), its hand flexed at the wrist (rad, + = up); both swept (rad, + = the tips forward). See
+   * wingPose. */
   wing: [number, number]
+  spread: [number, number]
+  flap: [number, number]
+  hand: [number, number]
+  sweep: number
   /** the tail lifted (rad, + = up) and wagged (rad, + = toward its left) */
   tail: number
   wag: number
@@ -1436,6 +1599,10 @@ export const FROZEN: PatoPose = {
   tilt: 0,
   jaw: 0,
   wing: [0, 0],
+  spread: [0, 0],
+  flap: [0, 0],
+  hand: [0, 0],
+  sweep: 0,
   tail: 0,
   wag: 0,
   // one foot a little ahead of the other
@@ -1636,6 +1803,95 @@ export function quackPose(t: number, headYaw = 0, a: PatoAmount = PATO_AMOUNT): 
   }
 }
 
+/** one wing-flapping display (s) */
+export const FLAP = 4.6
+/** the display: how far the body tips up (rad, breast up), how high it rises on its toes (the hips, model units; the
+ * ankles lift by `ankle` and the toes tilt down to stay on the ground by `toes` rad), the neck stretched up (its two
+ * bends, rad) and the head nodded down to keep the bill level */
+const DISPLAY = { pitch: 0.56, rise: 0.055, ankle: 0.035, toes: -0.13, neck: [-0.36, -0.1] as [number, number], nod: -0.08 }
+/** the beats: the stroke's top (the tips nearly meeting over the back) and bottom (rad), the downstroke's share of a
+ * beat (fast; the upstroke slower), one beat (s), how many, from when */
+const BEAT = { top: 1.62, bottom: -0.3, down: 0.36, period: 0.44, n: 4, from: 0.8 }
+
+/**
+ * Flapping (the drake's wing-flap display): it rises onto its toes, the body tipping up with the breast out and the neck
+ * stretched up (–0.5 s), swings both wings out and open to the top of the stroke (–0.8 s), beats them four times (each
+ * downstroke fast, the hand lagging up; each upstroke slower, the hand trailing down; the tips nearly meeting over
+ * the back at the top) (–2.56 s), folds them back onto the flanks (–3.1 s), wags its tail and shakes its feathers
+ * into place as the body settles (–3.8 s), then stands a moment.
+ */
+export function flapPose(t: number, headYaw = 0, a: PatoAmount = PATO_AMOUNT): PatoPose {
+  const u = (((t * a.rate) % FLAP) + FLAP) % FLAP
+  const rise = keyed(
+    [
+      [0, 0],
+      [0.5, 1],
+      [3.0, 1],
+      [3.7, 0],
+    ],
+    u,
+  )
+  const open = keyed(
+    [
+      [0.3, 0],
+      [0.78, 1],
+      [2.6, 1],
+      [3.1, 0],
+    ],
+    u,
+  )
+  const end = BEAT.from + BEAT.n * BEAT.period
+  // the stroke: up to the top as the wings open, the beats from the top, and from the top down onto the flanks
+  let stroke = BEAT.top * smooth(0.3, 0.75, u) * (1 - smooth(end, 3.05, u))
+  let hand = 0
+  let sweep = 0
+  let push = 0
+  if (u >= BEAT.from && u < end) {
+    const ph = ((u - BEAT.from) / BEAT.period) % 1
+    const span = BEAT.top - BEAT.bottom
+    if (ph < BEAT.down) {
+      const k = ph / BEAT.down
+      stroke = BEAT.top - span * k * k * (3 - 2 * k)
+      const s = Math.sin(Math.PI * k)
+      hand = 0.14 * s
+      sweep = 0.2 * s
+      push = s
+    } else {
+      const k = (ph - BEAT.down) / (1 - BEAT.down)
+      stroke = BEAT.bottom + span * k * k * (3 - 2 * k)
+      const s = Math.sin(Math.PI * k)
+      hand = -0.5 * s
+      sweep = -0.12 * s
+    }
+  }
+  const wagOn = smooth(3.05, 3.15, u) * (1 - smooth(3.6, 3.8, u))
+  const shake = smooth(3.0, 3.1, u) * (1 - smooth(3.4, 3.6, u)) * Math.sin(2 * Math.PI * 11 * u)
+  const w = a.wings
+  const toes: Foot = { dx: 0, dy: a.bob * DISPLAY.ankle * rise, dz: 0, curl: a.bob * DISPLAY.toes * rise }
+  return {
+    ...FROZEN,
+    // up on its toes, lifted a touch more on each downstroke
+    bob: a.bob * (DISPLAY.rise * rise + 0.008 * push),
+    pitch: a.bob * (DISPLAY.pitch * rise - 0.04 * push),
+    roll: a.bob * 0.03 * shake,
+    breath: 1 + a.bob * 0.035 * rise,
+    neck: [a.head * DISPLAY.neck[0] * rise, a.head * DISPLAY.neck[1] * rise],
+    nod: a.head * (DISPLAY.nod * rise + 0.05 * push),
+    headYaw: headYaw * (1 - rise),
+    wing: [w * 0.06 * shake, w * 0.06 * shake],
+    spread: [w * open, w * open],
+    flap: [w * stroke, w * stroke],
+    hand: [w * hand, w * hand],
+    sweep: w * sweep,
+    tail: a.tail * (0.12 * rise + 0.06 * push),
+    wag: a.tail * (0.35 * wagOn * Math.sin(2 * Math.PI * 7 * u) + 0.1 * shake),
+    feet: [
+      { ...toes, dx: 0.03 },
+      { ...toes, dx: -0.03 },
+    ],
+  }
+}
+
 /** The blinks: every 3–4 s at uneven gaps with the odd double blink, over one BLINK_PERIOD (s, repeating); each closes
  * fast, holds a moment and opens more slowly (the oso's). */
 const BLINKS = [1.1, 4.4, 7.6, 7.92, 11.3]
@@ -1668,9 +1924,62 @@ function legIK(L1: number, L2: number, hx: number, hy: number, x: number, y: num
   return [a1, Math.atan2(y - ky, x - kx)]
 }
 
-/** Sets the rig's bones (in BONES order) to a pose. */
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
+const _q = new THREE.Quaternion()
+const _t = new THREE.Quaternion()
+
+/**
+ * The wings for a pose: each folded plate (on the body's wing bone) lifted off the flank, and as the wing starts to open
+ * lifted further and then swapped for the open wing (`open[side]`, a bone on the body bone at the shoulder). That swings
+ * from the folded turn (its span back along the flank) down along the flank, face out (a turn in the flank's plane, so
+ * it never cuts through the body), then rises out to the side into its stroke (`flap`), twisted so its face shows
+ * head-on, swept (`sweep`), undoing the body's pitch so it stays level as the body tips up; it comes in from the flank
+ * to the shoulder and grows out along its span as it goes, and its hand (`hand[side]`, on the open bone at the wrist)
+ * flexes. Folding runs the same way back. The right wing mirrors the left (z → −z).
+ */
+export function wingPose(bones: THREE.Bone[], open: [THREE.Bone, THREE.Bone], hand: [THREE.Bone, THREE.Bone], pose: PatoPose, rig: PatoRig) {
+  const bp = rig.pivots[BODY_BONE]!
+  for (const side of [0, 1] as const) {
+    const s = pose.spread[side]
+    const m = side ? -1 : 1
+    const shown = s >= WING_SWAP
+    const fold = bones[BONES.indexOf(side ? 'wingR' : 'wingL')]!
+    // − about x swings the left plate's lower edge out; the right mirrors
+    fold.rotation.set(-m * (pose.wing[side] + FOLD_LIFT * Math.min(s, WING_SWAP)), 0, 0)
+    fold.scale.setScalar(shown ? HIDDEN : 1)
+    const ob = open[side]
+    const hb = hand[side]
+    if (!shown) {
+      ob.scale.setScalar(HIDDEN)
+      continue
+    }
+    const e = smooth(WING_SWAP, 1, s)
+    // the swing down the flank, then the rise into the stroke
+    const k = Math.max(0, (e - SWING) / (1 - SWING))
+    if (k === 0) _q.copy(FOLD_Q).slerp(DOWN_Q, e / SWING)
+    else {
+      _q.setFromAxisAngle(Z_AXIS, WING_TWIST * k)
+      _t.setFromAxisAngle(Y_AXIS, pose.sweep * k)
+      _q.premultiply(_t)
+      _t.setFromAxisAngle(X_AXIS, -(DOWN_FLAP + (pose.flap[side] - DOWN_FLAP) * k))
+      _q.premultiply(_t)
+      _t.setFromAxisAngle(Z_AXIS, -pose.pitch * k)
+      _q.premultiply(_t)
+    }
+    ob.position.set(SHOULDER[0] - bp[0], SHOULDER[1] - bp[1], m * (SHOULDER[2] + OPEN_OUT * (1 - smooth(SWING, 1, e))))
+    ob.quaternion.set(m * _q.x, m * _q.y, _q.z, _q.w)
+    ob.scale.set(1, 1, 0.55 + 0.45 * smooth(SWING, 0.9, e))
+    _t.setFromAxisAngle(X_AXIS, -pose.hand[side] * k)
+    hb.position.set(0, 0, m * WRIST)
+    hb.quaternion.set(m * _t.x, m * _t.y, _t.z, _t.w)
+  }
+}
+
+/** Sets the rig's bones (in BONES order) to a pose (the wings: see wingPose). */
 export function applyPose(bones: THREE.Bone[], pose: PatoPose, rig: PatoRig) {
-  const [, body, neck1, neck2, head, jaw, wingL, wingR, tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
+  const [, body, neck1, neck2, head, jaw, , , tail] = bones as [THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone, THREE.Bone]
   const bp = rig.pivots[BODY_BONE]!
   body.position.set(bp[0], bp[1] + pose.bob, 0)
   body.rotation.set(pose.roll, pose.yaw, pose.pitch, 'YXZ')
@@ -1682,9 +1991,6 @@ export function applyPose(bones: THREE.Bone[], pose: PatoPose, rig: PatoRig) {
   head.rotation.set(pose.tilt, pose.headYaw - pose.yaw, pose.nod, 'YZX')
   // − about z drops the lower mandible
   jaw.rotation.set(0, 0, -pose.jaw)
-  // − about x swings the left wing's lower edge out; the right mirrors
-  wingL.rotation.set(-pose.wing[0], 0, 0)
-  wingR.rotation.set(pose.wing[1], 0, 0)
   // the tail reaches back from its pivot: − about z lifts it, about y wags it
   tail.rotation.set(0, pose.wag, -pose.tail)
   // the legs hang from the root at the hips, which ride the body's bob and roll (not its pitch: it turns about them)

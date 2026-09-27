@@ -1,4 +1,4 @@
-// PROTOTYPE — el pato on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|quack,
+// PROTOTYPE — el pato on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|quack|flap,
 // ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z: a camera of its own), with
 // the animation panel.
 // Same paper, lights and eye as the fox and the gallo so they read as one world; `withfox` stands it next to the fox.
@@ -20,6 +20,7 @@ import { grassTuft } from '../paper/grass'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
+  BODY_BONE,
   BONE_PARENT,
   BONES,
   FROZEN,
@@ -33,10 +34,14 @@ import {
   applyPose,
   blinkAt,
   eatPose,
+  flapPose,
   idlePose,
   PATO_PAPER,
   quackPose,
   walkPose,
+  WING_BONES,
+  WRIST,
+  wingPose,
 } from './pato'
 import s from './Pato.module.css'
 
@@ -146,7 +151,7 @@ function patoSkin(pato: Pato, paper: PaperMode, strips: StripLook, tiles: TileLo
     const p = stripPaper(pato.tiles, strips, colors, { keepOff, bare: BARE })
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: () => p.dispose() }
   }
-  const { material, texture } = tileMaterial(pato.tiles, tiles, colors, { bare: BARE, ink: PATO_INK, bias: true, shade: true, line: true })
+  const { material, texture } = tileMaterial(pato.tiles, tiles, colors, { bare: BARE, ink: PATO_INK, shade: true, line: true })
   return {
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
@@ -157,7 +162,20 @@ function patoSkin(pato: Pato, paper: PaperMode, strips: StripLook, tiles: TileLo
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose / quackPose). */
+/** The wings' paper: always the tile mosaic (they are rigid pieces of their own, see PatoWings in ./pato.ts). */
+function wingSkin(pato: Pato, tiles: TileLook) {
+  const { material, texture } = tileMaterial(pato.wings.tiles, tiles, PATO_PAPER, { bare: BARE, shade: true })
+  return {
+    material: material as THREE.Material,
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose / quackPose /
+ * flapPose). */
 const PATO_ANIM: AnimSpec = {
   pinata: 'pato',
   clips: [
@@ -165,6 +183,7 @@ const PATO_ANIM: AnimSpec = {
     { key: 'idle', label: 'Idle' },
     { key: 'eat', label: 'Dabble (eat)' },
     { key: 'quack', label: 'Quack' },
+    { key: 'flap', label: 'Flap wings' },
   ],
   duration: 6,
   channels: [
@@ -173,11 +192,11 @@ const PATO_ANIM: AnimSpec = {
     { key: 'wings', label: 'Wings', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'bob', label: 'Body (roll, bob)', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'quack'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'quack', 'flap'] },
   ],
 }
 
-const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, quack: quackPose } as const
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, quack: quackPose, flap: flapPose } as const
 
 export type PatoMesh = 'simple' | 'full'
 
@@ -253,16 +272,42 @@ function PatoModel({
     })
     // every bone's flaps in one mesh, each riding its bone
     const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: pato.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
+    // the wings, one mesh: each folded plate rides its wing bone (in rest-pose coordinates, about the bone's pivot); each
+    // open wing a bone of its own on the body at the shoulder (its pieces in the open frame, the midsurface on openY),
+    // its hand a bone on it at the wrist (see wingPose)
+    const wingPaper = wingSkin(pato, tileLook)
+    const oy = pato.wings.openY
+    const open: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()]
+    const hand: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()]
+    open.forEach((o, i) => {
+      bones[BODY_BONE]!.add(o)
+      o.add(hand[i]!)
+    })
+    const at = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z)
+    const wingBones = WING_BONES.map((n) => (n === 'openL' ? open[0] : n === 'openR' ? open[1] : n === 'handL' ? hand[0] : n === 'handR' ? hand[1] : bones[BONES.indexOf(n)]!))
+    const inverses = WING_BONES.map((n) => {
+      if (n === 'wingL' || n === 'wingR') {
+        const pv = pivots[BONES.indexOf(n)]!
+        return at(-pv[0], -pv[1], -pv[2])
+      }
+      if (n === 'openL' || n === 'openR') return at(0, -oy, 0)
+      return at(0, -oy, n === 'handL' ? -WRIST : WRIST)
+    })
+    const wings = new THREE.SkinnedMesh(pato.wings.geo, wingPaper.material)
+    // (bound as is: each vertex lands at its bone's world matrix × its inverse, i.e. rides the bone from its rest place)
+    wings.bind(new THREE.Skeleton(wingBones, inverses), new THREE.Matrix4())
+    wings.frustumCulled = false
     const group = new THREE.Group()
-    group.add(body, ...shells, ...flapMeshes)
+    group.add(body, wings, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
+      wingPaper.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+    return { group, bones, open, hand, headAttach: attach[HEAD_BONE]!, dispose }
   }, [pato, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => pato.body.dispose(), [pato])
@@ -331,6 +376,7 @@ function PatoModel({
       }
     }
     applyPose(rig.bones, pose, pato.rig)
+    wingPose(rig.bones, rig.open, rig.hand, pose, pato.rig)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     // blinking in every clip (and at ?at=, so a blink can be framed); the frozen standing pose keeps them open
@@ -390,7 +436,7 @@ export function PatoStage({
   flaps?: boolean
   mesh?: PatoMesh
   knobs?: string
-  /** the animation to start with (walk | idle | eat | quack) */
+  /** the animation to start with (walk | idle | eat | quack | flap) */
   clip?: string
   /** with freeze: hold the clip at this time (s) instead of the standing pose */
   at?: number

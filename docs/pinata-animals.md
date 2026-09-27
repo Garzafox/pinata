@@ -410,6 +410,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   fiesta (A with a longer upright neck, alebrije colours, a marigold zig-zag on the flank) → the user picked B with
   C's zig-zag, and said every variant's legs sat too far back → final pass (the legs 0.22 forward, under the middle
   of the body; the eat clip's neck bent further to still reach the grass). About 0.52 M tokens, ~27 min of loop.
+  Then a revision ("birds need a flapping wings animation", the tail curls off, the tail tip lifted): one pass that
+  rebuilt the folded wings as rigid pieces (each the shell between the body with and without its plate, painted with
+  the same cells, so the standing duck didn't change) and added a `flap` clip. About 0.33 M tokens, ~24 min.
   Xolo (a xoloitzcuintle, the Mexican hairless dog) in 2 passes: variants A Xolo de piedra (the lean show dog, slate
   grey, head high), B Xolito (toy-like: bigger head and ears, shorter muzzle and legs, terracotta with pink mottles), C
   Xólotl (an ofrenda dog: longer and lower, charcoal, fuchsia ear cups, a marigold crest and petal ruff, tail rings) →
@@ -662,6 +665,12 @@ Bats (the murciélago)
   bones folding it, or a hang shape of its own), closing up to the chin with the hem's V at the throat.
 
 Birds (the gallo)
+- Every bird gets a wing flap (the user, on the pato): build the wings as rigid pieces from the start (the gallo's
+  `wingPieces`), never sculpted plates, and add a `flap` clip. A folded piece can be cut from the finished body as
+  the shell between the field with and without the wing plate, painted with the same cells: the rest pose doesn't
+  change, and the flank under it is sunk a hair and painted as flank.
+- A drake mallard's black tail curls, built as ribbon rings, read as a torus stuck on the back; the user had them
+  removed and the tail tip cocked up instead.
 - Duck legs (the pato): a real mallard's legs sit under the rear third, and all three variants built them there;
   the user read that as too far back on the toy. Stand the feet under the middle of the body, then re-check the eat
   clip's reach by forward kinematics (the body tips less, so the neck has to bend further).
