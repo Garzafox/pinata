@@ -45,6 +45,7 @@ if (mode === 'combos')
           const name = [mask, top, bottom, extra ?? 'none'].map((k) => k.split('.').pop()).join('-')
           await shoot(outfitUrl({ ...base, mask, top, bottom, extra }), name)
         }
+if (mode === 'barefoot') await shoot(outfitUrl({ ...base, mask: 'pinatero.estrella', top: 'pinatero.camisa', bottom: 'pinatero.pantalon', extra: null, shoes: null }), 'barefoot')
 if (mode === 'originals') {
   await shoot(`${BASE}/prototype/gente?variant=pinatero&view=threequarter&freeze=1`, 'pinatero-before')
   await shoot(outfitUrl({ ...base, mask: 'pinatero.estrella', top: 'pinatero.camisa', bottom: 'pinatero.pantalon', extra: 'pinatero.mandil' }), 'pinatero-after')

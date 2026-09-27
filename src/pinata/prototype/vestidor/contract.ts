@@ -75,6 +75,8 @@ export interface PartDef {
   legsFrom?: number
   /** bottoms and dresses: stride in the walk (a long skirt ~0.66) */
   stride?: number
+  /** shoes: how far up the leg it covers (a boot's top); bare leg skin stops there */
+  covers?: number
   /** how many of its colours its paint really swaps in, in order (the Vestidor shows only these) */
   tints: 1 | 2 | 3 | 4
   /** what each colour is on this part ('barro', 'listón'), shown on its swatches; else principal, segundo… */

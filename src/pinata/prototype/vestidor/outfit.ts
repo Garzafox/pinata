@@ -21,7 +21,8 @@ export interface Outfit {
   top: string | null
   bottom: string | null
   dress: string | null
-  shoes: string
+  /** null: barefoot */
+  shoes: string | null
   extra: string | null
   /** per part key; a part without an entry wears its own colours */
   colors: Record<string, Colors>
@@ -59,7 +60,7 @@ export function normalize(v: unknown): Outfit {
     top: dress ? null : is(o.top, 'top') ? (o.top as string) : d.top,
     bottom: dress ? null : is(o.bottom, 'bottom') ? (o.bottom as string) : d.bottom,
     dress,
-    shoes: is(o.shoes, 'shoes') ? (o.shoes as string) : d.shoes,
+    shoes: o.shoes === null ? null : is(o.shoes, 'shoes') ? (o.shoes as string) : d.shoes,
     extra: o.extra === null ? null : is(o.extra, 'extra') ? (o.extra as string) : d.extra,
     colors,
     body: typeof o.body === 'string' && o.body in BODIES ? (o.body as BodyKey) : d.body,
@@ -71,10 +72,10 @@ export const worn = (o: Outfit): string[] => [o.bottom, o.dress, o.top, o.shoes,
 
 export const colorsOf = (o: Outfit, key: string): Colors => o.colors[key] ?? PARTS[key]!.colors
 
-export function skinRequest(o: Outfit): { sleeve: number | null; legsFrom: number } {
+export function skinRequest(o: Outfit): { sleeve: number | null; legsFrom: number; legsTo: number | null } {
   const upper = PARTS[o.dress ?? o.top ?? '']
   const lower = PARTS[o.dress ?? o.bottom ?? '']
-  return { sleeve: upper ? (upper.sleeve ?? null) : null, legsFrom: lower?.legsFrom ?? 0.75 }
+  return { sleeve: upper ? (upper.sleeve ?? null) : null, legsFrom: lower?.legsFrom ?? 0.75, legsTo: PARTS[o.shoes ?? '']?.covers ?? null }
 }
 
 export const strideOf = (o: Outfit) => PARTS[o.dress ?? o.bottom ?? '']?.stride ?? 1
@@ -89,7 +90,7 @@ export function randomOutfit(rand: () => number = Math.random): Outfit {
     top: dress ? null : pick(partsIn('top')).key,
     bottom: dress ? null : pick(partsIn('bottom')).key,
     dress,
-    shoes: pick(partsIn('shoes')).key,
+    shoes: rand() < 0.15 ? null : pick(partsIn('shoes')).key,
     extra: rand() < 0.25 ? null : pick(partsIn('extra')).key,
     colors: {},
     body: pick(bodies),

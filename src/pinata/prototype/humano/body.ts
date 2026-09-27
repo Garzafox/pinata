@@ -624,11 +624,15 @@ export class Kit {
   }
   /**
    * Bare shins and feet. With `hem` (the height where trousers or a skirt stop), only from just inside the hem down: the
-   * knee under the cloth came through it mid-stride (the viejito).
+   * knee under the cloth came through it mid-stride (the viejito). With `to` (a boot's top), only down to just inside it:
+   * the leg in the boot is never seen. A boot that reaches the hem leaves no bare leg at all.
    */
-  bareLegs(hem?: number) {
+  bareLegs(hem?: number, to?: number) {
+    if (hem !== undefined && to !== undefined && to >= hem) return
     for (const s of SIDES) {
-      const parts = hem === undefined ? legSkin(s) : legSkin(s).map((p) => cut(p, [0, hem + COVERED, 0], [0, 1, 0]))
+      let parts = legSkin(s)
+      if (hem !== undefined) parts = parts.map((p) => cut(p, [0, hem + COVERED, 0], [0, 1, 0]))
+      if (to !== undefined) parts = parts.map((p) => cut(p, [0, to - COVERED, 0], [0, -1, 0]))
       // fine enough for the toes to stay apart
       this.add('skin', meshOf(parts, { h: 0.0033 }), side(s, 'shin', 'foot', 'toes'))
     }

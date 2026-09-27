@@ -49,6 +49,16 @@ try {
     const elbow = B.buildVestidor({ skin: { sleeve: 0.12, legsFrom: 0.34 } })
     assert.ok(tris(elbow) < tris(short))
   })
+  await check('skin: boots cover the leg (no leg skin below their top)', () => {
+    const f = B.buildVestidor({ skin: { sleeve: null, legsFrom: 0.515, legsTo: 0.365 } })
+    let lo = Infinity
+    for (const p of f.pieces) {
+      const pos = p.geo.attributes.position
+      for (let i = 0; i < pos.count; i++) lo = Math.min(lo, pos.getY(i))
+    }
+    // the skin runs on 0.03 inside the boot (Kit's COVERED), and no further down
+    assert.ok(lo > 0.365 - 0.03 - 0.01, `leg skin reaches down to ${lo.toFixed(3)}`)
+  })
   await check('bakers: vestidor is registered', async () => {
     const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
     assert.equal(typeof bakers.vestidor.build, 'function')
@@ -218,9 +228,9 @@ try {
   })
   await check('outfit: skin follows the top and the bottom', () => {
     const a = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'pinatero.camisa', bottom: 'pinatero.pantalon' })
-    assert.deepEqual(a, { sleeve: -0.12, legsFrom: 0.2 })
+    assert.deepEqual(a, { sleeve: -0.12, legsFrom: 0.2, legsTo: null })
     const b = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'curandera.blusa', bottom: 'curandera.enredo' })
-    assert.deepEqual(b, { sleeve: 0.12, legsFrom: 0.34 })
+    assert.deepEqual(b, { sleeve: 0.12, legsFrom: 0.34, legsTo: null })
   })
   await check('outfit: random outfits are always valid', () => {
     let seed = 1
@@ -232,6 +242,12 @@ try {
   })
   await check('outfit: load without storage gives the default', () => {
     assert.deepEqual(O.loadOutfit(), O.DEFAULT_OUTFIT)
+  })
+  await check('outfit: no shoes (descalzo) is allowed, and bare feet are skin', () => {
+    const o = O.normalize({ ...O.DEFAULT_OUTFIT, shoes: null })
+    assert.equal(o.shoes, null)
+    assert.ok(!O.worn(o).includes(null))
+    assert.equal(O.skinRequest(o).legsTo, null)
   })
 } finally {
   await server.close()

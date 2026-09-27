@@ -20,7 +20,7 @@ const SLOT_ROWS: { slot: Slot; label: string; optional: boolean }[] = [
   { slot: 'top', label: 'Arriba', optional: false },
   { slot: 'bottom', label: 'Abajo', optional: false },
   { slot: 'dress', label: 'Vestido', optional: true },
-  { slot: 'shoes', label: 'Zapatos', optional: false },
+  { slot: 'shoes', label: 'Zapatos', optional: true },
   { slot: 'extra', label: 'Encima', optional: true },
 ]
 

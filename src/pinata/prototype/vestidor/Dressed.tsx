@@ -132,8 +132,8 @@ function Part({ r, partKey, colors, eyes, env, anim, freeze, stride }: { r: Retu
   return null
 }
 
-function Skin({ r, sleeve, legsFrom }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number }) {
-  const frag = useBaked('vestidor', { skin: { sleeve, legsFrom } })
+function Skin({ r, sleeve, legsFrom, legsTo }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number; legsTo: number | null }) {
+  const frag = useBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
   const mat = useMemo(skinMaterial, [])
   useEffect(() => (frag ? attach(r, frag, { skin: mat }).detach : undefined), [r, frag, mat])
   useEffect(() => () => mat.dispose(), [mat])
@@ -174,7 +174,7 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
   return (
     <>
       <primitive object={r.g} />
-      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} />
+      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} />
       {parts.map((k) => (
         <Part key={k} r={r} partKey={k} colors={uniforms.get(k)!} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(outfit)} />
       ))}

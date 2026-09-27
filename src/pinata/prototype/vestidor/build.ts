@@ -6,7 +6,7 @@ import type { Fragment, PartDef } from './contract'
 import { PARTS } from './parts'
 import { buildSkin } from './skin'
 
-export type VestidorRequest = { skin: { sleeve: number | null; legsFrom: number } } | { part: string }
+export type VestidorRequest = { skin: { sleeve: number | null; legsFrom: number; legsTo: number | null } } | { part: string }
 
 /** one part, its pieces merged by key; its own bones (if any) follow BONES in the order it declares them */
 export function buildPart(def: PartDef): Fragment {
@@ -18,7 +18,7 @@ export function buildPart(def: PartDef): Fragment {
 
 export function buildVestidor(req: VestidorRequest): Fragment {
   if ('skin' in req) {
-    const f = buildSkin(req.skin.sleeve, req.skin.legsFrom)
+    const f = buildSkin(req.skin.sleeve, req.skin.legsFrom, req.skin.legsTo ?? null)
     return { ...f, pieces: mergedByKey(f.pieces) }
   }
   const def = PARTS[req.part]
