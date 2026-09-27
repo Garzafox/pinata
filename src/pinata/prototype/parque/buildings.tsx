@@ -2,7 +2,7 @@
 // looks come in the look rounds): the park's own in card brown (one mesh), the four heroes in brick red (one mesh; Horno
 // 3, Nave Lewis, Arena Monterrey), the city round the park in pale grey (one mesh), the gate canopies as thin roofs, and
 // the seven chimneys as instanced cylinders.
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { ParkData } from './data/types'
@@ -31,6 +31,16 @@ export function Buildings({ park, height }: { park: ParkData; height: Height }) 
     chimneys.castShadow = true
     return { own, heroes, city, chimneys }
   }, [park, height])
+  useEffect(
+    () => () => {
+      own.dispose()
+      heroes.dispose()
+      city.dispose()
+      chimneys.geometry.dispose()
+      ;(chimneys.material as THREE.Material).dispose()
+    },
+    [own, heroes, city, chimneys],
+  )
   return (
     <group userData={{ perf: 'buildings' }}>
       <mesh geometry={own} castShadow receiveShadow raycast={() => null}>

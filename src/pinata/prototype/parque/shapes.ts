@@ -39,7 +39,7 @@ export function strip(line: XZ[], width: number, height: Height) {
     pos.push(x + nx, height(x + nx, z + nz) + 0.06, z + nz, x - nx, height(x - nx, z - nz) + 0.06, z - nz)
     if (k > 0) {
       const v = (k - 1) * 2
-      idx.push(v, v + 1, v + 2, v + 2, v + 1, v + 3)
+      idx.push(v, v + 2, v + 1, v + 2, v + 3, v + 1)
     }
   })
   const g = new THREE.BufferGeometry()

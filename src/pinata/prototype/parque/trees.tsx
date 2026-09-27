@@ -2,7 +2,7 @@
 // and proportions: sabinos tall and narrow by the water, encinos broad, anacahuitas and palo verdes small. Instanced per
 // level of detail (near: 12-sided cones with trunks, casting shadows; mid: 6-sided; far: 4-sided), rebuilt when chunk
 // levels change.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { chunkKey } from './chunks'
@@ -24,7 +24,7 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, count: n
 
 export function Trees({ park, levels, height }: { park: ParkData; levels: Levels; height: Height }) {
   const n = park.trees.length / 4
-  const { crowns, trunks, base } = useMemo(() => {
+  const { crowns, trunks, base, paper } = useMemo(() => {
     const paper = new THREE.MeshLambertMaterial({ color: '#ffffff' })
     const crowns = RADIAL.map((r) => mesh(new THREE.ConeGeometry(0.45, 0.8, r).translate(0, 0.6, 0), paper, n))
     crowns[0]!.castShadow = true
@@ -32,8 +32,17 @@ export function Trees({ park, levels, height }: { park: ParkData; levels: Levels
     trunks.castShadow = true
     const base = new Float32Array(n)
     for (let t = 0; t < n; t++) base[t] = height(park.trees[t * 4]!, park.trees[t * 4 + 1]!) - 0.2
-    return { crowns, trunks, base }
+    return { crowns, trunks, base, paper }
   }, [park, height, n])
+  useEffect(
+    () => () => {
+      crowns.forEach((c) => c.geometry.dispose())
+      paper.dispose()
+      trunks.geometry.dispose()
+      ;(trunks.material as THREE.Material).dispose()
+    },
+    [crowns, trunks, paper],
+  )
   const seen = useRef(-1)
   const m4 = useMemo(() => new THREE.Matrix4(), [])
   const v = useMemo(() => new THREE.Vector3(), [])

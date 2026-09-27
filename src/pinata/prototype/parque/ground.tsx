@@ -36,6 +36,15 @@ export function ParkGround({
   const seen = useRef(-1)
   useEffect(() => () => cache.forEach((g) => g.dispose()), [cache])
   useEffect(() => void (seen.current = -1), [far, cache])
+  useEffect(() => () => collar.dispose(), [collar])
+  useEffect(() => () => far.geometry.dispose(), [far])
+  useEffect(
+    () => () => {
+      near.current?.geometry.dispose()
+      mid.current?.geometry.dispose()
+    },
+    [],
+  )
   useFrame(() => {
     if (seen.current === levels.version) return
     seen.current = levels.version

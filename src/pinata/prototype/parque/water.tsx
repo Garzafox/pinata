@@ -1,6 +1,6 @@
 // PROTOTYPE — the park's water surfaces at the jardín's water line (Lago Aceración with its two islands, the fountains,
 // the canal and the pond by Expedición Amazonia), one mesh; the ground sinks into basins under them (height.ts).
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WATER } from '../jardin/terrain'
@@ -20,6 +20,7 @@ export function ParkWater({ park }: { park: ParkData }) {
     g.translate(0, WATER, 0)
     return g
   }, [park])
+  useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} receiveShadow raycast={() => null} userData={{ perf: 'water' }}>
       <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />

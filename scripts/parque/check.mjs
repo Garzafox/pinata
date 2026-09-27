@@ -362,6 +362,25 @@ try {
     for (let v = 0; v < r.count; v++) top = Math.max(top, r.getY(v))
     near(top, 1.8, 1e-6, 'top')
   })
+  await check("shapes: a strip's first triangle faces up, not down", () => {
+    const flat = () => 0
+    const g = E.strip([[0, 0], [10, 0]], 4, flat)
+    const pos = g.attributes.position
+    const idx = g.index
+    const at = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    const [ax, ay, az] = at(idx.getX(0))
+    const [bx, by, bz] = at(idx.getX(1))
+    const [cx, cy, cz] = at(idx.getX(2))
+    const ux = bx - ax
+    const uy = by - ay
+    const uz = bz - az
+    const wx = cx - ax
+    const wy = cy - ay
+    const wz = cz - az
+    // (u × w).y
+    const ny = uz * wx - ux * wz
+    assert.ok(ny > 0, `face normal y: ${ny} (the strip faces down)`)
+  })
   await check('shapes: a prism stands on its footprint, as tall as asked, from y', () => {
     const g = E.prism([[0, 0], [10, 0], [10, 5], [0, 5]], 12, -0.5)
     g.computeBoundingBox()
