@@ -55,6 +55,22 @@ export interface TileLook {
  */
 export type Ink = { below: number; color: [number, number, number] }[]
 
+/**
+ * A tube wrapped in paper rings (a horn): its tiles are laid round the tube instead of on the x, y or z plane, in rows
+ * running round it, so a colour ring is a whole row of tiles with a straight edge. The geometry carries a vec4 attribute
+ * `tileFrame` = (cos a, sin a, s, on): the angle round the tube, the length along it and whether the vertex is on it
+ * (> 0.5), and a vec3 `tileAxis`, the tube's direction there (rest pose). From row `start` (rows are the paper's tileH
+ * long, from s = 0) each run of `rows` rows is one ring, coloured `regions` in turn; a row has `around[0]` tiles at
+ * s = 0 → `around[1]` at s = `length` (rounded, at least `around[2]`), so it closes on itself with no seam.
+ */
+export interface TileFrame {
+  start: number
+  rows: number
+  regions: number[]
+  around: [number, number, number]
+  length: number
+}
+
 /** The relief defaults (?paper=relief), added on top of a view's TileLook. */
 export const RELIEF = { relief: 0.5, lift: 0.35, bevel: 0.12, lipShadow: 0.15 } satisfies Partial<TileLook>
 
@@ -156,7 +172,8 @@ export function tileMaterial(
     shade = false,
     bias = false,
     line = false,
-  }: { bare?: number[]; ink?: Ink; shade?: boolean; bias?: boolean; line?: boolean } = {},
+    frame = null,
+  }: { bare?: number[]; ink?: Ink; shade?: boolean; bias?: boolean; line?: boolean; frame?: TileFrame | null } = {},
 ) {
   const tex = regionTexture(tiles)
   const colors = paletteColors(paper)
@@ -179,6 +196,14 @@ export function tileMaterial(
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n        attribute vec3 planeBias;\n        varying vec3 vPlaneBias;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vPlaneBias = planeBias;`)
+    if (frame) {
+      shader.uniforms.uFrame = { value: new THREE.Vector4(frame.start, frame.rows, frame.regions.length, frame.length) }
+      shader.uniforms.uFrameAround = { value: new THREE.Vector3(...frame.around) }
+      shader.uniforms.uFrameRegion = { value: frame.regions }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n        attribute vec4 tileFrame;\n        attribute vec3 tileAxis;\n        varying vec4 vFrame;\n        varying vec3 vFrameAxis;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vFrame = tileFrame;\n        vFrameAxis = tileAxis;`)
+    }
     if (ink.length) {
       shader.uniforms.uInkBelow = { value: ink.map((b) => b.below) }
       shader.uniforms.uInkColor = { value: inkColors }
@@ -216,6 +241,7 @@ export function tileMaterial(
         float inkMask;
         ${shade ? 'varying float vShade;' : ''}
         ${bias ? 'varying vec3 vPlaneBias;' : ''}
+        ${frame ? `varying vec4 vFrame;\n        varying vec3 vFrameAxis;\n        uniform vec4 uFrame;\n        uniform vec3 uFrameAround;\n        uniform int uFrameRegion[${frame.regions.length}];` : ''}
         ${ink.length ? `varying float vInk;\n        uniform float uInkBelow[${ink.length}];\n        uniform vec3 uInkColor[${ink.length}];` : ''}
         ${ink.length && line ? 'varying vec4 vInkLine;' : ''}
         float tileHash(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
@@ -261,6 +287,35 @@ export function tileMaterial(
           // the tile's centre, back on the surface (tangent plane)
           int region = paperRegion(paperLift(ax, cc, vObjPos, on));
           tileId = vec4(c, ax + (na > 0.0 ? 0.0 : 3.0), float(region));
+          // the plane's axes in object space (planeUv: zy, zx, xy), for the relief
+          vec3 tT = ax == 2.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+          vec3 tB = ax == 1.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+          ${
+            frame
+              ? `// a tube wrapped in rings: rows round it, whole rows per colour ring
+          if (vFrame.w > 0.5 && vFrame.z >= uFrame.x * uTile.y) {
+            float row = floor(vFrame.z / uTile.y);
+            float n = max(uFrameAround.z, floor(mix(uFrameAround.x, uFrameAround.y, clamp((row + 0.5) * uTile.y / uFrame.w, 0.0, 1.0)) + 0.5));
+            float shift = h2(vec2(row, 3.7));
+            float x = (atan(vFrame.y, vFrame.x) / 6.2831853 + 0.5) * n + shift;
+            // column edges jittered as colEdge, but by the column's index round the tube, so the row closes on itself
+            float k = floor(x);
+            float a0 = k + (h2(vec2(mod(k, n), row)) - 0.5) * 0.3;
+            float a1 = k + 1.0 + (h2(vec2(mod(k + 1.0, n), row)) - 0.5) * 0.3;
+            if (x < a0) { k -= 1.0; a1 = a0; a0 = k + (h2(vec2(mod(k, n), row)) - 0.5) * 0.3; }
+            else if (x >= a1) { k += 1.0; a0 = a1; a1 = k + 1.0 + (h2(vec2(mod(k + 1.0, n), row)) - 0.5) * 0.3; }
+            tw = a1 - a0;
+            tf = vec2((x - a0) / tw, vFrame.z / uTile.y - row);
+            c = vec2(mod(k, n), row);
+            float ring = mod(floor((row - uFrame.x) / uFrame.y), uFrame.z);
+            region = 0;
+            for (int i = 0; i < ${frame.regions.length}; i++) if (float(i) == ring) region = uFrameRegion[i];
+            tileId = vec4(c, 7.0, float(region));
+            tB = normalize(vFrameAxis - on * dot(vFrameAxis, on));
+            tT = cross(on, tB);
+          }`
+              : ''
+          }
           float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y;
           // each tile turned by up to ±5°: its darker edge is measured in its own rotated frame
           float ang = (tileHash(tileId + 8.3) - 0.5) * 0.175;
@@ -285,9 +340,7 @@ export function tileMaterial(
             g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z;
             // undo the tile's turn, then from the plane's axes (planeUv: zy, zx, xy) to object space
             g = vec2(cos(ang) * g.x + sin(ang) * g.y, -sin(ang) * g.x + cos(ang) * g.y);
-            vec3 T = ax == 2.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
-            vec3 B = ax == 1.0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-            reliefN = normalize(on - uRelief.x * (g.x * T + g.y * B));
+            reliefN = normalize(on - uRelief.x * (g.x * tT + g.y * tB));
             // the row above's lip shades the top of this tile
             shade *= 1.0 - uRelief.w * smoothstep(0.6, 1.0, tf.y);
           }`
@@ -319,9 +372,10 @@ export function tileMaterial(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         ${relief > 0 ? 'normal = normalize(vObjToView * reliefN) * faceDirection;' : ''}
-        normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z * (1.0 - inkMask));`,
+        // (bare regions have no tiles, so no per-tile tilt either)
+        normal = normalize(normal + (vec3(tileHash(tileId + 1.3), tileHash(tileId + 17.1), tileHash(tileId + 33.7)) - 0.5) * uLook.z * (1.0 - inkMask) * (((uBare >> int(tileId.w + 0.5)) & 1) == 1 ? 0.0 : 1.0));`,
       )
   }
-  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}-ink${ink.length}${shade ? '-shade' : ''}${bias ? '-bias' : ''}${line ? '-line' : ''}`
+  m.customProgramCacheKey = () => `paper-tiles-${colors.length}${relief > 0 ? '-relief' : ''}-ink${ink.length}${shade ? '-shade' : ''}${bias ? '-bias' : ''}${line ? '-line' : ''}${frame ? `-frame${frame.regions.length}` : ''}`
   return { material: m, texture: tex }
 }

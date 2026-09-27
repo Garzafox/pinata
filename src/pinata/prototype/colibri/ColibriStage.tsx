@@ -92,6 +92,9 @@ const EYE: EyeStyle = {
   irisColor: '#3a1c10',
   slide: 1.3,
   converge: 0.35,
+  // half the segments and the domes' front halves only (sunk in their sockets): 4.4k → 1.3k triangles an eye
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (see ../paper/flaps.ts, outline mode). */
@@ -429,12 +432,18 @@ function ColibriModel({
 /**
  * A colibrí hovering over the ground spot `at` (world), turned `yaw` about y, on its own clock `anim` (it advances
  * it), its eyes toward the camera at `cam`: for scenes with many piñatas (/prototype/stress). Built with the
- * three-quarter page's arguments, so it shares that page's baked model.
+ * three-quarter page's arguments, so it shares that page's baked model (or, with `lifeSize`, the one beside the fox).
  */
-export function ColibriPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: ColibriMesh }) {
+export function ColibriPinata({ at, yaw, cam, anim, flaps, mesh, lifeSize = false }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: ColibriMesh; lifeSize?: boolean }) {
   const base = VIEWS.threequarter
-  // the view hovers the bird at its origin over ground at `ground`: lift it by as much over the spot
-  const cfg = useMemo<ViewConfig>(() => ({ ...base, cam, bird: { ...base.bird, pos: [at[0], at[1] - base.ground!, at[2]], yaw }, headYaw: 0 }), [base, at, yaw, cam])
+  // lifeSize: at its size beside the fox, with that page's paper (/prototype/zoo), rather than the stage's big bird
+  const size = lifeSize ? VIEWS.withfox : base
+  const k = size.bird.scale
+  // the view hovers the bird at its origin over ground at `ground` (in the bird's units): lift it by as much over the spot
+  const cfg = useMemo<ViewConfig>(
+    () => ({ ...base, tileScale: size.tileScale, stripScale: size.stripScale, cam, bird: { pos: [at[0], at[1] - base.ground! * k, at[2]], yaw, scale: k }, headYaw: 0 }),
+    [base, size, k, at, yaw, cam],
+  )
   const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
   return <Colibri cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} look={STRIPS} tileLook={tileLook} anim={anim} />
 }

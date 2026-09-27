@@ -1,70 +1,48 @@
 export const meta = {
   name: 'pinata-animal-loop',
-  description: 'Builder/verifier loop for a Viva Piñata-style animal: variant rounds (the user or the verifier picks one) and fix rounds judged against the previous round',
+  description: 'Builder loop for a Viva Piñata-style animal: the builder makes 2–3 variants and hands the user a link to each; the user picks, and the pick ends the run',
   whenToUse: 'Making a new piñata animal (or revising one) for the portfolio-pinata prototype',
   phases: [
-    { title: 'Build', detail: 'builder sculpts the model (or 2–3 variants of it) and renders every view' },
-    { title: 'Verify', detail: 'image-only verifier compares against the previous round, picks a variant, lists fixes' },
+    { title: 'Build', detail: 'builder sculpts 2–3 variants (or collapses to the user\'s pick) and renders every view' },
   ],
 }
 
 // args: { animal, repo, route, routeFile, views[], scratch, refs[] (reference image paths: approved sibling renders,
-//   real-animal photos, game references), brief, lessons[], rounds = 4, target = 7, variants = 3,
-//   userPick = 'first' | 'always' | 'never', seed?, pick?, before?, scores?, startRound = 1 } — see docs/pinata-animals.md
+//   real-animal photos, game references), brief, lessons[], variants = 3, directions[]?, task?, pick?, round = 1,
+//   bird = false (a bird: every variant gets the flap clip and a flap render) }
+//   — see docs/pinata-animals.md
 //
-// Two kinds of round:
-// - variants: the builder makes `variants` genuinely different takes (A, B, C…) behind ?variant= on the route; the
-//   verifier compares them side by side, recommends one and says what to carry forward. Round 1 of a new animal is
-//   always one. With userPick 'first' the run PAUSES after its first variant round, a revision's too (returns { paused: true, … })
-//   so the user picks; relaunch with seed = the returned verify, pick = { variant, notes }, startRound = round + 1.
-//   With 'always' it pauses after every variant round; with 'never' the verifier's pick stands.
-// - fix: the builder collapses to the winning variant (if any) and fixes the must-fix list; the verifier sees the
-//   previous round's images as BEFORE and says whether this round is better, the same or worse.
-// The verifier asks for a variant round (next: 'variants', with directions) when the top problem is a design choice.
-// Stops when the score reaches `target` with no blocker left, when the score plateaus (the last two rounds' best is
-// under 0.5 above the best before them), or after `rounds`.
-// seed: a previous verifier report (a revision: the first round fixes its must-fix list); before: that report's
-// images, for the BEFORE comparison; scores: earlier scores, for the plateau check; startRound numbers the rounds on.
+// No verifier: the user judges. One launch is one build pass:
+// - no pick: a VARIANT pass. The builder makes `variants` genuinely different takes (A, B, C…) behind ?variant= on
+//   the route and renders comparison sheets. The run PAUSES (returns { paused: true, links, sheets, … }): send the user
+//   the links and the sheets and let them decide. `task` is a revision request on an existing animal.
+//   Shape and colours are separate build arguments (?variant= and ?palette=), so the user can open any variant's
+//   shape in another's colours (?variant=B&palette=C) and the mix sheet shows every pairing.
+// - pick = { variant, palette?, notes }: the FINAL pass. The builder collapses to the picked shape (in `palette`'s
+//   colours when given), applies the notes and
+//   renders every view; the run ends (returns { done: true, links, … }). That is the end of the verification.
+// - pick with `directions`: the user wants another set of options, so the builder collapses to the pick and makes new
+//   variants of it from those directions; the run pauses again.
+// round numbers the passes (relaunch with result.resumeArgs); builder-notes.md in `scratch` carries the history.
 const A = args
-const ROUNDS = A.rounds ?? 4
-const TARGET = A.target ?? 7
 const VARIANTS = A.variants ?? 3
-const USER_PICK = A.userPick ?? 'first'
-const START = A.startRound ?? 1
-const LETTERS = 'ABCDE'.slice(0, Math.min(Math.max(VARIANTS, 1), 5)).split('')
+const ROUND = A.round ?? 1
+const LETTERS = 'ABCDE'.slice(0, Math.min(Math.max(VARIANTS, 2), 5)).split('')
+const BASE = `http://localhost:3003${A.route}`
+const BIRD = !!A.bird
+const PICKED = A.pick ? (A.pick.palette && A.pick.palette !== A.pick.variant ? `${A.pick.variant} in ${A.pick.palette}'s colours` : A.pick.variant) : ''
+const kind = A.pick && !(A.directions ?? []).length ? 'final' : 'variants'
 
 const BUILD_SCHEMA = {
   type: 'object',
   properties: {
-    images: { type: 'array', items: { type: 'string' }, description: 'absolute paths of every render the verifier should see (comparison sheets first on a variant round, then full views, then close-ups)' },
-    sheets: { type: 'array', items: { type: 'string' }, description: 'variant rounds: the side-by-side comparison sheets (one per view, plus the face); empty on a fix round' },
-    variants: { type: 'array', items: { type: 'object', properties: { variant: { type: 'string' }, idea: { type: 'string' } }, required: ['variant', 'idea'] }, description: 'variant rounds: each variant and the idea it tries, one line; empty on a fix round' },
-    summary: { type: 'string', description: 'what changed this round (files, parts, key constants), 3-8 lines' },
+    images: { type: 'array', items: { type: 'string' }, description: 'absolute paths of every render (comparison sheets first on a variant pass, then full views, then close-ups)' },
+    sheets: { type: 'array', items: { type: 'string' }, description: 'variant pass: the side-by-side comparison sheets (one per view, the face, the mix grid, and the flap for a bird); on the final pass, one contact sheet of every view' },
+    variants: { type: 'array', items: { type: 'object', properties: { variant: { type: 'string' }, idea: { type: 'string' } }, required: ['variant', 'idea'] }, description: 'variant pass: each variant and the idea it tries, one line; empty on the final pass' },
+    summary: { type: 'string', description: 'what changed this pass (files, parts, key constants), 3-8 lines' },
     knownIssues: { type: 'array', items: { type: 'string' } },
   },
   required: ['images', 'sheets', 'variants', 'summary', 'knownIssues'],
-}
-
-const VERIFY_SCHEMA = {
-  type: 'object',
-  properties: {
-    score: { type: 'number', description: 'overall 1-10 (on a variant round: the recommended variant\'s score)' },
-    vsPrevious: { type: 'string', enum: ['better', 'same', 'worse', 'n/a'], description: 'this round (its winner) against the BEFORE images; n/a when there are none' },
-    regressions: { type: 'array', items: { type: 'string' }, description: 'what got worse since BEFORE, concretely' },
-    winner: { type: 'string', description: 'variant rounds: the recommended variant letter; empty on a fix round' },
-    variantNotes: { type: 'array', items: { type: 'object', properties: { variant: { type: 'string' }, score: { type: 'number' }, notes: { type: 'string' } }, required: ['variant', 'score', 'notes'] }, description: 'variant rounds: every variant, its score and what is worth keeping from it; empty on a fix round' },
-    views: { type: 'array', items: { type: 'object', properties: { view: { type: 'string' }, score: { type: 'number' }, notes: { type: 'string' } }, required: ['view', 'score', 'notes'] } },
-    mustFix: {
-      type: 'array',
-      maxItems: 5,
-      description: 'at most 5 concrete, visible problems for the next round, most important first',
-      items: { type: 'object', properties: { item: { type: 'string' }, kind: { type: 'string', enum: ['blocker', 'design', 'polish'] } }, required: ['item', 'kind'] },
-    },
-    next: { type: 'string', enum: ['fix', 'variants'], description: 'variants when the top problem is a design choice with more than one plausible answer; otherwise fix' },
-    directions: { type: 'array', items: { type: 'string' }, description: 'when next is variants: 2-3 distinct directions to try, one line each' },
-    verdict: { type: 'string' },
-  },
-  required: ['score', 'vsPrevious', 'regressions', 'winner', 'variantNotes', 'views', 'mustFix', 'next', 'directions', 'verdict'],
 }
 
 const SETUP = `
@@ -72,13 +50,15 @@ const SETUP = `
 - Worktree: ${A.repo} (branch prototype/pinata-animals). Never touch /Users/gerardogalan/Code/portfolio (another checkout with the user's uncommitted work). Do NOT commit; the orchestrator commits.
 - The dev server is already running at http://localhost:3003 (\`pnpm animales\`) — don't start, stop or restart it.
 - The full process and its pitfalls: docs/pinata-animals.md — read it first.
-- Template to follow: the colibrí, src/pinata/prototype/colibri/ (bird.ts builds one continuous SDF body with ../paper/sdf.ts — ellipsoid, tube, squashed, smin — meshed with surface nets, a region grid painted per part for the colour bands, eye specs; ColibriStage.tsx rigs it with bones, animates it, adds Eye (../paper/Eye.tsx), outline flaps (../paper/flaps.ts) and the paper material). Also study the fox, src/pinata/prototype/pretztail/fox.ts, for four legs, carved nostrils and a mouth sculpted into the SDF. Models are baked on the dev server: register the builder in src/pinata/prototype/paper/bakers.ts and load it with useBaked (../paper/bake.ts), like the colibrí. After an edit the first page load rebuilds (seconds); scripts/pinata/shoot.mjs waits for the /__pinata/bake requests to finish.
-- Paper: the default look is ?paper=relief (tileMaterial with RELIEF, the tile mosaic with per-tile relief normals), outline flaps on by default, same as the other animals. Support ?paper=tiles|relief|strips and ?knobs= like the colibrí route. Bare regions (hooves, nose, mouth inside) get plain colour.
-- Route: ${A.route} (a TanStack file route, src/routes/${A.routeFile}, ssr: false, like prototype.colibri.tsx), with ?view=${A.views.join('|')} and ?freeze=1 for a fixed pose for screenshots. Canvas gl={{ alpha: false }} with a scene background. Eyes attached through a portal must be keyed by the rig (see the colibrí) and hidden only per-frame when facing well away from the live camera.
-- Animation panel (required): wire paper/AnimPanel.tsx like burro/BurroStage.tsx — an AnimSpec with a walk, an idle, an eat clip and one clip that suits the animal, one slider per motion, useAnimControls(spec, { hidden: freeze, clip }), advance() in useFrame, <SceneStats> in the Canvas, the panel after it, ?clip= on the route, and the animal added to PINATAS.
-- Eat clip (required, easy to miss): the mouth visibly OPENS. A jaw bone weighted to the lower lip and chin, a dark mouth interior behind the lips so the gap reads as open; head dips, jaw opens wide, a few chews, back up. A mouth groove that never parts fails.
+- Template to follow: the burro, src/pinata/prototype/burro/ (burro.ts builds one continuous SDF body with ../paper/sdf.ts — ellipsoid, tube, squashed, smin — carves the face, meshes it with surface nets, paints a region grid per part for the colour bands and gives eye specs; BurroStage.tsx rigs it with bones, animates it with clips and the animation panel, adds Eye (../paper/Eye.tsx), outline flaps (../paper/flaps.ts) and the paper material; src/routes/prototype.burro.tsx is the route). For a bird, also the gallo (src/pinata/prototype/gallo/: a beak that opens, hinged wing pieces, the flap clip); for a swimmer, the tiburón. Models are baked on the dev server: register the builder in src/pinata/prototype/paper/bakers.ts and load it with useBaked (../paper/bake.ts), like the burro. After an edit the first page load rebuilds (seconds); scripts/pinata/shoot.mjs waits for the /__pinata/bake requests to finish.
+- Paper: the default look is ?paper=relief (tileMaterial with RELIEF, the tile mosaic with per-tile relief normals), outline flaps on by default, same as the other animals. Support ?paper=tiles|relief|strips and ?knobs= like the burro route. Bare regions (hooves, nose, mouth inside) get plain colour.
+- Route: ${A.route} (a TanStack file route, src/routes/${A.routeFile}, ssr: false, like prototype.burro.tsx), with ?view=${A.views.join('|')} and ?freeze=1 for a fixed pose for screenshots. Canvas gl={{ alpha: false }} with a scene background. Eyes attached through a portal must be keyed by the rig (see the burro) and hidden only per-frame when facing well away from the live camera.
+- Animation panel (required): wire paper/AnimPanel.tsx like burro/BurroStage.tsx — an AnimSpec with a way of moving (walk, swim, slither, fly), an idle, an eat clip, a flap clip for a bird, and one clip that suits the animal, one slider per motion, useAnimControls(spec, { hidden: freeze, clip }), advance() in useFrame, <SceneStats> in the Canvas, the panel after it, ?clip= on the route, and the animal added to PINATAS.
+- Eat clip (required, easy to miss): the mouth visibly OPENS. A jaw bone weighted to the lower lip and chin, a dark mouth interior behind the lips so the gap reads as open; head dips, jaw opens wide, a few chews, back up. A mouth groove that never parts fails. The camera sees through the gap of an open mouth where the real animal has no cheeks (never a dark wall filling it), and teeth stay seated under the lips, never poking through them.
+- Birds (required for every bird, flightless ones too): a flap clip where the wings visibly lift off the flanks, open, beat a few strokes and fold back. A wing sculpted into the body can't move, so build each wing as rigid pieces meshed on their own, hinged at the shoulder and split at the wrist (src/pinata/prototype/gallo/gallo.ts: wingPieces, wingRig, flapPose; the pato too). Wings that never leave the body fail.
+- Proportions: the real animal's anatomy in the silhouette, stylised in the head, eyes and paper. Stand the feet under the body's mass even where the real animal's sit further back (the pato's legs went under the rear third and read as too far back). Size signature features (ears, horns, crests) from the photos, not from the brief's adjectives: "huge" ears came out too big in all three xolo variants.
 - Code: TypeScript strict with noUncheckedIndexedAccess (\`pnpm exec tsc --noEmit -p .\` must pass), CSS Modules only (no Tailwind, ever), match the existing files' style and comment density, files clearly marked PROTOTYPE.
-- Renders: scratch dir ${A.scratch} (create it). Shoot with \`node scripts/pinata/shoot.mjs ${A.route} <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...\` (frozen full views, 3× close-up clips, a 4-frame walk strip; exits 1 on page errors; extra query params after +, e.g. side+variant=B) and combine with \`node scripts/pinata/sheet.mjs <out.png> <columns> <cell-width> <image> ...\`.
+- Renders: scratch dir ${A.scratch} (create it). Shoot with \`node scripts/pinata/shoot.mjs ${A.route} <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...\` (frozen full views, 3× close-up clips, a 4-frame walk strip; exits 1 on page errors; extra query params after +, comma-separated, e.g. side+variant=B or threequarter+variant=B,palette=C) and combine with \`node scripts/pinata/sheet.mjs <out.png> <columns> <cell-width> <image> ...\`.
 - Time matters: make the changes the feedback asks for, don't re-polish parts nobody flagged, and don't re-render close-ups nobody needs.
 `
 
@@ -90,167 +70,88 @@ ${A.brief}
 ${A.lessons.map((l) => '- ' + l).join('\n')}
 `
 
-const CALIBRATION = `
-## How to score (calibrated — read this)
-The reference renders are animals the user has approved; on this scale they score about 7–7.5. So:
-- 7 = as finished and appealing as those references — ready to show the user, who polishes by hand.
-- 8 = clearly better than them. 5–6 = recognisable but with visible problems. Below 5 = broken or the wrong animal.
-Score the whole animal, not its worst detail; polish items don't hold a score below 7.
-Must-fix: at most 5, most important first, each concrete and visible ("the left ear's base floats 1–2 px above the skull in the threequarter view"), each tagged:
-- blocker: broken, or a hard rule missed — detached or floating parts, holes, torn seams, missing eyes, no image shows the mouth visibly open in the eat clip, the wrong animal at a glance;
-- design: a shape or proportion choice (head, ears, legs, silhouette, markings);
-- polish: everything else.
-Set next to "variants" (with 2–3 distinct directions) only when the top problem is a design choice with more than one plausible answer, or when BEFORE shows the builder already failed to fix it in place; otherwise "fix".`
+const SELF_CHECK = `
+## Check your own renders (no one else checks them before the user does)
+Open every render you made with the Read tool and fix, before you finish: floating or detached parts, holes, torn
+seams, lumps, broken bands, missing eyes, anything boxy, a mouth that doesn't visibly open in the eat clip,${BIRD ? ' wings that stay on the body in the flap clip,' : ''} the wrong
+animal at a glance. List anything you couldn't fix in knownIssues; the user sees that list next to the links.`
 
-/** the previous round's images a verifier should compare against (the winner's only, after a variant round) */
-function beforeImages(prev) {
-  if (!prev) return A.before ?? []
-  const imgs = prev.build ? prev.build.images : (A.before ?? [])
-  const w = prev.verify.winner
-  if (!w) return imgs
-  const mine = imgs.filter((p) => p.includes(`-${w}-`))
-  return mine.length ? mine : imgs
-}
-
-function listFixes(v) {
-  return v.mustFix.map((m, i) => `${i + 1}. [${m.kind}] ${m.item}`).join('\n') || '(none)'
-}
-
-/** a verifier report with every field present (an older report's must-fix list is plain strings) */
-function normalize(v) {
-  return {
-    score: v.score, vsPrevious: v.vsPrevious ?? 'n/a', regressions: v.regressions ?? [], winner: v.winner ?? '',
-    variantNotes: v.variantNotes ?? [], views: v.views ?? [], next: v.next ?? 'fix', directions: v.directions ?? [],
-    verdict: v.verdict ?? '',
-    mustFix: (v.mustFix ?? []).map((m) => (typeof m === 'string' ? { item: m, kind: 'design' } : m)),
-  }
-}
-
-const seed = A.seed ? { ...normalize(A.seed), winner: A.pick ? A.pick.variant : (A.seed.winner ?? '') } : null
-const history = seed ? [{ round: START - 1, build: null, verify: seed }] : []
-const scores = [...(A.scores ?? []), ...(seed ? [seed.score] : [])]
-let stop = null
-
-for (let round = START; round < START + ROUNDS && !stop; round++) {
-  const last = history[history.length - 1]
-  // never end a run on a variant round the user won't pick from: the last round is a fix round, which collapses
-  const final = round === START + ROUNDS - 1 && last
-  const kind = LETTERS.length < 2 || final ? 'fix' : !last || last.verify.next === 'variants' ? 'variants' : 'fix'
-  const w = last ? last.verify.winner : ''
-
-  let feedback
-  if (!last) {
-    feedback = `
-## Round ${round}: build it from scratch
+let feedback
+if (A.pick) {
+  feedback = `
+## Pass ${ROUND}: the USER picked variant ${PICKED}
+User notes — they outrank everything else, the brief included: ${A.pick.notes || '(none)'}
+Collapse to ${PICKED} FIRST: it becomes the only version; delete the other variants' code and the variant and palette switches${kind === 'variants' ? ` (the new variants below then branch from it)` : ''}.
+Previous passes' builder notes are in ${A.scratch}/builder-notes.md — read them first so you don't undo earlier work.`
+} else if (A.task) {
+  feedback = `
+## Pass ${ROUND}: a revision of the existing animal
+What the user asked for: ${A.task}
+Start from the current model; the variants are different answers to that request, everything else stays as it is.`
+} else {
+  feedback = `
+## Pass ${ROUND}: build it from scratch
 Create the model, the stage, the route and the bakers entry. Look at the references to match the real animal and the sibling animals' world (paper, eyes, lighting, scale): ${(A.refs ?? []).join(', ')}.`
-  } else {
-    const userPick = round === START && A.pick
-      ? `
-### The USER picked variant ${A.pick.variant}${seed.winner !== A.seed.winner ? ` (the verifier had recommended ${A.seed.winner})` : ''}
-User notes — these outrank everything the verifier says: ${A.pick.notes || '(none)'}`
-      : ''
-    const variantNotes = last.verify.variantNotes.length
-      ? `\nPer variant (graft anything worth keeping from the others into ${w}):\n${last.verify.variantNotes.map((v) => `- ${v.variant} (${v.score}/10): ${v.notes}`).join('\n')}`
-      : ''
-    const regress = last.verify.vsPrevious === 'worse' || last.verify.regressions.length
-      ? `\nRegressions the verifier saw (round ${round - 1} vs the round before; ${last.verify.vsPrevious}) — undo or rethink these FIRST:\n${last.verify.regressions.map((r) => '- ' + r).join('\n') || '- (overall worse, no single cause named)'}`
-      : ''
-    feedback = `
-## Round ${round}: ${kind === 'variants' ? 'variants' : 'fix'} — from round ${round - 1} (score ${last.verify.score}/10)${userPick}
-${w ? `Collapse to variant ${w} FIRST: it becomes the only version; delete the other variants' code and the variant switch (unless you make new variants below, which then branch from ${w}).\n` : ''}Verdict: ${last.verify.verdict}${variantNotes}${regress}
-Must fix (in order; blockers are non-negotiable):
-${listFixes(last.verify)}
-Per view:
-${last.verify.views.map((v) => `- ${v.view} (${v.score}/10): ${v.notes}`).join('\n')}
-Previous rounds' builder notes are in ${A.scratch}/builder-notes.md — read them first so you don't undo earlier fixes.`
-  }
+}
 
-  const directions = !last
-    ? (A.directions ?? []).length
-      ? A.directions
-      : ['you choose: genuinely different takes on the silhouette, the head and the signature feature, each faithful to the brief and the real-animal references (not ±10% of one number)']
-    : last.verify.directions
+const directions = (A.directions ?? []).length
+  ? A.directions
+  : ['you choose: genuinely different takes on the silhouette, the head and the signature feature, each faithful to the brief and the real-animal references (not ±10% of one number)']
 
-  const deliverables = kind === 'variants'
-    ? `## Deliverables this round (a VARIANT round: ${LETTERS.join(', ')})
-1. Make ${LETTERS.length} variants, ${LETTERS.join(', ')}, as a \`variant\` build argument: the geometry builder takes it (bakers.ts passes it through, so each variant bakes separately), the stage/rig handles each, and the route reads ?variant=${LETTERS.join('|')} (zod, default ${LETTERS[0]}). Variants share everything except the parts in question, and each is a genuinely different direction. Directions:
+const deliverables = kind === 'variants'
+  ? `## Deliverables this pass (a VARIANT pass: ${LETTERS.join(', ')})
+1. Make ${LETTERS.length} variants, ${LETTERS.join(', ')}, as a \`variant\` build argument: the geometry builder takes it (bakers.ts passes it through, so each variant bakes separately), the stage/rig handles each, and the route reads ?variant=${LETTERS.join('|')} (zod, default ${LETTERS[0]}). Variants share everything except the parts in question, and each is a genuinely different direction. The user opens each one live at ${BASE}?variant=<V>, so every variant must load there with no page errors.
+   Keep each variant's colours (palette and where its bands, spots and masks go) as a SEPARATE \`palette\` build argument, defaulting to the variant: the route reads ?palette=${LETTERS.join('|')}, and ${BASE}?variant=B&palette=C shows B's shape in C's colours. The user usually takes one variant's shape with another's colours, so every pairing must load and look painted on purpose: place markings relative to the parts (tile rows, a part's own axis), not at absolute coordinates that only fit their own shape. Directions:
 ${directions.map((d) => '   - ' + d).join('\n')}
-   ${round === START && !last ? 'The blockers (eyes, mouth that opens in the eat clip, no floating parts) apply to every variant; the rig, clips and panel are shared.' : 'Fix the blockers from the list above in the shared code too.'}
-2. Render, for EACH variant, every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${round}-<V>-<view>.png and a face close-up to ${A.scratch}/round${round}-<V>-close-face.png. Then comparison sheets with sheet.mjs, variants side by side in order (${LETTERS.length} columns): ${A.scratch}/round${round}-cmp-<view>.png per view and ${A.scratch}/round${round}-cmp-face.png. One walk strip and one mouth-open eat close-up (?clip=eat) for variant ${LETTERS[0]} are enough: ${A.scratch}/round${round}-${LETTERS[0]}-walk.png, ${A.scratch}/round${round}-${LETTERS[0]}-close-eat.png.
+   The hard rules (eyes, a mouth that opens in the eat clip,${BIRD ? ' wings that open and beat in the flap clip,' : ''} no floating parts) apply to every variant; the rig, clips and panel are shared.
+2. Render, for EACH variant, every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${ROUND}-<V>-<view>.png, a face close-up to ${A.scratch}/round${ROUND}-<V>-close-face.png and the mouth open mid-eat (?clip=eat) to ${A.scratch}/round${ROUND}-<V>-close-eat.png. Then comparison sheets with sheet.mjs, variants side by side in order (${LETTERS.length} columns): ${A.scratch}/round${ROUND}-cmp-<view>.png per view and ${A.scratch}/round${ROUND}-cmp-face.png. A mix grid of the threequarter view, ${A.scratch}/round${ROUND}-cmp-mix.png: ${LETTERS.length} columns (the shapes) × ${LETTERS.length} rows (the palettes), each cell ?variant=<shape>&palette=<palette>.${BIRD ? ` The flap: for each variant, the wings fully open mid-flap (?clip=flap with ?freeze=1&at=<s> at the widest stroke) from the front and the side, to ${A.scratch}/round${ROUND}-<V>-flap-<view>.png, and a sheet of them side by side, ${A.scratch}/round${ROUND}-cmp-flap.png.` : ''} One walk strip for variant ${LETTERS[0]} is enough: ${A.scratch}/round${ROUND}-${LETTERS[0]}-walk.png.
 3. \`pnpm exec tsc --noEmit -p .\` passes; no page errors in the renders.
-4. Append what you did and why to ${A.scratch}/builder-notes.md (round ${round} section, short; one line per variant).
-Return the images (sheets first), the sheets, each variant's idea, a short summary and known issues.`
-    : `## Deliverables this round (a FIX round)
-1. Make the changes. Check every view after each significant change, and look at your own renders critically before finishing: floating or detached parts, holes, seams, lumps, broken bands, missing eyes, anything boxy.
-2. Render every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${round}-<view>.png; a face close-up at the SAME framing every round (${A.scratch}/round${round}-close-face.png) and the mouth open mid-eat (?clip=eat, ${A.scratch}/round${round}-close-eat.png); close-ups of anything the feedback mentions, as ${A.scratch}/round${round}-close-<what>.png; a 4-frame walk strip of the animated (not frozen) side view, ${A.scratch}/round${round}-walk.png.
-3. \`pnpm exec tsc --noEmit -p .\` passes; no page errors in the renders.
-4. Append what you did and why to ${A.scratch}/builder-notes.md (round ${round} section, short).
-Return the image list (sheets and variants empty), a short summary and known issues.`
+4. Append what you did and why to ${A.scratch}/builder-notes.md (pass ${ROUND} section, short; one line per variant).
+Return the images (sheets first), the sheets, each variant's idea in one plain line the user can choose by (say what its shape tries and what its colours try, since they can be picked apart), a short summary and known issues.`
+  : `## Deliverables this pass (the FINAL pass)
+1. Make the changes the user's notes ask for, and nothing nobody asked for.
+2. Render every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${ROUND}-<view>.png; a face close-up (${A.scratch}/round${ROUND}-close-face.png) and the mouth open mid-eat (?clip=eat, ${A.scratch}/round${ROUND}-close-eat.png);${BIRD ? ` the wings fully open mid-flap from the front and the side (?clip=flap, ${A.scratch}/round${ROUND}-flap-<view>.png);` : ''} close-ups of anything the notes mention, as ${A.scratch}/round${ROUND}-close-<what>.png; a 4-frame walk strip of the animated (not frozen) side view, ${A.scratch}/round${ROUND}-walk.png. Then one contact sheet of the views and the face, ${A.scratch}/round${ROUND}-sheet.png.
+3. \`pnpm exec tsc --noEmit -p .\` passes; no page errors in the renders; no \`variant\` or \`palette\` switch left in the code or the route.
+4. Append what you did and why to ${A.scratch}/builder-notes.md (pass ${ROUND} section, short).
+Return the image list, the contact sheet in sheets, variants empty, a short summary and known issues.`
 
-  phase('Build')
-  const build = await agent(
-    `You are the BUILDER in a builder/verifier loop making a new procedural 3D piñata animal for a React Three Fiber prototype of a Viva Piñata–style garden game. A separate verifier judges ONLY your images, so what the renders show is what counts.
+phase('Build')
+const build = await agent(
+  `You are the BUILDER making a procedural 3D piñata animal for a React Three Fiber prototype of a Viva Piñata–style garden game. There is no verifier: the user looks at your renders and opens the live page, and decides.
 ${SETUP}${BRIEF}${feedback}
+${SELF_CHECK}
 
 ${deliverables}`,
-    { label: `build r${round}${kind === 'variants' ? ' variants' : ''}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: 'general-purpose' },
-  )
-  if (!build) break
+  { label: `build r${ROUND}${kind === 'variants' ? ' variants' : ' final'}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: 'general-purpose' },
+)
+if (!build) return { failed: true, round: ROUND }
 
-  const before = beforeImages(last)
-  const task = kind === 'variants'
-    ? `This is a VARIANT round. Compare the variants side by side (the cmp sheets), score each, and recommend one as winner — say in variantNotes what is worth grafting from the others. Score, views and mustFix are about the winner.
-The variants and their ideas (claims — check them against the images): ${build.variants.map((v) => `${v.variant}: ${v.idea}`).join('; ')}`
-    : `This is a FIX round: judge the animal as it is now. winner and variantNotes stay empty.`
-
-  phase('Verify')
-  const verify = await agent(
-    `You are the VERIFIER in a builder/verifier loop, like an art director on a game team. Judge a procedural 3D piñata animal from IMAGES ONLY. Do not read, search or run any code, and don't open any file except the images listed here — your judgment must rest only on what is visible.
-${BRIEF}
-## Images to judge (open every one with the Read tool)
-${build.images.map((p) => '- ' + p).join('\n')}
-${before.length ? `\n## BEFORE: the previous round${last && last.verify.winner ? ` (its winner, ${last.verify.winner})` : ''} — open the matching views and compare like with like\n${before.map((p) => '- ' + p).join('\n')}\nSay whether this round is better, the same or worse (vsPrevious), and list concretely anything that got worse (regressions).\n` : '\nNo BEFORE images this round: vsPrevious is n/a.\n'}
-For reference (open a couple — approved siblings and real-animal photos): ${(A.refs ?? []).join(', ')}.
-
-The builder's own summary (claims — verify them against the images, don't trust them): ${build.summary}
-Builder's known issues: ${build.knownIssues.join('; ') || 'none listed'}
-
-${task}
-${CALIBRATION}`,
-    { label: `verify r${round}`, phase: 'Verify', schema: VERIFY_SCHEMA, agentType: 'general-purpose' },
-  )
-  if (!verify) break
-  history.push({ round, kind, build, verify })
-  scores.push(verify.score)
-  const blockers = verify.mustFix.filter((m) => m.kind === 'blocker').length
-  log(`round ${round} (${kind}${verify.winner ? `, winner ${verify.winner}` : ''}): ${verify.score}/10 (vs before: ${verify.vsPrevious}), ${blockers} blocker(s), next: ${verify.next}`)
-
-  if (kind === 'variants') {
-    // a variant round never ends the run: either the user picks, or the next (fix) round collapses to the winner
-    // ('first': this run's first variant round, also when a revision starts from a seed, unless the user already
-    // picked in these args)
-    const firstVariants = !history.slice(0, -1).some((h) => h.kind === 'variants')
-    if (USER_PICK === 'always' || (USER_PICK === 'first' && firstVariants && !A.pick)) stop = 'user-pick'
-  } else if (verify.score >= TARGET && blockers === 0) stop = 'approved'
-  else if (scores.length >= 3 && Math.max(...scores.slice(-2)) < Math.max(...scores.slice(0, -2)) + 0.5) stop = 'plateau'
-}
-
-const rounds = history.filter((h) => h.build)
-const lastRound = rounds[rounds.length - 1]
-if (stop === 'user-pick') {
-  log(`paused after round ${lastRound.round} for the user to pick a variant (the verifier recommends ${lastRound.verify.winner})`)
+if (kind === 'variants') {
+  const links = build.variants.map((v) => ({ variant: v.variant, idea: v.idea, url: `${BASE}?variant=${v.variant}` }))
+  // any shape in any variant's colours: ?variant=<shape>&palette=<colours>
+  const mixUrl = `${BASE}?variant=<shape>&palette=<colours>`
+  log(`pass ${ROUND}: ${links.length} variants ready for the user to pick`)
   return {
     paused: true,
-    round: lastRound.round,
-    sheets: lastRound.build.sheets,
-    variants: lastRound.build.variants,
-    verify: lastRound.verify,
-    scores,
-    // relaunch with { ...args, ...resumeArgs, pick: { variant, notes } } once the user has picked
-    resumeArgs: { seed: lastRound.verify, before: lastRound.build.images, scores: scores.slice(0, -1), startRound: lastRound.round + 1 },
-    rounds,
+    round: ROUND,
+    links,
+    mixUrl,
+    sheets: build.sheets,
+    summary: build.summary,
+    knownIssues: build.knownIssues,
+    // relaunch with { ...args, ...resumeArgs, pick: { variant, palette?, notes } } once the user has picked
+    // (add directions to the relaunch only when the user asks for another set of options)
+    resumeArgs: { round: ROUND + 1, directions: [] },
+    build,
   }
 }
-if (lastRound && lastRound.kind === 'variants') log(`ended on a variant round: collapse to ${lastRound.verify.winner} by hand`)
-log(stop === 'approved' ? `approved at ${scores[scores.length - 1]}/10` : stop === 'plateau' ? `stopped on a plateau: ${scores.join(' → ')}` : `stopped after ${rounds.length} rounds: ${scores.join(' → ')}`)
-return { approved: stop === 'approved', stop: stop ?? 'rounds', scores, rounds }
+log(`pass ${ROUND}: collapsed to ${PICKED}, done`)
+return {
+  done: true,
+  round: ROUND,
+  links: [{ variant: A.pick.variant, url: BASE }],
+  sheets: build.sheets,
+  summary: build.summary,
+  knownIssues: build.knownIssues,
+  build,
+}

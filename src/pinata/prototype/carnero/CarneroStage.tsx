@@ -401,6 +401,17 @@ function CarneroModel({
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
 
+/**
+ * A carnero standing at `at` (world), turned `yaw` about y, moving on its own clock `anim` (it advances it), its eyes
+ * toward the camera at `cam`: for scenes with many piñatas (/prototype/zoo). Built with the three-quarter page's
+ * arguments, so it shares that page's baked model.
+ */
+export function CarneroPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: CarneroMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, carnero: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <CarneroBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 export function CarneroStage({
   view,
   freeze,

@@ -169,7 +169,7 @@ function crocSkin(croc: Cocodrilo, paper: PaperMode, strips: StripLook, tiles: T
 /** A paper fish for the eat clip (shown for that clip only, from the snap until the second gulp), caught lengthwise
  * between the teeth along the cocodrilo's left jaw, head forward: a plump orange body (a lathe profile, flattened side
  * to side), a yellow stripe behind the gill, a wide yellow forked tail and an eye on each flank. */
-function paperFish() {
+export function paperFish() {
   const group = new THREE.Group()
   const orange = new THREE.MeshStandardMaterial({ color: '#fa841c', roughness: 0.9 })
   const yellow = new THREE.MeshStandardMaterial({ color: '#fbcc1e', roughness: 0.9 })

@@ -432,6 +432,22 @@ function MonarcaModel({
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, density: 700, lift: 0.46 }
 
+/**
+ * A monarca hovering over the ground spot `at` (world) at its real size beside the fox, turned `yaw` about y, on its
+ * own clock `anim` (it advances it), its eyes toward the camera at `cam`: for scenes with many piñatas
+ * (/prototype/zoo). Built with the side-by-side page's arguments, so it shares that page's baked model.
+ */
+export function MonarcaPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: MonarcaMesh }) {
+  const base = VIEWS.withfox
+  // the model's ground sits `ground` below its origin, in model units: lift it by as much (scaled) over the spot
+  const cfg = useMemo<ViewConfig>(
+    () => ({ ...base, cam, monarca: { pos: [at[0], at[1] + 0.85 * MODEL_SCALE, at[2]], yaw, tilt: -0.3, scale: MODEL_SCALE }, ground: -0.85, headYaw: 0 }),
+    [base, at, yaw, cam],
+  )
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <MonarcaBody cfg={cfg} freeze={false} freezeClip={null} paper="relief" flaps={flaps} mesh={mesh} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 export function MonarcaStage({
   view,
   freeze,

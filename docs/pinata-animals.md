@@ -16,7 +16,7 @@ The steps, in order:
 7. [Animation](#7-animation)
 8. [Baking](#8-baking)
 9. [Stage and route](#9-stage-and-route)
-10. [Render, verify, iterate: the agentic loop](#10-render-verify-iterate-the-agentic-loop)
+10. [Render, show, pick: the agentic loop](#10-render-show-pick-the-agentic-loop)
 11. [Review and capture](#11-review-and-capture)
 12. [Into the game (not done yet)](#12-into-the-game-not-done-yet)
 
@@ -42,7 +42,7 @@ soft cubes; shell fur and instanced hair cards; paper textures with UV-mapped st
   - `node scripts/pinata/shoot.mjs <route> <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk …` — frozen views,
     3× close-up clips and a 4-frame walk strip; waits for the bake; exits 1 on any page error.
   - `node scripts/pinata/sheet.mjs <out.png> <cols> <width> <images…>` — a labelled contact sheet.
-  - `scripts/workflows/pinata-animal-loop.js` — the builder/verifier loop (step 10).
+  - `scripts/workflows/pinata-animal-loop.js` — the builder loop: variants as links, the user picks (step 10).
 - Files for a new animal `<name>`:
 
   | File | Role |
@@ -63,16 +63,20 @@ Write it before any code; it's also the loop's input. Pin down:
 
 - **Concept**: the animal as a Viva Piñata garden creature. An original design, not a copy of a game character.
 - **Silhouette and proportions**: toy-like, big head, readable from every view. Name the signature feature (the
-  burro's ears, the colibrí's gorget) and how it must *not* look ("never flat blades").
+  burro's ears, the colibrí's gorget) and how it must *not* look ("never flat blades"). The body keeps the real
+  animal's anatomy (stylise the head, eyes and paper), with two exceptions the user flagged: the feet stand under the
+  body's mass even where the real animal's sit further back (the pato), and signature features are sized from the
+  photos, not the brief's adjectives (briefed as "huge", the xolo's ears came out too big in all three variants).
+  Give numbers from the references ("ear height ≈ 0.4 of the head"), not adjectives.
 - **Scale** against the fox (the burro stands about 1.3× the fox's head height) and the ground convention (feet at
   y = 0, or hovering).
 - **Palette as named regions**: one body colour, a lighter muzzle/belly, 2–4 bright band colours, bare parts (hooves,
   beak). Say where bands go (collar, cuffs, girth).
 - **Face**: eye size and rim, nostrils, mouth (its rest shape, and how it opens to eat: every animal must).
 - **Fringe**: where fluff is allowed (outline only; mane, tassel).
-- **Motion**: walk/hover/idle cycle and secondary motion (ears, tail, head).
+- **Motion**: walk/hover/idle cycle and secondary motion (ears, tail, head); for a bird, the flap (step 7).
 - **Views** for review: `side`, `threequarter`, `front`, `withfox` (scale), plus anything special.
-- **Lessons**: the hard rules below (see [pitfalls](#pitfalls)); the loop passes them to both agents.
+- **Lessons**: the hard rules below (see [pitfalls](#pitfalls)); the loop passes them to the builder.
 
 ## 2. Geometry: one sculpted body
 
@@ -233,8 +237,9 @@ tassel, wing tabs.
 - Fox specifics: legs turn out as they fold so none passes through another (check numerically); anticipation on
   head turns; an S-swing tail.
 - **Clips**: each is a pure `clipPose(t, headYaw, amount)`; `amount` holds one number per motion (legs, head, tail,
-  bob…, 1 = as designed) and a `rate`. Give every animal a walk, an idle, an **eat** clip and one clip that suits it
-  (the burro's trot, the ajolote's swim).
+  bob…, 1 = as designed) and a `rate`. Give every animal a way of moving (a walk; a swim for the tiburón,
+  koi and manta; a slither for the cascabel), an idle, an **eat** clip, a **flap** for a bird, and one clip that
+  suits it (the burro's trot, the ajolote's swim).
 - **Eat** (required, easy to miss): the mouth **visibly opens**. Head dips, the jaw opens wide enough that the dark
   interior reads from the side and three-quarter views, a few chews, back up. A groove that never parts fails; check
   it with a close-up at `?clip=eat` (with `?freeze=1&at=<s>` the route holds a key pose). The burro's `eatPose`: three
@@ -248,6 +253,12 @@ tassel, wing tabs.
   paper worm, strikes with a wide gape (0.65 rad) while the worm is sucked in head first like a noodle (each bead
   along its own share of the slurp, toward a point inside the mouth that rides the head), then swallows in three
   small gulps.
+- **Birds flap** (required for every bird, flightless and ground birds included, easy to miss): a `flap` clip where
+  the wings lift off the flanks, open, beat a few strokes (the body bobbing to them) and fold back; the walk, idle and
+  eat should stir the wings a little too. A wing sculpted into the body can't do it, so the wings are rigid hinged
+  pieces from the start (see Birds in the pitfalls: the gallo's `wingPieces`, `wingRig`, `flapPose`; the pato's).
+  Check it at `?clip=flap` from the side and front: wings that never leave the body fail. The user, after the pato:
+  "birds need a flapping wings animation".
 - **The animation panel is required** (`paper/AnimPanel.tsx`): the user reviews motion with it. `AnimSpec` = the
   piñata's key, its clips, a scrubber duration and one channel (slider) per `amount` key.
   `useAnimControls(spec, { hidden: freeze, clip })` gives the controls and the panel (hidden when frozen, so
@@ -323,10 +334,11 @@ Copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx`:
   frozen pose. The Canvas `key` includes view, paper and knobs.
 - Route: zod `validateSearch` with `view`, `freeze`, `paper` (default `relief`), `flaps`, `knobs`; `ssr: false`.
 
-## 10. Render, verify, iterate: the agentic loop
+## 10. Render, show, pick: the agentic loop
 
-A **builder** agent edits and renders; a separate **verifier** agent judges **only the images** (no code), like an
-art director, and its must-fix list is the next builder's task list. Run it with the Workflow tool:
+A **builder** agent edits, renders and checks its own renders; there is **no verifier**. The builder makes 2–3
+variants, the run hands the user a live link to each, the user picks, and the pick ends the verification. Run it with
+the Workflow tool:
 
 ```
 Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
@@ -336,31 +348,45 @@ Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {
   scratch: "<scratchpad>/burro",
   refs: ["<approved sibling renders>", "<real-animal photos>"],
   brief: "<step 1>", lessons: ["<pitfalls>"],
-  directions: ["<optional: what the round-1 variants should try>"] } })
+  directions: ["<optional: what the variants should try>"],
+  task: "<optional, a revision: what the user asked to change>",
+  bird: false /* true for a bird: every variant gets the flap clip and a flap render */ } })
 ```
 
-Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
+Defaults: `variants: 3`, `round: 1`, `bird: false`.
 
-- **Variant rounds.** The builder makes 2–3 genuinely different takes behind a `variant` build argument
-  (`?variant=A|B|C`, each baked separately), renders every view and the face per variant, and makes side-by-side
-  comparison sheets. The verifier compares them, recommends one and notes what to graft from the others. Round 1 of a
-  new animal is always a variant round, and the run **pauses** after it (`paused: true`, with `sheets` and the
-  verifier's `winner`): show the user the sheets, ask which variant and any notes, then relaunch with
-  `{ ...args, ...result.resumeArgs, pick: { variant, notes } }`. The user's pick and notes outrank the verifier.
-  `userPick: "always"` pauses after every variant round, `"never"` lets the verifier pick.
-- **Fix rounds.** The builder collapses to the winner (deletes the other variants and the switch), then fixes the
-  must-fix list: at most 5 items, each tagged `blocker` (broken, or a hard rule missed), `design` (a shape or
-  proportion choice) or `polish`. It renders every view (frozen), the face at the same framing every round, the mouth
-  open mid-eat, close-ups of anything flagged and a walk strip; passes `pnpm exec tsc --noEmit -p .`; appends to
-  `builder-notes.md`. The verifier sees the previous round's images as BEFORE, says `better`/`same`/`worse` and lists
-  regressions, which the next builder undoes first. When the top problem is a design choice that fixing in place
-  hasn't solved, it sets `next: "variants"` with 2–3 directions and the next round is a variant round (never the last
-  round: a run always ends on a fix round).
-- **Scoring is calibrated to the approved siblings**: they score about 7–7.5, so 7 means "as finished as them, show
-  the user"; polish items don't hold a score below 7. The old rule (8/10 with an empty must-fix list) was almost never
+- **Variant pass** (every launch without a `pick`). The builder makes 2–3 genuinely different takes behind a
+  `variant` build argument (`?variant=A|B|C`, each baked separately), renders every view, the face and the open mouth
+  per variant (and the wings open mid-flap for a bird), makes side-by-side comparison sheets, and fixes whatever its
+  own renders show broken. The run **pauses** (`paused: true`) with `links` (`{ variant, idea, url }`, the URL being
+  `http://localhost:3003<route>?variant=<V>`), `mixUrl`, `sheets` and `knownIssues`.
+- **Shape and colours apart.** The user mostly takes one variant's shape in another's colours (the koi, cascabel,
+  oso, xolo and pato picks), which used to cost a pass to see. So each variant's colours are a `palette` build
+  argument of their own, defaulting to the variant: `?variant=B&palette=C` is B's shape in C's colours, and the
+  builder shoots a mix grid (the threequarter view, shapes across, palettes down, `round<N>-cmp-mix.png`). Markings
+  are placed relative to the parts (tile rows, a part's own axis), so every pairing looks painted on purpose.
+- **Show the user.** Send every link as a clickable markdown link with its one-line idea, the sheets
+  (`SendUserFile`, the mix grid among them), the known issues and a note that any shape opens in another variant's
+  colours (`?variant=<shape>&palette=<colours>`); a `PushNotification` if they're away. Don't pick, score or rank for them:
+  wait for their decision.
+- **Final pass.** Relaunch with `{ ...args, ...result.resumeArgs, pick: { variant, palette?, notes } }` (`palette`
+  when the user took another variant's colours). The builder collapses to the pick (deletes the other variants and
+  both switches), applies the notes, renders every view and a contact sheet,
+  and the run ends (`done: true`, with the final link). No score, no fix rounds: anything more the user wants after
+  that is a new request.
+- **More options.** Only when the user asks for another set, relaunch with the pick *and* `directions`: the builder
+  collapses to the pick, makes new variants of it, and the run pauses again.
+- **Why no verifier** (dropped 2026-09-26): the user's pick outranked it anyway and often differed (tiburón, cíclope,
+  tecolote below); its fix rounds plateaued around 6.5 while costing ~0.5 M tokens each, traded one defect for another
+  (tortuga, cerdo), and once walled in a mouth the user wanted open (xexook).
+
+The notes below describe the old builder/verifier loop and are kept as history.
+
+- **Scoring was calibrated to the approved siblings**: they score about 7–7.5, so 7 means "as finished as them, show
+  the user"; polish items didn't hold a score below 7. The old rule (8/10 with an empty must-fix list) was almost never
   met: a fresh verifier always finds something, and scores wandered ±0.5 after round 2, so every run used all its
   rounds.
-- **Stops** at `target` with no blocker left, on a **plateau** (the best of the last two rounds is under 0.5 above
+- **Stopped** at `target` with no blocker left, on a **plateau** (the best of the last two rounds is under 0.5 above
   the best before them), or after `rounds`. A revision starts from an earlier report: `seed` (the verify object),
   `before` (its images), `scores` and `startRound`. Expect roughly 25 minutes and 400 k tokens per fix round; a
   variant round costs more (an estimate: more renders, not 3× the code).
@@ -370,7 +396,7 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   6.3 → 6.5 in 4 (after a hand-built v0). Tortuga 5 → 6 → 6.5 → 7 in 4, then flat (7, 7, 6.5, 6.8) over 4 more: from
   round 4 each builder traded one defect for another. Cerdo (old loop) 5.5 → 6 → 6.5 → 6.5 → 7 → 7 → 7 → 6.5 in 8:
   round 5's ears were the best and were lost chasing the must-fix list; restored by hand after the run. Vaca (old loop, from a burro rename) 5.5 → 6 → 7 → 7 → 7 → 7 → 6.5 → 6.8 in 8:
-  flat from round 3; round 8 lengthened the legs with a warp and read leggy and calf-like. Add each new run here with its round kinds and who picked.
+  flat from round 3; round 8 lengthened the legs with a warp and read leggy and calf-like.
 - **History** (v3, this loop): cocodrilo 6 → 6.2 → 6.5 → 7, approved in 4 rounds (variants, user picked A → fix →
   variants the verifier asked for, on the front view → fix); about 2 hours and 1.55 M tokens. The variant round costs
   about as much as a fix round (~33 min, ~0.5 M). The front view's jump came partly from the round-3 variants trying a
@@ -385,6 +411,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   a mesh of their own seated under the lips.
   Cíclope (a neon alebrije from the user's photo) 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier
   picked C, the user picked A and asked for a wider crest → 3 fix rounds); about 1.6 M tokens, ~1 h 40 min of loop.
+  Tiburón (a great white) 6.5 → 7, approved in 2 rounds (variants: the verifier picked the plump A, the user picked
+  the slim C and asked for cooler eyes, no grin, the snout tipped up and bolder bands → 1 fix round); about 0.85 M
+  tokens, ~57 min of loop. Then by hand: grown 1.16 → 1.4 (see the fox's size under pitfalls).
   Gorila (a silverback knuckle-walker) 5.5 → 6 → 6.5 → 6.5 → 6.5, stopped on a plateau (variants: the verifier and
   the user picked A, the user asked for more muscle in the forearms, triceps and quads, a smaller belly, colour options
   (`?palette=`) and a chest-beat → 4 fix rounds); about 1.9 M tokens, ~1 h 50 min of loop.
@@ -396,6 +425,22 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   1.7 M tokens, ~2 h 5 min of loop. The last round still failed the open beak from front-low; fixed by hand after the
   run (see Birds), with the tuft tips and a nape pinch. The user chose the face colour from swatches rendered on the
   page (`?disc=`): cream, though the verifier had pushed marigold back as the default.
+- **History** (v4, no verifier): add each new run here with its passes, what the user picked and their notes.
+  Cascabel (a western diamondback, the first animal without legs) in 2 passes: variants A Diamante (chunky, ochre
+  with magenta diamonds), B Alebrije (slim, teal with zig-zag chevrons), C Cabezón (plump, ring bands) → the user took
+  B's body and head (the girth looked right) with A's texture and asked for a longer body → final pass (+23%, nose to
+  rattle 4.44, 27 spine bones). About 0.68 M tokens, ~51 min of loop. Then a clip revision ("snakes need to coil up
+  as well and jump"): variants A spiral coil + arrow leap, B defensive pile + strike-lunge, C Slinky stack + hops →
+  the user mixed A's coil with B's jump → final pass. About 0.56 M tokens, ~56 min of loop.
+  Koi (a nishikigoi hovering like the tiburón) in 2 passes: variants A kohaku (classic carp proportions, red saddles
+  and crown), B butterfly sanke (slim, long flowing fins), C chubby showa (short heavy body, black wrapping red and
+  white, fuchsia fin edges) → the user took A's body with C's colours → final pass (C's pattern refit to A's longer
+  body about the head). At the brief's 2.0–2.3 length it still read smaller than the fox: grown 1.35 (≈ 3.0 long).
+  About 0.57 M tokens, ~43 min of loop.
+  Oso (an American black bear) in 2 passes: variants A Cub toy (big head, stubby), B Adult oso negro (long level
+  barrel, blue-black), C Sierra cinnamon (B's build with a heavier, rounder rump and shoulders, a shorter muzzle,
+  cinnamon body, bolder chest V) → the user took C's build in B's colours and asked for rounder ears → final pass (the
+  ears rebuilt as sunk discs). About 0.61 M tokens, ~48 min of loop.
   Venado + Cierva (a white-tailed deer, buck and doe) in 2 passes: variants A Cola blanca (an adult buck, open rack),
   B Cervato (a toy-like young deer, big head, ears and eyes, fawn spots, velvet spikes), C Venado de fiesta (A with a
   5-tine rack hung with ribbons, bolder bands, a fringed flag tail) → the user liked B as a *female* deer without
@@ -439,8 +484,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
 ## 11. Review and capture
 
 - Look at the final renders yourself (a contact sheet with `sheet.mjs`), check the live page (orbit it; reload after
-  an edit; eyes still there?), then show the user the sheet, the score history and the remaining must-fix items.
-- Commit only your files (another session may be working in the worktree), with the score history in the message.
+  an edit; eyes still there?), then send the user the final link, the sheet and the builder's known issues.
+- Commit only your files (another session may be working in the worktree), with the passes and the user's picks in
+  the message.
 - Record the user's reaction and any new rule in memory, and add new rules to the loop's `lessons` and to
   [pitfalls](#pitfalls).
 
@@ -528,6 +574,9 @@ Shape
 - Bat ears (the xolo): briefed as "huge", all three variants came out too big (tall and narrow, a fennec's or a
   jackal's); the user wanted them smaller. Brief them about a head-length above the skull, broad at the base and
   splayed in a V; a new `earW` (width over length) keeps them triangles as they shrink.
+- Round ears (the oso): a tapered tube read as a tall oval; the user wanted them rounder. A disc flattened front to
+  back (the oso's `EAR_DISC`, `EAR_FLAT` 0.62) with its lower half sunk into the crown shows as a round half-disc
+  head-on and a round top from the side; the cup is a smaller disc sunk into its front.
 - Thin fins and crests (the ajolote's tail): an extruded outline at least 3 mesh cells thick with a rounded edge;
   a crest that starts on the back must grow out of the body as a blended ridge, or it reads as a loose sheet with
   tile shards along the spine. Make it clearly taller than the core it sits on, or the tail reads as a paddle.
@@ -540,10 +589,17 @@ Shape
   sideways like a real pig's. Pitching the spine up and forward made upright cat or fox triangles, and horns from
   behind.
 - Real anatomy in the silhouette, stylised only in the head, eyes and paper: check the side view against photos of
-  the real animal yourself (the image-only verifier missed it on the caballo). For hoofed animals: the neck leans
+  the real animal yourself (the old image-only verifier missed it on the caballo). For hoofed animals: the neck leans
   forward about 45° so the head carries in front of the chest (not perched upright on it), the fore legs stand under
   the chest, the hind legs have a thigh mass down to the stifle and a hock angled back, and the tail falls from the
   croup.
+- Size against the fox as it really is: with its tail it's about 3 units nose to tail tip and about 1.9 to its ear
+  tips, not just "head top ≈ 1.04". The tiburón, briefed at 1.8–2.1 long, read smaller than the fox in `withfox`
+  twice. A shape grown after the fact (the tiburón's `grow()` about the belly) must carry every absolute paint
+  number along with it: bands laid on tile rows, a countershade dip, the eye's scale, the jaw's push. Tiles stay the
+  fox's size, so a bigger animal gets more tiles, never bigger ones.
+- Cute and plump isn't the user's default: for a predator they picked the tiburón's sleek C over the plump A, with
+  small, cool eyes and a flat mouth. Brief predators that way.
 - A brow shelf over big cartoon eyes (the gorila): each round that grew the eyes lost the brow (a pug or a lemur),
   and each that built a shelf over them read as a cap's visor. Keep the eyes ~1.14, level, sunk under the brow (its
   front ~0.06 ahead of the eyes' front), and make the brow a roll in the mask's colour, not a rim.
@@ -554,7 +610,7 @@ Shape
   (1.1× the withers) seated on a saddle point the model reports, so it follows every reshape. With it the user's
   "the neck is half the body, it needs a bigger butt" became measurable: neck base ≤ 1/3 of the body in profile, a
   back long enough for the rider with room before the croup, the croup level with the withers, the quarters the
-  widest part from behind. Give the verifier those numbers, not just "real proportions".
+  widest part from behind. Give the builder those numbers, not just "real proportions".
 - Feathery appendages (gills): filaments on both sides of the stalk from near the root, raked back, so the plume
   reads from off-axis views too (a bare stalk reads as an antenna). Clamp secondary motion so it never swings
   across the eye or face.
@@ -632,6 +688,10 @@ Eyes
   shallow one lets the white show outside the rim. Fill the face between the eyes (the llama's `stop` part).
 - Don't hide an eye that can still be seen: eyes set high on the head show over the crown from three-quarter and above,
   so their hide threshold goes below zero (the ajolote's −0.3); the user saw them vanish while orbiting at 0.15.
+- A wider snout in front of side-set eyes hides them head-on (the tiburón's): widen only below the eye line (its
+  `SNOUT_WIDE`, a sideways stretch fading out up the head), so the jaw broadens and the eyes still show over it. Widen
+  evenly, not more toward the tip: that swelled the cheeks into a bulb with a nub on the end, and the user wanted a
+  wedge whose sides run straight from the eyes to the tip (`SNOUT_TAPER` narrows the front at every height).
 - Every animal blinks (the gorila didn't, and the user noticed): drive the upper lid through `lidRef` from a pure
   `blinkAt(t)` (every 3–4 s at uneven gaps, the odd double blink, quick down, slower up; open when frozen). A lid
   with `depth` under 1 sits inside the eyeball and never shows when it turns: give it depth 1, turn it up out of sight
@@ -647,7 +707,7 @@ Face (the llama: the body was done by round 2; every later round went to the hea
 - A groove or lip bead built as a tube thinner than the mesher's cells meshes as a zigzag with a dark slot and
   chipped corners; carve them as smooth cross-profiles along the line (the llama's `mouthCarve`) instead.
 - Once the body is right, spend the extra rounds on the head alone: re-shoot the same face close-ups at the same
-  framing each round and pass the previous round's as BEFORE images, so the verifier compares like with like.
+  framing each pass and set them beside the previous pass's, so you compare like with like.
 - A split-lip cleft must stop a tile above the mouth groove, or head-on it reads as a tooth gap.
 - Tufts (topknot, forelock): a sculpted dome with cards rooted in it standing up and forward; cards scattered flat
   over the brow read as confetti, a straight row as a comb.
@@ -676,6 +736,19 @@ Bats (the murciélago)
 - A wing folded rigidly in its own plane can't wrap the body for the hanging pose: it stands off the flanks as two
   rods, and narrowing it gave a bib stuck on the belly. The cloak needs a membrane that bends round the body (finger
   bones folding it, or a hang shape of its own), closing up to the chin with the hem's V at the throat.
+
+Snakes (the cascabel)
+- Build the rest mesh straight along +x with a spine chain (27 bones) and pose everything, the display S included:
+  the tile rows then run along the body like scales. Lay each pose as a heading-and-lift curve at exact bone lengths.
+- The user judged girth and length separately: slim (B's) girth was right, the length too short at ~3.7 nose to
+  rattle; 4.4 read as a long snake. Set pattern spacing, pose waves and camera framings as fixed lengths along the
+  spine, not fractions of it, so a longer body gets more diamonds rather than bigger ones.
+- The wide gape works with the lower jaw as its own solid hinged at the mouth's corners, fangs folded inside the upper
+  jaw that swing out as it opens, and a forked tongue through a notch in the lips.
+- Snakes coil and jump (the user asked for both after approving the model). Lay a coil on a designed curve
+  (`followCurve`) at the exact bone lengths and wind into it from the tail; check turns against each other every
+  0.01 s (separation over the sum of the local half-widths ≥ 1). A slim body ~9.6 widths long makes only ~1.2 flat
+  turns, not 2–3. The user picked the flat spiral for resting and the strike-lunge from a raised pile as the jump.
 
 Birds (the gallo)
 - A bill that is all ink (the pato's) must not be pinned by its ink: `lock = ink < INK_KEEP` kept the whole bill at
@@ -765,10 +838,9 @@ Process
   (edit, then fetch at once), and cache it under the new source hash. The bake plugin now reloads the builder's files
   and runs each bake in a module runner of its own, and only caches a bake whose sources hash the same after it as
   before, so the first request after an edit reflects it — no need to build with jiti and write the cache by hand.
-- The verifier sees images only; give it close-ups, or it can't judge faces.
-- The loop can plateau and regress (the conejo went 6.3 → 6.5 → 6.3 → 6.5; round 2's haunch and muzzle beat round
-  4's): each builder chases the last must-fix list. Have builders compare with the best earlier round's renders,
-  not only the last, and keep what scored well.
+- Fixing one note at a time can trade one defect for another (the conejo's round 2 haunch and muzzle beat round
+  4's; the cerdo's best ears were lost and restored by hand): compare with the best earlier renders, not only the
+  last, and keep what the user liked.
 
 ## Checklist
 
@@ -776,8 +848,10 @@ Process
 - [ ] `<name>.ts`: parts → plain field → face → carve → surface nets → attributes → skin → paint → flaps/cards
 - [ ] Registered in `bakers.ts`; bakes in a few seconds
 - [ ] Stage: opaque canvas, lights, views incl. `withfox`, keyed eye portal, per-frame eye hide, paper modes, knobs,
-      freeze, animation clips + the animation panel (in `PINATAS`, `?clip=`)
+      freeze, animation clips + the animation panel (in `PINATAS`, `?clip=`); a bird has a `flap` clip whose wings
+      open and beat
 - [ ] Route with `view`, `freeze`, `paper`, `flaps`, `knobs`
-- [ ] Sibling reference renders shot; loop run (user picked a round-1 variant); verifier ≥ 7 with no blockers, or the remaining must-fix list reported
+- [ ] Sibling reference renders shot; loop run: variant links and the mix grid sent to the user, the user picked
+      (shape and palette), final pass done
 - [ ] `pnpm exec tsc --noEmit -p .` passes; no page errors; orbit + reload checked
-- [ ] Committed (own files only), memory and pitfalls updated, user shown the sheet
+- [ ] Committed (own files only), memory and pitfalls updated, user sent the final link and sheet

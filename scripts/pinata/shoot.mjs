@@ -13,6 +13,8 @@ import { chromium } from 'playwright-core'
 import { readFileSync, unlinkSync } from 'node:fs'
 
 const BASE = process.env.PINATA_URL ?? 'http://localhost:3003'
+/** the walk strip's step between frames (ms): PINATA_WALK_MS, e.g. a quarter of a fast cycle */
+const WALK_MS = Number(process.env.PINATA_WALK_MS ?? 260)
 const [route, out, ...specs] = process.argv.slice(2)
 if (!route || !out || !specs.length) {
   console.error('usage: node scripts/pinata/shoot.mjs <route> <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...')
@@ -54,7 +56,7 @@ async function walkStrip(p, path) {
     const f = `${path}.f${i}.png`
     await p.screenshot({ path: f })
     frames.push(f)
-    await p.waitForTimeout(260)
+    await p.waitForTimeout(WALK_MS)
   }
   const img = (f) => 'data:image/png;base64,' + readFileSync(f).toString('base64')
   const g = await browser.newPage({ viewport: { width: 4 * 404, height: 310 } })

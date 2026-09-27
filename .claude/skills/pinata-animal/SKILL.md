@@ -1,6 +1,6 @@
 ---
 name: pinata-animal
-description: Make or revise a procedural 3D piñata animal (Viva Piñata–style) in the pinata prototype — SDF body, tile-mosaic paper with relief, eyes, outline flaps, rig, walk cycle, dev-server baking, and the builder/verifier agent loop. Use when the user asks for a new piñata animal (burro, monarca, gallo…), changes to the fox/colibrí/burro models or their paper, or to run the agentic loop. Not for humans (pinata-human).
+description: Make or revise a procedural 3D piñata animal (Viva Piñata–style) in the pinata prototype — SDF body, tile-mosaic paper with relief, eyes, outline flaps, rig, walk cycle, dev-server baking, and the builder loop (the builder sends the user a link to each variant; the user's pick ends it). Use when the user asks for a new piñata animal (burro, monarca, gallo…), changes to the fox/colibrí/burro models or their paper, or to run the agentic loop. Not for humans (pinata-human).
 ---
 
 # Piñata animal
@@ -28,15 +28,24 @@ changing anything; this file is the short version.
 5. **Flaps**: sparse outline flaps (silhouette only), thin surface cards for crests and tassels.
 6. **Rig**: bones + parents + pivots; softmax weights over part groups (τ ≈ 0.03), knee split, top 4; attach groups at
    `−pivot` for eyes, flaps and cards.
-7. **Animation**: a pose type, clips as pure functions of time and amounts (`walkPose(t, headYaw, amount)`, plus an
-   idle and one more that suits the animal: trot, swim…), `FROZEN`, `applyPose`.
-   **Every animal gets an eat clip, and its mouth visibly opens** (required, easy to miss): a jaw bone in the rig
-   weighted to the lower lip and chin, a dark mouth interior behind the lips so the gap reads as open, then head
-   dips, jaw opens wide, a few chews, back up. A mouth groove that never parts fails the step.
-   **Every animal gets the animation panel** (`paper/AnimPanel.tsx`, required, the user checks motion with it):
-   an `AnimSpec` (clips + one slider per motion), `useAnimControls(spec, { hidden: freeze, clip })`, `advance()` in
-   `useFrame`, `<SceneStats>` in the Canvas, `{panel}` after it, `?clip=` on the route, and the animal added to
-   `PINATAS` so the piñata switcher links to it. Template: the burro.
+7. **Animation**: a pose type, clips as pure functions of time and amounts (`walkPose(t, headYaw, amount)`),
+   `FROZEN`, `applyPose`. Required clips (the doc's step 7 has each one's recipe):
+
+   | Animal | Clips |
+   |---|---|
+   | every animal | a way of moving (walk, swim, slither, fly), an idle, **eat**, and one that suits it (the burro's trot, the xolo's play bow) |
+   | birds, flightless ones too | walk (or hover) and **flap** |
+   | swimmers (tiburón, koi, manta) | swim instead of walk |
+   | snakes (cascabel) | slither instead of walk, and a coil |
+
+   Two of them are easy to miss, and failing either fails the step:
+   - **Eat: the mouth visibly opens.** A jaw bone weighted to the lower lip and chin and a dark interior behind the
+     lips; the camera sees through the gap where the real animal has no cheeks, and teeth never poke through the lips.
+   - **Flap: the wings leave the body.** They lift off the flanks, open, beat and fold back, so plan them at step 2 as
+     rigid hinged pieces (the gallo's `wingPieces`, `wingRig`, `flapPose`); a wing sculpted into the body can't move.
+
+   **Every animal gets the animation panel** (`paper/AnimPanel.tsx`): an `AnimSpec`, `useAnimControls`, `advance()`
+   in `useFrame`, `<SceneStats>`, `?clip=` on the route, and the animal in `PINATAS`. Template: the burro.
 8. **Baking**: register in `paper/bakers.ts`, load with `useBaked('name', ...args)` (never import `bakers.ts` in a
    page: it drags every builder into the page's JS); every build input is an argument.
 9. **Stage + route**: copy `burro/BurroStage.tsx` and `src/routes/prototype.burro.tsx` (opaque canvas, keyed eye
@@ -50,18 +59,25 @@ changing anything; this file is the short version.
      stays at least 1.5 mesher cells high, or the lips fuse into a curtain when it opens.
    - Small props (a bell): few segments, and parts merged per material.
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
-    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc).
-    - Round 1 is a **variant round**: the builder makes 3 different takes (`?variant=A|B|C`) and comparison sheets,
-      the verifier recommends one, and the run **pauses** (`paused: true`). Show the user the `sheets` and the
-      verifier's pick, ask which variant (and any notes), then relaunch with
-      `{ ...args, ...result.resumeArgs, pick: { variant, notes } }`. The user's pick and notes outrank the verifier.
-    - Later rounds are **fix rounds**: the builder collapses to the winner and fixes at most 5 must-fix items
-      (tagged blocker / design / polish); the verifier compares against the previous round's images and names
-      regressions. It can ask for another variant round when a design choice is stuck.
-    - Stops at 7/10 with no blockers (7 = as finished as the approved siblings), on a plateau (the last two rounds
-      under 0.5 above the best before), or after 4 rounds. `userPick: 'never'` skips the pause.
-11. **Capture**: review the renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, check no
-    `variant` switch is left in the code, commit only your own files, show the user the sheet and score history,
+    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc; `bird: true`
+    for a bird, so every variant gets a flap render).
+    There is **no verifier**: the user is the judge.
+    - The builder makes 2–3 genuinely different variants (`?variant=A|B|C`), checks its own renders, and the run
+      **pauses** (`paused: true`) with `links` (one live URL per variant, e.g.
+      `http://localhost:3003/prototype/<name>?variant=B`, each with its one-line idea), comparison `sheets` and
+      `knownIssues`.
+    - Shape and colours are separate (`?palette=`): `?variant=B&palette=C` shows B's shape in C's colours, and the
+      mix sheet shows every pairing. The user usually picks this way (koi, cascabel, oso, xolo, pato).
+    - **Send the user the options**: every link as a clickable markdown link with its idea, the sheets (SendUserFile)
+      including the mix sheet, the known issues, and a note that any shape opens in another variant's colours;
+      `PushNotification` if they're away. Then stop and wait: don't pick, score or rank the variants for them.
+    - The user decides. Relaunch with `{ ...args, ...result.resumeArgs, pick: { variant, palette?, notes } }`: the
+      builder collapses to the pick, applies the notes, renders every view, and the run ends (`done: true`). That ends
+      the verification; no score, no fix rounds.
+    - Only if the user asks for another set of options, add `directions` to that relaunch: new variants branch from the
+      pick and it pauses again. A revision of an existing animal passes `task` (what the user asked for).
+11. **Capture**: look at the final renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, check no
+    `variant` or `palette` switch is left in the code, commit only your own files, send the user the final link and sheet,
     add the run to the loop history in the doc, record their feedback in memory and in the doc's pitfalls.
 
 ## Ground rules
@@ -72,3 +88,7 @@ changing anything; this file is the short version.
 - `pnpm exec tsc --noEmit -p .` must pass; CSS Modules only, never Tailwind; files marked PROTOTYPE.
 - The user's taste so far: soft continuous forms (no cubes), the tile mosaic with relief (no shells or strip
   textures), fluff only at the outline, features sculpted in, slim eye rims.
+- Proportions: the real animal's anatomy in the silhouette, stylised in the head, eyes and paper; but the feet stand
+  under the body's mass even where the real animal's sit further back (the pato), and signature features are sized
+  from the photos, not the brief's adjectives ("huge" ears came out too big on every xolo). Predators are sleek with
+  small, cool eyes and a flat mouth, not cute and plump (the tiburón).

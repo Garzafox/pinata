@@ -122,7 +122,7 @@ const HUMANO_ANIM: AnimSpec = {
   ],
 }
 
-function HumanoBody({ variant, anim, freeze }: { variant: HumanoVariant; anim: AnimControls; freeze: boolean }) {
+export function HumanoBody({ variant, anim, freeze }: { variant: HumanoVariant; anim: AnimControls; freeze: boolean }) {
   const h = useBaked('humano', variant)
   return h ? <HumanoModel h={h} anim={anim} freeze={freeze} /> : null
 }

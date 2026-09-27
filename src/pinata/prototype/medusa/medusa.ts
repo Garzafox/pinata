@@ -31,8 +31,9 @@ export const TILE_H = 0.025
 export const VOX = 0.02
 /** Mesher cell size. */
 const MESH_H = 0.011
-/** The body's simplification: under a mesher cell, the normals weighing 3, the ink 3 (the smooth dome keeps its shape). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.008, weights: { normal: 3, ink: 3 } }
+/** The body's simplification: about a mesher cell, the normals weighing 3, the ink 3 (the smooth dome keeps its shape).
+ * Looser than the other animals': the translucent bell is drawn three times a frame (see MedusaStage). */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.012, weights: { normal: 3, ink: 3 } }
 
 /** The three kept variants (the user's picks from round 2's shape × palette sheet), each a shape with a paint and a glass
  * (the stage's, see MedusaStage): CA 'Ortiga' (the sea-nettle bell and its 16 streamers of alternating lengths in the
@@ -473,7 +474,7 @@ interface Ribbon {
   across: 'tangent' | 'radial'
   /** phase for the sway and the roll */
   phase: number
-  /** section points per ring (6 or 8) */
+  /** section points per ring (4: a flat strip with square edges, the streamers; 8: rounded edges, the arms) */
   ring: number
   segs: number
 }
@@ -513,7 +514,8 @@ function ribbonFrames(rb: Ribbon) {
   return { pts, T, B, N }
 }
 
-/** The ribbon swept: a rounded-rectangle section (`ring` points: two rounded edges joined by flat faces) along the
+/** The ribbon swept: a rounded-rectangle section (`ring` points: two rounded edges joined by flat faces; 4, a plain
+ * rectangle, its sides halfway out to where the rounded edges reach, the width those read at) along the
  * frames, the width tapering root → tip and closing in a round tip, the outer edge frilled. Returns positions, each
  * vertex's share along the length and across the width (−1 … 1), and the index. */
 function sweepRibbon(rb: Ribbon) {
@@ -521,7 +523,7 @@ function sweepRibbon(rb: Ribbon) {
   const S = rb.shape
   const ring = rb.ring
   // the section: angles round each rounded edge (the +B edge, then the −B one)
-  const edge = ring === 8 ? [-Math.PI / 2, -Math.PI / 6, Math.PI / 6, Math.PI / 2] : [-Math.PI / 2, 0, Math.PI / 2]
+  const edge = ring === 8 ? [-Math.PI / 2, -Math.PI / 6, Math.PI / 6, Math.PI / 2] : ring === 6 ? [-Math.PI / 2, 0, Math.PI / 2] : [-Math.PI / 2, Math.PI / 2]
   const sec: { side: number; a: number }[] = [...edge.map((a) => ({ side: 1, a })), ...edge.map((a) => ({ side: -1, a: a + Math.PI }))]
   const pos: number[] = []
   const along: number[] = []
@@ -536,7 +538,7 @@ function sweepRibbon(rb: Ribbon) {
     const ht = Math.min(S.thick * 0.5, hw * 0.9) * (0.35 + 0.65 * tipK)
     const frill = S.ruffle[0] * Math.sin((2 * Math.PI * arc) / S.ruffle[1]) * smooth(0, 0.08, s) * tipK
     for (const { side, a } of sec) {
-      const c = side * Math.max(0, hw - ht)
+      const c = side * Math.max(0, hw - (ring === 4 ? 0.5 : 1) * ht)
       const bo = c + ht * Math.cos(a)
       const no = ht * Math.sin(a) + frill * Math.max(0, bo / (hw || 1)) ** 2
       const p = add(add(pts[i]!, B[i]!, bo), N[i]!, no)
@@ -850,7 +852,7 @@ export function buildMedusa(variant: Variant, flapSettings: OutlineFlapSettings,
     const root: V3 = [Math.cos(az) * rn, s.yRim + s.lobe.rise + 0.035, Math.sin(az) * rn]
     const h = hash(k, 3, 7, nl)
     const len = s.streamers.len[0] + (s.streamers.len[1] - s.streamers.len[0]) * (s.streamers.alternate ? (k % 2 ? 0.25 + 0.2 * h : 0.8 + 0.2 * h) : h)
-    const rb: Ribbon = { root, az, len, shape: s.streamers, across: 'tangent', phase: k * 2.3 + h * 3, ring: 6, segs: s.streamers.segs }
+    const rb: Ribbon = { root, az, len, shape: s.streamers, across: 'tangent', phase: k * 2.3 + h * 3, ring: 4, segs: s.streamers.segs }
     const body = pt.streamers[si % pt.streamers.length]!
     const nextTip = pt.streamers[(si + 1) % pt.streamers.length]!
     ribbons.push({

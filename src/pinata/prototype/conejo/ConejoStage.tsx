@@ -324,6 +324,17 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
 
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
 
+/**
+ * A conejo standing at `at` (world), turned `yaw` about y, moving on its own clock `anim` (it advances it), its eyes
+ * toward the camera at `cam`: for scenes with many piñatas (/prototype/zoo). Built with the three-quarter page's
+ * arguments, so it shares that page's baked model.
+ */
+export function ConejoPinata({ at, yaw, cam, anim, flaps, mesh }: { at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: ConejoMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, conejo: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <ConejoBody cfg={cfg} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 export function ConejoStage({
   view,
   freeze,

@@ -30,6 +30,7 @@ export const PINATAS = [
   { key: 'ciclope', label: 'Cíclope', to: '/prototype/ciclope' },
   { key: 'murcielago', label: 'Murciélago', to: '/prototype/murcielago' },
   { key: 'xexook', label: 'Xexook', to: '/prototype/xexook' },
+  { key: 'tiburon', label: 'Tiburón', to: '/prototype/tiburon' },
   { key: 'gorila', label: 'Gorila', to: '/prototype/gorila' },
   { key: 'cascabel', label: 'Cascabel', to: '/prototype/cascabel' },
   { key: 'manta', label: 'Manta', to: '/prototype/manta' },
@@ -40,18 +41,20 @@ export const PINATAS = [
   { key: 'oso', label: 'Oso', to: '/prototype/oso' },
   { key: 'xolo', label: 'Xolo', to: '/prototype/xolo' },
   { key: 'pato', label: 'Pato', to: '/prototype/pato' },
-  // the people, listed apart from the animals (see PINATA_GROUPS)
+  { key: 'rana', label: 'Rana', to: '/prototype/rana' },
+  // the people: one "Humans" entry in the switcher (see HUMANS_ENTRY)
   { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano', human: true },
   { key: 'mariachi', label: 'Mariachi', to: '/prototype/mariachi', human: true },
   { key: 'gente', label: 'Gente (candidates)', to: '/prototype/gente', human: true },
 ] as const
 export type PinataKey = (typeof PINATAS)[number]['key']
 
-/** the switcher's sections: the animals, then the people */
-const PINATA_GROUPS = [
-  { label: 'Animals', items: PINATAS.filter((p) => !('human' in p)) },
-  { label: 'Humans', items: PINATAS.filter((p) => 'human' in p) },
-]
+/** the switcher's animals, alphabetical (accents sorted as their letter) */
+const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'es')
+const ANIMALS = PINATAS.filter((p) => !('human' in p)).sort(byLabel)
+/** the people are one entry, "Humans": each human page's Variant picker switches between all of them (../humano/humans.ts) */
+const HUMANS_ENTRY = { key: 'humans', label: 'Humans', to: '/prototype/gente' }
+const isHuman = (key: string) => PINATAS.some((p) => p.key === key && 'human' in p)
 
 export interface AnimChannel {
   key: string
@@ -333,19 +336,18 @@ function AnimPanel({ spec, controls, variants, onChange }: { spec: AnimSpec; con
         <label className={s.field}>
           <span className={s.label}>Piñata</span>
           <select
-            value={spec.pinata}
+            value={isHuman(spec.pinata) ? HUMANS_ENTRY.key : spec.pinata}
             // a full page load: each study page builds its own scene and its own search params
-            onChange={(e) => window.location.assign(PINATAS.find((p) => p.key === e.target.value)!.to)}
+            onChange={(e) => window.location.assign([...ANIMALS, HUMANS_ENTRY].find((p) => p.key === e.target.value)!.to)}
           >
-            {PINATA_GROUPS.map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.items.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            <optgroup label="Animals">
+              {ANIMALS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </optgroup>
+            <option value={HUMANS_ENTRY.key}>{HUMANS_ENTRY.label}</option>
           </select>
         </label>
         {variants && variants.options.length > 1 && (

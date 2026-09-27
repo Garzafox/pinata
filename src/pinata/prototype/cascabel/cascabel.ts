@@ -28,6 +28,7 @@ import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../
 import { type Field, type Part, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
+import { RAT_BLOBS, RAT_FACE, RAT_PIVOT, RAT_SIDE, RAT_TOP, type Rata, buildRata } from './rata'
 import * as THREE from 'three'
 
 /** Paper tile size — the fox's paper. */
@@ -958,6 +959,8 @@ export interface Cascabel {
   /** the frame's start (rest x) and the head's centre (rest) */
   X0: number
   headC: V3
+  /** the jump clip's enemy, a paper rat (./rata.ts; the stage shows it in that clip only) */
+  rat: Rata
 }
 
 export function buildCascabel(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null = null): Cascabel {
@@ -1104,6 +1107,7 @@ export function buildCascabel(eyeScale: number, flapSettings: OutlineFlapSetting
     bite: fc.bite,
     X0: Y.X0,
     headC: Y.HC,
+    rat: buildRata(TILE_W, TILE_H, VOX),
   }
 }
 
@@ -1156,8 +1160,12 @@ export interface CascabelAmount {
   rate: number
   /** the jump's height (the coil and jump clips) */
   hop: number
+  /** the jump clip: how far ahead of the coil the rat stands */
+  rat: number
+  /** the spit clip: how far the venom flies (1 = as designed) */
+  venom: number
 }
-export const CASCABEL_AMOUNT: CascabelAmount = { body: 1, head: 1, tongue: 1, rattle: 1, jaw: 1, rate: 1, hop: 1 }
+export const CASCABEL_AMOUNT: CascabelAmount = { body: 1, head: 1, tongue: 1, rattle: 1, jaw: 1, rate: 1, hop: 1, rat: 1.9, venom: 1 }
 
 /** the display pose's shape: the fore body lifted in a low S (the head `neck` up), the body in a loose wide S on the
  * ground (`amp` rad of heading, a wavelength of `wave`), the tail's last `tailLen` curled up (`tail`) and to one side
@@ -1397,6 +1405,89 @@ export function eatPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUN
   }
 }
 
+/** one spit (s) */
+const SPIT = 4.6
+/** The spit clip's timing, for the stage: the venom leaves the fang tips from `spray[0]` to `spray[1]`; the splats on
+ * the ground fade out from `fade` to the end of the cycle; `open` is the moment mid-spray (screenshots). */
+export const SPIT_VENOM = { period: SPIT, spray: [1.42, 2.02] as [number, number], fade: 3.7, open: 1.75 }
+
+/**
+ * Spitting venom: the fore body rears up high and draws back into a tight S (the rattle up and buzzing a warning), a
+ * beat, then a short lunge forward with the jaw gaping and the fangs swung out while the venom jets from the fang tips
+ * (the stage draws it, SPIT_VENOM); the head recoils, a tongue flick, and it sinks back to the display pose.
+ */
+export function spitPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUNT): CascabelPose {
+  const L = sp.length
+  const u = (t * a.rate) % SPIT
+  const [s0, s1] = SPIT_VENOM.spray
+  const rear = keyed(
+    [
+      [0, 0],
+      [0.75, 1],
+      [3.2, 1],
+      [4.15, 0],
+    ],
+    u,
+  )
+  // the neck's S: folded back while it rears, flung open at the lunge (held through the spray), folded again after
+  const draw = keyed(
+    [
+      [0, 0],
+      [0.75, 1],
+      [1.28, 1],
+      [s0, -0.45],
+      [s1, -0.45],
+      [s1 + 0.5, 0.7],
+      [3.2, 0.7],
+      [4.15, 0],
+    ],
+    u,
+  )
+  const k = Math.max(0, draw)
+  const lunge = Math.max(0, -draw) / 0.45
+  const gape = keyed(
+    [
+      [0, 0],
+      [1.3, 0],
+      [s0 - 0.02, 1],
+      [s1, 1],
+      [s1 + 0.3, 0.15],
+      [s1 + 0.45, 0],
+    ],
+    u,
+  )
+  const pitch = keyed(
+    [
+      [0, 0],
+      [0.75, -0.08],
+      [1.28, -0.14],
+      [s0, 0.1],
+      [s1, 0.06],
+      [s1 + 0.5, -0.06],
+      [3.2, -0.06],
+      [4.15, 0],
+    ],
+    u,
+  )
+  const neck = DISPLAY.neck + a.body * (0.65 * rear - 0.12 * lunge)
+  const fold = a.body * (0.8 * k - 0.3 * lunge)
+  const heading = (s: number) => displayHeading(sp, DISPLAY.amp)(s) + fold * Math.sin(Math.PI * Math.min(1, s / 0.55)) * (s < 0.55 ? 1 : 0)
+  const anchor = Math.round(SPINE * 0.45)
+  const at = displayAnchor(sp, anchor)
+  const path = layPath(sp, heading, (s) => easeLift(s, L, neck, DISPLAY.neckTo * (1 + 0.55 * rear), DISPLAY.tail + a.rattle * 0.12 * rear, DISPLAY.tailLen + 0.15 * rear), anchor, at)
+  const buzz = a.rattle * (0.2 * smooth(0.4, 0.8, u) * (1 - smooth(3.2, 3.7, u)) + 0.03)
+  const [out, flick] = flickAt(u - 2.75)
+  return {
+    path,
+    head: [0, a.head * pitch, 0],
+    jaw: a.jaw * 1.3 * gape,
+    tongue: a.tongue * out,
+    flick: a.tongue * flick,
+    rattle: [DISPLAY.rattle + a.rattle * 0.4 * rear, buzz * Math.sin(u * 2 * Math.PI * 19)],
+    bulge: [0, 0],
+  }
+}
+
 /** the jaw's rest turn (rad) past shut: presses the lower lip up under the upper, so the seam stays a line */
 const JAW_SHUT = 0.012
 
@@ -1486,8 +1577,9 @@ export function blinkAt(t: number): number {
 }
 
 // ── coil and jump (pass 3; one take since pass 4) ─────────────────────────────────────────────────────────
-/** The coil clip winds into a flat spiral on the ground (the cinnamon roll); the jump clip gathers into the defensive
- * pile and strike-lunges out of it. The model, the paint and the other clips are untouched by them. */
+/** The coil clip winds into a flat spiral on the ground (the cinnamon roll); the jump clip (pass 5, its own section
+ * below) coils up into it or into the defensive pile and leaps from there. The model, the paint and the other clips are
+ * untouched by them. */
 
 /**
  * A pose's shape in the chain's own terms: each bone's heading (`th`, rad, as layPath's: π = toward −x; unwrapped along
@@ -1679,18 +1771,18 @@ function faceForward(P: V3[], c: [number, number]): V3[] {
 /** the spiral's inner radius and the gap between turns; the head's root (x) and its lift on top, the neck's handle; the
  * tail's lift over its last `tailLen` */
 const SPIRAL = { r0: 0.2, gap: 0.055, root: 0.1, rest: 0.29, neck: 0.11, tail: 0.16, tailLen: 0.5 }
-function spiralCoil(sp: Spine): V3[] {
+function spiralCoil(sp: Spine, S: typeof SPIRAL = SPIRAL): V3[] {
   const L = sp.length
-  const S0: V3 = [-SPIRAL.r0, 0, 0]
-  const neck = bezier([SPIRAL.root, SPIRAL.rest, 0], [-SPIRAL.neck, 0, 0], S0, [0, 0, -SPIRAL.neck], 40)
+  const S0: V3 = [-S.r0, 0, 0]
+  const neck = bezier([S.root, S.rest, 0], [-S.neck, 0, 0], S0, [0, 0, -S.neck], 40)
   const s0 = polyLength(neck)
-  const spiral = spiralCurve(sp, [0, 0], SPIRAL.r0, Math.PI, 1, s0, L + 0.3, SPIRAL.gap)
-  spiral.pts.forEach((p, j) => (p[1] = SPIRAL.tail * smooth(L - SPIRAL.tailLen, L, spiral.arc[j]!) ** 1.6))
+  const spiral = spiralCurve(sp, [0, 0], S.r0, Math.PI, 1, s0, L + 0.3, S.gap)
+  spiral.pts.forEach((p, j) => (p[1] = S.tail * smooth(L - S.tailLen, L, spiral.arc[j]!) ** 1.6))
   return faceForward(followCurve(sp, [...neck, ...spiral.pts.slice(1)]), [0, 0])
 }
 
 /**
- * The jump's pile, the defensive coil it strikes from. From the tail: its end stands up in the middle (the rattle up out
+ * The defensive pile, the coil jump B springs from. From the tail: its end stands up in the middle (the rattle up out
  * of the pile), runs down and out into a spiral on the ground winding outward, then climbs onto the turn inside it (a
  * second ring stacked on the first) and rises from the top of the pile in an S, the head up and cocked, facing out.
  */
@@ -1744,14 +1836,24 @@ interface Held {
   shape: Shape
 }
 const heldMemo = new WeakMap<Spine, Map<string, Held>>()
-/** the coil ('coil') or the jump's pile ('pile') laid at COIL_AT (memoized per spine), and the display pose's shape
- * ('display') */
-function held(sp: Spine, key: 'coil' | 'pile' | 'display'): Held {
+/** the held poses, laid where they sit: the coil clip's spiral ('coil', at COIL_AT), the display pose ('display'), and
+ * the jump's coils (at JUMP_AT: see the jump section) */
+const HELD = {
+  coil: (sp: Spine) => shiftPath(spiralCoil(sp), COIL_AT),
+  display: (sp: Spine) => displayPose(sp).path,
+  jumpCoil: (sp: Spine) => shiftPath(spiralCoil(sp), JUMP_AT),
+  jumpLoaded: (sp: Spine) => shiftPath(spiralCoil(sp, LOADED), JUMP_AT),
+  jumpRaised: (sp: Spine) => shiftPath(spiralCoil(sp, RAISED), JUMP_AT),
+  jumpPile: (sp: Spine) => shiftPath(pileCoil(sp), JUMP_AT),
+}
+type HeldKey = keyof typeof HELD
+/** a held pose and its shape (memoized per spine) */
+function held(sp: Spine, key: HeldKey): Held {
   let map = heldMemo.get(sp)
   if (!map) heldMemo.set(sp, (map = new Map()))
   const hit = map.get(key)
   if (hit) return hit
-  const path = key === 'display' ? displayPose(sp).path : shiftPath(key === 'coil' ? spiralCoil(sp) : pileCoil(sp), COIL_AT)
+  const path = HELD[key](sp)
   const h = { path, shape: shapeOf(sp, path) }
   map.set(key, h)
   return h
@@ -1841,115 +1943,468 @@ export function coilPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOU
   }
 }
 
-/** The strike: the rattle's raise and lean aside (lower than the coil clip's and turned off the body's path, so the body
- * rearing and swinging past it never touches it), the chain point that stays in the coil (the tail's last turn), where
- * it aims (rad from +x toward +z: at the three-quarter camera), where the pile sits (x, back from COIL_AT:
- * the lunge reaches far), how high it rears (over `rise` of its length) and arcs, the strike's timing (rearing up, swinging
- * out, the gape: keyed 0 … 1), and how far back from the anchor the body turns to run out */
-const STRIKE = {
-  rattle: 0.1,
-  lean: 0.6,
-  anchor: 19,
-  aim: 0.35,
-  back0: -0.55,
-  H: 0.55,
-  rise: 0.8,
-  arc: 0.4,
-  up: [
-    [0.7, 0],
-    [1.0, 1],
-    [2.35, 1],
-    [2.65, 0],
-  ] as [number, number][],
-  out: [
-    [1.0, 0],
-    [1.4, 1],
-    [1.95, 1],
-    [2.35, 0],
-  ] as [number, number][],
-  gape: [
-    [1.15, 0],
-    [1.4, 1],
-    [1.9, 1],
-    [2.15, 0],
-  ] as [number, number][],
-  blend: 0.55,
+// ── the jump (pass 5): coil up, leap, bite the rat, land ─────────────────────────────────────────────────────
+/**
+ * The jump clip, three takes of one story (?variant=A|B|C): lying where the last jump landed, the snake winds into a
+ * coil and loads, leaps (the whole body off the ground), bites the rat standing `a.rat` ahead of the coil, lands and
+ * settles back where it began, so the clip loops; the rat's reaction is ratPose. Laid as the coil clip is: Shapes
+ * (per-bone headings and lifts) mixed bone by bone and laid at the exact bone lengths; in the air the body is a Flight
+ * (the head's place, the plan heading it trails in, a lift profile along it, a wave running down it), so it squashes and
+ * stretches in its curve only, never in its bones.
+ */
+export type JumpVariant = 'A' | 'B' | 'C'
+
+/** where the jump's coils sit (x, z): back from the views' middle, so the leap and the rat fit in the frame beside it */
+const JUMP_AT: [number, number] = [-0.35, -0.16]
+/** the rat's distance ahead of the coil (+x) by default: the panel's Enemy distance */
+export const RAT_DIST = CASCABEL_AMOUNT.rat
+/** the snout's reach ahead of chain point 0, and the head's middle over it (rest) */
+const SNOUT = 0.52
+const HEAD_MID = 0.02
+/** A's loaded spiral (the turns pressed together, the head drawn back and down onto them); C's raised one (the neck up
+ * in a curve over the coil, the head high) */
+const LOADED: typeof SPIRAL = { ...SPIRAL, gap: 0.045, root: -0.06, rest: 0.33, neck: 0.1 }
+const RAISED: typeof SPIRAL = { ...SPIRAL, root: 0.04, rest: 0.46, neck: 0.06 }
+
+/** where the rat stands (its pivot's x, z at y = 0) */
+const ratHome = (a: CascabelAmount): [number, number] => [JUMP_AT[0] + a.rat, JUMP_AT[1]]
+
+interface Flight {
+  /** chain point 0's place (x, z) and the plan heading the body trails in (rad, as layPath's: π = back toward −x) */
+  x: number
+  z: number
+  th: number
+  /** the lift over rest at the head, the middle and the tail (a parabola along the body through the three) */
+  lift: V3
+  /** a wave running down the body: its heading amplitude (rad), wavelength and phase */
+  wave?: V3
+}
+function flightShape(sp: Spine, F: Flight): Shape {
+  const L = sp.length
+  const [h, m, t] = F.lift
+  const lift = (s: number) => {
+    const u = s / L
+    return h * 2 * (u - 0.5) * (u - 1) - m * 4 * u * (u - 1) + t * 2 * u * (u - 0.5)
+  }
+  const w = F.wave
+  return {
+    th: sp.s.slice(1).map((s1, i) => {
+      const s = (sp.s[i]! + s1) / 2
+      return F.th + (w ? w[0] * smooth(0, 0.5, s) * Math.sin((2 * Math.PI * s) / w[1] - w[2]) : 0)
+    }),
+    lift: sp.s.map(lift),
+  }
+}
+
+/** `k` of the way from shape a to b (0 … 1), bone by bone: with `spread` one end leads (the head's, or with `fromTail`
+ * the tail's; the other end starts `spread` later), each point's lift led by `lead` (see Wind); b's headings are turned
+ * by whole turns to meet a's at bone `alignAt` */
+function mixShape(sp: Spine, a: Shape, b: Shape, k: number, spread = 0, lead = 1, fromTail = false, alignAt = 0): Shape {
+  const L = sp.length
+  const turn = 2 * Math.PI * Math.round((a.th[alignAt]! - b.th[alignAt]!) / (2 * Math.PI))
+  const at = (s: number) => k * (1 + spread) - spread * (fromTail ? 1 - s / L : s / L)
+  return {
+    th: a.th.map((th, i) => th + (b.th[i]! + turn - th) * smooth(0, 1, at((sp.s[i]! + sp.s[i + 1]!) / 2))),
+    lift: a.lift.map((l, i) => l + (b.lift[i]! - l) * smooth(0, 1, at(sp.s[i]!) * lead)),
+  }
+}
+
+/** a path's centre in the ground plane (x, z), each point weighed by the body's girth there */
+function centre(P: V3[]): [number, number] {
+  let x = 0
+  let z = 0
+  let w = 0
+  P.forEach((p, i) => {
+    const r = i < P.length - 1 ? 1 - i / P.length : 0.2
+    x += p[0] * r
+    z += p[2] * r
+    w += r
+  })
+  return [x / w, z / w]
+}
+
+/** A quadratic Bézier from a to b through the handle c, at k (0 … 1). */
+const quad = (a: number, c: number, b: number, k: number) => (1 - k) * (1 - k) * a + 2 * k * (1 - k) * c + k * k * b
+/** a heading brought into (−π, π] */
+const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
+
+/** One take's timing (s, within its period) and its coils: lying until wind[0], winding into `coil` by wind[1] (as
+ * `how`), then into `loaded` by `load`; off the ground at `launch`, uncoiling over `unwind` (the head's end `spread`
+ * ahead of the tail's), the bite, down at `land`, settled into its landed shape by `settle`. The rat is back home by
+ * `home` (it gets up at `up`). */
+interface Take {
+  period: number
+  wind: [number, number]
+  coil: HeldKey
+  how: Wind & { fromTail: boolean }
+  load: number
+  loaded: HeldKey
+  launch: number
+  unwind: number
+  /** the uncoiling's easing: 0 = smooth in and out, else 1 − (1 − t)^ease (fastest at the start, while it's small) */
+  ease: number
+  spread: number
+  /** the uncoiling: from the tail's end (else the head's), each point's lift `lead`ing its heading, the body placed by
+   * its centre ('centre'), or paid out head first off the coil as off a spool ('payout': the head on its path) */
+  fromTail: boolean
+  lead: number
+  place: 'centre' | 'payout'
+  bite: number
+  land: number
+  settle: number
+  up: number
+  home: number
+}
+const TAKES: Record<JumpVariant, Take> = {
+  // A 'Flecha': the flat spiral wound in fast, pressed down, then a low fast arrow
+  A: { period: 6.2, wind: [0.25, 1.35], coil: 'jumpCoil', how: { ...WIND_COIL, lead: 2, fromTail: false }, load: 1.95, loaded: 'jumpLoaded', launch: 2.05, unwind: 0.5, ease: 0, spread: 0, fromTail: false, lead: 1, place: 'payout', bite: 2.6, land: 2.95, settle: 3.6, up: 0.45, home: 1.7 },
+  // B 'Resorte alto': the defensive pile, rattle buzzing, then a high parabola down onto the rat
+  B: { period: 7.2, wind: [0.25, 2.0], coil: 'jumpPile', how: { ...WIND_PILE, fromTail: true }, load: 2.1, loaded: 'jumpPile', launch: 2.7, unwind: 0.5, ease: 1.5, spread: 0.3, fromTail: false, lead: 1, place: 'centre', bite: 3.55, land: 3.85, settle: 4.6, up: 0.45, home: 1.8 },
+  // C 'Latigazo': the flat spiral, the head raised over it, then uncoiling like a whip into a rising leap
+  C: { period: 7.4, wind: [0.25, 1.4], coil: 'jumpCoil', how: { ...WIND_COIL, lead: 2, fromTail: false }, load: 2.0, loaded: 'jumpRaised', launch: 2.15, unwind: 0.45, ease: 0, spread: 0, fromTail: false, lead: 1, place: 'payout', bite: 2.62, land: 3.05, settle: 5.4, up: 0.45, home: 1.7 },
+}
+
+/** the clip's length (s) for a take */
+export const jumpPeriod = (v: JumpVariant) => TAKES[v].period
+
+/** the landed shapes: A stretched out with a gentle wave; B a loose S; C a low S, the head up a little, the tail's end
+ * raised (and `proud`, its triumph: the head and the tail up high) */
+function landedShape(sp: Spine, v: JumpVariant, proud = 0): Shape {
+  const L = sp.length
+  const th = (s: number) =>
+    v === 'A'
+      ? Math.PI + 0.2 * smooth(0.5, 1.3, s) * Math.sin((2 * Math.PI * (s - 0.5)) / 2.0)
+      : v === 'B'
+        ? Math.PI + 0.75 * smooth(0.2, 0.6, s) * Math.sin((2 * Math.PI * (s - 0.3)) / 2.1)
+        : Math.PI + 0.55 * smooth(0.2, 0.7, s) * Math.sin((2 * Math.PI * (s - 0.25)) / 2.3)
+  const neck = v === 'A' ? 0.02 : v === 'B' ? 0.08 : 0.12 + 0.22 * proud
+  const tail = v === 'C' ? 0.12 + 0.3 * proud : 0.08
+  return {
+    th: sp.s.slice(1).map((s1, i) => th((sp.s[i]! + s1) / 2)),
+    lift: sp.s.map((s) => easeLift(s, L, neck, 0.6, tail, 0.6)),
+  }
+}
+
+interface Leap {
+  F: Flight
+  /** the head's pitch (+ = snout up) and how much of its turn is aimed at the rat (0 … 1, else along the neck) */
+  pitch: number
+  aim: number
+}
+
+/** where the head is in the air (chain point 0), `u` s into the take (launch ≤ u ≤ land), and the flight's shape */
+function leap(v: JumpVariant, u: number, sp: Spine, a: CascabelAmount, H0: V3): Leap {
+  const T = TAKES[v]
+  const R = ratHome(a)
+  const y0 = sp.chain[0]![1]
+  const hop = a.hop
+  const k = Math.min(1, (u - T.launch) / (T.bite - T.launch))
+  const d = Math.max(0, (u - T.bite) / (T.land - T.bite))
+  const air = u < T.bite
+  if (v === 'A') {
+    // level with the rat's face at the bite, a flat arc up to it; the body a straight arrow behind the head
+    const bx = R[0] - RAT_FACE[0] + 0.07 - SNOUT
+    const by = RAT_FACE[1] - y0 - HEAD_MID
+    // (the arrow's line: the stretch paid out off the coil lies on it; level with the rat's face by the bite)
+    const x = air ? H0[0] + (bx - H0[0]) * (1 - (1 - k) ** 1.6) : bx + 0.12 * d
+    const h = air ? quad(H0[1], H0[1] + 0.25 * hop, by, k) : quad(by, by * 0.95, 0, d)
+    const m = air ? quad(0.28, by + 0.2 * hop, by, k) : quad(by, by * 0.95, 0, d)
+    const t = air ? quad(0.28, by + 0.12 * hop, by * 0.9, k) : quad(by * 0.9, by * 0.9, 0, d)
+    return { F: { x, z: H0[2] + (R[1] - H0[2]) * smooth(0, 0.8, k), th: Math.PI, lift: [h, m, t] }, pitch: air ? 0.08 * (1 - k) : -0.05 * (1 - d), aim: smooth(0, 0.6, k) * (1 - d) }
+  }
+  if (v === 'B') {
+    // a high parabola, the body arched with it, coming down onto the rat's head nose first
+    const p = -0.75
+    const bx = R[0] - RAT_TOP[0] - SNOUT * Math.cos(p)
+    const by = RAT_TOP[1] + 0.03 - SNOUT * Math.sin(p) - y0
+    const x = air ? H0[0] + (bx - H0[0]) * k : bx + 0.18 * d
+    const top = by + 1.5 * hop
+    const h = air ? quad(H0[1], top, by, k) : quad(by, by * 0.5, 0, d)
+    // (the middle over the head rising as it turns over the top; the tail trailing low early, high late)
+    const mid = air ? h + quad(-0.1, 0.5, 0.3, k) * Math.min(1, hop + 0.3) : quad(by + 0.3, 0.2, 0, d)
+    const tail = air ? Math.max(0.02, h + quad(-0.45, 0.15, 0.05, k) * Math.min(1, hop + 0.3)) : quad(by + 0.05, 0.1, 0, d)
+    return { F: { x, z: H0[2] + (R[1] - H0[2]) * k, th: Math.PI, lift: [h, Math.max(0.02, mid), tail] }, pitch: air ? quad(0.35, 0.2, p, k) : p * (1 - smooth(0, 1, d)), aim: smooth(0, 0.4, k) * (1 - d) }
+  }
+  // C: uncoiling into a rising leap, a wave cracking down the body; the bite meets the rat at the top of its hop
+  const bx = R[0] - RAT_FACE[0] + 0.07 - SNOUT
+  const by = RAT_FACE[1] + RAT_HOP - y0 - HEAD_MID
+  const x = air ? H0[0] + (bx - H0[0]) * (1 - (1 - k) ** 2) : bx + 0.1 * d
+  const h = air ? quad(H0[1], by + 0.25 * hop, by, k) : quad(by, by * 0.6, 0, d)
+  const mid = air ? quad(0, 0.55 * hop + 0.1, 0.4, k) : quad(0.4, 0.2, 0, d)
+  const tail = air ? quad(0, 0.4 * hop + 0.05, 0.22, k) : quad(0.22, 0.1, 0, d)
+  const env = smooth(T.launch, T.launch + 0.2, u) * (1 - smooth(T.bite, T.land + 0.1, u))
+  return {
+    F: { x, z: H0[2] + (R[1] - H0[2]) * smooth(0, 0.8, k), th: Math.PI, lift: [h, mid, tail], wave: [0.5 * env, 1.5, 2 * Math.PI * 2.4 * (u - T.launch)] },
+    pitch: air ? quad(0.35, 0.3, 0.05, k) : 0.05 * (1 - d),
+    aim: smooth(0.2, 0.8, k) * (1 - d),
+  }
+}
+
+/** the arc length paid out at `tau` of the uncoiling (0 … 1): the spool's turn (the headings' total change along the
+ * body, measured to arc length p) runs at an even eased rate over the first PAYOUT.spin, then p runs on past the tail */
+function payoutAt(sp: Spine, thAt: (s: number) => number, tau: number) {
+  const L = sp.length
+  const P = PAYOUT
+  const N = 180
+  let total = 0
+  const cum = [0]
+  for (let j = 1; j <= N; j++) {
+    total += Math.abs(thAt((j * L) / N) - thAt(((j - 1) * L) / N))
+    cum.push(total)
+  }
+  if (tau >= P.spin) return L + P.extra * smooth(P.spin, 1, tau)
+  const want = total * smooth(0, 1, tau / P.spin) ** 0.8
+  const j = Math.max(1, cum.findIndex((c) => c >= want))
+  const c0 = cum[j - 1]!
+  const c1 = cum[j]!
+  return ((j - 1 + (c1 > c0 ? (want - c0) / (c1 - c0) : 1)) * L) / N
+}
+
+/** how far over the coil's turns a stretch paid out off it rides (lift over the spool, rising over `rise`, down to the
+ * flight's lift from `over` to `over` + `blend` beyond the payout point, and gone when less than `turn` is left to pay
+ * out), how far p runs on past the tail and when (`spin`), and how high the spool springs */
+const PAYOUT = { clear: 0.36, rise: 0.35, over: 0.9, blend: 0.5, extra: 1.45, spin: 0.75, lift: 0.2, turn: 0.9 }
+
+/**
+ * A's uncoiling: the body paid out head first off the coil as off a spool, `u` s into the take. The coil still wound
+ * (behind the payout point, arc length p) keeps its shape, turned as a whole so that the stretch paid out leaves it
+ * straight along the flight (a spool turning as the tape comes off it), and rises off the ground; the stretch paid out
+ * rides `clear` over the turns it crosses, then lies on the flight's lift. p runs past the tail's end, so by the end of
+ * the uncoiling the shape is the flight's exactly.
+ */
+function payout(sp: Spine, coil: Shape, fl: Shape, u: number, T: Take): Shape {
+  const Lb = sp.length
+  const P = PAYOUT
+  const tau = Math.min(1, Math.max(0, (u - T.launch) / T.unwind))
+  // the coil's heading at arc length s (its bones' headings at their middles, joined smoothly: a step would turn the
+  // spool in jumps)
+  const n = coil.th.length
+  const mid = (i: number) => (sp.s[i]! + sp.s[i + 1]!) / 2
+  const thAt = (s: number) => {
+    if (s <= mid(0)) return coil.th[0]!
+    for (let i = 1; i < n; i++) if (s <= mid(i)) return coil.th[i - 1]! + ((coil.th[i]! - coil.th[i - 1]!) * (s - mid(i - 1))) / (mid(i) - mid(i - 1))
+    return coil.th[n - 1]!
+  }
+  // how far it has paid out: the spool turns at an even rate (its tight inner turns go slowly, the loose outer ones
+  // fast), over the first `spin` of the uncoiling; then the rest runs out straight
+  const p = payoutAt(sp, thAt, tau)
+  const liftAt = (s: number) => {
+    for (let i = 1; i < sp.s.length; i++) if (s <= sp.s[i]!) return coil.lift[i - 1]! + ((coil.lift[i]! - coil.lift[i - 1]!) * (s - sp.s[i - 1]!)) / (sp.s[i]! - sp.s[i - 1]!)
+    return coil.lift[coil.lift.length - 1]!
+  }
+  const turn = Math.PI - thAt(Math.min(p, Lb))
+  // (the spool springs up off the ground; the stretch paid out rides over it while there are turns left to cross)
+  const spool = P.lift * smooth(0, 0.3, tau)
+  const base = liftAt(Math.min(p, Lb)) + spool
+  const clear = P.clear * smooth(0, P.turn, Lb - p)
+  return {
+    th: coil.th.map((th, i) => {
+      const s = (sp.s[i]! + sp.s[i + 1]!) / 2
+      return s < p ? fl.th[i]! + (Math.PI - fl.th[i]!) * (1 - smooth(P.over, P.over + P.blend, p - s)) : th + turn
+    }),
+    lift: coil.lift.map((l, i) => {
+      const s = sp.s[i]!
+      if (s >= p) return l + spool
+      const d = p - s
+      const w = smooth(P.over, P.over + P.blend, d)
+      // (never lower than it lay in the coil: the neck across the top stays up)
+      return Math.max(l + spool, base + clear * smooth(0, P.rise, d)) * (1 - w) + fl.lift[i]! * w
+    }),
+  }
+}
+
+/** the landed pose's head (chain point 0: x, z) after the slide */
+function landedAt(v: JumpVariant, sp: Spine, a: CascabelAmount): [number, number] {
+  const T = TAKES[v]
+  const H0 = held(sp, T.loaded).path[0]!
+  const F = leap(v, T.land, sp, a, [H0[0], 0, H0[2]]).F
+  return [F.x + (v === 'A' ? 0.22 : 0.06), F.z]
 }
 
 /**
- * The strike, on its own clock `u` (the pile held before 0.7 and after 2.65): a strike-lunge out of the pile. The
- * front two-thirds shoots forward and up in an arc, clear of the ground (only the tail's last turn stays down), the
- * mouth gaping, fangs out, mid-flight; then it snaps back into the pile and buzzes (× `buzzK`). `a.hop` the arc's height, `a.jaw` the gape.
+ * The jump (see the section's note): `v` the take, `a.hop` how high it leaps, `a.rat` how far the rat stands, `a.jaw`
+ * the gape, `a.rattle` the buzz.
  */
-function strikePose(u: number, sp: Spine, a: CascabelAmount, buzzK: number): CascabelPose {
-  const J = STRIKE
-  const c = held(sp, 'pile')
-  // it rears up first (the lifts), then swings out (the headings), so the swinging body passes over the pile; back in
-  // the same order reversed
-  const kUp = keyed(J.up, u)
-  const kOut = keyed(J.out, u)
-  const k = 0.5 * (kUp + kOut)
-  const sa = sp.s[J.anchor]!
-  // the lunge: from the anchor the body rises and turns to run straight out (toward `aim`), arcing up over its length
-  const ref = c.shape.th[J.anchor - 1]!
-  const out = Math.PI + J.aim + 2 * Math.PI * Math.round((ref - Math.PI - J.aim) / (2 * Math.PI))
-  const lunge: Shape = {
-    th: c.shape.th.map((th, i) => (i >= J.anchor ? th : th + (out - th) * smooth(sa, sa - J.blend, sp.s[i]!))),
-    lift: c.shape.lift.map((l, i) =>
-      i >= J.anchor ? l : Math.min(1, a.hop) * (J.H * smooth(0, J.rise, sa - sp.s[i]!) + J.arc * Math.sin(Math.PI * Math.min(1, (sa - sp.s[i]!) / sa))),
-    ),
+export function jumpPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUNT, v: JumpVariant = 'A'): CascabelPose {
+  const T = TAKES[v]
+  const u = (t * a.rate) % T.period
+  const coil = held(sp, T.coil)
+  const loaded = held(sp, T.loaded)
+  const end = landedAt(v, sp, a)
+  const landed = landedShape(sp, v)
+  const landedPath = layShape(sp, landed, 0, end)
+  const H0: V3 = [loaded.path[0]![0], loaded.shape.lift[0]!, loaded.path[0]![2]]
+  let path: V3[]
+  let yaw: number | null = null
+  let pitch = 0
+  let gape = 0
+  // the rattle's raise and its buzz (0 … 1)
+  let raise = DISPLAY.rattle
+  let buzz = 0
+  if (u < T.load) {
+    // winding in from where it lay, then loading
+    const k = smooth(T.wind[0], T.wind[1], u)
+    const W = T.how
+    if (u < T.wind[1]) {
+      const sh = mixShape(sp, landed, coil.shape, k, W.spread, W.lead, W.fromTail)
+      const a0 = landedPath[W.anchor]!
+      const b0 = coil.path[W.anchor]!
+      const m = smooth(0, 1, k)
+      path = layShape(sp, sh, W.anchor, [a0[0] + (b0[0] - a0[0]) * m, a0[2] + (b0[2] - a0[2]) * m])
+    } else {
+      const kl = smooth(T.wind[1], T.load, u)
+      const a0 = coil.path[COIL_ANCHOR]!
+      const b0 = loaded.path[COIL_ANCHOR]!
+      path = layShape(sp, mixShape(sp, coil.shape, loaded.shape, kl), COIL_ANCHOR, [a0[0] + (b0[0] - a0[0]) * kl, a0[2] + (b0[2] - a0[2]) * kl])
+    }
+    raise += (COIL_RATTLE - DISPLAY.rattle) * k
+    pitch = v === 'A' ? -0.06 * smooth(T.wind[1], T.load, u) : v === 'B' ? 0.12 * k : 0.1 * smooth(T.wind[1], T.load, u)
+  } else if (u < T.launch) {
+    // loaded: holding still, the rattle buzzing
+    path = loaded.path
+    raise = COIL_RATTLE
+    buzz = smooth(T.load - 0.2, T.load, u) * (1 - smooth(T.launch - 0.08, T.launch, u))
+    pitch = v === 'A' ? -0.06 : v === 'B' ? 0.12 : 0.1
+  } else if (u < T.land) {
+    // in the air: uncoiling out of the loaded coil into the flight, the head placed on its path
+    const L = leap(v, u, sp, a, H0)
+    const tu = Math.min(1, Math.max(0, (u - T.launch) / T.unwind))
+    const k = T.ease ? 1 - (1 - tu) ** T.ease : smooth(0, 1, tu)
+    const fl = flightShape(sp, L.F)
+    if (T.place === 'payout') path = layShape(sp, payout(sp, loaded.shape, fl, u, T), 0, [L.F.x, L.F.z])
+    else {
+      const sh = mixShape(sp, loaded.shape, fl, k, T.spread, T.lead, T.fromTail)
+      // (placed by its centre, which slides from the coil's to where the flight has it: the coil opens out round its
+      // own weight, and by the end of the uncoiling the head is on its path)
+      const c0 = centre(loaded.path)
+      const f0 = centre(layShape(sp, fl, 0, [L.F.x, L.F.z]))
+      const P = layShape(sp, sh, COIL_ANCHOR, [0, 0])
+      const c = centre(P)
+      path = shiftPath(P, [c0[0] + (f0[0] - c0[0]) * k - c[0], c0[1] + (f0[1] - c0[1]) * k - c[1]])
+    }
+    yaw = wrap(faceYaw(path)) * (1 - L.aim)
+    pitch = L.pitch
+    // (dropped out of the way at once as the coil opens: the turns sweep over where it stood; back up by the landing)
+    raise = v === 'B' ? COIL_RATTLE + (DISPLAY.rattle - COIL_RATTLE) * k : COIL_RATTLE + (0.1 - COIL_RATTLE) * smooth(T.launch - 0.1, T.launch + 0.06, u) + (DISPLAY.rattle - 0.1) * smooth(T.bite, T.land, u)
+    gape = keyed([[T.launch + 0.12, 0], [T.bite - 0.06, 1], [T.bite + 0.14, 1], [T.land, 0]], u)
+  } else {
+    // down: sliding on to a stop and settling into the landed shape (C first bounces and rattles in triumph)
+    const Lg = leap(v, T.land, sp, a, H0)
+    const k = smooth(T.land, T.settle, u)
+    const slide = v === 'A' ? 1 - (1 - Math.min(1, (u - T.land) / 0.5)) ** 2 : smooth(T.land, T.land + 0.3, u)
+    const at: [number, number] = [Lg.F.x + (end[0] - Lg.F.x) * slide, Lg.F.z + (end[1] - Lg.F.z) * slide]
+    let to = landed
+    if (v === 'C') {
+      // a bounce off the ground, then the triumph: head and tail up, rattling, before settling down
+      const proud = smooth(T.land + 0.3, T.land + 0.7, u) * (1 - smooth(T.settle - 0.8, T.settle, u))
+      to = landedShape(sp, v, proud)
+      buzz = smooth(T.land + 0.6, T.land + 0.8, u) * (1 - smooth(T.settle - 1.0, T.settle - 0.8, u))
+      raise = DISPLAY.rattle + (1.1 - DISPLAY.rattle) * proud
+      pitch = 0.25 * proud
+    } else raise = DISPLAY.rattle
+    const kc = v === 'C' ? smooth(T.land, T.land + 0.6, u) : k
+    const sh = mixShape(sp, flightShape(sp, { ...Lg.F, lift: [0, 0, 0] }), to, kc)
+    if (v === 'C') {
+      const bounce = 0.12 * Math.min(1, a.hop) * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - T.land) / 0.32)))
+      sh.lift = sh.lift.map((l) => l + bounce)
+    }
+    path = layShape(sp, sh, 0, at)
   }
-  const sh: Shape = {
-    th: c.shape.th.map((th, i) => th + (lunge.th[i]! - th) * (i >= J.anchor ? 0 : kOut)),
-    lift: c.shape.lift.map((l, i) => l + (lunge.lift[i]! - l) * (i >= J.anchor ? 0 : kUp)),
-  }
-  const at = c.path[J.anchor]!
-  const path = layShape(sp, sh, J.anchor, [at[0] + J.back0, at[2]])
-  const gape = keyed(J.gape, u)
-  // (the buzz stops before it rears, and starts again once it has settled)
-  const buzz = buzzK * (1 - Math.max(keyed(J.up, u + 0.25), keyed(J.up, u - 0.3)))
+  // a flick now and then while lying out or coiled
+  const [out, flick] = u < T.launch - 0.3 ? flickAt((u % 2.2) - 0.9) : u > T.settle ? flickAt(((u - T.settle) % 2.2) - 0.5) : [0, 0]
   return {
     path,
-    head: [faceYaw(path), a.head * (0.1 * (1 - k) - 0.15 * k), a.head * 0.14 * (1 - k)],
-    jaw: a.jaw * 1.2 * gape,
-    tongue: 0,
-    flick: 0,
-    rattle: [J.rattle, J.lean + a.rattle * 0.22 * buzz * Math.sin(u * 2 * Math.PI * 19)],
+    head: [yaw ?? faceYaw(path), a.head * pitch, 0],
+    jaw: a.jaw * 1.25 * gape,
+    tongue: a.tongue * out,
+    flick: a.tongue * flick,
+    rattle: [raise + a.rattle * 0.12 * buzz, a.rattle * 0.26 * buzz * Math.sin(u * 2 * Math.PI * 19)],
     bulge: [0, 0],
   }
 }
 
-/** the jump's cycle (s): lying out until wind[0], winding into the pile by wind[1], the strike (its own clock run from
- * strike[0] to strike[1]: the pile held a moment either side of it), unwinding by `unwind`, lying out to `period` */
-const JUMP = { wind: [0.3, 2.4] as [number, number], strike: [0.4, 3.0] as [number, number], unwind: 7.4, period: 7.6 }
+// ── the rat's part ──────────────────────────────────────────────────────────────────────────────────────────
+/** the rat's hop in C (its pivot's rise at the bite) */
+const RAT_HOP = 0.3
+
+/** The rat's place: its pivot (world, cascabel space), its turn about y (π = facing −x, the snake), its tumble (rad
+ * about its own left-right axis, + = nose up and over backward), its roll onto its side, and its squash (y scale). */
+export interface RatPose {
+  pos: V3
+  yaw: number
+  flip: number
+  roll: number
+  squash: number
+}
 
 /**
- * Jumping, a strike-lunge: from the display pose the body gathers from the tail into the defensive pile (the fore body
- * rising in an S, head cocked), buzzes, rears and lunges the front two-thirds forward and up with the mouth wide open
- * (strikePose), snaps back into the pile, buzzes, and relaxes back out, so the clip loops. `a.hop` the lunge's height,
- * `a.jaw` the gape.
+ * The rat, as a pure function of the clip time: it stands at home facing the coil, sour (breathing, leaning back as the
+ * snake loads); the bite knocks it away (A: tumbling backward onto its side; B: squashed flat, then spinning off; C:
+ * after a startled hop, a back flip onto its side); it lies dazed until the snake has wound back up, gets up and
+ * walks home, facing the snake again.
  */
-export function jumpPose(t: number, sp: Spine, a: CascabelAmount = CASCABEL_AMOUNT): CascabelPose {
-  const J = JUMP
-  const u = (t * a.rate) % J.period
-  const s0 = J.wind[1]
-  const s1 = s0 + J.strike[1] - J.strike[0]
-  if (u >= s0 && u < s1) return strikePose(u - s0 + J.strike[0], sp, a, smooth(s0, s0 + 0.25, u) * (1 - smooth(s1 - 0.25, s1, u)))
-  // winding into the pile (it sits where the strike lays it) or unwinding back out
-  const k = u < s0 ? smooth(J.wind[0], J.wind[1], u) : 1 - smooth(s1, J.unwind, u)
-  const c = held(sp, 'pile')
-  const path = windPath(sp, WIND_PILE, k, { path: shiftPath(c.path, [STRIKE.back0, 0]), shape: c.shape })
+export function ratPose(t: number, a: CascabelAmount = CASCABEL_AMOUNT, v: JumpVariant = 'A'): RatPose {
+  const T = TAKES[v]
+  const u = (t * a.rate) % T.period
+  const [hx, hz] = ratHome(a)
+  const py = RAT_PIVOT[1]
+  const far = v === 'B' ? 0.95 : 1.05
+  const knock = v === 'A' ? 0.85 : v === 'B' ? 1.0 : 0.8
+  // (dazed on its side where it came down; B ends upright, dizzy)
+  const lying = v === 'B' ? 0 : Math.PI / 2
+  const sidePy = RAT_SIDE
+  const home: RatPose = { pos: [hx, py, hz], yaw: Math.PI, flip: 0, roll: 0, squash: 1 }
+  if (u < T.home) {
+    // before the snake has wound up: still where it was knocked, getting up and walking home
+    const upK = smooth(T.up, T.up + 0.3, u)
+    const walk = smooth(T.up + 0.3, T.home, u)
+    const step = Math.abs(Math.sin(Math.PI * 5 * walk))
+    const x = hx + far * (1 - walk)
+    return {
+      pos: [x, py + (sidePy - py) * (1 - upK) * (lying ? 1 : 0) + 0.025 * step * (walk > 0 && walk < 1 ? 1 : 0), hz],
+      yaw: Math.PI + (v === 'B' ? 0.3 * Math.sin(u * 7) * (1 - upK) : 0),
+      flip: 0,
+      roll: lying * (1 - upK) + 0.08 * Math.sin(Math.PI * 5 * walk) * (walk > 0 && walk < 1 ? 1 : 0),
+      squash: 1,
+    }
+  }
+  if (u < T.bite - (v === 'C' ? 0.3 : 0)) {
+    // home: breathing, leaning back (sour) as the snake loads
+    const lean = 0.12 * smooth(T.wind[1], T.load, u)
+    return { ...home, flip: lean, squash: 1 + 0.02 * Math.sin(u * 5) }
+  }
+  if (u < T.bite) {
+    // C: the startled hop, up to the top as the bite lands
+    const k = (u - (T.bite - 0.3)) / 0.3
+    return { ...home, pos: [hx, py + RAT_HOP * (1 - (1 - k) ** 2), hz], flip: 0.12 + 0.2 * k, squash: 1 + 0.1 * Math.sin(Math.PI * k) }
+  }
+  const k = Math.min(1, (u - T.bite) / knock)
+  const x = hx + far * (1 - (1 - k) ** 1.5)
+  if (v === 'B') {
+    // squashed flat under the bite, then spun away along the ground, slowing, dizzy after
+    const sq = u - T.bite < 0.16 ? 1 - 0.45 * Math.sin((Math.PI * (u - T.bite)) / 0.16) : 1
+    const spin = 3 * 2 * Math.PI * (1 - (1 - k) ** 2)
+    const dizzy = k >= 1 ? 0.25 * Math.sin((u - T.bite) * 6) * Math.exp(-(u - T.bite - knock) * 0.5) : 0
+    return { pos: [x, py * sq + 0.12 * Math.sin(Math.PI * Math.min(1, k * 1.6)) * (k < 0.62 ? 1 : 0), hz], yaw: Math.PI + spin + dizzy, flip: 0, roll: 0.3 * Math.sin(Math.PI * k) + dizzy * 0.4, squash: sq }
+  }
+  // A and C: flung up and back, tumbling backward, down on its side with a little bounce
+  const y0 = v === 'C' ? py + RAT_HOP : py
+  const up = v === 'C' ? 0.25 : 0.45
+  const yAir = y0 + (sidePy - y0) * k + up * 4 * k * (1 - k)
+  const bounce = k >= 1 ? 0.05 * Math.abs(Math.sin(Math.min(Math.PI, (u - T.bite - knock) * 9))) : 0
   return {
-    path,
-    head: [faceYaw(path), a.head * 0.1 * k, a.head * 0.14 * k],
-    jaw: 0,
-    tongue: 0,
-    flick: 0,
-    rattle: [DISPLAY.rattle + (STRIKE.rattle - DISPLAY.rattle) * k, STRIKE.lean * k],
-    bulge: [0, 0],
+    pos: [x, yAir + bounce, hz],
+    yaw: Math.PI,
+    flip: 2 * Math.PI * (1 - (1 - k) ** 1.4),
+    roll: lying * smooth(0.5, 1, k),
+    squash: u - T.bite < 0.1 ? 1 - 0.18 * Math.sin((Math.PI * (u - T.bite)) / 0.1) : 1,
   }
 }
+
+/** the rat's reach round its pivot (rat space) and its face, for the checks */
+export const RAT_SHAPE = { pivot: RAT_PIVOT, blobs: RAT_BLOBS, face: RAT_FACE }
 
 /** the clips' lengths (s), for the checks */
 export const COIL_PERIOD = COIL
-export const JUMP_PERIOD = JUMP.period
+/** a take's bite time, for the checks */
+export const TAKE_BITE = (v: JumpVariant) => TAKES[v].bite
