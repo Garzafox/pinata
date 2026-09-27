@@ -12,27 +12,9 @@ import type { Colors, Slot } from './contract'
 import { Dressed } from './Dressed'
 import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit } from './outfit'
 import { PARTS } from './parts'
+import { ColorPicker, type PickerVariant, PickerSwitcher } from './pickers.prototype'
 import s from './Vestidor.module.css'
 
-/** a Saner-style palette: saturated pinks and magentas, vermilion, purple, jaguar yellow, turquoise, and the grounds */
-const PALETTE: { hex: string; name: string }[] = [
-  { hex: '#e8488a', name: 'rosa mexicano' },
-  { hex: '#c72970', name: 'magenta' },
-  { hex: '#e8452c', name: 'bermellón' },
-  { hex: '#f28c1b', name: 'naranja' },
-  { hex: '#f5c22b', name: 'amarillo' },
-  { hex: '#8e5bd6', name: 'morado' },
-  { hex: '#22b3b0', name: 'turquesa' },
-  { hex: '#2fb5ad', name: 'verde agua' },
-  { hex: '#212b61', name: 'índigo' },
-  { hex: '#303d6b', name: 'azul marino' },
-  { hex: '#43c03c', name: 'verde' },
-  { hex: '#f5ebd6', name: 'crema' },
-  { hex: '#f7f5ed', name: 'blanco' },
-  { hex: '#7a4a26', name: 'café' },
-  { hex: '#1d1a1c', name: 'negro' },
-  { hex: '#dbcca8', name: 'arena' },
-]
 const SLOT_ROWS: { slot: Slot; label: string; optional: boolean }[] = [
   { slot: 'mask', label: 'Máscara', optional: false },
   { slot: 'top', label: 'Arriba', optional: false },
@@ -54,7 +36,20 @@ function Plinth({ children, spin }: { children: React.ReactNode; spin: boolean }
   return <primitive object={g}>{children}</primitive>
 }
 
-export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot: boolean; onDone?: () => void }) {
+export function VestidorStage({
+  initial,
+  shot,
+  onDone,
+  picker = 'A',
+  onPicker,
+}: {
+  initial: Outfit
+  shot: boolean
+  onDone?: () => void
+  /** PROTOTYPE: which colour picker (./pickers.prototype.tsx); `onPicker` shows the bar that switches it */
+  picker?: PickerVariant
+  onPicker?: (v: PickerVariant) => void
+}) {
   const [outfit, setOutfitState] = useState(initial)
   const [clip, setClip] = useState<'idle' | 'walk'>('idle')
   const [spin, setSpin] = useState(!shot)
@@ -129,27 +124,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
                     ▶
                   </button>
                 </div>
-                {part && (
-                  <div className={s.colors}>
-                    {([0, 1, 2] as const).slice(0, part.tints).map((i) => (
-                      <div key={i} className={s.swatches} role="radiogroup" aria-label={`${part.name}: color ${i + 1}`}>
-                        {PALETTE.map((c) => (
-                          <button
-                            key={c.hex}
-                            type="button"
-                            role="radio"
-                            aria-checked={colorsOf(outfit, part.key)[i] === c.hex}
-                            aria-label={c.name}
-                            title={c.name}
-                            className={s.swatch}
-                            style={{ background: c.hex }}
-                            onClick={() => recolor(part.key, i, c.hex)}
-                          />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {part && <ColorPicker variant={picker} part={part} colors={colorsOf(outfit, part.key)} onPick={(i, c) => recolor(part.key, i, c)} onAll={(c) => setOutfit({ ...outfit, colors: { ...outfit.colors, [part.key]: c } })} />}
               </section>
             )
           })}
@@ -177,6 +152,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
         </aside>
       )}
       {!shot && <PerfPanel perf={perf} startOpen={false} />}
+      {!shot && onPicker && <PickerSwitcher current={picker} onChange={onPicker} />}
     </div>
   )
 }
