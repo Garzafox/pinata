@@ -43,6 +43,7 @@
   display: grid;
   place-items: center;
   margin: 0;
+  color: #2b1d16;
 }
 
 .map {
@@ -51,10 +52,12 @@
   overflow: auto;
   background: #efe6d8;
   touch-action: auto;
+  color: #2b1d16;
 }
 
 .map canvas {
   display: block;
+  max-width: none;
 }
 
 .legend {
