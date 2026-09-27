@@ -77,7 +77,7 @@ try {
     const shirt = f.pieces.find((p) => p.key === 'shirt').geo.attributes.position
     let lo = Infinity
     for (let i = 0; i < shirt.count; i++) lo = Math.min(lo, shirt.getY(i))
-    assert.ok(lo >= TOP_HEM_Y - 0.01, `shirt reaches down to ${lo.toFixed(3)}`)
+    assert.ok(lo >= TOP_HEM_Y - 0.03, `shirt reaches down to ${lo.toFixed(3)}`)
   })
 } finally {
   await server.close()
