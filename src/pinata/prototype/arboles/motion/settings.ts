@@ -8,7 +8,8 @@ export type Action = (typeof ACTIONS)[number]
 export const ACTION_NAMES: Record<Action, string> = { alive: 'Vivo', fell: 'Talar', pinata: 'Piñata', harvest: 'Cosechar' }
 
 /** the styles that move (the others stand still) */
-export const LIVE_STYLES = ['A', 'C', 'D', 'F'] as const
+// F (honeycomb) dropped by the user: its crowns read as giant mushrooms
+export const LIVE_STYLES = ['A', 'C', 'D'] as const
 export type LiveStyle = (typeof LIVE_STYLES)[number]
 export const isLive = (v: string): v is LiveStyle => (LIVE_STYLES as readonly string[]).includes(v)
 
