@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react'
 import coverUrl from './data/cover.png'
 import parkUrl from './data/park.json?url'
 import type { ParkData } from './data/types'
+import { GroundMap, buildGroundMap } from './groundMap'
 
 export interface Loaded {
   park: ParkData
   cover: HTMLImageElement
+  ground: GroundMap
 }
 
 export function useLoaded(): Loaded | null {
@@ -17,7 +19,7 @@ export function useLoaded(): Loaded | null {
     const cover = new Image()
     cover.src = coverUrl
     Promise.all([fetch(parkUrl).then((r) => r.json() as Promise<ParkData>), cover.decode()]).then(([park]) => {
-      if (live) setLoaded({ park, cover })
+      if (live) setLoaded({ park, cover, ground: buildGroundMap(park, cover) })
     })
     return () => void (live = false)
   }, [])

@@ -284,6 +284,72 @@ try {
     const b = K.loopGeometry([[11, 0.25], [11.5, 0.5], [12.5, 0.5]], T.hills, T.hillNormal).attributes.position.array
     assert.deepEqual(Array.from(b), Array.from(a.slice(0, b.length)))
   })
+  // ── height, chunks, collar ──────────────────────────────────────────────────────────────────────────────────────
+  const T = await load('/src/pinata/prototype/jardin/terrain.ts')
+  const Hh = await load('/src/pinata/prototype/parque/height.ts')
+  const K = await load('/src/pinata/prototype/parque/chunks.ts')
+  const dry = Hh.heightFn(() => 0)
+  await check('height: the hills at the plot, a gentle roll far off, the lake well under the water', () => {
+    near(dry(11, 3), T.hills(11, 3), 1e-9, 'at the edge')
+    near(dry(-13.5, 13), T.hills(-13.5, 13), 1e-9, 'just beyond')
+    for (const [x, z] of [[200, 0], [-300, 450], [600, -100]]) {
+      const y = dry(x, z)
+      assert.ok(y >= 0 && y < 0.7, `${y} at ${x},${z}`)
+    }
+    assert.ok(Hh.heightFn(() => 1)(300, 300) < T.WATER - 0.4)
+  })
+  await check('chunks: levels by distance, and a few metres of hysteresis', () => {
+    assert.equal(K.levelFor(89), 0)
+    assert.equal(K.levelFor(92, 0), 0)
+    assert.equal(K.levelFor(99, 0), 1)
+    assert.equal(K.levelFor(85, 1), 1)
+    assert.equal(K.levelFor(80, 1), 0)
+    assert.equal(K.levelFor(500), 2)
+    assert.equal(K.levelFor(295, 2), 2)
+    assert.equal(K.levelFor(290, 2), 1)
+  })
+  await check('chunks: the grid covers the rectangle, without the origin chunk; distance 0 inside', () => {
+    const cs = K.chunksOver({ x0: -100, z0: -100, x1: 100, z1: 100 })
+    assert.ok(!cs.some((c) => c.key === '0,0'))
+    assert.equal(cs.length, 5 * 5 - 1)
+    const c = cs.find((c) => c.key === '1,0')
+    assert.deepEqual([c.x0, c.x1, c.z0, c.z1], [32, 96, -32, 32])
+    assert.equal(K.distToChunk(c, 50, 0), 0)
+    near(K.distToChunk(c, 0, 0), 32, 1e-9, 'from the origin')
+    assert.equal(K.chunkKey(40, -20), '1,0')
+  })
+  await check('chunks: a near chunk is a 2 m grid on the height, with a skirt', () => {
+    const c = K.chunksOver({ x0: 30, z0: -30, x1: 90, z1: 30 }).find((c) => c.key === '1,0')
+    const g = K.chunkGeometry(c, 0, dry)
+    const pos = g.attributes.position
+    assert.equal(pos.count, 33 * 33 + 128)
+    near(pos.getY(0), dry(32, -32), 1e-6, 'corner')
+    for (const a of ['normal', 'dug', 'wall']) assert.ok(g.attributes[a], a)
+    assert.ok(g.attributes.normal.getY(40) > 0.9)
+  })
+  await check('chunks: the far ground shows only the chunks asked for', () => {
+    const cs = K.chunksOver({ x0: -100, z0: -100, x1: 100, z1: 100 })
+    const far = K.farGround(cs, dry)
+    far.show((c) => c.key === '1,0' || c.key === '2,2')
+    assert.equal(far.geometry.drawRange.count, 2 * 2 * 2 * 6)
+  })
+  await check('collar: its inner loop is the heightfield edge (the hills, every 0.25 m), its outer the chunk border', async () => {
+    const Co = await load('/src/pinata/prototype/parque/collar.ts')
+    const g = Co.collarGeometry(dry, Hh.normalFn(dry))
+    const p = g.attributes.position
+    let inner = 0
+    let outer = 0
+    for (let v = 0; v < p.count; v++) {
+      const m = Math.max(Math.abs(p.getX(v)), Math.abs(p.getZ(v)))
+      if (Math.abs(m - 11) < 1e-6) {
+        inner++
+        near(p.getY(v), T.hills(p.getX(v), p.getZ(v)), 1e-6, 'inner height')
+      }
+      if (Math.abs(m - 32) < 1e-6) outer++
+    }
+    assert.equal(inner, 88 * 4)
+    assert.equal(outer, 32 * 4)
+  })
 } finally {
   await server.close()
 }
