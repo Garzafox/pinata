@@ -15,7 +15,24 @@ import { PARTS } from './parts'
 import s from './Vestidor.module.css'
 
 /** a Saner-style palette: saturated pinks and magentas, vermilion, purple, jaguar yellow, turquoise, and the grounds */
-const PALETTE = ['#e8488a', '#c72970', '#e8452c', '#f28c1b', '#f5c22b', '#8e5bd6', '#22b3b0', '#2fb5ad', '#212b61', '#303d6b', '#43c03c', '#f5ebd6', '#f7f5ed', '#7a4a26', '#1d1a1c', '#dbcca8']
+const PALETTE: { hex: string; name: string }[] = [
+  { hex: '#e8488a', name: 'rosa mexicano' },
+  { hex: '#c72970', name: 'magenta' },
+  { hex: '#e8452c', name: 'bermellón' },
+  { hex: '#f28c1b', name: 'naranja' },
+  { hex: '#f5c22b', name: 'amarillo' },
+  { hex: '#8e5bd6', name: 'morado' },
+  { hex: '#22b3b0', name: 'turquesa' },
+  { hex: '#2fb5ad', name: 'verde agua' },
+  { hex: '#212b61', name: 'índigo' },
+  { hex: '#303d6b', name: 'azul marino' },
+  { hex: '#43c03c', name: 'verde' },
+  { hex: '#f5ebd6', name: 'crema' },
+  { hex: '#f7f5ed', name: 'blanco' },
+  { hex: '#7a4a26', name: 'café' },
+  { hex: '#1d1a1c', name: 'negro' },
+  { hex: '#dbcca8', name: 'arena' },
+]
 const SLOT_ROWS: { slot: Slot; label: string; optional: boolean }[] = [
   { slot: 'mask', label: 'Máscara', optional: false },
   { slot: 'top', label: 'Arriba', optional: false },
@@ -117,7 +134,17 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
                     {([0, 1, 2] as const).map((i) => (
                       <div key={i} className={s.swatches} role="radiogroup" aria-label={`${part.name}: color ${i + 1}`}>
                         {PALETTE.map((c) => (
-                          <button key={c} type="button" role="radio" aria-checked={colorsOf(outfit, part.key)[i] === c} className={s.swatch} style={{ background: c }} onClick={() => recolor(part.key, i, c)} />
+                          <button
+                            key={c.hex}
+                            type="button"
+                            role="radio"
+                            aria-checked={colorsOf(outfit, part.key)[i] === c.hex}
+                            aria-label={c.name}
+                            title={c.name}
+                            className={s.swatch}
+                            style={{ background: c.hex }}
+                            onClick={() => recolor(part.key, i, c.hex)}
+                          />
                         ))}
                       </div>
                     ))}
