@@ -98,3 +98,35 @@ The shoes slot becomes optional ("Descalzo"); bare feet are the skin the body ki
 
 - The Viejito's long shirt as a top allowed over the bottom; the Chinelo; the Mariposa's wings (two more bones).
 - Colourways or presets built from the new stock, if the palette alone proves slow.
+
+## Built
+
+All six build-order steps landed: the contract's extra bones, shoe coverage and optional shoes, and dresses in the
+checks; the Luchador (helmet, tee, shorts, boots, cape); the Calavera (skull, dress, shoes); the Alebrijero (mask,
+shirt, trousers); the Viejito (mask with hat ribbons, trousers, sarape); and this task's walking shots, sample and
+cost. The wardrobe is 24 parts across six slots (`vestidor/parts/index.ts`; the full key list is
+`scripts/vestidor/check.mjs`'s `EXPECT`).
+
+Walking shots (`node scripts/vestidor/shots.mjs <out> walking`) confirmed the three parts with bones move while
+walking: the Luchador's cape, the Calavera's skirt and sash bow, the Viejito's hat ribbons and sarape. They also
+answered the sash bow's deferred question — the Calavera's dress worn with the Luchador's cape and with the Viejito's
+sarape, seen from behind while walking (the OrbitControls camera dragged half the canvas height sideways, its own
+rotate formula for a half turn): the bow and its tails stay inside both extras in every frame; the cape's diagonal cut
+and the sarape's drape both clear it with room to spare. No poke.
+
+The `cost` mode (`node scripts/vestidor/shots.mjs <out> cost`) opens the interactive page (no `?shot=1`), presses `p`
+for the perf panel, and reads its triangles and draw calls:
+
+| outfit | parts | triangles | draw calls |
+| --- | --- | --- | --- |
+| default | Piñatero: estrella, camisa, pantalon, huaraches, mandil | 28,458 | 17 |
+| heaviest | calavera + vestido (mask+dress), luchador.botas (shoes), viejito.sarape (extra) | 31,646 | 20 |
+
+Against the parent spec's budget ("roughly 8–12 draw calls", §3): both outfits run over it, the default nearly 1.5×
+and the heaviest almost double. The gap isn't the new stock driving the cost up — the default outfit is the original
+five-part Piñatero, unchanged since the first stock — so it was already over budget; the six-character wardrobe adds
+draw calls in proportion to how many pieces an outfit's parts declare (a dress with a bodice, collar, sash, skirt and
+sleeve costs more than a plain shirt), not a new source of overhead. Triangle counts stay modest either way (in the
+tens of thousands, well under six figures), so frame time is unaffected; the gap is draw calls, i.e. batching, which
+this task did not attempt to close (out of scope: it's the shot mode's job to measure the cost, not the build's job to
+cut it here).

@@ -49,11 +49,12 @@ function stepped(outfit: Outfit, slot: Slot, optional: boolean, d: number): Outf
   return o
 }
 
-export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot: boolean; onDone?: () => void }) {
+// shot mode: walking, not frozen, so a screenshot shows the parts' own bones moving
+export function VestidorStage({ initial, shot, onDone, walk = false }: { initial: Outfit; shot: boolean; onDone?: () => void; walk?: boolean }) {
   const [outfit, setOutfitState] = useState(initial)
   // the one open palette on the panel: a slot and which of its part's colours
   const [palette, setPalette] = useState<{ slot: Slot; i: number } | null>(null)
-  const [clip, setClip] = useState<'idle' | 'walk'>('idle')
+  const [clip, setClip] = useState<'idle' | 'walk'>(shot && walk ? 'walk' : 'idle')
   const [spin, setSpin] = useState(!shot)
   const perf = usePerf()
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'idle', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
@@ -103,7 +104,7 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
           <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
           <directionalLight position={[4, 6, 3]} intensity={2.1} />
           <Plinth spin={spin}>
-            <Dressed outfit={outfit} anim={anim} freeze={shot} />
+            <Dressed outfit={outfit} anim={anim} freeze={shot && !walk} />
           </Plinth>
           <mesh rotation-x={-Math.PI / 2} position={[0, -0.01, 0]}>
             <circleGeometry args={[0.6, 48]} />
