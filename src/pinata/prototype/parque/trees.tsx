@@ -19,31 +19,42 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, count: n
   const m = new THREE.InstancedMesh(geometry, material, Math.max(1, count))
   m.count = 0
   m.frustumCulled = false
+  // allocated eagerly, not lazily on the first setColorAt: a lazy instanceColor on a mesh that shares its material with
+  // others has shown up as black tree tops once (unreproduced; this closes the suspected cause)
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, count) * 3), 3)
   return m
 }
 
 export function Trees({ park, levels, height }: { park: ParkData; levels: Levels; height: Height }) {
   const n = park.trees.length / 4
-  const { crowns, trunks, base, paper } = useMemo(() => {
-    const paper = new THREE.MeshLambertMaterial({ color: '#ffffff' })
-    const crowns = RADIAL.map((r) => mesh(new THREE.ConeGeometry(0.45, 0.8, r).translate(0, 0.6, 0), paper, n))
+  const { crowns, trunks, base, papers } = useMemo(() => {
+    // each level its own material (not shared), so one level's instanceColor can't be mistaken for another's
+    const papers = RADIAL.map(() => new THREE.MeshLambertMaterial({ color: '#ffffff' }))
+    const crowns = RADIAL.map((r, i) => mesh(new THREE.ConeGeometry(0.45, 0.8, r).translate(0, 0.6, 0), papers[i]!, n))
     crowns[0]!.castShadow = true
     const trunks = mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.3, 6).translate(0, 0.15, 0), new THREE.MeshLambertMaterial({ color: '#7a5230' }), n)
     trunks.castShadow = true
     const base = new Float32Array(n)
     for (let t = 0; t < n; t++) base[t] = height(park.trees[t * 4]!, park.trees[t * 4 + 1]!) - 0.2
-    return { crowns, trunks, base, paper }
+    return { crowns, trunks, base, papers }
   }, [park, height, n])
   useEffect(
     () => () => {
-      crowns.forEach((c) => c.geometry.dispose())
-      paper.dispose()
+      crowns.forEach((c) => {
+        c.geometry.dispose()
+        c.dispose()
+      })
+      papers.forEach((p) => p.dispose())
       trunks.geometry.dispose()
       ;(trunks.material as THREE.Material).dispose()
+      trunks.dispose()
     },
-    [crowns, trunks, paper],
+    [crowns, trunks, papers],
   )
   const seen = useRef(-1)
+  // the useMemo above rebuilds crowns/trunks (Fast Refresh, or a `?variant=` look round) without levels.version
+  // changing, which would otherwise leave the new InstancedMeshes at count = 0 forever
+  useEffect(() => void (seen.current = -1), [crowns, trunks])
   const m4 = useMemo(() => new THREE.Matrix4(), [])
   const v = useMemo(() => new THREE.Vector3(), [])
   const q = useMemo(() => new THREE.Quaternion(), [])

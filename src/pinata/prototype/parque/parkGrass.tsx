@@ -1,7 +1,7 @@
 // PROTOTYPE — grass tufts (the jardín's seven-blade paper tuft) in a 36 m window round the gardener, one per 1.6 m cell
 // wherever the ground is grass: none on paving, water, the city, the plot's pond or dug soil, and fewer under trees.
 // Each cell's tuft is fixed by the cell (a hash), so as the window moves with the gardener (every 6 m) tufts stay put.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tuftGeometry } from '../jardin/grass'
@@ -31,7 +31,18 @@ export function ParkGrass({
     m.count = 0
     return m
   }, [])
+  useEffect(
+    () => () => {
+      mesh.geometry.dispose()
+      ;(mesh.material as THREE.Material).dispose()
+      mesh.dispose()
+    },
+    [mesh],
+  )
   const at = useRef<string>('')
+  // a rebuilt mesh (Fast Refresh, or a `?variant=` look round) starts at count = 0; without this, `at.current` still
+  // matches the gardener's window key and the new mesh never gets its tufts
+  useEffect(() => void (at.current = ''), [mesh])
   const m4 = useMemo(() => new THREE.Matrix4(), [])
   const v = useMemo(() => new THREE.Vector3(), [])
   const q = useMemo(() => new THREE.Quaternion(), [])
