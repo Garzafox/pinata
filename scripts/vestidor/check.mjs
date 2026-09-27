@@ -52,12 +52,19 @@ try {
   await check('skin: boots cover the leg (no leg skin below their top)', () => {
     const f = B.buildVestidor({ skin: { sleeve: null, legsFrom: 0.515, legsTo: 0.365 } })
     let lo = Infinity
+    let inBand = 0
     for (const p of f.pieces) {
       const pos = p.geo.attributes.position
-      for (let i = 0; i < pos.count; i++) lo = Math.min(lo, pos.getY(i))
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i)
+        lo = Math.min(lo, y)
+        // arms and neck skin sit well above 0.6: only leg vertices land between the boot's top and the hem
+        if (y > 0.335 && y < 0.545) inBand++
+      }
     }
     // the skin runs on 0.03 inside the boot (Kit's COVERED), and no further down
     assert.ok(lo > 0.365 - 0.03 - 0.01, `leg skin reaches down to ${lo.toFixed(3)}`)
+    assert.ok(inBand > 0, 'no bare leg between the boot and the hem')
   })
   await check('bakers: vestidor is registered', async () => {
     const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
