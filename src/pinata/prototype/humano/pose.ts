@@ -4,6 +4,7 @@
 // the side (+x for the left). Fingers curl about each hand's own axis (Humano.curl).
 import * as THREE from 'three'
 import type { V3 } from '../paper/sdf'
+import { BONES, handFrame } from './body'
 
 export type Euler3 = [number, number, number]
 
@@ -134,6 +135,232 @@ export function handsPose(t: number, a: Amounts): Pose {
   }
 }
 
+// ── the woodcutter's chop ────────────────────────────────────────────────────────────────────────────────────────
+/** one chop, wind-up to ready again (s, at rate 1) */
+export const CHOP_PERIOD = 1
+/** when the axe meets the trunk, as a phase (0…1) of the chop: time the tree's shake, the leaves and the thunk to it */
+export const CHOP_IMPACT = 0.6
+
+// Both fists hold one handle, running along the thumb (the hand's e2, see body.ts handFrame) with the blade facing
+// along the hand (e1). The fist's seat: along the hand and out of the palm (e3), in the hand bone's frame — the axe's
+// grip point (../arboles/axe.ts AXE_GRIP is the same seat). The left fist holds GAP along the handle: below, at the butt.
+const GRIP_ALONG = 0.056
+const GRIP_OUT = 0.043
+const GAP = -0.11
+/** the handle runs across the fist on a slant, from the thumb toward the fingertips (rad), as a real grip does: with the
+ * wrist's own give, it lets the forearms reach along the handle instead of square to it */
+const TILT = 0.7
+
+interface ChopKey {
+  at: number
+  /** the axe's angle along its arc (rad): 0 pointing at the trunk, growing up and back over the right shoulder */
+  arc: number
+  /** the right fist, in the turned body's frame (x forward, y up, z right) */
+  grip: V3
+  /** the torso's turn (+ to the left) and lean (+ back), the knees' bend, the hips' shift (forward, right) */
+  turn: number
+  lean: number
+  bend: number
+  shift: [number, number]
+  /** the lower (left) fist's turn about the handle, from the right one's (rad): it rolls over through the swing */
+  roll: number
+}
+// ready → wind-up (slow, eased) → strike (fast, accelerating into the trunk) → recoil (a bounce off it) → settle
+const CHOP_KEYS: ChopKey[] = [
+  { at: 0, arc: 1.0, grip: [0.3, 0.98, 0.1], turn: 0, lean: 0, bend: 0.12, shift: [0, 0], roll: -1.0 },
+  { at: 0.45, arc: 2.1, grip: [0.28, 1.38, 0.19], turn: -0.75, lean: 0.25, bend: 0.06, shift: [-0.035, 0.025], roll: 0.2 },
+  { at: CHOP_IMPACT, arc: 0, grip: [0.36, 0.98, 0], turn: 0.35, lean: -0.38, bend: 0.45, shift: [0.03, -0.02], roll: -1.75 },
+  { at: 0.75, arc: 0.28, grip: [0.33, 1.01, 0.03], turn: 0.28, lean: -0.22, bend: 0.32, shift: [0.02, -0.01], roll: -1.75 },
+  { at: 1, arc: 1.0, grip: [0.3, 0.98, 0.1], turn: 0, lean: 0, bend: 0.12, shift: [0, 0], roll: -1.0 },
+]
+const easeInOut = (x: number) => x * x * (3 - 2 * x)
+const CHOP_EASE = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
+
+// the arc's plane, in the turned body's frame: `ARC_A` points at the trunk (forward, a little down), `ARC_B` is the
+// way the axe rises from there (up and to the right), so the blade comes down and across to the left-front
+const ARC_A = new THREE.Vector3(0.98, -0.12, 0).normalize()
+const ARC_B = new THREE.Vector3(0.13, 0.7, 0.7)
+ARC_B.addScaledVector(ARC_A, -ARC_B.dot(ARC_A)).normalize()
+
+// the arms at rest: pivots, bone directions and lengths, the hand's frame and the fist's seat in it
+const pivot = (n: string) => new THREE.Vector3(...BONES.find((b) => b.name === n)!.pivot)
+const ARM = ([1, -1] as const).map((s) => {
+  const n = s > 0 ? 'R' : 'L'
+  const [sh, el, wr] = [pivot(`upperarm${n}`), pivot(`forearm${n}`), pivot(`hand${n}`)]
+  const { e1, e2, e3 } = handFrame(s)
+  const u0 = el.clone().sub(sh).normalize()
+  const f0 = wr.clone().sub(el).normalize()
+  return {
+    n,
+    s,
+    sh,
+    u0,
+    f0,
+    n0: u0.clone().cross(f0).normalize(),
+    l1: el.distanceTo(sh),
+    l2: wr.distanceTo(el),
+    // the axe in the fist, in the hand's rest frame: blade, handle (tilted from the thumb toward the fingers), e3
+    frame: new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(...e1).multiplyScalar(Math.cos(TILT)).addScaledVector(new THREE.Vector3(...e2), -Math.sin(TILT)),
+      new THREE.Vector3(...e1).multiplyScalar(Math.sin(TILT)).addScaledVector(new THREE.Vector3(...e2), Math.cos(TILT)),
+      new THREE.Vector3(...e3),
+    ),
+    seat: new THREE.Vector3(...e1).multiplyScalar(GRIP_ALONG).addScaledVector(new THREE.Vector3(...e3), GRIP_OUT),
+  }
+})
+const PELVIS = pivot('pelvis')
+const SPINE = pivot('spine')
+const CHEST_AT = pivot('chest')
+
+// scratch (the clip runs every frame): the chop's, and reach's own
+const cq = [0, 1, 2, 3, 4, 5].map(() => new THREE.Quaternion())
+const cv = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3())
+const cm = [new THREE.Matrix4(), new THREE.Matrix4()]
+const rv = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => new THREE.Vector3())
+const rm = [new THREE.Matrix4(), new THREE.Matrix4()]
+const rq = [0, 1, 2, 3, 4].map(() => new THREE.Quaternion())
+/** the chest and belly (body.ts CHEST, BELLY), grown by an arm's thickness and a shirt */
+const TORSO: [V3, V3][] = [
+  [[0, 1.06, 0], [0.19, 0.23, 0.24]],
+  [[0.012, 0.885, 0], [0.18, 0.19, 0.22]],
+]
+const POLES = [new THREE.Vector3(-0.2, -1, 0.7), new THREE.Vector3(0.2, -1, -0.5)]
+const toEuler = (q: THREE.Quaternion): Euler3 => {
+  eul.setFromQuaternion(q, 'XYZ')
+  return [eul.x, eul.y, eul.z]
+}
+
+/** Two-bone reach: turns the upper arm, forearm and hand so the fist's seat lands on `grip` with the hand turned to
+ * `hand` (world); the elbow bends toward `pole`, swivelled about the shoulder-to-wrist line by `swivel`; the forearm
+ * takes the wrist's twist, the wrist only bends. Returns how far it bends (rad); writes the bones' turns into `rot`. */
+function reach(arm: (typeof ARM)[number], chestQ: THREE.Quaternion, chestP: THREE.Vector3, grip: THREE.Vector3, hand: THREE.Quaternion, pole: THREE.Vector3, swivel: number, rot: Record<string, Euler3> | null) {
+  const [S, T, u, p, E, f] = rv as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+  S.copy(arm.sh).sub(CHEST_AT).applyQuaternion(chestQ).add(chestP)
+  T.copy(arm.seat).applyQuaternion(hand).negate().add(grip)
+  u.copy(T).sub(S)
+  const d = THREE.MathUtils.clamp(u.length(), Math.abs(arm.l1 - arm.l2) + 0.02, (arm.l1 + arm.l2) * 0.999)
+  u.normalize()
+  T.copy(S).addScaledVector(u, d)
+  const cosA = (arm.l1 * arm.l1 + d * d - arm.l2 * arm.l2) / (2 * arm.l1 * d)
+  p.copy(pole).addScaledVector(u, -pole.dot(u)).normalize().applyAxisAngle(u, swivel)
+  E.copy(S).addScaledVector(u, arm.l1 * cosA).addScaledVector(p, arm.l1 * Math.sqrt(Math.max(0, 1 - cosA * cosA)))
+  // how deep the elbow and forearm go into the chest and belly (they reach round them, not through)
+  let inside = 0
+  for (const k of [0, 0.5]) {
+    const q = rv[8]!.copy(E).lerp(T, k).sub(chestP).applyQuaternion(rq[1]!.copy(chestQ).invert()).add(CHEST_AT)
+    for (const [c, r] of TORSO) inside += Math.max(0, 1 - Math.hypot((q.x - c[0]) / r[0], (q.y - c[1]) / r[1], (q.z - c[2]) / r[2]))
+  }
+  const u1 = u.copy(E).sub(S).normalize()
+  f.copy(T).sub(E).normalize()
+  // the upper arm: its rest direction and bend plane onto the new ones
+  const n1 = rv[6]!.copy(u1).cross(f)
+  if (n1.lengthSq() < 1e-6) n1.copy(u1).cross(p).negate()
+  n1.normalize()
+  rm[0]!.makeBasis(arm.u0, arm.n0, rv[7]!.copy(arm.u0).cross(arm.n0))
+  rm[1]!.makeBasis(u1, n1, E.copy(u1).cross(n1))
+  const qUa = rq[0]!.setFromRotationMatrix(rm[1]!.multiply(rm[0]!.transpose()))
+  // the forearm: swung from its rest direction onto the new one (in the upper arm's frame) …
+  const fl = f.applyQuaternion(rq[1]!.copy(qUa).invert())
+  const qFa = rq[2]!.setFromUnitVectors(arm.f0, fl)
+  // … then twisted about itself as far as the hand turns about it, so the wrist only bends
+  const qHand = rq[3]!.copy(qUa).multiply(qFa).invert().multiply(hand)
+  const along = arm.f0.x * qHand.x + arm.f0.y * qHand.y + arm.f0.z * qHand.z
+  const twist = rq[4]!.set(arm.f0.x * along, arm.f0.y * along, arm.f0.z * along, qHand.w).normalize()
+  qFa.multiply(twist)
+  qHand.premultiply(twist.invert())
+  if (rot) {
+    rot[`upperarm${arm.n}`] = toEuler(rq[1]!.copy(chestQ).invert().multiply(qUa))
+    rot[`forearm${arm.n}`] = toEuler(qFa)
+    rot[`hand${arm.n}`] = toEuler(qHand)
+  }
+  return 2 * Math.acos(Math.min(1, Math.abs(qHand.w))) + 4 * inside
+}
+
+/** reach, with the elbow swung round to where the wrist bends least (not far from `pole`) */
+function reachEasiest(arm: (typeof ARM)[number], chestQ: THREE.Quaternion, chestP: THREE.Vector3, grip: THREE.Vector3, hand: THREE.Quaternion, pole: THREE.Vector3, rot: Record<string, Euler3>) {
+  const cost = (sw: number) => reach(arm, chestQ, chestP, grip, hand, pole, sw, null) ** 2 + 0.25 * sw * sw
+  let [best, bestC] = [0, Infinity]
+  for (let j = -8; j <= 8; j++) {
+    const c = cost(j * 0.2)
+    if (c < bestC) [best, bestC] = [j * 0.2, c]
+  }
+  // refine between the neighbours (a parabola through three samples)
+  const [lo, hi] = [cost(best - 0.2), cost(best + 0.2)]
+  const den = lo - 2 * bestC + hi
+  if (den > 1e-9) best += THREE.MathUtils.clamp((0.1 * (lo - hi)) / den, -0.2, 0.2)
+  reach(arm, chestQ, chestP, grip, hand, pole, best, rot)
+}
+
+/** A two-handed woodcutter's chop at a trunk in front, at waist height: the axe rises back over the right shoulder as
+ * the torso twists right and leans back onto the back foot; it comes down and across to the left-front, fast, the
+ * torso turning into it and leaning forward, the knees giving; a bounce off the trunk; back to ready. One chop per
+ * CHOP_PERIOD / rate, the impact at CHOP_IMPACT. The fists hold one handle (see ../arboles/axe.ts): the arms reach
+ * for it each frame. */
+export function chopPose(t: number, a: Amounts): Pose {
+  const ph = ((((t * a.rate) / CHOP_PERIOD) % 1) + 1) % 1
+  let i = 0
+  while (i < CHOP_KEYS.length - 2 && ph >= CHOP_KEYS[i + 1]!.at) i++
+  const k0 = CHOP_KEYS[i]!
+  const k1 = CHOP_KEYS[i + 1]!
+  const e = CHOP_EASE[i]!((ph - k0.at) / (k1.at - k0.at))
+  const ready = CHOP_KEYS[0]!
+  // a channel at this time, scaled toward the ready pose by its amount
+  const at = (f: (k: ChopKey) => number, amt: number) => {
+    const r = f(ready)
+    return r + (f(k0) + (f(k1) - f(k0)) * e - r) * amt
+  }
+  const turn = at((k) => k.turn, a.body)
+  const lean = at((k) => k.lean, a.body)
+  const bend = at((k) => k.bend, a.legs)
+  const arc = at((k) => k.arc, a.arms)
+  const roll = at((k) => k.roll, a.arms)
+  const lift = cv[0]!.set(at((k) => k.shift[0], a.body), 0, at((k) => k.shift[1], a.body))
+
+  const rot: Record<string, Euler3> = {}
+  // the twist and lean shared down the back: a little in the hips, most in the spine and chest
+  rot.pelvis = [0, 0.2 * turn, 0.1 * lean]
+  rot.spine = [0, 0.4 * turn, 0.45 * lean]
+  rot.chest = [0, 0.4 * turn, 0.45 * lean]
+  // the head keeps its eyes on the trunk
+  rot.neck = [0, -0.25 * turn * a.head, -0.3 * lean * a.head]
+  rot.head = [0, -0.25 * turn * a.head, -0.3 * lean * a.head]
+  // the feet stay planted, apart, the right one back: the hips' turn, tilt and shift undone at the thighs, the knees
+  // bending as the hips drop
+  const L = 0.331
+  const STANCE = 0.12
+  for (const [n, s] of [['R', 1], ['L', -1]] as const) {
+    const pitch = -s * STANCE - lift.x / (2 * L)
+    const splay = lift.z / (2 * L) - 0.07 * s
+    rot[`thigh${n}`] = [splay, -rot.pelvis[1], pitch + bend - rot.pelvis[2]]
+    rot[`shin${n}`] = [0, 0, -2 * bend]
+    rot[`foot${n}`] = [-splay, 0, bend - pitch]
+  }
+  lift.y = -L * (2 - Math.cos(STANCE + bend) - Math.cos(STANCE - bend)) - 0.004
+
+  // where the chest is, and how it's turned
+  const [pq, sq, chestQ, yaw, hand] = cq as [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]
+  pq.setFromEuler(eul.set(...rot.pelvis))
+  sq.copy(pq).multiply(cq[5]!.setFromEuler(eul.set(...rot.spine)))
+  chestQ.copy(sq).multiply(cq[5]!.setFromEuler(eul.set(...rot.chest)))
+  const chestP = cv[1]!.copy(CHEST_AT).sub(SPINE).applyQuaternion(sq)
+  chestP.add(cv[2]!.copy(SPINE).sub(PELVIS).applyQuaternion(pq)).add(PELVIS).add(lift)
+  // the axe: the right fist's place, the handle along its arc and the blade across it, in the body's turned frame
+  yaw.setFromAxisAngle(cv[2]!.set(0, 1, 0), turn)
+  const grip = cv[3]!.set(at((k) => k.grip[0], a.arms), at((k) => k.grip[1], a.arms), at((k) => k.grip[2], a.arms)).applyQuaternion(yaw).add(lift)
+  const dir = cv[4]!.copy(ARC_A).multiplyScalar(Math.cos(arc)).addScaledVector(ARC_B, Math.sin(arc)).applyQuaternion(yaw)
+  const blade = cv[5]!.copy(ARC_A).multiplyScalar(Math.sin(arc)).addScaledVector(ARC_B, -Math.cos(arc)).applyQuaternion(yaw)
+  for (const arm of ARM) {
+    // the axe's frame in the fist onto (blade, handle, ∓ blade × handle); the left fist GAP along it, rolled
+    cm[0]!.makeBasis(blade, dir, cv[6]!.copy(blade).cross(dir).multiplyScalar(-arm.s)).multiply(cm[1]!.copy(arm.frame).transpose())
+    hand.setFromRotationMatrix(cm[0]!)
+    if (arm.s < 0) hand.premultiply(cq[5]!.setFromAxisAngle(dir, roll))
+    const g = cv[7]!.copy(grip).addScaledVector(dir, arm.s > 0 ? 0 : GAP)
+    reachEasiest(arm, chestQ, chestP, g, hand, cv[2]!.copy(POLES[arm.s > 0 ? 0 : 1]!).applyQuaternion(chestQ), rot)
+  }
+  const fist = 0.85 * a.hands
+  return { rot, curl: { R: fist, L: fist }, lift: [lift.x, lift.y, lift.z] }
+}
+
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -157,7 +384,7 @@ export function eyesAt(t: number, amount: number): { look: [number, number]; bli
   return { look, blink: blink * Math.min(1, amount * 2) }
 }
 
-export const CLIPS = { walk: walkPose, idle: idlePose, wave: wavePose, hands: handsPose } as const
+export const CLIPS = { walk: walkPose, idle: idlePose, wave: wavePose, hands: handsPose, chop: chopPose } as const
 export type HumanoClip = keyof typeof CLIPS
 
 const eul = new THREE.Euler()
