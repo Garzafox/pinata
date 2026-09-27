@@ -1,21 +1,22 @@
 // PROTOTYPE — throwaway; lives on the prototype/pinata-animals branch only.
 // The garden trees: Parque Fundidora's four trees (sabino, encino, anacahuita, palo verde) in ten papercraft styles to
 // choose from (?variant=A…J, ◀ ▶ or ← / →). The chosen style becomes the garden's trees, and the park's, simplified for
-// distance (see src/pinata/prototype/arboles).
+// distance (see src/pinata/prototype/arboles). ?action=alive|fell|pinata|harvest: how A, C, D and F behave.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Arboles } from '~/pinata/prototype/arboles/Arboles'
+import { ACTIONS } from '~/pinata/prototype/arboles/motion/settings'
 import { VARIANTS } from '~/pinata/prototype/arboles/types'
 
 export const Route = createFileRoute('/prototype/arboles')({
   // ?pieces=1: the animation pieces (fruit, leaf chips, logs, stumps, confetti) laid out instead of the trees
-  validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A'), pieces: z.union([z.boolean(), z.number(), z.string()]).optional().transform((v) => v === true || v === 1 || v === '1' || v === 'true').catch(false) }),
+  validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A'), action: z.enum(ACTIONS).catch('alive'), pieces: z.union([z.boolean(), z.number(), z.string()]).optional().transform((v) => v === true || v === 1 || v === '1' || v === 'true').catch(false) }),
   head: () => ({ meta: [{ title: 'Árboles — prototype' }] }),
   ssr: false,
   component: Page,
 })
 
 function Page() {
-  const { variant, pieces } = Route.useSearch()
-  return <Arboles variant={variant} pieces={pieces} />
+  const { variant, pieces, action } = Route.useSearch()
+  return <Arboles variant={variant} pieces={pieces} action={action} />
 }

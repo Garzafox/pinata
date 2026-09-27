@@ -2,7 +2,8 @@
 // palo verde) standing side by side on the jardín's ground, in the style of one variant (?variant=A…J, ◀ ▶ or ← / →), the
 // gardener among them for scale, with the perf panel (P) and each tree's triangles and build time. Each variant is its
 // own file in ./variants (a.ts … j.ts), loaded when chosen, so the variants can be made in parallel without touching
-// each other.
+// each other. Styles A, C, D and F come alive (./motion, ?action=alive|fell|pinata|harvest): they sway, drop leaves and
+// fruit, and the gardener fells, breaks or shakes them, from the animation panel on the right (or a tap on a tree).
 import { useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -16,6 +17,9 @@ import { Heightfield } from '../jardin/terrain'
 import { loadOutfit } from '../vestidor/outfit'
 import { HEIGHT, KIND_NAMES, KINDS, type TreeBuilt, type TreeKind, type TreeVariant, VARIANTS, type VariantKey } from './types'
 import { PiecesPreview } from './pieces/Preview'
+import { Motion } from './motion/Motion'
+import { Panel } from './motion/Panel'
+import { type Action, isLive, newHub } from './motion/settings'
 import s from './Arboles.module.css'
 
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
@@ -72,7 +76,7 @@ function useVariant(key: VariantKey) {
   return state
 }
 
-export function Arboles({ variant, pieces = false }: { variant: VariantKey; pieces?: boolean }) {
+export function Arboles({ variant, pieces = false, action = 'alive' }: { variant: VariantKey; pieces?: boolean; action?: Action }) {
   const { loaded, error } = useVariant(variant)
   const field = useMemo(() => new Heightfield(), [])
   const leaf = useMemo(() => leafMaterial('B'), [])
@@ -85,9 +89,12 @@ export function Arboles({ variant, pieces = false }: { variant: VariantKey; piec
     return g
   }, [])
   const outfit = useMemo(loadOutfit, [])
+  const hub = useMemo(newHub, [])
+  const live = isLive(variant)
   const navigate = useNavigate()
   const i = VARIANTS.indexOf(variant)
-  const go = (d: number) => navigate({ to: '/prototype/arboles', search: { variant: VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]! }, replace: true })
+  const to = (v: VariantKey, a: Action) => navigate({ to: '/prototype/arboles', search: { variant: v, action: a, pieces }, replace: true })
+  const go = (d: number) => to(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!, action)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
@@ -105,16 +112,19 @@ export function Arboles({ variant, pieces = false }: { variant: VariantKey; piec
         <mesh geometry={skirt} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         <mesh geometry={field.geometry} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         {pieces && <PiecesPreview />}
-        {!pieces && loaded?.trees.map((t) => (
+        {!pieces && live && loaded && <Motion style={variant} trees={loaded.trees} spots={SPOT} field={field} outfit={outfit} hub={hub} action={action} />}
+        {!pieces && !live && loaded?.trees.map((t) => (
           <group key={`${variant}-${t.kind}`} position={[SPOT[t.kind][0], 0, SPOT[t.kind][1]]} userData={{ perf: 'trees' }}>
             {t.built.meshes.map((m, k) => (
               <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />
             ))}
           </group>
         ))}
-        <group userData={{ perf: 'gardener' }}>
-          <Gardener state={gardener} field={field} blocked={() => false} active={false} outfit={outfit} />
-        </group>
+        {(pieces || !live || !loaded) && (
+          <group userData={{ perf: 'gardener' }}>
+            <Gardener state={gardener} field={field} blocked={() => false} active={false} outfit={outfit} />
+          </group>
+        )}
         <OrbitControls makeDefault target={[0, 3.5, 0]} maxPolarAngle={1.5} minDistance={3} maxDistance={60} enableDamping />
         <PerfProbe perf={perf} />
         <DebugHandle />
@@ -131,7 +141,7 @@ export function Arboles({ variant, pieces = false }: { variant: VariantKey; piec
             ))}
           </ul>
         )}
-        <p>Drag: orbit · scroll: zoom · ← / →: variant · P: perf</p>
+        <p>Drag: orbit · scroll: zoom · ← / →: variant · P: perf{live ? ' · tap a tree' : ''}</p>
       </div>
       {import.meta.env.DEV && (
         <div className={s.bar}>
@@ -147,7 +157,8 @@ export function Arboles({ variant, pieces = false }: { variant: VariantKey; piec
           </button>
         </div>
       )}
-      <PerfPanel perf={perf} />
+      {!pieces && <Panel hub={hub} variant={variant} action={action} live={live} onVariant={(v) => to(v as VariantKey, action)} onAction={(a) => to(variant, a)} />}
+      <PerfPanel perf={perf} startOpen={false} />
     </div>
   )
 }
