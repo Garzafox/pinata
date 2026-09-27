@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
-import { type Kind, type Part, type Role, ROLES, type V3, planeY } from './blueprint'
+import { type Kind, type Part, type Role, ROLES, SIGN_DEPTH, type V3, planeY } from './blueprint'
 
 /** a piece of geometry and the role it's painted in */
 export interface Piece {
@@ -72,6 +72,18 @@ function strip(t: number[], p: THREE.Vector3, q: THREE.Vector3, n: THREE.Vector3
   pushQuad(t, p.clone().sub(s), q.clone().sub(s), q.clone().add(s), p.clone().add(s))
 }
 
+/** a lathe profile's radius at height y (the widest where it steps) */
+function radiusAt(profile: [number, number][], y: number) {
+  let r = 0
+  for (let i = 1; i < profile.length; i++) {
+    const [r0, y0] = profile[i - 1]!
+    const [r1, y1] = profile[i]!
+    if (y < Math.min(y0, y1) || y > Math.max(y0, y1)) continue
+    r = Math.max(r, y1 === y0 ? Math.max(r0, r1) : r0 + ((r1 - r0) * (y - y0)) / (y1 - y0))
+  }
+  return r
+}
+
 function lathe(profile: [number, number][], sides: number) {
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
 }
@@ -105,14 +117,43 @@ function railings(t: number[], outline: [number, number][], y: number, flags: bo
   }
 }
 
+/** a slatted pergola on a canopy's four corners: posts, two beams along one pair of edges, slats across them */
+function pergola(p: Extract<Part, { kind: 'canopy' }>): Piece[] {
+  const t: number[] = []
+  const [c0, c1, c2, c3] = p.corners.map(v) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+  // the slats' tops at the corners' height, the beams under them, the posts under the beams
+  const slat = 0.18
+  const beam = Math.max(0.2, p.thick - slat)
+  const at = (c: THREE.Vector3, dy: number) => c.clone().setY(c.y + dy)
+  for (const c of [c0, c1, c2, c3]) member(t, new THREE.Vector3(c.x, 0, c.z), at(c, -slat - beam), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.2, 0.2)
+  for (const [a, b] of [[c0, c3], [c1, c2]] as const) member(t, at(a, -slat - beam / 2), at(b, -slat - beam / 2), frame(a, b).w, UP, beam, beam)
+  // the slats across the beams, running a little past them
+  const n = Math.max(4, Math.round(c0.distanceTo(c3) / 0.45))
+  for (let k = 0; k <= n; k++) {
+    const a = at(c0.clone().lerp(c3, k / n), -slat / 2)
+    const b = at(c1.clone().lerp(c2, k / n), -slat / 2)
+    const along = b.clone().sub(a).normalize()
+    member(t, a.addScaledVector(along, -0.25), b.addScaledVector(along, 0.25), frame(a, b).w, UP, 0.12, slat)
+  }
+  return [{ role: p.role, geometry: fromTris(t) }]
+}
+
 /** one part → its pieces */
 type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>) => Piece[]
 
 export const KINDS: { [K in Kind]: Builder<K> } = {
   vessel: (p) => {
-    const g = lathe(p.profile, p.sides ?? 16)
-    if (p.yaw) g.rotateY(p.yaw)
-    return [{ role: p.role, geometry: g.translate(...p.at) }]
+    const sides = p.sides ?? 16
+    const g = lathe(p.profile, sides)
+    // the bands: a proud hoop at each height (from `at`, like the profile), hugging the profile's radius there
+    const hoops = (p.bands ?? []).map((y) => {
+      const r = radiusAt(p.profile, y) + 0.12
+      return lathe([[r - 0.14, y - 0.25], [r, y - 0.25], [r, y + 0.25], [r - 0.14, y + 0.25], [r - 0.14, y - 0.25]], sides)
+    })
+    return [g, ...hoops].map((geometry) => {
+      if (p.yaw) geometry.rotateY(p.yaw)
+      return { role: p.role, geometry: geometry.translate(...p.at) }
+    })
   },
 
   pipe: (p) => {
@@ -280,6 +321,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
   },
 
   canopy: (p) => {
+    if (p.id.startsWith('pergola')) return pergola(p)
     const t: number[] = []
     // corners ordered so the top faces up
     const cs0 = p.corners.map(v)
@@ -309,7 +351,15 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     return out
   },
 
-  sign: (p) => [{ role: p.role, geometry: new THREE.BoxGeometry(p.size[0], p.size[1], 0.25).rotateY(p.yaw).translate(...p.at) }],
+  // the board stands out from its back (`at`, flush on the wall) along its facing
+  sign: (p) => [
+    {
+      role: p.role,
+      geometry: new THREE.BoxGeometry(p.size[0], p.size[1], SIGN_DEPTH)
+        .rotateY(p.yaw)
+        .translate(p.at[0] + (Math.sin(p.yaw) * SIGN_DEPTH) / 2, p.at[1], p.at[2] + (Math.cos(p.yaw) * SIGN_DEPTH) / 2),
+    },
+  ],
 
   flags: (p) => {
     const gs: THREE.BufferGeometry[] = []

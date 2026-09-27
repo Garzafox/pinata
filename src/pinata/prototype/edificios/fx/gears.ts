@@ -31,10 +31,36 @@ function gearGeometry() {
 
 const BRASS = ['#d6ad5c', '#c4913f', '#e3c27a', '#b98038']
 
-/** two gears per part with geometry: at its foot (the centre of its bounds on the ground), sized to its footprint */
+/** a gear's radius for a part's footprint (m) */
+const gearR = (foot: number) => THREE.MathUtils.clamp(foot * 0.45, 2, 9)
+
+/**
+ * Which parts get gears: those standing on the ground (a walkway up on a stove has none lying under the stove), not
+ * the tiny ones (a stone, a post), and not one whose gears would lie on another's that turns at the same time (a
+ * planter's steps, a pit's kerbs): the bigger part keeps them.
+ */
+function gearedParts(s: Schedule) {
+  const foot = (i: number) => {
+    const b = s.bounds[i]!
+    return Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2
+  }
+  const cand = s.bounds.map((_, i) => i).filter((i) => s.bounds[i]!.used && s.bounds[i]!.min.y < 3 && foot(i) >= 1.2)
+  cand.sort((a, b) => foot(b) - foot(a))
+  const kept: { i: number; x: number; z: number; r: number }[] = []
+  for (const i of cand) {
+    const b = s.bounds[i]!
+    const x = (b.min.x + b.max.x) / 2
+    const z = (b.min.z + b.max.z) / 2
+    const r = gearR(foot(i))
+    const crowded = kept.some((k) => Math.hypot(k.x - x, k.z - z) < (k.r + r) * 0.75 && Math.abs(s.rise.start[k.i]! - s.rise.start[i]!) < 1.2)
+    if (!crowded) kept.push({ i, x, z, r })
+  }
+  return kept.map((k) => k.i).sort((a, b) => a - b)
+}
+
+/** two gears per geared part (./gearedParts): at its foot (the centre of its bounds on the ground), sized to its footprint */
 export function gearMesh(s: Schedule, u: { uFxT: { value: number }; uFxMode: { value: number } }) {
-  const parts: number[] = []
-  s.bounds.forEach((b, i) => b.used && parts.push(i))
+  const parts = gearedParts(s)
   const count = parts.length * 2
   const geo = gearGeometry()
   const iPart = new Float32Array(count)
@@ -72,7 +98,7 @@ export function gearMesh(s: Schedule, u: { uFxT: { value: number }; uFxMode: { v
     const cx = (b.min.x + b.max.x) / 2
     const cz = (b.min.z + b.max.z) / 2
     const foot = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2
-    const r = THREE.MathUtils.clamp(foot * 0.45, 2, 9)
+    const r = gearR(foot)
     const turns = (0.6 + 0.6 * ((i * 0.618) % 1)) * (i % 2 ? 1 : -1)
     const y = 0.06 + (k % 7) * 0.035
     const a = i * 2.39996

@@ -66,12 +66,14 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
   vec3 tex = (0.45 + 0.55 * albedo / max(m, 0.03)) * (0.6 + 0.4 * smoothstep(0.0, 0.3, m));
   vec3 gold = mix(vec3(1.0, 0.4, 0.07), vec3(1.0, 0.74, 0.42) * 0.42, look);
   vec3 warm = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.76, 0.44), look);
+  // lit windows and warm glass: amber, and kept under white (there's no tone mapping to roll a blown window off)
+  vec3 amber = mix(vec3(1.0, 0.56, 0.17), vec3(1.0, 0.66, 0.3), look);
   vec3 e = vec3(0.0);
 
   // glass glows (tinted per part), whatever the part's light
   if (abs(role - ${f(roles.glass)}) < 0.5 && vFxInfo.w > ${f(GLASS.OFF + 0.5)}) {
     float t = vFxInfo.w;
-    vec3 c = t < 0.5 ? warm : t < 1.5 ? vec3(1.0, 0.78, 0.2) : t < 2.5 ? mix(vec3(0.3, 0.72, 1.0), vec3(0.75, 0.82, 1.0) * 0.5, look) : vec3(1.0, 0.93, 0.8);
+    vec3 c = t < 0.5 ? amber * 0.8 : t < 1.5 ? vec3(1.0, 0.78, 0.2) : t < 2.5 ? mix(vec3(0.3, 0.72, 1.0), vec3(0.75, 0.82, 1.0) * 0.5, look) : vec3(1.0, 0.93, 0.8);
     vec2 cell = floor(vec2((vFxPos.x + vFxPos.z) / 3.0, vFxPos.y / 3.2));
     e = c * (0.75 + 0.35 * fxHash2(cell + vFxInfo.z)) * 1.2 * vFxGlass;
     return e * on;
@@ -98,9 +100,11 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
     float g = (0.5 + 0.6 * pow(1.0 - h, 1.2)) * (0.8 + 0.4 * max(-nW.y, 0.0));
     e = mix(vec3(0.14, 0.28, 1.0), vec3(0.55, 0.65, 1.0) * 0.18, look) * g * str * tex;
   } else if (light > ${f(LIGHT.BRIDGE - 0.5)} && light < ${f(LIGHT.BRIDGE + 0.5)}) {
-    // gold outside, white-cyan from inside (the faces looking down)
-    vec3 cyan = mix(vec3(0.5, 0.82, 1.0), vec3(0.8, 0.85, 1.0) * 0.22, look);
-    e = (gold * 0.75 * (0.6 + 0.4 * (1.0 - h)) + cyan * (0.3 + 0.7 * max(-nW.y, 0.0))) * str * tex;
+    // floodlit cool white, brighter low down, blue on the faces looking down (lit from inside), as in the night
+    // photos; it keeps only a trace of the surface's colour, so a rust-painted bridge still reads white, not salmon
+    vec3 white = mix(vec3(0.8, 0.87, 1.0), vec3(0.8, 0.85, 1.0) * 0.26, look);
+    vec3 blue = mix(vec3(0.25, 0.55, 1.0), vec3(0.6, 0.7, 1.0) * 0.12, look);
+    e = (white * (0.5 + 0.3 * (1.0 - h)) + blue * 0.45 * max(-nW.y, 0.0)) * str * mix(vec3(1.0), tex, 0.15);
   } else if (light > ${f(LIGHT.WINDOWS - 0.5)} && light < ${f(LIGHT.WINDOWS + 0.5)}) {
     // storeys of windows on the walls, most of them lit
     if (abs(nW.y) < 0.5) {
@@ -109,7 +113,9 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
       vec2 f = fract(c);
       float win = step(0.12, f.x) * step(f.x, 0.88) * step(0.22, f.y) * step(f.y, 0.84);
       float lit = step(0.28, fxHash2(floor(c) + vFxInfo.z));
-      e = warm * win * mix(0.2, 1.35, lit) * str;
+      // amber panes, a little of the wall's own colour in them, the brightest channel held under ~0.9
+      vec3 pane = amber * mix(vec3(1.0), tex, 0.25);
+      e = pane / max(pane.r, 0.01) * win * mix(0.14, 0.88, lit) * str;
     }
   } else if (light > ${f(LIGHT.SIGN - 0.5)} && light < ${f(LIGHT.SIGN + 0.5)}) {
     e = (albedo * 1.8 + vec3(0.12, 0.08, 0.04)) * str * mix(1.0, 0.85, look);

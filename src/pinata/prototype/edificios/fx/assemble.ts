@@ -4,8 +4,10 @@
 //   rise   the "landmark discovered" intro: each part springs up out of the paper map, ratcheting and twisting into
 //          place like clockwork, in order (the ground, the buildings, the frame, the decks, the vessels, the pipes, then
 //          the sign and flags), each by height and then outward
-//   popup  a pop-up book: every part lies folded flat on the page, hinged at its outer foot, and swings up in one quick
-//          wave from the middle outward
+//   popup  a pop-up book: every part lies folded flat on the page (squashed to a card, face up, pointing away from the
+//          reader), hinged along its back foot, and folds up crisply in one wave from front to back; a tall part stands
+//          up folded to a third of its height and then pulls up to full height (so nothing sweeps a wide arc), and a
+//          part up in the air unfolds from its own foot once the tier below it is up
 // The part's bounds, pivot and hinge come from its own vertices, so any building works and nothing is Horno-3-specific.
 import * as THREE from 'three'
 import { FX_PART } from './tag'
@@ -65,9 +67,70 @@ export function partBounds(geometries: THREE.BufferGeometry[], n: number): PartB
   return out
 }
 
+/**
+ * Each part's stage of the rise: its kind's (./plan stageOf), but a part up in the air never comes up before what
+ * holds it: it waits for a vessel it sits on (one whose footprint takes in its middle: a stove's top walkway and its
+ * posts, a stack's ring, the decks round the furnace), and otherwise for the earliest of the lower parts it touches.
+ * Parts are taken from the ground up, so a support's stage is known before the parts on it.
+ */
+export function supportedStages(bounds: PartBounds[], source: FxSource): Int8Array {
+  const n = bounds.length
+  const out = new Int8Array(n).fill(-1)
+  const order = bounds.map((_, i) => i).filter((i) => bounds[i]!.used)
+  order.sort((a, b) => bounds[a]!.min.y - bounds[b]!.min.y)
+  const m = 0.3
+  const touch = (a: PartBounds, b: PartBounds) =>
+    a.min.x <= b.max.x + m && b.min.x <= a.max.x + m && a.min.y <= b.max.y + m && b.min.y <= a.max.y + m && a.min.z <= b.max.z + m && b.min.z <= a.max.z + m
+  for (const i of order) {
+    const b = bounds[i]!
+    const part = source.parts[i]!
+    let st = stageOf(part.kind, b.min.y, b.max.y)
+    if (b.min.y > 1.5 && st < 6) {
+      const cx = (b.min.x + b.max.x) / 2
+      const cz = (b.min.z + b.max.z) / 2
+      let onVessel = -1
+      let earliest = Infinity
+      for (const j of order) {
+        const c = bounds[j]!
+        if (j === i || out[j]! < 0 || c.min.y >= b.min.y - 0.05 || !touch(b, c)) continue
+        if (source.parts[j]!.kind === 'vessel' && cx >= c.min.x && cx <= c.max.x && cz >= c.min.z && cz <= c.max.z) onVessel = Math.max(onVessel, out[j]!)
+        else earliest = Math.min(earliest, out[j]!)
+      }
+      if (onVessel >= 0) st = Math.max(st, onVessel)
+      else if (earliest < Infinity) st = Math.max(st, earliest)
+    }
+    out[i] = st
+  }
+  return out
+}
+
+/** where each part meets the ground (or whatever it stands on): the mean (x, z) of its lowest vertices */
+function feet(geometries: THREE.BufferGeometry[], bounds: PartBounds[]) {
+  const sum = bounds.map(() => ({ x: 0, z: 0, k: 0 }))
+  for (const g of geometries) {
+    const tag = g.attributes[FX_PART] as THREE.BufferAttribute | undefined
+    if (!tag) continue
+    const pos = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const b = bounds[Math.round(tag.getX(i))]
+      if (!b) continue
+      if (pos.getY(i) > b.min.y + Math.max(0.5, 0.12 * (b.max.y - b.min.y))) continue
+      const f = sum[Math.round(tag.getX(i))]!
+      f.x += pos.getX(i)
+      f.z += pos.getZ(i)
+      f.k += 1
+    }
+  }
+  return sum.map((f) => (f.k ? new THREE.Vector2(f.x / f.k, f.z / f.k) : null))
+}
+
 /** how long the rise and the pop-up take, seconds (the map fades and the gears sink after `end`) */
 const RISE_TAIL = 1.8
 const POP_TAIL = 1.1
+/** the pop-up: a part this tall (m) or more stands up folded and then pulls up (smoothly from the first) */
+const POP_TALL = [10, 40] as const
+/** the pop-up: a part whose foot is this high (m) unfolds from its own foot, after the tier below */
+const POP_AIR = 2
 
 export function schedule(geometries: THREE.BufferGeometry[], source: FxSource): Schedule {
   const n = source.parts.length
@@ -88,12 +151,8 @@ export function schedule(geometries: THREE.BufferGeometry[], source: FxSource): 
   // ── the rise: stage by kind, then by height, then outward ──
   const rise = { start: new Float32Array(n), dur: new Float32Array(n), steps: new Float32Array(n), end: 0, total: 0 }
   const stages: number[][] = []
-  source.parts.forEach((p, i) => {
-    const b = bounds[i]!
-    if (!b.used) return
-    const s = stageOf(p.kind, b.min.y, b.max.y)
-    ;(stages[s] ??= []).push(i)
-  })
+  const riseStage = supportedStages(bounds, source)
+  riseStage.forEach((s, i) => s >= 0 && (stages[s] ??= []).push(i))
   let cursor = 0.5
   for (const list of stages) {
     if (!list?.length) continue
@@ -110,19 +169,32 @@ export function schedule(geometries: THREE.BufferGeometry[], source: FxSource): 
   }
   rise.total = rise.end + RISE_TAIL
 
-  // ── the pop-up: one wave outward from the middle ──
+  // ── the pop-up: one wave from the front to the back, the parts up in the air after the tier below them ──
   const popup = { start: new Float32Array(n), dur: new Float32Array(n), end: 0, total: 0 }
+  const front = new THREE.Vector2(...(source.front ?? [0, 1])).normalize()
+  // the page itself (paving, lawns) is already down; the rest pops, from the frontmost of them to the backmost
+  const pops = (b: PartBounds) => b.used && b.max.y >= 1.2
+  let near = -Infinity
+  let farthest = Infinity
+  for (const b of bounds) if (pops(b)) {
+    const f = pc(b).dot(front)
+    near = Math.max(near, f)
+    farthest = Math.min(farthest, f)
+  }
+  const depth = Math.max(1, near - farthest)
   bounds.forEach((b, i) => {
     if (!b.used) return
-    // the page itself (paving, lawns) is already down; the rest pops outward, the upper tiers after their supports
-    if (b.max.y < 1.2) {
+    if (!pops(b)) {
       popup.start[i] = -1
       popup.dur[i] = 0.01
       return
     }
-    const d = pc(b).distanceTo(center) / radius
-    popup.start[i] = 0.35 + 1.5 * d + 0.6 * THREE.MathUtils.clamp(b.min.y / top, 0, 1) + 0.12 * hash(i, 2)
-    popup.dur[i] = 0.75 + 0.15 * hash(i, 3)
+    // 0 at the front, 1 at the back
+    const u = THREE.MathUtils.clamp((near - pc(b).dot(front)) / depth, 0, 1)
+    const tall = THREE.MathUtils.smoothstep(b.max.y - b.min.y, POP_TALL[0], POP_TALL[1])
+    const air = b.min.y > POP_AIR ? 0.75 + 0.45 * THREE.MathUtils.clamp(b.min.y / top, 0, 1) : 0
+    popup.start[i] = 0.25 + 1.7 * u + air + 0.06 * hash(i, 2)
+    popup.dur[i] = 0.55 + 0.4 * tall + 0.08 * hash(i, 3)
     popup.end = Math.max(popup.end, popup.start[i] + popup.dur[i])
   })
   popup.total = popup.end + POP_TAIL
@@ -156,6 +228,7 @@ export function schedule(geometries: THREE.BufferGeometry[], source: FxSource): 
   // T0 centre x, min y, centre z, max y · T1 rise start, duration, twist, ratchet steps
   // T2 pop start, duration, hinge dir x, z · T3 hinge offset, light, strength, switch-on
   // T4 glass tint, glass strength, half size x, z
+  const feetAt = feet(geometries, bounds)
   const data = new Float32Array(Math.max(1, n) * FX_TEXELS * 4)
   bounds.forEach((b, i) => {
     const o = i * FX_TEXELS * 4
@@ -171,10 +244,13 @@ export function schedule(geometries: THREE.BufferGeometry[], source: FxSource): 
     const foot = Math.hypot(hx, hz)
     const flat = b.max.y < 1.2
     const twist = flat ? 0 : (hash(i, 5) > 0.5 ? 1 : -1) * (0.5 + 0.5 * hash(i, 6)) * Math.PI * THREE.MathUtils.clamp(h / (foot * 1.2 + 0.1), 0.25, 1)
-    const dir = c.clone().sub(center)
-    if (dir.length() < 2) dir.set(source.front?.[0] ?? 0, source.front?.[1] ?? 1)
-    dir.normalize()
-    const hinge = Math.abs(dir.x) * hx + Math.abs(dir.y) * hz
+    // the pop-up folds every part the same way: flat on the page behind its back foot, face up
+    const dir = new THREE.Vector2(...(source.front ?? [0, 1])).normalize().negate()
+    // the pop-up's hinge: the part's back foot edge, or its front one when it stands on its front (a leaning bridge
+    // folds down about its real foot instead of sweeping through what's behind it)
+    const reach = Math.abs(dir.x) * hx + Math.abs(dir.y) * hz
+    const f = feetAt[i]
+    const hinge = f && f.clone().sub(c).dot(dir) < -0.25 * reach ? -reach : reach
     const l = lights[i]!
     data.set([c.x, b.min.y, c.y, b.max.y], o)
     data.set([rise.start[i]!, rise.dur[i]!, twist, rise.steps[i]!], o + 4)
@@ -200,6 +276,8 @@ uniform float uFxT;
 uniform float uFxMode;
 vec4 fxTexel(int k, int i) { return texelFetch(uFxSched, ivec2(k, i), 0); }
 float fxBack(float x) { float c = 1.70158; x -= 1.0; return 1.0 + (c + 1.0) * x * x * x + c * x * x; }
+// a crisp fold: fast out, a slight (~2%) overshoot, settled
+float fxSnap(float x) { float c = 0.55; x -= 1.0; return 1.0 + (c + 1.0) * x * x * x + c * x * x; }
 // a clockwork ease: n clicks, each a quick overshooting jump then a hold
 float fxRatchet(float l, float n) {
   if (l >= 1.0) return 1.0;
@@ -222,14 +300,18 @@ void fxPose(float part, out mat3 M, out mat3 N, out vec3 O, out vec3 T) {
     O = vec3(t0.x, 0.0, t0.z);
     T = vec3(0.0, -(t0.w + 0.5) * (1.0 - clamp(e, 0.0, 1.0)), 0.0);
   } else {
-    // pop-up: folded flat outward over a hinge at its outer foot, swinging up (squashed flat while it's down); a part
-    // up in the air folds out of its own foot, and only appears as it starts (a flap of the tier below)
+    // pop-up: lying flat behind its back foot (squashed to a card), folding up about that hinge with a small snap; a
+    // tall part stands up at a third of its height and then pulls up to full height; a part up in the air unfolds
+    // from its own foot and only appears as it starts
     vec4 t2 = fxTexel(2, i);
     vec4 t3 = fxTexel(3, i);
     float l = clamp((uFxT - t2.x) / t2.y, 0.0, 1.0);
+    float tall = smoothstep(10.0, 40.0, t0.w - t0.y);
     float up = t0.y > 2.0 ? t0.y : 0.0;
-    float grow = t0.y > 2.0 ? smoothstep(t2.x - 0.05, t2.x + 0.2, uFxT) : 1.0;
-    float e = l >= 1.0 ? 1.0 : fxBack(l);
+    float grow = t0.y > 2.0 ? smoothstep(t2.x - 0.04, t2.x + 0.12, uFxT) : 1.0;
+    float lh = clamp(l / mix(1.0, 0.5, tall), 0.0, 1.0);
+    float e = lh >= 1.0 ? 1.0 : fxSnap(lh);
+    float lift = l >= 1.0 ? 1.0 : mix(1.0, mix(0.34, 1.0, fxSnap(clamp((l - 0.42) / 0.58, 0.0, 1.0))), tall);
     float phi = (1.0 - e) * 1.5707963;
     vec3 d = vec3(t2.z, 0.0, t2.w);
     vec3 A = vec3(d.z, 0.0, -d.x);
@@ -238,6 +320,7 @@ void fxPose(float part, out mat3 M, out mat3 N, out vec3 O, out vec3 T) {
     mat3 R = mat3(c) + s * K + (1.0 - c) * outerProduct(A, A);
     float k = mix(0.05, 1.0, clamp(e, 0.0, 1.0));
     mat3 S = mat3(1.0) + (k - 1.0) * outerProduct(d, d);
+    S[1][1] = lift;
     M = R * S * max(grow, 0.001);
     N = R;
     O = vec3(t0.x + d.x * t3.x, up, t0.z + d.z * t3.x);

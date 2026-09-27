@@ -39,4 +39,6 @@ export default {
   name: 'Papel recortado y su entorno',
   blurb: 'Layered cut paper: A’s rusty tower, E’s grey hall in wide bands, a legible sign and fiesta banners, and the plaza, paths, green roof, trees and lamps round it',
   build,
+  // its own paper lanterns light the plaza: no shared lamps among its planters
+  fx: { lamps: false },
 } satisfies BuildingVariant

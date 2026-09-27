@@ -19,14 +19,17 @@ export interface CieloProps {
   /** hours 0–24, or a DayClock (animated transitions) */
   time?: number | DayClock
   look?: NightLook
-  /** the half-size of the shadow patch, metres (the park's 30 by default) */
+  /** the half-size of the shadow patch round `follow`, metres (the park's 30 by default): a stage can widen it to take in a
+   *  whole landmark */
   shadowSize?: number
+  /** the shadow map's resolution (2048 by default; a wide patch wants 4096 to stay sharp) */
+  shadowMapSize?: number
   /** the fog's near and far, metres (the park's by default) */
   fogNear?: number
   fogFar?: number
 }
 
-export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shadowSize = 30, fogNear = 160, fogFar = 1300 }: CieloProps) {
+export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shadowSize = 30, shadowMapSize = 2048, fogNear = 160, fogFar = 1300 }: CieloProps) {
   const scene = useThree((st) => st.scene)
   const camera = useThree((st) => st.camera)
   const gl = useThree((st) => st.gl)
@@ -71,6 +74,16 @@ export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shado
     [props],
   )
   const target = look === 'storybook' ? 1 : 0
+  // three only rebuilds the shadow camera's projection when it first makes the map: follow a changed patch size
+  useEffect(() => {
+    const l = key.current
+    if (!l) return
+    l.shadow.camera.updateProjectionMatrix()
+    if (l.shadow.map && l.shadow.map.width !== shadowMapSize) {
+      l.shadow.map.dispose()
+      l.shadow.map = null
+    }
+  }, [shadowSize, shadowMapSize])
 
   useFrame((_, dt) => {
     const u = CIELO.uniforms
@@ -145,7 +158,7 @@ export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shado
         ref={key}
         intensity={2.3}
         castShadow={shadows}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-shadowSize}
         shadow-camera-right={shadowSize}
         shadow-camera-top={shadowSize}

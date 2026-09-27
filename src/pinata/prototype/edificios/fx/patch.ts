@@ -12,12 +12,13 @@
 //   shadows:  give the mesh `customDepthMaterial = rig.depthFor(material)`
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
-import { ASSEMBLE_NORMAL, ASSEMBLE_PARS, ASSEMBLE_POSITION, type Schedule, schedule } from './assemble'
+import type { FxVariantOptions } from '../types'
+import { ASSEMBLE_NORMAL, ASSEMBLE_PARS, ASSEMBLE_POSITION, type Schedule, schedule, supportedStages } from './assemble'
 import { gearMesh } from './gears'
 import { type Lamps, lamps } from './lamps'
 import { mapMesh, mapTexture } from './map'
 import { NIGHT_EMISSIVE, NIGHT_VERTEX, NIGHT_VERTEX_PARS, nightFragmentPars } from './night'
-import { type FxSource, LIGHT, stageOf } from './plan'
+import { type FxSource, LIGHT } from './plan'
 
 export interface FxUniforms {
   uFxSched: { value: THREE.DataTexture }
@@ -90,39 +91,50 @@ function inject(shader: THREE.WebGLProgramParametersWithUniforms, link: Link, ni
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${NIGHT_EMISSIVE}`)
 }
 
-interface Original {
+/** what patchFx keeps on a material: the variant's own onBeforeCompile and cache key, and its link to the rig. Kept on
+ *  the material itself under a global symbol (not in a module-level map, and not in userData, which clone() copies
+ *  and JSON can't hold), so a hot reload of this module finds a material it already wrapped and re-wraps the original
+ *  instead of wrapping its own wrapper (which would inject everything twice: `'aPart' : redefinition`) */
+interface Patched {
   compile: THREE.Material['onBeforeCompile']
   key: string
+  link: Link
+  /** the module load that wrapped it */
+  epoch: string
 }
-const ORIGINAL = new WeakMap<THREE.Material, Original>()
-const LINKS = new WeakMap<THREE.Material, Link>()
+const PATCHED = Symbol.for('edificios.fx.patched')
+/** this module load: a hot reload gets a new one, so its materials re-wrap and recompile with the new code */
+const EPOCH = Math.random().toString(36).slice(2, 8)
+type Patchable = THREE.Material & { [PATCHED]?: Patched }
 
 /**
  * Adds the assembly and the night to a built-in lit material (keeps the variant's own onBeforeCompile). Patching the
- * same material again for another rig replaces the first. Every mesh drawn with it must carry aPart / aRole (an
- * untagged one can be given aPart = −1: see `tagRest`).
+ * same material again for another rig replaces the first; patching it again for the same rig does nothing (also
+ * across hot reloads). Every mesh drawn with it must carry aPart / aRole (an untagged one can be given aPart = −1:
+ * see `tagRest`).
  */
 export function patchFx(material: THREE.Material, rig: FxRig) {
-  const had = LINKS.get(material)
+  const mat = material as Patchable
+  const had = mat[PATCHED]
   if (had) {
-    const same = had.rig.roles.glass === rig.roles.glass && had.rig.roles.accent === rig.roles.accent
-    had.rig = rig
+    const same = had.epoch === EPOCH && had.link.rig.roles.glass === rig.roles.glass && had.link.rig.roles.accent === rig.roles.accent
+    had.link.rig = rig
     if (same) return
   }
-  const link = had ?? { rig }
-  LINKS.set(material, link)
-  let o = ORIGINAL.get(material)
-  if (!o) {
+  const link: Link = had?.link ?? { rig }
+  let orig = had
+  if (!orig) {
     const compile = material.onBeforeCompile
     const key = material.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? compile.toString() : material.customProgramCacheKey()
-    ORIGINAL.set(material, (o = { compile, key }))
+    orig = { compile, key, link, epoch: EPOCH }
   }
-  const orig = o
+  const o = { compile: orig.compile, key: orig.key, link, epoch: EPOCH }
+  Object.defineProperty(mat, PATCHED, { value: o, configurable: true, enumerable: false, writable: true })
   material.onBeforeCompile = function (shader, renderer) {
-    orig.compile.call(this, shader, renderer)
+    o.compile.call(this, shader, renderer)
     inject(shader, link, true)
   }
-  const key = `${orig.key}|fx-${rig.roles.glass}-${rig.roles.accent}`
+  const key = `${o.key}|fx-${EPOCH}-${rig.roles.glass}-${rig.roles.accent}`
   material.customProgramCacheKey = () => key
   material.needsUpdate = true
 }
@@ -134,21 +146,19 @@ export function tagRest(geometry: THREE.BufferGeometry) {
   geometry.setAttribute('aRole', new THREE.Float32BufferAttribute(new Float32Array(n), 1))
 }
 
-/** the effects for one building, from its tagged geometries and its source (./buildings) */
-export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource): FxRig {
+/** the effects for one building, from its tagged geometries and its source (./buildings), with the variant's own
+ *  options (types.ts BuildingVariant.fx: `lamps: false` drops the shared plaza lamps) */
+export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource, options: FxVariantOptions = {}): FxRig {
   const s = schedule(geometries, source)
-  const stage = (p: number) => {
-    const b = s.bounds[p]
-    const part = source.parts[p]
-    return b?.used && part ? stageOf(part.kind, b.min.y, b.max.y) : -1
-  }
+  const stages = supportedStages(s.bounds, source)
+  const stage = (p: number) => stages[p] ?? -1
   const lit = (p: number) => s.lights[p]?.light
   const lampSet = lamps(
     geometries,
     s,
     (p) => lit(p) === LIGHT.GROUND,
     (p) => lit(p) !== LIGHT.GROUND && (s.bounds[p]?.max.y ?? 0) > 0.6,
-    source.lamps !== false,
+    source.lamps !== false && options.lamps !== false,
   )
   const uniforms: FxUniforms = {
     uFxSched: { value: s.texture },
@@ -176,7 +186,7 @@ export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource
       if (!d) {
         d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
         d.onBeforeCompile = (shader) => inject(shader, { rig }, false)
-        d.customProgramCacheKey = () => 'edificios-fx-depth'
+        d.customProgramCacheKey = () => `edificios-fx-depth-${EPOCH}`
         depth.set(m, d)
       }
       return d

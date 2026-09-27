@@ -30,7 +30,7 @@ import type { FxSource } from './fx/plan'
 import { Clockwork, soundEvents } from './fx/sound'
 import { hasFx } from './fx/tag'
 import { GARDEN_VIEW } from './horno3/info'
-import { type BuildingBuilt, type BuildingKey, type BuildingVariant, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
 import s from './Edificios.module.css'
 
 const MODULES = import.meta.glob<{ default: BuildingVariant }>('./*/variants/*.ts')
@@ -104,7 +104,7 @@ function useFxSource(building: BuildingKey) {
 }
 
 /** the effects rig for a built variant: only when some mesh is tagged; patches the tagged meshes' materials */
-function useFxRig(built: BuildingBuilt | null, source: FxSource | null) {
+function useFxRig(built: BuildingBuilt | null, source: FxSource | null, options: FxVariantOptions | undefined) {
   const out = useMemo<{ rig: FxRig; tagged: Set<THREE.BufferGeometry>; mats: Set<THREE.Material> } | null>(() => {
     if (!built || !source) return null
     const tagged = built.meshes.filter((m) => hasFx(m.geometry))
@@ -114,6 +114,7 @@ function useFxRig(built: BuildingBuilt | null, source: FxSource | null) {
       const r = createFxRig(
         tagged.map((m) => m.geometry),
         source,
+        options,
       )
       const mats = new Set(tagged.map((m) => m.material))
       // an untagged mesh sharing a patched material stays put and unlit
@@ -124,6 +125,7 @@ function useFxRig(built: BuildingBuilt | null, source: FxSource | null) {
       console.warn(`[edificios fx] ${(e as Error).message}`)
       return null
     }
+    // (the options come with the variant, which changes with `built`)
   }, [built, source])
   // patch in an effect (not in the memo), so the materials follow the rig that is actually drawn
   useLayoutEffect(() => {
@@ -174,17 +176,18 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   const [look, setLook] = useState<NightLook>(initialLook ?? 'photo')
   const [sound, setSound] = useState(true)
   const source = useFxSource(building)
-  const fx = useFxRig(built, source)
+  const fx = useFxRig(built, source, v?.fx)
   const rig = fx?.rig ?? null
   const intro = useMemo(() => new Intro(), [])
   const clockwork = useMemo(() => new Clockwork(), [])
   const untagged = useRef<THREE.Group>(null)
   useEffect(() => clockwork.setMuted(!sound), [clockwork, sound])
   useEffect(() => () => clockwork.stop(), [clockwork])
-  // ?intro= plays once each build (silently: sound needs a click or a key)
+  // ?intro= plays once each build (silently: sound needs a click or a key); a new rig for the same building (a hot
+  // update) keeps whatever intro is playing or frozen
   useEffect(() => {
     if (rig && initialIntro && initialIntro !== 'off') intro.play(initialIntro)
-    else intro.stop()
+    else if (!rig) intro.stop()
   }, [rig, initialIntro, intro])
   /** replays an intro, from a click or a key (so the clockwork may sound) */
   const play = (mode: IntroMode) => {
@@ -217,7 +220,12 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     g.yaw = Math.PI / 2
     return g
   }, [])
+  // the sun's shadow patch takes in the whole landmark: centred on its site, its half-size the site's radius and a
+  // margin for the long evening shadows, on a 4096 map (~6 cm a texel)
   const sun = useMemo(() => ({ pos: new THREE.Vector3(0, 0, 20) }), [])
+  const site = rig?.schedule
+  if (site) sun.pos.set(site.center.x, 0, site.center.y)
+  const shadowSize = site ? Math.ceil(site.radius + 35) : 130
   const outfit = useMemo(loadOutfit, [])
   const navigate = useNavigate()
   // only the variants this building has (◀ ▶ skip the empty slots)
@@ -247,8 +255,9 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   })
   return (
     <div className={s.page}>
-      <Canvas flat shadows camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.2, far: 4000 }}>
-        <Cielo follow={sun} time={clock} look={look} shadowSize={130} />
+      {/* PCF: what three now draws for 'soft' anyway (PCFSoftShadowMap is gone), without the warning */}
+      <Canvas flat shadows="percentage" camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.2, far: 4000 }}>
+        <Cielo follow={sun} time={clock} look={look} shadowSize={shadowSize} shadowMapSize={4096} />
         <Skyline shade={CIELO.uniforms.uShade} />
         <mesh geometry={ground} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         {built && (

@@ -41,4 +41,11 @@ export interface BuildingVariant {
   blurb: string
   /** builds the building (called once, cached by the page); keep it under ~3 s */
   build: () => BuildingBuilt
+  /** the landmark effects' per-variant options (all optional) */
+  fx?: FxVariantOptions
+}
+
+export interface FxVariantOptions {
+  /** the shared plaza lamps and their pools of light (default true): false for a variant that brings its own */
+  lamps?: boolean
 }
