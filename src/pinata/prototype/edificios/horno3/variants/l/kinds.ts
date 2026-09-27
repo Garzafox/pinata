@@ -6,7 +6,7 @@
 // few greys with ribs and a lighter roof, banded blocks (the office's window band, the entrance's vitrine), the
 // lettered board and H's fiesta banners. The building skill's pattern: part → kind styler → papers → one mesh a sheet.
 import type * as THREE from 'three'
-import { HALL_YAW, type Kind, type Part, ROW_YAW, type Role, type V3 } from '../../blueprint'
+import { HALL_YAW, type Kind, type Part, ROW_YAW, type Role, SIGN_DEPTH, type V3 } from '../../blueprint'
 import { piecesOf } from '../../massing'
 import { BANNERS, PAINT, type Paint, type PaintKey } from './paint'
 import { Sheet, add, lerp, mul, norm, sub } from './sheet'
@@ -151,8 +151,6 @@ function vessel(sheet: Sheet, p: Extract<Part, { kind: 'vessel' }>) {
   // proud hoops at the bands: an outer face and its top and bottom lips
   if (look.hoop && p.bands)
     for (const b of p.bands) {
-      // (a band past the profile's top would hang in the air: skip it)
-      if (b < p.profile[0]![1] + 0.3 || b > p.profile[p.profile.length - 1]![1] - 0.3) continue
       const r = radiusAt(p.profile, b) + 0.2
       const r0 = r - 0.3
       sheet.use(look.hoop)
@@ -347,6 +345,7 @@ function boxLook(p: Extract<Part, { kind: 'box' }>): BoxLook {
   if (p.id === 'office-solar') return plain(PAINT.solar, PAINT.solar)
   if (p.id.startsWith('gas-door')) return plain(PAINT.door)
   if (p.id === 'hoist-house') return plain(PAINT.hut, PAINT.hutRoof)
+  if (p.id.startsWith('planter')) return p.role === 'green' ? plain(PAINT.green) : plain(PAINT.door)
   return plain(PAINT[roleKey(p.role)])
 }
 
@@ -379,15 +378,15 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
 
 function sign(sheet: Sheet, s: Sheets, p: Extract<Part, { kind: 'sign' }>) {
   const [w, h] = p.size
-  // the dark board it's mounted on, deep enough to sit on the facade
-  const d = 0.45
+  // the dark board it's mounted on, its back flush on the facade at `at`, the printed face just proud of it
+  const d = SIGN_DEPTH
   const c = Math.cos(p.yaw)
   const sn = Math.sin(p.yaw)
   const fwd: V3 = [sn, 0, c]
   const side: V3 = [c, 0, -sn]
-  const back = add(p.at, fwd, -d / 2 + 0.05)
-  sheet.use(PAINT.signBack).bar(add(back, side, -(w / 2 + 0.25)), add(back, side, w / 2 + 0.25), d, h + 0.5, fwd)
-  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: 0.15 }))
+  const mid = add(p.at, fwd, d / 2)
+  sheet.use(PAINT.signBack).bar(add(mid, side, -(w / 2 + 0.25)), add(mid, side, w / 2 + 0.25), d, h + 0.5, fwd)
+  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: d + 0.01 }))
 }
 
 function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
@@ -396,11 +395,11 @@ function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
   const along = norm(sub(b, a))
   const out: V3 = [-along[2], 0, along[0]]
   const fwd: V3 = out[2] < 0 ? mul(out, -1) : out
-  // the hanging bar, with brackets back to the facade
+  // the hanging bar (the blueprint's line, 0.12 m proud of the facade), with brackets back to it
   sheet.use(PAINT.steelFrame).bar(add(a, along, -0.5), add(b, along, 0.5), 0.14, 0.14, fwd)
   for (const t of [0, 0.5, 1]) {
     const q = add(lerp(a, b, t), along, t === 0 ? -0.4 : t === 1 ? 0.4 : 0)
-    sheet.bar(q, add(q, fwd, -0.32), 0.12, 0.12, along)
+    sheet.bar(q, add(q, fwd, -0.14), 0.12, 0.12, along)
   }
   // the banners: a swallow-tail notch at the foot, a column of white 'lettering' down each
   const [bw, bh] = p.size

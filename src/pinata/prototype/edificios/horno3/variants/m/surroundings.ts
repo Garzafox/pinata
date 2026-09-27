@@ -277,9 +277,10 @@ export function surroundings(ctx: Ctx, parts: Part[]) {
   for (const p of alongPaths(20, 3.2)) lamp(ctx, p, 4.4)
   // before the entrance, either side of the sign and the banners: papel picado strung from a lamp at the facade to
   // the plaza's south row of lamps, and a pair of benches
-  festoon(ctx.sheet, lamp(ctx, [-52, PY, 41.2], 5.4), [-49, PY + 4.8, 58.6], 0.9, 0)
-  festoon(ctx.sheet, lamp(ctx, [-16, PY, 41.2], 5.4), [-13, PY + 4.8, 58.6], 0.9, 3)
-  bench(ctx, [-44.5, PY, 43.2], Math.PI)
+  // (the west lamp between the two pergolas, the east one clear of the boulders by the entrance's corner)
+  festoon(ctx.sheet, lamp(ctx, [-53.25, PY, 41.2], 5.4), [-49, PY + 4.8, 58.6], 0.9, 0)
+  festoon(ctx.sheet, lamp(ctx, [-20.5, PY, 38.8], 5.4), [-13, PY + 4.8, 58.6], 0.9, 3)
+  bench(ctx, [-42, PY, 43.2], Math.PI)
   bench(ctx, [-29.5, PY, 43.2], Math.PI)
   // benches beside the boulders
   bench(ctx, [-22, PY, 49.5], Math.PI / 2)

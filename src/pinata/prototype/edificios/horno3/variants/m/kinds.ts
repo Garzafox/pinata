@@ -73,7 +73,6 @@ function vessel(p: Extract<Part, { kind: 'vessel' }>, ctx: Ctx) {
   const sides = p.sides ?? 16
   const yaw = p.yaw ?? 0
   const top = p.profile[p.profile.length - 1]!
-  const ymax = Math.max(...p.profile.map(([, y]) => y))
   if (p.role === 'grey') {
     cladVessel(ctx, at, p.profile, sides, yaw)
     return
@@ -82,9 +81,8 @@ function vessel(p: Extract<Part, { kind: 'vessel' }>, ctx: Ctx) {
   const { prof, tone } = courses(p.profile, p.role === 'steel' ? 5.5 : 3, top[0] > 2 || p.profile[0]![0] > 2 ? 0.1 : 0.05)
   // courses alternate between two papers; the ledges under each course's foot are in shadow
   ctx.card.lathe(at, prof, sides, yaw, (row) => (tone[row] === 2 ? shade(papers[1]!, -0.3) : papers[tone[row]!]!), top[0] > 0.01 && OPEN.test(p.id) ? PAPER.hole : undefined)
-  // the bands: proud collars of rust-dark paper (a band's y is from `at`; one beyond the profile is taken as absolute)
-  for (const b0 of p.bands ?? []) {
-    const b = b0 <= ymax ? b0 : b0 - at[1]
+  // the bands: proud collars of rust-dark paper (a band's y is from `at`, like the profile)
+  for (const b of p.bands ?? []) {
     const r = radiusAt(p.profile, b)
     const hgt = r > 3 ? 0.8 : 0.5
     const rr = Math.max(radiusAt(p.profile, b - hgt / 2), radiusAt(p.profile, b + hgt / 2))
@@ -305,6 +303,11 @@ function box(p: Extract<Part, { kind: 'box' }>, ctx: Ctx) {
     ctx.card.pattern = PAT.PLAIN
     return
   }
+  if (p.id.startsWith('planter')) {
+    // the stepped planter: brick-red edges, a planted bed on each step
+    ctx.card.box(at, p.size, yaw, p.role === 'green' ? PAPER.green[0]! : PAPER.red, p.role === 'green' ? PAPER.green[1]! : shade(PAPER.red, 0.1))
+    return
+  }
   if (p.role === 'rust') {
     // the hoist house: rust walls, a darker roof card overhanging
     ctx.card.box(at, p.size, yaw, PAPER.rust[1]!)
@@ -421,6 +424,17 @@ function wall(p: Extract<Part, { kind: 'wall' }>, ctx: Ctx) {
 
 function canopy(p: Extract<Part, { kind: 'canopy' }>, ctx: Ctx) {
   const cs = p.corners.map(v)
+  if (p.role === 'steel') {
+    // a black slatted pergola: a frame of dark bars round the top, slats across it, posts to the ground
+    const [c0, c1, c2, c3] = cs as [V3, V3, V3, V3]
+    const t = p.thick
+    const drop: V3 = [0, -t / 2, 0]
+    for (const [a, b] of [[c0, c1], [c1, c2], [c2, c3], [c3, c0]] as const) ctx.card.bar(add(a, drop), add(b, drop), UP, 0.22, t, PAPER.lampPost)
+    const n = Math.max(2, Math.round(len(sub(c1, c0)) / 0.55))
+    for (let k = 1; k < n; k++) ctx.card.bar(add(lerp3(c0, c1, k / n), drop), add(lerp3(c3, c2, k / n), drop), UP, 0.1, t * 0.8, shade(PAPER.lampPost, 0.08))
+    for (const c of cs) ctx.card.bar([c[0], 0, c[2]], c, [1, 0, 0], 0.22, 0.22, PAPER.lampPost)
+    return
+  }
   if (p.thick > 0.1) {
     const y = cs[0]![1]
     ctx.card.card(cs.map(([x, , z]) => [x, z] as P2), [], { o: [0, y, 0], u: [1, 0, 0], v: [0, 0, 1], n: [0, 1, 0] }, -p.thick, 0, PAPER.white, { back: hex('#c9c4ba'), edge: hex('#dcd6ca') })
@@ -461,7 +475,7 @@ function flags(p: Extract<Part, { kind: 'flags' }>, ctx: Ctx) {
   const facing: V3 = out[2] < 0 ? mul(out, -1) : out
   // the rod they hang from, on two brackets back to the wall
   ctx.card.bar(sub(a, mul(along, 0.8)), add(b, mul(along, 0.8)), UP, 0.14, 0.14, PAPER.lampPost)
-  for (const q of [sub(a, mul(along, 0.6)), add(b, mul(along, 0.6))]) ctx.card.bar(q, sub(q, mul(facing, 0.3)), UP, 0.12, 0.12, PAPER.lampPost)
+  for (const q of [sub(a, mul(along, 0.6)), add(b, mul(along, 0.6))]) ctx.card.bar(q, sub(q, mul(facing, 0.14)), UP, 0.12, 0.12, PAPER.lampPost)
   const [w, h] = p.size
   for (let k = 0; k < p.count; k++) {
     const q = lerp3(a, b, p.count > 1 ? k / (p.count - 1) : 0.5)

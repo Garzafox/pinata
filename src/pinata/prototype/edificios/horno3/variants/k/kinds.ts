@@ -33,7 +33,7 @@ function rustPaint(p: Part): Paint {
   let color: string = HEX.rust
   if (p.kind === 'stair' || id.startsWith('arm-') || id === 'skip-bridge' || id === 'lone-truss' || id.includes('-arm-')) color = HEX.rustOrange
   else if (p.kind === 'deck' || id.startsWith('frame-girder') || id.endsWith('-strut') || id.startsWith('dust-leg')) color = HEX.rustBrown
-  else if (p.kind === 'box' && id.startsWith('gas-door')) color = HEX.rustRed
+  else if (p.kind === 'box' && (id.startsWith('gas-door') || id.startsWith('planter'))) color = HEX.rustRed
   return { color, pat: PAT.rust, rnd }
 }
 
@@ -96,7 +96,7 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
     // round steel gets smooth sides (at least 14), the octagonal hearth house keeps its facets
     const sides = p.role === 'grey' && (p.sides ?? 16) <= 10 ? p.sides! : Math.max(p.sides ?? 16, rMax > 3 ? 18 : 12)
     const band: Paint = { color: HEX.seam, pat: PAT.rust, rnd: paint.rnd }
-    out.card(p.role).lathe(p.at, p.profile, sides, paint, { yaw: p.yaw, bands: p.bands?.map((y) => y - p.at[1]), band })
+    out.card(p.role).lathe(p.at, p.profile, sides, paint, { yaw: p.yaw, bands: p.bands, band })
     // a tall slender stack gets its ladder, up the south side to where it ends
     const top = p.profile[p.profile.length - 1]![1]
     if (p.role === 'steel' && rMax < 2.2 && top > 40) ladder(out.card('rust'), p.at, p.profile, top)
@@ -151,7 +151,8 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   },
 
   flags: (p, out) => {
-    // H's banners: pennants of coloured card, swallow-tailed, hung from a dark rod on brackets off the wall behind
+    // H's banners: pennants of coloured card, swallow-tailed, hung from a dark rod (the blueprint's line, 0.12 m proud
+    // of the wall) on brackets back to it
     const COLOURS = ['#e2457e', '#f2c230', '#6cbf4a', '#ef7d32', '#3b7fd0', '#9a5ccf', '#27b0b3']
     const a = new THREE.Vector3(...p.from)
     const b = new THREE.Vector3(...p.to)
@@ -161,19 +162,19 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
     const rod = out.card('steel')
     const rodPaint: Paint = { color: HEX.charcoal2, pat: PAT.plain, rnd: 0.3 }
     const pad = along.clone().multiplyScalar(p.size[0] * 0.8)
-    const r0 = a.clone().sub(pad).addScaledVector(outward, 0.12)
-    const r1 = b.clone().add(pad).addScaledVector(outward, 0.12)
+    const r0 = a.clone().sub(pad)
+    const r1 = b.clone().add(pad)
     rod.tube([r0.toArray(), r1.toArray()], 0.07, rodPaint, { sides: 6 })
     for (const t of [0, 0.5, 1]) {
       const q = r0.clone().lerp(r1, t)
-      rod.tube([q.toArray(), q.clone().addScaledVector(outward, -0.4).toArray()], 0.06, rodPaint, { sides: 5 })
+      rod.tube([q.toArray(), q.clone().addScaledVector(outward, -0.16).toArray()], 0.06, rodPaint, { sides: 5 })
     }
     const [w, h] = p.size
     const notch = w * 0.45
     const shape: [number, number][] = [[-w / 2, 0], [w / 2, 0], [w / 2, -h], [0, -h + notch], [-w / 2, -h]]
     const card = out.card('accent')
     for (let k = 0; k < p.count; k++) {
-      const c = a.clone().lerp(b, p.count > 1 ? k / (p.count - 1) : 0.5).addScaledVector(outward, 0.14)
+      const c = a.clone().lerp(b, p.count > 1 ? k / (p.count - 1) : 0.5).addScaledVector(outward, 0.1)
       const paint: Paint = { color: COLOURS[k % COLOURS.length]!, pat: PAT.banner, rnd: hashOf(`flag${k}`) }
       // a slight hand-hung swing: each one turned a few degrees
       const tilt = (hashOf(`tilt${k}`) - 0.5) * 0.06

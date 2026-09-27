@@ -2,6 +2,7 @@
 // letters and a raised ³, a thin cream keyline), so it reads from the base view. The board's body is cut card in the
 // sheet; the printed face is its own small mesh with the canvas texture.
 import * as THREE from 'three'
+import { SIGN_DEPTH } from '../../blueprint'
 import { type Sheet, type V3, hex } from './sheet'
 
 const ORANGE = '#ee7a1f'
@@ -51,18 +52,18 @@ function signTexture(text: string, aspect: number) {
 
 /**
  * The sign: its board (cut card, orange, with a dark back and pale cut edge) goes into `card`; the printed face is
- * returned as its own mesh. `at` is the board's centre, facing yaw (0 faces +z), size [w, h].
+ * returned as its own mesh. `at` is the centre of the board's back, flush on the wall; it faces yaw (0 faces +z), size [w, h].
  */
-export function horno3Sign(card: Sheet, text: string, at: V3, yaw: number, size: [number, number], back = 0.3) {
+export function horno3Sign(card: Sheet, text: string, at: V3, yaw: number, size: [number, number], depth = SIGN_DEPTH) {
   const [w, h] = size
   const u: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)]
   const n: V3 = [Math.sin(yaw), 0, Math.cos(yaw)]
   const f = { o: at, u, v: [0, 1, 0] as V3, n }
-  // the board: from `back` behind the centre plane to just in front of it
-  card.card([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], [], f, -back, 0.12, hex(ORANGE), { back: hex('#2a2522') })
+  // the board: from the wall out to its depth
+  card.card([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], [], f, 0, depth, hex(ORANGE), { back: hex('#2a2522') })
   const geometry = new THREE.PlaneGeometry(w, h)
   geometry.rotateY(yaw)
-  geometry.translate(at[0] + n[0] * 0.135, at[1], at[2] + n[2] * 0.135)
+  geometry.translate(at[0] + n[0] * (depth + 0.015), at[1], at[2] + n[2] * (depth + 0.015))
   const material = new THREE.MeshStandardMaterial({ map: signTexture(text, w / h), roughness: 0.9, metalness: 0 })
   return { geometry, material, triangles: 2 }
 }

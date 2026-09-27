@@ -15,20 +15,33 @@
 // - The three stoves stand in a row running (almost) east–west, south-east of the furnace (site plan: three circles in
 //   a row right of the hearth; muro-de-riel elevation seen from the south: hall left, furnace, stoves right; the day
 //   drone video, which looks south at the Cerro de la Silla: stoves left of the furnace, i.e. east).
+// - The stove tops carry square grated walkways with yellow-post railings (chat/zipline-stove-tops, walkway-yellow-
+//   rails), bridged stove to stove, on to the stair tower's landing and back to the furnace's 37.5 m platform.
 // - The dust catcher is north-east of the furnace, ~24 m out, and the big downcomer falls to it from the east uptake
 //   (day video 50 s: the downcomer comes toward the camera, north, landing in front of the first stove); the gas-
 //   cleaning silos on their X-legs and red-door plinth stand east of it, in front (north) of stoves 2–3 (day video 0 s).
 // - The skip bridge falls due south from the top deck to a pit in OSM's southern tail (z ≈ 43–50), opposite the hall:
 //   the muro elevation (seen from the south) shows it face-on, the entrance photo shows it coming toward the camera,
-//   the west-side photos (image copy 2, hall-louvres) show it falling to the right.
+//   the west-side photos (image copy 2, hall-louvres) show it falling to the right. Its top leans on the furnace
+//   frame's south girder under the top deck; its stair climbs from the plaza to the top deck's south edge.
 // - The tall slender stack stands between the furnace and stove 1; the Y-stack between stoves 2 and 3, just south of
 //   them (muro elevation; day video 50 s, looking south: Y-stack behind stoves 2–3, slender stack behind stove 1);
 //   the rust stair tower with its hut stands at the east end of the stove row.
 // - South of the furnace: the office block east of the skip bridge, the El Lingote terrace under a flat canopy along
 //   the stoves' south side, the muro de riel in front of both, the sail beside the bridge foot, the paved plaza; the
-//   entrance pavilion is OSM's south-west annex box (−55…−19, 19…37), the "horno³" sign and banners on its south face.
+//   entrance pavilion is OSM's south-west annex box (−55…−19, 19…37), the "horno³" sign and banners on its south face;
+//   on the plaza in front of it (chat/aerial-west-greenroof): the brick-edged stepped planter falling away from the
+//   door, two black slatted pergolas to the west and the sunken rock pit south of them.
+// - The green roof slopes from 6.5 m against the hall's west wall (the louvres rise straight out of it) down to its
+//   outer edge, never below 0.25 m, and meets the entrance's back wall.
 // - P9, the standalone rust truss, is an inclined lattice on A-frame legs on the long paved plaza east of the stair
 //   tower (day video 50 s; the aerial's left edge). Its exact spot is the least certain.
+//
+// CONNECTION: every part is joined to the ground through parts it touches, and checkBlueprint (at the end) proves it:
+// pipes end in vessels, decks or pipes, stairs land on decks, members end on something, decks rest on something.
+// Conventions a style relies on: a vessel's `bands` are heights from its `at`, like its profile; a sign's `at` is the
+// centre of its back, flush on the wall, the board standing out along its facing; the banners' rod runs 0.12 m
+// proud of the wall, so a style's brackets reach back to it.
 
 export type Group = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8' | 'P9'
 export const GROUPS: Record<Group, string> = {
@@ -52,7 +65,7 @@ interface Base<K extends string> {
   role: Role
 }
 
-/** a round (or polygonal) body of revolution: shell, stoves, dust catcher, silos, stacks, cups; profile = [radius, y] from `at` */
+/** a round (or polygonal) body of revolution: shell, stoves, dust catcher, silos, stacks, cups; profile = [radius, y] from `at`, bands = heights from `at` */
 export interface Vessel extends Base<'vessel'> { at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[] }
 /** a round pipe along a polyline (joints at the corners); `closed` makes a ring */
 export interface Pipe extends Base<'pipe'> { points: V3[]; r: number; closed?: boolean }
@@ -80,9 +93,9 @@ export interface Slope extends Base<'slope'> { outline: V2[]; plane: [V3, V3, V3
 export interface Wall extends Base<'wall'> { from: V2; to: V2; height: number; thick: number; rail: number }
 /** a roof sheet on four corners (flat or a saddle), optionally on posts to the ground */
 export interface Canopy extends Base<'canopy'> { corners: [V3, V3, V3, V3]; thick: number; posts: boolean }
-/** a lettered board: centre, facing (yaw 0 faces +z, south), size */
+/** a lettered board: `at` the centre of its back, flush on the wall; it faces yaw (0 faces +z, south); size [w, h] */
 export interface Sign extends Base<'sign'> { text: string; at: V3; yaw: number; size: [number, number] }
-/** banners hanging from a line */
+/** banners hanging from a rod along a wall, 0.12 m proud of it */
 export interface Flags extends Base<'flags'> { from: V3; to: V3; count: number; size: [number, number] }
 /** a boulder */
 export interface Rock extends Base<'rock'> { at: V3; r: number; seed: number }
@@ -129,6 +142,8 @@ const STOVE_GAP = ROW_LEN / 2
 /** the furnace frame's platform levels (deck tops) and the top deck */
 export const LEVELS = [23, 30, 37.5, 44, 51, 58] as const
 export const TOP = 65
+/** the bustle pipe's radius (inside the legs' inner corners, ~9.9 m out) */
+const BUSTLE_R = 8.9
 /** the frame's four legs, in the hall frame */
 const LEG_X = 8.5
 const LEG_Z = 7
@@ -143,9 +158,32 @@ function platform(east: number, a: number, b: number, zHalf = 8.5, west = -10.5)
   }
   return out.map(([x, z]) => Hxz(x, z))
 }
+/** where the zig-zag stairs land: a flight arriving at x = 1.5 (from the east) or 9.5 (from the west) lands on a
+ *  landing that starts just short of its head, so the flight's last treads never run under the slab */
+const LANDING_W: [number, number] = [0.4, 1.7]
+const LANDING_E: [number, number] = [9.3, 11]
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const norm3 = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1
+  return [a[0] / l, a[1] / l, a[2] / l]
+}
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
+
+/** a member's frame from → to, as the massing builds it: along, across (level, or turned by yaw when vertical), the other way */
+export function memberAxes(from: V3, to: V3, yaw = 0) {
+  const d = sub3(to, from)
+  const len = Math.hypot(d[0], d[1], d[2])
+  const a: V3 = [d[0] / len, d[1] / len, d[2] / len]
+  const w: V3 = Math.abs(a[1]) > 0.985 ? [Math.cos(yaw), 0, -Math.sin(yaw)] : norm3(cross3(a, [0, 1, 0]))
+  const n = norm3(cross3(w, a))
+  return { a, w, n, len }
+}
+
 
 // ── P1 · the furnace tower ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -156,9 +194,15 @@ function furnace(): Part[] {
     { kind: 'vessel', id: 'shell', group: g, role: 'steel', at: H(0, 0, 0), sides: 20,
       profile: [[7, 0], [7, 10], [7.6, 15], [7.6, 21], [6.6, 25], [6.0, 28], [4.8, 46], [4.4, 50], [3.2, 53], [1.9, 56], [0, 57]],
       bands: [5, 10, 15, 25, 28, 36, 44] },
+    // the bustle pipe, inside the frame's legs and just over the hearth house's roof, on eight short stocks into the shell
     { kind: 'pipe', id: 'bustle', group: g, role: 'steel', r: 0.8, closed: true,
-      points: Array.from({ length: 16 }, (_, k) => H(9.5 * Math.cos((k / 16) * Math.PI * 2), 19.5, 9.5 * Math.sin((k / 16) * Math.PI * 2))) },
+      points: Array.from({ length: 16 }, (_, k) => H(BUSTLE_R * Math.cos((k / 16) * Math.PI * 2), 19.5, BUSTLE_R * Math.sin((k / 16) * Math.PI * 2))) },
   ]
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * Math.PI * 2
+    const at = (r: number, y: number) => H(r * Math.cos(a), y, r * Math.sin(a))
+    parts.push({ kind: 'pipe', id: `tuyere-${k + 1}`, group: g, role: 'steel', r: 0.3, points: [at(BUSTLE_R - 0.2, 19.3), at(7.3, 18.9)] })
+  }
   // the frame's four lattice legs, from the ground to under the top deck
   for (const [sx, sz, n] of [[-1, -1, 'nw'], [1, -1, 'ne'], [1, 1, 'se'], [-1, 1, 'sw']] as const) {
     parts.push({ kind: 'truss', id: `frame-leg-${n}`, group: g, role: 'rust', from: H(sx * LEG_X, 0, sz * LEG_Z), to: H(sx * LEG_X, TOP - 0.4, sz * LEG_Z), width: 1.6, depth: 1.6, yaw: HALL_YAW })
@@ -173,14 +217,20 @@ function furnace(): Part[] {
   // side; east edges cut back where the downcomer passes
   const plat: { west: number; east: number; z: number }[] = [
     { west: -12, east: 10.5, z: 9 }, { west: -9.5, east: 9.5, z: 7.8 }, { west: -10.5, east: 10.5, z: 8.5 },
-    { west: -9.5, east: 9.5, z: 7.8 }, { west: -10.5, east: 9.5, z: 8.5 }, { west: -9.5, east: 5.5, z: 7.8 },
+    { west: -9.5, east: 9.5, z: 7.8 }, { west: -10.5, east: 9.5, z: 8.5 }, { west: -9.5, east: 4.5, z: 7.8 },
   ]
   LEVELS.forEach((y, i) => {
     const { west, east, z } = plat[i]!
-    const [a, b] = i % 2 === 0 ? [0.5, 3] : [Math.min(8, east - 1), 10.5]
-    parts.push({ kind: 'deck', id: `level-${y}`, group: g, role: 'rust', y, thick: 0.4, rails: true, railRole: 'accent', outline: platform(east, a, b, z, west) })
+    const [a, b] = i % 2 === 0 ? LANDING_W : LANDING_E
+    // the top level is cut back to x 4.5 where the downcomer leaves the frame: a strip south of the cut, clear of the
+    // pipe and of the flight below, carries the walk out to its east landing
+    const outline =
+      east < 6
+        ? ([[west, -z], [east, -z], [east, 6.3], [b, 6.3], [b, 11.5], [a, 11.5], [a, 9.2], [east, 9.2], [east, z], [west, z]] as V2[]).map(([x, zz]) => Hxz(x, zz))
+        : platform(east, a, b, z, west)
+    parts.push({ kind: 'deck', id: `level-${y}`, group: g, role: 'rust', y, thick: 0.4, rails: true, railRole: 'accent', outline })
   })
-  parts.push({ kind: 'deck', id: 'top-deck', group: g, role: 'rust', y: TOP, thick: 0.5, rails: true, railRole: 'accent', outline: platform(10.5, 0.5, 3, 8) })
+  parts.push({ kind: 'deck', id: 'top-deck', group: g, role: 'rust', y: TOP, thick: 0.5, rails: true, railRole: 'accent', outline: platform(10.5, ...LANDING_W, 8) })
   // the zig-zag stairs up the south face, one flight between each pair of levels
   const levels = [...LEVELS, TOP]
   for (let i = 0; i < levels.length - 1; i++) {
@@ -214,7 +264,7 @@ function furnace(): Part[] {
 // ── P2 · the skip bridge ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** the skip bridge's axis: from the top deck's south edge down to the skip pit, due south */
-const SKIP_TOP = H(-2.2, TOP - 2, 8.3)
+const SKIP_TOP = H(-2.2, TOP - 1.6, 8)
 const SKIP_FOOT: V3 = [-8.3, 1.6, 50]
 
 function skipBridge(): Part[] {
@@ -222,12 +272,14 @@ function skipBridge(): Part[] {
   const ax: V3 = [SKIP_TOP[0] - SKIP_FOOT[0], SKIP_TOP[1] - SKIP_FOOT[1], SKIP_TOP[2] - SKIP_FOOT[2]]
   const len = Math.hypot(ax[0], ax[2])
   const east: V3 = [-ax[2] / len, 0, ax[0] / len] // horizontal, across the bridge, toward the east
+  const south: V3 = [-ax[0] / len, 0, -ax[2] / len] // horizontal, down the bridge
   return [
     { kind: 'truss', id: 'skip-bridge', group: g, role: 'rust', from: SKIP_FOOT, to: SKIP_TOP, width: 5, depth: 3.5 },
-    { kind: 'box', id: 'skip-pit', group: g, role: 'concrete', at: [SKIP_FOOT[0] - 0.4, 0, SKIP_FOOT[2] + 0.6], size: [6.4, 1.6, 5.6] },
-    // the stair down its west side; the glazed diagonal elevator, a glass band inside the lattice
-    { kind: 'stair', id: 'skip-stair', group: g, role: 'rust', from: add(add(SKIP_FOOT, east, -3.3), [0, 0.2, 1.2]), to: add(SKIP_TOP, east, -3.3), width: 1.4 },
-    { kind: 'beam', id: 'skip-elevator', group: g, role: 'glass', from: lerp3(SKIP_FOOT, SKIP_TOP, 0.02), to: lerp3(SKIP_FOOT, SKIP_TOP, 0.97), width: 2.6, depth: 1.5 },
+    { kind: 'box', id: 'skip-pit', group: g, role: 'concrete', at: [SKIP_FOOT[0], 0, SKIP_FOOT[2] + 0.6], size: [5.6, 1.6, 5.6] },
+    // the stair up its west side, from the plaza beyond the pit to the top deck's south edge; the glazed diagonal
+    // elevator, a glass band inside the lattice from the pit to the top girder
+    { kind: 'stair', id: 'skip-stair', group: g, role: 'rust', from: [SKIP_FOOT[0] + east[0] * -3.9 + south[0] * 5, 0.12, SKIP_FOOT[2] + east[2] * -3.9 + south[2] * 5], to: H(-5.9, TOP, 7.95), width: 1.4 },
+    { kind: 'beam', id: 'skip-elevator', group: g, role: 'glass', from: SKIP_FOOT, to: SKIP_TOP, width: 2.6, depth: 1.5 },
   ]
 }
 
@@ -257,9 +309,10 @@ function gasCleaning(): Part[] {
   // the cyclone silos on their X-braced legs
   SILOS.forEach(({ a, r }, k) => {
     const top = r > 2.3 ? 15 : 14.2
-    parts.push({ kind: 'truss', id: `silo-legs-${k + 1}`, group: g, role: 'rust', from: R(a, 5, SILO_B), to: R(a, 9.6, SILO_B), width: r * 1.7, depth: r * 1.7, yaw: ROW_YAW })
+    // the legs stand on the plinth and hug the silo's barrel (their faces on it) a metre past the cone's shoulder
+    parts.push({ kind: 'truss', id: `silo-legs-${k + 1}`, group: g, role: 'rust', from: R(a, 5, SILO_B), to: R(a, SILO_FOOT + r * 1.35 + 1, SILO_B), width: r * 2, depth: r * 2, yaw: ROW_YAW })
     parts.push({ kind: 'vessel', id: `silo-${k + 1}`, group: g, role: 'steel', at: R(a, SILO_FOOT, SILO_B), sides: 14,
-      profile: [[0.45, 0], [r, r * 1.35], [r, top - 2.4], [r * 0.34, top - 0.3], [r * 0.34, top]], bands: [SILO_FOOT + r * 1.35 + 4] })
+      profile: [[0.45, 0], [r, r * 1.35], [r, top - 2.4], [r * 0.34, top - 0.3], [r * 0.34, top]], bands: [r * 1.35 + 4] })
   })
   const topOf = (k: number) => SILO_FOOT + (SILOS[k]!.r > 2.3 ? 15 : 14.2)
   // the catcher → silo 1, the header over the silos with a drop into silo 2, and the clean-gas main to stove 3
@@ -275,7 +328,7 @@ function gasCleaning(): Part[] {
   parts.push({ kind: 'pipe', id: 'silo-header', group: g, role: 'steel', r: 0.6,
     points: [R(SILOS[0]!.a, topOf(0), SILO_B), R(SILOS[0]!.a, hy, SILO_B), R(SILOS[2]!.a, hy, SILO_B), R(SILOS[2]!.a, topOf(2), SILO_B)] })
   parts.push({ kind: 'pipe', id: 'silo-drop', group: g, role: 'steel', r: 0.5, points: [R(SILOS[1]!.a, hy, SILO_B), R(SILOS[1]!.a, topOf(1), SILO_B)] })
-  parts.push({ kind: 'pipe', id: 'clean-gas-main', group: g, role: 'steel', r: 0.7, points: [R(SILOS[2]!.a, hy, SILO_B), R(2 * STOVE_GAP, hy, -4.6)] })
+  parts.push({ kind: 'pipe', id: 'clean-gas-main', group: g, role: 'steel', r: 0.7, points: [R(SILOS[2]!.a, hy, SILO_B), R(2 * STOVE_GAP, hy, -(STOVE_R - 0.3))] })
   return parts
 }
 
@@ -283,6 +336,8 @@ function gasCleaning(): Part[] {
 
 const STOVE_R = 4.3
 const WALK_Y = LEVELS[2]
+/** the half-size of the square walkway platform on each stove's top */
+const STOVE_TOP_HALF = 3.3
 /** the stair tower's centre, along the row past stove 3 */
 const TOWER_A = 2 * STOVE_GAP + 9.4
 const TOWER_W = 5.5
@@ -294,36 +349,60 @@ function stoves(): Part[] {
     parts.push({ kind: 'vessel', id: `stove-${k + 1}`, group: g, role: 'steel', at: R(k * STOVE_GAP, 0, 0), sides: 18,
       profile: [[4.6, 0], [4.6, 2.5], [STOVE_R, 2.5], [STOVE_R, 33], [3.8, 35.2], [2.8, 36.6], [1.2, 37.3], [0, 37.4]], bands: [8, 16, 24, 31] })
   }
-  // the railed walkway over the three domes, from stove 1's west edge to the stair tower
-  parts.push({ kind: 'deck', id: 'stove-walkway', group: g, role: 'steel', y: WALK_Y, thick: 0.4, rails: true, railRole: 'accent',
-    outline: rectR(-STOVE_R, -3, TOWER_A - TOWER_W / 2, 3) })
-  // the catwalk bridge from the furnace platform to the walkway
-  const from = H(10.5, WALK_Y - 1.4, 5)
-  const to = R(-STOVE_R, WALK_Y - 1.4, 0)
+  // the grated walkways on the stove tops (yellow-post railings): a square platform on each dome's crown, on four
+  // posts tied to the stove's top band, bridged stove to stove and on to the stair tower; each rail leaves a gap
+  // where a bridge meets it
+  const H2 = STOVE_TOP_HALF
+  const gap = 1.3
+  for (let k = 0; k < 3; k++) {
+    const a = k * STOVE_GAP
+    const outline: V2[] = [Rxz(a - H2, -H2), Rxz(a + H2, -H2), Rxz(a + H2, -gap), Rxz(a + H2, gap), Rxz(a + H2, H2), Rxz(a - H2, H2), Rxz(a - H2, gap), Rxz(a - H2, -gap)]
+    parts.push({ kind: 'deck', id: `stove-top-${k + 1}`, group: g, role: 'steel', y: WALK_Y, thick: 0.4, rails: [true, true, false, true, true, true, false, true], railRole: 'accent', outline })
+    for (const [sa, sb, n] of [[-1, -1, 'nw'], [1, -1, 'ne'], [1, 1, 'se'], [-1, 1, 'sw']] as const) {
+      const foot = R(a + sa * (H2 - 0.2), 31, sb * (H2 - 0.2))
+      parts.push({ kind: 'beam', id: `stove-post-${k + 1}-${n}`, group: g, role: 'steel', from: foot, to: [foot[0], WALK_Y - 0.4, foot[2]], width: 0.35, depth: 0.35, yaw: ROW_YAW })
+    }
+  }
+  const bridge = (id: string, a0: number, a1: number) =>
+    parts.push({ kind: 'deck', id, group: g, role: 'steel', y: WALK_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent', outline: rectR(a0, -gap + 0.1, a1, gap - 0.1) })
+  bridge('stove-bridge-1', H2 - 0.5, STOVE_GAP - H2 + 0.5)
+  bridge('stove-bridge-2', STOVE_GAP + H2 - 0.5, 2 * STOVE_GAP - H2 + 0.5)
+  bridge('stove-bridge-3', 2 * STOVE_GAP + H2 - 0.5, TOWER_A - TOWER_W / 2 + 1.1)
+  // the catwalk bridge from the furnace platform's south side (clear of the frame's leg) to stove 1's top, its deck
+  // running a metre onto each
+  const from = H(4, WALK_Y - 1.4, 7.8)
+  const to = R(-H2, WALK_Y - 1.4, 0)
   parts.push({ kind: 'truss', id: 'catwalk-bridge', group: g, role: 'rust', from, to, width: 2.4, depth: 2 })
   const ax = to[0] - from[0]
   const az = to[2] - from[2]
   const al = Math.hypot(ax, az)
-  const [px, pz] = [(-az / al) * 1.3, (ax / al) * 1.3]
+  const [ux, uz] = [ax / al, az / al]
+  const [px, pz] = [-uz * 1.3, ux * 1.3]
+  const f0: V2 = [from[0] - ux, from[2] - uz]
+  const t0: V2 = [to[0] + ux, to[2] + uz]
   parts.push({ kind: 'deck', id: 'catwalk-deck', group: g, role: 'steel', y: WALK_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent',
-    outline: [[from[0] + px, from[2] + pz], [to[0] + px, to[2] + pz], [to[0] - px, to[2] - pz], [from[0] - px, from[2] - pz]] })
+    outline: [[f0[0] + px, f0[1] + pz], [t0[0] + px, t0[1] + pz], [t0[0] - px, t0[1] - pz], [f0[0] - px, f0[1] - pz]] })
   // the hot-blast main: from the bustle ring to stove 1, then along the row's north side
-  const ring = H(9.5 * Math.cos(0.26), 19.5, 9.5 * Math.sin(0.26))
+  const ring = H(BUSTLE_R * Math.cos(0.26), 19.5, BUSTLE_R * Math.sin(0.26))
   const s1 = R(0, 19.5, 0)
   const rx = ring[0] - s1[0]
   const rz = ring[2] - s1[2]
   const rl = Math.hypot(rx, rz)
   parts.push({ kind: 'pipe', id: 'hot-blast-branch', group: g, role: 'steel', r: 1, points: [ring, [s1[0] + (rx / rl) * STOVE_R, 19.5, s1[2] + (rz / rl) * STOVE_R]] })
-  parts.push({ kind: 'pipe', id: 'hot-blast-main', group: g, role: 'steel', r: 1, points: [R(0, 21.5, -(STOVE_R + 0.4)), R(2 * STOVE_GAP, 21.5, -(STOVE_R + 0.4))] })
+  // the hot-blast main runs clear along the row's north side, turning into stoves 1 and 3, a stub into stove 2
+  const mb = -(STOVE_R + 1.6)
+  parts.push({ kind: 'pipe', id: 'hot-blast-main', group: g, role: 'steel', r: 1, points: [R(0, 21.5, -(STOVE_R - 0.3)), R(0, 21.5, mb), R(2 * STOVE_GAP, 21.5, mb), R(2 * STOVE_GAP, 21.5, -(STOVE_R - 0.3))] })
+  parts.push({ kind: 'pipe', id: 'hot-blast-stub', group: g, role: 'steel', r: 0.8, points: [R(STOVE_GAP, 21.5, mb), R(STOVE_GAP, 21.5, -(STOVE_R - 0.3))] })
   // El Lingote: the terrace's steel deck on its trusses, the glazed room, the flat canopy
   const ta = -2.7
   const tb = 24.3
-  parts.push({ kind: 'truss', id: 'terrace-truss-south', group: g, role: 'steel', from: R(ta, 2.55, 18.9), to: R(tb, 2.55, 18.9), width: 0.6, depth: 4.2 })
-  parts.push({ kind: 'truss', id: 'terrace-truss-north', group: g, role: 'steel', from: R(ta, 2.55, 7.9), to: R(tb, 2.55, 7.9), width: 0.6, depth: 4.2 })
-  parts.push({ kind: 'deck', id: 'terrace-deck', group: g, role: 'steel', y: 5, thick: 0.5, rails: [false, false, true, false], railRole: 'accent', outline: rectR(ta, 7.6, tb, 19.2) })
-  parts.push({ kind: 'box', id: 'terrace-room', group: g, role: 'glass', at: R((ta + tb) / 2, 5, 13.2), size: [tb - ta - 1, 5.5, 10.4], yaw: ROW_YAW })
+  // (the deck's north edge stays clear of the Y-stack; the trusses stand on the ground under its long edges)
+  parts.push({ kind: 'truss', id: 'terrace-truss-south', group: g, role: 'steel', from: R(ta, 2.25, 18.9), to: R(tb, 2.25, 18.9), width: 0.6, depth: 4.5 })
+  parts.push({ kind: 'truss', id: 'terrace-truss-north', group: g, role: 'steel', from: R(ta, 2.25, 9.2), to: R(tb, 2.25, 9.2), width: 0.6, depth: 4.5 })
+  parts.push({ kind: 'deck', id: 'terrace-deck', group: g, role: 'steel', y: 5, thick: 0.5, rails: [false, false, true, false], railRole: 'accent', outline: rectR(ta, 8.9, tb, 19.2) })
+  parts.push({ kind: 'box', id: 'terrace-room', group: g, role: 'glass', at: R((ta + tb) / 2, 5, 14.05), size: [tb - ta - 1, 5.5, 9.3], yaw: ROW_YAW })
   parts.push({ kind: 'canopy', id: 'terrace-canopy', group: g, role: 'white', thick: 0.45, posts: false,
-    corners: [R(ta - 0.6, 10.95, 7.4), R(tb + 0.6, 10.95, 7.4), R(tb + 0.6, 10.95, 19.6), R(ta - 0.6, 10.95, 19.6)] })
+    corners: [R(ta - 0.6, 10.95, 8.7), R(tb + 0.6, 10.95, 8.7), R(tb + 0.6, 10.95, 19.6), R(ta - 0.6, 10.95, 19.6)] })
   return parts
 }
 
@@ -359,11 +438,22 @@ function stacks(): Part[] {
     parts.push({ kind: 'truss', id: `stair-tower-arm-${n}`, group: g, role: 'rust', from: root, to: tip, width: 1.1, depth: 1.6 })
     parts.push({ kind: 'beam', id: `stair-tower-arm-${n}-strut`, group: g, role: 'rust', from: add(tip, [0, -0.8, 0]), to: R(TOWER_A + TOWER_W / 2, yy - 5, 0), width: 0.3, depth: 0.3 })
   }
-  // flights inside the tower
+  // flights inside the tower, zig-zagging on landings every 7.5 m; at the stove walkway's level (37.5) the landing
+  // wraps round to the west face, where the walkway's last bridge comes in
+  const T = (a: number, b: number) => Rxz(TOWER_A + a, b)
   for (let i = 0; i < 6; i++) {
     const y0 = i * 7.5
     const [a0, a1] = i % 2 === 0 ? [-1.8, 1.8] : [1.8, -1.8]
-    parts.push({ kind: 'stair', id: `stair-tower-flight-${i + 1}`, group: g, role: 'rust', from: R(TOWER_A + a0, y0, i % 2 ? 1.2 : -1.2), to: R(TOWER_A + a1, y0 + 7.5, i % 2 ? 1.2 : -1.2), width: 1.1 })
+    const b = i % 2 ? 1.2 : -1.2
+    parts.push({ kind: 'stair', id: `stair-tower-flight-${i + 1}`, group: g, role: 'rust', from: R(TOWER_A + a0, y0, b), to: R(TOWER_A + a1, i === 5 ? 45.3 : y0 + 7.5, b), width: 1.1 })
+    if (i === 5) continue
+    const s = Math.sign(a1)
+    const y = y0 + 7.5
+    const land: [number, number][] =
+      y === WALK_Y
+        ? [[-2.65, -2.65], [2.65, -2.65], [2.65, 2.65], [1.6, 2.65], [1.6, -1.8], [-1.6, -1.8], [-1.6, 1.4], [-2.65, 1.4]]
+        : [[1.6 * s, -2.65], [2.65 * s, -2.65], [2.65 * s, 2.65], [1.6 * s, 2.65]]
+    parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: false, outline: land.map(([a, bb]) => T(a, bb)) })
   }
   return parts
 }
@@ -389,8 +479,8 @@ function hall(): Part[] {
     { kind: 'box', id: 'office-solar', group: g, role: 'glass', at: [0.5, 16, 24.5], size: [8.5, 0.35, 7.5] },
     // the entrance pavilion (OSM's south-west annex), its sign and banners on the plaza face
     { kind: 'box', id: 'entrance', group: g, role: 'steel', at: [-37, 0, 28], size: [36, 8, 18] },
-    { kind: 'sign', id: 'sign', group: g, role: 'accent', text: 'horno³', at: [-43, 4.6, 37.18], yaw: 0, size: [9, 2.6] },
-    { kind: 'flags', id: 'flags', group: g, role: 'accent', from: [-33, 7.4, 37.25], to: [-21, 7.4, 37.25], count: 7, size: [1.1, 4.2] },
+    { kind: 'sign', id: 'sign', group: g, role: 'accent', text: 'horno³', at: [-43, 4.6, 37], yaw: 0, size: [9, 2.6] },
+    { kind: 'flags', id: 'flags', group: g, role: 'accent', from: [-33, 7.4, 37.12], to: [-21, 7.4, 37.12], count: 7, size: [1.1, 4.2] },
   ]
 }
 
@@ -408,9 +498,9 @@ function garden(): Part[] {
     { kind: 'disc', id: 'disc', group: g, role: 'white', at: [DISC[0], 4, DISC[1]], r: 15, ribs: 24, hub: 6 },
     { kind: 'vessel', id: 'drum', group: g, role: 'grey', at: [DRUM[0], 0, DRUM[1]], sides: 16, profile: [[4, 0], [4, 10], [0, 10]] },
     { kind: 'slope', id: 'green-roof', group: g, role: 'green',
-      outline: [wallN, wallS, [-26.2, 8], [-26, 17.5], [-66, 17.5], [-72, -8], [-66, -36], [-56, -52]],
-      plane: [[wallN[0], 6.5, wallN[1]], [wallS[0], 6.5, wallS[1]], [wallS[0] + out[0], 0.5, wallS[1] + out[1]]],
-      holes: [{ at: DISC, r: 15.6 }, { at: DRUM, r: 4.3 }] },
+      outline: [wallN, wallS, [-26.2, 8], [-26, 19], [-66, 19], [-72, -8], [-66, -36], [-56, -52]],
+      plane: [[wallN[0], 6.5, wallN[1]], [wallS[0], 6.5, wallS[1]], [wallS[0] + out[0], 0.8, wallS[1] + out[1]]],
+      holes: [{ at: DISC, r: 15.6 }, { at: DRUM, r: 4 }] },
   ]
 }
 
@@ -420,13 +510,37 @@ function ground(): Part[] {
   const g = 'P8' as const
   const parts: Part[] = [
     { kind: 'deck', id: 'plaza', group: g, role: 'concrete', y: 0.12, thick: 0.12, rails: false,
-      outline: [[-64, 38], [-19, 38], Rxz(-30, 20.3), Rxz(38.5, 20.3), [49, 60], [-64, 60]] },
+      outline: [[-64, 37], [-19, 37], Rxz(-30, 20.3), Rxz(38.5, 20.3), [49, 60], [-64, 60]] },
     { kind: 'deck', id: 'east-plaza', group: g, role: 'concrete', y: 0.12, thick: 0.12, rails: false, outline: [[47, -48], [63, -48], [63, 29], [47, 29]] },
     { kind: 'wall', id: 'muro', group: g, role: 'rust', from: Rxz(-14.3, 20.6), to: Rxz(27, 20.6), height: 3.2, thick: 0.5, rail: 0.18 },
     { kind: 'canopy', id: 'sail', group: g, role: 'white', thick: 0.06, posts: true, corners: [[-1, 6.5, 36.5], [13, 4, 35.5], [14, 7, 47], [0, 4, 48]] },
   ]
   const rocks: [number, number, number][] = [[-16, 41, 1.6], [-12.5, 43.5, 1.2], [-18.5, 45, 1.9], [-25, 42, 1.4], [4, 51.5, 1.5], [8, 53.5, 1.8], [-29, 46, 1.1]]
   rocks.forEach(([x, z, r], k) => parts.push({ kind: 'rock', id: `rock-${k + 1}`, group: g, role: 'concrete', at: [x, 0, z], r, seed: k + 1 }))
+  // the two black slatted pergolas on the plaza west of the entrance (chat/aerial-west-greenroof)
+  for (const [x, z, k] of [[-58, 43.5, 1], [-48.5, 42.5, 2]] as const) {
+    const h = 3.6
+    parts.push({ kind: 'canopy', id: `pergola-${k}`, group: g, role: 'steel', thick: 0.3, posts: true,
+      corners: [[x - 3.5, h, z - 3.5], [x + 3.5, h, z - 3.5], [x + 3.5, h, z + 3.5], [x - 3.5, h, z + 3.5]] })
+  }
+  // the sunken rock pit south of them: a low concrete kerb round a bed of grey boulders
+  const pit: V2 = [-46, 52]
+  const [pw, pd] = [9, 6]
+  for (const [dx, dz, sx, sz, k] of [[0, -pd / 2, pw, 0.4, 'n'], [0, pd / 2, pw, 0.4, 's'], [-pw / 2, 0, 0.4, pd - 0.4, 'w'], [pw / 2, 0, 0.4, pd - 0.4, 'e']] as const) {
+    parts.push({ kind: 'box', id: `rock-pit-${k}`, group: g, role: 'concrete', at: [pit[0] + dx, 0, pit[1] + dz], size: [sx, 0.35, sz] })
+  }
+  const stones: [number, number, number][] = [[-2.8, -1.2, 0.7], [-1.2, 0.9, 0.8], [0.4, -1, 0.6], [1.9, 0.8, 0.75], [3, -1.3, 0.55], [-3.1, 1.3, 0.5], [0.9, 1.6, 0.5]]
+  stones.forEach(([dx, dz, r], k) => parts.push({ kind: 'rock', id: `pit-stone-${k + 1}`, group: g, role: 'concrete', at: [pit[0] + dx, 0, pit[1] + dz], r, seed: 20 + k }))
+  // the stepped planter strip in front of the entrance: brick-edged planted steps falling away from the door
+  const s0: V2 = [-33, 37]
+  const dir: V2 = [-0.35, 0.937]
+  const yaw = Math.atan2(dir[0], dir[1])
+  const heights = [1, 0.82, 0.64, 0.48, 0.34, 0.2]
+  heights.forEach((h, k) => {
+    const c: V3 = [s0[0] + dir[0] * 2.9 * (k + 0.5), 0, s0[1] + dir[1] * 2.9 * (k + 0.5)]
+    parts.push({ kind: 'box', id: `planter-${k + 1}`, group: g, role: 'rust', at: c, size: [2.4, h, 2.9], yaw })
+    parts.push({ kind: 'box', id: `planter-${k + 1}-bed`, group: g, role: 'green', at: [c[0], h, c[2]], size: [1.9, 0.06, 2.5], yaw })
+  })
   return parts
 }
 
@@ -440,32 +554,352 @@ function standalone(): Part[] {
     { kind: 'truss', id: 'lone-truss', group: g, role: 'rust', from: lo, to: hi, width: 4, depth: 3 },
     { kind: 'box', id: 'lone-foot', group: g, role: 'concrete', at: [lo[0], 0, lo[2] - 0.5], size: [5, 1.4, 4] },
   ]
-  for (const [t, n] of [[0.45, 1], [0.9, 2]] as const) {
-    const p = lerp3(lo, hi, t)
-    parts.push({ kind: 'truss', id: `lone-legs-${n}`, group: g, role: 'rust', from: [p[0], 0, p[2]], to: [p[0], p[1] - 1.4, p[2]], width: 4.5, depth: 1.6 })
+  // the A-frame legs stand under its middle and under its top end's bottom edge, reaching its underside
+  const { n: up } = memberAxes(lo, hi)
+  for (const [t, n] of [[0.45, 1], [1, 2]] as const) {
+    const p = add(lerp3(lo, hi, t), up, -1.5)
+    parts.push({ kind: 'truss', id: `lone-legs-${n}`, group: g, role: 'rust', from: [p[0], 0, p[2]], to: p, width: 4.5, depth: 1.6 })
   }
   return parts
 }
 
 /** the whole complex */
-export const PARTS: Part[] = [...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()]
+// ── the openings in the railings ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Where a stair or a walkway comes onto a railed deck, the deck's railing is cut open: the edge it crosses is split
+ * and the piece across the opening loses its rail (a flight crossing the edge at rail height, or a walkway at the
+ * deck's level). So no railing ever runs across a stair head or a bridge's mouth.
+ */
+function openRails(parts: Part[]): Part[] {
+  const cross2 = (a: V2, b: V2, p: V2, q: V2) => {
+    const r: V2 = [b[0] - a[0], b[1] - a[1]]
+    const e: V2 = [q[0] - p[0], q[1] - p[1]]
+    const den = r[0] * e[1] - r[1] * e[0]
+    if (Math.abs(den) < 1e-9) return undefined
+    const s = ((p[0] - a[0]) * e[1] - (p[1] - a[1]) * e[0]) / den
+    const u = ((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / den
+    if (s < 0 || s > 1 || u < 0 || u > 1) return undefined
+    return { s, u, sin: Math.abs(den) / (Math.hypot(...r) * Math.hypot(...e)) }
+  }
+  const walkways = parts.filter((w): w is Deck => w.kind === 'deck' && /catwalk|bridge/.test(w.id) && Array.isArray(w.rails))
+  return parts.map((d) => {
+    if (d.kind !== 'deck' || d.rails === false) return d
+    const n = d.outline.length
+    const flags = d.outline.map((_, i) => (Array.isArray(d.rails) ? !!d.rails[i] : true))
+    const cuts: { edge: number; u0: number; u1: number }[] = []
+    const cut = (a: V2, b: V2, half: number, yAt?: (s: number) => number) => {
+      for (let i = 0; i < n; i++) {
+        if (!flags[i]) continue
+        const p = d.outline[i]!
+        const q = d.outline[(i + 1) % n]!
+        const hit = cross2(a, b, p, q)
+        if (!hit) continue
+        if (yAt) {
+          const y = yAt(hit.s)
+          if (y < d.y - 0.3 || y > d.y + 1.2) continue
+        }
+        const du = Math.min(3 * half, half / Math.max(hit.sin, 0.2)) / Math.hypot(q[0] - p[0], q[1] - p[1])
+        cuts.push({ edge: i, u0: Math.max(0, hit.u - du), u1: Math.min(1, hit.u + du) })
+      }
+    }
+    for (const st of parts) {
+      if (st.kind !== 'stair') continue
+      // the flight's plan line, run on half a metre past each end
+      const d2: V2 = [st.to[0] - st.from[0], st.to[2] - st.from[2]]
+      const l = Math.hypot(...d2)
+      const ext = 0.5 / l
+      const a: V2 = [st.from[0] - d2[0] * ext, st.from[2] - d2[1] * ext]
+      const b: V2 = [st.to[0] + d2[0] * ext, st.to[2] + d2[1] * ext]
+      cut(a, b, st.width / 2 + 0.15, (s) => st.from[1] + (st.to[1] - st.from[1]) * (s * (1 + 2 * ext) - ext))
+    }
+    for (const w of walkways) {
+      if (w === d || Math.abs(w.y - d.y) > 0.3) continue
+      // its centre line, from the middle of one open end to the other's, run on a metre each way
+      const open = w.outline.map((_, i) => i).filter((i) => !(w.rails as boolean[])[i])
+      if (open.length !== 2) continue
+      const mid = (i: number): V2 => {
+        const p = w.outline[i]!
+        const q = w.outline[(i + 1) % w.outline.length]!
+        return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+      }
+      const [m0, m1] = [mid(open[0]!), mid(open[1]!)]
+      const u: V2 = [m1[0] - m0[0], m1[1] - m0[1]]
+      const ul = Math.hypot(...u)
+      const p0 = w.outline[open[0]!]!
+      const p1 = w.outline[(open[0]! + 1) % w.outline.length]!
+      cut([m0[0] - u[0] / ul, m0[1] - u[1] / ul], [m1[0] + u[0] / ul, m1[1] + u[1] / ul], Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 2 + 0.1)
+    }
+    if (!cuts.length) return d
+    const outline: V2[] = []
+    const rails: boolean[] = []
+    for (let i = 0; i < n; i++) {
+      const p = d.outline[i]!
+      const q = d.outline[(i + 1) % n]!
+      const at = (u: number): V2 => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
+      // this edge's openings, merged, in order
+      const mine = cuts.filter((c) => c.edge === i).sort((x, y) => x.u0 - y.u0)
+      const spans: [number, number][] = []
+      for (const c of mine) {
+        const last = spans[spans.length - 1]
+        if (last && c.u0 <= last[1]) last[1] = Math.max(last[1], c.u1)
+        else spans.push([c.u0, c.u1])
+      }
+      outline.push(p)
+      let u = 0
+      for (const [u0, u1] of spans) {
+        if (u0 > u + 1e-4) {
+          rails.push(flags[i]!)
+          outline.push(at(u0))
+        } else if (outline.length > 1 && u0 <= 1e-4) {
+          // the opening starts at the corner
+        }
+        rails.push(false)
+        if (u1 < 1 - 1e-4) outline.push(at(u1))
+        u = u1
+      }
+      if (u < 1 - 1e-4) rails.push(flags[i]!)
+    }
+    return { ...d, outline, rails }
+  })
+}
+
+export const PARTS: Part[] = openRails([...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()])
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// checkBlueprint proves the complex holds together instead of leaving it to the eye. Every kind gets an exact-enough
+// solid (distanceTo: a lathe, capsules, oriented boxes, slab prisms, the hall's extruded section, a lattice as a
+// hollow box: its inside is not solid, so a thing sitting inside a lattice isn't carried by it), and two parts touch
+// when the gap between them, sampled along one's members and over the other's surface, is under TOL. On that:
+//   support   every part connects, through a chain of touching parts, to the ground; the solid kinds (decks, vessels,
+//             blocks, halls, canopies…) rest on something that reaches lower than they do
+//   ends      a pipe's ends sit on or in a vessel, a deck or another pipe; a stair's ends land on a deck (at its level)
+//             or the ground; a truss's or a beam's ends meet a deck, a truss, a beam, a vessel, a block or the ground;
+//             the catwalk and the walkways' open ends meet decks; a sign's back and a hut's floor sit flush on a wall and
+//             a deck; the banners' rod hangs within bracket reach of a wall
+//   clipping  a pipe, stair, truss or beam that runs through a solid (or a pipe through a lattice's chords) away from
+//             its own ends, unless the pair is on the short list of intended crossings (CROSSINGS)
+
+const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
+
+/** a joint's slack: parts closer than this touch */
+const TOL = 0.12
+
+/** intended crossings: [part id pattern, the part it may run through, why] */
+const CROSSINGS: [RegExp, RegExp, string][] = [
+  [/^frame-leg-/, /^(level-|top-deck)/, "the frame's legs carry the platforms through them"],
+  [/^frame-leg-/, /^hearth-house$/, "the hall's octagonal end wraps the frame's feet"],
+  [/^uptake-/, /^(level-58|top-deck)$/, 'the uptakes rise through the top two platforms to the horns'],
+  [/^skip-bridge$/, /^skip-pit$/, 'the skip bridge’s foot sits down in its pit'],
+]
 
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'shell', 'bustle', 'top-deck', 'cup-1', 'cup-2', 'cup-3', 'cup-4', 'hoist-house', 'uptake-w', 'uptake-e', 'uptake-yoke', 'downcomer',
-  'skip-bridge', 'skip-elevator', 'dust-catcher', 'gas-plinth', 'silo-1', 'silo-2', 'stove-1', 'stove-2', 'stove-3', 'stove-walkway',
-  'catwalk-bridge', 'terrace-canopy', 'stack-tall', 'stack-y', 'stair-tower', 'stair-tower-hut', 'hall', 'office', 'office-solar',
+  'skip-bridge', 'skip-elevator', 'dust-catcher', 'gas-plinth', 'silo-1', 'silo-2', 'stove-1', 'stove-2', 'stove-3',
+  'stove-top-1', 'stove-top-2', 'stove-top-3', 'catwalk-bridge', 'terrace-canopy', 'stack-tall', 'stack-y', 'stair-tower', 'stair-tower-hut', 'hall', 'office', 'office-solar',
   'entrance', 'sign', 'flags', 'disc', 'green-roof', 'plaza', 'sail', 'muro', 'rock-1',
 ]
 
 type Box3 = { min: V3; max: V3 }
 
-/** the part's axis-aligned bounds */
+/** an oriented box: its centre, three unit axes, the half extents along them */
+interface OBB { c: V3; ax: [V3, V3, V3]; h: V3 }
+
+function memberBox(from: V3, to: V3, width: number, depth: number, yaw?: number): OBB {
+  const { a, w, n, len } = memberAxes(from, to, yaw)
+  return { c: lerp3(from, to, 0.5), ax: [a, w, n], h: [len / 2, width / 2, depth / 2] }
+}
+const yawAxes = (yaw: number): [V3, V3, V3] => [[Math.cos(yaw), 0, -Math.sin(yaw)], [0, 1, 0], [Math.sin(yaw), 0, Math.cos(yaw)]]
+const boxOBB = (p: Box): OBB => ({ c: [p.at[0], p.at[1] + p.size[1] / 2, p.at[2]], ax: yawAxes(p.yaw ?? 0), h: [p.size[0] / 2, p.size[1] / 2, p.size[2] / 2] })
+function wallOBB(p: Wall): OBB {
+  const a: V3 = [p.from[0], p.height / 2, p.from[1]]
+  const b: V3 = [p.to[0], p.height / 2, p.to[1]]
+  const along = norm3(sub3(b, a))
+  return { c: lerp3(a, b, 0.5), ax: [along, [0, 1, 0], [along[2], 0, -along[0]]], h: [Math.hypot(b[0] - a[0], b[2] - a[2]) / 2, p.height / 2, p.thick / 2] }
+}
+/** a sign board is SIGN_DEPTH deep, standing out from its back (`at`, on the wall) toward its facing */
+export const SIGN_DEPTH = 0.25
+const signOBB = (p: Sign): OBB => {
+  const ax = yawAxes(p.yaw)
+  return { c: add(p.at, ax[2], SIGN_DEPTH / 2), ax, h: [p.size[0] / 2, p.size[1] / 2, SIGN_DEPTH / 2] }
+}
+/** a flight as a plank 0.3 m deep over its from → to line (the treads' nosing line) */
+const stairOBB = (p: Stair): OBB => {
+  const b = memberBox(p.from, p.to, p.width, 0.3)
+  return { ...b, c: add(b.c, b.ax[2], 0.15) }
+}
+
+function obbLocal(b: OBB, q: V3): V3 {
+  const d = sub3(q, b.c)
+  return [dot3(d, b.ax[0]), dot3(d, b.ax[1]), dot3(d, b.ax[2])]
+}
+function obbDist(b: OBB, q: V3) {
+  const l = obbLocal(b, q)
+  return Math.hypot(Math.max(0, Math.abs(l[0]) - b.h[0]), Math.max(0, Math.abs(l[1]) - b.h[1]), Math.max(0, Math.abs(l[2]) - b.h[2]))
+}
+/** the distance to a box's faces: a lattice is hollow */
+function obbShell(b: OBB, q: V3) {
+  const out = obbDist(b, q)
+  if (out > 0) return out
+  const l = obbLocal(b, q)
+  return Math.min(b.h[0] - Math.abs(l[0]), b.h[1] - Math.abs(l[1]), b.h[2] - Math.abs(l[2]))
+}
+/** points over a box's surface: its corners, edge middles and face centres */
+function obbPoints(b: OBB): V3[] {
+  const out: V3[] = []
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const k of [-1, 0, 1]) {
+    if (!i && !j && !k) continue
+    out.push(add(add(add(b.c, b.ax[0], i * b.h[0]), b.ax[1], j * b.h[1]), b.ax[2], k * b.h[2]))
+  }
+  return out
+}
+
+/** a closed polygon's signed distance (negative inside) */
+function polyDist(poly: V2[], x: number, z: number) {
+  let d = Infinity
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]!
+    const [xj, zj] = poly[j]!
+    const ex = xi - xj
+    const ez = zi - zj
+    const t = clamp(((x - xj) * ex + (z - zj) * ez) / (ex * ex + ez * ez || 1), 0, 1)
+    d = Math.min(d, Math.hypot(x - xj - ex * t, z - zj - ez * t))
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside ? -d : d
+}
+/** a prism's distance from its cross-section's signed distance and the interval it spans (0 inside) */
+const prism = (d2: number, t: number, t0: number, t1: number) => Math.hypot(Math.max(0, d2), Math.max(0, t0 - t, t - t1))
+
+function segDist(q: V3, a: V3, b: V3) {
+  const ab = sub3(b, a)
+  const l2 = dot3(ab, ab)
+  const t = l2 ? clamp(dot3(sub3(q, a), ab) / l2, 0, 1) : 0
+  return Math.hypot(q[0] - a[0] - ab[0] * t, q[1] - a[1] - ab[1] * t, q[2] - a[2] - ab[2] * t)
+}
+
+/** a point's distance to a triangle */
+function triDist(p: V3, a: V3, b: V3, c: V3) {
+  const ab = sub3(b, a)
+  const ac = sub3(c, a)
+  const n = cross3(ab, ac)
+  const nl = Math.hypot(n[0], n[1], n[2])
+  if (nl > 1e-9) {
+    const ap = sub3(p, a)
+    const u = cross3(ab, ap)
+    const v = cross3(sub3(c, b), sub3(p, b))
+    const w = cross3(sub3(a, c), sub3(p, c))
+    if (dot3(u, n) >= 0 && dot3(v, n) >= 0 && dot3(w, n) >= 0) return Math.abs(dot3(ap, n)) / nl
+  }
+  return Math.min(segDist(p, a, b), segDist(p, b, c), segDist(p, c, a))
+}
+
+/** a vessel's radius at y (from its foot); the widest where the profile steps; -1 outside it */
+function vesselR(p: Vessel, y: number) {
+  const pr = p.profile
+  let r = -1
+  for (let i = 1; i < pr.length; i++) {
+    const [r0, ya] = pr[i - 1]!
+    const [r1, yb] = pr[i]!
+    if (y < ya - 1e-9 || y > yb + 1e-9) continue
+    r = Math.max(r, yb > ya ? r0 + ((r1 - r0) * (y - ya)) / (yb - ya) : Math.max(r0, r1))
+  }
+  return r
+}
+
+/** the hall's cross-section, [x across, y up] */
+function hallSection(p: Hall): V2[] {
+  const h = p.width / 2
+  const c = p.clerestory
+  return c
+    ? [[-h, 0], [h, 0], [h, p.eaves], [c.half, c.base], [c.half, c.top], [c.ridgeHalf, c.top], [0, p.ridge], [-c.ridgeHalf, c.top], [-c.half, c.top], [-c.half, c.base], [-h, p.eaves]]
+    : [[-h, 0], [h, 0], [h, p.eaves], [0, p.ridge], [-h, p.eaves]]
+}
+const hallW = (p: Hall, x: number, y: number, z: number): V3 => {
+  const c = Math.cos(p.yaw)
+  const s = Math.sin(p.yaw)
+  return [p.at[0] + x * c + z * s, (p.base ?? 0) + y, p.at[1] - x * s + z * c]
+}
+
+/** how far a point is from a part's solid (0 inside it; a lattice is hollow) */
+export function distanceTo(p: Part, q: V3): number {
+  switch (p.kind) {
+    case 'vessel': {
+      const pr = p.profile
+      const y = q[1] - p.at[1]
+      const d = Math.hypot(q[0] - p.at[0], q[2] - p.at[2])
+      const y0 = pr[0]![1]
+      const y1 = pr[pr.length - 1]![1]
+      if (y < y0) return Math.hypot(y0 - y, Math.max(0, d - pr[0]![0]))
+      if (y > y1) return Math.hypot(y - y1, Math.max(0, d - pr[pr.length - 1]![0]))
+      // outside the wall: to the nearest point of the profile's outline (the side, or a shoulder above or below)
+      let m = Infinity
+      for (let i = 1; i < pr.length; i++) m = Math.min(m, segDist([d, y, 0], [pr[i - 1]![0], pr[i - 1]![1], 0], [pr[i]![0], pr[i]![1], 0]))
+      return d <= vesselR(p, y) ? 0 : m
+    }
+    case 'pipe': {
+      const pts = p.closed ? [...p.points, p.points[0]!] : p.points
+      let m = Infinity
+      for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(q, pts[i - 1]!, pts[i]!))
+      return Math.max(0, m - p.r)
+    }
+    case 'truss':
+      return obbShell(memberBox(p.from, p.to, p.width, p.depth, p.yaw), q)
+    case 'beam':
+      return obbDist(memberBox(p.from, p.to, p.width, p.depth, p.yaw), q)
+    case 'stair':
+      return obbDist(stairOBB(p), q)
+    case 'box':
+      return obbDist(boxOBB(p), q)
+    case 'wall':
+      return obbDist(wallOBB(p), q)
+    case 'sign':
+      return obbDist(signOBB(p), q)
+    case 'deck':
+      return prism(polyDist(p.outline, q[0], q[2]), q[1], p.y - p.thick, p.y)
+    case 'hall': {
+      const c = Math.cos(p.yaw)
+      const s = Math.sin(p.yaw)
+      const dx = q[0] - p.at[0]
+      const dz = q[2] - p.at[1]
+      const x = dx * c - dz * s
+      const z = dx * s + dz * c
+      return prism(polyDist(hallSection(p), x, q[1] - (p.base ?? 0)), z, -p.length / 2, p.length / 2)
+    }
+    case 'disc':
+      return prism(Math.hypot(q[0] - p.at[0], q[2] - p.at[2]) - p.r - 0.8, q[1], 0, p.at[1] + 0.5)
+    case 'slope': {
+      let d2 = polyDist(p.outline, q[0], q[2])
+      for (const h of p.holes) d2 = Math.max(d2, h.r - Math.hypot(q[0] - h.at[0], q[2] - h.at[1]))
+      return prism(d2, q[1], 0, Math.max(0.05, planeY(p.plane, q[0], q[2])))
+    }
+    case 'canopy': {
+      // the roof sheet hangs its thickness below the corners
+      const [a, b, c, d] = p.corners
+      const qq = add(q, [0, p.thick / 2, 0])
+      let m = Math.max(0, Math.min(triDist(qq, a, b, c), triDist(qq, a, c, d)) - p.thick / 2)
+      if (p.posts) for (const k of p.corners) m = Math.min(m, Math.max(0, segDist(q, [k[0], 0, k[2]], k) - 0.13))
+      return m
+    }
+    case 'flags':
+      return Math.max(0, segDist(q, p.from, p.to) - 0.1)
+    case 'rock': {
+      const e = Math.hypot(q[0] - p.at[0], (q[1] - p.at[1] - p.r * 0.45) / 0.7, q[2] - p.at[2])
+      return Math.max(0, (e - p.r) * 0.7)
+    }
+  }
+}
+
+/** the part's axis-aligned bounds (a little generous) */
 export function boundsOf(p: Part): Box3 {
   const pts: V3[] = []
   const pad = (c: V3, r: number, h = r) => pts.push([c[0] - r, c[1] - h, c[2] - r], [c[0] + r, c[1] + h, c[2] + r])
+  const obb = (b: OBB) => {
+    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) pts.push(add(add(add(b.c, b.ax[0], i * b.h[0]), b.ax[1], j * b.h[1]), b.ax[2], k * b.h[2]))
+  }
   switch (p.kind) {
     case 'vessel': {
       const rm = Math.max(...p.profile.map(([r]) => r))
@@ -477,61 +911,42 @@ export function boundsOf(p: Part): Box3 {
       for (const q of p.points) pad(q, p.r)
       break
     case 'truss':
-    case 'beam': {
-      // the section's corners reach out across the axis: fully sideways, and up/down only as far as the axis leans
-      const ax: V3 = [p.to[0] - p.from[0], p.to[1] - p.from[1], p.to[2] - p.from[2]]
-      const ay = Math.abs(ax[1]) / Math.hypot(...ax)
-      const hd = Math.hypot(p.width, p.depth) / 2
-      for (const q of [p.from, p.to]) pad(q, hd, hd * Math.sqrt(Math.max(0, 1 - ay * ay)))
+    case 'beam':
+      obb(memberBox(p.from, p.to, p.width, p.depth, p.yaw))
       break
-    }
     case 'stair':
-      for (const q of [p.from, p.to]) pts.push([q[0] - p.width / 2 - 0.2, q[1], q[2] - p.width / 2 - 0.2], [q[0] + p.width / 2 + 0.2, q[1] + 1.2, q[2] + p.width / 2 + 0.2])
+      obb(stairOBB(p))
+      for (const q of [p.from, p.to]) pts.push(add(q, [0, 1.1, 0]))
       break
     case 'deck':
       for (const [x, z] of p.outline) pts.push([x, p.y - p.thick, z], [x, p.y + (p.rails === false ? 0 : 1.1), z])
       break
-    case 'box': {
-      const c = Math.cos(p.yaw ?? 0)
-      const s = Math.sin(p.yaw ?? 0)
-      for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0.5]) {
-        const x = sx * p.size[0]
-        const z = sz * p.size[2]
-        pts.push([p.at[0] + x * c + z * s, p.at[1], p.at[2] - x * s + z * c], [p.at[0] + x * c + z * s, p.at[1] + p.size[1], p.at[2] - x * s + z * c])
-      }
+    case 'box':
+      obb(boxOBB(p))
       break
-    }
-    case 'hall': {
-      const c = Math.cos(p.yaw)
-      const s = Math.sin(p.yaw)
-      for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0.5]) {
-        const x = sx * p.width
-        const z = sz * p.length
-        pts.push([p.at[0] + x * c + z * s, p.base ?? 0, p.at[1] - x * s + z * c], [p.at[0] + x * c + z * s, (p.base ?? 0) + p.ridge, p.at[1] - x * s + z * c])
-      }
+    case 'wall':
+      obb(wallOBB(p))
       break
-    }
+    case 'sign':
+      obb(signOBB(p))
+      break
+    case 'hall':
+      for (const [x, y] of hallSection(p)) for (const z of [-p.length / 2, p.length / 2]) pts.push(hallW(p, x, y, z))
+      break
     case 'disc':
       pts.push([p.at[0] - p.r - 0.8, 0, p.at[2] - p.r - 0.8], [p.at[0] + p.r + 0.8, p.at[1] + 0.6, p.at[2] + p.r + 0.8])
       break
     case 'slope':
       for (const [x, z] of p.outline) pts.push([x, 0, z], [x, planeY(p.plane, x, z), z])
       break
-    case 'wall':
-      pts.push([p.from[0] - p.thick, 0, p.from[1] - p.thick], [p.to[0] + p.thick, p.height, p.to[1] + p.thick], [p.to[0] - p.thick, 0, p.to[1] - p.thick], [p.from[0] + p.thick, p.height, p.from[1] + p.thick])
-      break
     case 'canopy':
       for (const q of p.corners) pts.push(q, add(q, [0, -p.thick, 0]))
       if (p.posts) for (const q of p.corners) pts.push([q[0], 0, q[2]])
       break
-    case 'sign':
-      pad(p.at, p.size[0] / 2, p.size[1] / 2)
-      break
     case 'flags':
-      for (const q of [p.from, p.to]) pts.push(q, add(q, [0, -p.size[1], 0]))
+      for (const q of [p.from, p.to]) pts.push(add(q, [0, 0.15, 0]), add(q, [0, -p.size[1], 0]))
       break
     case 'rock':
-      // set into the ground a little
       pts.push([p.at[0] - p.r, p.at[1], p.at[2] - p.r], [p.at[0] + p.r, p.at[1] + p.r * 1.2, p.at[2] + p.r])
       break
   }
@@ -560,84 +975,430 @@ const boxGap = (a: Box3, b: Box3) => {
   }
   return Math.sqrt(s)
 }
-const pointBoxGap = (q: V3, b: Box3) => boxGap({ min: q, max: q }, b)
 
-function segDist(q: V3, a: V3, b: V3) {
-  const ab: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-  const l2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2
-  const t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1] + (q[2] - a[2]) * ab[2]) / l2)) : 0
-  return Math.hypot(q[0] - a[0] - ab[0] * t, q[1] - a[1] - ab[1] * t, q[2] - a[2] - ab[2] * t)
-}
-
-/** how far a point is from a part's surface (0 inside it); round and linear kinds exactly, the rest by their bounds */
-export function distanceTo(p: Part, q: V3): number {
+/** a part's members, as capsules (the linear kinds) */
+interface Seg { a: V3; b: V3; r: number }
+function segsOf(p: Part): Seg[] {
   switch (p.kind) {
-    case 'vessel': {
-      const y = q[1] - p.at[1]
-      const d = Math.hypot(q[0] - p.at[0], q[2] - p.at[2])
-      const pr = p.profile
-      const y0 = pr[0]![1]
-      const y1 = pr[pr.length - 1]![1]
-      if (y < y0) return Math.hypot(y0 - y, Math.max(0, d - pr[0]![0]))
-      if (y > y1) return Math.hypot(y - y1, Math.max(0, d - pr[pr.length - 1]![0]))
-      let r = pr[0]![0]
-      for (let i = 1; i < pr.length; i++) {
-        const [r0, ya] = pr[i - 1]!
-        const [r1, yb] = pr[i]!
-        if (y >= ya && y <= yb) {
-          r = yb > ya ? r0 + ((r1 - r0) * (y - ya)) / (yb - ya) : Math.max(r0, r1)
-          break
-        }
-      }
-      return Math.max(0, d - r)
-    }
     case 'pipe': {
       const pts = p.closed ? [...p.points, p.points[0]!] : p.points
-      let m = Infinity
-      for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(q, pts[i - 1]!, pts[i]!))
-      return Math.max(0, m - p.r)
+      return pts.slice(1).map((b, i) => ({ a: pts[i]!, b, r: p.r }))
     }
-    case 'truss':
+    case 'truss': {
+      // the four chords and the two end frames
+      const { w, n } = memberAxes(p.from, p.to, p.yaw)
+      const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => add(add([0, 0, 0], w, (i! * p.width) / 2), n, (j! * p.depth) / 2))
+      const out: Seg[] = cs.map((c) => ({ a: add(p.from, c), b: add(p.to, c), r: 0.15 }))
+      for (const e of [p.from, p.to]) cs.forEach((c, k) => out.push({ a: add(e, c), b: add(e, cs[(k + 1) % 4]!), r: 0.15 }))
+      return out
+    }
     case 'beam':
-      return Math.max(0, segDist(q, p.from, p.to) - Math.max(p.width, p.depth) / 2)
+      return [{ a: p.from, b: p.to, r: Math.min(p.width, p.depth) / 2 }]
+    case 'stair': {
+      const { w } = memberAxes(p.from, p.to)
+      return [-1, 1].map((s) => ({ a: add(p.from, w, (s * p.width) / 2), b: add(p.to, w, (s * p.width) / 2), r: 0.2 }))
+    }
+    case 'flags':
+      return [{ a: p.from, b: p.to, r: 0.1 }]
+    case 'canopy':
+      return p.posts ? p.corners.map((k) => ({ a: [k[0], 0, k[2]] as V3, b: k, r: 0.13 })) : []
     default:
-      return pointBoxGap(q, boundsOf(p))
+      return []
   }
 }
 
-/** the blueprint's problems: missing groups or parts, duplicate ids, parts outside the site, pipe ends in the air, floating parts */
+/** points over a solid part's surface */
+function pointsOf(p: Part): V3[] {
+  switch (p.kind) {
+    case 'vessel': {
+      const out: V3[] = []
+      const pr = p.profile
+      const ring = (r: number, y: number) => {
+        if (r < 0.05) out.push([p.at[0], p.at[1] + y, p.at[2]])
+        else for (let k = 0; k < 12; k++) out.push([p.at[0] + r * Math.cos((k / 12) * Math.PI * 2), p.at[1] + y, p.at[2] + r * Math.sin((k / 12) * Math.PI * 2)])
+      }
+      for (let i = 0; i < pr.length; i++) {
+        ring(pr[i]![0], pr[i]![1])
+        if (i === 0) continue
+        const [r0, y0] = pr[i - 1]!
+        const [r1, y1] = pr[i]!
+        const n = Math.floor((y1 - y0) / 1.5)
+        for (let k = 1; k < n; k++) ring(r0 + ((r1 - r0) * k) / n, y0 + ((y1 - y0) * k) / n)
+      }
+      out.push([p.at[0], p.at[1] + pr[0]![1], p.at[2]])
+      return out
+    }
+    case 'deck': {
+      const out: V3[] = []
+      const n = p.outline.length
+      let cx = 0
+      let cz = 0
+      p.outline.forEach(([x, z], i) => {
+        const [x1, z1] = p.outline[(i + 1) % n]!
+        cx += x / n
+        cz += z / n
+        for (const y of [p.y, p.y - p.thick]) out.push([x, y, z], [(x + x1) / 2, y, (z + z1) / 2])
+      })
+      out.push([cx, p.y, cz], [cx, p.y - p.thick, cz])
+      return out
+    }
+    case 'box':
+      return obbPoints(boxOBB(p))
+    case 'wall':
+      return obbPoints(wallOBB(p))
+    case 'sign':
+      return obbPoints(signOBB(p))
+    case 'beam':
+      return obbPoints(memberBox(p.from, p.to, p.width, p.depth, p.yaw))
+    case 'stair':
+      return obbPoints(stairOBB(p))
+    case 'hall': {
+      const out: V3[] = []
+      for (const [x, y] of hallSection(p)) for (const z of [-0.5, -0.25, 0, 0.25, 0.5]) out.push(hallW(p, x, y, z * p.length))
+      return out
+    }
+    case 'disc': {
+      const out: V3[] = [[p.at[0], p.at[1], p.at[2]]]
+      for (let k = 0; k < 16; k++) for (const y of [0, p.at[1]]) out.push([p.at[0] + (p.r + 0.8) * Math.cos((k / 16) * Math.PI * 2), y, p.at[2] + (p.r + 0.8) * Math.sin((k / 16) * Math.PI * 2)])
+      return out
+    }
+    case 'slope': {
+      const out: V3[] = []
+      const at = (x: number, z: number) => out.push([x, 0, z], [x, Math.max(0.05, planeY(p.plane, x, z)), z])
+      p.outline.forEach(([x, z], i) => {
+        const [x1, z1] = p.outline[(i + 1) % p.outline.length]!
+        at(x, z)
+        at((x + x1) / 2, (z + z1) / 2)
+      })
+      for (const h of p.holes) for (let k = 0; k < 16; k++) at(h.at[0] + h.r * Math.cos((k / 16) * Math.PI * 2), h.at[1] + h.r * Math.sin((k / 16) * Math.PI * 2))
+      return out
+    }
+    case 'canopy': {
+      const [a, b, c, d] = p.corners
+      const out: V3[] = []
+      for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) {
+        const q = lerp3(lerp3(a, b, u), lerp3(d, c, u), v)
+        out.push(q, add(q, [0, -p.thick, 0]))
+      }
+      return out
+    }
+    case 'rock': {
+      const c: V3 = [p.at[0], p.at[1] + p.r * 0.45, p.at[2]]
+      return [[p.at[0], p.at[1], p.at[2]], add(c, [0, p.r * 0.7, 0]), add(c, [p.r, 0, 0]), add(c, [-p.r, 0, 0]), add(c, [0, 0, p.r]), add(c, [0, 0, -p.r])]
+    }
+    default:
+      return []
+  }
+}
+
+/** the smallest gap between a capsule and a part: the capsule sampled every 0.2 m where it passes the part's bounds */
+function segGap(p: Part, b: Box3, s: Seg, skip = 0) {
+  const d = sub3(s.b, s.a)
+  const L = Math.hypot(d[0], d[1], d[2])
+  let t0 = L > 0 ? skip / L : 0
+  let t1 = L > 0 ? 1 - skip / L : 1
+  const m = s.r + TOL
+  for (let i = 0; i < 3 && t0 <= t1; i++) {
+    const lo = b.min[i]! - m - s.a[i]!
+    const hi = b.max[i]! + m - s.a[i]!
+    if (Math.abs(d[i]!) < 1e-9) {
+      if (lo > 0 || hi < 0) return { gap: Infinity, at: s.a }
+      continue
+    }
+    const u = lo / d[i]!
+    const v = hi / d[i]!
+    t0 = Math.max(t0, Math.min(u, v))
+    t1 = Math.min(t1, Math.max(u, v))
+  }
+  if (t0 > t1) return { gap: Infinity, at: s.a }
+  const n = Math.max(1, Math.ceil(((t1 - t0) * L) / 0.2))
+  let best = { gap: Infinity, at: s.a }
+  for (let k = 0; k <= n; k++) {
+    const q = lerp3(s.a, s.b, t0 + ((t1 - t0) * k) / n)
+    const g = distanceTo(p, q) - s.r
+    if (g < best.gap) best = { gap: g, at: q }
+  }
+  return best
+}
+
+/** how deep a point sits inside a solid part (≤ 0 outside it): for a lattice's chords, which may touch what they carry */
+function depthIn(p: Part, q: V3): number {
+  const obb = (b: OBB) => {
+    const l = obbLocal(b, q)
+    return Math.min(b.h[0] - Math.abs(l[0]), b.h[1] - Math.abs(l[1]), b.h[2] - Math.abs(l[2]))
+  }
+  switch (p.kind) {
+    case 'deck':
+      return Math.min(q[1] - (p.y - p.thick), p.y - q[1], -polyDist(p.outline, q[0], q[2]))
+    case 'box':
+      return obb(boxOBB(p))
+    case 'wall':
+      return obb(wallOBB(p))
+    case 'sign':
+      return obb(signOBB(p))
+    case 'vessel': {
+      const y = q[1] - p.at[1]
+      const pr = p.profile
+      const r = vesselR(p, y)
+      return Math.min(r - Math.hypot(q[0] - p.at[0], q[2] - p.at[2]), y - pr[0]![1], pr[pr.length - 1]![1] - y)
+    }
+    case 'hall': {
+      const c = Math.cos(p.yaw)
+      const sn = Math.sin(p.yaw)
+      const dx = q[0] - p.at[0]
+      const dz = q[2] - p.at[1]
+      return Math.min(-polyDist(hallSection(p), dx * c - dz * sn, q[1] - (p.base ?? 0)), p.length / 2 - Math.abs(dx * sn + dz * c))
+    }
+    case 'disc':
+      return Math.min(p.r + 0.8 - Math.hypot(q[0] - p.at[0], q[2] - p.at[2]), q[1], p.at[1] + 0.5 - q[1])
+    default:
+      return -distanceTo(p, q)
+  }
+}
+
+/** a vessel and a deck: the vessel's round crossing the slab's band, against the deck's outline */
+function vesselDeckGap(v: Vessel, d: Deck) {
+  const vb = v.at[1] + v.profile[0]![1]
+  const vt = v.at[1] + v.profile[v.profile.length - 1]![1]
+  const y0 = d.y - d.thick
+  const sd = polyDist(d.outline, v.at[0], v.at[2])
+  const lo = Math.max(y0, vb)
+  const hi = Math.min(d.y, vt)
+  if (lo <= hi) {
+    let m = Infinity
+    for (let k = 0; k <= 4; k++) m = Math.min(m, Math.max(0, sd - vesselR(v, lo + ((hi - lo) * k) / 4 - v.at[1])))
+    return m
+  }
+  const y = vt < y0 ? vt : vb
+  return Math.hypot(vt < y0 ? y0 - vt : vb - d.y, Math.max(0, sd - vesselR(v, y - v.at[1])))
+}
+
+/** the gap between two parts (0 when they touch or overlap) */
+function gapBetween(a: Part, ba: Box3, b: Part, bb: Box3) {
+  if (boxGap(ba, bb) > TOL + 0.3) return Infinity
+  if (a.kind === 'vessel' && b.kind === 'deck') return vesselDeckGap(a, b)
+  if (a.kind === 'deck' && b.kind === 'vessel') return vesselDeckGap(b, a)
+  let m = Infinity
+  for (const s of segsOf(a)) m = Math.min(m, segGap(b, bb, s).gap)
+  if (m <= 0) return 0
+  for (const s of segsOf(b)) m = Math.min(m, segGap(a, ba, s).gap)
+  if (m <= 0) return 0
+  for (const q of pointsOf(a)) m = Math.min(m, distanceTo(b, q))
+  for (const q of pointsOf(b)) m = Math.min(m, distanceTo(a, q))
+  return Math.max(0, m)
+}
+
+/** the solid kinds that must rest on something reaching lower */
+const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
+/** what a truss's or a beam's end may meet */
+const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall']
+
+let cache: { parts: Part[]; out: string[] } | undefined
+
+/**
+ * The blueprint's problems, each prefixed with its check: missing groups or parts, duplicate ids, parts outside the
+ * site or under the ground, and the connection checks above (support, rests, pipe-end, stair-end, member-end,
+ * walkway, sign, flags, hut, clip).
+ */
 export function checkBlueprint(parts: Part[]): string[] {
+  if (cache?.parts === parts) return cache.out
   const out: string[] = []
   const ids = new Set<string>()
   for (const p of parts) {
-    if (ids.has(p.id)) out.push(`duplicate id ${p.id}`)
+    if (ids.has(p.id)) out.push(`id: duplicate ${p.id}`)
     ids.add(p.id)
   }
-  for (const g of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'] as const) if (!parts.some((p) => p.group === g)) out.push(`group ${g} (${GROUPS[g]}) is missing`)
-  for (const id of REQUIRED) if (!ids.has(id)) out.push(`part ${id} is missing`)
+  for (const g of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'] as const) if (!parts.some((p) => p.group === g)) out.push(`group: ${g} (${GROUPS[g]}) is missing`)
+  for (const id of REQUIRED) if (!ids.has(id)) out.push(`part: ${id} is missing`)
   const bounds = parts.map(boundsOf)
+  const grounded = bounds.map((b) => b.min[1] <= 0.05)
   parts.forEach((p, i) => {
     const b = bounds[i]!
-    if (Math.max(Math.abs(b.min[0]), Math.abs(b.max[0]), Math.abs(b.min[2]), Math.abs(b.max[2])) > 80) out.push(`${p.id} leaves the ±80 m site`)
-    if (b.min[1] < -0.05) out.push(`${p.id} goes below the ground (${b.min[1].toFixed(2)})`)
-    // pipe ends must land on something
-    if (p.kind === 'pipe' && !p.closed) {
-      for (const [end, q] of [['start', p.points[0]!], ['end', p.points[p.points.length - 1]!]] as const) {
-        let best = Infinity
-        let who = ''
-        parts.forEach((o, j) => {
-          if (j === i) return
-          const d = distanceTo(o, q)
-          if (d < best) [best, who] = [d, o.id]
-        })
-        if (best > 0.5) out.push(`${p.id}: its ${end} is ${best.toFixed(2)} m from anything (nearest ${who})`)
+    if (Math.max(Math.abs(b.min[0]), Math.abs(b.max[0]), Math.abs(b.min[2]), Math.abs(b.max[2])) > 80) out.push(`site: ${p.id} leaves the ±80 m site`)
+    if (b.min[1] < -0.05) out.push(`site: ${p.id} goes below the ground (${b.min[1].toFixed(2)})`)
+  })
+
+  // the contact graph
+  const touch: number[][] = parts.map(() => [])
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      if (gapBetween(parts[i]!, bounds[i]!, parts[j]!, bounds[j]!) <= TOL) {
+        touch[i]!.push(j)
+        touch[j]!.push(i)
       }
     }
-    // everything above the ground must touch something
-    if (b.min[1] > 0.15) {
-      const touches = parts.some((o, j) => j !== i && boxGap(b, bounds[j]!) <= 0.5)
-      if (!touches) out.push(`${p.id} floats (${b.min[1].toFixed(1)} m up, touching nothing)`)
-    }
+  }
+  // support: a chain of touching parts down to the ground
+  const reached = grounded.slice()
+  const queue = parts.map((_, i) => i).filter((i) => grounded[i])
+  while (queue.length) for (const j of touch[queue.pop()!]!) if (!reached[j]) (reached[j] = true), queue.push(j)
+  parts.forEach((p, i) => {
+    if (!reached[i]) out.push(`support: ${p.id} isn't connected to the ground${touch[i]!.length ? ` (it touches only ${touch[i]!.map((j) => parts[j]!.id).join(', ')})` : ' (it touches nothing)'}`)
   })
+  // rests: the solid kinds sit on something reaching lower
+  parts.forEach((p, i) => {
+    if (!RESTING.includes(p.kind) || grounded[i]) return
+    const under = touch[i]!.filter((j) => !['sign', 'flags', 'stair'].includes(parts[j]!.kind) && bounds[j]!.min[1] < bounds[i]!.min[1] - 0.05)
+    if (!under.length) out.push(`rests: ${p.kind} ${p.id} (foot ${bounds[i]!.min[1].toFixed(1)} m up) rests on nothing${touch[i]!.length ? ` (it touches ${touch[i]!.map((j) => parts[j]!.id).join(', ')})` : ''}`)
+  })
+
+  const nearest = (q: V3, kinds: Kind[], self: Part) => {
+    let best = Infinity
+    let who = ''
+    for (const o of parts) {
+      if (o === self || !kinds.includes(o.kind)) continue
+      const d = distanceTo(o, q)
+      if (d < best) [best, who] = [d, o.id]
+    }
+    return { d: best, who }
+  }
+  for (const p of parts) {
+    // pipe ends on or in a vessel, a deck or a pipe
+    if (p.kind === 'pipe' && !p.closed) {
+      for (const [end, q] of [['start', p.points[0]!], ['end', p.points[p.points.length - 1]!]] as const) {
+        const n = nearest(q, ['vessel', 'deck', 'pipe'], p)
+        if (n.d > TOL) out.push(`pipe-end: ${p.id}'s ${end} ${fmt(q)} is ${n.d.toFixed(2)} m off a vessel, deck or pipe (nearest ${n.who})`)
+      }
+    }
+    // stair ends on a deck at its level, or the ground
+    if (p.kind === 'stair') {
+      for (const [end, q] of [['foot', p.from], ['head', p.to]] as const) {
+        if (q[1] <= 0.25) continue
+        let best = Infinity
+        let who = ''
+        for (const o of parts) {
+          if (o.kind !== 'deck') continue
+          const d = Math.hypot(Math.max(0, polyDist(o.outline, q[0], q[2])), Math.abs(o.y - q[1]))
+          if (d < best) [best, who] = [d, o.id]
+        }
+        if (best > 0.3) out.push(`stair-end: ${p.id}'s ${end} ${fmt(q)} lands on no deck (nearest ${who}, ${best.toFixed(2)} m off)`)
+      }
+    }
+    // a truss's or a beam's ends meet something (its end face: the centre and the section's corners)
+    if (p.kind === 'truss' || p.kind === 'beam') {
+      const { w, n } = memberAxes(p.from, p.to, p.yaw)
+      const kinds: Kind[] = p.id.startsWith('catwalk') ? ['deck'] : END_ON
+      for (const [end, e] of [['from', p.from], ['to', p.to]] as const) {
+        const face = [e, ...[[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([i, j]) => add(add(e, w, (i! * p.width) / 2), n, (j! * p.depth) / 2))]
+        if (face.some((q) => q[1] <= 0.05)) continue
+        let best = { d: Infinity, who: '' }
+        for (const q of face) {
+          const m = nearest(q, kinds, p)
+          if (m.d < best.d) best = m
+        }
+        if (best.d > TOL) out.push(`member-end: ${p.kind} ${p.id}'s ${end} end ${fmt(e)} meets no ${kinds.join('/')} (nearest ${best.who}, ${best.d.toFixed(2)} m off)`)
+      }
+    }
+    // the walkways' open (unrailed) ends meet decks
+    if (p.kind === 'deck' && /catwalk|bridge|walk/.test(p.id) && Array.isArray(p.rails)) {
+      p.outline.forEach(([x0, z0], k) => {
+        if ((p.rails as boolean[])[k]) return
+        const [x1, z1] = p.outline[(k + 1) % p.outline.length]!
+        for (const t of [0.15, 0.5, 0.85]) {
+          const q: V3 = [x0 + (x1 - x0) * t, p.y - p.thick / 2, z0 + (z1 - z0) * t]
+          const m = nearest(q, ['deck'], p)
+          if (m.d > TOL) {
+            out.push(`walkway: ${p.id}'s open edge ${k} at ${fmt(q)} meets no deck (nearest ${m.who}, ${m.d.toFixed(2)} m off)`)
+            break
+          }
+        }
+      })
+    }
+    // a sign's back flush on a wall
+    if (p.kind === 'sign') {
+      const b = signOBB(p)
+      const back = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([i, j]) => add(add(p.at, b.ax[0], i! * b.h[0]), b.ax[1], j! * b.h[1]))
+      const worst = Math.max(...back.map((q) => nearest(add(q, b.ax[2], -0.02), ['box', 'hall', 'vessel', 'wall'], p).d))
+      if (worst > 0.03) out.push(`sign: ${p.id}'s back stands ${worst.toFixed(2)} m off the wall`)
+    }
+    // the banners' rod within bracket reach of a wall
+    if (p.kind === 'flags') {
+      for (const q of [p.from, p.to]) {
+        const m = nearest(q, ['box', 'hall', 'wall'], p)
+        if (m.d > 0.35) out.push(`flags: ${p.id}'s rod at ${fmt(q)} is ${m.d.toFixed(2)} m from a wall (nearest ${m.who})`)
+      }
+    }
+    // a hut's floor on a deck
+    if (p.kind === 'hall' && (p.base ?? 0) > 0.05) {
+      for (const [x, z] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        const q = hallW(p, (x * p.width) / 2, -0.02, (z * p.length) / 2)
+        const m = nearest(q, ['deck'], p)
+        if (m.d > TOL) {
+          out.push(`hut: ${p.id}'s floor at ${fmt(q)} overhangs its deck (nearest ${m.who}, ${m.d.toFixed(2)} m off)`)
+          break
+        }
+      }
+    }
+  }
+
+  // a planted slope stays above the ground to its edge, and each hole is filled by the round thing it's cut for
+  for (const p of parts) {
+    if (p.kind !== 'slope') continue
+    const low = Math.min(...p.outline.map(([x, z]) => planeY(p.plane, x, z)))
+    if (low < 0.25) out.push(`slope: ${p.id}'s plane dips to ${low.toFixed(2)} m at its edge`)
+    for (const h of p.holes) {
+      const ring = Array.from({ length: 16 }, (_, k): V3 => {
+        const [x, z] = [h.at[0] + h.r * Math.cos((k / 16) * Math.PI * 2), h.at[1] + h.r * Math.sin((k / 16) * Math.PI * 2)]
+        return [x, Math.max(0.05, planeY(p.plane, x, z)) / 2, z]
+      })
+      const fill = Math.min(...parts.filter((o) => o.kind === 'vessel' || o.kind === 'disc').map((o) => Math.max(...ring.map((q) => distanceTo(o, q)))))
+      if (fill > TOL) out.push(`slope: ${p.id}'s hole at (${h.at.join(', ')}) leaves a ${fill.toFixed(2)} m gap round what fills it`)
+    }
+  }
+
+  // clipping: a linear part running through a solid (or a pipe through a lattice's chords) away from its own ends
+  const SOLID: Kind[] = ['vessel', 'box', 'hall', 'deck', 'wall', 'disc', 'sign']
+  const crossing = (a: Part, b: Part) => CROSSINGS.some(([x, y]) => (x.test(a.id) && y.test(b.id)) || (x.test(b.id) && y.test(a.id)))
+  parts.forEach((p, i) => {
+    // the linear pieces, each with the two points it's meant to land at (kept clear of by a metre or two)
+    let pieces: { s: Seg; ends: V3[] }[]
+    // a lattice's chords clip only when their axis runs inside a solid (they may lie along what they carry); the rest
+    // clip when their surface cuts into one
+    if (p.kind === 'pipe') {
+      const segs = segsOf(p)
+      const ends = p.closed ? [] : [p.points[0]!, p.points[p.points.length - 1]!]
+      pieces = segs.map((s) => ({ s, ends }))
+    } else if (p.kind === 'stair') pieces = [{ s: { a: p.from, b: p.to, r: 0.3 }, ends: [p.from, p.to] }]
+    else if (p.kind === 'beam') pieces = [{ s: { a: p.from, b: p.to, r: Math.min(p.width, p.depth) / 2 }, ends: [p.from, p.to] }]
+    else if (p.kind === 'truss') pieces = segsOf(p).slice(0, 4).map((s) => ({ s, ends: [s.a, s.b] }))
+    else return
+    parts.forEach((o, j) => {
+      if (i === j || crossing(p, o)) return
+      const chords = p.kind === 'pipe' && o.kind === 'truss'
+      if (!chords && !SOLID.includes(o.kind)) return
+      if (boxGap(bounds[i]!, bounds[j]!) > 0) return
+      for (const { s, ends } of pieces) {
+        const skip = Math.max(1, 2 * s.r)
+        const keep = (q: V3) => ends.every((e) => Math.hypot(...sub3(q, e)) > skip)
+        let hit: V3 | undefined
+        const probe = (target: Part, b: Box3) => {
+          if (p.kind === 'truss' && !chords) {
+            // sample the chord's axis for its deepest point inside the solid, away from its ends
+            const L = Math.hypot(...sub3(s.b, s.a))
+            const n = Math.max(1, Math.ceil(L / 0.2))
+            for (let k = 0; k <= n; k++) {
+              const q = lerp3(s.a, s.b, k / n)
+              if (q[0] < b.min[0] - 0.2 || q[0] > b.max[0] + 0.2 || q[1] < b.min[1] - 0.2 || q[1] > b.max[1] + 0.2 || q[2] < b.min[2] - 0.2 || q[2] > b.max[2] + 0.2) continue
+              if (keep(q) && depthIn(target, q) > 0.05) return q
+            }
+            return undefined
+          }
+          for (const cut of [0, skip]) {
+            const g = segGap(target, b, s, ends.length ? cut : 0)
+            if (g.gap < -0.05 && keep(g.at)) return g.at
+          }
+          return undefined
+        }
+        if (chords) {
+          for (const c of segsOf(o).slice(0, 4)) hit ??= probe({ kind: 'pipe', id: '', group: 'P1', role: 'steel', r: c.r, points: [c.a, c.b] }, bounds[j]!)
+        } else hit = probe(o, bounds[j]!)
+        if (hit) {
+          out.push(`clip: ${p.kind} ${p.id} runs through ${o.kind} ${o.id} at ${fmt(hit)}`)
+          break
+        }
+      }
+    })
+  })
+  cache = { parts, out }
   return out
 }

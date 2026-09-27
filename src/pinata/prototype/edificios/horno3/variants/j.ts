@@ -76,6 +76,9 @@ const I = {
   signBack: ink('#f07a1f', PR.PLAIN, 0.05),
   signEdge: ink('#f1ece2', PR.EDGE, 0),
   track: ink('#6a3a22', PR.TRACK, 0.04),
+  // the plaza's furniture: black slatted pergolas, the brick-edged stepped planter
+  pergola: ink('#2a2b30', PR.CORR, 0.03),
+  brick: ink('#a24a30', PR.PLAIN, 0.04),
 } satisfies Record<string, Ink>
 
 /** H's fiesta banners */
@@ -91,6 +94,8 @@ function inkOf(p: Part, slot: Slot): Ink {
   if (p.id === 'hoist-house' || p.id === 'stair-tower-hut') return slot === 'roof' ? I.hoistRoof : I.hoist
   if (p.id.startsWith('gas-door')) return slot === 'roof' ? I.member : I.door
   if (p.id === 'gas-plinth') return I.plinth
+  if (p.id.startsWith('pergola')) return slot === 'post' ? I.post : I.pergola
+  if (p.id.startsWith('planter')) return p.role === 'green' ? I.grass : I.brick
   if (p.kind === 'flags') return slot === 'post' ? I.post : ink(BANNERS[Number(p.id.split('-').pop()) % BANNERS.length] ?? BANNERS[0]!, PR.BANNER, 0.04)
   if (p.kind === 'sign') return slot === 'body' ? I.signBack : I.signEdge
   if (p.kind === 'stair') return slot === 'tread' ? I.tread : I.stairRail

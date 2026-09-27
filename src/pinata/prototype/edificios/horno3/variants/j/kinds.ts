@@ -5,7 +5,7 @@
 // folded tubes with their bands as printed strips, lattices, railings, bracing and ladders are die-cut single panels,
 // stairs a printed tread strip between cut railings, halls flat card walls printed with louvres.
 import * as THREE from 'three'
-import { type Kind, type Part, type V3 as B3, planeY } from '../../blueprint'
+import { type Kind, type Part, SIGN_DEPTH, type V3 as B3, planeY } from '../../blueprint'
 import { fillet } from '../b/card'
 import { type Ink, JKit, type P2, ROW, UP, type V3, v3 } from './card'
 
@@ -47,7 +47,7 @@ export function frameOf(from: V3, to: V3, yaw = 0) {
 }
 
 /** a vessel's profile with its bands split out as their own strips ([r, y], and which bands are bands) */
-function banded(profile: [number, number][], bands: number[], at: number, half = 0.3) {
+function banded(profile: [number, number][], bands: number[], half = 0.3) {
   const top = profile[profile.length - 1]![1]
   const rAt = (y: number) => {
     for (let i = 1; i < profile.length; i++) {
@@ -57,8 +57,7 @@ function banded(profile: [number, number][], bands: number[], at: number, half =
     }
     return profile[profile.length - 1]![0]
   }
-  // bands above the profile's top were given in world heights
-  const ys = bands.map((b) => (b > top ? b - at : b)).filter((b) => b - half > profile[0]![1] && b + half < top)
+  const ys = bands.filter((b) => b - half > profile[0]![1] && b + half < top)
   const pts: { r: number; y: number; band: boolean }[] = profile.map(([r, y]) => ({ r, y, band: false }))
   for (const b of ys) {
     for (const y of [b - half, b + half]) {
@@ -82,7 +81,7 @@ type Builder<K extends Kind> = (k: JKit, p: Extract<Part, { kind: K }>, st: Styl
 
 export const KINDS: { [K in Kind]: Builder<K> } = {
   vessel: (k, p, st) => {
-    const { prof, isBand } = banded(p.profile, p.bands ?? [], p.at[1])
+    const { prof, isBand } = banded(p.profile, p.bands ?? [])
     const open = prof[prof.length - 1]![0] > 1e-3
     k.lathe(v(p.at), prof, st.sides(p), (b, wall) => (isBand(b) ? st.ink(p, 'band') : wall ? st.ink(p, 'body') : st.ink(p, 'roof')), {
       yaw: p.yaw,
@@ -245,8 +244,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
 
   slope: (k, p, st) => {
     const holes = p.holes.map((h) => Array.from({ length: 24 }, (_, i) => [h.at[0] + h.r * Math.cos((i / 24) * Math.PI * 2), h.at[1] + h.r * Math.sin((i / 24) * Math.PI * 2)] as P2))
-    // never flush with the ground (it would z-fight far away): the lawn's low edge is a 0.3 m kerb
-    const yAt = (x: number, z: number) => Math.max(0.3, planeY(p.plane, x, z))
+    const yAt = (x: number, z: number) => planeY(p.plane, x, z)
     const tri = THREE.ShapeUtils.triangulateShape(
       p.outline.map(([x, z]) => new THREE.Vector2(x, z)),
       holes.map((h) => h.map(([x, z]) => new THREE.Vector2(x, z))),
@@ -330,11 +328,11 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
   },
 
   sign: (k, p, st) => {
-    // the board's back and cut sides; its printed face is the sign mesh (see signFace)
+    // the board's back (flush on the wall at `at`) and cut sides; its printed face is the sign mesh (see signFace)
     const [w, h] = p.size
-    const P = boxCorners([p.at[0], p.at[1] - h / 2, p.at[2]], [w, h, 0.25], p.yaw)
+    const z = SIGN_DEPTH / 2
+    const P = boxCorners([p.at[0] + Math.sin(p.yaw) * z, p.at[1] - h / 2, p.at[2] + Math.cos(p.yaw) * z], [w, h, SIGN_DEPTH], p.yaw)
     const x = w / 2
-    const z = 0.125
     const foot = [P(-x, 0, -z), P(x, 0, -z), P(x, 0, z), P(-x, 0, z)]
     const head = [P(-x, h, -z), P(x, h, -z), P(x, h, z), P(-x, h, z)]
     const ctr = P(0, h / 2, 0)
@@ -354,12 +352,12 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     const b = v(p.to)
     const along = b.clone().sub(a).normalize()
     const out = v3(along.z, 0, -along.x)
-    // the hanging rod and its two brackets back to the wall behind
+    // the hanging rod and its two brackets back to the wall behind (the rod runs 0.12 m proud of it)
     const rod = st.ink(p, 'post')
     const lift = v3(0, 0.12, 0)
     k.member(a.clone().addScaledVector(along, -0.5).add(lift), b.clone().addScaledVector(along, 0.5).add(lift), out, UP, 0.1, 0.12, rod)
     for (const e of [a.clone().addScaledVector(along, -0.4), b.clone().addScaledVector(along, 0.4)]) {
-      const wallSide = out.clone().multiplyScalar(-0.3)
+      const wallSide = out.clone().multiplyScalar(out.z > 0 ? -0.14 : 0.14)
       k.member(e.clone().add(lift), e.clone().add(lift).add(wallSide), along, UP, 0.1, 0.1, rod)
     }
     const [fw, fh] = p.size
@@ -414,7 +412,7 @@ export function signFace(p: Extract<Part, { kind: 'sign' }>) {
   const [w, h] = p.size
   const c = Math.cos(p.yaw)
   const s = Math.sin(p.yaw)
-  const z = 0.13
+  const z = SIGN_DEPTH + 0.005
   const P = (x: number, y: number) => [p.at[0] + x * c + z * s, p.at[1] + y, p.at[2] - x * s + z * c]
   const q = [P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2)]
   const idx = [0, 1, 2, 0, 2, 3]

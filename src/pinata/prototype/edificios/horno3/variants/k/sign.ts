@@ -2,7 +2,7 @@
 // is painted onto a canvas (big, bold, dark on orange, so it reads from across the plaza), and the board is a slab of
 // card whose edges and back take the canvas's plain orange margin. Any landmark's name board can reuse it.
 import * as THREE from 'three'
-import type { Sign } from '../../blueprint'
+import { SIGN_DEPTH, type Sign } from '../../blueprint'
 
 export interface SignColours {
   board: string
@@ -42,8 +42,8 @@ function lettering(text: string, w: number, h: number, c: SignColours): THREE.Ca
   return t
 }
 
-/** the board: centred on the sign's point, facing its yaw (0 faces +z), deep enough to sit back against the wall */
-export function signMesh(p: Sign, c: SignColours = { board: '#ef8a24', ink: '#2a211d', rim: '#c9661b' }, depth = 0.36) {
+/** the board: its back flush on the wall at the sign's point, standing out along its yaw (0 faces +z) */
+export function signMesh(p: Sign, c: SignColours = { board: '#ef8a24', ink: '#2a211d', rim: '#c9661b' }, depth = SIGN_DEPTH) {
   const [w, h] = p.size
   const g = new THREE.BoxGeometry(w, h, depth)
   // every face but the front (+z, faces 4) takes the plain orange margin of the canvas
@@ -52,7 +52,7 @@ export function signMesh(p: Sign, c: SignColours = { board: '#ef8a24', ink: '#2a
     if (face === 4) continue
     for (let k = 0; k < 4; k++) uv.setXY(face * 4 + k, 0.004, 0.5)
   }
-  g.rotateY(p.yaw).translate(...p.at)
+  g.translate(0, 0, depth / 2).rotateY(p.yaw).translate(...p.at)
   const material = new THREE.MeshStandardMaterial({ map: lettering(p.text, w, h, c), roughness: 0.88, metalness: 0 })
   return { geometry: g, material }
 }
