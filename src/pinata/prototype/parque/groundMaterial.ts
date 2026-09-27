@@ -41,9 +41,15 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap) {
     base.call(m, shader, renderer)
     shader.uniforms.uGroundMap = { value: map.texture }
     shader.uniforms.uMapRect = { value: new THREE.Vector4(map.rect.x0, map.rect.z0, map.w * map.cell, map.h * map.cell) }
-    shader.fragmentShader = shader.fragmentShader
-      .replace('uniform vec3 uPal[8];', 'uniform vec3 uPal[8];\nuniform sampler2D uGroundMap;\nuniform vec4 uMapRect;')
-      .replace('diffuseColor.rgb = mix(leafCol, far, fade);', `${SURFACES}\ndiffuseColor.rgb = mix(leafCol, far, fade);`)
+    // leafGround.ts (another session's file) owns these two anchors; if it renames or removes either one, `.replace`
+    // finds nothing and would otherwise fail silently, quietly losing paving, dry grass, shade and the city ground
+    const UNIFORM_ANCHOR = 'uniform vec3 uPal[8];'
+    const withUniforms = shader.fragmentShader.replace(UNIFORM_ANCHOR, `${UNIFORM_ANCHOR}\nuniform sampler2D uGroundMap;\nuniform vec4 uMapRect;`)
+    if (withUniforms === shader.fragmentShader) throw new Error(`parkGroundMaterial: anchor ${JSON.stringify(UNIFORM_ANCHOR)} not found in leafGround's fragment shader`)
+    const SURFACES_ANCHOR = 'diffuseColor.rgb = mix(leafCol, far, fade);'
+    const withSurfaces = withUniforms.replace(SURFACES_ANCHOR, `${SURFACES}\n${SURFACES_ANCHOR}`)
+    if (withSurfaces === withUniforms) throw new Error(`parkGroundMaterial: anchor ${JSON.stringify(SURFACES_ANCHOR)} not found in leafGround's fragment shader`)
+    shader.fragmentShader = withSurfaces
   }
   m.customProgramCacheKey = () => `parque-ground-${flat}`
   return leaf

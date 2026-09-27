@@ -4,6 +4,7 @@
 // usage: node scripts/parque/check.mjs
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import * as THREE from 'three'
 import { createServer } from 'vite'
 
 const server = await createServer({ configFile: false, logLevel: 'warn', appType: 'custom', server: { middlewareMode: true, hmr: false } })
@@ -275,6 +276,17 @@ try {
     assert.equal(m.sample(0, 5, 0.5), 0)
     assert.ok(m.walkable(0.5, 0.5) && !m.walkable(1.5, 0.5) && !m.walkable(-3, 0))
     assert.ok(m.contains(1, 0.5) && !m.contains(3, 0.5))
+  })
+  // ── groundMaterial.ts ───────────────────────────────────────────────────────────────────────────────────────────
+  const GM = await load('/src/pinata/prototype/parque/groundMaterial.ts')
+  await check("groundMaterial: onBeforeCompile injects uGroundMap and the paving pattern into leafGround's shader", () => {
+    const map = new M.GroundMap({ x0: 0, z0: 0, x1: 1, z1: 1 }, 1, 1, 1, new Uint8Array(4), new Uint8Array([255]))
+    const leaf = GM.parkGroundMaterial('B', map)
+    // a shader object shaped like the one three's WebGLProgram builds, without needing a renderer or a GL context
+    const shader = { uniforms: { ...THREE.ShaderLib.standard.uniforms }, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
+    leaf.material.onBeforeCompile(shader, {})
+    assert.ok(shader.fragmentShader.includes('uGroundMap'), 'the ground-map uniform')
+    assert.ok(shader.fragmentShader.includes('stoneAt(P, 0.55'), 'the paving pattern')
   })
   // ── the jardín hooks ────────────────────────────────────────────────────────────────────────────────────────────
   await check('jardín: loopGeometry with the hills is the skirt, vertex for vertex', async () => {
