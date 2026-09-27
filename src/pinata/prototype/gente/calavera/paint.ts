@@ -11,10 +11,10 @@ const f = (x: number) => x.toFixed(4)
 const v3 = (p: V3) => `vec3(${p.map(f).join(', ')})`
 
 /** the dress's colours */
-const PURPLE = 'vec3(0.25, 0.12, 0.38)'
-const PINK = 'vec3(0.96, 0.36, 0.64)'
-const ORANGE = 'vec3(0.99, 0.56, 0.12)'
-const TURQ = 'vec3(0.13, 0.74, 0.74)'
+export const PURPLE = 'vec3(0.25, 0.12, 0.38)'
+export const PINK = 'vec3(0.96, 0.36, 0.64)'
+export const ORANGE = 'vec3(0.99, 0.56, 0.12)'
+export const TURQ = 'vec3(0.13, 0.74, 0.74)'
 
 /** GLSL: the skirt's radius (see skirtR in ./calavera.ts) and a flat-cloth base */
 const SKIRT_GLSL = /* glsl */ `
@@ -44,7 +44,7 @@ float skullShape(vec2 q) {
 `
 
 /** the skirt: purple, a string of papel picado flags, sprigs above, a scalloped ruffle at the hem */
-const SKIRT_SPEC: PaintSpec = {
+export const SKIRT_SPEC: PaintSpec = {
   paint: /* glsl */ `
   ${SKIRT_GLSL}
   vec4 paint(vec3 p, vec3 n) {
@@ -100,7 +100,7 @@ const SKIRT_SPEC: PaintSpec = {
   }`,
 }
 
-const BODICE_SPEC: PaintSpec = {
+export const BODICE_SPEC: PaintSpec = {
   paint: /* glsl */ `
   ${SKIRT_GLSL}
   vec4 paint(vec3 p, vec3 n) {
@@ -123,7 +123,7 @@ const BODICE_SPEC: PaintSpec = {
   }`,
 }
 
-const SLEEVE_SPEC: PaintSpec = {
+export const SLEEVE_SPEC: PaintSpec = {
   paint: /* glsl */ `
   ${SKIRT_GLSL}
   ${sleeveBand(0.82, 0.05)}
@@ -137,7 +137,7 @@ const SLEEVE_SPEC: PaintSpec = {
   }`,
 }
 
-const COLLAR_SPEC: PaintSpec = {
+export const COLLAR_SPEC: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = ${PINK} * (0.93 + 0.08 * fbm(p * 80.0));
@@ -149,7 +149,7 @@ const COLLAR_SPEC: PaintSpec = {
   }`,
 }
 
-const SASH_SPEC: PaintSpec = {
+export const SASH_SPEC: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     vec3 col = ${ORANGE} * (0.92 + 0.1 * fbm(p * 70.0));
@@ -164,7 +164,7 @@ const SASH_SPEC: PaintSpec = {
 }
 
 /** sugar: white with a warm cast, a fine granular bump and a few glints; the carved nose and socket walls plum */
-const SUGAR_SPEC: PaintSpec = {
+export const SUGAR_SPEC: PaintSpec = {
   paint: /* glsl */ `
   vec4 paint(vec3 p, vec3 n) {
     float g = vnoise(p * 900.0);
@@ -193,14 +193,14 @@ const SUGAR_SPEC: PaintSpec = {
 }
 
 /** royal icing: the same granular bump, a soft sheen */
-const icing = (c: string): PaintSpec => ({
+export const icing = (c: string): PaintSpec => ({
   paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { return vec4(${c} * (0.95 + 0.07 * vnoise(p * 700.0)), 0.42); }`,
   bump: /* glsl */ `float bump(vec3 p) { return 0.0002 * vnoise(p * 1500.0); }`,
   envIntensity: 0.4,
 })
 
 /** the eyeballs: white, a big dark-brown iris with two highlights following uLook; a sugar lid for blinks */
-function eyeSpec(uniforms: Record<string, THREE.IUniform>): PaintSpec {
+export function eyeSpec(uniforms: Record<string, THREE.IUniform>): PaintSpec {
   return {
     uniforms,
     paint: /* glsl */ `
@@ -222,6 +222,13 @@ function eyeSpec(uniforms: Record<string, THREE.IUniform>): PaintSpec {
     clearcoat: 0.8,
     envIntensity: 0.7,
   }
+}
+
+/** black hair, combed in fine strands */
+export const HAIR_SPEC: PaintSpec = {
+  paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float s = vnoise(vec3(p.x * 420.0, p.y * 30.0, p.z * 420.0)); return vec4(vec3(0.1, 0.075, 0.07) * (0.75 + 0.6 * s), 0.42); }`,
+  bump: `float bump(vec3 p) { return 0.0009 * vnoise(vec3(p.x * 420.0, p.y * 30.0, p.z * 420.0)); }`,
+  clearcoat: 0.25,
 }
 
 /** the veladora's printed wrapper: turquoise bands, a cream panel with a marigold and a little pink heart, three times round */
@@ -270,11 +277,7 @@ export function materials(env: THREE.Texture | null): { mats: Materials; eyes: P
       skirt,
       sash: P(SASH_SPEC),
       collar: Object.assign(P(COLLAR_SPEC), { side: THREE.DoubleSide }),
-      hair: P({
-        paint: /* glsl */ `vec4 paint(vec3 p, vec3 n) { float s = vnoise(vec3(p.x * 420.0, p.y * 30.0, p.z * 420.0)); return vec4(vec3(0.1, 0.075, 0.07) * (0.75 + 0.6 * s), 0.42); }`,
-        bump: `float bump(vec3 p) { return 0.0009 * vnoise(vec3(p.x * 420.0, p.y * 30.0, p.z * 420.0)); }`,
-        clearcoat: 0.25,
-      }),
+      hair: P(HAIR_SPEC),
       ribbon: plainMaterial('#f25c9c', 0.5),
       mask: P(SUGAR_SPEC),
       eye: P(eyeSpec({ uLook: { value: eyes.look }, uBlink: eyes.blink })),

@@ -1,9 +1,9 @@
 // PROTOTYPE tooling — Vestidor screenshots (docs/superpowers/plans/2026-09-26-vestidor-character-builder.md).
 // Needs the dev server on :3003. usage:
 //   node scripts/vestidor/shots.mjs <out-dir> default            the default outfit
-//   node scripts/vestidor/shots.mjs <out-dir> combos             every mask × top × bottom × extra (shoes fixed)
-//   node scripts/vestidor/shots.mjs <out-dir> originals          the Piñatero, the Curandera, the Luchador: the gente page and
-//                                                                their outfit here, side by side, for before/after
+//   node scripts/vestidor/shots.mjs <out-dir> combos             every mask × (top × bottom, or dress) × extra (shoes fixed)
+//   node scripts/vestidor/shots.mjs <out-dir> originals          the Piñatero, the Curandera, the Luchador, the Calavera: the
+//                                                                gente page and their outfit here, side by side, for before/after
 // Exits 1 on any page error or console error.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -29,9 +29,10 @@ async function shoot(url, file) {
 }
 
 const PARTS = {
-  mask: ['pinatero.estrella', 'curandera.sol', 'luchador.mascara'],
+  mask: ['pinatero.estrella', 'curandera.sol', 'luchador.mascara', 'calavera.calavera'],
   top: ['pinatero.camisa', 'curandera.blusa', 'luchador.camiseta'],
   bottom: ['pinatero.pantalon', 'curandera.enredo', 'luchador.short'],
+  dress: ['calavera.vestido'],
   extra: ['pinatero.mandil', 'curandera.rebozo', 'luchador.capa', null],
 }
 const base = { dress: null, shoes: 'pinatero.huaraches', colors: {}, body: 'average' }
@@ -45,6 +46,13 @@ if (mode === 'combos')
           const name = [mask, top, bottom, extra ?? 'none'].map((k) => k.split('.').pop()).join('-')
           await shoot(outfitUrl({ ...base, mask, top, bottom, extra }), name)
         }
+if (mode === 'combos')
+  for (const mask of PARTS.mask)
+    for (const dress of PARTS.dress)
+      for (const extra of PARTS.extra) {
+        const name = [mask, dress, extra ?? 'none'].map((k) => k.split('.').pop()).join('-')
+        await shoot(outfitUrl({ ...base, mask, top: null, bottom: null, dress, extra }), name)
+      }
 if (mode === 'barefoot') await shoot(outfitUrl({ ...base, mask: 'pinatero.estrella', top: 'pinatero.camisa', bottom: 'pinatero.pantalon', extra: null, shoes: null }), 'barefoot')
 if (mode === 'originals') {
   await shoot(`${BASE}/prototype/gente?variant=pinatero&view=threequarter&freeze=1`, 'pinatero-before')
@@ -53,6 +61,8 @@ if (mode === 'originals') {
   await shoot(outfitUrl({ ...base, mask: 'curandera.sol', top: 'curandera.blusa', bottom: 'curandera.enredo', extra: 'curandera.rebozo' }), 'curandera-after')
   await shoot(`${BASE}/prototype/gente?variant=luchador&view=threequarter&freeze=1`, 'luchador-before')
   await shoot(outfitUrl({ ...base, mask: 'luchador.mascara', top: 'luchador.camiseta', bottom: 'luchador.short', extra: 'luchador.capa', shoes: 'luchador.botas' }), 'luchador-after')
+  await shoot(`${BASE}/prototype/gente?variant=calavera&view=threequarter&freeze=1`, 'calavera-before')
+  await shoot(outfitUrl({ ...base, mask: 'calavera.calavera', top: null, bottom: null, dress: 'calavera.vestido', extra: null, shoes: 'calavera.zapatos' }), 'calavera-after')
 }
 await browser.close()
 if (errors) process.exit(1)

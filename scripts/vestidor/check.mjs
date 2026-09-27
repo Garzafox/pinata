@@ -129,6 +129,9 @@ try {
     'luchador.short': { slot: 'bottom', keys: ['shorts'] },
     'luchador.botas': { slot: 'shoes', keys: ['boot'] },
     'luchador.capa': { slot: 'extra', keys: ['cape', 'tie'] },
+    'calavera.calavera': { slot: 'mask', keys: ['eye', 'flower', 'foil', 'hair', 'icingPink', 'icingTurq', 'leaf', 'mask', 'ribbon'], fringes: ['petals'] },
+    'calavera.vestido': { slot: 'dress', keys: ['bodice', 'collar', 'sash', 'skirt', 'sleeve'] },
+    'calavera.zapatos': { slot: 'shoes', keys: ['shoe'] },
   }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
@@ -163,7 +166,7 @@ try {
       }
     }
   }
-  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'] }
+  const CLOTH = { 'pinatero.camisa': ['shirt'], 'pinatero.pantalon': ['pants'], 'curandera.blusa': ['blouse'], 'curandera.enredo': ['skirt', 'faja'], 'luchador.camiseta': ['tee'], 'luchador.short': ['shorts'], 'calavera.vestido': ['bodice', 'skirt', 'sash'] }
   for (const [key, pieces] of Object.entries(CLOTH))
     await check(`layers: ${key} lies inside what extras grow from`, () => {
       const under = C.extraUnder()
@@ -283,6 +286,16 @@ try {
   await check('outfit: the luchador boots cover the leg to their top', () => {
     const o = O.normalize({ ...O.DEFAULT_OUTFIT, bottom: 'luchador.short', shoes: 'luchador.botas' })
     assert.deepEqual(O.skinRequest(o), { sleeve: -0.12, legsFrom: 0.515, legsTo: 0.365 })
+  })
+  await check('part calavera.vestido: a dress, its skirt and sash on a skirt bone of their own', () => {
+    const def = PARTS['calavera.vestido']
+    assert.equal(def.slot, 'dress')
+    const f = B.buildVestidor({ part: 'calavera.vestido' })
+    assert.deepEqual(f.extraBones.map((b) => b.name), ['skirt'])
+    for (const k of ['skirt', 'sash']) assert.ok([...f.pieces.find((p) => p.key === k).geo.attributes.skinIndex.array].includes(BONES.length), `${k} not on the skirt bone`)
+    const o = O.normalize({ ...O.DEFAULT_OUTFIT, dress: 'calavera.vestido' })
+    assert.equal(o.top, null)
+    assert.deepEqual(O.skinRequest(o), { sleeve: 0.82, legsFrom: 0.108, legsTo: null })
   })
 } finally {
   await server.close()
