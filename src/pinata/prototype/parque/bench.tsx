@@ -16,6 +16,8 @@ export interface ParkBenchRow {
   phase: string
   fps: number
   p95: number
+  p99: number
+  worst: number
   triangles: number
   calls: number
 }
@@ -84,6 +86,8 @@ export function ParkBench({
       phase,
       fps: Math.round((1000 * n) / Math.max(1, b.frames.reduce((x, y) => x + y, 0))),
       p95: Math.round(sorted[Math.floor(n * 0.95)] ?? 0),
+      p99: Math.round(sorted[Math.floor(n * 0.99)] ?? 0),
+      worst: Math.round(sorted.at(-1) ?? 0),
       triangles: Math.round(b.tris / n),
       calls: Math.round(b.calls / n),
     })
@@ -99,8 +103,11 @@ export function ParkBench({
 
 export function ParkBenchResults({ rows }: { rows: ParkBenchRow[] }) {
   const table = [
-    'phase           fps   p95 ms   triangles   draw calls',
-    ...rows.map((r) => `${r.phase.padEnd(15)} ${String(r.fps).padStart(3)}   ${String(r.p95).padStart(6)}   ${r.triangles.toLocaleString('en-US').padStart(9)}   ${String(r.calls).padStart(10)}`),
+    'phase           fps   p95 ms   p99 ms   worst ms   triangles   draw calls',
+    ...rows.map(
+      (r) =>
+        `${r.phase.padEnd(15)} ${String(r.fps).padStart(3)}   ${String(r.p95).padStart(6)}   ${String(r.p99).padStart(6)}   ${String(r.worst).padStart(8)}   ${r.triangles.toLocaleString('en-US').padStart(9)}   ${String(r.calls).padStart(10)}`,
+    ),
     '',
     `${navigator.userAgent}`,
     `${window.innerWidth}×${window.innerHeight} @ ${devicePixelRatio}×`,

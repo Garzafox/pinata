@@ -6,7 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { OrbitLike } from './Park'
 
-export function FlyCam({ controls }: { controls: React.RefObject<OrbitLike | null> }) {
+export function FlyCam({ controls, gardener }: { controls: React.RefObject<OrbitLike | null>; gardener: { pos: THREE.Vector3; yaw: number } }) {
   const camera = useThree((st) => st.camera)
   const keys = useRef(new Set<string>())
   useEffect(() => {
@@ -24,8 +24,18 @@ export function FlyCam({ controls }: { controls: React.RefObject<OrbitLike | nul
     return () => {
       removeEventListener('keydown', down)
       removeEventListener('keyup', up)
+      // F again unmounts FlyCam and Follow takes over; without this snap, the camera glides from way up over the
+      // park down to the gardener along a straight line, which reads as dragging along the ground. Put the camera
+      // and the target where Follow's own explore-mode glide starts them, so Follow has nothing left to travel.
+      const cc = controls.current
+      if (cc) {
+        const p = gardener.pos
+        cc.target.set(p.x, p.y + 1.1, p.z)
+        camera.position.set(p.x - Math.cos(gardener.yaw) * 6.5, p.y + 4, p.z + Math.sin(gardener.yaw) * 6.5)
+        cc.update()
+      }
     }
-  }, [controls, camera])
+  }, [controls, camera, gardener])
   const fwd = useMemo(() => new THREE.Vector3(), [])
   const step = useMemo(() => new THREE.Vector3(), [])
   useFrame((_, raw) => {

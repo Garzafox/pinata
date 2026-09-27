@@ -98,7 +98,7 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} />
         </group>
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
-        {fly ? <FlyCam controls={controls} /> : <Follow state={gardener} explore controls={controls as never} />}
+        {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
         <Where gardener={gardener} park={park} out={where} />
         <Resolution max={quality.dpr} />

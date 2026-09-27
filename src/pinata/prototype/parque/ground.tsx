@@ -90,7 +90,7 @@ export function ParkGround({
     <group userData={{ perf: 'ground' }}>
       <mesh geometry={collar} material={material} receiveShadow onClick={tap} />
       <mesh ref={near} material={material} receiveShadow onClick={tap} />
-      <mesh ref={mid} material={material} receiveShadow onClick={tap} />
+      <mesh ref={mid} material={material} receiveShadow raycast={() => null} />
       <mesh geometry={far.geometry} material={material} raycast={() => null} />
     </group>
   )

@@ -98,6 +98,14 @@ export function buildGroundMap(park: ParkData, cover: HTMLImageElement): GroundM
       for (const q of p.line.slice(1)) g.lineTo(q[0], q[1])
       g.stroke()
     }
+    // avenues (park.roads) are strips of paving too, so the lawn pattern and grass tufts don't show under them
+    for (const road of park.roads) {
+      g.lineWidth = road.width
+      g.beginPath()
+      g.moveTo(road.line[0]![0], road.line[0]![1])
+      for (const q of road.line.slice(1)) g.lineTo(q[0], q[1])
+      g.stroke()
+    }
     g.beginPath()
     for (const a of park.areas) ring(a.ring)
     g.fill()
