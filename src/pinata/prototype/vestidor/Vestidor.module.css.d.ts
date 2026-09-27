@@ -8,6 +8,7 @@ declare const classes: {
   readonly "family": string
   readonly "head": string
   readonly "label": string
+  readonly "loading": string
   readonly "name": string
   readonly "page": string
   readonly "palette": string

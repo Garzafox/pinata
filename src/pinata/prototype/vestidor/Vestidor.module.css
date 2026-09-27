@@ -170,3 +170,27 @@
   background: #2b1d16;
   color: #fff;
 }
+
+/* the figure is loading the outfit just chosen (a part baked the first time can take a while) */
+.loading {
+  flex: 1;
+  padding: 0 8px;
+  color: rgb(43 29 22 / 0.6);
+  font: italic 500 12px system-ui, sans-serif;
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+  }
+}

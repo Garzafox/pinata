@@ -154,7 +154,9 @@ if (mode === 'cost') {
     await p.close()
   }
   await cost(null, 'default')
-  await cost({ ...base, mask: 'calavera.calavera', top: null, bottom: null, dress: 'calavera.vestido', shoes: 'luchador.botas', extra: 'viejito.sarape' }, 'heaviest')
+  // about the most pieces an outfit can wear: the Calavera's skull (nine keys and a fringe, the most of any mask), her
+  // dress (five), the boots, and the mandil (six keys, the most of any extra) fitted over the dress
+  await cost({ ...base, mask: 'calavera.calavera', top: null, bottom: null, dress: 'calavera.vestido', shoes: 'luchador.botas', extra: 'pinatero.mandil' }, 'heaviest')
 }
 await browser.close()
 if (errors) process.exit(1)

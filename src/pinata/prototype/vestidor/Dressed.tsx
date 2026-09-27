@@ -167,7 +167,11 @@ function Skin({ r, sleeve, legsFrom, legsTo, ready }: { r: ReturnType<typeof rig
 /** the slots, innermost first (worn's order: the order they're drawn in) */
 const SLOTS = ['bottom', 'dress', 'top', 'shoes', 'extra', 'mask'] as const
 
-export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim: AnimControls; freeze?: boolean }) {
+/**
+ * `onPending` (the Vestidor's, to show that a click is loading): called with true when the outfit asked for wears other
+ * parts than the one drawn, and with false once it's drawn (and once at first, with false)
+ */
+export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: Outfit; anim: AnimControls; freeze?: boolean; onPending?: (pending: boolean) => void }) {
   const r = useMemo(rig, [])
   const env = useRoomEnv()
   const eyes = useMemo(() => ({ current: null as PaintedEyes | null }), [])
@@ -191,7 +195,8 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     const { sleeve, legsFrom, legsTo } = skinRequest(outfit)
     // in Skin's order, so the request (and its memo key) is the one Skin makes
     const skinP = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
-    // a part that fails to load (not even built here) doesn't hold the outfit back forever: it's drawn without it
+    // a part that fails to load (not even built here) doesn't hold the outfit back forever: the rest swaps in, and that
+    // slot keeps drawing the part it had (its Part has no new fragment to show), or stays empty if it had none
     void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', partRequest(outfit, k)))]).then(([sk, ...got]) => {
       if (!live) return
       const parts = new Map<string, Fragment>()
@@ -203,6 +208,9 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     }
   }, [outfit])
   const shown = drawn.outfit
+  // loading: a slot asked for isn't drawn yet (colours and the body shape load nothing, so they never are)
+  const pending = SLOTS.some((slot) => outfit[slot] !== shown[slot])
+  useEffect(() => onPending?.(pending), [pending, onPending])
   const skin = skinRequest(shown)
   const body = BODIES[shown.body]
   useEffect(() => void r.g.scale.set(...body.size), [r, body])

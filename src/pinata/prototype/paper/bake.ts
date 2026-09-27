@@ -159,13 +159,17 @@ const memo = new Map<string, Promise<unknown>>()
 // The memo outlives hot updates, so on the dev server a page kept showing the model it first fetched after an edit to
 // the model's builder (the server bakes the new code, the page never asked again: a figure lost its new guitar bone
 // and got its old inside-out sombrero back). So after each hot update the dev page asks again for every model it has
-// fetched, and swaps in the ones whose baked bytes changed (unrelated edits leave them the same: nothing redraws).
+// fetched and shown, and swaps in the ones whose baked bytes changed (unrelated edits leave them the same: nothing
+// redraws). Only shown: a model fetched ahead (preloadBaked) that no useBaked has read is in `loaded`, not `fetched`,
+// so a hot update doesn't rebake every outfit a page once fetched ahead (on the dev server a bake can take half a
+// minute, holding up everyone's requests); one read later (useBaked) moves it to `fetched`.
 interface Fetched {
   url: string
   unpack: (data: unknown) => unknown
   /** the baked bytes as fetched, to compare with */
   bytes: Uint8Array
 }
+const loaded = new Map<string, Fetched>()
 const fetched = new Map<string, Fetched>()
 const swapped = new Set<(key: string) => void>()
 
@@ -207,7 +211,7 @@ function load<K extends BakerName>(name: K, args: Parameters<Build<K>>): Promise
     p = Promise.all([fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`bake ${r.status}`)))), unpacker])
       .then(([buf, unpack]) => {
         const up = unpack ?? ((data: unknown) => data as Built<K>)
-        if (import.meta.hot) fetched.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
+        if (import.meta.hot) loaded.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
         return up(deserialize(buf))
       })
       .catch((err) => {
@@ -248,7 +252,16 @@ export function useBaked<K extends BakerName>(name: K, ...args: Parameters<Build
   }, [key])
   useEffect(() => {
     let live = true
-    load(name, args).then((value) => live && setState({ key, value }))
+    load(name, args)
+      .then((value) => {
+        if (!live) return
+        // read by a page: rechecked after hot updates from now on (see recheck)
+        const f = loaded.get(key)
+        if (f) fetched.set(key, f)
+        setState({ key, value })
+      })
+      // not even built here (see load): stays null, and says why once rather than as an unhandled rejection
+      .catch((err) => console.warn(`[pinata] couldn't build ${name}`, err))
     return () => {
       live = false
     }

@@ -2,7 +2,7 @@
 // the outfit being made, turning on a plinth; beside it (under it on a phone) one row per slot with ◀ ▶, a swatch per
 // colour the part uses opening a Saner palette (./PartColors.tsx), the body shapes, Idle / Walk, Sorpréndeme (a random outfit), and the perf panel
 // (P). Every change is saved, and the jardín's gardener wears it.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -64,31 +64,51 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
     setOutfitState(n)
     saveOutfit(n)
   }
-  const step = (slot: Slot, optional: boolean, d: number) => setOutfit(stepped(outfit, slot, optional, d))
-  // what ◀ and ▶ reach from here, fetched ahead (idle work, after the frame is drawn): each would-be outfit's parts and
-  // the skin variant it asks for, so the next switch finds them in the memo. Asking again for one already fetched or
-  // on its way fetches nothing. Not in a shot: it has no buttons, and it waits for the network to settle.
+  // the figure is still loading the outfit asked for (Dressed says so): the panel shows it, and nothing is fetched ahead
+  const [pending, setPending] = useState(false)
+  // the row last stepped, until what its ◀ and ▶ reach next has been fetched ahead
+  const ahead = useRef<{ slot: Slot; optional: boolean } | null>(null)
+  const step = (slot: Slot, optional: boolean, d: number) => {
+    ahead.current = { slot, optional }
+    setOutfit(stepped(outfit, slot, optional, d))
+  }
+  // what ◀ and ▶ of the row just stepped reach from here, fetched ahead once the stepped outfit is drawn (idle work, after
+  // the frame): each would-be outfit's parts and the skin variant it asks for, so the next click on that row finds them
+  // in the memo. Only that row, and only after a step (not a recolour or a body shape): on the dev server a bake runs
+  // in its one process, the slowest (the mandil) for half a minute, and every row's would-be outfits held up the next
+  // real click and everyone else's pages. Not an extra fitted over a bottom or dress (`over`): a bake of its own for each
+  // pair, the slowest of all. Not in a build, which has no baked vestidor files: there a fetch ahead would build in the page.
+  // Not in a shot: it has no buttons. Asking again for one already fetched or on its way fetches nothing.
   useEffect(() => {
-    if (shot) return
-    const ahead = () => {
-      for (const { slot, optional } of SLOT_ROWS)
-        for (const d of [-1, 1]) {
-          const o = normalize(stepped(outfit, slot, optional, d))
-          // as Dressed will ask for them: an extra fitted over the bottom or dress it would be worn over
-          for (const k of worn(o)) void preloadBaked('vestidor', partRequest(o, k))
-          const { sleeve, legsFrom, legsTo } = skinRequest(o)
-          // in Skin's order, so the request (and its memo key) is the one Skin will make
-          void preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+    const row = ahead.current
+    if (shot || !import.meta.env.DEV || pending || !row) return
+    const fetchAhead = () => {
+      ahead.current = null
+      const get = (req: Parameters<typeof preloadBaked<'vestidor'>>[1]) =>
+        preloadBaked('vestidor', req).catch((err) => console.warn('[vestidor] fetching ahead failed', err))
+      for (const d of [-1, 1]) {
+        const o = normalize(stepped(outfit, row.slot, row.optional, d))
+        // as Dressed will ask for them (the ones this outfit already wears are in the memo: nothing is fetched)
+        for (const k of worn(o)) {
+          const req = partRequest(o, k)
+          if (!req.over) void get(req)
         }
+        const { sleeve, legsFrom, legsTo } = skinRequest(o)
+        // in Skin's order, so the request (and its memo key) is the one Skin will make
+        void get({ skin: { sleeve, legsFrom, legsTo } })
+      }
     }
     // Safari has no requestIdleCallback
     if (!('requestIdleCallback' in globalThis)) {
-      const t = setTimeout(ahead, 200)
+      const t = setTimeout(fetchAhead, 200)
       return () => clearTimeout(t)
     }
-    const h = requestIdleCallback(ahead, { timeout: 1000 })
+    const h = requestIdleCallback(fetchAhead, { timeout: 1000 })
     return () => cancelIdleCallback(h)
-  }, [outfit, shot])
+    // runs when the figure has caught up (pending turns false): `outfit` is then the one drawn, and a recolour or a body
+    // shape (which load nothing) mustn't fetch ahead again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, shot])
   const recolor = (key: string, i: 0 | 1 | 2 | 3, c: string) => {
     const now = [...colorsOf(outfit, key)] as Colors
     now[i] = c
@@ -104,7 +124,7 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
           <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
           <directionalLight position={[4, 6, 3]} intensity={2.1} />
           <Plinth spin={spin}>
-            <Dressed outfit={outfit} anim={anim} freeze={shot && !walk} />
+            <Dressed outfit={outfit} anim={anim} freeze={shot && !walk} onPending={setPending} />
           </Plinth>
           <mesh rotation-x={-Math.PI / 2} position={[0, -0.01, 0]}>
             <circleGeometry args={[0.6, 48]} />
@@ -118,6 +138,9 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
         <aside className={s.panel} aria-label="Vestidor">
           <header className={s.head}>
             <strong>Vestidor</strong>
+            <span className={s.loading} role="status">
+              {pending ? 'cargando…' : ''}
+            </span>
             {onDone && (
               <button type="button" className={s.done} onClick={onDone}>
                 Al jardín →
@@ -135,7 +158,7 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
                   <button type="button" aria-label={`${label}: anterior`} onClick={() => step(slot, optional, -1)}>
                     ◀
                   </button>
-                  <span className={s.name}>{part ? part.name : '—'}</span>
+                  <span className={s.name}>{part ? part.name : slot === 'shoes' ? 'Descalzo' : '—'}</span>
                   <button type="button" aria-label={`${label}: siguiente`} onClick={() => step(slot, optional, 1)}>
                     ▶
                   </button>

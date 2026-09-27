@@ -1,9 +1,9 @@
-// PROTOTYPE — the Luchador's wardrobe parts, ported from ../../gente/luchador/luchador.ts (his builder, split by garment
-// and fitted to ../contract.ts). He's a kid, and the Vestidor's body is the grown-up kit (a child is the Niño shape,
-// scaled on the stage): so his helmet-mask, built ~1.35× a grown-up's, is scaled down to a grown-up's; his tee, shorts
-// and cape, grown from his rounder belly, are rebuilt on the grown-up torso with his look. The tee is tucked in, the
-// shorts carry the contract's waistband, the cape stands off what every extra grows from and flies on a bone of its
-// own. His wristbands are left out (not a garment of any slot). Node-safe.
+// PROTOTYPE — the Luchador's wardrobe parts, ported from ../../gente/luchador/luchador.ts (his builder, split by
+// garment and fitted to ../contract.ts). He's a kid, and the Vestidor's body is the grown-up kit (a child is the Niño
+// shape, scaled on the stage): so his helmet-mask, built on his bigger cranium, is scaled by 0.82 (MASK_SCALE) to a
+// grown-up's; his tee, shorts and cape, grown from his rounder belly, are rebuilt on the grown-up torso with his look.
+// The tee is tucked in, the shorts carry the contract's waistband, the cape stands off what every extra grows from and
+// flies on a bone of its own. His wristbands are left out (not a garment of any slot). Node-safe.
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, squashed, tube } from '../../paper/sdf'
 import {
@@ -50,7 +50,7 @@ import {
   maskParts,
   openingPart,
 } from '../../gente/luchador/luchador'
-import { DEFAULT_FIT, type Fit, type PartDef, TOP_HEM_Y, waistband } from '../contract'
+import { DEFAULT_FIT, type Fit, type PartBone, type PartDef, TOP_HEM_Y, waistband } from '../contract'
 import { walkPhase } from '../motion'
 
 // ── the helmet ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -138,6 +138,9 @@ export function capeMove(t: number, clip: HumanoClip, stride: number): Euler3 {
   return [0, 0, -0.02 * (1 + Math.sin(t * Math.PI * 2 * 0.25))]
 }
 
+/** the cape's own bones (one, off the chest): the part declares them, and its skinning numbers them after BONES in this order */
+const CAPE_BONES: PartBone[] = [{ def: { name: 'cape', parent: 'chest', pivot: CAPE_PIVOT }, move: capeMove }]
+
 /**
  * the short satin cape: a shell standing off what every extra grows from (so it clears any top), fitted to the bottom
  * it's worn over (`fit`: over a dress's bow at the back), flaring toward its hem, its top riding the chest and its
@@ -166,11 +169,12 @@ function capa(K: Kit, fit: Fit = DEFAULT_FIT) {
     const idx = new Uint16Array(pos.count * 4)
     const w = new Float32Array(pos.count * 4)
     const chest = BONE_INDEX.get('chest')!
+    const bone = BONES.length + CAPE_BONES.findIndex((b) => b.def.name === 'cape')
     for (let v = 0; v < pos.count; v++) {
       const y = pos.getY(v)
       const t = Math.min(1, Math.max(0, (1.2 - y) / 0.14))
       const k = t * t * (3 - 2 * t)
-      idx[v * 4] = BONES.length
+      idx[v * 4] = bone
       idx[v * 4 + 1] = chest
       w[v * 4] = k
       w[v * 4 + 1] = 1 - k
@@ -207,7 +211,7 @@ export const LUCHADOR: PartDef[] = [
     colors: ['#db1a1f', '#ffbd29', '#d0161c'],
     tints: 3,
     labels: ['capa', 'estrella', 'cordón'],
-    bones: [{ def: { name: 'cape', parent: 'chest', pivot: CAPE_PIVOT }, move: capeMove }],
+    bones: CAPE_BONES,
     build: capa,
   },
 ]

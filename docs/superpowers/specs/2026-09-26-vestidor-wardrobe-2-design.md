@@ -19,7 +19,7 @@ From four more characters in `src/pinata/prototype/gente/`, chosen so each slot 
 | Máscara | Calavera de azúcar | Calavera | the sugar skull, cempasúchil crown, braids with bows |
 | Máscara | Alebrije | Alebrijero | the carved dragon-cat, horns, fins, the fiddlehead topper |
 | Máscara | Viejito | Viejito | the rosy old man, his straw hat and its ribbons (ribbon bones) |
-| Máscara | Luchador | Luchador | the helmet-mask, scaled from his child size (1.35×) to the adult head |
+| Máscara | Luchador | Luchador | the helmet-mask, scaled by 0.82 (`MASK_SCALE`: his cranium to the adult masks' size) |
 | Arriba | Camisa de cuadros | Alebrijero | the plaid work shirt, sleeves rolled past the elbow, tucked in |
 | Arriba | Camiseta luchadora | Luchador | the white tee with the mask print, rebuilt on the adult torso |
 | Abajo | Pantalón de trabajo | Alebrijero | work trousers turned up at the ankle |
@@ -50,7 +50,8 @@ Calavera's, the ribbons' swing from the Viejito's), so it moves with whatever th
 - In the browser the shared skeleton stays as it is; a part with bones adds its own under the right parent bone and
   binds its meshes to a skeleton of the shared bones plus its own. Taking the part off removes them. Nothing else in
   the outfit is rebuilt.
-- Motion runs after the body's pose each frame.
+- A part's own bones are moved each frame alongside the body's pose; their motion is local to them (a turn in the
+  bone's rest frame, under its parent), so the body's pose carries them and the part's motion adds to it.
 
 ### 2. Shoes that cover the leg
 
@@ -121,13 +122,15 @@ for the perf panel, and reads its triangles and draw calls:
 | outfit | parts | triangles | draw calls |
 | --- | --- | --- | --- |
 | default | Piñatero: estrella, camisa, pantalon, huaraches, mandil | 28,458 | 17 |
-| heaviest | calavera + vestido (mask+dress), luchador.botas (shoes), viejito.sarape (extra) | 31,646 | 20 |
+| heaviest | calavera.calavera (mask), calavera.vestido (dress), luchador.botas (shoes), pinatero.mandil (extra, fitted over the dress) | 34,482 | 24 |
 
-Against the parent spec's budget ("roughly 8–12 draw calls", §3): both outfits run over it, the default nearly 1.5×
-and the heaviest almost double. The gap isn't the new stock driving the cost up — the default outfit is the original
-five-part Piñatero, unchanged since the first stock — so it was already over budget; the six-character wardrobe adds
-draw calls in proportion to how many pieces an outfit's parts declare (a dress with a bodice, collar, sash, skirt and
-sleeve costs more than a plain shirt), not a new source of overhead. Triangle counts stay modest either way (in the
-tens of thousands, well under six figures), so frame time is unaffected; the gap is draw calls, i.e. batching, which
-this task did not attempt to close (out of scope: it's the shot mode's job to measure the cost, not the build's job to
-cut it here).
+The heaviest row is the outfit with about the most pieces: the skull has the most piece keys of any mask (nine and a
+fringe), the mandil the most of any extra (six; an earlier measure used the one-key sarape, 31,646 triangles and 20
+draw calls, which wasn't the heaviest). Against the parent spec's budget ("roughly 8–12 draw calls", §3): both outfits
+run over it, the default at 17 (about 1.4× the top of the range) and the heaviest at 24 (twice it). The gap isn't the
+new stock driving the cost up — the default outfit is the original five-part Piñatero, unchanged since the first stock
+— so it was already over budget; the six-character wardrobe adds draw calls in proportion to how many pieces an
+outfit's parts declare (a dress with a bodice, collar, sash, skirt and sleeve costs more than a plain shirt), not a
+new source of overhead. Triangle counts stay modest either way (in the tens of thousands, well under six figures), so
+frame time is unaffected; the gap is draw calls, i.e. batching, which this task did not attempt to close (out of
+scope: it's the shot mode's job to measure the cost, not the build's job to cut it here).
