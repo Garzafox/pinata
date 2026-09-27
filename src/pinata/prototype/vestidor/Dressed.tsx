@@ -3,13 +3,14 @@
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
 // stride; a part's own bones (a cape's) moved by the part itself; the painted eyes of the mask, if it has them,
 // glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). Parts
-// appear one by one as each is fetched (baked, cached), not all at once; a part or skin being replaced stays drawn
-// until its replacement has loaded, so nothing vanishes during a switch.
+// appear one by one as each is fetched (baked, cached), not all at once, the first time; after that a changed outfit is
+// one visual unit: the one drawn stays whole until every part and the skin of the new one has loaded, then all of it
+// swaps in one commit, so nothing vanishes (or shows the wrong skin under it) during a switch.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
-import { useBaked } from '../paper/bake'
+import { preloadBaked, useBaked } from '../paper/bake'
 import { riggedFlaps } from '../paper/flaps'
 import { BONES, handFrame } from '../humano/body'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
@@ -104,8 +105,11 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
  * fragment, its look, its colours, its bones) attached until the new one's fragment has loaded, then swaps them in one
  * effect run: a switch never leaves the slot empty while the new part is fetched (or baked, the first time: seconds).
  */
-function Part({ r, partKey, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
-  const frag = useBaked('vestidor', { part: partKey })
+function Part({ r, partKey, ready, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; ready: Fragment | undefined; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
+  // `ready` is the fragment Dressed waited for, so the swap lands in the same commit as the other slots' and the skin's
+  // (useBaked gives null for a render after its key changes, even when the memo has it); useBaked's own value wins
+  // when it has one, as it's the one a hot update rebakes
+  const frag = useBaked('vestidor', { part: partKey }) ?? ready ?? null
   // the part drawn: the last one whose fragment arrived (set while rendering, React's way to follow a changing value)
   const [shown, setShown] = useState<{ key: string; frag: Fragment } | null>(null)
   if (frag && frag !== shown?.frag) setShown({ key: partKey, frag })
@@ -147,8 +151,9 @@ function Part({ r, partKey, uniforms, eyes, env, anim, freeze, stride }: { r: Re
 }
 
 /** the bare skin for the outfit's sleeve and hems; the variant shown stays attached until the next one has loaded */
-function Skin({ r, sleeve, legsFrom, legsTo }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number; legsTo: number | null }) {
-  const frag = useBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+function Skin({ r, sleeve, legsFrom, legsTo, ready }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number; legsTo: number | null; ready: Fragment | undefined }) {
+  // `ready` as in Part
+  const frag = useBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } }) ?? ready ?? null
   const [shown, setShown] = useState<Fragment | null>(null)
   if (frag && frag !== shown) setShown(frag)
   const mat = useMemo(skinMaterial, [])
@@ -174,14 +179,37 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     if (u) setColors(u, c)
     else uniforms.set(k, colorUniforms(c))
   }
-  const skin = skinRequest(outfit)
-  const body = BODIES[outfit.body]
+  // the outfit drawn, and the fragments it was waited for with: at first the one asked for (its parts appear as they
+  // arrive); after a change, the new one only once all its parts and its skin have loaded (a newer change wins over
+  // one still loading). The body shape goes with it (a random outfit changes both); colours follow the asked-for outfit
+  // at once, as recolouring loads nothing.
+  const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment }>(() => ({ outfit, parts: new Map() }))
+  useEffect(() => {
+    let live = true
+    const keys = worn(outfit)
+    const { sleeve, legsFrom, legsTo } = skinRequest(outfit)
+    // in Skin's order, so the request (and its memo key) is the one Skin makes
+    const skinP = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+    // a part that fails to load (not even built here) doesn't hold the outfit back forever: it's drawn without it
+    void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', { part: k }))]).then(([sk, ...got]) => {
+      if (!live) return
+      const parts = new Map<string, Fragment>()
+      got.forEach((g, i) => g.status === 'fulfilled' && parts.set(keys[i]!, g.value))
+      setDrawn({ outfit, parts, skin: sk!.status === 'fulfilled' ? sk!.value : undefined })
+    })
+    return () => {
+      live = false
+    }
+  }, [outfit])
+  const shown = drawn.outfit
+  const skin = skinRequest(shown)
+  const body = BODIES[shown.body]
   useEffect(() => void r.g.scale.set(...body.size), [r, body])
   const head = r.byName.get('head')!
   useFrame((_, dt) => {
     advance(anim, dt)
     const clip = (anim.clip in CLIPS ? anim.clip : 'idle') as HumanoClip
-    const a = { arms: 1, legs: strideOf(outfit), body: 1, head: 1, hands: 1, rate: 1 }
+    const a = { arms: 1, legs: strideOf(shown), body: 1, head: 1, hands: 1, rate: 1 }
     applyPose(r.bones, BONES.map((b) => b.name), r.rest, freeze ? FROZEN : CLIPS[clip](anim.time, a), CURL)
     // undo the body's stretch on the head (its bone's axes stay close to the body's through the clips' small turns)
     r.bones[head]!.scale.set(body.head / body.size[0], body.head / body.size[1], body.head / body.size[2])
@@ -195,11 +223,11 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
   return (
     <>
       <primitive object={r.g} />
-      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} />
+      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} ready={drawn.skin} />
       {SLOTS.map((slot) => {
-        const k = outfit[slot]
-        // a slot taken off unmounts at once: nothing to wait for
-        return k ? <Part key={slot} r={r} partKey={k} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(outfit)} /> : null
+        const k = shown[slot]
+        // a slot the drawn outfit leaves empty unmounts (its part detached) in the commit that swaps the rest in
+        return k ? <Part key={slot} r={r} partKey={k} ready={drawn.parts.get(k)} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null
       })}
     </>
   )
