@@ -263,6 +263,19 @@ try {
       assert.ok(s > 0.95, `lawn ${s.toFixed(2)}`)
     })
   }
+  // ── groundMap.ts ────────────────────────────────────────────────────────────────────────────────────────────────
+  const M = await load('/src/pinata/prototype/parque/groundMap.ts')
+  await check('groundMap: bilinear between cells, 0 outside, walkable by cell', () => {
+    // 2 × 1 cells of 1 m from x = 0: paving 0 then 255
+    const rgba = new Uint8Array([0, 0, 0, 0, 255, 0, 0, 0])
+    const m = new M.GroundMap({ x0: 0, z0: 0, x1: 2, z1: 1 }, 1, 2, 1, rgba, new Uint8Array([255, 0]))
+    near(m.sample(0, 0.5, 0.5), 0, 1e-6, 'centre of cell 0')
+    near(m.sample(0, 1.0, 0.5), 0.5, 1e-6, 'between')
+    near(m.sample(0, 1.5, 0.5), 1, 1e-6, 'centre of cell 1')
+    assert.equal(m.sample(0, 5, 0.5), 0)
+    assert.ok(m.walkable(0.5, 0.5) && !m.walkable(1.5, 0.5) && !m.walkable(-3, 0))
+    assert.ok(m.contains(1, 0.5) && !m.contains(3, 0.5))
+  })
 } finally {
   await server.close()
 }
