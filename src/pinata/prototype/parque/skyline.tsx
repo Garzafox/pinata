@@ -2,7 +2,7 @@
 // (the angle its rise over the city subtends at its distance; research §4.2): the Cerro de la Silla to the SE, the
 // Sierra Madre wall to the SSW–SW with the low Cerro de la Campana before it, the jagged Mitras to the W, and the Topo
 // Chico to the NNW. Paper bands on a circle 2.5 km round the camera that goes with it, so they never come closer.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -50,18 +50,41 @@ function band(from: number, to: number, rise: readonly [number, number], profile
   return g
 }
 
-export function Skyline() {
+/** a band's paper, multiplied by a shared colour uniform (the sky's `uShade`: rose at dusk, blue at night) */
+function shadedMaterial(color: string, shade: { value: THREE.Color }) {
+  const m = new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide })
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uShade = shade
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uShade;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uShade;')
+  }
+  m.customProgramCacheKey = () => 'skyline-shaded'
+  return m
+}
+
+/**
+ * The mountains. `shade` (optional, e.g. Cielo's CIELO.uniforms.uShade) darkens them with the time of day; without it
+ * they are the park's plain day paper, as before.
+ */
+export function Skyline({ shade }: { shade?: { value: THREE.Color } } = {}) {
   const camera = useThree((st) => st.camera)
   const group = useRef<THREE.Group>(null)
   const bands = useMemo(() => RANGES.map((m) => ({ ...m, geometry: band(m.from, m.to, m.rise, m.profile, m.r) })), [])
+  const shaded = useMemo(() => (shade ? RANGES.map((m) => shadedMaterial(m.color, shade)) : null), [shade])
+  useEffect(() => () => shaded?.forEach((m) => m.dispose()), [shaded])
   useFrame(() => group.current?.position.set(camera.position.x, 0, camera.position.z))
   return (
     <group ref={group} userData={{ perf: 'horizon' }}>
-      {bands.map((b) => (
-        <mesh key={b.name} geometry={b.geometry} raycast={() => null}>
-          <meshBasicMaterial color={b.color} fog={false} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
+      {bands.map((b, i) =>
+        shaded ? (
+          <mesh key={b.name} geometry={b.geometry} material={shaded[i]} raycast={() => null} />
+        ) : (
+          <mesh key={b.name} geometry={b.geometry} raycast={() => null}>
+            <meshBasicMaterial color={b.color} fog={false} side={THREE.DoubleSide} />
+          </mesh>
+        ),
+      )}
     </group>
   )
 }

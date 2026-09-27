@@ -14,6 +14,20 @@ export type VariantKey = (typeof VARIANTS)[number]
 export const VIEWS = ['close', 'mid', 'far', 'drone'] as const
 export type ViewKey = (typeof VIEWS)[number]
 
+/** the stage's intro and night controls, as search params (?t=21&look=storybook&intro=rise) */
+export const INTROS = ['off', 'rise', 'popup'] as const
+export const LOOKS = ['photo', 'storybook'] as const
+
+// ── the fx contract (./fx) ─────────────────────────────────────────────────────────────────────────────────────────
+// A variant opts into the landmark effects (the rise / pop-up intros, the night lighting) by tagging every vertex:
+//   aPart  the part's index in its building's PARTS; aRole  the index of the piece's role in ROLES
+// with `tagPart(geometry, partIndex, roleIndex)` (fx/tag.ts) on each piece before merging, or `pushTag` for builders that
+// write flat arrays (decorations take the part they sit on; rails take 'accent'). That's all: the stage derives the
+// schedule and the lighting from PARTS (fx/buildings.ts) and the tagged geometry, calls `patchFx` on every material of a
+// tagged mesh (built-in lit materials, on top of their own onBeforeCompile) and sets the matching customDepthMaterial.
+// A material a variant writes as a custom ShaderMaterial includes FX_CHUNKS and fxUniforms (fx/patch.ts) itself. A mesh
+// without aPart renders as before (hidden while an intro plays); one sharing a patched material gets aPart = −1.
+
 export interface BuildingBuilt {
   /** the parts, drawn as they are; built at the origin (the building's centre), ground at y = 0, north −z, east +x */
   meshes: { geometry: THREE.BufferGeometry; material: THREE.Material }[]

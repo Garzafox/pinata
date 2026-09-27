@@ -2,9 +2,11 @@
 // construction per kind (lathes, round pipes, open box lattices of chords and card strips, slabs with railings, flights
 // of steps, blocks, gabled sheds, the sunflower disc, the planted slope…), merged into one flat-tinted mesh per material
 // role. Round-2 styles can reuse it as their base: KINDS is the per-kind function map (part → pieces, each with a role),
-// and buildMassing takes the parts, the colours and a filter.
+// and buildMassing takes the parts, the colours and a filter. Every vertex is tagged with its part's index in `parts` and its
+// role's in ROLES (aPart / aRole, ../fx/tag.ts), so the stage's intros and night lighting work on it.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
 import { type Kind, type Part, type Role, ROLES, type V3, planeY } from './blueprint'
 
@@ -352,14 +354,15 @@ export interface MassingOptions {
 /** the blueprint as plain geometry: one flat-tinted Lambert mesh per role */
 export function buildMassing(parts: Part[], opts: MassingOptions = {}): BuildingBuilt {
   const byRole = new Map<Role, THREE.BufferGeometry[]>()
-  for (const p of parts) {
-    if (opts.only && !opts.only(p)) continue
+  parts.forEach((p, index) => {
+    if (opts.only && !opts.only(p)) return
     for (const piece of piecesOf(p)) {
       const list = byRole.get(piece.role) ?? []
-      list.push(soup(piece.geometry))
+      // the landmark effects' tags (../fx/tag.ts): which part, which role
+      list.push(tagPart(soup(piece.geometry), index, ROLES.indexOf(piece.role)))
       byRole.set(piece.role, list)
     }
-  }
+  })
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
   for (const role of ROLES) {

@@ -3,7 +3,11 @@
 // and mountains behind, and three views (1 at the base, 2 across the plaza, 3 from the garden 570 m away, to judge the
 // silhouette, 4 a drone overhead), with the perf panel (P) and the build's triangles and time. Each variant is its own file in
 // ./<building>/variants, loaded when chosen, so variants can be made in parallel without touching each other.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// Under the game-wide sky (../cielo: a time slider, Dusk / Dawn, T; the night look, photo or storybook, N) with the
+// landmark effects (./fx) on any variant that tags its vertices (types.ts, the fx contract): the rise from the map
+// (R) and the pop-up (U), replayable, with clockwork sounds (M mutes), and the night lighting. ?t=, ?look= and
+// ?intro= fix them for screenshots; window.__fx (dev) freezes an intro part-way.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate } from '@tanstack/react-router'
@@ -13,9 +17,18 @@ import { Gardener, newGardener } from '../jardin/gardener'
 import { leafMaterial } from '../jardin/leafGround'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { Heightfield } from '../jardin/terrain'
-import { ParkLights } from '../parque/lights'
+import { Cielo } from '../cielo/Cielo'
+import { type DayClock, useDayClock } from '../cielo/clock'
+import { CIELO, type NightLook } from '../cielo/uniforms'
 import { Skyline } from '../parque/skyline'
 import { loadOutfit } from '../vestidor/outfit'
+import { FxLayer } from './fx/FxLayer'
+import { FX_SOURCES } from './fx/buildings'
+import { Intro, type IntroMode } from './fx/intro'
+import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
+import type { FxSource } from './fx/plan'
+import { Clockwork, soundEvents } from './fx/sound'
+import { hasFx } from './fx/tag'
 import { GARDEN_VIEW } from './horno3/info'
 import { type BuildingBuilt, type BuildingKey, type BuildingVariant, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
 import s from './Edificios.module.css'
@@ -77,8 +90,73 @@ function groundGeometry() {
   return g
 }
 
+/** the building's FxSource (its parts and lighting), loaded from its blueprint */
+function useFxSource(building: BuildingKey) {
+  const [source, setSource] = useState<FxSource | null>(null)
+  useEffect(() => {
+    let live = true
+    FX_SOURCES[building]?.()
+      .then((s) => live && setSource(s))
+      .catch((e: Error) => console.warn(`[edificios fx] ${e.message}`))
+    return () => void (live = false)
+  }, [building])
+  return source
+}
+
+/** the effects rig for a built variant: only when some mesh is tagged; patches the tagged meshes' materials */
+function useFxRig(built: BuildingBuilt | null, source: FxSource | null) {
+  const out = useMemo<{ rig: FxRig; tagged: Set<THREE.BufferGeometry>; mats: Set<THREE.Material> } | null>(() => {
+    if (!built || !source) return null
+    const tagged = built.meshes.filter((m) => hasFx(m.geometry))
+    if (!tagged.length) return null
+    try {
+      const t0 = performance.now()
+      const r = createFxRig(
+        tagged.map((m) => m.geometry),
+        source,
+      )
+      const mats = new Set(tagged.map((m) => m.material))
+      // an untagged mesh sharing a patched material stays put and unlit
+      for (const m of built.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
+      if (import.meta.env.DEV) console.info(`[edificios fx] rig for ${source.parts.length} parts in ${Math.round(performance.now() - t0)} ms`)
+      return { rig: r, tagged: new Set(tagged.map((m) => m.geometry)), mats }
+    } catch (e) {
+      console.warn(`[edificios fx] ${(e as Error).message}`)
+      return null
+    }
+  }, [built, source])
+  // patch in an effect (not in the memo), so the materials follow the rig that is actually drawn
+  useLayoutEffect(() => {
+    if (out) for (const m of out.mats) patchFx(m, out.rig)
+    return () => out?.rig.dispose()
+  }, [out])
+  return out
+}
+
+const hh = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
+
+/** the time slider and its label, redrawn straight from the clock (no React render while it animates) */
+function TimeSlider({ clock }: { clock: DayClock }) {
+  const input = useRef<HTMLInputElement>(null)
+  const label = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const draw = () => {
+      if (input.current && document.activeElement !== input.current) input.current.value = String(clock.hours)
+      if (label.current) label.current.textContent = hh(clock.hours)
+    }
+    draw()
+    return clock.on(draw)
+  }, [clock])
+  return (
+    <label className={s.time}>
+      <span ref={label}>{hh(clock.hours)}</span>
+      <input ref={input} type="range" min={0} max={24} step={0.05} defaultValue={clock.hours} onInput={(e) => clock.set(Number(e.currentTarget.value))} aria-label="Time of day" />
+    </label>
+  )
+}
+
 /** moves the camera to a view when it changes */
-function ViewCamera({ view, controls }: { view: ViewKey; controls: React.RefObject<{ target: THREE.Vector3; update: () => void } | null> }) {
+function ViewCamera({ view, controls }: { view: ViewKey; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null> }) {
   const camera = useThree((st) => st.camera)
   useEffect(() => {
     const v = CAMERAS[view]
@@ -89,14 +167,50 @@ function ViewCamera({ view, controls }: { view: ViewKey; controls: React.RefObje
   return null
 }
 
-export function Edificios({ building, variant }: { building: BuildingKey; variant: VariantKey }) {
+export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode }) {
   const { variant: v, built, ms, error } = useVariant(building, variant)
   const [view, setView] = useState<ViewKey>('mid')
+  const clock = useDayClock(time ?? 12)
+  const [look, setLook] = useState<NightLook>(initialLook ?? 'photo')
+  const [sound, setSound] = useState(true)
+  const source = useFxSource(building)
+  const fx = useFxRig(built, source)
+  const rig = fx?.rig ?? null
+  const intro = useMemo(() => new Intro(), [])
+  const clockwork = useMemo(() => new Clockwork(), [])
+  const untagged = useRef<THREE.Group>(null)
+  useEffect(() => clockwork.setMuted(!sound), [clockwork, sound])
+  useEffect(() => () => clockwork.stop(), [clockwork])
+  // ?intro= plays once each build (silently: sound needs a click or a key)
+  useEffect(() => {
+    if (rig && initialIntro && initialIntro !== 'off') intro.play(initialIntro)
+    else intro.stop()
+  }, [rig, initialIntro, intro])
+  /** replays an intro, from a click or a key (so the clockwork may sound) */
+  const play = (mode: IntroMode) => {
+    if (!rig) return
+    intro.play(mode)
+    if (clockwork.arm()) clockwork.start(soundEvents(rig.schedule, mode === 'rise' ? 'rise' : 'popup'))
+  }
+  const dayNight = () => (clock.hours >= 6 && clock.hours < 17.5 ? clock.dusk() : clock.dawn())
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __fx?: unknown }
+    w.__fx = {
+      rig,
+      intro,
+      clock,
+      /** holds an intro at a fraction of the way to its last part landing */
+      freeze: (mode: IntroMode, fraction: number, sweep = true) => rig && intro.freeze(rig, mode, fraction, sweep),
+      play: (mode: IntroMode) => rig && intro.play(mode),
+      stop: () => intro.stop(),
+    }
+  }, [rig, intro, clock])
   const leaf = useMemo(() => leafMaterial('B'), [])
   const ground = useMemo(groundGeometry, [])
   const field = useMemo(() => new Heightfield(), [])
   const perf = usePerf()
-  const controls = useRef<{ target: THREE.Vector3; update: () => void } | null>(null)
+  const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null)
   const gardener = useMemo(() => {
     const g = newGardener()
     g.pos.set(8, 0, 40)
@@ -109,14 +223,24 @@ export function Edificios({ building, variant }: { building: BuildingKey; varian
   // only the variants this building has (◀ ▶ skip the empty slots)
   const have = VARIANTS.filter((k) => MODULES[`./${building}/variants/${k.toLowerCase()}.ts`])
   const i = Math.max(0, have.indexOf(variant))
-  const go = (d: number) => navigate({ to: '/prototype/edificios', search: { b: building, variant: have[(i + d + have.length) % have.length] ?? variant }, replace: true })
+  const go = (d: number) => navigate({ to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant: have[(i + d + have.length) % have.length] ?? variant }), replace: true })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
       if (e.key === 'ArrowLeft') go(-1)
       if (e.key === 'ArrowRight') go(1)
       const n = Number(e.key)
-      if (n >= 1 && n <= VIEWS.length) setView(VIEWS[n - 1]!)
+      if (n >= 1 && n <= VIEWS.length) {
+        intro.sweep = false
+        setView(VIEWS[n - 1]!)
+      }
+      const k = e.key.toLowerCase()
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (k === 't') dayNight()
+      if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
+      if (k === 'r') play('rise')
+      if (k === 'u') play('popup')
+      if (k === 'm') setSound((x) => !x)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -124,16 +248,22 @@ export function Edificios({ building, variant }: { building: BuildingKey; varian
   return (
     <div className={s.page}>
       <Canvas flat shadows camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.2, far: 4000 }}>
-        <ParkLights follow={sun} />
-        <Skyline />
+        <Cielo follow={sun} time={clock} look={look} shadowSize={130} />
+        <Skyline shade={CIELO.uniforms.uShade} />
         <mesh geometry={ground} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         {built && (
           <group key={variant} userData={{ perf: 'building' }}>
-            {built.meshes.map((m, k) => (
-              <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />
-            ))}
+            {built.meshes.map((m, k) =>
+              rig && fx?.tagged.has(m.geometry) ? (
+                <mesh key={k} geometry={m.geometry} material={m.material} customDepthMaterial={rig.depthFor(m.material)} castShadow receiveShadow />
+              ) : null,
+            )}
+            <group ref={untagged}>
+              {built.meshes.map((m, k) => (!fx?.tagged.has(m.geometry) ? <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow /> : null))}
+            </group>
           </group>
         )}
+        {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={CAMERAS.mid} />}
         <group userData={{ perf: 'gardener' }}>
           <Gardener state={gardener} field={field} blocked={() => false} active={false} outfit={outfit} world={{ ground: () => 0, walkable: () => false }} />
         </group>
@@ -160,7 +290,37 @@ export function Edificios({ building, variant }: { building: BuildingKey; varian
             </button>
           ))}
         </div>
-        <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · P: perf</p>
+        <div className={s.row}>
+          <TimeSlider clock={clock} />
+          <button type="button" onClick={() => clock.dusk()}>
+            Dusk
+          </button>
+          <button type="button" onClick={() => clock.dawn()}>
+            Dawn
+          </button>
+        </div>
+        <div className={s.row}>
+          <span>Night</span>
+          {(['photo', 'storybook'] as const).map((l) => (
+            <button key={l} type="button" aria-pressed={look === l} onClick={() => setLook(l)}>
+              {l === 'photo' ? 'photo' : 'storybook'}
+            </button>
+          ))}
+        </div>
+        <div className={s.row}>
+          <span>Intro</span>
+          <button type="button" disabled={!rig} onClick={() => play('rise')}>
+            Rise
+          </button>
+          <button type="button" disabled={!rig} onClick={() => play('popup')}>
+            Pop-up
+          </button>
+          <button type="button" aria-pressed={sound} onClick={() => setSound((x) => !x)} title="Clockwork sounds (M)">
+            {sound ? 'sound on' : 'sound off'}
+          </button>
+          {!rig && built && <em>no fx tags on this variant</em>}
+        </div>
+        <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
       </div>
       {import.meta.env.DEV && (
         <div className={s.bar}>

@@ -5,16 +5,23 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { Edificios } from '~/pinata/prototype/edificios/Edificios'
-import { BUILDINGS, VARIANTS } from '~/pinata/prototype/edificios/types'
+import { BUILDINGS, INTROS, LOOKS, VARIANTS } from '~/pinata/prototype/edificios/types'
 
 export const Route = createFileRoute('/prototype/edificios')({
-  validateSearch: z.object({ b: z.enum(BUILDINGS).catch('horno3'), variant: z.enum(VARIANTS).catch('A') }),
+  validateSearch: z.object({
+    b: z.enum(BUILDINGS).catch('horno3'),
+    variant: z.enum(VARIANTS).catch('A'),
+    // the time of day (hours), the night look and the intro, for deterministic screenshots
+    t: z.number().min(0).max(24).optional().catch(undefined),
+    look: z.enum(LOOKS).optional().catch(undefined),
+    intro: z.enum(INTROS).optional().catch(undefined),
+  }),
   head: () => ({ meta: [{ title: 'Edificios — prototype' }] }),
   ssr: false,
   component: Page,
 })
 
 function Page() {
-  const { b, variant } = Route.useSearch()
-  return <Edificios building={b} variant={variant} />
+  const { b, variant, t, look, intro } = Route.useSearch()
+  return <Edificios building={b} variant={variant} time={t} look={look} intro={intro} />
 }
