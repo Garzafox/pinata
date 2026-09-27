@@ -93,8 +93,8 @@ the park.
 **The ground's look** (rounds 2–7):
 
 - The colours of the round-2 mosaic: three greens in patches, the odd pink or yellow piece.
-- On flat ground, pointed-oval pieces: **Flecos** (rows of cut-paper fringe; the default) or **Briznas** (flowing blades,
-  each folded down the middle).
+- On flat ground, pointed-oval pieces: **Briznas** (flowing blades, each folded down the middle) on a desktop and
+  **Flecos** (rows of cut-paper fringe) on a phone, where Briznas costs too much (§6).
 - Walls (steep ground) are **Tierra** by default: paper soil under a toothed grass fringe, like Minecraft's dirt. The
   player can paint them **Cantera** instead with a brush: a mosaic of irregular cantera stones, like Breath of the Wild's
   cliffs. It's a surface the player chooses, the way Viva Piñata has surface types.
@@ -144,7 +144,7 @@ sculpting) and ends on results to copy.
 - The benchmark on the iPhone (busy garden, 1.5×, ~250k triangles, ~90–100 draw calls), the same in Chrome and
   Safari: **Flecos 59–60 fps in every phase, sculpting included** (p95 frame 20 ms). **Briznas 60 fps at first, then
   ~35 and ~30 fps** in the last two phases, likely the phone heating up after ~1.5 minutes: Briznas does ~6× Flecos's
-  work per pixel. So Flecos is the phone default; Briznas is a richer look that costs more.
+  work per pixel. So Flecos is the phone default and Briznas the desktop one.
 
 ## 7. Open questions
 
