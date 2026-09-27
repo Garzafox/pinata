@@ -104,15 +104,16 @@ The shoes slot becomes optional ("Descalzo"); bare feet are the skin the body ki
 All six build-order steps landed: the contract's extra bones, shoe coverage and optional shoes, and dresses in the
 checks; the Luchador (helmet, tee, shorts, boots, cape); the Calavera (skull, dress, shoes); the Alebrijero (mask,
 shirt, trousers); the Viejito (mask with hat ribbons, trousers, sarape); and this task's walking shots, sample and
-cost. The wardrobe is 24 parts across six slots (`vestidor/parts/index.ts`; the full key list is
+cost. The wardrobe is 23 parts across six slots, plus barefoot (`vestidor/parts/index.ts`; the full key list is
 `scripts/vestidor/check.mjs`'s `EXPECT`).
 
 Walking shots (`node scripts/vestidor/shots.mjs <out> walking`) confirmed the three parts with bones move while
-walking: the Luchador's cape, the Calavera's skirt and sash bow, the Viejito's hat ribbons and sarape. They also
-answered the sash bow's deferred question — the Calavera's dress worn with the Luchador's cape and with the Viejito's
-sarape, seen from behind while walking (the OrbitControls camera dragged half the canvas height sideways, its own
-rotate formula for a half turn): the bow and its tails stay inside both extras in every frame; the cape's diagonal cut
-and the sarape's drape both clear it with room to spare. No poke.
+walking: the Luchador's cape, the Calavera's skirt with its sash bow, and the Viejito's hat ribbons (the sarape hangs
+alongside them, skinned to the body like ordinary cloth rather than a bone of its own). They also answered the sash
+bow's deferred question — the Calavera's dress worn with the Luchador's cape and with the Viejito's sarape, seen from
+behind while walking (the OrbitControls camera dragged half the canvas height sideways, its own rotate formula for a
+half turn): the bow and its tails stay inside both extras in every frame; the cape's diagonal cut and the sarape's
+drape both clear it with room to spare. No poke.
 
 The `cost` mode (`node scripts/vestidor/shots.mjs <out> cost`) opens the interactive page (no `?shot=1`), presses `p`
 for the perf panel, and reads its triangles and draw calls:
