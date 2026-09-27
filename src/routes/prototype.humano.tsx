@@ -2,7 +2,7 @@
 // Humano: a look test for humans in the piñata garden (Viva Piñata–style masked people, not paper mosaic).
 // ?variant=A (Tecuani · painted wood) | B (Hojalatero · tin) | C (Cartonera · papier-mâché); ← / → cycle them.
 // ?view=threequarter (default) | front | side | back | face (the mask close up) | torso | legs (joints close up) | withfox (scale) | lineup (all three).
-// ?clip=idle (default) | walk | wave | hands (a joint check) — also picked in the animation panel.
+// ?clip=idle (default) | walk | wave | hands (a joint check) | chop (an axe swing) — also picked in the animation panel.
 // ?freeze=1 holds a relaxed standing pose; ?bar=0 hides the variant bar and the panel (screenshots); ?wire=1 draws the mesh.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/prototype/humano')({
     view: z.enum(['front', 'threequarter', 'side', 'face', 'torso', 'legs', 'back', 'withfox', 'lineup']).catch('threequarter'),
     bar: z.coerce.boolean().optional().catch(undefined),
     freeze: z.coerce.boolean().optional().catch(undefined),
-    clip: z.enum(['idle', 'walk', 'wave', 'hands']).optional().catch(undefined),
+    clip: z.enum(['idle', 'walk', 'wave', 'hands', 'chop']).optional().catch(undefined),
     wire: z.coerce.boolean().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Humano — prototype' }] }),
