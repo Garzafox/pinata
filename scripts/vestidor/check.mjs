@@ -99,6 +99,40 @@ try {
     // withColors records a miss here instead of throwing, so this reports them all
     assert.deepEqual(REPLACED.misses, [])
   })
+  const O = await load('/src/pinata/prototype/vestidor/outfit.ts')
+  await check('outfit: the default wears one part per slot it fills, all real parts', () => {
+    const o = O.DEFAULT_OUTFIT
+    for (const k of O.worn(o)) assert.ok(PARTS[k], `no part ${k}`)
+    assert.equal(o.dress, null)
+  })
+  await check('outfit: normalize fixes unknown parts and a dress with a top', () => {
+    const o = O.normalize({ ...O.DEFAULT_OUTFIT, mask: 'nope', dress: 'pinatero.camisa' })
+    assert.equal(o.mask, O.DEFAULT_OUTFIT.mask)
+    // a top in the dress slot isn't a dress: dropped
+    assert.equal(o.dress, null)
+    assert.ok(o.top)
+  })
+  await check('outfit: normalize accepts junk', () => {
+    assert.deepEqual(O.normalize(null), O.DEFAULT_OUTFIT)
+    assert.deepEqual(O.normalize('x'), O.DEFAULT_OUTFIT)
+  })
+  await check('outfit: skin follows the top and the bottom', () => {
+    const a = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'pinatero.camisa', bottom: 'pinatero.pantalon' })
+    assert.deepEqual(a, { sleeve: -0.12, legsFrom: 0.2 })
+    const b = O.skinRequest({ ...O.DEFAULT_OUTFIT, top: 'curandera.blusa', bottom: 'curandera.enredo' })
+    assert.deepEqual(b, { sleeve: 0.12, legsFrom: 0.34 })
+  })
+  await check('outfit: random outfits are always valid', () => {
+    let seed = 1
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    for (let i = 0; i < 50; i++) {
+      const o = O.randomOutfit(rand)
+      assert.deepEqual(O.normalize(o), o)
+    }
+  })
+  await check('outfit: load without storage gives the default', () => {
+    assert.deepEqual(O.loadOutfit(), O.DEFAULT_OUTFIT)
+  })
 } finally {
   await server.close()
 }
