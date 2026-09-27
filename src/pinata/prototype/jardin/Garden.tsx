@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { Line, OrbitControls } from '@react-three/drei'
+import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
 import { Follow, Gardener, newGardener } from './gardener'
@@ -229,6 +230,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   // exploring (you're the gardener) or editing the garden (you're the cursor); B switches
   const [mode, setMode] = useState<'explore' | 'edit'>(() => (bench ? 'edit' : 'explore'))
   const explore = mode === 'explore'
+  const navigate = useNavigate()
   const gardener = useMemo(newGardener, [])
   const blockedTile = (x: number, z: number) => {
     const tx = Math.floor(x + HALF)
@@ -325,6 +327,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
 
   useHotkeys((k) => {
     if (k === 'b' && !bench) setMode((m) => (m === 'explore' ? 'edit' : 'explore'))
+    if (k === 'v' && explore && !bench) navigate({ to: '/prototype/vestidor', search: { shot: false } })
     if (explore) return
     const i = TOOLS.findIndex((t) => t.key === k)
     if (i >= 0) setToolIdx(i)
@@ -520,6 +523,13 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           {explore ? 'Editar jardín' : 'Explorar'}
           <span className={s.key}>B</span>
         </button>
+        {explore && (
+          <button type="button" className={s.slot} onClick={() => navigate({ to: '/prototype/vestidor', search: { shot: false } })}>
+            <span className={s.swatch}>🎭</span>
+            Vestidor
+            <span className={s.key}>V</span>
+          </button>
+        )}
         {!explore && TOOLS.map((t, i) => (
           <button key={t.key} type="button" className={s.slot} aria-pressed={i === toolIdx} onClick={() => setToolIdx(i)}>
             <span className={s.swatch} style={{ background: t.color }} />

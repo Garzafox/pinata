@@ -1,5 +1,5 @@
-// PROTOTYPE — the gardener: who you are when exploring (in edit mode you're the cursor instead). One of the gente
-// studies (the Piñatero, the garden's host) until there's a character builder. Tap or click the ground to walk there;
+// PROTOTYPE — the gardener: who you are when exploring (in edit mode you're the cursor instead). Dressed in the
+// outfit made in the Vestidor (../vestidor), kept in the browser. Tap or click the ground to walk there;
 // on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
 // pieces, and to the park round the plot (60 m out). The camera follows it: whatever angle and distance you've orbited
 // to, it keeps them as the gardener moves.
@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
-import { GenteBody } from '../gente/GenteStage'
-import type { GenteVariant } from '../gente/gente'
+import { Dressed } from '../vestidor/Dressed'
+import { loadOutfit } from '../vestidor/outfit'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
 
 const HALF = SPAN / 2
@@ -29,17 +29,16 @@ export function Gardener({
   field,
   blocked,
   active,
-  variant = 'pinatero',
 }: {
   state: GardenerState
   field: Heightfield
   blocked: (x: number, z: number) => boolean
   /** exploring (it takes input); in edit mode it stands where it was */
   active: boolean
-  variant?: GenteVariant
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
+  const outfit = useMemo(loadOutfit, [])
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'idle', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
   const keys = useRef(new Set<string>())
   useEffect(() => {
@@ -117,7 +116,7 @@ export function Gardener({
 
   return (
     <group ref={group} userData={{ perf: 'gardener' }}>
-      <GenteBody variant={variant} anim={anim} freeze={false} />
+      <Dressed outfit={outfit} anim={anim} />
     </group>
   )
 }

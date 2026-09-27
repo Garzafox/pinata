@@ -105,8 +105,10 @@ the park.
   ground.
 
 **The player is both** (decided after round 7): a Viva Piñata-style **cursor** in garden edit mode, and a **gardener**
-character when exploring or walking round the farm. The gardener comes from a **character builder** (masks, clothes…,
-building on the `gente` studies).
+character when exploring or walking round the farm. The gardener is made in the **Vestidor** (`/prototype/vestidor`):
+a mask, a top or a dress, a bottom, shoes and an extra layer, each recoloured, on one of four body shapes, mixed and
+matched from parts ported from the `gente` characters (the Piñatero's and the Curandera's so far). The outfit is kept
+in the browser until the game saves properly.
 
 **Want bubbles must stay small.** On a phone, the bubble listing a passing piñata's wants covered most of the screen;
 it's now a chip of small icons, with the full list in the panel (round 8).
