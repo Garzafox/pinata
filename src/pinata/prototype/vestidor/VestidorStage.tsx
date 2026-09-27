@@ -1,6 +1,6 @@
 // PROTOTYPE — the Vestidor (docs/superpowers/specs/2026-09-26-character-builder-design.md): the gardener, dressed in
-// the outfit being made, turning on a plinth; beside it (under it on a phone) one row per slot with ◀ ▶, three colour
-// chips per part from a Saner palette, the body shapes, Idle / Walk, Sorpréndeme (a random outfit), and the perf panel
+// the outfit being made, turning on a plinth; beside it (under it on a phone) one row per slot with ◀ ▶, a swatch per
+// colour the part uses opening a Saner palette (./PartColors.tsx), the body shapes, Idle / Walk, Sorpréndeme (a random outfit), and the perf panel
 // (P). Every change is saved, and the jardín's gardener wears it.
 import { useMemo, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -12,7 +12,7 @@ import type { Colors, Slot } from './contract'
 import { Dressed } from './Dressed'
 import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit } from './outfit'
 import { PARTS } from './parts'
-import { ColorPicker, type PickerVariant, PickerSwitcher } from './pickers.prototype'
+import { PartColors } from './PartColors'
 import s from './Vestidor.module.css'
 
 const SLOT_ROWS: { slot: Slot; label: string; optional: boolean }[] = [
@@ -36,21 +36,10 @@ function Plinth({ children, spin }: { children: React.ReactNode; spin: boolean }
   return <primitive object={g}>{children}</primitive>
 }
 
-export function VestidorStage({
-  initial,
-  shot,
-  onDone,
-  picker = 'A',
-  onPicker,
-}: {
-  initial: Outfit
-  shot: boolean
-  onDone?: () => void
-  /** PROTOTYPE: which colour picker (./pickers.prototype.tsx); `onPicker` shows the bar that switches it */
-  picker?: PickerVariant
-  onPicker?: (v: PickerVariant) => void
-}) {
+export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot: boolean; onDone?: () => void }) {
   const [outfit, setOutfitState] = useState(initial)
+  // the one open palette on the panel: a slot and which of its part's colours
+  const [palette, setPalette] = useState<{ slot: Slot; i: number } | null>(null)
   const [clip, setClip] = useState<'idle' | 'walk'>('idle')
   const [spin, setSpin] = useState(!shot)
   const perf = usePerf()
@@ -124,7 +113,15 @@ export function VestidorStage({
                     ▶
                   </button>
                 </div>
-                {part && <ColorPicker variant={picker} part={part} colors={colorsOf(outfit, part.key)} onPick={(i, c) => recolor(part.key, i, c)} onAll={(c) => setOutfit({ ...outfit, colors: { ...outfit.colors, [part.key]: c } })} />}
+                {part && (
+                  <PartColors
+                    part={part}
+                    colors={colorsOf(outfit, part.key)}
+                    open={palette?.slot === slot ? palette.i : null}
+                    onOpen={(i) => setPalette(i === null ? null : { slot, i })}
+                    onPick={(i, c) => recolor(part.key, i, c)}
+                  />
+                )}
               </section>
             )
           })}
@@ -152,7 +149,6 @@ export function VestidorStage({
         </aside>
       )}
       {!shot && <PerfPanel perf={perf} startOpen={false} />}
-      {!shot && onPicker && <PickerSwitcher current={picker} onChange={onPicker} />}
     </div>
   )
 }
