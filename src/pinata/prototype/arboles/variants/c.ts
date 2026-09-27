@@ -2,8 +2,10 @@
 // pompoms, cut as paper flowers) of several sizes, clustered at the ends of a tile-mosaic branching structure you can see
 // between them. The kinds differ in how their limbs grow and how the pompoms hang off them:
 //   sabino       a fluted, buttressed trunk and a column of level limbs, each dripping chains of small blue-green pompoms
-//   encino       a stout gnarled trunk splitting into four thick limbs, big dark-green pompoms in a broad dome
-//   anacahuita   a short shrubby tree of large soft grey-green tufts, dotted with white trumpet flowers (yellow throats)
+//   encino       a stout gnarled trunk splitting into four thick limbs, seven separate clumps of big dark-green pompoms
+//                in a broad dome, the limbs showing between them
+//   anacahuita   a short shrubby tree of five clumps of large soft grey-green tufts, dotted with white trumpet flowers
+//                (yellow throats)
 //   palo verde   green zig-zag limbs, open and airy, with small yellow and yellow-green pompoms scattered along them
 import * as THREE from 'three'
 import { seeded } from '../../paper/flaps'
@@ -30,37 +32,6 @@ function bough(start: V3, dir: V3, L: number, radii: number[], k: number, gnarl:
     pts.push(p)
   }
   return { pts, radii, k }
-}
-
-/** points spread over an ellipsoid's shell, from its top down to `yLo` (−1…1), pulled in to `inset` */
-function shell(c: V3, r: V3, count: number, yLo: number, inset: number, rand: () => number): V3[] {
-  const out: V3[] = []
-  const off = rand() * TAU
-  for (let i = 0; i < count; i++) {
-    const y = 1 - ((i + 0.5) / count) * (1 - yLo)
-    const rr = Math.sqrt(Math.max(0, 1 - y * y))
-    const a = i * 2.399963 + off + (rand() - 0.5) * 0.4
-    const k = inset * (0.92 + rand() * 0.16)
-    out.push([c[0] + Math.cos(a) * rr * r[0] * k, c[1] + y * r[1] * k, c[2] + Math.sin(a) * rr * r[2] * k])
-  }
-  return out
-}
-
-/** twigs from the nearest of `from` to each target */
-function twigs(from: V3[], targets: V3[], radii: number[], limbs: Limb[]) {
-  for (const t of targets) {
-    let best = from[0]!
-    let bd = Infinity
-    for (const f of from) {
-      const d = len(sub(t, f))
-      if (d < bd) {
-        bd = d
-        best = f
-      }
-    }
-    const mid = add(scale(add(best, t), 0.5), [0, 0.12, 0])
-    limbs.push({ pts: [best, mid, t], radii, k: 0.05 })
-  }
 }
 
 /** a unit vector at right angles to `d` (random roll) */
@@ -109,9 +80,9 @@ function sabino(): TreeBuilt {
   const blue = pal('#5c9d92', '#6caa9b', '#4c8a82', '#86bba8', '#79b3a3', '#9ac6b1')
   // feathery: many narrow petals
   const feather: PompomLook = { core: 0.4, len: [0.6, 0.95], tip: [0.24, 0.36], splay: 0.5 }
-  const puff = (c: V3, r: number, look: PompomLook = {}) => petals.push(...pompom(c, r, petalsFor(r, 50), blue, R, { ...feather, ...look }))
+  const puff = (c: V3, r: number, look: PompomLook = {}) => petals.push(...pompom(c, r, petalsFor(r, 42), blue, R, { ...feather, ...look }))
   let az = R() * TAU
-  for (let y = 2.3; y < 7.9; y += 0.5) {
+  for (let y = 2.3; y < 7.9; y += 0.58) {
     az += 2.399963
     const L = crownR(y) * (0.8 + R() * 0.12)
     const d: V3 = [Math.cos(az), 0, Math.sin(az)]
@@ -125,6 +96,8 @@ function sabino(): TreeBuilt {
     limbs.push(limb)
     // hanging sprays: curtains of pompoms drooping off the limb, the outer ones longest
     for (const [h, f] of [1, 0.62 + R() * 0.08, 0.22 + R() * 0.06].entries()) {
+      // the inner sprays only now and then, so the limbs show in the gaps
+      if (h === 2 && R() < 0.5) continue
       const { p } = along(limb, f)
       let r = [0.56, 0.52, 0.5][h]! + R() * 0.06
       let c = add(add(p, scale(across([0, 1, 0], R), 0.1)), [0, -r * 0.25, 0])
@@ -142,7 +115,7 @@ function sabino(): TreeBuilt {
   for (let i = 0; i < 5; i++) puff(add([0, 7.9, 0], scale(dirAz((i / 5) * TAU + R(), -0.1), 0.7)), 0.5)
   return finish(limbs, {
     h: 0.08,
-    error: 0.05,
+    error: 0.07,
     vox: 0.06,
     tile: [0.13, 0.1],
     colors: ['#7d4c33', '#57321f', '#9a6443'],
@@ -173,37 +146,63 @@ function encino(): TreeBuilt {
   }
   // burls
   for (const p of [[0.3, 0.95, 0.12], [-0.2, 1.45, -0.26]] as V3[]) limbs.push({ pts: [p, add(p, [0, 0.05, 0])], radii: [0.13, 0.11], k: 0.12 })
-  // four thick limbs, each splitting in three
-  const ends: V3[] = []
+  // the crown: seven separate clumps of pompoms in a broad dome, five round the rim at uneven heights and two over the
+  // top, with gaps between them where the limbs show
   const az0 = R() * TAU
+  const clumps: { c: V3; s: number }[] = []
+  for (let i = 0; i < 5; i++) {
+    const az = az0 + ((i + (R() - 0.5) * 0.25) / 5) * TAU
+    const r = 2.65 + R() * 0.3
+    clumps.push({ c: [Math.cos(az) * r, 3.65 + (i % 2) * 0.55 + R() * 0.2, Math.sin(az) * r], s: 1.08 + R() * 0.12 })
+  }
+  for (let i = 0; i < 2; i++) {
+    const az = az0 + (i + 0.5) * Math.PI + (R() - 0.5) * 0.4
+    clumps.push({ c: [Math.cos(az) * 0.95, 5.0 + R() * 0.15, Math.sin(az) * 0.95], s: 1.15 + R() * 0.1 })
+  }
+  // four thick gnarled limbs, each reaching toward the clumps round its side of the crown
+  const mains: Limb[] = []
   for (let i = 0; i < 4; i++) {
-    const az = az0 + (i / 4) * TAU + (R() - 0.5) * 0.5
-    const main = bough([0, 1.7, 0], dirAz(az, 0.6 + R() * 0.25), 2.1 + R() * 0.4, [0.28, 0.22, 0.17, 0.14], 0.2, 0.2, 0.2, R)
+    const az = az0 + ((i + 0.3) / 4) * TAU + (R() - 0.5) * 0.4
+    const main = bough([0, 1.7, 0], dirAz(az, 0.6 + R() * 0.2), 2.0 + R() * 0.3, [0.28, 0.23, 0.19, 0.16], 0.2, 0.18, 0.15, R)
     limbs.push(main)
-    const base = along(main, 0.9).p
-    for (let j = 0; j < 3; j++) {
-      const sec = bough(base, dirAz(az + (j - 1) * 0.8 + (R() - 0.5) * 0.3, 0.25 + R() * 0.5), 1.0 + R() * 0.4, [0.14, 0.11, 0.085], 0.1, 0.08, 0.1, R)
-      limbs.push(sec)
-      ends.push(sec.pts[2]!)
-    }
+    mains.push(main)
   }
   const dark = pal('#34653a', '#3f7540', '#2c5a31', '#4f8645', '#5c9148')
-  const puff = (c: V3, r: number, full: number) => {
-    const away = norm(sub(c, [0, 3.0, 0]))
-    petals.push(...pompom(c, r, petalsFor(r, full), dark, R, { core: 0.55, len: [0.4, 0.7], tip: [0.32, 0.5], away, cut: -0.3 }))
+  // a pompom, its petals facing into `from` (hidden by the pompoms round it) left out
+  const puff = (c: V3, r: number, full: number, from: V3, cut: number) =>
+    petals.push(...pompom(c, r, petalsFor(r, full), dark, R, { core: 0.55, len: [0.4, 0.7], tip: [0.34, 0.52], away: norm(sub(c, from)), cut }))
+  for (const { c, s } of clumps) {
+    const out = norm([c[0], 0, c[2]])
+    // the bough: from the nearest main limb's end up into the clump's underside, on its trunk side
+    let best = mains[0]!
+    for (const m of mains) if (len(sub(m.pts[3]!, c)) < len(sub(best.pts[3]!, c))) best = m
+    const from = best.pts[3]!
+    const entry = add(c, [-out[0] * 0.25 * s, -0.3 * s, -out[2] * 0.25 * s])
+    const dir = sub(entry, from)
+    limbs.push(bough(from, norm(dir), len(dir), [0.15, 0.12, 0.1, 0.09], 0.1, 0.12, 0.12, R))
+    // the clump: a big pompom on top, a ring of smaller ones round it (none on the trunk side, low down, where the
+    // bough comes in) and one hanging below its outer edge, so its underside is uneven
+    const mid = add(c, [0, 0.12 * s, 0])
+    puff(add(c, [0, 0.28 * s, 0]), 0.72 * s, 90, add(mid, [0, -0.3, 0]), -0.45)
+    const side = norm(cross(out, UP))
+    const n = 5
+    const off = R() * 0.5
+    for (let j = 0; j < n; j++) {
+      const a = ((j + off) / n) * TAU
+      const hd = add(scale(out, Math.cos(a)), scale(side, Math.sin(a)))
+      if (Math.cos(a) < -0.7) continue
+      const p = add(add(c, scale(hd, 0.6 * s)), [0, (-0.18 + R() * 0.3) * s, 0])
+      const r = (0.5 + R() * 0.1) * s
+      puff(p, r, 72, mid, -0.3)
+      // the twigs forking out of the bough to the pompoms
+      if (Math.cos(a) > -0.2) limbs.push({ pts: [entry, add(scale(add(entry, p), 0.5), [0, 0.05, 0]), add(entry, scale(sub(p, entry), 0.8))], radii: [0.09, 0.08, 0.07], k: 0.05 })
+    }
+    puff(add(add(c, scale(out, 0.35 * s)), [0, -0.5 * s, 0]), 0.4 * s, 56, mid, -0.3)
   }
-  const targets = shell([0, 3.75, 0], [3.0, 1.9, 3.0], 24, -0.3, 0.8, R)
-  twigs(ends, targets, [0.08, 0.07, 0.06], limbs)
-  for (const t of targets) {
-    puff(t, 0.78 + R() * 0.14, 100)
-    const out = norm(sub(t, [0, 3.0, 0]))
-    puff(add(add(t, scale(across(out, R), 0.8)), scale(out, -0.2)), 0.5 + R() * 0.1, 72)
-  }
-  for (const e of ends) puff(e, 0.55, 64)
   return finish(limbs, {
-    h: 0.065,
-    error: 0.05,
-    vox: 0.05,
+    h: 0.07,
+    error: 0.07,
+    vox: 0.08,
     tile: [0.1, 0.075],
     colors: ['#6b5745', '#4f4033', '#83705b'],
     // blocky oak bark: plates of the lighter grey-brown in dark furrows
@@ -225,26 +224,29 @@ function anacahuita(): TreeBuilt {
     const a = (i / 3) * TAU + R()
     limbs.push({ pts: [[Math.cos(a) * 0.1, 0.25, Math.sin(a) * 0.1], [Math.cos(a) * 0.42, -0.1, Math.sin(a) * 0.42]], radii: [0.12, 0.05], k: 0.15 })
   }
-  const ends: V3[] = []
+  // three stems out of the short trunk
+  const stems: Limb[] = []
   const az0 = R() * TAU
   for (let i = 0; i < 3; i++) {
     const az = az0 + (i / 3) * TAU + (R() - 0.5) * 0.4
-    const stem = bough([0, 0.68, 0], dirAz(az, 0.95 + R() * 0.2), 1.45, [0.13, 0.1, 0.085], 0.1, 0.1, 0.05, R)
+    const stem = bough([0, 0.68, 0], dirAz(az, 0.95 + R() * 0.2), 1.35, [0.13, 0.1, 0.085], 0.1, 0.1, 0.05, R)
     limbs.push(stem)
-    for (let j = 0; j < 2; j++) {
-      const sub2 = bough(stem.pts[2]!, dirAz(az + (j ? 0.55 : -0.55), 0.7 + R() * 0.4), 0.75, [0.075, 0.062, 0.052], 0.06, 0.05, 0.05, R)
-      limbs.push(sub2)
-      ends.push(sub2.pts[2]!)
-    }
+    stems.push(stem)
   }
+  // the crown: five rounded clumps, four round it and one on top, each at the end of a limb forking off a stem
+  const clumps: { c: V3; s: number }[] = []
+  for (let i = 0; i < 4; i++) {
+    const az = az0 + ((i + 0.5 + (R() - 0.5) * 0.2) / 4) * TAU
+    const r = 1.3 + R() * 0.15
+    clumps.push({ c: [Math.cos(az) * r, 2.15 + (i % 2) * 0.35 + R() * 0.1, Math.sin(az) * r], s: 1 + R() * 0.1 })
+  }
+  clumps.push({ c: [Math.cos(az0) * 0.25, 3.2, Math.sin(az0) * 0.25], s: 1.08 })
   const grey = pal('#869d80', '#95ab8c', '#768d71', '#a6bb9d', '#8ea586')
   const white = pal('#fbfaf4', '#f3f1e7', '#ffffff', '#f7f3ea')
   const yellow = pal('#f5c832', '#eaae1f')
-  // large soft leaves: broader cards than the other kinds'
-  const leaf = (c: V3, r: number) => {
-    const away = norm(sub(c, [0, 2.1, 0]))
-    petals.push(...pompom(c, r, petalsFor(r, 42), grey, R, { core: 0.4, tip: [0.5, 0.75], len: [0.6, 0.9], splay: 0.45, away, cut: -0.5 }))
-  }
+  // large soft leaves: broader cards than the other kinds', those facing into the clump left out
+  const leaf = (c: V3, r: number, from: V3, cut: number) =>
+    petals.push(...pompom(c, r, petalsFor(r, 56), grey, R, { core: 0.4, tip: [0.5, 0.75], len: [0.6, 0.9], splay: 0.45, away: norm(sub(c, from)), cut }))
   // trumpet flowers in little bunches, opening out and up
   const flowers = new Set<Petal>()
   const flower = (c: V3, r: number, out: V3) => {
@@ -252,21 +254,41 @@ function anacahuita(): TreeBuilt {
     for (const p of t) flowers.add(p)
     petals.push(...t)
   }
-  const targets = shell([0, 2.5, 0], [1.85, 1.4, 1.85], 22, -0.45, 0.8, R)
-  twigs(ends, targets, [0.058, 0.052, 0.046], limbs)
-  for (const t of targets) {
-    const out = norm(sub(t, [0, 2.0, 0]))
-    leaf(t, 0.46 + R() * 0.08)
-    leaf(add(add(t, scale(across(out, R), 0.45)), scale(out, -0.1)), 0.36 + R() * 0.06)
-    const nf = 3 + Math.floor(R() * 3)
-    const bunch = add(add(t, scale(out, 0.38)), scale(across(out, R), 0.2))
-    for (let f = 0; f < nf; f++) flower(add(bunch, scale(randomUnit(R), 0.17)), 0.17 + R() * 0.05, out)
+  for (const { c, s } of clumps) {
+    const flat = len([c[0], 0, c[2]]) > 0.5
+    const out: V3 = flat ? norm([c[0], 0, c[2]]) : dirAz(az0, 0)
+    let best = stems[0]!
+    for (const m of stems) if (len(sub(m.pts[2]!, c)) < len(sub(best.pts[2]!, c))) best = m
+    const from = best.pts[2]!
+    const entry = add(c, [-out[0] * 0.15 * s, -0.22 * s, -out[2] * 0.15 * s])
+    const dir = sub(entry, from)
+    limbs.push(bough(from, norm(dir), len(dir), [0.085, 0.07, 0.06], 0.06, 0.06, 0.08, R))
+    const mid = add(c, [0, 0.08 * s, 0])
+    leaf(add(c, [0, 0.18 * s, 0]), 0.5 * s, add(mid, [0, -0.25, 0]), -0.45)
+    const side = norm(cross(out, UP))
+    const off = R() * 0.5
+    for (let j = 0; j < 4; j++) {
+      const a = ((j + off) / 4) * TAU
+      if (flat && Math.cos(a) < -0.75) continue
+      const hd = add(scale(out, Math.cos(a)), scale(side, Math.sin(a)))
+      const p = add(add(c, scale(hd, 0.42 * s)), [0, (-0.12 + R() * 0.22) * s, 0])
+      leaf(p, (0.36 + R() * 0.06) * s, mid, -0.35)
+      if (Math.cos(a) > -0.3) limbs.push({ pts: [entry, add(scale(add(entry, p), 0.5), [0, 0.04, 0]), add(entry, scale(sub(p, entry), 0.8))], radii: [0.06, 0.055, 0.05], k: 0.04 })
+    }
+    leaf(add(add(c, scale(out, 0.25 * s)), [0, -0.36 * s, 0]), 0.3 * s, mid, -0.3)
+    // bunches of flowers over its outside and top, sitting on the leaves
+    for (let b = 0; b < 4; b++) {
+      const sw = b === 3 ? 0 : (b - 1) * 1.1
+      const u = norm(add(add(scale(out, b === 3 ? 0.35 : 0.8), [0, b === 3 ? 1 : 0.2 + R() * 0.3, 0]), scale(side, sw + (R() - 0.5) * 0.4)))
+      const bunch = add(mid, scale(u, 0.72 * s))
+      const nf = 3 + Math.floor(R() * 2)
+      for (let f = 0; f < nf; f++) flower(add(bunch, scale(randomUnit(R), 0.16)), 0.17 + R() * 0.05, u)
+    }
   }
-  for (const e of ends) leaf(e, 0.42)
   return finish(limbs, {
-    h: 0.045,
-    error: 0.03,
-    vox: 0.04,
+    h: 0.05,
+    error: 0.045,
+    vox: 0.06,
     tile: [0.075, 0.056],
     colors: ['#7a6857', '#625343', '#91806c'],
     region: (x, y, z) => {
@@ -307,7 +329,7 @@ function paloVerde(): TreeBuilt {
   const yellow = pal('#ffe12e', '#ffec5e', '#ffd61a', '#fff27a')
   const green = pal('#bcd04e', '#a6c342', '#cfe06a', '#bcd04e', '#ffe040')
   const look: PompomLook = { core: 0.45, len: [0.5, 0.85], tip: [0.3, 0.46], splay: 0.5, shade: 0.75 }
-  const puff = (c: V3, r: number) => petals.push(...pompom(c, r, petalsFor(r, 60), R() < 0.6 ? yellow : green, R, look))
+  const puff = (c: V3, r: number) => petals.push(...pompom(c, r, petalsFor(r, 38), R() < 0.6 ? yellow : green, R, look))
   const az0 = R() * TAU
   for (let i = 0; i < 3; i++) {
     const az = az0 + (i / 3) * TAU + (R() - 0.5) * 0.5
@@ -326,7 +348,7 @@ function paloVerde(): TreeBuilt {
         const last = q === arr.length - 1
         puff(add(p, scale(randomUnit(R), 0.06)), (last ? 0.22 : 0.15) + R() * 0.06)
         // scattered: a small one off to the side now and then
-        if (R() < 0.85) puff(add(p, scale(randomUnit(R), 0.3)), 0.12 + R() * 0.05)
+        if (R() < 0.6) puff(add(p, scale(randomUnit(R), 0.3)), 0.12 + R() * 0.05)
       })
     }
     // the stem's top: a loose cluster
@@ -336,8 +358,8 @@ function paloVerde(): TreeBuilt {
   }
   return finish(limbs, {
     h: 0.042,
-    error: 0.03,
-    vox: 0.04,
+    error: 0.045,
+    vox: 0.06,
     tile: [0.075, 0.056],
     colors: ['#6f9a3c', '#5b8431', '#88ae4d'],
     // smooth green bark in soft patches, a little browner at the foot

@@ -109,17 +109,15 @@ export class Sheet {
     }
   }
 
-  /** A five-petal flower (palo verde), cupped a little, facing n: 10 triangles fanned from its eye. */
+  /** A five-petal flower (palo verde), cupped a little, facing n: five blunt petals, one triangle each from its eye. */
   flower(c: Vec, n: Vec, r: number, spin: number, eye: THREE.Color, petal: THREE.Color) {
     const u = v().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize()
     const w = v().crossVectors(n, u)
-    const rim: Vec[] = []
-    for (let k = 0; k < 10; k++) {
-      const an = spin + (k / 10) * Math.PI * 2
-      const rr = k % 2 === 0 ? r : r * 0.42
-      rim.push(v().copy(c).addScaledVector(u, Math.cos(an) * rr).addScaledVector(w, Math.sin(an) * rr).addScaledVector(n, rr * 0.35))
+    const at = (an: number) => v().copy(c).addScaledVector(u, Math.cos(an) * r).addScaledVector(w, Math.sin(an) * r).addScaledVector(n, r * 0.35)
+    for (let k = 0; k < 5; k++) {
+      const an = spin + (k / 5) * Math.PI * 2
+      this.tri(c, at(an - 0.5), at(an + 0.5), eye, petal, petal)
     }
-    for (let k = 0; k < 10; k++) this.tri(c, rim[k]!, rim[(k + 1) % 10]!, eye, petal, petal)
   }
 
   /**

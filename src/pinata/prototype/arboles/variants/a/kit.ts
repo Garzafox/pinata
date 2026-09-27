@@ -9,7 +9,7 @@
 // Every strand is two quads (root → knee → tip) so it can hug the surface and then fall; all the fringe of a tree is
 // one geometry and one draw call, with crinkle ridges across each strand drawn in the shader.
 import * as THREE from 'three'
-import { type Field, type Part, type V3, gradient, surfaceNets } from '../../../paper/sdf'
+import { type Field, type Part, type V3, gradient, smin, surfaceNets } from '../../../paper/sdf'
 import { RELIEF, type TileLook, type Tiles, tileMaterial } from '../../../paper/tileMaterial'
 import { simplifyMesh } from '../../../paper/simplify'
 
@@ -44,12 +44,14 @@ export interface PaperedOpts {
   regionOf: (p: V3) => number
   tileW: number
   tileH: number
+  /** how much the normals weigh in the simplifier (default 1.5): less lets it take more triangles off long smooth limbs */
+  normalW?: number
 }
 
 /** The field meshed, simplified and papered; also hands back the fine mesh (for sampling). */
 export function papered(f: Field, o: PaperedOpts): { mesh: Mesh; fine: THREE.BufferGeometry } {
   const fine = surfaceNets(f, o.min, o.max, o.h)
-  const geometry = simplifyMesh(fine, { error: o.error, weights: { normal: 1.5 } })
+  const geometry = simplifyMesh(fine, { error: o.error, weights: { normal: o.normalW ?? 1.5 } })
   const dims: V3 = [
     Math.ceil((o.max[0] - o.min[0]) / o.vox) + 1,
     Math.ceil((o.max[1] - o.min[1]) / o.vox) + 1,
@@ -80,6 +82,44 @@ export function papered(f: Field, o: PaperedOpts): { mesh: Mesh; fine: THREE.Buf
   const tiles: Tiles = { data, min: o.min, dims }
   const material = tileMaterial(tiles, LOOK, { colors: o.colors.map(hex), tileW: o.tileW, tileH: o.tileH, vox: o.vox }).material
   return { mesh: { geometry, material }, fine }
+}
+
+/**
+ * `fieldOf`, bucketed: a coarse grid over [min, max] lists, per cell, only the parts that can matter there (their bounds
+ * within `margin` of it), so a tree of dozens of limbs costs a few parts per lookup, not all of them. Where no part is
+ * near, it answers `margin` (a true lower bound: the surface is at least that far), which the mesher treats as clear.
+ */
+export function fastField(parts: Part[], min: V3, max: V3, cell = 0.4, margin = 0.4): Field {
+  const nx = Math.max(1, Math.ceil((max[0] - min[0]) / cell))
+  const ny = Math.max(1, Math.ceil((max[1] - min[1]) / cell))
+  const nz = Math.max(1, Math.ceil((max[2] - min[2]) / cell))
+  const half = (cell * Math.sqrt(3)) / 2
+  const lists: Part[][] = []
+  for (let k = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const cx = min[0] + (i + 0.5) * cell
+        const cy = min[1] + (j + 0.5) * cell
+        const cz = min[2] + (k + 0.5) * cell
+        lists.push(parts.filter((p) => Math.hypot(cx - p.bc[0], cy - p.bc[1], cz - p.bc[2]) - p.br < half + margin + p.k))
+      }
+  const eval_ = (L: Part[], x: number, y: number, z: number) => {
+    let d = 1e9
+    for (const p of L) {
+      const lb = Math.hypot(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br
+      if (lb > d + p.k) continue
+      d = smin(d, p.dist(x, y, z), p.k)
+    }
+    return d
+  }
+  return (x, y, z) => {
+    const i = Math.floor((x - min[0]) / cell)
+    const j = Math.floor((y - min[1]) / cell)
+    const k = Math.floor((z - min[2]) / cell)
+    if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return eval_(parts, x, y, z)
+    const L = lists[i + nx * (j + ny * k)]!
+    return L.length ? eval_(L, x, y, z) : margin
+  }
 }
 
 /**
@@ -313,6 +353,12 @@ export interface SkirtLook {
   bury?: number
   /** tip twist spread (rad) */
   twist?: number
+  /** with this, only strands on a face turned up more than it (n.y) hug then fall (two quads); the rest, hanging off
+   * the sides and underside where the hug can't be seen, are one straight quad */
+  hugY?: number
+  /** how much less the strands on a clump's top droop (0 = they fall like the rest, lying over it like hair; the
+   * default 0.75 leaves them sticking out, a ruffled crown) */
+  topStiff?: number
 }
 
 /**
@@ -357,16 +403,57 @@ export function skirts(fb: FringeBuilder, blobs: Blob[], f: Field, look: SkirtLo
           len: look.len[0] + rand() * (look.len[1] - look.len[0]),
           wid: look.wid * (0.85 + rand() * 0.3),
           lift: (look.lift[0] + rand() * (look.lift[1] - look.lift[0])) * (1 - 0.6 * Math.max(0, n[1])),
-          droop: look.droop * (0.8 + rand() * 0.4) * (1 - 0.75 * Math.max(0, n[1]) ** 2),
+          droop: look.droop * (0.8 + rand() * 0.4) * (1 - (look.topStiff ?? 0.75) * Math.max(0, n[1]) ** 2),
           color: roll.clone().multiplyScalar(jitter),
           root: look.root * ao,
           tipB: look.tipB * (0.75 + 0.25 * ao),
           twist: (rand() - 0.5) * (look.twist ?? 0.9),
-          segs: look.segs,
+          segs: look.hugY === undefined ? look.segs : n[1] > look.hugY ? 2 : 1,
         })
       }
     }
   })
+}
+
+// ── clump cores ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The dark crepe-covered ball under each clump's fringe (it only shows through the gaps): a low ellipsoid per blob,
+ * pulled in to `inset` of its size, `lon` × `lat` facets, into the fringe's own geometry (no extra draw call), darker
+ * underneath.
+ */
+export function cores(fb: FringeBuilder, blobs: Blob[], color: THREE.Color, inset = 0.9, lon = 7, lat = 4) {
+  for (const b of blobs) {
+    const P: number[] = []
+    const N: number[] = []
+    const C: number[] = []
+    const I: number[] = []
+    for (let i = 0; i <= lat; i++) {
+      const th = (i / lat) * Math.PI
+      for (let j = 0; j < lon; j++) {
+        const ph = ((j + (i % 2) * 0.5) / lon) * Math.PI * 2
+        const nx = Math.sin(th) * Math.cos(ph)
+        const ny = Math.cos(th)
+        const nz = Math.sin(th) * Math.sin(ph)
+        P.push(b.c[0] + nx * b.r[0] * inset, b.c[1] + ny * b.r[1] * inset, b.c[2] + nz * b.r[2] * inset)
+        const l = Math.hypot(nx / b.r[0], ny / b.r[1], nz / b.r[2]) || 1
+        N.push(nx / b.r[0] / l, ny / b.r[1] / l, nz / b.r[2] / l)
+        const k = 0.65 + 0.35 * (ny * 0.5 + 0.5)
+        C.push(color.r * k, color.g * k, color.b * k)
+      }
+    }
+    for (let i = 0; i < lat; i++)
+      for (let j = 0; j < lon; j++) {
+        const a = i * lon + j
+        const b2 = i * lon + ((j + 1) % lon)
+        const c = (i + 1) * lon + j
+        const d = (i + 1) * lon + ((j + 1) % lon)
+        // the poles' rings collapse to a point: one triangle there, not two
+        if (i > 0) I.push(a, c, b2)
+        if (i < lat - 1) I.push(b2, c, d)
+      }
+    fb.raw(P, N, C, I)
+  }
 }
 
 // ── paper flowers ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -385,7 +472,7 @@ export function trumpet(fb: FringeBuilder, p: THREE.Vector3, dir: THREE.Vector3,
   // base point (throat)
   P.push(p.x, p.y, p.z)
   Nn.push(d.x, d.y, d.z)
-  C.push(throat.r * 0.8, throat.g * 0.8, throat.b * 0.8)
+  C.push(throat.r, throat.g, throat.b)
   const ring = (along: number, rad: number, lobe: number, col: THREE.Color, b: number) => {
     for (let k = 0; k < N; k++) {
       const a = spin + (k / N) * Math.PI * 2
@@ -399,14 +486,9 @@ export function trumpet(fb: FringeBuilder, p: THREE.Vector3, dir: THREE.Vector3,
       C.push(col.r * b, col.g * b, col.b * b)
     }
   }
-  ring(0.5, 0.17, 0, throat.clone().lerp(white, 0.3), 1)
+  // one cone, the throat's yellow fading out into the white mouth (a fan: N triangles)
   ring(0.9, 0.72, 0.3, white, 1)
-  for (let k = 0; k < N; k++) {
-    const a = 1 + k
-    const b = 1 + ((k + 1) % N)
-    I.push(0, a, b)
-    I.push(a, a + N, b, b, a + N, b + N)
-  }
+  for (let k = 0; k < N; k++) I.push(0, 1 + k, 1 + ((k + 1) % N))
   fb.raw(P, Nn, C, I)
 }
 

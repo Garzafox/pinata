@@ -1,39 +1,78 @@
-// PROTOTYPE — garden trees, variant A: "Flecos de crepé". The jardín tree's own idea pushed all the way: a tile-mosaic
-// SDF trunk and limbs, and a canopy COVERED in rows of cut crepe fringe glued round it from the crown down, each row
-// hanging over the one below like a piñata's ruffles, so the fringe is the canopy's surface and its dark papered core
-// only shows through in the gaps. The fringe's length, width, density and fall make each kind:
-//   sabino       long drooping blue-green curtains round a broad column, on a fluted, buttressed trunk
-//   encino       short, dense dark-green ruffles on a broad lumpy dome, a stout gnarled trunk splitting into limbs
-//   anacahuita   soft wide grey-green fringe on a small round crown, dotted with white paper trumpets
+// PROTOTYPE — garden trees, variant A: "Flecos de crepé". A tile-mosaic SDF trunk whose limbs you can see, each limb
+// ending in a CLUMP covered in rows of cut crepe fringe glued round it from the top down, each row hanging over the one
+// below like a piñata's ruffles; the clumps sit apart, so the limbs, their forks and the trunk show between them, and
+// each clump's dark core only shows through the gaps in its own fringe. The fringe's length, width, density and fall,
+// and how the limbs grow, make each kind:
+//   sabino       a fluted, buttressed trunk and a leader, long limbs arching out and down round it in a spiral, each
+//                dropping a clump of long blue-green curtains: a tall drooping column
+//   encino       a stout gnarled trunk splitting low into thick crooked limbs, each carrying a clump of short dense
+//                dark-green ruffles: a broad spreading dome of seven
+//   anacahuita   a short trunk forking into four stems, four soft grey-green clumps in a small round crown, dotted with
+//                white paper trumpets
 //   palo verde   no crown at all: sparse yellow-green fringe glued along green zig-zag twigs, with yellow tufts
 import * as THREE from 'three'
-import { type Part, type V3, ellipsoid, fieldOf, gradient, tube } from '../../paper/sdf'
+import { type Field, type Part, type V3, ellipsoid, gradient, tube } from '../../paper/sdf'
 import type { TreeBuilt, TreeKind, TreePart, TreeVariant } from '../types'
-import { type Blob, FringeBuilder, type Mesh, cell, fluted, papered, rng, skirts, trumpet, tris, tuft } from './a/kit'
+import { type Blob, FringeBuilder, type Mesh, type SkirtLook, cell, cores, fastField, fluted, papered, rng, skirts, trumpet, tris, tuft } from './a/kit'
 
-/** the meshes, each tagged with what it is (for the animations): trunk and limbs, canopy (core and fringe), flowers */
+/** the meshes, each tagged with what it is (for the animations): trunk and limbs, canopy (cores and fringe), flowers */
 const built = (parts: Partial<Record<TreePart, Mesh[]>>): TreeBuilt => {
   const meshes = (['trunk', 'canopy', 'flowers'] as const).flatMap((part) => (parts[part] ?? []).map((m) => ({ ...m, part })))
   return { meshes, triangles: meshes.reduce((n, m) => n + tris(m.geometry), 0) }
 }
 
-/** a papered canopy core: the blobs blended, pulled in a little under the fringe, coarse (it barely shows) */
-function core(blobs: Blob[], k: number, colors: string[], min: V3, max: V3) {
-  const parts = blobs.map((b, i) => ellipsoid(`c${i}`, b.c, b.r, k))
-  const f = fieldOf(parts)
-  const inset = (x: number, y: number, z: number) => f(x, y, z) + 0.05
-  const { mesh } = papered(inset, {
-    min,
-    max,
-    h: 0.2,
-    error: 0.08,
-    vox: 0.12,
-    colors,
-    regionOf: (p) => (cell(Math.floor(p[0] / 0.4), Math.floor(p[1] / 0.4), Math.floor(p[2] / 0.4)) < 0.55 ? 0 : 1),
-    tileW: 0.16,
-    tileH: 0.12,
-  })
-  return { mesh, f }
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+/** the box round some blobs, padded */
+function boxOf(blobs: Blob[], pad: number): [V3, V3] {
+  const min: V3 = [Infinity, Infinity, Infinity]
+  const max: V3 = [-Infinity, -Infinity, -Infinity]
+  for (const b of blobs)
+    for (let a = 0; a < 3; a++) {
+      min[a] = Math.min(min[a]!, b.c[a]! - b.r[a]! - pad)
+      max[a] = Math.max(max[a]!, b.c[a]! + b.r[a]! + pad)
+    }
+  return [min, max]
+}
+
+/**
+ * A clump: its main blob and `n` smaller lobes pushed out round its sides and hanging below it, so its underside is
+ * lumpy, never a flat cap. `away` (unit, horizontal) biases the lobes outward, away from the trunk.
+ */
+function clump(c: V3, r: V3, n: number, rand: () => number, away: V3 = [0, 0, 0], drop = 0.35): Blob[] {
+  const out: Blob[] = [{ c, r }]
+  const a0 = rand() * Math.PI * 2
+  for (let j = 0; j < n; j++) {
+    const a = a0 + (j / n) * Math.PI * 2 + (rand() - 0.5) * 0.8
+    const s = 0.55 + rand() * 0.15
+    const dx = Math.cos(a) * 0.5 + away[0] * 0.35
+    const dz = Math.sin(a) * 0.5 + away[2] * 0.35
+    out.push({
+      c: [c[0] + dx * r[0], c[1] - r[1] * (drop * 0.4 + rand() * drop), c[2] + dz * r[2]],
+      r: [r[0] * s, r[1] * (s + 0.1), r[2] * s],
+    })
+  }
+  return out
+}
+
+/**
+ * The canopy: the clumps' blended field (for rooting the fringe), their dark cores and their fringe, all one mesh.
+ * Strands on a clump's inner side (facing the trunk, seen only through the gaps) are thinned to `inner`.
+ */
+function canopy(blobs: Blob[], k: number, dark: string, look: SkirtLook, rand: () => number, inner = 0.55, roots?: V3[]) {
+  const [min, max] = boxOf(blobs, 0.5)
+  const f: Field = fastField(blobs.map((b, i) => ellipsoid(`c${i}`, b.c, b.r, k)), min, max, 0.5, 0.5)
+  const fb = new FringeBuilder()
+  cores(fb, blobs, new THREE.Color(dark))
+  const keep = (p: V3, n: V3) => {
+    // n · (the way out from the trunk's axis): < 0 faces in
+    const h = Math.hypot(p[0], p[2]) || 1
+    const out = (n[0] * p[0] + n[2] * p[2]) / h
+    return out > -0.35 || rand() < inner
+  }
+  skirts(fb, blobs, f, { ...look, keep: look.keep ?? keep }, rand, roots)
+  return { mesh: fb.build(), f }
 }
 
 // ── sabino ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,24 +81,43 @@ function sabino(): TreeBuilt {
   const rand = rng(11)
   const parts: Part[] = [
     fluted('trunk', [0, -0.3, 0], [0.12, 4.4, 0.06], 0.56, 0.36, 8, 0.17, 0.95, 0),
-    tube('limb', [[0.1, 2.9, 0], [0.9, 3.8, 0.35], [1.35, 4.8, 0.45]], [0.24, 0.16, 0.11], 0.3),
-    tube('limb', [[0.05, 3.1, 0], [-0.8, 3.9, -0.4], [-1.25, 4.9, -0.7]], [0.23, 0.15, 0.1], 0.3),
-    tube('limb', [[0.08, 3.3, 0], [-0.4, 4.1, 0.85], [-0.55, 5.1, 1.3]], [0.2, 0.14, 0.1], 0.3),
-    tube('limb', [[0.1, 3.5, 0.05], [0.55, 4.3, -0.9], [0.7, 5.3, -1.25]], [0.2, 0.14, 0.1], 0.3),
-    tube('limb', [[0.12, 4.2, 0.06], [0.2, 5.6, 0.1], [0.1, 7.0, 0]], [0.28, 0.2, 0.12], 0.3),
+    // the leader, up through the column
+    tube('leader', [[0.12, 4.2, 0.06], [0.2, 5.8, 0.1], [0.05, 7.2, 0], [0, 8.1, 0.02]], [0.3, 0.21, 0.14, 0.08], 0.3),
   ]
-  const f = fieldOf(parts)
+  const blobs: Blob[] = []
+  // limbs in a spiral up the column: out and up, then arching over and down into a hanging clump; widest through the
+  // middle of the column
+  const reach = (y: number) => 1.25 + 0.75 * Math.sin(Math.min(1, Math.max(0, (y - 2.2) / 5.6)) * Math.PI) ** 0.7
+  let az = 0.7
+  for (let y = 2.8; y < 7.6; y += 0.5) {
+    az += 2.399963
+    const d: V3 = [Math.cos(az), 0, Math.sin(az)]
+    const L = reach(y) * (0.92 + rand() * 0.16)
+    const s: V3 = [0.1 + d[0] * 0.15, y, 0.05 + d[2] * 0.15]
+    const end = add(s, [d[0] * L, 0.15, d[2] * L])
+    const r0 = 0.17 - (y - 2.8) * 0.012
+    parts.push(
+      tube('limb', [s, add(s, [d[0] * L * 0.35, 0.5, d[2] * L * 0.35]), add(s, [d[0] * L * 0.72, 0.55, d[2] * L * 0.72]), end], [r0, r0 * 0.75, r0 * 0.6, r0 * 0.45], 0.2),
+    )
+    // the clump hangs from the limb's end: the limb dives into its top
+    const sz = 0.82 + 0.22 * (reach(y) - 1.25) / 0.75 + rand() * 0.1
+    blobs.push(...clump(add(end, [d[0] * 0.1, -0.3, d[2] * 0.1]), [0.68 * sz, 0.78 * sz, 0.68 * sz], 1, rand, d, 0.8))
+  }
+  // the crown's top, on the leader
+  blobs.push(...clump([0.02, 8.05, 0.02], [0.72, 0.62, 0.72], 2, rand, [0, 0, 0], 0.5))
+  const f = fastField(parts, [-2.6, -0.1, -2.6], [2.6, 8.6, 2.6])
   const trunk = papered(f, {
-    // the limbs above this are deep inside the crown's core
-    min: [-1.9, -0.05, -1.9],
-    max: [1.9, 4.7, 1.9],
-    h: 0.065,
-    error: 0.04,
+    min: [-2.4, -0.05, -2.4],
+    max: [2.4, 8.4, 2.4],
+    h: 0.075,
+    error: 0.06,
+    normalW: 0.8,
     vox: 0.06,
     colors: ['#7b4a32', '#94603f', '#5e3826', '#a8744c'],
     regionOf: ([x, y, z]) => {
-      // fibrous bark: long vertical strips, round the trunk
+      // fibrous bark: long vertical strips, round the trunk; the limbs mottled
       const a = Math.atan2(z, x)
+      if (Math.hypot(x, z) > 0.62 && y > 2.6) return cell(Math.floor(x / 0.25), Math.floor(y / 0.25), Math.floor(z / 0.25)) < 0.6 ? 0 : 2
       const strip = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 18)
       const v = cell(strip, Math.floor(y / 1.6 + strip * 0.37), 3)
       return v < 0.45 ? 0 : v < 0.78 ? 1 : v < 0.93 ? 2 : 3
@@ -67,64 +125,78 @@ function sabino(): TreeBuilt {
     tileW: 0.13,
     tileH: 0.1,
   })
-  // the column: stacked lumpy tiers, broad and soft
-  const blobs: Blob[] = [
-    { c: [0.1, 4.1, 0], r: [2.25, 1.05, 2.15] },
-    { c: [-0.15, 5.3, 0.1], r: [2.35, 1.1, 2.3] },
-    { c: [0.15, 6.5, -0.05], r: [2.2, 1.1, 2.15] },
-    { c: [0, 7.6, 0.1], r: [1.85, 1.0, 1.8] },
-    { c: [0.1, 8.35, 0], r: [1.2, 0.65, 1.15] },
-    // soft sprays pushing out of the column
-    { c: [1.7, 5.0, 0.9], r: [0.95, 0.8, 0.95] },
-    { c: [-1.7, 6.1, -0.8], r: [0.95, 0.85, 0.95] },
-    { c: [-0.6, 4.6, -1.8], r: [0.95, 0.75, 0.9] },
-    { c: [0.8, 6.9, 1.5], r: [0.85, 0.75, 0.85] },
-  ]
-  const c = core(blobs, 0.7, ['#244a44', '#2d5a50'], [-3.2, 2.7, -3.2], [3.2, 9.2, 3.2])
-  const fb = new FringeBuilder()
-  skirts(fb, blobs, c.f, {
-    rowGap: 0.46,
-    wid: 0.15,
-    spacing: 1.22,
-    len: [0.85, 1.25],
+  const c = canopy(blobs, 0.25, '#20413c', {
+    rowGap: 0.44,
+    wid: 0.16,
+    spacing: 1.18,
+    len: [0.8, 1.2],
     lift: [0.02, 0.18],
     droop: 0.95,
     skip: 0,
     rolls: ['#6aa596', '#57928a', '#7cb6a4', '#4c857e'],
     root: 0.5,
     tipB: 1.12,
-    shadeY: [3, 9],
-  }, rand)
-  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()] })
+    shadeY: [2.5, 9],
+    hugY: 0.35,
+    topStiff: 0.1,
+  }, rand, 0.5)
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh] })
 }
 
 // ── encino ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function encino(): TreeBuilt {
   const rand = rng(23)
-  const limb = (a: number, rise: number, reach: number, r: number): Part => {
-    const ca = Math.cos(a)
-    const sa = Math.sin(a)
-    // out first, then up: the fork is low and wide, under the crown
-    const kink = (t: number, w: number): V3 => [ca * reach * t - sa * w, 1.6 + rise * t ** 1.4, sa * reach * t + ca * w]
-    return tube('limb', [[0.05, 1.35, 0], kink(0.3, 0.15), kink(0.6, -0.2), kink(1, 0.1)], [r, r * 0.8, r * 0.6, r * 0.42], 0.28)
-  }
   const parts: Part[] = [
-    tube('trunk', [[0, -0.3, 0], [0.1, 0.6, 0.06], [-0.04, 1.2, -0.05], [0.06, 1.6, 0.02]], [0.55, 0.46, 0.42, 0.38], 0),
+    tube('trunk', [[0, -0.3, 0], [0.1, 0.6, 0.06], [-0.04, 1.2, -0.05], [0.06, 1.55, 0.02]], [0.55, 0.46, 0.42, 0.4], 0),
     ...[0.4, 1.9, 3.3, 4.6, 5.6].map((a, i) =>
       tube('root', [[0, 0.35, 0], [Math.cos(a) * 0.75, 0.02, Math.sin(a) * 0.75]], [0.26 + (i % 2) * 0.05, 0.07], 0.25),
     ),
-    limb(0.3, 2.1, 2.0, 0.28),
-    limb(2.2, 2.3, 1.8, 0.26),
-    limb(4.1, 2.0, 2.1, 0.27),
-    limb(5.3, 2.6, 1.2, 0.23),
   ]
-  const f = fieldOf(parts)
+  const blobs: Blob[] = []
+  // the clumps: a ring of five at different heights, low and wide, and two higher over the middle, a broad lumpy dome
+  // open between them; [azimuth, out, height, size]
+  const spots: [number, number, number, number][] = [
+    [0.35, 2.2, 3.75, 0.98],
+    [1.6, 2.5, 4.4, 0.95],
+    [2.85, 2.2, 3.95, 1.0],
+    [4.1, 2.5, 4.55, 0.94],
+    [5.3, 2.25, 4.1, 0.97],
+    [1.0, 0.85, 5.05, 0.92],
+    [3.9, 0.95, 4.85, 0.9],
+  ]
+  const centres = spots.map(([a, d, y, r]) => {
+    const u: V3 = [Math.cos(a), 0, Math.sin(a)]
+    const c: V3 = [u[0] * d, y, u[2] * d]
+    blobs.push(...clump(c, d > 1.5 ? [r * 1.05, r * 0.74, r] : [r * 1.05, r * 0.7, r], 2, rand, u, d > 1.5 ? 0.6 : 0.45))
+    return { c, u }
+  })
+  // the trunk splits low in three crooked limbs; each forks again at its knee into the clumps it carries, and every
+  // branch sends a twig off into its clump's far lobe
+  const fork: V3 = [0.06, 1.45, 0.02]
+  for (const group of [[0, 1, 5], [2, 3], [4, 6]]) {
+    // the knee: out toward its clumps' middle, a little aside
+    const m = group.reduce<V3>((s, i) => add(s, centres[i]!.u), [0, 0, 0])
+    const ml = Math.hypot(m[0], m[2]) || 1
+    const w: V3 = [m[0] / ml, 0, m[2] / ml]
+    const knee: V3 = [w[0] * 1.05 + w[2] * 0.2, 2.55 + rand() * 0.2, w[2] * 1.05 - w[0] * 0.2]
+    parts.push(tube('limb', [add(fork, [w[0] * 0.1, 0, w[2] * 0.1]), add(lerp(fork, knee, 0.5), [-w[2] * 0.15, -0.05, w[0] * 0.15]), knee], [0.3, 0.26, 0.22], 0.26))
+    for (const i of group) {
+      const { c, u } = centres[i]!
+      const end = add(c, [-u[0] * 0.2, -0.3, -u[2] * 0.2])
+      const crook: V3 = add(lerp(knee, end, 0.5), [(rand() - 0.5) * 0.4, -0.15, (rand() - 0.5) * 0.4])
+      parts.push(tube('bough', [knee, crook, end], [0.18, 0.13, 0.09], 0.14))
+      const side = (i % 2 ? 1 : -1) * 0.35
+      parts.push(tube('twig', [crook, lerp(crook, c, 0.5), add(c, [u[0] * 0.5 + u[2] * side, -0.15, u[2] * 0.5 - u[0] * side])], [0.08, 0.06, 0.045], 0.08))
+    }
+  }
+  const f = fastField(parts, [-3.4, -0.4, -3.4], [3.4, 5.4, 3.4])
   const trunk = papered(f, {
-    min: [-2.4, -0.05, -2.4],
-    max: [2.4, 4.6, 2.4],
-    h: 0.055,
-    error: 0.035,
+    min: [-3.2, -0.05, -3.2],
+    max: [3.2, 5.0, 3.2],
+    h: 0.07,
+    error: 0.05,
+    normalW: 0.8,
     vox: 0.05,
     colors: ['#5a4535', '#6d5643', '#43342a', '#7c6450'],
     regionOf: ([x, y, z]) => {
@@ -137,57 +209,53 @@ function encino(): TreeBuilt {
     tileW: 0.1,
     tileH: 0.075,
   })
-  const blobs: Blob[] = [
-    { c: [0, 4.5, 0], r: [2.7, 1.25, 2.55] },
-    { c: [0.3, 5.15, -0.2], r: [1.7, 0.85, 1.6] },
-    { c: [2.25, 4.3, 0.6], r: [1.35, 1.0, 1.35] },
-    { c: [-2.15, 4.4, 0.5], r: [1.35, 1.05, 1.4] },
-    { c: [-0.5, 4.2, 2.15], r: [1.4, 0.95, 1.3] },
-    { c: [0.7, 4.45, -2.15], r: [1.4, 1.0, 1.35] },
-    { c: [-1.3, 5.0, -1.2], r: [1.2, 0.9, 1.2] },
-    { c: [1.4, 5.0, 1.5], r: [1.1, 0.85, 1.1] },
-  ]
-  const c = core(blobs, 0.55, ['#1d3a1e', '#264826'], [-3.9, 2.6, -3.9], [3.9, 6.2, 3.9])
-  const fb = new FringeBuilder()
-  skirts(fb, blobs, c.f, {
-    rowGap: 0.24,
-    wid: 0.11,
-    spacing: 1.05,
-    len: [0.3, 0.42],
+  const c = canopy(blobs, 0.2, '#1a351b', {
+    rowGap: 0.3,
+    wid: 0.15,
+    spacing: 1.08,
+    len: [0.32, 0.46],
     lift: [0.25, 0.55],
     droop: 0.35,
     skip: 0,
     rolls: ['#2f6a30', '#3c7a36', '#275a2a', '#4a8a3c'],
     root: 0.45,
     tipB: 1.15,
-    shadeY: [3.2, 6],
+    shadeY: [3.0, 6],
     segs: 1,
-  }, rand)
-  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()] })
+  }, rand, 0.3)
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh] })
 }
 
 // ── anacahuita ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function anacahuita(): TreeBuilt {
   const rand = rng(37)
-  const stem = (a: number, lean: number, r: number): Part => {
-    const ca = Math.cos(a)
-    const sa = Math.sin(a)
-    return tube('stem', [[0, 0.45, 0], [ca * lean * 0.5, 1.2, sa * lean * 0.5], [ca * lean * 0.8 + sa * 0.1, 1.9, sa * lean * 0.8 - ca * 0.1], [ca * lean, 2.6, sa * lean]], [r, r * 0.85, r * 0.7, r * 0.5], 0.12)
-  }
-  const parts: Part[] = [
-    tube('trunk', [[0, -0.3, 0], [0.04, 0.3, 0.02], [0.02, 0.6, 0]], [0.2, 0.17, 0.15], 0),
-    stem(0.5, 0.75, 0.12),
-    stem(2.6, 0.7, 0.11),
-    stem(4.4, 0.8, 0.12),
-    stem(3.5, 0.2, 0.1),
+  const parts: Part[] = [tube('trunk', [[0, -0.3, 0], [0.04, 0.3, 0.02], [0.02, 0.7, 0]], [0.2, 0.17, 0.15], 0)]
+  const blobs: Blob[] = []
+  // three clumps round the crown and one on top, each on its own stem from the fork
+  const spots: [number, number, number, number][] = [
+    // azimuth, out, height, size
+    [0.5, 1.2, 2.3, 0.72],
+    [2.6, 1.15, 2.5, 0.7],
+    [4.4, 1.25, 2.2, 0.72],
+    [3.5, 0.2, 3.25, 0.68],
   ]
-  const f = fieldOf(parts)
+  for (const [a, out, y, s] of spots) {
+    const u: V3 = [Math.cos(a), 0, Math.sin(a)]
+    const c: V3 = [u[0] * out, y, u[2] * out]
+    blobs.push(...clump(c, [s, s * 0.8, s * 0.95], 2, rand, u, 0.4))
+    const end = add(c, [0, -0.2, 0])
+    const kneeA = a + 0.35
+    parts.push(
+      tube('stem', [[0.02, 0.6, 0], [u[0] * out * 0.4, 1.25, u[2] * out * 0.4], [u[0] * out * 0.75 + Math.cos(kneeA) * 0.08, 1.8 + (y - 2.2) * 0.5, u[2] * out * 0.75 + Math.sin(kneeA) * 0.08], end], [0.12, 0.1, 0.08, 0.06], 0.12),
+    )
+  }
+  const f = fastField(parts, [-1.6, -0.4, -1.6], [1.6, 3.2, 1.6])
   const trunk = papered(f, {
-    min: [-1.2, -0.05, -1.2],
-    max: [1.2, 2.9, 1.2],
+    min: [-1.4, -0.05, -1.4],
+    max: [1.4, 3.1, 1.4],
     h: 0.035,
-    error: 0.02,
+    error: 0.025,
     vox: 0.035,
     colors: ['#7b6f63', '#8d8173', '#625850'],
     regionOf: ([x, y, z]) => {
@@ -197,21 +265,11 @@ function anacahuita(): TreeBuilt {
     tileW: 0.06,
     tileH: 0.045,
   })
-  const blobs: Blob[] = [
-    { c: [0, 2.6, 0], r: [1.65, 1.1, 1.55] },
-    { c: [0.2, 3.3, -0.1], r: [1.05, 0.7, 1.0] },
-    { c: [1.1, 2.35, 0.55], r: [0.85, 0.8, 0.85] },
-    { c: [-1.0, 2.45, -0.5], r: [0.85, 0.8, 0.85] },
-    { c: [-0.35, 2.3, 1.1], r: [0.8, 0.75, 0.8] },
-    { c: [0.55, 2.5, -1.05], r: [0.8, 0.75, 0.8] },
-  ]
-  const c = core(blobs, 0.45, ['#4a5a44', '#56674f'], [-2.3, 1.2, -2.3], [2.3, 4.2, 2.3])
-  const fb = new FringeBuilder()
   const roots: V3[] = []
-  skirts(fb, blobs, c.f, {
-    rowGap: 0.22,
-    wid: 0.16,
-    spacing: 1.02,
+  const c = canopy(blobs, 0.18, '#43523e', {
+    rowGap: 0.24,
+    wid: 0.17,
+    spacing: 1.04,
     len: [0.34, 0.5],
     lift: [0.25, 0.7],
     droop: 0.5,
@@ -220,14 +278,15 @@ function anacahuita(): TreeBuilt {
     rolls: ['#98ab8d', '#869a7d', '#a8b99b', '#7a8f71'],
     root: 0.5,
     tipB: 1.12,
-    shadeY: [1.6, 4],
-  }, rand, roots)
-  // white trumpets with yellow throats, in little clusters over the crown
+    shadeY: [1.4, 4],
+    hugY: 0.3,
+  }, rand, 0.5, roots)
+  // white trumpets with yellow throats, in little clusters over the clumps' tops
   const white = new THREE.Color('#fbf8ef')
   const throat = new THREE.Color('#f4c63a')
-  const up = roots.filter((p) => p[1] > 2.1)
+  const up = roots.filter((p) => gradient(c.f, ...p, 0.02)[1] > 0.1)
   const blooms = new FringeBuilder()
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 20; i++) {
     const p0 = up[Math.floor(rand() * up.length)]!
     const out = new THREE.Vector3(...gradient(c.f, ...p0, 0.02))
     const k = 3 + Math.floor(rand() * 3)
@@ -240,7 +299,7 @@ function anacahuita(): TreeBuilt {
       trumpet(blooms, p, dir, 0.15 + rand() * 0.04, rand() * 6.28, throat, white)
     }
   }
-  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()], flowers: [blooms.build()] })
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh], flowers: [blooms.build()] })
 }
 
 // ── palo verde ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,12 +341,13 @@ function paloVerde(): TreeBuilt {
   ;[0.3, 2.4, 4.3].forEach((a, i) =>
     grow(top, new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55), 1.95 - i * 0.12, 0.14, 4),
   )
-  const f = fieldOf(parts)
+  const f = fastField(parts, [-3.5, -0.4, -3.5], [3.5, 4.7, 3.5], 0.3, 0.3)
   const trunk = papered(f, {
     min: [-3.3, -0.05, -3.3],
     max: [3.3, 4.5, 3.3],
-    h: 0.04,
-    error: 0.04,
+    h: 0.042,
+    error: 0.05,
+    normalW: 0.8,
     vox: 0.04,
     colors: ['#7fae4a', '#6c9a3f', '#95c25a', '#5e8a38'],
     regionOf: ([x, y, z]) => {
@@ -306,7 +366,7 @@ function paloVerde(): TreeBuilt {
   const leaf = ['#a8c35a', '#95b54e', '#b9cf6c', '#86a646'].map((c) => new THREE.Color(c))
   const yellow = ['#ffd21f', '#f7bd12', '#ffe14d'].map((c) => new THREE.Color(c))
   for (const t of twigs) {
-    twigsB.twig(t.pts, t.r, t.r * 0.55, green)
+    twigsB.twig(t.pts, t.r, t.r * 0.55, green, 3)
     // a sparse garland of tiny fringe along the twig, and yellow tufts
     for (let i = 0; i < t.pts.length - 1; i++) {
       const a = t.pts[i]!
@@ -332,13 +392,13 @@ function paloVerde(): TreeBuilt {
           segs: 1,
         })
       }
-      if (rand() < 0.7) {
+      if (rand() < 0.35) {
         const q = a.clone().lerp(b, 0.3 + rand() * 0.5)
-        tuft(blooms, [q.x, q.y + 0.05, q.z], 0.14, 9, yellow, rand)
+        tuft(blooms, [q.x, q.y + 0.05, q.z], 0.14, 6, yellow, rand)
       }
     }
     const end = t.pts[t.pts.length - 1]!
-    tuft(blooms, [end.x, end.y + 0.04, end.z], 0.15, 10, yellow, rand)
+    tuft(blooms, [end.x, end.y + 0.04, end.z], 0.17, 8, yellow, rand)
   }
   return built({ trunk: [trunk.mesh, twigsB.build()], canopy: [fb.build()], flowers: [blooms.build()] })
 }
@@ -347,6 +407,6 @@ const BUILD: Record<TreeKind, () => TreeBuilt> = { sabino, encino, anacahuita, p
 
 export default {
   name: 'Flecos de crepé',
-  blurb: 'Tile-mosaic trunks under canopies covered in rows of hanging crepe fringe, glued crown-down like piñata ruffles.',
+  blurb: 'Tile-mosaic trunks and limbs, each limb ending in a clump covered in rows of hanging crepe fringe, glued top-down like piñata ruffles.',
   build: (kind) => BUILD[kind](),
 } satisfies TreeVariant
