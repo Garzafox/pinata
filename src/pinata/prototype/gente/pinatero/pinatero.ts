@@ -79,7 +79,7 @@ export const CONE_TIP = 0.011
 const coneR = (c: Cone, d: number) => CONE_R0 + ((CONE_TIP - CONE_R0) * (d - CONE_START)) / (c.len - CONE_START)
 const conePart = (c: Cone): Part => tube('cone', [add(OLLA, c.dir, CONE_START), add(OLLA, c.dir, c.len)], [CONE_R0, CONE_TIP], 0)
 /** two axes across a direction */
-function across(d: V3): [V3, V3] {
+export function across(d: V3): [V3, V3] {
   const ref: V3 = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
   const u = norm(cross(d, ref))
   return [u, norm(cross(d, u))]
@@ -94,7 +94,7 @@ export const PALO_BACK = 0.1
 export const PALO_LEN = 0.78
 
 // ── ribbons: thin strips of crepe paper along a path, coloured per vertex ─────────────────────────────────────────
-interface Ribbon {
+export interface Ribbon {
   pts: V3[]
   width: number
   color: Rgb
@@ -103,7 +103,7 @@ interface Ribbon {
   /** the width's direction at the start */
   across: V3
 }
-function ribbons(list: Ribbon[]): THREE.BufferGeometry {
+export function ribbons(list: Ribbon[]): THREE.BufferGeometry {
   const pos: number[] = []
   const col: number[] = []
   const uv: number[] = []
@@ -162,7 +162,7 @@ function lean(K: Kit, error: number, build: () => void) {
 }
 
 /** a three.js primitive stood along `dir` (its own +y) at `at` */
-function placed(geo: THREE.BufferGeometry, at: V3, dir: V3): THREE.BufferGeometry {
+export function placed(geo: THREE.BufferGeometry, at: V3, dir: V3): THREE.BufferGeometry {
   geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize()))
   geo.translate(...at)
   return geo

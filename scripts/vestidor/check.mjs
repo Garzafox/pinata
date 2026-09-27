@@ -53,6 +53,32 @@ try {
     const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
     assert.equal(typeof bakers.vestidor.build, 'function')
   })
+  const { PARTS } = await load('/src/pinata/prototype/vestidor/parts/index.ts')
+  const pieceKeys = (f) => [...new Set(f.pieces.map((p) => p.key))].sort()
+  const EXPECT = {
+    'pinatero.estrella': { slot: 'mask', keys: ['cone', 'olla', 'streamer'], fringes: ['chin', 'collar'] },
+    'pinatero.camisa': { slot: 'top', keys: ['shirt', 'sleeve'] },
+    'pinatero.pantalon': { slot: 'bottom', keys: ['pants'] },
+    'pinatero.mandil': { slot: 'extra', keys: ['apron', 'bristle', 'ferrule', 'scissors', 'strings', 'wood'] },
+    'pinatero.huaraches': { slot: 'shoes', keys: ['sole'] },
+  }
+  for (const [key, want] of Object.entries(EXPECT)) {
+    await check(`part ${key}: builds its pieces, skinned`, () => {
+      assert.equal(PARTS[key]?.slot, want.slot)
+      const f = B.buildVestidor({ part: key })
+      assert.deepEqual(pieceKeys(f), want.keys)
+      if (want.fringes) assert.deepEqual(f.fringes.map((x) => x.key).sort(), want.fringes)
+      assert.ok(skinned(f))
+    })
+  }
+  await check('part pinatero.camisa: tucked in (nothing below the top hem)', async () => {
+    const { TOP_HEM_Y } = C
+    const f = B.buildVestidor({ part: 'pinatero.camisa' })
+    const shirt = f.pieces.find((p) => p.key === 'shirt').geo.attributes.position
+    let lo = Infinity
+    for (let i = 0; i < shirt.count; i++) lo = Math.min(lo, shirt.getY(i))
+    assert.ok(lo >= TOP_HEM_Y - 0.01, `shirt reaches down to ${lo.toFixed(3)}`)
+  })
 } finally {
   await server.close()
 }
