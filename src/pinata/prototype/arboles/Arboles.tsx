@@ -14,11 +14,8 @@ import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { skirtGeometry } from '../jardin/skirt'
 import { Heightfield } from '../jardin/terrain'
 import { loadOutfit } from '../vestidor/outfit'
-import { HEIGHT, KIND_NAMES, KINDS, type TreeBuilt, type TreeKind, type TreeVariant } from './types'
+import { HEIGHT, KIND_NAMES, KINDS, type TreeBuilt, type TreeKind, type TreeVariant, VARIANTS, type VariantKey } from './types'
 import s from './Arboles.module.css'
-
-export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
-export type VariantKey = (typeof VARIANTS)[number]
 
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
 

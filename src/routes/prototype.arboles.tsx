@@ -4,7 +4,8 @@
 // distance (see src/pinata/prototype/arboles).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Arboles, VARIANTS } from '~/pinata/prototype/arboles/Arboles'
+import { Arboles } from '~/pinata/prototype/arboles/Arboles'
+import { VARIANTS } from '~/pinata/prototype/arboles/types'
 
 export const Route = createFileRoute('/prototype/arboles')({
   validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A') }),
