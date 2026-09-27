@@ -1,0 +1,65 @@
+// PROTOTYPE — the Vestidor's fit contract (docs/superpowers/specs/2026-09-26-character-builder-design.md): what every
+// wardrobe part agrees on so that any mask, top or dress, bottom, shoes and extra layer can be worn together on the one
+// body kit (../humano/body.ts). Tops are tucked in: a top ends at TOP_HEM_Y and is grown no thicker than TOP_G_MAX; a
+// bottom's waistband rises to WAIST_Y over it, grown WAIST_G. Extras (an apron, a rebozo) grow from the torso at
+// EXTRA_G and, below the waist, from `bottomEnvelope`, the widest bottom's outline, so they clear trousers and a long
+// skirt alike. A top declares its sleeve (where bare arms start), a bottom where bare legs start and its stride.
+import { type Part, ellipsoid, squashed, tube } from '../paper/sdf'
+import { type BoneDef, type Fringe, type Kit, type Piece, BELLY, CHEST, cut, shoulders, unionOf } from '../humano/body'
+
+export type Slot = 'mask' | 'top' | 'bottom' | 'dress' | 'shoes' | 'extra'
+export const SLOTS: Slot[] = ['mask', 'top', 'bottom', 'dress', 'shoes', 'extra']
+
+/** primary, secondary, accent: '#rrggbb' */
+export type Colors = [string, string, string]
+
+/** tops are grown from the torso no thicker than this */
+export const TOP_G_MAX = 0.02
+/** a top's hem: it tucks in under the bottom's waistband */
+export const TOP_HEM_Y = 0.9
+/** a bottom's waistband: up to here, grown this far from the belly (over any top) */
+export const WAIST_Y = 0.935
+export const WAIST_G = 0.032
+/** extras grow from the torso this far (over any top) */
+export const EXTRA_G = 0.03
+
+/** a bottom's waistband over a tucked-in top: the belly grown WAIST_G, from its foot up to WAIST_Y */
+export const waistband = (): Part[] => [cut(cut(BELLY(WAIST_G), [0, WAIST_Y, 0], [0, 1, 0]), [0, 0.79, 0], [0, -1, 0])]
+
+/** the widest bottom's outline (the long enredo skirt's), grown g: extras hanging below the waist grow from it */
+export const bottomEnvelope = (g: number): Part =>
+  squashed(tube('envelope', [[0, 0.99, 0], [0, 0.8, 0], [0, 0.45, 0], [0, 0.09, 0]], [0.176 + g, 0.2 + g, 0.222 + g, 0.252 + g], 0), [0, 0.55, 0], [1, 0, 0], 0.9)
+
+/** the torso a top covers (chest, belly, shoulders), grown g, as one part (to grow extras from) */
+export const torsoUnion = (g: number): Part => unionOf('torso', [CHEST(g), BELLY(g), ...shoulders(g)])
+
+/** a baked part or skin: its skinned pieces, its fringes, and bones of its own after BONES (a cape's) */
+export interface Fragment {
+  pieces: Piece[]
+  fringes: Fringe[]
+  extraBones: BoneDef[]
+}
+
+/** a wardrobe part: how it's built (Node-safe; its paint is in ./paint) and what it declares to the contract */
+export interface PartDef {
+  /** unique, '<from>.<name>' */
+  key: string
+  slot: Slot
+  /** shown on the Vestidor */
+  name: string
+  /** the character it was ported from */
+  from: string
+  /** its default colours */
+  colors: Colors
+  /** tops and dresses: where bare arms start (Kit.bareArms' `sleeve`), null for sleeveless */
+  sleeve?: number | null
+  /** bottoms and dresses: where bare legs start (Kit.bareLegs' `hem`) */
+  legsFrom?: number
+  /** bottoms and dresses: stride in the walk (a long skirt ~0.66) */
+  stride?: number
+  /** add its pieces to K (all rigid on 'head' for a mask) */
+  build(K: Kit): void
+}
+
+/** a head-sized ellipsoid, for checks that a mask sits on the head */
+export const HEAD_REGION = ellipsoid('headRegion', [0.03, 1.55, 0], [0.4, 0.55, 0.4], 0)
