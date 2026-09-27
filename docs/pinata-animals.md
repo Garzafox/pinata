@@ -413,6 +413,9 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   Then a revision ("birds need a flapping wings animation", the tail curls off, the tail tip lifted): one pass that
   rebuilt the folded wings as rigid pieces (each the shell between the body with and without its plate, painted with
   the same cells, so the standing duck didn't change) and added a `flap` clip. About 0.33 M tokens, ~24 min.
+  Then the bill (the user's wireframe: "I think we can improve the beak geometry"): variants A Limpia (the same
+  shape, a clean mesh), B Espátula real (dished, domed, an overhanging edge), C Juguete suave (shorter, puffier) →
+  the user picked A → final pass. Bill 5.7k → 2.1k triangles, scene 23.6k → 20k. About 0.44 M tokens, ~35 min.
   Xolo (a xoloitzcuintle, the Mexican hairless dog) in 2 passes: variants A Xolo de piedra (the lean show dog, slate
   grey, head high), B Xolito (toy-like: bigger head and ears, shorter muzzle and legs, terracotta with pink mottles), C
   Xólotl (an ofrenda dog: longer and lower, charcoal, fuchsia ear cups, a marigold crest and petal ruff, tail rings) →
@@ -665,6 +668,11 @@ Bats (the murciélago)
   bones folding it, or a hang shape of its own), closing up to the chin with the hem's V at the throat.
 
 Birds (the gallo)
+- A bill that is all ink (the pato's) must not be pinned by its ink: `lock = ink < INK_KEEP` kept the whole bill at
+  the mesher's full grid (5.7k triangles, a dense sheet in the wireframe next to the simplified head). Pin only the
+  gape's cut rim, the mouth's sheets and a cell round the nostrils and nail, weigh the ink 3 (2.1k). Give the
+  mandibles a lens cross-section ending in thin edges at the gape: a rounded-box section opened as two thick
+  trays. Lay the mouth's roof and floor on the mesh's own cut rim, across the full width.
 - Every bird gets a wing flap (the user, on the pato): build the wings as rigid pieces from the start (the gallo's
   `wingPieces`), never sculpted plates, and add a `flap` clip. A folded piece can be cut from the finished body as
   the shell between the field with and without the wing plate, painted with the same cells: the rest pose doesn't

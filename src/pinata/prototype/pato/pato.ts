@@ -41,10 +41,12 @@ export const VOX = 0.02
 /** Mesher cell size: the webs are 3 cells through at this size. */
 const MESH_H = 0.011
 /** The body's simplification: about half a mesher cell, the normals weighed 3 (the cerdo's, the vaca's), the ink
- * weighed so the nostrils and the nail keep their ovals; the bill and the mouth are pinned (see INK_KEEP). */
+ * weighed so the nostrils, the nail and the bill's root line keep their shapes. The bill is simplified like the rest of
+ * the head: only the gape's cut rim and the mouth's inside are pinned (see buildPato), and the jaw's share is weighed
+ * (JAW_WEIGHT) so the corners' fillet keeps the rows it bends on. */
 export const MESH_SIMPLIFY: SimplifySettings = { error: 0.0055, weights: { normal: 3, ink: 3, shade: 2 } }
-/** Vertices with ink under this (the bill, its gape and the mouth's inside) keep the fine mesh's spacing. */
-const INK_KEEP = 0.02
+/** how much the jaw's share of a vertex counts in the simplifier (a temporary attribute, dropped after it) */
+const JAW_WEIGHT = 1
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -120,12 +122,7 @@ interface Shape {
   /** round cheeks, low and wide; the forehead that runs straight into the bill */
   cheek: { c: V3; r: V3 }
   brow: { c: V3; r: V3 }
-  /**
-   * The bill in its own frame (BeakFrame): `o` inside the face at the gape's height, `pitch` (rad, − = tip down), `len`
-   * from o to the tip; along it (0 … 1 of len) its half-width `w`, its top `top` and its underside `bot` (v, over and
-   * under the gape plane); its tip rounded in plan by `tipR`, every edge by `edge`.
-   */
-  bill: { o: V3; pitch: number; len: number; w: [number, number][]; top: [number, number][]; bot: [number, number][]; tipR: number; edge: number }
+  bill: Bill
   /** the eyes: cast from the head's centre + `from` along `dir` (the left one; z mirrored for the right) */
   eye: { from: V3; dir: V3 }
   /** each folded wing (the left; z mirrored): a plate on the upper flank, its primaries' tips crossing over the rump */
@@ -154,7 +151,7 @@ interface Shape {
  * a short, wide, round spatula bill, the tail cocked up, big feet; the markings a little bold (a three-row collar and
  * speculum) and a marigold zig-zag across the flank. The legs stand under the middle of the body (the user's call over
  * the real drake's set-back legs): the feet under the centre of mass, between the wing's front and the speculum. */
-const SHAPE: Shape = {
+const SHAPE: Omit<Shape, 'bill'> = {
   torso: { c: [-0.08, 0.53, 0], r: [0.55, 0.29, 0.35], tilt: 0.07 },
   breast: { c: [0.28, 0.56, 0], r: [0.32, 0.32, 0.33] },
   belly: { c: [-0.05, 0.41, 0], r: [0.42, 0.17, 0.31] },
@@ -178,31 +175,6 @@ const SHAPE: Shape = {
   head: { c: [0.43, 1.16, 0], r: [0.225, 0.182, 0.172] },
   cheek: { c: [0.49, 1.09, 0], r: [0.168, 0.126, 0.178] },
   brow: { c: [0.575, 1.18, 0], r: [0.13, 0.116, 0.116] },
-  bill: {
-    o: [0.6, 1.06, 0],
-    pitch: -0.08,
-    len: 0.35,
-    w: [
-      [0, 0.098],
-      [0.35, 0.09],
-      [0.7, 0.094],
-      [1, 0.095],
-    ],
-    top: [
-      [0, 0.11],
-      [0.3, 0.078],
-      [0.6, 0.058],
-      [0.85, 0.052],
-      [1, 0.04],
-    ],
-    bot: [
-      [0, -0.055],
-      [0.4, -0.044],
-      [1, -0.034],
-    ],
-    tipR: 0.09,
-    edge: 0.014,
-  },
   eye: { from: [0.04, 0.035, 0], dir: [0.4, 0.24, 0.88] },
   wing: {
     c: [-0.15, 0.64, 0.21],
@@ -227,6 +199,64 @@ const SHAPE: Shape = {
   palette: PALETTE,
 }
 
+/**
+ * The bill in its own frame (BeakFrame): `o` inside the face at the gape's height, `pitch` (rad, − = tip down), `len`
+ * from o to the tip; along it (0 … 1 of len) its half-width `w`, its top `top` and its underside `bot` (v, over and
+ * under the gape plane, on the middle line); its tip rounded in plan by `tipR`.
+ * In section it is a lens, never a box: from the rim (the gape's edge, v = 0) the top rises over `dome` (a depth in
+ * from the outline) to its full height as 1 − (1 − x)^`p`, and the underside over `domeLow`, so the upper and lower
+ * mandibles each end in a thin edge at the gape (opened, thin edges and the pink inside, not slab walls); the whole
+ * solid inflated by `round` (the rim's half-thickness: every edge that soft). `nostril`: how far out (× the
+ * half-width) the nostrils sit on the top.
+ */
+interface Bill {
+  o: V3
+  pitch: number
+  len: number
+  w: [number, number][]
+  top: [number, number][]
+  bot: [number, number][]
+  tipR: number
+  round: number
+  dome: number
+  domeLow: number
+  p: number
+  nostril: number
+}
+
+// (loop pass 5: the user picked 'Limpia' — today's outline, length, width and profile; its section a lens with thin gape
+// edges and a clean mesh)
+const BILL: Bill = {
+  o: [0.6, 1.06, 0],
+  pitch: -0.08,
+  len: 0.35,
+  w: [
+    [0, 0.098],
+    [0.35, 0.09],
+    [0.7, 0.094],
+    [1, 0.095],
+  ],
+  top: [
+    [0, 0.11],
+    [0.3, 0.078],
+    [0.6, 0.058],
+    [0.85, 0.052],
+    [1, 0.04],
+  ],
+  bot: [
+    [0, -0.055],
+    [0.4, -0.044],
+    [1, -0.034],
+  ],
+  tipR: 0.09,
+  round: 0.004,
+  dome: 0.045,
+  domeLow: 0.04,
+  p: 2,
+  nostril: 0.68,
+}
+
+
 export const PATO_PAPER: Paper = { colors: REGIONS.map((r) => SHAPE.palette[r]), tileW: TILE_W, tileH: TILE_H, vox: VOX }
 
 // ── bill ────────────────────────────────────────────────────────────────────
@@ -250,22 +280,31 @@ const toL = (F: BeakFrame, p: V3): V3 => {
   return [dot(q, F.u), dot(q, F.v), q[2]]
 }
 
+/** the section's rise from the rim: 0 at the edge (x = 0) to 1 at x = 1, as 1 − (1 − x)^p, running on as a wedge
+ * outside the outline (x < 0); and its slope */
+const domeOf = (x: number, p: number) => (x >= 1 ? 1 : x <= 0 ? p * x : 1 - (1 - x) ** p)
+const domeSlope = (x: number, p: number) => (x >= 1 ? 0 : x <= 0 ? p : p * (1 - x) ** (p - 1))
+
+/** The bill part, plus its planform's depth (how far in from the outline, in the gape plane; − outside) and its top's
+ * height (v) at (u, z). */
+type BillPart = Part & { depth: (u: number, z: number) => number; topAt: (u: number, z: number) => number }
+
 /**
  * The bill: a flat spatula in its frame. In plan its half-width follows `w` (a slight waist, a little wider toward the
  * rounded tip), the tip rounded by `tipR`; in profile its top follows `top` (steep at the forehead, dished through the
- * middle, the nail's small rise at the end) and its underside `bot`; in section a rounded rectangle (flat top, rounded
- * sides, `edge`). The lower mandible under the gape is as wide as the upper: a broad blunt scoop. info: t along it.
+ * middle) and its underside `bot`; in section a lens (see Bill): each mandible's side curves down to a thin edge at the
+ * gape. info: t along it.
  */
-function billPart(S: Shape, F: BeakFrame): Part {
+function billPart(S: Shape, F: BeakFrame): BillPart {
   const B = S.bill
   const L = B.len
   const back = -0.08
   const cu = L - B.tipR
-  const dist = (x: number, y: number, z: number) => {
-    const [u, v, zz] = toL(F, [x, y, z])
+  /** the planform's signed distance (− inside) at (u, z), shrunk by `round` (the inflation gives it back) */
+  const plan = (u: number, zz: number) => {
     const t = Math.min(1, Math.max(0, u / L))
     // (narrowing behind the face, so its root never pokes out of the cheeks)
-    const w = lerpTable(B.w, t) * (1 - 0.45 * smooth(0.03, back, u))
+    const w = lerpTable(B.w, t) * (1 - 0.45 * smooth(0.03, back, u)) - B.round
     const az = Math.abs(zz)
     // the planform: straight sides, a round tip
     let dp: number
@@ -275,14 +314,25 @@ function billPart(S: Shape, F: BeakFrame): Part {
       const dz = Math.max(az - (w - r), 0)
       dp = Math.hypot(u - cu, dz) - r
     }
-    dp = Math.max(dp, back - u)
-    const top = lerpTable(B.top, t)
-    const bot = lerpTable(B.bot, t)
-    const dv = Math.abs(v - (top + bot) / 2) - (top - bot) / 2
-    const e = B.edge
-    const a = dp + e
-    const b = dv + e
-    return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - e
+    return Math.max(dp, back - u)
+  }
+  const top = (u: number, zz: number, dIn: number) => {
+    const t = Math.min(1, Math.max(0, u / L))
+    return (lerpTable(B.top, t) - B.round) * domeOf(dIn / B.dome, B.p)
+  }
+  const dist = (x: number, y: number, z: number) => {
+    const [u, v, zz] = toL(F, [x, y, z])
+    const t = Math.min(1, Math.max(0, u / L))
+    const dp = plan(u, zz)
+    const dIn = -dp
+    // the top and the underside as heights over the gape plane, each a distance by its slope
+    const hT = lerpTable(B.top, t) - B.round
+    const hB = -lerpTable(B.bot, t) - B.round
+    const T = top(u, zz, dIn)
+    const Bt = hB * domeOf(dIn / B.domeLow, B.p)
+    const dUp = (v - T) / Math.hypot(1, (hT * domeSlope(dIn / B.dome, B.p)) / B.dome)
+    const dLo = (-v - Bt) / Math.hypot(1, (hB * domeSlope(dIn / B.domeLow, B.p)) / B.domeLow)
+    return Math.max(dUp, dLo, dp) - B.round
   }
   const tip = toW(F, L, 0, 0)
   const root = toW(F, back, 0, 0)
@@ -297,6 +347,8 @@ function billPart(S: Shape, F: BeakFrame): Part {
       out.a = 0
       out.r = dist(x, y, z)
     },
+    depth: (u, zz) => -plan(u, zz) + B.round,
+    topAt: (u, zz) => top(u, zz, -plan(u, zz)) + B.round,
   }
 }
 
@@ -780,6 +832,8 @@ export const PATO_INK: Ink = [
 const BILL_INK = 0.009
 /** the closed gape's line: the amount added to the distance from it, so the dark band is a hairline (under 0.006) */
 const LINE_W = 0.0042
+/** a nostril's radii: along the bill, and across (on the surface) */
+const NOSTRIL: [number, number] = [0.024, 0.01]
 /** how fast the ink rises across the bill's root line (per unit) */
 const BILL_INK_SLOPE = 3
 
@@ -806,7 +860,7 @@ function billOutline(S: Shape, f: Field, F: BeakFrame): { side: [number, number]
 }
 
 /** Eyes, sockets, the bill's ink and the gape, on the plain body field `f`. */
-function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, bill: Part) {
+function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, bill: BillPart) {
   const sc = eyeScale
   const eyes: EyeSpec[] = [1, -1].map((side) => {
     // high on the head's sides, a little behind and above the gape's corner, turned forward enough that both show
@@ -842,9 +896,17 @@ function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, bill: Part) {
   const L = S.bill.len
   const nostrilU = back + 0.3 * (L - back)
   const nostrilT = nostrilU / L
-  /** the nostril's centre in the bill's frame: on the upper side's rounded edge */
-  const nostrilV = lerpTable(S.bill.top, nostrilT) - S.bill.edge * 0.8
-  const nostrilZ = lerpTable(S.bill.w, nostrilT) - S.bill.edge * 0.8
+  /** the nostril's centre in the bill's frame: on the top, `nostril` of the half-width out */
+  const nostrilZ = lerpTable(S.bill.w, nostrilT) * S.bill.nostril
+  const nostrilV = bill.topAt(nostrilU, nostrilZ)
+  /** the nail's oval on the tip: set back over the tip's top and longer along the bill than across (the lens's top
+   * curves down to the thin edge there and foreshortens it: at tipU − 0.01, round in plan, it read as a short dark
+   * stripe), running on over the tip's end */
+  const nailU = tipU - 0.03
+  const nailR: [number, number] = [0.034, lerpTable(S.bill.w, 1) * 0.25]
+  /** where l (the bill's frame) is in a nostril's oval: < 0 inside */
+  const nailE = (l: V3) => Math.hypot((l[0] - nailU) / nailR[0], l[2] / nailR[1]) - 1
+  const nostrilE = (l: V3) => Math.hypot((l[0] - nostrilU) / NOSTRIL[0], Math.hypot(l[1] - nostrilV, Math.abs(l[2]) - nostrilZ) / NOSTRIL[1]) - 1
   const inkAt = (p: V3) => {
     const d = bill.dist(...p)
     if (d > 0.03) return 1
@@ -853,25 +915,20 @@ function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, bill: Part) {
     const out = Math.max(billRoot(l[1]) - l[0], d - 0.004)
     let ink = 0.012 + Math.min(0.05, Math.max(BILL_INK - 0.012, BILL_INK_SLOPE * out))
     if (ink > BILL_INK + 0.0005) return ink
-    // the nostrils: small ovals on the upper mandible's rounded edge near its root (seen from the side and above)
-    {
-      const e = Math.hypot((l[0] - nostrilU) / 0.024, Math.hypot(l[1] - nostrilV, Math.abs(l[2]) - nostrilZ) / 0.011) - 1
-      ink = Math.min(ink, 0.0045 + 0.012 * Math.max(0, e))
-    }
+    // the nostrils: small ovals on the upper mandible's top near its root (seen from the side and above)
+    // (the ink rises evenly through the oval's edge, a radius each way, so the edge falls between the vertices where it
+    // really is: clamped just outside it, the ovals went ragged at the cell size)
+    ink = Math.min(ink, 0.006 + 0.003 * nostrilE(l))
     // the nail: a small dark oval on the tip of the upper mandible, over its end
     if (l[1] > 0.006) {
-      const e = Math.hypot((l[0] - (tipU - 0.01)) / 0.026, l[2] / (lerpTable(S.bill.w, 1) * 0.24)) - 1
-      ink = Math.min(ink, 0.0045 + 0.012 * Math.max(0, e))
+      ink = Math.min(ink, 0.006 + 0.003 * nailE(l))
     }
     return Math.max(0.0045, Math.min(BILL_INK, ink))
   }
-  /** the gape's line on the plain bill's surface, in the gape plane: from a little in front of one corner round the tip
-   * and back along the other side */
-  const lip = side.filter(([u]) => u > back + 0.01)
-  const line: V3[] = [...lip.map(([u, z]) => toW(F, u, 0, z)), toW(F, tipU, 0, 0), ...[...lip].reverse().map(([u, z]) => toW(F, u, 0, -z))]
-  const lineC = toW(F, (back + tipU) / 2, 0, 0)
-  const lineR = (tipU - back) / 2 + 0.06
-  const lineAt = (p: V3): [number, number, number, number] => {
+  /** the gape's line (the `inkLine` for tileMaterial) along `line`: from a little in front of one corner round the tip
+   * and back along the other side. (buildPato draws it along the meshed cut rim itself, see rimLine: the mesher rounds
+   * the lens's thin edge off a little inside the field's outline, and a line drawn there broke into dashes.) */
+  const lineAtOf = (line: V3[]) => (p: V3): [number, number, number, number] => {
     if (dist3(...p, lineC) > lineR) return [0.1, 0, 0, 0]
     let best: [number, number, number, number] = [0.1, 0, 0, 0]
     let bd = Infinity
@@ -890,7 +947,58 @@ function face(S: Shape, f: Field, eyeScale: number, F: BeakFrame, bill: Part) {
     }
     return best
   }
-  return { eyes, carve, inkAt, lineAt, jawShare, side, back, tipU, onBill, billRoot }
+  const lineC = toW(F, (back + tipU) / 2, 0, 0)
+  const lineR = (tipU - back) / 2 + 0.06
+  /** the nostrils' and the nail's vertices (a cell round each oval) are pinned: ovals a few cells across, simplified,
+   * went to jagged triangles */
+  const inOval = (p: V3) => {
+    if (bill.dist(...p) > 0.01) return false
+    const l = toL(F, p)
+    return nostrilE(l) < 1.2 || (l[1] > 0.006 && nailE(l) < 1)
+  }
+  return { eyes, carve, inkAt, lineAtOf, jawShare, side, back, tipU, onBill, billRoot, inOval }
+}
+
+/**
+ * The meshed gape's rim in plan (its upper copies): per 4 mm of u from `back`, the rim's half-width, and where its tip
+ * is. The mouth's sheets are laid out on it, not on the field's outline: the mesher rounds the lens's thin edge off a
+ * little inside that, and sheets out to the field's outline stuck out along the closed gape as a second line.
+ */
+function rimSide(geo: THREE.BufferGeometry, cut: Int8Array, F: BeakFrame, back: number): { side: [number, number][]; tipU: number } {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const bins: [number, number][] = []
+  let tipU = back
+  for (let i = 0; i < cut.length; i++) {
+    if (cut[i] !== 1) continue
+    const l = toL(F, [pos.getX(i), pos.getY(i), pos.getZ(i)])
+    if (l[0] < back) continue
+    tipU = Math.max(tipU, l[0])
+    const b = Math.floor((l[0] - back) / 0.004)
+    const had = bins[b]
+    if (!had || Math.abs(l[2]) > had[1]) bins[b] = [l[0], Math.abs(l[2])]
+  }
+  return { side: bins.filter((x): x is [number, number] => !!x), tipU }
+}
+
+/**
+ * The meshed gape's rim as a polyline (its upper copies, `cut` = +1, or the lower's, −1), from a little in front of one
+ * corner round the tip and back along the other side: ordered by their angle seen from well behind the corners,
+ * thinned to ~4 mm steps.
+ */
+function rimLine(geo: THREE.BufferGeometry, cut: Int8Array, F: BeakFrame, back: number, side: 1 | -1): V3[] {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const pts: { p: V3; a: number }[] = []
+  for (let i = 0; i < cut.length; i++) {
+    if (cut[i] !== side) continue
+    const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    const l = toL(F, p)
+    if (l[0] < back + 0.01) continue
+    pts.push({ p, a: Math.atan2(l[2], l[0] - (back - 0.3)) })
+  }
+  pts.sort((x, y) => y.a - x.a)
+  const line: V3[] = []
+  for (const { p } of pts) if (!line.length || dist3(...p, line[line.length - 1]!) > 0.004) line.push(p)
+  return line
 }
 
 /**
@@ -976,9 +1084,12 @@ interface MouthPiece {
  * floor's middle toward the back, small rose sheets closing only the corners near the hinge (so the V is open to the
  * camera from the side: no dark sail filling it), and a deep rose wall across the throat.
  */
-function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: number): MouthPiece {
+function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: number, f: Field): MouthPiece {
   const m: MouthPiece = { pos: [], nrm: [], idx: [], jaw: [], ink: [], shade: [] }
+  /** the throat's and the corners' sheets stay a hair inside the face (their ends poked out of the cheek as a dot) */
+  let tuck = false
   const vert = (l: V3, n: V3, jaw: number, ink: number, shade: number) => {
+    if (tuck) for (let i = 0; i < 30 && Math.abs(l[2]) > 0.004 && f(...toW(F, l[0], l[1], l[2])) > -0.003; i++) l = [l[0], l[1], l[2] * 0.97]
     m.pos.push(...toW(F, l[0], l[1], l[2]))
     m.nrm.push(...norm([F.u[0] * n[0] + F.v[0] * n[1], F.u[1] * n[0] + F.v[1] * n[1], n[2]]))
     m.jaw.push(jaw)
@@ -1006,11 +1117,27 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
   const len = tipU - back
   /** darker toward the throat */
   const deep = (u: number) => 0.55 + 0.45 * smooth(back, back + 0.5 * len, u)
-  // the roof and the floor: the bill's outline in the gape plane, a hair inside the surface (short of the round tip)
-  const outline: [number, number][] = [...side.filter(([u]) => u > back + 0.002 && u < tipU - 0.01), [tipU - 0.01, 0]]
-  const across = (r: number, c: number): V3 => [outline[c]![0], 0, outline[c]![1] * 0.96 * (1 - r / 4)]
-  grid(5, outline.length, across, [0, -1, 0], () => 0, () => MOUTH_ROSE, (_r, c) => deep(outline[c]![0]))
-  grid(5, outline.length, across, [0, 1, 0], () => 1, () => MOUTH_ROSE, (_r, c) => deep(outline[c]![0]))
+  // the roof and the floor: the bill's outline in the gape plane (every third sample: flat sheets need few rows), out
+  // to the cut rim itself so no chink into the hollow mandibles opens beside them; the outer ring the bill's yellow
+  // (the edges' undersides), the rest rose
+  // (the columns closer round the tip, where the outline turns)
+  const outline: [number, number][] = []
+  for (const [u, z] of side) {
+    if (u <= back + 0.002 || u >= tipU - 0.004) continue
+    const last = outline[outline.length - 1]
+    if (!last || Math.hypot(u - last[0], z - last[1]) > (u > tipU - 0.05 ? 0.007 : 0.016)) outline.push([u, z])
+  }
+  outline.push([tipU - 0.001, 0])
+  const RING = [0.998, 0.93, 0.8, 0.45, 0, -0.45, -0.8, -0.93, -0.998]
+  const across = (r: number, c: number): V3 => [outline[c]![0], 0, outline[c]![1] * RING[r]!]
+  /** yellow (the edge's underside) a centimetre in from the rim, round the tip too, then rose */
+  const ringInk = (r: number, c: number) => {
+    const [u, z] = outline[c]!
+    const depth = Math.min(z * (1 - Math.abs(RING[r]!)), tipU - u)
+    return BILL_INK + (MOUTH_ROSE - BILL_INK) * smooth(0.009, 0.017, depth)
+  }
+  grid(RING.length, outline.length, across, [0, -1, 0], () => 0, ringInk, (_r, c) => deep(outline[c]![0]))
+  grid(RING.length, outline.length, across, [0, 1, 0], () => 1, ringInk, (_r, c) => deep(outline[c]![0]))
   // the tongue: a low rounded pad on the floor, from the throat most of the way to the tip, narrower than the floor
   const tu0 = back + 0.02
   const tu1 = back + 0.62 * len
@@ -1018,8 +1145,8 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
     const i = side.findIndex(([su]) => su >= u)
     return i < 0 ? side[side.length - 1]![1] : side[i]![1]
   }
-  const TR = 9
-  const TC = 14
+  const TR = 7
+  const TC = 10
   grid(
     TR,
     TC,
@@ -1038,9 +1165,10 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
   )
   /** the corners: a small sheet each side standing in the gape near the hinge, its rows fanning from the head to the
    * jaw, only over the first stretch of the gape (a notch toward the tip: the V stays open) */
-  const rows = 9
-  const cols = 10
+  const rows = 7
+  const cols = 7
   const u0 = back - 0.004
+  tuck = true
   const uEnd = back + 0.22 * len
   const sideZ = (u: number) => {
     const i = side.findIndex(([su]) => su >= u)
@@ -1068,14 +1196,14 @@ function mouthParts(F: BeakFrame, side: [number, number][], back: number, tipU: 
   const zb = sideZ(back + 0.006)
   grid(
     rows,
-    15,
+    11,
     (r, c) => {
-      const k = (c / 7 - 1) * 1.15
+      const k = (c / 5 - 1) * 1.15
       const out = Math.max(0, Math.abs(k) - 1)
       return [back - 0.002 - 0.05 * out, 0.003 * (1 - (2 * r) / (rows - 1)), zb * k]
     },
     [1, 0, 0],
-    (r, c) => (r / (rows - 1)) * smooth(1.1, 0.95, Math.abs((c / 7 - 1) * 1.15)),
+    (r, c) => (r / (rows - 1)) * smooth(1.1, 0.95, Math.abs((c / 5 - 1) * 1.15)),
     () => MOUTH_DEEP,
     () => 0.55,
   )
@@ -1464,7 +1592,7 @@ const AO_MIN = 0.5
 
 /** `simplify`: null keeps the mesher's full grid. */
 export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Pato {
-  const S = SHAPE
+  const S: Shape = { ...SHAPE, bill: BILL }
   const F = beakFrame(S)
   const bill = billPart(S, F)
   // the field with the folded plates (the standing duck's surface) and without them (the body under them)
@@ -1494,7 +1622,8 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
     const l = toL(F, c)
     return fc.onBill(l, bill.dist(...c)) && Math.abs(l[2]) < lerpTable(S.bill.w, l[0] / S.bill.len) + 0.02
   })
-  const mouth = mouthParts(F, fc.side, fc.back, fc.tipU)
+  const rim = rimSide(whole, cut, F, fc.back)
+  const mouth = mouthParts(F, rim.side, fc.back, rim.tipU, f)
   const body = withMouth(whole, mouth)
   const jawOf = new Float32Array(body.attributes.position!.count).fill(NaN)
   cut.forEach((c, i) => c && (jawOf[i] = c > 0 ? 0 : 1))
@@ -1507,15 +1636,17 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
   const ink = new Float32Array(pos.count)
   const inkLine = new Float32Array(pos.count * 4)
   const shade = new Float32Array(pos.count)
+  const jawW = new Float32Array(pos.count)
+  // pinned: only the gape's cut rim (both copies) and the mouth's inside; the rest of the bill simplifies like the head
   const lock = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
     const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
     const mi = i - cut.length
     const mouthIn = mi >= 0
     ink[i] = mouthIn ? mouth.ink[mi]! : fc.inkAt(p)
-    inkLine.set(mouthIn ? [0.1, 0, 0, 0] : fc.lineAt(p), i * 4)
     const w = weightsOf(i, p)
-    lock[i] = mouthIn || ink[i]! < INK_KEEP ? 1 : 0
+    lock[i] = mouthIn || cut[i] !== 0 || fc.inOval(p) ? 1 : 0
+    jawW[i] = w[JAW_BONE]! / Math.max(1e-6, w[HEAD_BONE]! + w[JAW_BONE]!)
     shade[i] = mouthIn ? mouth.shade[mi]! : 1
     const onHead = w[HEAD_BONE]! + w[JAW_BONE]!
     if (!mouthIn && onHead < 0.9) {
@@ -1531,6 +1662,16 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
   body.setAttribute('shade', new THREE.BufferAttribute(shade, 1))
   addSkin(body, weightsOf)
+  // the gape's line along each lip's own rim: the head's side along the upper's, the jaw's along the lower's
+  {
+    const upper = fc.lineAtOf(rimLine(body, cut, F, fc.back, 1))
+    const lower = fc.lineAtOf(rimLine(body, cut, F, fc.back, -1))
+    for (let i = 0; i < pos.count; i++) {
+      const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+      inkLine.set(i >= cut.length ? [0.1, 0, 0, 0] : (jawW[i]! > 0.5 ? lower : upper)(p), i * 4)
+    }
+  }
+  body.setAttribute('jaw', new THREE.BufferAttribute(jawW, 1))
   const dims: V3 = [0, 1, 2].map((i) => Math.ceil((b.max[i]! - b.min[i]!) / VOX) + 1) as V3
   const ctx: PaintCtx = { S, F, billRoot: fc.billRoot }
   const tiles = paint(allW, b.min, dims, ctx, (p) => under(p) > UNDER)
@@ -1539,7 +1680,9 @@ export function buildPato(eyeScale: number, flapSettings: OutlineFlapSettings, s
   const flaps: Flap[][] = BONES.map(() => [])
   bodyFlaps(S, body, tiles, flapSettings, weights, (p) => under(p) > 0.004, false, flaps)
   bodyFlaps(S, plate, wings.tiles, flapSettings, weights, (p) => plain(...p) < 0.002, true, flaps)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes: fc.eyes, flaps, rig, billTip: toW(F, fc.tipU, 0, 0), wings }
+  const simple = simplify ? simplifyMesh(body, { ...simplify, weights: { ...simplify.weights, jaw: JAW_WEIGHT } }, lock) : body
+  simple.deleteAttribute('jaw')
+  return { body: simple, tiles, eyes: fc.eyes, flaps, rig, billTip: toW(F, fc.tipU, 0, 0), wings }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

@@ -4,7 +4,8 @@
 // Same paper, lights and eye as the fox and the gallo so they read as one world; `withfox` stands it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips).
-// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid); ?wire=1 starts with the
+// panel's "Mesh only" on.
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -424,6 +425,7 @@ export function PatoStage({
   paper,
   flaps,
   mesh = 'simple',
+  wire = false,
   knobs,
   clip,
   at,
@@ -435,6 +437,8 @@ export function PatoStage({
   paper: PaperMode
   flaps?: boolean
   mesh?: PatoMesh
+  /** start with the panel's "Mesh only" on */
+  wire?: boolean
   knobs?: string
   /** the animation to start with (walk | idle | eat | quack | flap) */
   clip?: string
@@ -447,6 +451,10 @@ export function PatoStage({
   const cfg = useMemo(() => ({ ...VIEWS[view], cam: cam ?? VIEWS[view].cam, target: target ?? VIEWS[view].target }), [view, cam, target])
   // frozen (screenshots): no panel, the standing pose
   const { controls: anim, panel } = useAnimControls(PATO_ANIM, { hidden: freeze, clip })
+  // ?wire=1: "Mesh only" on from the start (the panel's checkbox still turns it off)
+  useEffect(() => {
+    if (wire) anim.wire = true
+  }, [wire, anim])
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
