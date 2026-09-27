@@ -21,9 +21,14 @@ export const KIND_NAMES: Record<TreeKind, string> = {
   paloVerde: 'Palo verde',
 }
 
+/** what a mesh is, for the animations: the trunk (and limbs) stays when the canopy bursts, the canopy (and flowers)
+ * shakes, sheds and regrows, the fruit hangs and falls (see ../arboles/motion) */
+export type TreePart = 'trunk' | 'canopy' | 'flowers'
+
 export interface TreeBuilt {
-  /** the parts, each drawn as it is (no instancing here); built at the origin, trunk base at y = 0 */
-  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material }[]
+  /** the parts, each drawn as it is (no instancing here); built at the origin, trunk base at y = 0. Untagged meshes count
+   * as canopy. */
+  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material; part?: TreePart }[]
   triangles: number
 }
 
