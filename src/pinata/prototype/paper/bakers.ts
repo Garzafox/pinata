@@ -19,6 +19,7 @@ import { buildJaguar } from '../jaguar/jaguar'
 import { buildKoi } from '../koi/koi'
 import { buildMariachi } from '../mariachi/mariachi'
 import { buildManta } from '../manta/manta'
+import { buildMedusa } from '../medusa/medusa'
 import { buildMonarca } from '../monarca/monarca'
 import { buildMurcielago } from '../murcielago/murcielago'
 import { buildOso } from '../oso/oso'
@@ -61,6 +62,7 @@ export const bakers = {
   venado: { build: buildVenado } satisfies Baker<Parameters<typeof buildVenado>, ReturnType<typeof buildVenado>>,
   koi: { build: buildKoi } satisfies Baker<Parameters<typeof buildKoi>, ReturnType<typeof buildKoi>>,
   manta: { build: buildManta } satisfies Baker<Parameters<typeof buildManta>, ReturnType<typeof buildManta>>,
+  medusa: { build: buildMedusa } satisfies Baker<Parameters<typeof buildMedusa>, ReturnType<typeof buildMedusa>>,
   gorila: { build: buildGorila } satisfies Baker<Parameters<typeof buildGorila>, ReturnType<typeof buildGorila>>,
   pato: { build: buildPato } satisfies Baker<Parameters<typeof buildPato>, ReturnType<typeof buildPato>>,
   cascabel: { build: buildCascabel } satisfies Baker<Parameters<typeof buildCascabel>, ReturnType<typeof buildCascabel>>,

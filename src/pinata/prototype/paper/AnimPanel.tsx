@@ -1,5 +1,6 @@
 // PROTOTYPE — shared by the piñata studies: a small floating panel to drive a model's animation by hand.
-// Which piñata (links between the study pages), which animation, play / pause, speed, a time scrubber, and one
+// Which piñata (links between the study pages), which of its variants (where a page keeps several), which animation,
+// play / pause, speed, a time scrubber, and one
 // slider per motion (how much of it, 0 = off). "Mesh only" draws the scene as its triangles, white on black.
 // The state lives in one mutable object (`AnimControls`) that the scene reads every frame, so dragging a slider
 // never re-renders the canvas; the panel keeps its time readout in sync on its own animation frame.
@@ -32,6 +33,7 @@ export const PINATAS = [
   { key: 'gorila', label: 'Gorila', to: '/prototype/gorila' },
   { key: 'cascabel', label: 'Cascabel', to: '/prototype/cascabel' },
   { key: 'manta', label: 'Manta', to: '/prototype/manta' },
+  { key: 'medusa', label: 'Medusa', to: '/prototype/medusa' },
   { key: 'koi', label: 'Koi', to: '/prototype/koi' },
   { key: 'venado', label: 'Venado', to: '/prototype/venado' },
   { key: 'cierva', label: 'Cierva', to: '/prototype/cierva' },
@@ -83,6 +85,14 @@ export interface AnimSpec {
   /** the scrubber's range (s); the animation keeps running past it, the scrubber wraps */
   duration: number
   channels: AnimChannel[]
+}
+
+/** A piñata's kept variants, for the panel's variant picker (optional: most pages have one model and pass none). The
+ * page owns the choice (usually its route's ?variant=): the panel shows `value` and hands a pick to `onChange`. */
+export interface AnimVariants {
+  options: { key: string; label: string }[]
+  value: string
+  onChange: (key: string) => void
 }
 
 /** Read by the scene every frame. */
@@ -231,7 +241,7 @@ function save(spec: AnimSpec, c: AnimControls, urlClip: string | undefined) {
  */
 export function useAnimControls(
   spec: AnimSpec,
-  { hidden = false, clip }: { hidden?: boolean; clip?: string } = {},
+  { hidden = false, clip, variants }: { hidden?: boolean; clip?: string; variants?: AnimVariants } = {},
 ): { controls: AnimControls; panel: ReactNode } {
   const [controls] = useState<AnimControls>(() => {
     const saved = load(spec, clip)
@@ -256,14 +266,14 @@ export function useAnimControls(
     controls.time = 0
   }
   seen.current = { spec, clip }
-  const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} onChange={() => save(spec, controls, clip)} />
+  const panel = hidden ? null : <AnimPanel spec={spec} controls={controls} variants={variants} onChange={() => save(spec, controls, clip)} />
   return { controls, panel }
 }
 
 const fmt = (v: number, step = 0.01) => v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2)
 
 /** Reads everything it shows from `controls` (no copies in state that could drift from what the scene plays). */
-function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: AnimControls; onChange: () => void }) {
+function AnimPanel({ spec, controls, variants, onChange }: { spec: AnimSpec; controls: AnimControls; variants?: AnimVariants; onChange: () => void }) {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   // every change: show it, and keep it for a remount
   const rerender = () => {
@@ -338,6 +348,19 @@ function AnimPanel({ spec, controls, onChange }: { spec: AnimSpec; controls: Ani
             ))}
           </select>
         </label>
+        {variants && variants.options.length > 1 && (
+          <label className={s.field}>
+            <span className={s.label}>Variant</span>
+            {/* the page swaps the model in place: the clip and its time carry on */}
+            <select value={variants.value} onChange={(e) => variants.onChange(e.target.value)}>
+              {variants.options.map((v) => (
+                <option key={v.key} value={v.key}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {spec.clips.length > 1 && (
           <label className={s.field}>
             <span className={s.label}>Animation</span>

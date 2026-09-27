@@ -255,6 +255,9 @@ tassel, wing tabs.
   `anim.values`; put `<SceneStats controls={anim} />` inside the Canvas (triangles and draw calls) and `{panel}` after
   it; add `?clip=` to the route; add the animal to `PINATAS` so the piñata switcher links to it. The burro is the
   template. The panel shows in `shoot.mjs` walk strips (they aren't frozen).
+  A piñata that keeps several variants (the medusa's CA, BB, CC) passes `variants: { options, value, onChange }` to
+  `useAnimControls`: the panel shows a Variant select, the page writes the pick to its route's `?variant=` (replace)
+  and swaps the model in the running canvas.
 - A happy clip reads from the head (the xolo's play bow): the head lifted with the nose to the sky, the eyes turned up
   and a shut mouth whose line slopes down to its corners read as sad. Keep the head level, looking at the playmate,
   the ears pricked forward, and the mouth open in a pant (the jaw ≈ 0.16 rad, flickering).
@@ -422,6 +425,13 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   the user took C's colours on a shape halfway between A and B and found the ears too big in all three → final pass
   (every shape number the A/B midpoint, the ears ~70% of A's height and broad-based). About 0.62 M tokens, ~38 min of
   loop.
+  Medusa (a jellyfish floating in the garden air, from a Pacific sea nettle) in 3 passes: variants A Ortiga (the sea
+  nettle: a marigold dome with maroon stripes, long twisting arms), B Medusita (a chunky periwinkle moon-jelly toy with
+  a fuchsia clover), C Farolito (A's bell in piñata bands with multicolour streamers), all with a cartoon face on the
+  bell → the user asked for no face and translucent colour → all three redone faceless with the mouth under the bell
+  and a glass mode each (tissue, jelly, lantern), plus a sheet of every shape × palette → the user kept three
+  combinations as permanent variants (CA: C's shape in A's colours, lantern; BB, jelly; CC, lantern) and asked for a
+  variant dropdown in the animation panel. About 0.77 M tokens, ~52 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -715,6 +725,20 @@ Birds (the gallo)
   the flank's own curve (`foldedArm`: a flat plate either sinks into the breast or stands off the rump) and tuck the
   hand under it; open them with a rig (`wingRig`) that also twists the open wing so its face, not its edge, shows
   head-on.
+
+Jellies (the medusa)
+- No face: a cartoon face on the bell read wrong to the user ("no face for the jellyfish"), the first animal without
+  eyes. The eat clip keeps the real mouth instead, a cross-shaped opening under the bell where the oral arms meet, on
+  four lip bones that swing out, with the arms lifting the food to it; check it from below.
+- Translucent paper (the user asked for it): the canvas stays opaque and only the medusa's materials blend. Draw the
+  arms, streamers and flaps first, then the bell's back faces, a depth-only pass, then its front faces, so the solid
+  bell never sorts against itself and nothing flickers as you orbit. Opacity per region (the pattern more opaque than
+  the ground, so the design survives), a little per tile, more where tiles overlap, and a fresnel toward the
+  silhouette. The glass is a page-side shader patch (`MedusaStage`'s glass), so switching it never rebakes.
+- Tentacles as crepe streamers (flat ribbons, the piñata's tails) and oral arms as ruffled ribbons read right. Tips
+  curled more than about 1.3 rad read as octopus hooks.
+- When the user wants to compare combinations, render a sheet of every shape × palette: they kept three of the nine
+  rather than one, as permanent variants with the panel's `variants` dropdown.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
