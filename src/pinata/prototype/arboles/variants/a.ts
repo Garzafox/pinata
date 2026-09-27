@@ -8,10 +8,14 @@
 //   palo verde   no crown at all: sparse yellow-green fringe glued along green zig-zag twigs, with yellow tufts
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, fieldOf, gradient, tube } from '../../paper/sdf'
-import type { TreeBuilt, TreeKind, TreeVariant } from '../types'
+import type { TreeBuilt, TreeKind, TreePart, TreeVariant } from '../types'
 import { type Blob, FringeBuilder, type Mesh, cell, fluted, papered, rng, skirts, trumpet, tris, tuft } from './a/kit'
 
-const built = (meshes: Mesh[]): TreeBuilt => ({ meshes, triangles: meshes.reduce((n, m) => n + tris(m.geometry), 0) })
+/** the meshes, each tagged with what it is (for the animations): trunk and limbs, canopy (core and fringe), flowers */
+const built = (parts: Partial<Record<TreePart, Mesh[]>>): TreeBuilt => {
+  const meshes = (['trunk', 'canopy', 'flowers'] as const).flatMap((part) => (parts[part] ?? []).map((m) => ({ ...m, part })))
+  return { meshes, triangles: meshes.reduce((n, m) => n + tris(m.geometry), 0) }
+}
 
 /** a papered canopy core: the blobs blended, pulled in a little under the fringe, coarse (it barely shows) */
 function core(blobs: Blob[], k: number, colors: string[], min: V3, max: V3) {
@@ -91,7 +95,7 @@ function sabino(): TreeBuilt {
     tipB: 1.12,
     shadeY: [3, 9],
   }, rand)
-  return built([trunk.mesh, c.mesh, fb.build()])
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()] })
 }
 
 // ── encino ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -159,7 +163,7 @@ function encino(): TreeBuilt {
     shadeY: [3.2, 6],
     segs: 1,
   }, rand)
-  return built([trunk.mesh, c.mesh, fb.build()])
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()] })
 }
 
 // ── anacahuita ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -222,6 +226,7 @@ function anacahuita(): TreeBuilt {
   const white = new THREE.Color('#fbf8ef')
   const throat = new THREE.Color('#f4c63a')
   const up = roots.filter((p) => p[1] > 2.1)
+  const blooms = new FringeBuilder()
   for (let i = 0; i < 26; i++) {
     const p0 = up[Math.floor(rand() * up.length)]!
     const out = new THREE.Vector3(...gradient(c.f, ...p0, 0.02))
@@ -232,10 +237,10 @@ function anacahuita(): TreeBuilt {
       // out through the fringe
       p.addScaledVector(out, 0.1 + rand() * 0.05)
       const dir = out.clone().multiplyScalar(0.9).add(new THREE.Vector3(0, 0.35, 0)).add(jit.clone().multiplyScalar(2))
-      trumpet(fb, p, dir, 0.15 + rand() * 0.04, rand() * 6.28, throat, white)
+      trumpet(blooms, p, dir, 0.15 + rand() * 0.04, rand() * 6.28, throat, white)
     }
   }
-  return built([trunk.mesh, c.mesh, fb.build()])
+  return built({ trunk: [trunk.mesh], canopy: [c.mesh, fb.build()], flowers: [blooms.build()] })
 }
 
 // ── palo verde ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -294,11 +299,14 @@ function paloVerde(): TreeBuilt {
     tileH: 0.042,
   })
   const fb = new FringeBuilder()
+  // the twigs are wood, the yellow tufts flowers: each its own mesh
+  const twigsB = new FringeBuilder()
+  const blooms = new FringeBuilder()
   const green = new THREE.Color('#79a843')
   const leaf = ['#a8c35a', '#95b54e', '#b9cf6c', '#86a646'].map((c) => new THREE.Color(c))
   const yellow = ['#ffd21f', '#f7bd12', '#ffe14d'].map((c) => new THREE.Color(c))
   for (const t of twigs) {
-    fb.twig(t.pts, t.r, t.r * 0.55, green)
+    twigsB.twig(t.pts, t.r, t.r * 0.55, green)
     // a sparse garland of tiny fringe along the twig, and yellow tufts
     for (let i = 0; i < t.pts.length - 1; i++) {
       const a = t.pts[i]!
@@ -326,13 +334,13 @@ function paloVerde(): TreeBuilt {
       }
       if (rand() < 0.7) {
         const q = a.clone().lerp(b, 0.3 + rand() * 0.5)
-        tuft(fb, [q.x, q.y + 0.05, q.z], 0.14, 9, yellow, rand)
+        tuft(blooms, [q.x, q.y + 0.05, q.z], 0.14, 9, yellow, rand)
       }
     }
     const end = t.pts[t.pts.length - 1]!
-    tuft(fb, [end.x, end.y + 0.04, end.z], 0.15, 10, yellow, rand)
+    tuft(blooms, [end.x, end.y + 0.04, end.z], 0.15, 10, yellow, rand)
   }
-  return built([trunk.mesh, fb.build()])
+  return built({ trunk: [trunk.mesh, twigsB.build()], canopy: [fb.build()], flowers: [blooms.build()] })
 }
 
 const BUILD: Record<TreeKind, () => TreeBuilt> = { sabino, encino, anacahuita, paloVerde }

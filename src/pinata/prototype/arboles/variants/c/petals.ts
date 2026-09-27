@@ -20,6 +20,8 @@ export interface Petal {
   shade: number
   /** out of its pompom's centre: the normals lean this way, so each pompom shades as one round tuft */
   out: V3
+  /** the frill's seed (0…1); by default from the petal's place in the geometry */
+  seed?: number
 }
 
 export interface PompomLook {
@@ -126,7 +128,7 @@ export function petalGeometry(petals: Petal[]) {
   petals.forEach((p, k) => {
     // the winding's own normal (three flips it to whichever face is seen)
     const f = norm(cross(p.s, p.t))
-    const seed = (k * 0.618034) % 1
+    const seed = p.seed ?? (k * 0.618034) % 1
     const corners: [number, number][] = [
       [-0.5, 0],
       [0.5, 0],

@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { type Part, type V3, ellipsoid, tube } from '../../paper/sdf'
 import { sampleSurface, seeded } from '../../paper/flaps'
-import type { TreeBuilt, TreeKind, TreeVariant } from '../types'
+import type { TreeBuilt, TreeKind, TreePart, TreeVariant } from '../types'
 import { DEEP, cell, mosaic, type Mosaic } from './d/mosaic'
 import { type Cut, Sheet, bloomMaterial, paperMaterial } from './d/sheet'
 
@@ -98,10 +98,14 @@ function core(parts: Part[], min: V3, max: V3, greens: string[]): Mosaic {
   return mosaic(parts, min, max, 0.13, 0.09, { colors: greens, tileW: 0.12, tileH: 0.09, vox: 0.1 }, coreRegion, DEEP)
 }
 
-function built(parts: (Mosaic | { geometry: THREE.BufferGeometry; material: THREE.Material; triangles: number })[]): TreeBuilt {
+type Piece = Mosaic | { geometry: THREE.BufferGeometry; material: THREE.Material; triangles: number }
+
+/** the meshes, each tagged with what it is (for the animations): trunk and limbs, canopy (core and leaves), flowers */
+function built(parts: Partial<Record<TreePart, Piece[]>>): TreeBuilt {
+  const all = (['trunk', 'canopy', 'flowers'] as const).flatMap((part) => (parts[part] ?? []).map((p) => ({ ...p, part })))
   return {
-    meshes: parts.map(({ geometry, material }) => ({ geometry, material })),
-    triangles: parts.reduce((n, p) => n + p.triangles, 0),
+    meshes: all.map(({ geometry, material, part }) => ({ geometry, material, part })),
+    triangles: all.reduce((n, p) => n + p.triangles, 0),
   }
 }
 
@@ -191,7 +195,7 @@ function sabino(): TreeBuilt {
       sheet.spray(b, d, s, n, len, len * 0.26, 0.22 + r() * 0.25, 4, c.clone().multiplyScalar(0.62), c, c.clone().lerp(tipC, 0.35))
     },
   })
-  return built([wood, crown, sheetPart(sheet)])
+  return built({ trunk: [wood], canopy: [crown, sheetPart(sheet)] })
 }
 
 // ── encino ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -270,7 +274,7 @@ function encino(): TreeBuilt {
       sheet.leaf(b, d, s, n, len, len * 0.3, 0.35, OVAL, c.clone().multiplyScalar(0.6), c, c.clone().lerp(light, 0.25))
     },
   })
-  return built([wood, crown, sheetPart(sheet)])
+  return built({ trunk: [wood], canopy: [crown, sheetPart(sheet)] })
 }
 
 // ── anacahuita ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -343,7 +347,7 @@ function anacahuita(): TreeBuilt {
       bloom.trumpet(base, ax, 0.22 + rand() * 0.05, 0.1 + rand() * 0.025, rand() * 6.3, calyx, pick(whites, rand), throat)
     }
   }
-  return built([wood, crown, sheetPart(sheet), sheetPart(bloom, 0.22)])
+  return built({ trunk: [wood], canopy: [crown, sheetPart(sheet)], flowers: [sheetPart(bloom, 0.22)] })
 }
 
 // ── palo verde ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -406,6 +410,8 @@ function paloVerde(): TreeBuilt {
   // green wire twigs off every sprout, each tipped with die-cut sprigs of tiny leaflets and a haze of yellow flowers
   const sheet = new Sheet()
   const bloom = new Sheet()
+  // the wire twigs are wood (they stay when the leaves go)
+  const wires = new Sheet()
   const twigC = colors('#7fa655', '#8bb35c')
   const leafC = colors('#b3d160', '#c2dc70', '#a4c658', '#cde285')
   const tipC = new THREE.Color('#dfe98a')
@@ -422,8 +428,8 @@ function paloVerde(): TreeBuilt {
         .normalize()
       const tw = zigzag(p, th, 2, 0.26, 0.5, 0.1, rand)
       const tc = pick(twigC, rand)
-      sheet.twig(tw[0]!, tw[1]!, 0.026, 0.018, tc, tc)
-      sheet.twig(tw[1]!, tw[2]!, 0.018, 0.01, tc, tc)
+      wires.twig(tw[0]!, tw[1]!, 0.026, 0.018, tc, tc)
+      wires.twig(tw[1]!, tw[2]!, 0.018, 0.01, tc, tc)
       // sprigs: pinnate cuts of tiny leaflets fanning off the twig's joint and tip
       const sprigs = 2
       for (let k = 0; k < sprigs; k++) {
@@ -452,7 +458,7 @@ function paloVerde(): TreeBuilt {
       }
     }
   }
-  return built([wood, sheetPart(sheet), sheetPart(bloom, 0.28)])
+  return built({ trunk: [wood, sheetPart(wires)], canopy: [sheetPart(sheet)], flowers: [sheetPart(bloom, 0.28)] })
 }
 
 const BUILD: Record<TreeKind, () => TreeBuilt> = { sabino, encino, anacahuita, paloVerde }

@@ -66,16 +66,19 @@ function twigs(from: V3[], targets: V3[], radii: number[], limbs: Limb[]) {
 /** a unit vector at right angles to `d` (random roll) */
 const across = (d: V3, rand: () => number) => norm(cross(d, randomUnit(rand)))
 
-function finish(limbs: Limb[], wood: WoodSettings, petals: Petal[]): TreeBuilt {
+/** the wood (trunk), the pompoms (canopy) and, if any, the petals in `flowers` as their own mesh (flowers); each petal
+ * keeps the frill it has in one merged geometry */
+function finish(limbs: Limb[], wood: WoodSettings, petals: Petal[], flowers?: Set<Petal>): TreeBuilt {
   const w = woodMesh(limbs, wood)
-  const geometry = petalGeometry(petals)
-  return {
-    meshes: [
-      { geometry: w.geometry, material: w.material },
-      { geometry, material: petalMaterial() },
-    ],
-    triangles: w.triangles + petals.length * 2,
-  }
+  petals.forEach((p, k) => (p.seed = (k * 0.618034) % 1))
+  const leaves = flowers ? petals.filter((p) => !flowers.has(p)) : petals
+  const blooms = flowers ? petals.filter((p) => flowers.has(p)) : []
+  const meshes: TreeBuilt['meshes'] = [
+    { geometry: w.geometry, material: w.material, part: 'trunk' },
+    { geometry: petalGeometry(leaves), material: petalMaterial(), part: 'canopy' },
+  ]
+  if (blooms.length) meshes.push({ geometry: petalGeometry(blooms), material: petalMaterial(), part: 'flowers' })
+  return { meshes, triangles: w.triangles + petals.length * 2 }
 }
 
 // ── sabino ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -243,7 +246,12 @@ function anacahuita(): TreeBuilt {
     petals.push(...pompom(c, r, petalsFor(r, 42), grey, R, { core: 0.4, tip: [0.5, 0.75], len: [0.6, 0.9], splay: 0.45, away, cut: -0.5 }))
   }
   // trumpet flowers in little bunches, opening out and up
-  const flower = (c: V3, r: number, out: V3) => petals.push(...trumpet(c, r, add(add(out, [0, 0.6, 0]), scale(randomUnit(R), 0.5)), white, yellow, R))
+  const flowers = new Set<Petal>()
+  const flower = (c: V3, r: number, out: V3) => {
+    const t = trumpet(c, r, add(add(out, [0, 0.6, 0]), scale(randomUnit(R), 0.5)), white, yellow, R)
+    for (const p of t) flowers.add(p)
+    petals.push(...t)
+  }
   const targets = shell([0, 2.5, 0], [1.85, 1.4, 1.85], 22, -0.45, 0.8, R)
   twigs(ends, targets, [0.058, 0.052, 0.046], limbs)
   for (const t of targets) {
@@ -265,7 +273,7 @@ function anacahuita(): TreeBuilt {
       const n = cell(Math.floor(x / 0.12), Math.floor(y / 0.18), Math.floor(z / 0.12))
       return n < 0.3 ? 1 : n < 0.82 ? 0 : 2
     },
-  }, petals)
+  }, petals, flowers)
 }
 
 // ── palo verde ─────────────────────────────────────────────────────────────────────────────────────────────────────

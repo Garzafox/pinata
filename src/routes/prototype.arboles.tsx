@@ -8,13 +8,14 @@ import { Arboles } from '~/pinata/prototype/arboles/Arboles'
 import { VARIANTS } from '~/pinata/prototype/arboles/types'
 
 export const Route = createFileRoute('/prototype/arboles')({
-  validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A') }),
+  // ?pieces=1: the animation pieces (fruit, leaf chips, logs, stumps, confetti) laid out instead of the trees
+  validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A'), pieces: z.union([z.boolean(), z.number(), z.string()]).optional().transform((v) => v === true || v === 1 || v === '1' || v === 'true').catch(false) }),
   head: () => ({ meta: [{ title: 'Árboles — prototype' }] }),
   ssr: false,
   component: Page,
 })
 
 function Page() {
-  const { variant } = Route.useSearch()
-  return <Arboles variant={variant} />
+  const { variant, pieces } = Route.useSearch()
+  return <Arboles variant={variant} pieces={pieces} />
 }

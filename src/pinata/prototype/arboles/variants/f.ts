@@ -21,11 +21,14 @@ const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2]
 /** a direction tipped from `d` toward the horizontal direction at angle `a` by `t` (rad) */
 const tip = (d: V3, a: number, t: number): V3 => norm(add(d, horiz(a), Math.tan(t)))
 
-function finish(comb: CombBuilder, woodPart: ReturnType<typeof wood>, material = tissueMaterial()): TreeBuilt {
-  return {
-    meshes: [woodPart.mesh, { geometry: comb.geometry(), material }],
-    triangles: Math.round(woodPart.triangles + comb.triangles),
-  }
+/** the wood (trunk), the honeycomb (canopy) and, if any, the paper flowers glued on it (flowers) */
+function finish(comb: CombBuilder, woodPart: ReturnType<typeof wood>, blooms?: CombBuilder): TreeBuilt {
+  const meshes: TreeBuilt['meshes'] = [
+    { ...woodPart.mesh, part: 'trunk' },
+    { geometry: comb.geometry(), material: tissueMaterial(), part: 'canopy' },
+  ]
+  if (blooms?.triangles) meshes.push({ geometry: blooms.geometry(), material: tissueMaterial(), part: 'flowers' })
+  return { meshes, triangles: Math.round(woodPart.triangles + comb.triangles + (blooms?.triangles ?? 0)) }
 }
 
 // ── sabino ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -227,15 +230,16 @@ function anacahuita(): TreeBuilt {
   // white paper trumpets, yellow in the throat, in little bunches on the outer balls
   const white = new THREE.Color('#fbf8ee')
   const throat = new THREE.Color('#f2c23a')
+  const blooms = new CombBuilder()
   for (const { c, r } of balls.slice(0, N)) {
     const out = norm([c[0] - C[0], c[1] - C[1] + 0.6, c[2] - C[2]])
     const bunch = 3 + Math.floor(rand() * 2)
     for (let k = 0; k < bunch; k++) {
       const d = norm([out[0] + (rand() - 0.5) * 1.3, out[1] + (rand() - 0.5) * 1.3, out[2] + (rand() - 0.5) * 1.3])
-      flower(comb, add(c, d, r + 0.03), d, 0.1 + rand() * 0.03, rand() * 6.3, white, throat)
+      flower(blooms, add(c, d, r + 0.03), d, 0.1 + rand() * 0.03, rand() * 6.3, white, throat)
     }
   }
-  return finish(comb, trunk)
+  return finish(comb, trunk, blooms)
 }
 
 /** a five-lobed paper trumpet: its throat sunk back into the ball, the lobes flaring out */
@@ -315,10 +319,11 @@ function paloVerde(): TreeBuilt {
   // the haze: loose five-point paper stars scattered round the puffs
   const star = new THREE.Color('#ffd21f')
   const eye = new THREE.Color('#e0741c')
+  const blooms = new CombBuilder()
   const haze = (c: V3, r: number) => {
     for (let k = 0; k < 2; k++) {
       const d = norm([rand() - 0.5, rand() * 0.8, rand() - 0.5])
-      flower(comb, add(c, d, r + 0.08 + rand() * 0.12), d, 0.07, rand() * 6.3, star, eye)
+      flower(blooms, add(c, d, r + 0.08 + rand() * 0.12), d, 0.07, rand() * 6.3, star, eye)
     }
   }
   // a bunch at each twig's end, and single puffs along the upper limbs
@@ -339,7 +344,7 @@ function paloVerde(): TreeBuilt {
       puff(c, r)
       haze(c, r)
     }
-  return finish(comb, trunk)
+  return finish(comb, trunk, blooms)
 }
 
 const BUILD: Record<TreeKind, () => TreeBuilt> = { sabino, encino, anacahuita, paloVerde }

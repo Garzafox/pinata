@@ -15,6 +15,7 @@ import { skirtGeometry } from '../jardin/skirt'
 import { Heightfield } from '../jardin/terrain'
 import { loadOutfit } from '../vestidor/outfit'
 import { HEIGHT, KIND_NAMES, KINDS, type TreeBuilt, type TreeKind, type TreeVariant, VARIANTS, type VariantKey } from './types'
+import { PiecesPreview } from './pieces/Preview'
 import s from './Arboles.module.css'
 
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
@@ -71,7 +72,7 @@ function useVariant(key: VariantKey) {
   return state
 }
 
-export function Arboles({ variant }: { variant: VariantKey }) {
+export function Arboles({ variant, pieces = false }: { variant: VariantKey; pieces?: boolean }) {
   const { loaded, error } = useVariant(variant)
   const field = useMemo(() => new Heightfield(), [])
   const leaf = useMemo(() => leafMaterial('B'), [])
@@ -103,7 +104,8 @@ export function Arboles({ variant }: { variant: VariantKey }) {
         <Horizon />
         <mesh geometry={skirt} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         <mesh geometry={field.geometry} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
-        {loaded?.trees.map((t) => (
+        {pieces && <PiecesPreview />}
+        {!pieces && loaded?.trees.map((t) => (
           <group key={`${variant}-${t.kind}`} position={[SPOT[t.kind][0], 0, SPOT[t.kind][1]]} userData={{ perf: 'trees' }}>
             {t.built.meshes.map((m, k) => (
               <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />
