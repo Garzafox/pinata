@@ -75,7 +75,7 @@ export function buildGente(variant: GenteVariant = 'viejito'): Gente {
  * skinned to the same skeleton, so their skin attributes merge as they are; an attribute only some of them carry
  * (uv, which no gente material reads) is dropped.
  */
-function mergedByKey(pieces: Piece[]): Piece[] {
+export function mergedByKey(pieces: Piece[]): Piece[] {
   const byKey = new Map<string, THREE.BufferGeometry[]>()
   for (const p of pieces) byKey.set(p.key, [...(byKey.get(p.key) ?? []), p.geo])
   return [...byKey].map(([key, geos]) => ({ key, geo: geos.length === 1 ? geos[0]! : mergeSkinned(geos) }))

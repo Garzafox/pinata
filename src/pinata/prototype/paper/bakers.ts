@@ -24,12 +24,14 @@ import { buildMurcielago } from '../murcielago/murcielago'
 import { buildOso } from '../oso/oso'
 import { buildLlama } from '../llama/llama'
 import { buildTecolote } from '../tecolote/tecolote'
+import { buildTiburon } from '../tiburon/tiburon'
 import { buildTortuga } from '../tortuga/tortuga'
 import { buildVaca } from '../vaca/vaca'
 import { buildVenado } from '../venado/venado'
 import { buildXexook } from '../xexook/xexook'
 import { buildFox, type Fox } from '../pretztail/fox'
 import { packFox } from '../pretztail/foxBake'
+import { buildVestidor } from '../vestidor/build'
 import type { Baker } from './bake'
 
 export const bakers = {
@@ -53,13 +55,15 @@ export const bakers = {
   tecolote: { build: buildTecolote } satisfies Baker<Parameters<typeof buildTecolote>, ReturnType<typeof buildTecolote>>,
   ciclope: { build: buildCiclope } satisfies Baker<Parameters<typeof buildCiclope>, ReturnType<typeof buildCiclope>>,
   murcielago: { build: buildMurcielago } satisfies Baker<Parameters<typeof buildMurcielago>, ReturnType<typeof buildMurcielago>>,
-  oso: { build: buildOso } satisfies Baker<Parameters<typeof buildOso>, ReturnType<typeof buildOso>>,
+  tiburon: { build: buildTiburon } satisfies Baker<Parameters<typeof buildTiburon>, ReturnType<typeof buildTiburon>>,
   xexook: { build: buildXexook } satisfies Baker<Parameters<typeof buildXexook>, ReturnType<typeof buildXexook>>,
+  oso: { build: buildOso } satisfies Baker<Parameters<typeof buildOso>, ReturnType<typeof buildOso>>,
   venado: { build: buildVenado } satisfies Baker<Parameters<typeof buildVenado>, ReturnType<typeof buildVenado>>,
   koi: { build: buildKoi } satisfies Baker<Parameters<typeof buildKoi>, ReturnType<typeof buildKoi>>,
   manta: { build: buildManta } satisfies Baker<Parameters<typeof buildManta>, ReturnType<typeof buildManta>>,
   gorila: { build: buildGorila } satisfies Baker<Parameters<typeof buildGorila>, ReturnType<typeof buildGorila>>,
   cascabel: { build: buildCascabel } satisfies Baker<Parameters<typeof buildCascabel>, ReturnType<typeof buildCascabel>>,
+  vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
 }

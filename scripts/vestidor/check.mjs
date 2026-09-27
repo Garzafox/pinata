@@ -31,6 +31,28 @@ try {
     assert.ok(C.bottomEnvelope(0).dist(0, 0.7, 0) < 0)
     assert.ok(C.torsoUnion(0.02).dist(0, 1.05, 0) < 0)
   })
+  const B = await load('/src/pinata/prototype/vestidor/build.ts')
+  const { BONES } = await load('/src/pinata/prototype/humano/body.ts')
+  const skinned = (frag) =>
+    frag.pieces.every((p) => {
+      const idx = p.geo.attributes.skinIndex?.array
+      return idx && idx.every((i) => i < BONES.length + frag.extraBones.length)
+    })
+  await check('skin: short sleeves and calf hems build, skinned to the body', () => {
+    const f = B.buildVestidor({ skin: { sleeve: -0.12, legsFrom: 0.2 } })
+    assert.deepEqual([...new Set(f.pieces.map((p) => p.key))], ['skin'])
+    assert.ok(skinned(f))
+  })
+  await check('skin: longer sleeves leave less bare arm', () => {
+    const tris = (f) => f.pieces.reduce((n, p) => n + p.geo.index.count / 3, 0)
+    const short = B.buildVestidor({ skin: { sleeve: -0.12, legsFrom: 0.34 } })
+    const elbow = B.buildVestidor({ skin: { sleeve: 0.12, legsFrom: 0.34 } })
+    assert.ok(tris(elbow) < tris(short))
+  })
+  await check('bakers: vestidor is registered', async () => {
+    const { bakers } = await load('/src/pinata/prototype/paper/bakers.ts')
+    assert.equal(typeof bakers.vestidor.build, 'function')
+  })
 } finally {
   await server.close()
 }
