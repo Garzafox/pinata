@@ -313,9 +313,9 @@ export class Fx {
   fruitBuilt: Record<TreeKind, TreeBuilt>
   wind = new THREE.Vector3()
 
-  constructor(style: ChipStyle) {
+  constructor(chips: (kind: TreeKind) => ChipStyle) {
     const one = <T>(f: (k: TreeKind) => T) => Object.fromEntries(KINDS.map((k) => [k, f(k)])) as Record<TreeKind, T>
-    this.leaves = one((k) => new Pool(leafChip(style, k), 400, 'leaf', CHIP_SCALE[style], true, true))
+    this.leaves = one((k) => new Pool(leafChip(chips(k), k), 400, 'leaf', CHIP_SCALE[chips(k)], true, true))
     this.fruitBuilt = one((k) => {
       const b = fruit(k)
       for (const m of b.meshes) tintable(m.material)

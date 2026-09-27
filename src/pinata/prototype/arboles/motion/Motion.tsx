@@ -7,11 +7,10 @@ import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Dressed } from '../../vestidor/Dressed'
 import type { Outfit } from '../../vestidor/outfit'
 import type { Heightfield } from '../../jardin/terrain'
-import type { ChipStyle } from '../pieces'
 import type { TreeBuilt, TreeKind } from '../types'
 import { Director } from './director'
 import { Fx } from './pieces'
-import type { Action, Hub } from './settings'
+import { type Action, type Hub, type LiveStyle, chipStyleOf } from './settings'
 import { TreeRig } from './tree'
 
 /** the worlds whose effect is mounted (see the disposal in Motion) */
@@ -37,7 +36,7 @@ export function Motion({
   hub,
   action,
 }: {
-  style: ChipStyle
+  style: LiveStyle
   trees: { kind: TreeKind; built: TreeBuilt }[]
   spots: Record<TreeKind, [number, number]>
   field: Heightfield
@@ -46,7 +45,7 @@ export function Motion({
   action: Action
 }) {
   const world = useMemo(() => {
-    const fx = new Fx(style)
+    const fx = new Fx((k) => chipStyleOf(style, k))
     const rigs = trees.map((t) => new TreeRig(t.kind, t.built, spots[t.kind], fx.fruitBuilt[t.kind]))
     return new Director(hub, rigs, fx, (x, z) => field.at(x, z), outfit)
     // the outfit is read once (the page loads it once)

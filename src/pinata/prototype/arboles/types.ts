@@ -8,7 +8,7 @@ export const KINDS: TreeKind[] = ['sabino', 'encino', 'anacahuita', 'paloVerde']
 
 /** the variant slots (./variants/a.ts … j.ts); here rather than in Arboles.tsx, so that file exports only its component
  * and hot-updates in place (a module exporting other values forces a full page reload on every edit it depends on) */
-export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
+export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'] as const
 export type VariantKey = (typeof VARIANTS)[number]
 
 /** each kind's height in the garden (m, ground to crown top): a tree a gardener (1.7 m) stands under */

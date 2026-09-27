@@ -1,6 +1,7 @@
 // PROTOTYPE — the trees' animation settings (/prototype/arboles?action=…): one mutable object the scene reads every
 // frame (so a slider never re-renders the canvas), the four behaviours, and the hub the panel talks to the scene
 // through (its commands, and the readouts it polls).
+import type { ChipStyle } from '../pieces'
 import type { TreeKind } from '../types'
 
 export const ACTIONS = ['alive', 'fell', 'pinata', 'harvest'] as const
@@ -9,9 +10,17 @@ export const ACTION_NAMES: Record<Action, string> = { alive: 'Vivo', fell: 'Tala
 
 /** the styles that move (the others stand still) */
 // F (honeycomb) dropped by the user: its crowns read as giant mushrooms
-export const LIVE_STYLES = ['A', 'C', 'D'] as const
+export const LIVE_STYLES = ['A', 'C', 'D', 'K', 'L'] as const
 export type LiveStyle = (typeof LIVE_STYLES)[number]
 export const isLive = (v: string): v is LiveStyle => (LIVE_STYLES as readonly string[]).includes(v)
+
+/** whose leaf chips fall from a kind's tree: its own style's, and in the mixes, the paper that tree is made of (K is all
+ * flecos; L takes C's encino and anacahuita and A's sabino and palo verde) */
+export function chipStyleOf(style: LiveStyle, kind: TreeKind): ChipStyle {
+  if (style === 'K') return 'A'
+  if (style === 'L') return kind === 'encino' || kind === 'anacahuita' ? 'C' : 'A'
+  return style
+}
 
 export interface Settings {
   playing: boolean
