@@ -402,6 +402,11 @@ Defaults: `rounds: 4`, `target: 7`, `variants: 3`, `userPick: "first"`.
   B (Noche charcoal with cream spots, Cobalto, Rosa mexicano) → the user kept Noche's charcoal, dropped the wing
   rings, and asked for more spots in three colours (final: 48 spots in cream, marigold and turquoise, `SPOT_COLORS`).
   About 0.76 M tokens, ~63 min of loop; the two paint passes took under 10 minutes each.
+  Pato (a mallard drake) in 2 passes: variants A Pato real (the long low boat body, a long dished spatula bill),
+  B Patito juguete (a bigger round head on a short plump body, a short wide bill, bigger eyes and feet), C Pato de
+  fiesta (A with a longer upright neck, alebrije colours, a marigold zig-zag on the flank) → the user picked B with
+  C's zig-zag, and said every variant's legs sat too far back → final pass (the legs 0.22 forward, under the middle
+  of the body; the eat clip's neck bent further to still reach the grass). About 0.52 M tokens, ~27 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -645,6 +650,9 @@ Bats (the murciélago)
   bones folding it, or a hang shape of its own), closing up to the chin with the hem's V at the throat.
 
 Birds (the gallo)
+- Duck legs (the pato): a real mallard's legs sit under the rear third, and all three variants built them there;
+  the user read that as too far back on the toy. Stand the feet under the middle of the body, then re-check the eat
+  clip's reach by forward kinematics (the body tips less, so the neck has to bend further).
 - A beak that opens: a carved slit in the field meshes as a dark slot with lip-like edges, never a hairline. Mesh the
   beak whole, then cut the mesh along the gape plane and double the cut's vertices (upper copy on the head, lower on
   the jaw; the gallo's `splitBeak`); draw the closed gape with `line` ink; hinge the jaw just behind the gape so it
