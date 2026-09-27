@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { type Flap } from '../../paper/flaps'
 import { type Part, type V3, ellipsoid, hitSurface, squashed, tube } from '../../paper/sdf'
-import { type Kit, BELLY, CHEST, SIDES, TORSO, add, cross, cut, fieldWith, lerp3, meshOf, neckHole, norm, rbox, shoulders, side, sub, unionOf } from '../../humano/body'
+import { type Kit, BELLY, CHEST, SIDES, TORSO, add, cross, cut, fieldWith, grown, lerp3, meshOf, neckHole, norm, rbox, shoulders, side, sub, unionOf } from '../../humano/body'
 import type { Euler3, HumanoClip } from '../../humano/pose'
 import {
   EYE_R,
@@ -184,6 +184,35 @@ export function skirtMove(t: number, clip: HumanoClip): Euler3 {
   return [0.02 * Math.sin(ph - 0.9), -0.02 * Math.sin(ph - 0.5), 0]
 }
 
+/**
+ * the sash's bow at the back (a knot, two loops lying back against the skirt) and its two tails following the skirt
+ * down and out, lifted off it: they stand out of the shared outline, so the dress declares them (its `clear`) for any
+ * extra worn over it to go over too; the builder and the declaration share them, so they can't drift
+ */
+function sashBow(): Part[] {
+  const skirtF = fieldWith([skirtPart()])
+  const bx = SKIRT.cx - SKIRT.sq * 0.21
+  const bow: Part[] = [ellipsoid('knot', [bx - 0.004, 0.878, 0], [0.018, 0.028, 0.026], 0.012)]
+  for (const s of SIDES) {
+    // two loops lying back against the skirt, a little up and out
+    bow.push(squashed(ringLoop([bx - 0.012, 0.886, s * 0.05], s), [bx - 0.012, 0.886, s * 0.05], [1, 0, 0], 0.45))
+    // tails, following the skirt down and out, lifted off it
+    const pts = [0.85, 0.76, 0.66, 0.57].map((y, i) => {
+      const zz = s * (0.018 + i * 0.016)
+      const h = hitSurface(skirtF, [-0.6, y, zz], [1, 0, 0])
+      return add(h.p, h.n, 0.015)
+    })
+    bow.push(squashed(tube('tail', pts, [0.02, 0.024, 0.026, 0.024], 0.012), lerp3(pts[0]!, pts[3]!, 0.5), [-1, 0, 0], 0.32))
+  }
+  return bow
+}
+/**
+ * how much further than where they hang at rest an extra must clear the bow and the tails: they ride the skirt bone,
+ * which turns up to 0.04–0.06 rad about each axis as she walks (skirtMove), carrying the bow (0.19 behind the bone's
+ * pivot) about 11 mm sideways and the tails' ends (0.31 below it) about 12 mm, while the extras ride the body
+ */
+const SASH_SWAY = 0.012
+
 /** where bare arms start below her long sleeves */
 const SLEEVE_UNTIL = 0.82
 
@@ -206,22 +235,7 @@ function vestido(K: Kit) {
   K.rigid('skirt', lean(meshOf([skirt], { h: 0.0075 }), 0.006, 0.4), SKIRT_BONE.name)
 
   // the marigold sash round the waist (standing clear of skirt and bodice), a bow at the back and two tails
-  const skirtF = fieldWith([skirt])
-  const sash: Part[] = [sashBand()]
-  const bx = SKIRT.cx - SKIRT.sq * 0.21
-  sash.push(ellipsoid('knot', [bx - 0.004, 0.878, 0], [0.018, 0.028, 0.026], 0.012))
-  for (const s of SIDES) {
-    // two loops lying back against the skirt, a little up and out
-    sash.push(squashed(ringLoop([bx - 0.012, 0.886, s * 0.05], s), [bx - 0.012, 0.886, s * 0.05], [1, 0, 0], 0.45))
-    // tails, following the skirt down and out, lifted off it
-    const pts = [0.85, 0.76, 0.66, 0.57].map((y, i) => {
-      const zz = s * (0.018 + i * 0.016)
-      const h = hitSurface(skirtF, [-0.6, y, zz], [1, 0, 0])
-      return add(h.p, h.n, 0.015)
-    })
-    sash.push(squashed(tube('tail', pts, [0.02, 0.024, 0.026, 0.024], 0.012), lerp3(pts[0]!, pts[3]!, 0.5), [-1, 0, 0], 0.32))
-  }
-  K.rigid('sash', lean(meshOf(sash, { h: 0.007 }), 0.01), SKIRT_BONE.name)
+  K.rigid('sash', lean(meshOf([sashBand(), ...sashBow()], { h: 0.007 }), 0.01), SKIRT_BONE.name)
   // the broad skinned pieces, thinned again past Kit's own pass, as hers are
   thinner(K, { bodice: 0.0065, sleeve: 0.0052 })
 }
@@ -255,6 +269,7 @@ export const CALAVERA: PartDef[] = [
     tints: 4,
     labels: ['vestido', 'papel', 'flores', 'orilla'],
     bones: [{ def: SKIRT_BONE, move: skirtMove }],
+    clear: (g) => sashBow().map((p) => grown(p, g + SASH_SWAY)),
     build: vestido,
   },
   { key: 'calavera.zapatos', slot: 'shoes', name: 'Zapatos negros', from: 'Calavera', colors: ['#1a1216', '#1a1216', '#1a1216'], covers: SHOE_COVERS, tints: 1, labels: ['zapato'], build: zapatos },

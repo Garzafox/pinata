@@ -200,6 +200,54 @@ try {
       }
       assert.ok(w <= 0.002, `sinks ${(w * 1000).toFixed(1)} mm under it`)
     })
+  // clearing: a bottom or dress that carries pieces outside the shared outline, at the side or the back where the
+  // layering checks above don't look (the faja's knot and tails at the hip, the sash's bow and tails at the back),
+  // declares them (PartDef.clear), and an extra worn over it is built to go over them too (its Fit, build.ts's `over`).
+  // The piece that carries them is checked whole: its band lies inside what extras grow from already, so every vertex
+  // outside it is the knot's, the bow's or a tail's, and the check doesn't lean on the declaration it's testing.
+  const CLEARS = { 'curandera.enredo': 'faja', 'calavera.vestido': 'sash' }
+  await check('clear: the enredo and the dress declare what an extra must also go over, and nothing else does', () => {
+    assert.deepEqual(Object.values(PARTS).filter((p) => p.clear).map((p) => p.key).sort(), Object.keys(CLEARS).sort())
+  })
+  for (const [key, piece] of Object.entries(CLEARS))
+    await check(`clear: ${key}'s ${piece} (its knot or bow and tails) lies inside what an extra worn over it grows from`, () => {
+      const under = C.fitOver(PARTS[key].clear).under(0)
+      const pos = B.buildVestidor({ part: key }).pieces.find((p) => p.key === piece).geo.attributes.position
+      let w = -Infinity
+      let at
+      for (let i = 0; i < pos.count; i++) {
+        const v = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+        const d = under.dist(...v)
+        if (d > w) (w = d), (at = v)
+      }
+      assert.ok(w <= 0, `stands ${(w * 1000).toFixed(1)} mm out at ${at.map((x) => x.toFixed(3))}`)
+    })
+  const { fieldOf, gradient } = await load('/src/pinata/prototype/paper/sdf.ts')
+  for (const extra of Object.values(PARTS).filter((p) => p.slot === 'extra').map((p) => p.key))
+    for (const lower of Object.keys(CLEARS))
+      await check(`clear: ${extra} worn over ${lower} goes over its knot or bow, all round`, () => {
+        // the extra's outer surface must lie outside the lower's clear parts as they're worn, all round. Its outer
+        // surface: the vertices whose normal faces away from the body, along the outward normal of what the extra is
+        // fitted over (within ~25°). That leaves out the faces that run from its outer surface down into the body (a
+        // band's edges, a cut hem): a knot tied beside a band's edge goes under it through that face, which is how a
+        // solid band draws something under it (the faja band itself goes under the sarape so)
+        const clear = fieldOf(PARTS[lower].clear(0))
+        const under = fieldOf([C.fitOver(PARTS[lower].clear).under(0)])
+        let w = Infinity
+        let at
+        for (const p of B.buildVestidor({ part: extra, over: lower }).pieces) {
+          const pos = p.geo.attributes.position
+          const nrm = p.geo.attributes.normal
+          for (let i = 0; i < pos.count; i++) {
+            const v = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+            const d = clear(...v)
+            if (d >= w) continue
+            const g = gradient(under, ...v)
+            if (nrm.getX(i) * g[0] + nrm.getY(i) * g[1] + nrm.getZ(i) * g[2] >= 0.9) (w = d), (at = v)
+          }
+        }
+        assert.ok(w >= -0.002, `${(-w * 1000).toFixed(1)} mm of it pokes through at ${at.map((x) => x.toFixed(3))}`)
+      })
   const { LOOKS } = await load('/src/pinata/prototype/vestidor/paint/index.ts')
   const { colorUniforms } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
   for (const key of Object.keys(PARTS)) {
@@ -272,6 +320,17 @@ try {
       const o = O.randomOutfit(rand)
       assert.deepEqual(O.normalize(o), o)
     }
+  })
+  await check('outfit: an extra is asked for fitted over a lower that declares what to clear, else shared', () => {
+    const o = { ...O.DEFAULT_OUTFIT, extra: 'viejito.sarape' }
+    assert.deepEqual(O.partRequest(o, 'viejito.sarape'), { part: 'viejito.sarape' })
+    const enredo = { ...o, top: 'curandera.blusa', bottom: 'curandera.enredo' }
+    assert.deepEqual(O.partRequest(enredo, 'viejito.sarape'), { part: 'viejito.sarape', over: 'curandera.enredo' })
+    // only the extra: the bottom itself and the top are the same bake whatever is worn
+    assert.deepEqual(O.partRequest(enredo, 'curandera.enredo'), { part: 'curandera.enredo' })
+    assert.deepEqual(O.partRequest(enredo, 'curandera.blusa'), { part: 'curandera.blusa' })
+    const dress = O.normalize({ ...o, dress: 'calavera.vestido' })
+    assert.deepEqual(O.partRequest(dress, 'viejito.sarape'), { part: 'viejito.sarape', over: 'calavera.vestido' })
   })
   await check('outfit: load without storage gives the default', () => {
     assert.deepEqual(O.loadOutfit(), O.DEFAULT_OUTFIT)

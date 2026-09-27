@@ -11,7 +11,7 @@ import { preloadBaked } from '../paper/bake'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import type { Colors, Slot } from './contract'
 import { Dressed } from './Dressed'
-import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit, skinRequest, worn } from './outfit'
+import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partRequest, partsIn, randomOutfit, saveOutfit, skinRequest, worn } from './outfit'
 import { PARTS } from './parts'
 import { PartColors } from './PartColors'
 import s from './Vestidor.module.css'
@@ -73,7 +73,8 @@ export function VestidorStage({ initial, shot, onDone }: { initial: Outfit; shot
       for (const { slot, optional } of SLOT_ROWS)
         for (const d of [-1, 1]) {
           const o = normalize(stepped(outfit, slot, optional, d))
-          for (const k of worn(o)) void preloadBaked('vestidor', { part: k })
+          // as Dressed will ask for them: an extra fitted over the bottom or dress it would be worn over
+          for (const k of worn(o)) void preloadBaked('vestidor', partRequest(o, k))
           const { sleeve, legsFrom, legsTo } = skinRequest(o)
           // in Skin's order, so the request (and its memo key) is the one Skin will make
           void preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })

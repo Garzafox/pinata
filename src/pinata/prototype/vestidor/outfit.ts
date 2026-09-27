@@ -78,6 +78,15 @@ export function skinRequest(o: Outfit): { sleeve: number | null; legsFrom: numbe
   return { sleeve: upper ? (upper.sleeve ?? null) : null, legsFrom: lower?.legsFrom ?? 0.75, legsTo: PARTS[o.shoes ?? '']?.covers ?? null }
 }
 
+/**
+ * how part `key` is asked of the baker when worn in `o`: an extra over a bottom or dress that declares what to clear is
+ * built fitted to it (`over`); everything else, and an extra over anything else, is one bake shared by every outfit
+ */
+export function partRequest(o: Outfit, key: string): { part: string; over?: string } {
+  const lower = o.dress ?? o.bottom
+  return PARTS[key]?.slot === 'extra' && lower && PARTS[lower]?.clear ? { part: key, over: lower } : { part: key }
+}
+
 export const strideOf = (o: Outfit) => PARTS[o.dress ?? o.bottom ?? '']?.stride ?? 1
 
 export function randomOutfit(rand: () => number = Math.random): Outfit {

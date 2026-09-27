@@ -3,7 +3,9 @@
 // body kit (../humano/body.ts). Tops are tucked in: a top ends at TOP_HEM_Y and is grown no thicker than TOP_G_MAX; a
 // bottom's waistband rises to WAIST_Y over it, grown WAIST_G. Extras (an apron, a rebozo) grow from the torso at
 // EXTRA_G and, below the waist, from `bottomEnvelope`, the widest bottom's outline, so they clear trousers and a long
-// skirt alike. A top declares its sleeve (where bare arms start), a bottom where bare legs start and its stride.
+// skirt alike. A top declares its sleeve (where bare arms start), a bottom where bare legs start and its stride. A
+// bottom or dress that carries something outside that outline (a sash's knot at the hip, a bow at the back) declares it
+// too (`clear`), and an extra worn over it is built to go over that as well (its Fit).
 import { type Part, squashed, tube } from '../paper/sdf'
 import { type BoneDef, type Fringe, type Kit, type Piece, BELLY, CHEST, cut, shoulders, unionOf } from '../humano/body'
 import type { Euler3, HumanoClip } from '../humano/pose'
@@ -29,10 +31,44 @@ export const EXTRA_G = 0.03
 /**
  * what every extra grows from: the torso grown EXTRA_G, blended below the waist into the widest bottom's outline grown
  * EXTRA_G (cut at BOTTOM_TOP_Y). Every top and bottom lies inside it where an extra hangs in front (the waistband, the
- * faja included), so an extra grown from it clears them all.
+ * faja included), so an extra grown from it clears them all there. What a lower carries outside it at the side or the
+ * back (the faja's knot, the dress's bow) the lower declares as `clear`, and `fitOver` adds it.
  */
 export const extraUnder = (g = 0): Part =>
   unionOf('under', [torsoUnion(EXTRA_G + g), { ...cut(bottomEnvelope(EXTRA_G + g), [0, BOTTOM_TOP_Y, 0], [0, 1, 0]), k: 0.05 }])
+
+/** what an extra grows from, fitted to the bottom or dress it's worn over (../build.ts makes it from the lower's `clear`) */
+export interface Fit {
+  under(g: number): Part
+}
+/** the fit over a lower that carries nothing outside the shared outline: most outfits, and one bake per extra */
+export const DEFAULT_FIT: Fit = { under: extraUnder }
+/**
+ * how far a lower's clear parts are grown in what an extra grows from (before the extra's own g): enough for any extra
+ * to stand clear of a knot or a bow by its own thickness. Not EXTRA_G, which stands an extra off the body over any top
+ * and waistband: grown that far, a knot's rise spread into extras that only pass beside it (a ledge on the mandil's
+ * ties and bib edge beside the faja's knot, the capa's hem kicked out over the dress's bow)
+ */
+export const CLEAR_G = 0.012
+/** how softly a lower's clear parts blend into what an extra grows from, so the rise over a knot has no crease */
+export const CLEAR_K = 0.03
+/**
+ * the fit over a lower that declares `clear`: what every extra grows from, with the lower's clear parts (grown CLEAR_G
+ * + g) blended in, so an extra rises over a knot or a bow where it passes it
+ */
+export function fitOver(clear?: (g: number) => Part[]): Fit {
+  if (!clear) return DEFAULT_FIT
+  return {
+    under(g) {
+      const base = extraUnder(g)
+      const parts = clear(CLEAR_G + g).map((p) => ({ ...p, k: CLEAR_K }))
+      // bounded by the sphere round the base's that takes the clear parts in too, not unionOf's (the sphere round the
+      // box round the spheres, 1.7 times as wide): an extra is meshed over this bound, and the wider one cost 6 times
+      const br = Math.max(base.br, ...parts.map((p) => Math.hypot(p.bc[0] - base.bc[0], p.bc[1] - base.bc[1], p.bc[2] - base.bc[2]) + p.br))
+      return { ...unionOf('under', [base, ...parts]), bc: base.bc, br }
+    },
+  }
+}
 
 /** a bottom's waistband over a tucked-in top: the belly grown WAIST_G, from its foot up to WAIST_Y */
 export const waistband = (): Part[] => [cut(cut(BELLY(WAIST_G), [0, WAIST_Y, 0], [0, 1, 0]), [0, 0.79, 0], [0, -1, 0])]
@@ -81,8 +117,11 @@ export interface PartDef {
   tints: 1 | 2 | 3 | 4
   /** what each colour is on this part ('barro', 'listón'), shown on its swatches; else principal, segundo… */
   labels?: string[]
+  /** bottoms and dresses: pieces outside the shared outline (a sash's knot, a bow) that any extra must also go over, as parts grown g */
+  clear?: (g: number) => Part[]
   /** bones of its own, their parents in BONES; its pieces may be skinned to them (Kit.rigid on the bone's name) */
   bones?: PartBone[]
-  /** add its pieces to K (all rigid on 'head' for a mask) */
-  build(K: Kit): void
+  /** add its pieces to K (all rigid on 'head' for a mask); an extra grows from `fit`, the one for the lower it's worn
+   * over (DEFAULT_FIT when that carries nothing outside the shared outline) */
+  build(K: Kit, fit?: Fit): void
 }

@@ -50,7 +50,7 @@ import {
   maskParts,
   openingPart,
 } from '../../gente/luchador/luchador'
-import { type PartDef, TOP_HEM_Y, extraUnder, waistband } from '../contract'
+import { DEFAULT_FIT, type Fit, type PartDef, TOP_HEM_Y, waistband } from '../contract'
 import { walkPhase } from '../motion'
 
 // ── the helmet ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -139,11 +139,12 @@ export function capeMove(t: number, clip: HumanoClip, stride: number): Euler3 {
 }
 
 /**
- * the short satin cape: a shell standing off what every extra grows from (so it clears any top), flaring toward its
- * hem, its top riding the chest and its lower part the cape bone; tied round the neck with a knot in front
+ * the short satin cape: a shell standing off what every extra grows from (so it clears any top), fitted to the bottom
+ * it's worn over (`fit`: over a dress's bow at the back), flaring toward its hem, its top riding the chest and its
+ * lower part the cape bone; tied round the neck with a knot in front
  */
-function capa(K: Kit) {
-  const U = extraUnder()
+function capa(K: Kit, fit: Fit = DEFAULT_FIT) {
+  const U = fit.under(0)
   const cape: Part = {
     name: 'cape',
     k: 0,

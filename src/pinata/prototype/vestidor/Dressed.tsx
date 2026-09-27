@@ -18,7 +18,7 @@ import type { PaintedEyes } from '../humano/paint'
 import { useRoomEnv } from '../gente/GenteStage'
 import type { Fragment, PartBone } from './contract'
 import { REST } from './motion'
-import { BODIES, type Outfit, colorsOf, skinRequest, strideOf, worn } from './outfit'
+import { BODIES, type Outfit, colorsOf, partRequest, skinRequest, strideOf, worn } from './outfit'
 import { PARTS } from './parts'
 import { type ColorUniforms, colorUniforms, setColors } from './paint/colors'
 import { LOOKS, skinMaterial } from './paint'
@@ -105,11 +105,12 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
  * fragment, its look, its colours, its bones) attached until the new one's fragment has loaded, then swaps them in one
  * effect run: a switch never leaves the slot empty while the new part is fetched (or baked, the first time: seconds).
  */
-function Part({ r, partKey, ready, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; ready: Fragment | undefined; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
+function Part({ r, partKey, request, ready, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; request: { part: string; over?: string }; ready: Fragment | undefined; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
   // `ready` is the fragment Dressed waited for, so the swap lands in the same commit as the other slots' and the skin's
   // (useBaked gives null for a render after its key changes, even when the memo has it); useBaked's own value wins
-  // when it has one, as it's the one a hot update rebakes
-  const frag = useBaked('vestidor', { part: partKey }) ?? ready ?? null
+  // when it has one, as it's the one a hot update rebakes. `request` is the part as the outfit wears it (an extra fitted
+  // over a bottom that declares what to clear), the one Dressed waited for
+  const frag = useBaked('vestidor', request) ?? ready ?? null
   // the part drawn: the last one whose fragment arrived (set while rendering, React's way to follow a changing value)
   const [shown, setShown] = useState<{ key: string; frag: Fragment } | null>(null)
   if (frag && frag !== shown?.frag) setShown({ key: partKey, frag })
@@ -191,7 +192,7 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
     // in Skin's order, so the request (and its memo key) is the one Skin makes
     const skinP = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
     // a part that fails to load (not even built here) doesn't hold the outfit back forever: it's drawn without it
-    void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', { part: k }))]).then(([sk, ...got]) => {
+    void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', partRequest(outfit, k)))]).then(([sk, ...got]) => {
       if (!live) return
       const parts = new Map<string, Fragment>()
       got.forEach((g, i) => g.status === 'fulfilled' && parts.set(keys[i]!, g.value))
@@ -227,7 +228,7 @@ export function Dressed({ outfit, anim, freeze = false }: { outfit: Outfit; anim
       {SLOTS.map((slot) => {
         const k = shown[slot]
         // a slot the drawn outfit leaves empty unmounts (its part detached) in the commit that swaps the rest in
-        return k ? <Part key={slot} r={r} partKey={k} ready={drawn.parts.get(k)} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null
+        return k ? <Part key={slot} r={r} partKey={k} request={partRequest(shown, k)} ready={drawn.parts.get(k)} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null
       })}
     </>
   )
