@@ -64,6 +64,7 @@ export function signTexture({ text, size, board = '#f08a24', ink = '#231c19', li
 /** the printed face: a plane of `size` centred on `at`, facing yaw (0 faces +z), `out` metres proud of it */
 export function signFace(s: SignPrint & { at: [number, number, number]; yaw: number; out: number }) {
   const geometry = new THREE.PlaneGeometry(s.size[0], s.size[1]).translate(0, 0, s.out).rotateY(s.yaw).translate(...s.at)
-  const material = new THREE.MeshStandardMaterial({ map: signTexture(s), roughness: 0.8, metalness: 0 })
+  // pulled toward the camera in depth too, so it never z-fights the board at distance
+  const material = new THREE.MeshStandardMaterial({ map: signTexture(s), roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
   return { geometry, material }
 }

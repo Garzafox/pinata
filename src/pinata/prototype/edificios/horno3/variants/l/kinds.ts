@@ -360,6 +360,11 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
   const c = Math.cos(p.yaw ?? 0)
   const s = Math.sin(p.yaw ?? 0)
   const [sx, sy, sz] = p.size
+  // a glass box stops 6 cm short of what it stands on and what roofs it (the terrace room's floor was the deck's top and
+  // its roof the canopy's underside: see-through, those coplanar faces flickered from a distance), and has no floor
+  const glass = p.role === 'glass'
+  const lo = glass ? 0.06 : 0
+  const hi = glass ? sy - 0.06 : sy
   const P = (x: number, y: number, z: number): V3 => [p.at[0] + x * c + z * s, p.at[1] + y, p.at[2] - x * s + z * c]
   const corners: [number, number][] = [[-sx / 2, -sz / 2], [sx / 2, -sz / 2], [sx / 2, sz / 2], [-sx / 2, sz / 2]]
   for (let k = 0; k < 4; k++) {
@@ -368,17 +373,17 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
     const mx = (x0 + x1) / 2
     const mz = (z0 + z1) / 2
     const out: V3 = [mx * c + mz * s, 0, -mx * s + mz * c]
-    let y = 0
+    let y = lo
     for (const [top, paint] of look.side(norm(out))) {
-      const y1 = Math.min(top, sy)
+      const y1 = Math.min(top, hi)
       if (y1 <= y) continue
       sheet.role(paint === PAINT.officeWin || paint === PAINT.vitrine ? 'glass' : p.role)
       sheet.use(paint, p.yaw ?? 0).face([P(x0, y, z0), P(x1, y, z1), P(x1, y1, z1), P(x0, y1, z0)], out)
       y = y1
     }
   }
-  sheet.role(p.role).use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, sy, z)), [0, 1, 0])
-  if (p.at[1] > 0.05) sheet.face(corners.map(([x, z]) => P(x, 0, z)), [0, -1, 0])
+  sheet.role(p.role).use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, hi, z)), [0, 1, 0])
+  if (p.at[1] > 0.05 && !glass) sheet.face(corners.map(([x, z]) => P(x, 0, z)), [0, -1, 0])
 }
 
 // ── the sign and the banners ──────────────────────────────────────────────────────────────────────────────────────
@@ -393,7 +398,8 @@ function sign(sheet: Sheet, s: Sheets, p: Extract<Part, { kind: 'sign' }>) {
   const side: V3 = [c, 0, -sn]
   const mid = add(p.at, fwd, d / 2)
   sheet.use(PAINT.signBack).bar(add(mid, side, -(w / 2 + 0.25)), add(mid, side, w / 2 + 0.25), d, h + 0.5, fwd)
-  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: d + 0.01 }))
+  // 4 cm proud plus a polygon offset: at 1 cm the face z-fought the board from across the park
+  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: d + 0.04 }))
 }
 
 function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
@@ -416,8 +422,8 @@ function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
     sheet.use({ tile: [0.55, 0.45], color: BANNERS[k % BANNERS.length]!, spread: 0.05, gap: 0.88 })
     sheet.face([P(-bw / 2, -0.15), P(bw / 2, -0.15), P(bw / 2, -bh), P(0, -bh + 0.45), P(-bw / 2, -bh)], fwd)
     sheet.use({ tile: [0.3, 0.3], color: '#f6efe2', spread: 0, gap: 1 })
-    sheet.face([P(-0.08, -0.7, 0.06), P(0.08, -0.7, 0.06), P(0.08, -bh + 1.0, 0.06), P(-0.08, -bh + 1.0, 0.06)], fwd)
-    sheet.face([P(0.2, -0.9, 0.06), P(0.3, -0.9, 0.06), P(0.3, -bh * 0.55, 0.06), P(0.2, -bh * 0.55, 0.06)], fwd)
+    sheet.face([P(-0.08, -0.7, 0.12), P(0.08, -0.7, 0.12), P(0.08, -bh + 1.0, 0.12), P(-0.08, -bh + 1.0, 0.12)], fwd)
+    sheet.face([P(0.2, -0.9, 0.12), P(0.3, -0.9, 0.12), P(0.3, -bh * 0.55, 0.12), P(0.2, -bh * 0.55, 0.12)], fwd)
   }
 }
 

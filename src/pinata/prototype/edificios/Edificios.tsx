@@ -256,7 +256,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   return (
     <div className={s.page}>
       {/* PCF: what three now draws for 'soft' anyway (PCFSoftShadowMap is gone), without the warning */}
-      <Canvas flat shadows="percentage" camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.2, far: 4000 }}>
+      <Canvas flat shadows="percentage" camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.5, far: 4000 }}>
         <Cielo follow={sun} time={clock} look={look} shadowSize={shadowSize} shadowMapSize={4096} />
         <Skyline shade={CIELO.uniforms.uShade} />
         <mesh geometry={ground} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
