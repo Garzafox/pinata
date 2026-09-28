@@ -10,9 +10,13 @@ if (!out || !files.length) {
   process.exit(2)
 }
 const w = Number(width)
-const src = (f) => `data:image/${f.endsWith('.webp') ? 'webp' : 'png'};base64,${readFileSync(f).toString('base64')}`
+const mime = (f) => (f.endsWith('.webp') ? 'webp' : /\.jpe?g$/.test(f) ? 'jpeg' : 'png')
+const src = (f) => `data:image/${mime(f)};base64,${readFileSync(f).toString('base64')}`
 const cell = (f) => `<figure style="margin:0"><img src="${src(f)}" style="width:${w}px"><figcaption>${basename(f)}</figcaption></figure>`
-const browser = await chromium.launch({ channel: 'chrome' })
+// the installed Chrome on macOS; elsewhere PINATA_CHROME or Playwright's Chromium
+const browser = await chromium.launch(
+  process.platform === 'darwin' ? { channel: 'chrome' } : { executablePath: process.env.PINATA_CHROME ?? '/opt/pw-browsers/chromium' },
+)
 const p = await browser.newPage({ viewport: { width: Number(cols) * (w + 4), height: 400 } })
 await p.setContent(
   `<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px);gap:4px;font:600 13px system-ui;background:#fff">${files.map(cell).join('')}</body>`,

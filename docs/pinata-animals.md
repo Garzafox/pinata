@@ -477,6 +477,13 @@ The notes below describe the old builder/verifier loop and are kept as history.
   and a glass mode each (tissue, jelly, lantern), plus a sheet of every shape × palette → the user kept three
   combinations as permanent variants (CA: C's shape in A's colours, lantern; BB, jelly; CC, lantern) and asked for a
   variant dropdown in the animation panel. About 0.77 M tokens, ~52 min of loop.
+  Elefante (an elephant, the biggest piñata, shoulder ≈ 2.1; run in a Linux cloud container, see Process) in 2
+  passes: variants A Sabana (African: big Africa-shaped ears, one dome, medium tusks, slate periwinkle with fuchsia,
+  marigold and turquoise rings), B Elefantito (a toy calf, bubblegum pink), C Asiático de fiesta (twin dome, small
+  folded ears, an arched back, a turquoise alebrije with a forehead diamond) → the user took A's head and colours on
+  C's body and asked for more belly → final pass (A's whole head, ears, trunk and jaw on C's torso; a belly volume of
+  its own, bottom 0.94 → 0.78, with a rounded light patch). A 7-bone trunk curls grass to the opening mouth; ears on
+  hinged pieces; a trumpet clip. About 0.66 M tokens, ~63 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -838,6 +845,12 @@ Process
   (edit, then fetch at once), and cache it under the new source hash. The bake plugin now reloads the builder's files
   and runs each bake in a module runner of its own, and only caches a bake whose sources hash the same after it as
   before, so the first request after an edit reflects it — no need to build with jiti and write the cache by hand.
+- In a Linux cloud container (the elefante): `shoot.mjs` and `sheet.mjs` launch Playwright's Chromium with
+  SwiftShader (`PINATA_CHROME` overrides the path), about 30 s a page; the animation clock slows under load, so
+  record motion one page at a time and for longer than the clip. `localhost:3003` links don't reach the user
+  there: send the sheets and short MP4s of each clip (Playwright's `recordVideo`, trimmed and encoded with a full
+  ffmpeg) instead. Most image hosts are blocked; the iNaturalist open-data S3 bucket isn't (its metadata tarball
+  streams to the photo ids of a taxon).
 - Fixing one note at a time can trade one defect for another (the conejo's round 2 haunch and muzzle beat round
   4's; the cerdo's best ears were lost and restored by hand): compare with the best earlier renders, not only the
   last, and keep what the user liked.
