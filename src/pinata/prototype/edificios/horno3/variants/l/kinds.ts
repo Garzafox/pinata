@@ -22,7 +22,7 @@ export interface Sheets {
   hall: Sheet
   /** the garden roof and the ground: P7, P8 */
   ground: Sheet
-  /** everything see-through */
+  /** the glass: glossy tinted paper, its own mesh */
   glass: Sheet
   /** meshes with their own material (the lettered board) */
   extra: { geometry: THREE.BufferGeometry; material: THREE.Material }[]

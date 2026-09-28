@@ -90,7 +90,8 @@ const COLOR = /* glsl */ `
 }
 `
 
-/** the mosaic paper for a sheet's mesh; `glass` makes it see-through (the gaps then read as mullions) */
+/** the mosaic paper for a sheet's mesh; `glass` is glossy tinted paper (the gaps read as mullions). It's opaque: see-through,
+ * the front and back walls' tiles and the floor behind slid across each other and shimmered from a distance */
 export function mosaicMaterial({ glass = false } = {}) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -98,9 +99,6 @@ export function mosaicMaterial({ glass = false } = {}) {
     metalness: 0,
     side: THREE.DoubleSide,
     shadowSide: THREE.BackSide,
-    transparent: glass,
-    opacity: glass ? 0.62 : 1,
-    depthWrite: !glass,
   })
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
