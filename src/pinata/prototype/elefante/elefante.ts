@@ -1,15 +1,12 @@
 // PROTOTYPE — el elefante, the piñata elephant (the biggest animal in the garden), built procedurally once, standing,
-// then posed by bones. Three shapes (?variant) and three colourings (?palette, default the variant's own), each pairing
-// baked on its own:
-//   A 'Sabana'            — the African savanna elephant: big Africa-shaped ears hanging to the throat, one domed head
-//                           with a sloping forehead, a saddle back highest at the shoulder, medium tusks, the trunk
-//                           nearly to the ground with a forward curl, long straight column legs (african-side.jpg).
-//   B 'Elefantito'        — a toy calf: a bigger round head, a short chubby trunk ending at knee height, a rounder
-//                           barrel on shorter columns with big round feet, broad round ears, tusk nubs.
-//   C 'Asiático de fiesta'— the Asian elephant: a twin-domed head with a dent between, small D ears with the top edge
-//                           folded forward, an arched back highest mid-body, short tusks, the trunk to the ground.
-//   body    — ONE smooth implicit surface (../paper/sdf.ts): shoulder, withers, barrel, rump and chest masses, a short
-//             neck, the head's parts (cranium, dome or twin domes, face, cheeks, tusk sheaths), the trunk (a tapered
+// then posed by bones. One version (the user's pick of pass 1's variants: C's body with A's head and colours):
+//   the body of the Asian elephant — an arched back highest mid-body, a round rump, straight column legs on round feet
+//   — with a big blended belly hanging low between the legs and bulging out a little at the sides; the head of the
+//   African savanna elephant — one domed head with a sloping forehead, big Africa-shaped ears hanging to the throat,
+//   medium tusks, the trunk nearly to the ground with a forward curl (african-side.jpg); slate periwinkle paper with a
+//   lilac underside and inner ear, fuchsia/marigold/turquoise trunk rings, ear rims, ankle cuffs and a forehead zig-zag.
+//   body    — ONE smooth implicit surface (../paper/sdf.ts): shoulder, barrel, arched back, belly, rump and chest masses,
+//             a short neck, the head's parts (cranium, dome, face, cheeks, tusk sheaths), the trunk (a tapered
 //             tube of 16 segments along a spline, its tip a flattened disc with finger lips), the lower lip and chin,
 //             the tusks, a rope tail with a tassel, four columns (unioned with each other with a tiny blend) on round
 //             feet cut flat with three toenail pads each. Eye sockets, the nostrils at the trunk's tip and the mouth
@@ -42,13 +39,6 @@ const MESH_H = 0.018
 /** The body's simplification: about half a mesher cell, the normals weighed 3 (the cerdo's, the vaca's); only the
  * lips' rim is pinned (see lock in buildElefante). */
 export const MESH_SIMPLIFY: SimplifySettings = { error: 0.009, weights: { normal: 3, ink: 3 } }
-
-export type ElefanteVariant = 'A' | 'B' | 'C'
-export const ELEFANTE_VARIANTS: { key: ElefanteVariant; label: string }[] = [
-  { key: 'A', label: 'A · Sabana' },
-  { key: 'B', label: 'B · Elefantito' },
-  { key: 'C', label: 'C · Asiático de fiesta' },
-]
 
 // ── vectors ─────────────────────────────────────────────────────────────────
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -116,29 +106,24 @@ interface EarShape {
    * (the middle bulges out, so the back is convex and the front a shallow cup) */
   out: number
   bow: number
-  /** the top edge folded forward (the Asian ear): how far out, over the top `foldTo` of the height */
-  fold: number
-  foldTo: number
 }
 interface Shape {
   /** the body's masses (world), in blend order */
   masses: Mass[]
-  /** the underside's line: below `under` of the barrel's half-height (from its centre) the belly is the light colour */
+  /** the barrel (the back line's flaps are measured from it) */
   barrel: { c: V3; r: V3 }
+  /** the light underside, seen from the side: a half-ellipse (world x, y centre on the belly's bottom, radii) */
+  under: { c: [number, number]; r: [number, number] }
   neck: N3[]
   /** the head's centre (world) and its size (× the head-local numbers) */
   head: V3
   headK: number
   /** the head's own parts (head-local), after the shared face */
   cranium: { c: V3; r: V3 }
-  domes: { c: V3; r: V3; k: number }[]
-  /** the dent between twin domes (head-local), or null */
-  dent: { c: V3; r: V3 } | null
+  dome: { c: V3; r: V3; k: number }
   face: { c: V3; r: V3 }
   /** the trunk's spine (head-local [x, y, r], in the head's mid-plane) from inside the face to the tip */
   trunk: N3[]
-  /** the finger lips at the trunk's tip: 2 (African) or 1 (Asian) */
-  fingers: 1 | 2
   /** the tusks' spine (head-local, the left one: [x, y, z, r]) from inside the sheath to the tip */
   tusk: [number, number, number, number][]
   ear: EarShape
@@ -168,237 +153,89 @@ const JAW_PART = { c: [0.0, -0.47, 0] as V3, r: [0.2, 0.12, 0.19] as V3, k: 0.06
 /** the lower lip: a pointed flap under the trunk's root, tipped down at its front */
 const LIP_PART = { c: [0.13, -0.55, 0] as V3, r: [0.12, 0.075, 0.09] as V3, k: 0.05, tip: -0.55 }
 
-const SHAPES: Record<ElefanteVariant, Shape> = {
-  A: {
-    masses: [
-      { name: 'barrel', c: [-0.2, 1.5, 0], r: [0.95, 0.48, 0.52], k: 0 },
-      { name: 'barrel', c: [-0.15, 1.24, 0], r: [0.7, 0.26, 0.46], k: 0.2 },
-      { name: 'shoulder', c: [0.52, 1.6, 0], r: [0.55, 0.5, 0.5], k: 0.25 },
-      { name: 'shoulder', c: [0.42, 1.9, 0], r: [0.45, 0.24, 0.3], k: 0.2 },
-      { name: 'rump', c: [-0.92, 1.53, 0], r: [0.55, 0.47, 0.48], k: 0.22 },
-      { name: 'chest', c: [0.92, 1.45, 0], r: [0.32, 0.42, 0.42], k: 0.2 },
+/** The body is pass 1's C (the Asian elephant's arched back, rump, legs, feet and tail) with a big belly of its own;
+ * the neck, the head, the ears, the tusks and the trunk are pass 1's A (the African's), at A's height and reach, so
+ * the eat clip's trunk keys still land (see EAT_KEYS). */
+const SHAPE: Shape = {
+  masses: [
+    { name: 'barrel', c: [-0.25, 1.5, 0], r: [0.95, 0.56, 0.5], k: 0 },
+    { name: 'shoulder', c: [0.5, 1.52, 0], r: [0.55, 0.48, 0.48], k: 0.25 },
+    // the arched back, highest mid-body
+    { name: 'barrel', c: [-0.3, 1.8, 0], r: [0.62, 0.28, 0.34], k: 0.24 },
+    { name: 'rump', c: [-0.95, 1.46, 0], r: [0.52, 0.46, 0.46], k: 0.22 },
+    { name: 'chest', c: [0.9, 1.42, 0], r: [0.3, 0.4, 0.4], k: 0.2 },
+    // the belly: a volume of its own, hanging low between the legs and wider than the barrel at the sides
+    { name: 'belly', c: [-0.19, 1.13, 0], r: [0.5, 0.36, 0.66], k: 0.2 },
+  ],
+  barrel: { c: [-0.25, 1.5, 0], r: [0.95, 0.56, 0.5] },
+  under: { c: [-0.2, 0.74], r: [0.74, 0.44] },
+  neck: [
+    [0.9, 1.72, 0.44],
+    [1.18, 1.74, 0.4],
+  ],
+  head: [1.42, 1.76, 0],
+  headK: 0.93,
+  cranium: { c: [-0.05, 0.02, 0], r: [0.4, 0.42, 0.36] },
+  dome: { c: [-0.08, 0.2, 0], r: [0.34, 0.26, 0.3], k: 0.15 },
+  face: { c: [0.2, -0.12, 0], r: [0.3, 0.32, 0.28] },
+  trunk: [
+    [0.3, -0.06, 0.22],
+    [0.46, -0.28, 0.2],
+    [0.55, -0.58, 0.175],
+    [0.58, -0.9, 0.15],
+    [0.57, -1.25, 0.125],
+    [0.54, -1.52, 0.108],
+    [0.6, -1.7, 0.1],
+    [0.72, -1.76, 0.095],
+    [0.83, -1.7, 0.09],
+  ],
+  tusk: [
+    [0.3, -0.32, 0.24, 0.062],
+    [0.45, -0.5, 0.27, 0.056],
+    [0.6, -0.62, 0.275, 0.046],
+    [0.76, -0.66, 0.25, 0.034],
+    [0.88, -0.62, 0.215, 0.02],
+  ],
+  ear: {
+    top: [-0.14, 0.4, 0.28],
+    bottom: [-0.04, -0.2, 0.33],
+    discs: [
+      [0.4, 0.38, 0.4],
+      [0.33, 0.76, 0.31],
+      [0.2, 1.08, 0.15],
     ],
-    barrel: { c: [-0.2, 1.5, 0], r: [0.95, 0.52, 0.52] },
-    neck: [
-      [0.9, 1.72, 0.44],
-      [1.18, 1.74, 0.4],
-    ],
-    head: [1.42, 1.76, 0],
-    headK: 0.93,
-    cranium: { c: [-0.05, 0.02, 0], r: [0.4, 0.42, 0.36] },
-    domes: [{ c: [-0.08, 0.2, 0], r: [0.34, 0.26, 0.3], k: 0.15 }],
-    dent: null,
-    face: { c: [0.2, -0.12, 0], r: [0.3, 0.32, 0.28] },
-    trunk: [
-      [0.3, -0.06, 0.22],
-      [0.46, -0.28, 0.2],
-      [0.55, -0.58, 0.175],
-      [0.58, -0.9, 0.15],
-      [0.57, -1.25, 0.125],
-      [0.54, -1.52, 0.108],
-      [0.6, -1.7, 0.1],
-      [0.72, -1.76, 0.095],
-      [0.83, -1.7, 0.09],
-    ],
-    fingers: 2,
-    tusk: [
-      [0.3, -0.32, 0.24, 0.062],
-      [0.45, -0.5, 0.27, 0.056],
-      [0.6, -0.62, 0.275, 0.046],
-      [0.76, -0.66, 0.25, 0.034],
-      [0.88, -0.62, 0.215, 0.02],
-    ],
-    ear: {
-      top: [-0.14, 0.4, 0.28],
-      bottom: [-0.04, -0.2, 0.33],
-      discs: [
-        [0.4, 0.38, 0.4],
-        [0.33, 0.76, 0.31],
-        [0.2, 1.08, 0.15],
-      ],
-      out: 0.2,
-      bow: 0.05,
-      fold: 0,
-      foldTo: 0,
-    },
-    foreX: 0.6,
-    hindX: -0.95,
-    foreZ: 0.3,
-    hindZ: 0.3,
-    fore: [
-      [0, 1.35, 0.215],
-      [0, 0.55, 0.19],
-      [0.01, 0.1, 0.185],
-    ],
-    hind: [
-      [0, 1.35, 0.225],
-      [0.02, 0.55, 0.185],
-      [0, 0.1, 0.18],
-    ],
-    foot: [0.225, 0.095],
-    arm: { at: [0.0, -0.1, 0.02], r: [0.3, 0.42, 0.19] },
-    thigh: { at: [0.02, -0.12, 0.03], r: [0.34, 0.45, 0.2] },
-    tail: [
-      [-1.45, 1.62, 0.045],
-      [-1.56, 1.25, 0.036],
-      [-1.6, 0.82, 0.03],
-    ],
-    tassel: [0.05, 0.1, 0.05],
-    eye: 1.35,
+    out: 0.2,
+    bow: 0.05,
   },
-  B: {
-    masses: [
-      { name: 'barrel', c: [-0.08, 1.24, 0], r: [0.66, 0.53, 0.53], k: 0 },
-      { name: 'shoulder', c: [0.38, 1.3, 0], r: [0.46, 0.47, 0.48], k: 0.25 },
-      { name: 'rump', c: [-0.58, 1.27, 0], r: [0.47, 0.45, 0.47], k: 0.22 },
-      { name: 'chest', c: [0.66, 1.18, 0], r: [0.28, 0.38, 0.39], k: 0.2 },
-    ],
-    barrel: { c: [-0.08, 1.24, 0], r: [0.66, 0.53, 0.53] },
-    neck: [
-      [0.64, 1.42, 0.42],
-      [0.88, 1.48, 0.4],
-    ],
-    head: [1.18, 1.55, 0],
-    headK: 1.0,
-    cranium: { c: [-0.04, 0.04, 0], r: [0.46, 0.47, 0.43] },
-    domes: [{ c: [-0.06, 0.22, 0], r: [0.36, 0.28, 0.34], k: 0.16 }],
-    dent: null,
-    face: { c: [0.2, -0.12, 0], r: [0.3, 0.32, 0.29] },
-    trunk: [
-      [0.3, -0.06, 0.22],
-      [0.45, -0.28, 0.2],
-      [0.53, -0.55, 0.172],
-      [0.55, -0.8, 0.148],
-      [0.57, -0.98, 0.13],
-      [0.64, -1.08, 0.12],
-      [0.74, -1.07, 0.114],
-      [0.8, -0.99, 0.11],
-    ],
-    fingers: 2,
-    tusk: [
-      [0.3, -0.32, 0.24, 0.055],
-      [0.42, -0.45, 0.26, 0.045],
-      [0.48, -0.5, 0.26, 0.03],
-    ],
-    ear: {
-      top: [-0.12, 0.38, 0.3],
-      bottom: [-0.04, -0.16, 0.35],
-      discs: [
-        [0.38, 0.38, 0.4],
-        [0.32, 0.66, 0.33],
-      ],
-      out: 0.2,
-      bow: 0.05,
-      fold: 0,
-      foldTo: 0,
-    },
-    foreX: 0.42,
-    hindX: -0.6,
-    foreZ: 0.29,
-    hindZ: 0.29,
-    fore: [
-      [0, 1.12, 0.225],
-      [0, 0.45, 0.205],
-      [0.01, 0.1, 0.2],
-    ],
-    hind: [
-      [0, 1.12, 0.23],
-      [0.02, 0.45, 0.2],
-      [0, 0.1, 0.198],
-    ],
-    foot: [0.25, 0.1],
-    arm: { at: [0.0, -0.08, 0.02], r: [0.3, 0.38, 0.2] },
-    thigh: { at: [0.02, -0.1, 0.03], r: [0.34, 0.42, 0.21] },
-    tail: [
-      [-1.03, 1.36, 0.042],
-      [-1.12, 1.08, 0.034],
-      [-1.15, 0.8, 0.029],
-    ],
-    tassel: [0.05, 0.09, 0.05],
-    eye: 1.6,
-  },
-  C: {
-    masses: [
-      { name: 'barrel', c: [-0.25, 1.5, 0], r: [0.95, 0.56, 0.5], k: 0 },
-      { name: 'shoulder', c: [0.5, 1.52, 0], r: [0.55, 0.48, 0.48], k: 0.25 },
-      { name: 'barrel', c: [-0.3, 1.8, 0], r: [0.62, 0.28, 0.34], k: 0.24 },
-      { name: 'rump', c: [-0.95, 1.46, 0], r: [0.52, 0.46, 0.46], k: 0.22 },
-      { name: 'chest', c: [0.9, 1.42, 0], r: [0.3, 0.4, 0.4], k: 0.2 },
-    ],
-    barrel: { c: [-0.25, 1.5, 0], r: [0.95, 0.56, 0.5] },
-    neck: [
-      [0.88, 1.7, 0.42],
-      [1.14, 1.76, 0.4],
-    ],
-    head: [1.38, 1.8, 0],
-    headK: 0.9,
-    cranium: { c: [-0.05, 0.02, 0], r: [0.4, 0.42, 0.37] },
-    domes: [
-      { c: [-0.06, 0.26, 0.14], r: [0.3, 0.22, 0.2], k: 0.12 },
-      { c: [-0.06, 0.26, -0.14], r: [0.3, 0.22, 0.2], k: 0.12 },
-    ],
-    dent: { c: [0.0, 0.5, 0], r: [0.34, 0.07, 0.05] },
-    face: { c: [0.22, -0.1, 0], r: [0.3, 0.33, 0.28] },
-    trunk: [
-      [0.3, -0.06, 0.21],
-      [0.44, -0.28, 0.19],
-      [0.52, -0.6, 0.165],
-      [0.55, -0.95, 0.142],
-      [0.55, -1.3, 0.12],
-      [0.54, -1.6, 0.105],
-      [0.6, -1.8, 0.097],
-      [0.72, -1.86, 0.092],
-      [0.82, -1.81, 0.088],
-    ],
-    fingers: 1,
-    tusk: [
-      [0.3, -0.32, 0.24, 0.058],
-      [0.44, -0.48, 0.265, 0.048],
-      [0.56, -0.56, 0.255, 0.034],
-      [0.63, -0.56, 0.24, 0.022],
-    ],
-    ear: {
-      top: [-0.12, 0.2, 0.32],
-      bottom: [-0.04, -0.2, 0.34],
-      discs: [
-        [0.22, 0.24, 0.25],
-        [0.22, 0.46, 0.22],
-      ],
-      out: 0.12,
-      bow: 0.03,
-      fold: 0.13,
-      foldTo: 0.3,
-    },
-    foreX: 0.58,
-    hindX: -0.95,
-    foreZ: 0.29,
-    hindZ: 0.29,
-    fore: [
-      [0, 1.32, 0.22],
-      [0, 0.52, 0.195],
-      [0.01, 0.1, 0.19],
-    ],
-    hind: [
-      [0, 1.3, 0.23],
-      [0.02, 0.52, 0.19],
-      [0, 0.1, 0.185],
-    ],
-    foot: [0.23, 0.095],
-    arm: { at: [0.0, -0.1, 0.02], r: [0.3, 0.4, 0.19] },
-    thigh: { at: [0.02, -0.12, 0.03], r: [0.34, 0.44, 0.2] },
-    tail: [
-      [-1.46, 1.55, 0.044],
-      [-1.56, 1.2, 0.035],
-      [-1.6, 0.78, 0.03],
-    ],
-    tassel: [0.05, 0.1, 0.05],
-    eye: 1.3,
-  },
+  foreX: 0.58,
+  hindX: -0.95,
+  foreZ: 0.29,
+  hindZ: 0.29,
+  fore: [
+    [0, 1.32, 0.22],
+    [0, 0.52, 0.195],
+    [0.01, 0.1, 0.19],
+  ],
+  hind: [
+    [0, 1.3, 0.23],
+    [0.02, 0.52, 0.19],
+    [0, 0.1, 0.185],
+  ],
+  foot: [0.23, 0.095],
+  arm: { at: [0.0, -0.1, 0.02], r: [0.3, 0.4, 0.19] },
+  thigh: { at: [0.02, -0.12, 0.03], r: [0.34, 0.44, 0.2] },
+  tail: [
+    [-1.46, 1.55, 0.044],
+    [-1.56, 1.2, 0.035],
+    [-1.6, 0.78, 0.03],
+  ],
+  tassel: [0.05, 0.1, 0.05],
+  eye: 1.35,
 }
 
 // ── the design: every number derived from the shape ───────────────────────────────────────────────────────────
-function design(v: ElefanteVariant) {
-  const S = SHAPES[v]
+function design() {
+  const S = SHAPE
   const HC = S.head
   const HK = S.headK
   /** head-local → elefante space */
@@ -433,7 +270,7 @@ function design(v: ElefanteVariant) {
     }
     return { s, off: best }
   }
-  return { v, S, HC, HK, hat, hr, hlocal, trunkPts, trunkCum, trunkLen, trunkAt, trunkS }
+  return { S, HC, HK, hat, hr, hlocal, trunkPts, trunkCum, trunkLen, trunkAt, trunkS }
 }
 type Design = ReturnType<typeof design>
 
@@ -496,7 +333,7 @@ interface Ear {
   /** the plate's 2D outline distance (< 0 inside) and its mid-surface's offset along n, at (u, v) */
   d2: (u: number, v: number) => number
   mid: (u: number, v: number) => number
-  /** head-local size of the plate (for freckles laid in its own frame) */
+  /** head-local size of the plate */
   size: { u: number; v: number }
   side: 1 | -1
 }
@@ -534,8 +371,7 @@ function earOf(D: Design, f: Field, side: 1 | -1): Ear {
   const vMax = Math.max(...discs.map(([, cv, r]) => cv + r))
   const design = (pu: number, pv: number) => {
     const rr = Math.min(1, Math.hypot(pu - uc, pv - vc) / reach)
-    const fold = E.fold > 0 ? E.fold * K * smooth(E.foldTo * vMax, 0, pv) : 0
-    return E.bow * K * (1 - rr * rr) + fold
+    return E.bow * K * (1 - rr * rr)
   }
   // the plate drapes over the neck and shoulders at a small gap (it lies flat along them, standing a little off):
   // where the body would come through its inner face, its mid-surface is pushed out, on a smoothed grid over (u, v)
@@ -633,7 +469,7 @@ function headParts(D: Design): Part[] {
   const { hat, hr, S } = D
   const parts: Part[] = []
   parts.push(ellipsoid('cranium', hat(S.cranium.c), hr(S.cranium.r), 0.14))
-  for (const d of S.domes) parts.push(ellipsoid('cranium', hat(d.c), hr(d.r), d.k))
+  parts.push(ellipsoid('cranium', hat(S.dome.c), hr(S.dome.r), S.dome.k))
   parts.push(ellipsoid('face', hat(S.face.c), hr(S.face.r), 0.16))
   for (const side of [1, -1]) {
     parts.push(ellipsoid('cheek', hat([CHEEK.c[0], CHEEK.c[1], CHEEK.c[2] * side]), hr(CHEEK.r), CHEEK.k))
@@ -716,14 +552,12 @@ function bodyParts(D: Design): { all: Part[]; trunk: Part; tusks: Part[]; jaw: P
   return { all, trunk, tusks, jaw }
 }
 
-/** The body's field: the body parts in order, the twin domes' dent, the legs unioned with each other (LEG_UNION_K),
- * then that union blended onto the body (LEG_K). */
-function elefanteField(D: Design, body: Part[], legs: Part[]): Field {
+/** The body's field: the body parts in order, the legs unioned with each other (LEG_UNION_K), then that union
+ * blended onto the body (LEG_K). */
+function elefanteField(body: Part[], legs: Part[]): Field {
   const b0 = fieldOf(body)
-  const dent = D.S.dent ? ellipsoid('dent', D.hat(D.S.dent.c), D.hr(D.S.dent.r), 0) : null
   return (x, y, z) => {
-    let b = b0(x, y, z)
-    if (dent && dist3(x, y, z, dent.bc) < dent.br + 0.1) b = smax(b, -dent.dist(x, y, z), 0.09)
+    const b = b0(x, y, z)
     let l = Infinity
     for (const p of legs) {
       if (dist3(x, y, z, p.bc) - p.br > Math.min(l, b + LEG_K)) continue
@@ -736,139 +570,55 @@ function elefanteField(D: Design, body: Part[], legs: Part[]): Field {
 // ── paint ───────────────────────────────────────────────────────────────────
 export const REGIONS = ['body', 'light', 'band1', 'band2', 'band3', 'mark', 'tusk', 'nail', 'sole'] as const
 export type Region = (typeof REGIONS)[number]
-/** the palettes: A slate periwinkle with fuchsia, marigold and turquoise; B bubblegum pink with cream, turquoise and
- * marigold, violet cuffs; C a turquoise alebrije with a marigold diamond, fuchsia scallops and cream freckles */
-const PALETTES: Record<ElefanteVariant, Record<Region, Rgb>> = {
-  A: {
-    body: [0x74, 0x7b, 0xa3],
-    light: [0xc6, 0xc0, 0xdc],
-    band1: [0xe8, 0x2a, 0x8a],
-    band2: [0xfb, 0xb0, 0x1e],
-    band3: [0x1c, 0xbd, 0xbd],
-    mark: [0xf4, 0xe9, 0xd0],
-    tusk: [0xf6, 0xee, 0xd8],
-    nail: [0xef, 0xe2, 0xc4],
-    sole: [0x3a, 0x33, 0x44],
-  },
-  B: {
-    body: [0xf4, 0x8f, 0xba],
-    light: [0xfb, 0xee, 0xd8],
-    band1: [0x1c, 0xbd, 0xc4],
-    band2: [0xfb, 0xb0, 0x1e],
-    band3: [0x86, 0x52, 0xcc],
-    mark: [0xfb, 0xee, 0xd8],
-    tusk: [0xf6, 0xee, 0xd8],
-    nail: [0xfb, 0xee, 0xd8],
-    sole: [0x5a, 0x34, 0x52],
-  },
-  C: {
-    body: [0x17, 0xa8, 0xa6],
-    light: [0x9d, 0xde, 0xd6],
-    band1: [0xfb, 0xb0, 0x1e],
-    band2: [0xe8, 0x2a, 0x8a],
-    band3: [0xfb, 0xb0, 0x1e],
-    mark: [0xf8, 0xe4, 0xc6],
-    tusk: [0xf6, 0xee, 0xd8],
-    nail: [0xf3, 0xe4, 0xc2],
-    sole: [0x24, 0x3c, 0x44],
-  },
+/** slate periwinkle paper with a lilac underside and inner ear, fuchsia, marigold and turquoise bands */
+const PALETTE: Record<Region, Rgb> = {
+  body: [0x74, 0x7b, 0xa3],
+  light: [0xc6, 0xc0, 0xdc],
+  band1: [0xe8, 0x2a, 0x8a],
+  band2: [0xfb, 0xb0, 0x1e],
+  band3: [0x1c, 0xbd, 0xbd],
+  mark: [0xf4, 0xe9, 0xd0],
+  tusk: [0xf6, 0xee, 0xd8],
+  nail: [0xef, 0xe2, 0xc4],
+  sole: [0x3a, 0x33, 0x44],
 }
-export const elefantePalette = (p: ElefanteVariant) => PALETTES[p]
+export const ELEFANTE_PALETTE = PALETTE
 /** regions without paper (plain colour): the tusks, the toenails, the soles */
 export const BARE_REGIONS: Region[] = ['tusk', 'nail', 'sole']
-export const elefantePaper = (p: ElefanteVariant): Paper => ({
-  colors: REGIONS.map((r) => PALETTES[p][r]),
+export const ELEFANTE_PAPER: Paper = {
+  colors: REGIONS.map((r) => PALETTE[r]),
   tileW: TILE_W,
   tileH: TILE_H,
   vox: VOX,
-})
+}
 
 /**
- * Where each palette puts its markings, all relative to the parts (so any shape wears any palette):
- * - trunk rings: `rings` bands along the trunk's own length, each `rows` tile rows long, from `from` of the way down,
+ * The markings, all relative to the parts:
+ * - trunk rings: `count` bands along the trunk's own length, each `rows` tile rows long, from `from` of the way down,
  *   a `gap` between them;
- * - the ear's rim band (by the plate's own outline distance), `scallop` its inner edge's scallops (C);
+ * - the ear's rim band (by the plate's own outline distance), `rows` per colour;
  * - the cuffs above the feet: whole rings on tile rows from `from` (rows from y = 0), each band `rows` tall;
- * - the forehead's motif in the head's frame: A a zig-zag, B a chevron, C a diamond running down the trunk's root;
- * - the light underside, and cream freckles on the ears and cheeks (C).
+ * - a zig-zag across the forehead in the head's frame (BROW);
+ * - the light underside: the belly's lower half, a rounded patch in the side view (SHAPE.under).
  */
-interface Marks {
-  rings: { colors: Region[]; rows: number; gap: number; from: number; count: number }
-  rim: { colors: Region[]; rows: number; scallop: number }
-  cuffs: { colors: Region[]; from: number; rows: number }
-  /** a band round the foot itself (the nails show through it), or null */
-  toe: Region | null
-  forehead: 'zigzag' | 'chevron' | 'diamond'
-  underside: boolean
-  freckles: boolean
-  tassel: Region
+const MARKS = {
+  rings: { colors: ['band1', 'band2', 'band3'] as Region[], rows: 2, gap: 3, from: 0.2, count: 9 },
+  rim: { colors: ['band1', 'band2'] as Region[], rows: 2 },
+  cuffs: { colors: ['band2', 'band1', 'band3'] as Region[], from: 8, rows: 2 },
+  tassel: 'band1' as Region,
 }
-const MARKS: Record<ElefanteVariant, Marks> = {
-  A: {
-    rings: { colors: ['band1', 'band2', 'band3'], rows: 2, gap: 3, from: 0.2, count: 9 },
-    rim: { colors: ['band1', 'band2'], rows: 2, scallop: 0 },
-    cuffs: { colors: ['band2', 'band1', 'band3'], from: 8, rows: 2 },
-    toe: null,
-    forehead: 'zigzag',
-    underside: true,
-    freckles: false,
-    tassel: 'band1',
-  },
-  B: {
-    rings: { colors: ['band1', 'band2'], rows: 3, gap: 3, from: 0.25, count: 6 },
-    rim: { colors: ['band1'], rows: 3, scallop: 0 },
-    cuffs: { colors: ['band2', 'band1'], from: 6, rows: 2 },
-    toe: 'band3',
-    forehead: 'chevron',
-    underside: true,
-    freckles: false,
-    tassel: 'band2',
-  },
-  C: {
-    rings: { colors: ['band1', 'band2'], rows: 2, gap: 3, from: 0.3, count: 9 },
-    rim: { colors: ['band2'], rows: 2, scallop: 1 },
-    cuffs: { colors: ['band2', 'band1'], from: 8, rows: 2 },
-    toe: null,
-    forehead: 'diamond',
-    underside: false,
-    freckles: true,
-    tassel: 'band2',
-  },
-}
+type Marks = typeof MARKS
+/** the parts whose underside is the light colour */
+const UNDER_NAMES = new Set(['barrel', 'belly', 'chest', 'shoulder', 'rump'])
 
 const HEAD_NAMES = new Set(['cranium', 'face', 'cheek', 'sheath', 'jaw', 'trunk'])
 /** above this head-local height the trunk's root is the face (painted as the head: the brow's motif runs over it) */
 const TRUNK_FACE = -0.08
-/** the forehead's motif (head-local): its centre height, half-height, the zig-zag's period and amplitude */
+/** the forehead's zig-zag (head-local): its centre height, half-height, period and amplitude */
 const BROW = { y: 0.22, half: 0.03, period: 0.2, amp: 0.045, front: 0.1 }
-/** the diamond (C): centre (head-local), half-width, half-height, and its fuchsia outline's width */
-const DIAMOND = { c: [0.34, 0.02] as [number, number], w: 0.2, h: 0.34, line: 0.22 }
-/** freckles: cream spots (radius, world) in a seeded scatter with a minimum gap */
-const FRECKLE = { r: 0.08, gap: 0.12 }
-
-/** The freckles' centres on the ears (in each ear's normalised u, v) and on the cheeks (head-local), seeded. */
-function freckleSpots(): { ear: [number, number][]; cheek: V3[] } {
-  let seed = 5
-  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-  const ear: [number, number][] = []
-  for (let i = 0; i < 400 && ear.length < 4; i++) {
-    // the ear's front-lower part (the depigmented edge of an Asian ear)
-    const u = 0.08 + rand() * 0.5
-    const v = 0.35 + rand() * 0.6
-    if (ear.every(([a, b]) => Math.hypot(a - u, b - v) > 0.34)) ear.push([u, v])
-  }
-  const cheek: V3[] = []
-  for (let i = 0; i < 400 && cheek.length < 3; i++) {
-    // (low on the face toward the trunk's root, well under the eye: a pale patch just under it read as a tear)
-    const x = 0.26 + rand() * 0.2
-    const y = -0.32 + rand() * 0.16
-    if (cheek.every((c) => Math.hypot(c[0] - x, c[1] - y) > 0.2)) cheek.push([x, y, 0])
-  }
-  return { ear, cheek }
-}
 
 /** Region layout. `jit` is ±half a tile per region cell, for the edges that step. */
-function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: readonly [Ear, Ear], spots: ReturnType<typeof freckleSpots>, sheathNear: (p: V3) => boolean): Region {
+function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: readonly [Ear, Ear], sheathNear: (p: V3) => boolean): Region {
   const name = part.name
   const [x, y, z] = p
   // (the tusk's root runs on inside the sheath: the sheath's skin stays skin)
@@ -876,7 +626,6 @@ function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: rea
   if (name === 'nail') return 'nail'
   if (name.startsWith('leg') || name === 'foot' || name === 'leg') {
     if (y < 0.022) return 'sole'
-    if (M.toe && y < M.cuffs.from * TILE_H - 2 * TILE_H) return M.toe
     const row = Math.floor((y / TILE_H - M.cuffs.from) / M.cuffs.rows)
     if (y >= M.cuffs.from * TILE_H && row < M.cuffs.colors.length) return M.cuffs.colors[row]!
     return 'body'
@@ -885,30 +634,15 @@ function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: rea
     const e = ears[name === 'earL' ? 0 : 1]
     const info: PartInfo = { t: 0, a: 0, r: 0 }
     part.info(x, y, z, info)
-    const q: V3 = sub(p, e.top)
-    const pu = dot(q, e.u)
-    const pv = dot(q, e.vv)
-    // the rim band, 1–2 tile rows in from the edge (scalloped inside for C)
+    // the rim band, two tile rows per colour in from the edge
     const rows = M.rim.rows * TILE_H
-    let inner = rows * M.rim.colors.length
-    if (M.rim.scallop) {
-      const th = Math.atan2(pv - e.size.v * 0.5, pu - e.size.u * 0.5)
-      inner = rows + 0.035 * Math.abs(Math.sin(th * 4.5))
-    }
+    const inner = rows * M.rim.colors.length
     const dIn = info.r
     const hinge = segDist(p, e.top, e.bottom).d < EAR_T.root + 0.02
     if (!hinge && dIn < inner) {
       const i = Math.max(0, Math.min(M.rim.colors.length - 1, Math.floor(dIn / rows)))
       return M.rim.colors[i]!
     }
-    if (M.freckles && info.a > 0) {
-      const nu = pu / e.size.u
-      const nv = pv / e.size.v
-      for (const [su, sv] of spots.ear) if (Math.hypot((nu - su) * e.size.u, (nv - sv) * e.size.v) < FRECKLE.r) return 'mark'
-    }
-    // the folded-over top edge (C) shows its underside: the rim's colour, so the fold reads as the ear's edge
-    const E = D.S.ear
-    if (E.fold > 0 && info.a < -0.004 && pv < E.foldTo * e.size.v * 0.85) return M.rim.colors[0]!
     // the cup (the face toward the head) in the light colour
     return info.a < -0.004 ? 'light' : 'body'
   }
@@ -917,11 +651,6 @@ function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: rea
   const l = D.hlocal(p)
   if (name === 'trunk' && l[1] < TRUNK_FACE) {
     const { s } = D.trunkS(p)
-    // C's diamond runs down onto the trunk's root
-    if (M.forehead === 'diamond') {
-      const r = diamond(l)
-      if (r) return r
-    }
     const R = M.rings
     const s0 = R.from * D.trunkLen
     const band = R.rows * TILE_H
@@ -933,44 +662,25 @@ function regionOf(D: Design, M: Marks, part: Part, p: V3, jit: number, ears: rea
     return 'body'
   }
   if (HEAD_NAMES.has(name)) {
-    if (name !== 'jaw') {
-      if (M.forehead === 'diamond') {
-        const r = diamond(l)
-        if (r) return r
-      } else if (l[0] > BROW.front && Math.abs(l[2]) < 0.26) {
-        // a zig-zag (A) or a chevron pointing down (B) across the forehead, two tile rows tall
-        const half = Math.max(BROW.half, TILE_H * 1.05) / D.HK
-        const zz = M.forehead === 'zigzag' ? BROW.amp * (Math.abs(((((l[2] / BROW.period + 0.25) % 1) + 1) % 1) * 2 - 1) * 2 - 1) : -0.45 * (0.3 - Math.abs(l[2])) + 0.07
-        const off = l[1] - (BROW.y + zz)
-        if (Math.abs(off) < half) return 'band2'
-        if (M.forehead === 'zigzag' && Math.abs(off - 2.2 * half) < half * 0.9) return 'band3'
-        if (M.forehead === 'chevron' && Math.abs(off - 2.2 * half) < half * 0.9) return 'band1'
-      }
-      if (M.freckles && Math.abs(l[2]) > 0.18) for (const c of spots.cheek) if (Math.hypot(l[0] - c[0], l[1] - c[1]) * D.HK < FRECKLE.r) return 'mark'
+    if (name !== 'jaw' && l[0] > BROW.front && Math.abs(l[2]) < 0.26) {
+      // a zig-zag across the forehead, two tile rows tall, a turquoise one over the marigold
+      const half = Math.max(BROW.half, TILE_H * 1.05) / D.HK
+      const zz = BROW.amp * (Math.abs(((((l[2] / BROW.period + 0.25) % 1) + 1) % 1) * 2 - 1) * 2 - 1)
+      const off = l[1] - (BROW.y + zz)
+      if (Math.abs(off) < half) return 'band2'
+      if (Math.abs(off - 2.2 * half) < half * 0.9) return 'band3'
     }
     return 'body'
   }
-  // the light underside: the barrel's lowest part, and on to the chest's
-  if (M.underside && (name === 'barrel' || name === 'chest' || name === 'shoulder' || name === 'rump')) {
-    const B = D.S.barrel
-    if (y + jit * 0.3 < B.c[1] - B.r[1] * 0.8 && x < D.S.foreX + 0.2 && x > D.S.hindX + 0.1) return 'light'
-  }
+  // the light underside: the belly's lower half, a rounded patch between the legs
+  const U = D.S.under
+  if (UNDER_NAMES.has(name) && ((x - U.c[0]) / U.r[0]) ** 2 + ((y + jit * 0.3 - U.c[1]) / U.r[1]) ** 2 < 1) return 'light'
   return 'body'
-}
-
-/** C's forehead diamond (head-local), with a fuchsia outline; null outside it */
-function diamond(l: V3): Region | null {
-  if (l[0] < 0.05) return null
-  const d = Math.abs(l[2]) / DIAMOND.w + Math.abs(l[1] - DIAMOND.c[1]) / DIAMOND.h
-  if (d < 1) return 'band1'
-  if (d < 1 + DIAMOND.line) return 'band2'
-  return null
 }
 
 function paint(D: Design, M: Marks, f: Field, parts: Part[], ears: readonly [Ear, Ear], min: V3, dims: V3): Tiles {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
-  const spots = freckleSpots()
   const all = [...parts, ears[0].part, ears[1].part]
   const sheaths = parts.filter((q) => (q.name !== 'tusk' && GROUP_OF[q.name] === 2) || q.name === 'trunk')
   const sheathNear = (p: V3) => sheaths.some((q) => q.dist(...p) < 0.012)
@@ -1009,7 +719,7 @@ function paint(D: Design, M: Marks, f: Field, parts: Part[], ears: readonly [Ear
         }
         if (!part) continue
         const jit = (hash(i, j, k, 1) - 0.5) * TILE_H
-        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(D, M, part, p, jit, ears, spots, sheathNear))
+        data[i + ni * (j + nj * k)] = REGIONS.indexOf(regionOf(D, M, part, p, jit, ears, sheathNear))
       }
   return { data, min, dims }
 }
@@ -1070,6 +780,7 @@ const POLL = (D: Design): V3 => D.hat([-0.3, 0.02, 0])
 /** skinning groups: parts that move together */
 const GROUP_OF: Record<string, number> = {
   barrel: 0,
+  belly: 0,
   shoulder: 0,
   rump: 0,
   chest: 0,
@@ -1251,7 +962,7 @@ function face(D: Design, f: Field, eyeScale: number, trunk: Part, tusks: Part[])
     nostrils.push(ellipsoid('nostril', c, NOSTRIL.r, 0, axes))
     nostrils.push(ellipsoid('nostril', add(add(c, tipUp, -NOSTRIL.tail), [0, 0, 1], side * 0.008), mul(NOSTRIL.r, 0.7), 0, axes))
   }
-  const fingers: Part[] = (D.S.fingers === 2 ? [1, -1] : [1]).map((s) => ellipsoid('trunk', add(add(endC, tipUp, s * last.r * 0.78), tipDir, 0.005), [0.03, 0.028, 0.04], 0, [tipUp, tipDir, [0, 0, 1]]))
+  const fingers: Part[] = [1, -1].map((s) => ellipsoid('trunk', add(add(endC, tipUp, s * last.r * 0.78), tipDir, 0.005), [0.03, 0.028, 0.04], 0, [tipUp, tipDir, [0, 0, 1]]))
 
   // the slit's mid-surface (head-local height at head-local x)
   const slitY = (x: number) => MOUTH.y + MOUTH.rise * (MOUTH.x0 - x)
@@ -1429,15 +1140,15 @@ function concat(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out
 }
 
-export function buildElefante(variant: ElefanteVariant, palette: ElefanteVariant, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Elefante {
-  const D = design(variant)
-  const M = MARKS[palette]
+export function buildElefante(flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Elefante {
+  const D = design()
+  const M = MARKS
   const eyeScale = D.S.eye * D.HK
   const { all: core, trunk, tusks } = bodyParts(D)
   const legs = LEGS.map((k) => legPart(D, k))
   const legParts = legs.map((l) => l.leg)
   const parts = [...core, ...legParts, ...legs.flatMap((l) => l.nails)]
-  const plain = elefanteField(D, core, legParts)
+  const plain = elefanteField(core, legParts)
   const ears = [earOf(D, plain, 1), earOf(D, plain, -1)] as const
   const F = face(D, plain, eyeScale, trunk, tusks)
   const f = F.carve(plain)
@@ -1482,7 +1193,7 @@ export function buildElefante(variant: ElefanteVariant, palette: ElefanteVariant
     return { b: bb, w: w[bb]! }
   }
   const out = simplify ? simplifyMesh(merged, simplify, lock) : merged
-  const flaps = bodyFlaps(D, out, tiles, flapSettings, boneAt, ears, PALETTES[palette])
+  const flaps = bodyFlaps(D, out, tiles, flapSettings, boneAt, ears, PALETTE)
   const joints = TRUNK_JOINTS.map((t) => D.trunkAt(t * D.trunkLen).p)
   const T = D.S.tail
   const pivots: V3[] = [
@@ -1514,11 +1225,11 @@ export function buildElefante(variant: ElefanteVariant, palette: ElefanteVariant
 }
 
 /** The build's inner pieces, for numeric checks (clearances, reach) run on the builder in Node. */
-export function elefanteParts(variant: ElefanteVariant) {
-  const D = design(variant)
+export function elefanteParts() {
+  const D = design()
   const { all: core, trunk, tusks } = bodyParts(D)
   const legs = LEGS.map((k) => legPart(D, k).leg)
-  const plain = elefanteField(D, core, legs)
+  const plain = elefanteField(core, legs)
   const ears = [earOf(D, plain, 1), earOf(D, plain, -1)] as const
   const F = face(D, plain, D.S.eye * D.HK, trunk, tusks)
   return { D, core, legs, plain, ears, trunk, tusks, F }
@@ -1717,13 +1428,9 @@ export interface EatKeys {
   /** the head's nod at the tuft and at the mouth */
   nod: [number, number]
 }
-export const EAT_KEYS: Record<ElefanteVariant, EatKeys> = {
-  A: { reach: [0.1, 0.05, -0.25, 0.27, -0.02, 0.05, 0.21], grasp: [0.4, -0.25, 0.05, -0.01, -0.43, -0.14, 0.21], mouth: [0.77, 0.23, -0.5, -1, -1.1, -1.2, -0.52], nod: [-0.06, 0.08] },
-  B: { reach: [0.26, -0.04, -0.28, 0.07, 0.07, -0.07, -0.18], grasp: [0.28, -0.03, -0.34, -0.01, 0, -0.12, -0.24], mouth: [0.84, 0.23, -0.47, -1, -1.1, -1.02, -1.08], nod: [-0.06, 0.08] },
-  C: { reach: [0.1, 0.05, -0.25, 0.28, -0.08, 0.1, 0.25], grasp: [0.4, -0.25, 0.05, 0.07, -0.55, -0.14, 0.26], mouth: [0.82, 0.13, -0.5, -1, -1.1, -1.21, -0.54], nod: [-0.06, 0.08] },
-}
-/** the grass tuft's height: B's short trunk ends at its knees, so its food is brought up to it (a taller clump) */
-export const TUFT_H: Record<ElefanteVariant, number> = { A: 0.34, B: 0.62, C: 0.34 }
+export const EAT_KEYS: EatKeys = { reach: [0.1, 0.05, -0.25, 0.27, -0.02, 0.05, 0.21], grasp: [0.4, -0.25, 0.05, -0.01, -0.43, -0.14, 0.21], mouth: [0.77, 0.23, -0.5, -1, -1.1, -1.2, -0.52], nod: [-0.06, 0.08] }
+/** the grass tuft's height */
+export const TUFT_H = 0.34
 /** how wide the jaw opens (rad): as the trunk feeds it, and chewing */
 export const JAW_OPEN = { feed: 0.5, chew: 0.15 }
 
@@ -1732,9 +1439,9 @@ export const JAW_OPEN = { feed: 0.5, chew: 0.15 }
  * round a bunch (–1.6 s), lifts it and curls up and under to the mouth while the jaw drops open (–3.0 s), feeds it in
  * (–3.5 s), then the jaw chews (forward-back and a little sideways) as the trunk goes back down (–5.6 s), a pause.
  */
-export function eatPose(t: number, headYaw = 0, a: ElefanteAmount = ELEFANTE_AMOUNT, v: ElefanteVariant = 'A'): ElefantePose {
+export function eatPose(t: number, headYaw = 0, a: ElefanteAmount = ELEFANTE_AMOUNT): ElefantePose {
   const u = (t * a.rate) % EAT
-  const K = EAT_KEYS[v]
+  const K = EAT_KEYS
   const T = EAT_T
   const rest = ZERO7()
   const trunk = keyedArr(

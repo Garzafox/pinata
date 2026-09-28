@@ -1,8 +1,6 @@
 // PROTOTYPE — el elefante on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|trumpet,
 // ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z: any camera; ";"
 // separates too, for the shoot script), with the animation panel.
-// ?variant=A|B|C picks the shape (also picked in the panel, which swaps the model in place) and ?palette=A|B|C the
-// colours (default: the variant's own), each pairing baked on its own (see ./elefante.ts).
 // Same paper, lights and eye as the fox, the vaca and the oso so they read as one world; `withfox` stands it next to
 // the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
@@ -20,7 +18,7 @@ import { grassTuft } from '../paper/grass'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
-import { type AnimControls, type AnimSpec, type AnimVariants, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -29,11 +27,11 @@ import {
   BONES,
   EAT,
   EAT_T,
-  ELEFANTE_VARIANTS,
+  ELEFANTE_PALETTE,
+  ELEFANTE_PAPER,
   type Elefante,
   type ElefanteAmount,
   type ElefantePose,
-  type ElefanteVariant,
   FROZEN,
   HEAD_BONE,
   MESH_SIMPLIFY,
@@ -45,8 +43,6 @@ import {
   applyPose,
   blinkAt,
   eatPose,
-  elefantePalette,
-  elefantePaper,
   idlePose,
   trumpetPose,
   walkPose,
@@ -115,7 +111,7 @@ const OUTLINE: OutlineFlapSettings = {
 const EYE_HIDE = -0.12
 
 const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
-/** a warm pale savanna straw the grey, pink and turquoise papers all read against */
+/** a warm pale savanna straw the grey paper reads against */
 const STRAW = '#efe8d4'
 
 const VIEWS: Record<ElefanteView, ViewConfig> = {
@@ -175,13 +171,13 @@ function flatMouth(material: THREE.Material) {
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
-function elefanteSkin(e: Elefante, palette: ElefanteVariant, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+function elefanteSkin(e: Elefante, paper: PaperMode, strips: StripLook, tiles: TileLook) {
   if (paper === 'strips') {
     const keepOff = e.eyes.map((q) => ({ p: q.p, r: 0.085 * e.eyeScale }))
-    const p = stripPaper(e.tiles, strips, elefantePaper(palette), { keepOff, bare: BARE })
+    const p = stripPaper(e.tiles, strips, ELEFANTE_PAPER, { keepOff, bare: BARE })
     return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
-  const { material, texture } = tileMaterial(e.tiles, tiles, elefantePaper(palette), { bare: BARE, ink: MOUTH_INK })
+  const { material, texture } = tileMaterial(e.tiles, tiles, ELEFANTE_PAPER, { bare: BARE, ink: MOUTH_INK })
   flatMouth(material)
   return {
     material: material as THREE.Material,
@@ -214,11 +210,11 @@ const ELEFANTE_ANIM: AnimSpec = {
   ],
 }
 
-type Clip = (t: number, headYaw: number, a: ElefanteAmount | undefined, v: ElefanteVariant) => ElefantePose
+type Clip = (t: number, headYaw: number, a: ElefanteAmount | undefined) => ElefantePose
 const CLIPS: Record<string, Clip> = {
   walk: (t, y, a) => walkPose(t, y, a),
   idle: (t, y, a) => idlePose(t, y, a),
-  eat: (t, y, a, v) => eatPose(t, y, a, v),
+  eat: (t, y, a) => eatPose(t, y, a),
   trumpet: (t, y, a) => trumpetPose(t, y, a),
 }
 
@@ -235,20 +231,16 @@ interface ModelProps {
   anim: AnimControls
 }
 
-function ElefanteBody({ variant, palette, mesh, ...props }: ModelProps & { variant: ElefanteVariant; palette: ElefanteVariant; mesh: ElefanteMesh }) {
-  const baked = useBaked('elefante', variant, palette, OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
-  // (a variant picked in the panel: the last model, with its own shape and colours, stays up until the new one has baked)
-  const last = useRef<{ e: Elefante; variant: ElefanteVariant; palette: ElefanteVariant } | null>(null)
-  if (baked && last.current?.e !== baked) last.current = { e: baked, variant, palette }
-  const shown = last.current
-  return shown ? <ElefanteModel {...props} e={shown.e} variant={shown.variant} palette={shown.palette} /> : null
+function ElefanteBody({ mesh, ...props }: ModelProps & { mesh: ElefanteMesh }) {
+  const baked = useBaked('elefante', OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  return baked ? <ElefanteModel {...props} e={baked} /> : null
 }
 
-function ElefanteModel({ cfg, freeze, at, e, variant, palette, paper, flaps, look, tileLook, anim }: ModelProps & { e: Elefante; variant: ElefanteVariant; palette: ElefanteVariant }) {
-  const colors = elefantePalette(palette)
+function ElefanteModel({ cfg, freeze, at, e, paper, flaps, look, tileLook, anim }: ModelProps & { e: Elefante }) {
+  const colors = ELEFANTE_PALETTE
   const eye = useMemo(() => eyeStyle(e.eyeScale, hex(colors.body), hex(colors.body.map((c) => c * 0.45) as [number, number, number])), [e, colors])
   const rig = useMemo(() => {
-    const skin = elefanteSkin(e, palette, paper, look, tileLook)
+    const skin = elefanteSkin(e, paper, look, tileLook)
     const pv = e.pivots
     // the bones, each at its pivot relative to its parent's
     const bones = BONES.map(() => new THREE.Bone())
@@ -291,7 +283,7 @@ function ElefanteModel({ cfg, freeze, at, e, variant, palette, paper, flaps, loo
       }
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, tipAttach: attach[TRUNK_BONE + TRUNK_BONES - 1]!, dispose }
-  }, [e, palette, paper, flaps, look, tileLook])
+  }, [e, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(() => () => e.body.dispose(), [e])
 
@@ -324,7 +316,7 @@ function ElefanteModel({ cfg, freeze, at, e, variant, palette, paper, flaps, loo
 
   // the eat clip's grass: a tuft in front of the fore feet where the trunk's tip reaches it, and a bunch riding the tip
   const grass = useMemo(() => {
-    const tuft = grassTuft({ x: e.tip[0] + 0.02, h: TUFT_H[variant] })
+    const tuft = grassTuft({ x: e.tip[0] + 0.02, h: TUFT_H })
     const bunch = grassTuft({ x: 0, h: 0.2 })
     // the bunch sticks out of the curled tip, its blades along the tip's end (rest pose)
     const holder = new THREE.Group()
@@ -338,7 +330,7 @@ function ElefanteModel({ cfg, freeze, at, e, variant, palette, paper, flaps, loo
       bunch.dispose()
     }
     return { tuft, bunch, holder, dispose }
-  }, [e, variant])
+  }, [e])
   // (attached in an effect, not the memo: a memo run twice would leave a stray bunch on the tip)
   useEffect(() => {
     rig.tipAttach.add(grass.holder)
@@ -355,7 +347,7 @@ function ElefanteModel({ cfg, freeze, at, e, variant, palette, paper, flaps, loo
     const fn = CLIPS[clip]!
     // frozen: the standing pose, or the clip held at ?at= (key poses for screenshots)
     const time = freeze ? (at ?? 0) : anim.time
-    const pose = freeze && at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : fn(time, cfg.headYaw, freeze ? undefined : amount, variant)
+    const pose = freeze && at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : fn(time, cfg.headYaw, freeze ? undefined : amount)
     applyPose(rig.bones, pose, e)
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
@@ -416,9 +408,6 @@ const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, density: 700, lift: 0.46,
 
 export function ElefanteStage({
   view,
-  variant,
-  onVariant,
-  palette,
   freeze,
   paper,
   flaps,
@@ -430,11 +419,6 @@ export function ElefanteStage({
   target,
 }: {
   view: ElefanteView
-  variant: ElefanteVariant
-  /** a variant picked in the panel (the route puts it in ?variant=) */
-  onVariant: (v: ElefanteVariant) => void
-  /** the colours (default: the variant's own) */
-  palette?: ElefanteVariant
   freeze: boolean
   paper: PaperMode
   flaps?: boolean
@@ -455,9 +439,8 @@ export function ElefanteStage({
     }
     return { ...VIEWS[view], cam: v(cam) ?? VIEWS[view].cam, target: v(target) ?? VIEWS[view].target }
   }, [view, cam, target])
-  const variants = useMemo<AnimVariants>(() => ({ options: ELEFANTE_VARIANTS, value: variant, onChange: (k) => onVariant(k as ElefanteVariant) }), [variant, onVariant])
   // frozen (screenshots): no panel, the standing pose
-  const { controls: anim, panel } = useAnimControls(ELEFANTE_ANIM, { hidden: freeze, clip, variants })
+  const { controls: anim, panel } = useAnimControls(ELEFANTE_ANIM, { hidden: freeze, clip })
   const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
@@ -469,13 +452,12 @@ export function ElefanteStage({
   const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
   return (
     <div className={s.page} style={{ background: cfg.bg }}>
-      {/* (no variant in the key: picking one swaps the model inside the running canvas) */}
       <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 80 }}>
         <color attach="background" args={[cfg.bg]} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#eadfcf', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <ElefanteBody cfg={cfg} freeze={freeze} at={at} variant={variant} palette={palette ?? variant} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        <ElefanteBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
         {cfg.fox && (
           <group position={cfg.fox}>
             <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
