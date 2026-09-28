@@ -29,7 +29,16 @@ const shots = specs.map((s) => {
   return { name, query, walk: how === 'walk', clip }
 })
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
+// macOS: the installed Chrome on Metal. Elsewhere (a Linux container): PINATA_CHROME or Playwright's Chromium, WebGL
+// through SwiftShader.
+const browser = await chromium.launch(
+  process.platform === 'darwin'
+    ? { channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] }
+    : {
+        executablePath: process.env.PINATA_CHROME ?? '/opt/pw-browsers/chromium',
+        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+      },
+)
 let errors = 0
 
 /** A page at `query`, once its baked model has arrived and a few seconds have passed for the scene to settle. */
