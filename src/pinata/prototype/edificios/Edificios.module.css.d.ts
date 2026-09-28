@@ -3,6 +3,7 @@ declare const classes: {
   readonly "bar": string
   readonly "hud": string
   readonly "page": string
+  readonly "prompt": string
   readonly "row": string
   readonly "time": string
   readonly "views": string

@@ -7,13 +7,16 @@
 // landmark effects (./fx) on any variant that tags its vertices (types.ts, the fx contract): the rise from the map
 // (R) and the pop-up (U), replayable, with clockwork sounds (M mutes), and the night lighting. ?t=, ?look= and
 // ?intro= fix them for screenshots; window.__fx (dev) freezes an intro part-way.
+// Walk mode (G, or the Walk button): the gardener walks round the outside (WASD / arrows, Shift runs, at the Speed
+// slider's pace, ?speed=) on the floors and round the solids the blueprint gives (./walk), and rides the inclines'
+// cabins (Space in a boarding zone); the camera follows it. G again, or a view key, goes back to the views.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { DebugHandle } from '../jardin/common'
-import { Gardener, newGardener } from '../jardin/gardener'
+import { Follow, Gardener, newGardener } from '../jardin/gardener'
 import { leafMaterial } from '../jardin/leafGround'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { Heightfield } from '../jardin/terrain'
@@ -31,6 +34,10 @@ import { Clockwork, soundEvents } from './fx/sound'
 import { hasFx } from './fx/tag'
 import { GARDEN_VIEW } from './horno3/info'
 import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { WalkLayer } from './walk/Walk'
+import { cabinMaterials } from './walk/cabin'
+import { Rides } from './walk/rides'
+import { WalkWorld } from './walk/world'
 import s from './Edificios.module.css'
 
 const MODULES = import.meta.glob<{ default: BuildingVariant }>('./*/variants/*.ts')
@@ -158,20 +165,44 @@ function TimeSlider({ clock }: { clock: DayClock }) {
 }
 
 /** moves the camera to a view when it changes */
-function ViewCamera({ view, controls }: { view: ViewKey; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null> }) {
+function ViewCamera({ view, walk, controls }: { view: ViewKey; walk: boolean; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null> }) {
   const camera = useThree((st) => st.camera)
   useEffect(() => {
+    // walking, the camera follows the gardener; back from a walk, the view again
+    if (walk) return
     const v = CAMERAS[view]
     camera.position.set(...v.cam)
     controls.current?.target.set(...v.target)
     controls.current?.update()
-  }, [view, camera, controls])
+  }, [view, walk, camera, controls])
   return null
 }
 
-export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode }) {
+/** walk mode's pace, 0.5× … 8× on a doubling scale; it gives the focus back on release, so the keys walk again */
+function SpeedSlider({ speed, onChange }: { speed: number; onChange: (v: number) => void }) {
+  return (
+    <label className={s.time}>
+      <span>{speed < 1 ? speed.toFixed(2) : speed.toFixed(1)}×</span>
+      <input
+        type="range"
+        min={-1}
+        max={3}
+        step={0.25}
+        value={Math.log2(speed)}
+        onChange={(e) => onChange(2 ** Number(e.currentTarget.value))}
+        onPointerUp={(e) => e.currentTarget.blur()}
+        onKeyUp={(e) => e.key !== 'Tab' && e.currentTarget.blur()}
+        aria-label="Walking speed"
+      />
+    </label>
+  )
+}
+
+export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1 }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number }) {
   const { variant: v, built, ms, error } = useVariant(building, variant)
   const [view, setView] = useState<ViewKey>('mid')
+  const [walk, setWalk] = useState(false)
+  const [prompt, setPrompt] = useState('')
   const clock = useDayClock(time ?? 12)
   const [look, setLook] = useState<NightLook>(initialLook ?? 'photo')
   const [sound, setSound] = useState(true)
@@ -185,13 +216,15 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   useEffect(() => () => clockwork.stop(), [clockwork])
   // ?intro= plays once each build (silently: sound needs a click or a key); a new rig for the same building (a hot
   // update) keeps whatever intro is playing or frozen
+  const walking = useRef(walk)
+  walking.current = walk
   useEffect(() => {
-    if (rig && initialIntro && initialIntro !== 'off') intro.play(initialIntro)
+    if (rig && initialIntro && initialIntro !== 'off' && !walking.current) intro.play(initialIntro)
     else if (!rig) intro.stop()
   }, [rig, initialIntro, intro])
   /** replays an intro, from a click or a key (so the clockwork may sound) */
   const play = (mode: IntroMode) => {
-    if (!rig) return
+    if (!rig || walk) return
     intro.play(mode)
     if (clockwork.arm()) clockwork.start(soundEvents(rig.schedule, mode === 'rise' ? 'rise' : 'popup'))
   }
@@ -211,7 +244,13 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   }, [rig, intro, clock])
   const leaf = useMemo(() => leafMaterial('B'), [])
   const ground = useMemo(groundGeometry, [])
-  const field = useMemo(() => new Heightfield(), [])
+  // the walkable world (filled from the blueprint by WalkLayer); the gardener's plot field reads its floors too
+  const world = useMemo(() => new WalkWorld(), [])
+  const field = useMemo(() => {
+    const f = new Heightfield()
+    f.at = (x, z) => world.ground(x, z)
+    return f
+  }, [world])
   const perf = usePerf()
   const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null)
   const gardener = useMemo(() => {
@@ -220,6 +259,27 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     g.yaw = Math.PI / 2
     return g
   }, [])
+  const rides = useMemo(() => new Rides(world, gardener), [world, gardener])
+  const cabinMats = useMemo(cabinMaterials, [])
+  // the cabins light up with the building at night (their vertices carry the ride's part)
+  useLayoutEffect(() => {
+    if (rig) for (const m of Object.values(cabinMats)) patchFx(m, rig)
+  }, [rig, cabinMats])
+  /** into or out of walk mode: an intro stops, and back out the orbit's limits and the view return */
+  const setWalking = (on: boolean) => {
+    if (on === walk) return
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    if (on) intro.stop()
+    else {
+      const c = controls.current as unknown as { minDistance: number; maxDistance: number } | null
+      if (c) {
+        c.minDistance = 3
+        c.maxDistance = 1200
+      }
+    }
+    setWalk(on)
+  }
+  const setSpeed = (v: number) => navigate({ to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant, speed: Math.round(v * 100) / 100 }), replace: true })
   // the sun's shadow patch takes in the whole landmark: centred on its site, its half-size the site's radius and a
   // margin for the long evening shadows, on a 4096 map (~6 cm a texel)
   const sun = useMemo(() => ({ pos: new THREE.Vector3(0, 0, 20) }), [])
@@ -235,17 +295,21 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
-      if (e.key === 'ArrowLeft') go(-1)
-      if (e.key === 'ArrowRight') go(1)
+      // walking, the arrows walk (the ◀ ▶ bar still switches)
+      if (e.key === 'ArrowLeft' && !walk) go(-1)
+      if (e.key === 'ArrowRight' && !walk) go(1)
       const n = Number(e.key)
       if (n >= 1 && n <= VIEWS.length) {
         intro.sweep = false
+        setWalking(false)
         setView(VIEWS[n - 1]!)
       }
       const k = e.key.toLowerCase()
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (k === 'g') setWalking(!walk)
       if (k === 't') dayNight()
       if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
+      // (the intros are ignored while walking: play() says no)
       if (k === 'r') play('rise')
       if (k === 'u') play('popup')
       if (k === 'm') setSound((x) => !x)
@@ -274,10 +338,13 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         )}
         {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={CAMERAS.mid} />}
         <group userData={{ perf: 'gardener' }}>
-          <Gardener state={gardener} field={field} blocked={() => false} active={false} outfit={outfit} world={{ ground: () => 0, walkable: () => false }} />
+          <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={world.gardenerWorld} speed={speed} />
         </group>
+        {/* (Follow before the walk layer: the layer keeps the camera inside a room after Follow has moved it) */}
+        {walk && <Follow state={gardener} explore controls={controls as never} />}
+        <WalkLayer building={building} gardener={gardener} world={world} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} onPrompt={setPrompt} />
         <OrbitControls ref={controls as never} makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={1200} enableDamping />
-        <ViewCamera view={view} controls={controls} />
+        <ViewCamera view={view} walk={walk} controls={controls} />
         <PerfProbe perf={perf} />
         <DebugHandle />
       </Canvas>
@@ -294,11 +361,26 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         )}
         <div className={s.views}>
           {VIEWS.map((k, n) => (
-            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
+            <button
+              key={k}
+              type="button"
+              aria-pressed={!walk && view === k}
+              onClick={() => {
+                setWalking(false)
+                setView(k)
+              }}
+            >
               {n + 1} · {k === 'close' ? 'at the base' : k === 'mid' ? 'across the plaza' : k === 'far' ? 'from the garden' : 'drone'}
             </button>
           ))}
         </div>
+        <div className={s.row}>
+          <button type="button" aria-pressed={walk} onClick={() => setWalking(!walk)} title="Walk the gardener round the outside (G)">
+            Walk
+          </button>
+          {walk && <SpeedSlider speed={speed} onChange={setSpeed} />}
+        </div>
+        {walk && prompt && <p className={s.prompt}>{prompt}</p>}
         <div className={s.row}>
           <TimeSlider clock={clock} />
           <button type="button" onClick={() => clock.dusk()}>
@@ -318,10 +400,10 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         </div>
         <div className={s.row}>
           <span>Intro</span>
-          <button type="button" disabled={!rig} onClick={() => play('rise')}>
+          <button type="button" disabled={!rig || walk} onClick={() => play('rise')}>
             Rise
           </button>
-          <button type="button" disabled={!rig} onClick={() => play('popup')}>
+          <button type="button" disabled={!rig || walk} onClick={() => play('popup')}>
             Pop-up
           </button>
           <button type="button" aria-pressed={sound} onClick={() => setSound((x) => !x)} title="Clockwork sounds (M)">
@@ -329,7 +411,11 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           </button>
           {!rig && built && <em>no fx tags on this variant</em>}
         </div>
-        <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
+        {walk ? (
+          <p>WASD / arrows: walk · Shift: run · Space: jump in (at a cabin) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf</p>
+        ) : (
+          <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · G: walk · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
+        )}
       </div>
       {import.meta.env.DEV && (
         <div className={s.bar}>

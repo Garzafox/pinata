@@ -22,6 +22,9 @@ export interface GardenerState {
   pos: THREE.Vector3
   goal: THREE.Vector3 | null
   yaw: number
+  /** while set, something else carries the gardener (a ride, a hop into it): it skips its own walking and its
+   *  easing onto the ground, stands where `pos` and `yaw` put it, and plays `clip` (idle by default) */
+  ride?: { clip?: string }
 }
 export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
 
@@ -39,6 +42,7 @@ export function Gardener({
   active,
   outfit,
   world,
+  speed = 1,
 }: {
   state: GardenerState
   field: Heightfield
@@ -49,6 +53,8 @@ export function Gardener({
   outfit: Outfit
   /** the park round the plot (see World) */
   world?: World
+  /** scales its walking and running (1 by default) */
+  speed?: number
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
@@ -80,6 +86,13 @@ export function Gardener({
     if (!g) return
     const s = state
     const k = keys.current
+    if (s.ride) {
+      anim.clip = s.ride.clip ?? 'idle'
+      anim.speed = 1
+      g.position.copy(s.pos)
+      g.rotation.y = s.yaw
+      return
+    }
     // keys walk relative to where the camera looks; a tap's goal otherwise
     let mx = 0
     let mz = 0
@@ -104,12 +117,12 @@ export function Gardener({
     }
     const len = Math.hypot(mx, mz)
     if (len > 1e-4) {
-      const speed = k.has('shift') ? RUN : WALK
+      const pace = (k.has('shift') ? RUN : WALK) * speed
       const want = Math.atan2(-mz, mx)
       let turn = want - s.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
       s.yaw += turn * Math.min(1, dt * 10)
-      const step = Math.min(speed * dt, s.goal ? len : Infinity)
+      const step = Math.min(pace * dt, s.goal ? len : Infinity)
       const nx = s.pos.x + (mx / len) * step
       const nz = s.pos.z + (mz / len) * step
       // slide along what's in the way rather than stopping dead
@@ -120,7 +133,7 @@ export function Gardener({
       anim.clip = 'walk'
       // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
       // (a long skirt) must step faster for the same ground speed, or the feet slide
-      anim.speed = speed / (WALK * BODIES[outfit.body].size[1] * strideOf(outfit))
+      anim.speed = pace / (WALK * BODIES[outfit.body].size[1] * strideOf(outfit))
     } else {
       anim.clip = 'idle'
       anim.speed = 1

@@ -1,0 +1,270 @@
+// PROTOTYPE — the rideable inclines on the stage (walk mode): a ride is a straight path for a level cabin between two
+// stops, a boarding zone at each end, and the spot on the floor there the gardener hops out onto. Space in a zone
+// hops the gardener in (a short arc) and the cabin carries it to the other end, where it hops out; if the cabin is at
+// the far end, Space calls it first (it comes down empty) and the gardener boards when it arrives. The cabin keeps its
+// floor level; its uphill underside runs just clear of the incline's lattice (on the top chords, or inside it). The
+// ride holds the gardener through GardenerState.ride, so the gardener skips its own walking while it's carried.
+//
+// Horno 3 has two (HORNO3_RIDES): the skip bridge's glazed elevator, from the skip pit to the furnace's top deck (the
+// cabin rides on the bridge's top chords, since the glass shaft ends under the deck), and the standalone conveyor
+// truss, from its concrete foot into the head house at the end of the stair tower's arm (inside the lattice; the head
+// house's floor is the landing, a room of its own).
+import type { GardenerState } from '../../jardin/gardener'
+import { type Part, type V2, type V3, memberAxes } from '../horno3/blueprint'
+import type { BuildingKey } from '../types'
+import type { WalkWorld } from './world'
+
+/** the cabin: half its width (across the incline), half its depth (along it, level), its height */
+export const CABIN = { hw: 1.1, hd: 0.85, h: 2.3 }
+/** a hop in or out (s at 1×) and its arc's rise over the straight line (m) */
+const HOP_S = 0.75
+const HOP_RISE = 1.7
+/** a boarding zone's radius round its exit spot (m), and how far off its floor's level the walker may be */
+const ZONE_R = 3.2
+const ZONE_DY = 1.2
+
+export interface RideDef {
+  id: string
+  name: string
+  /** the part the cabin belongs to (its fx tag) */
+  part: number
+  /** the cabin's floor centre at the bottom and top stops */
+  stops: [V3, V3]
+  /** uphill, level (unit x, z) */
+  uphill: V2
+  /** the incline's angle (rad), for the cabin's carriage */
+  angle: number
+  /** where the gardener lands hopping out, at the bottom and the top */
+  exits: [V3, V3]
+  /** the ride's time at 1× (s) */
+  seconds: number
+}
+
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+/**
+ * A ride up an incline member (from → to, its lattice `depth` thick): the cabin rides `on` its top chords or `in`
+ * it, from where its floor is at `bottomY` to `topY` (or where its carriage reaches the member's top end, on top).
+ */
+function inclineRide(world: WalkWorld, o: { id: string; name: string; part: number; from: V3; to: V3; depth: number; on: 'top' | 'inside'; bottomY: number; topY: number }): RideDef | null {
+  const { a, w, n: n0, len } = memberAxes(o.from, o.to)
+  void w
+  const n: V3 = n0[1] < 0 ? [-n0[0], -n0[1], -n0[2]] : n0
+  const hl = Math.hypot(a[0], a[2])
+  const uphill: V2 = [a[0] / hl, a[2] / hl]
+  const { hw, hd, h } = CABIN
+  void hw
+  // how far the level cabin reaches across the incline (from its centre, toward the lattice)
+  const nHalf = hd * Math.hypot(n[0], n[2]) + (h / 2) * n[1]
+  const off = o.on === 'top' ? o.depth / 2 + nHalf + 0.12 : -o.depth / 2 + nHalf + 0.1
+  // the cabin's floor centre at s along the member
+  const floor = (s: number): V3 => add(add(add(o.from, a, s), n, off), [0, -h / 2, 0])
+  const sFor = (y: number) => (y - floor(0)[1]) / a[1]
+  const s0 = sFor(o.bottomY)
+  let s1 = sFor(o.topY)
+  // on top, the carriage (the cabin's uphill underside) stays on the chords
+  if (o.on === 'top') s1 = Math.min(s1, len + hd * hl + (h / 2) * a[1] - 0.3)
+  const stops: [V3, V3] = [floor(s0), floor(s1)]
+  // the exits: the first clear floor beyond each end of the cabin, at that end's level, and a step on
+  const exit = (from: V3, dir: 1 | -1, y: number): V3 | null => {
+    for (let d = hd + 0.4; d < hd + 8; d += 0.1) {
+      const x = from[0] + uphill[0] * d * dir
+      const z = from[2] + uphill[1] * d * dir
+      const f = world.floorAt(x, z, y)
+      if (f === null || Math.abs(f - y) > 0.7 || world.solidAt(x, z, f)) continue
+      // a step further, if that's clear too
+      for (const more of [1.2, 0.8, 0.4, 0]) {
+        const x2 = x + uphill[0] * more * dir
+        const z2 = z + uphill[1] * more * dir
+        const f2 = world.floorAt(x2, z2, f)
+        if (f2 !== null && Math.abs(f2 - f) < 0.3 && !world.solidAt(x2, z2, f2)) return [x2, f2, z2]
+      }
+    }
+    return null
+  }
+  const down = exit(stops[0], -1, 0.12)
+  const up = exit(stops[1], 1, o.topY)
+  if (!down || !up) {
+    console.warn(`[edificios walk] ${o.id}: no floor to step off at the ${down ? 'top' : 'bottom'}`)
+    return null
+  }
+  const path = Math.hypot(stops[1][0] - stops[0][0], stops[1][1] - stops[0][1], stops[1][2] - stops[0][2])
+  return { id: o.id, name: o.name, part: o.part, stops, uphill, angle: Math.asin(a[1]), exits: [down, up], seconds: Math.min(15, Math.max(10, path / 5.5)) }
+}
+
+/** Horno 3's two rides, from its blueprint */
+function horno3Rides(parts: readonly Part[], world: WalkWorld): RideDef[] {
+  const find = <K extends Part['kind']>(id: string, kind: K) => {
+    const i = parts.findIndex((p) => p.id === id && p.kind === kind)
+    return i < 0 ? null : { i, p: parts[i] as Extract<Part, { kind: K }> }
+  }
+  const out: RideDef[] = []
+  const shaft = find('skip-elevator', 'beam')
+  const bridge = find('skip-bridge', 'truss')
+  const pit = find('skip-pit', 'box')
+  const top = find('top-deck', 'deck')
+  if (shaft && bridge && pit && top) {
+    const r = inclineRide(world, { id: 'skip', name: 'the skip bridge', part: shaft.i, from: shaft.p.from, to: shaft.p.to, depth: bridge.p.depth, on: 'top', bottomY: pit.p.at[1] + pit.p.size[1], topY: top.p.y })
+    if (r) out.push(r)
+  }
+  const truss = find('lone-truss', 'truss')
+  const foot = find('lone-foot', 'box')
+  const head = find('conveyor-head-floor', 'deck')
+  if (truss && foot && head) {
+    const r = inclineRide(world, { id: 'conveyor', name: 'the conveyor', part: truss.i, from: truss.p.from, to: truss.p.to, depth: truss.p.depth, on: 'inside', bottomY: foot.p.at[1] + foot.p.size[1], topY: head.p.y + 0.05 })
+    if (r) out.push(r)
+  }
+  return out
+}
+
+export const RIDES: Record<BuildingKey, (parts: readonly Part[], world: WalkWorld) => RideDef[]> = { horno3: horno3Rides }
+
+type Phase = { k: 'park' } | { k: 'move'; from: 0 | 1; to: 0 | 1; p: number; carry: boolean; board: boolean }
+
+interface Hop {
+  ride: number
+  /** into the cabin at `end`, or out of it onto that end's exit */
+  into: boolean
+  end: 0 | 1
+  from: V3
+  to: V3
+  t: number
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t)
+const yawOf = (x: number, z: number) => Math.atan2(-z, x)
+
+/** the rides' state: where each cabin is, and the gardener's hop or ride */
+export class Rides {
+  defs: RideDef[] = []
+  /** each cabin's place along its path, 0 bottom … 1 top */
+  u: number[] = []
+  phase: Phase[] = []
+  hop: Hop | null = null
+  /** the ride carrying the gardener, if any */
+  riding = -1
+  /** the line the HUD shows */
+  prompt = ''
+  constructor(
+    private world: WalkWorld,
+    private g: GardenerState,
+  ) {}
+
+  setDefs(defs: RideDef[]) {
+    this.defs = defs
+    this.u = defs.map(() => 0)
+    this.phase = defs.map(() => ({ k: 'park' }))
+    this.hop = null
+    this.riding = -1
+    if (this.g.ride) this.g.ride = undefined
+  }
+
+  /** a cabin's floor centre now */
+  cabinAt(i: number): V3 {
+    const d = this.defs[i]!
+    return lerp(d.stops[0], d.stops[1], this.u[i]!)
+  }
+
+  /** the ride and end whose boarding zone the free gardener stands in */
+  zone(): { ride: number; end: 0 | 1 } | null {
+    if (this.hop || this.riding >= 0) return null
+    const p = this.g.pos
+    for (let i = 0; i < this.defs.length; i++)
+      for (const end of [0, 1] as const) {
+        const e = this.defs[i]!.exits[end]
+        if (Math.hypot(p.x - e[0], p.z - e[2]) < ZONE_R && Math.abs(this.world.level - e[1]) < ZONE_DY) return { ride: i, end }
+      }
+    return null
+  }
+
+  /** Space: jump in, or call the cabin */
+  press() {
+    const z = this.zone()
+    if (!z) return
+    const ph = this.phase[z.ride]!
+    const at = this.u[z.ride]!
+    if (ph.k === 'park' && at === z.end) this.hopIn(z.ride, z.end)
+    else if (ph.k === 'park') this.phase[z.ride] = { k: 'move', from: at as 0 | 1, to: z.end, p: 0, carry: false, board: true }
+    else if (ph.k === 'move' && !ph.carry && ph.to === z.end) ph.board = true
+  }
+
+  private hopIn(ride: number, end: 0 | 1) {
+    const p = this.g.pos
+    this.hop = { ride, into: true, end, from: [p.x, p.y, p.z], to: this.cabinAt(ride), t: 0 }
+    this.g.goal = null
+    this.g.ride = { clip: 'idle' }
+  }
+
+  /** one frame: the cabins move, the hop arcs, the carried gardener follows its cabin */
+  update(dt: number, speed: number) {
+    const g = this.g
+    for (let i = 0; i < this.defs.length; i++) {
+      const ph = this.phase[i]!
+      if (ph.k !== 'move') continue
+      const d = this.defs[i]!
+      ph.p = Math.min(1, ph.p + (dt * speed) / d.seconds)
+      this.u[i] = ph.from + (ph.to - ph.from) * ease(ph.p)
+      if (ph.p < 1) continue
+      this.u[i] = ph.to
+      this.phase[i] = { k: 'park' }
+      if (ph.carry) {
+        // arrived: hop out onto the landing
+        const c = this.cabinAt(i)
+        this.riding = -1
+        this.hop = { ride: i, into: false, end: ph.to, from: c, to: d.exits[ph.to], t: 0 }
+      } else if (ph.board) {
+        const z = this.zone()
+        if (z && z.ride === i && z.end === ph.to) this.hopIn(i, ph.to)
+      }
+    }
+    const h = this.hop
+    if (h) {
+      h.t = Math.min(1, h.t + (dt * Math.min(2, Math.max(1, speed))) / HOP_S)
+      const q = lerp(h.from, h.to, h.t)
+      g.pos.set(q[0], q[1] + HOP_RISE * 4 * h.t * (1 - h.t), q[2])
+      const dx = h.to[0] - h.from[0]
+      const dz = h.to[2] - h.from[2]
+      if (Math.hypot(dx, dz) > 0.05) g.yaw = yawOf(dx, dz)
+      if (h.t >= 1) {
+        this.hop = null
+        if (h.into) {
+          // aboard: off to the other end
+          const to = (1 - h.end) as 0 | 1
+          this.riding = h.ride
+          this.phase[h.ride] = { k: 'move', from: h.end, to, p: 0, carry: true, board: false }
+          const d = this.defs[h.ride]!
+          g.yaw = yawOf(d.uphill[0] * (to ? 1 : -1), d.uphill[1] * (to ? 1 : -1))
+        } else {
+          g.ride = undefined
+          this.world.place(h.to[0], h.to[1], h.to[2])
+        }
+      }
+    }
+    if (this.riding >= 0) {
+      const c = this.cabinAt(this.riding)
+      g.pos.set(c[0], c[1], c[2])
+    }
+    // the cabins block the walker where they stand
+    this.world.dynamic = this.defs.map((d, i) => {
+      const c = this.cabinAt(i)
+      return { k: 'rect' as const, cx: c[0], cz: c[2], ux: d.uphill[1], uz: -d.uphill[0], hu: CABIN.hw, hv: CABIN.hd, y0: c[1] - 0.3, y1: c[1] + CABIN.h }
+    })
+    this.prompt = this.say()
+  }
+
+  private say() {
+    if (this.riding >= 0) {
+      const ph = this.phase[this.riding]!
+      return `Riding ${ph.k === 'move' && ph.to === 1 ? 'up' : 'down'} ${this.defs[this.riding]!.name}…`
+    }
+    if (this.hop) return ''
+    const z = this.zone()
+    if (!z) return ''
+    const d = this.defs[z.ride]!
+    const ph = this.phase[z.ride]!
+    if (ph.k === 'move') return `The cabin is coming ${ph.to === 1 ? 'up' : 'down'} ${d.name}…`
+    if (this.u[z.ride] === z.end) return `Space: jump in (${d.name}, ${z.end ? 'down' : 'up'})`
+    return `Space: call the cabin (${d.name})`
+  }
+}

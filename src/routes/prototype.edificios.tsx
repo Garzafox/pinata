@@ -15,6 +15,8 @@ export const Route = createFileRoute('/prototype/edificios')({
     t: z.number().min(0).max(24).optional().catch(undefined),
     look: z.enum(LOOKS).optional().catch(undefined),
     intro: z.enum(INTROS).optional().catch(undefined),
+    // walk mode's pace (0.5× … 8×)
+    speed: z.number().min(0.5).max(8).optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Edificios — prototype' }] }),
   ssr: false,
@@ -22,6 +24,6 @@ export const Route = createFileRoute('/prototype/edificios')({
 })
 
 function Page() {
-  const { b, variant, t, look, intro } = Route.useSearch()
-  return <Edificios building={b} variant={variant} time={t} look={look} intro={intro} />
+  const { b, variant, t, look, intro, speed } = Route.useSearch()
+  return <Edificios building={b} variant={variant} time={t} look={look} intro={intro} speed={speed} />
 }

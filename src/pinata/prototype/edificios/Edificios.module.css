@@ -132,3 +132,12 @@
   flex: 1;
   accent-color: #2b1d16;
 }
+
+/* walk mode: the boarding prompt */
+.prompt {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #2b1d16;
+  color: #fff8ee;
+  font-weight: 600;
+}
