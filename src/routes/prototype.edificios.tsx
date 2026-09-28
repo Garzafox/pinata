@@ -10,7 +10,7 @@ import { BUILDINGS, INTROS, LOOKS, VARIANTS } from '~/pinata/prototype/edificios
 export const Route = createFileRoute('/prototype/edificios')({
   validateSearch: z.object({
     b: z.enum(BUILDINGS).catch('horno3'),
-    variant: z.enum(VARIANTS).catch('A'),
+    variant: z.enum(VARIANTS).catch('L'),
     // the time of day (hours), the night look and the intro, for deterministic screenshots
     t: z.number().min(0).max(24).optional().catch(undefined),
     look: z.enum(LOOKS).optional().catch(undefined),
