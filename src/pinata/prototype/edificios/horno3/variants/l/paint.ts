@@ -60,9 +60,9 @@ export const PAINT = {
   green: { tile: [1.3, 1.3], color: '#8cbc5a', alt: '#7aa94c', share: 0.45, spread: 0.05, gap: 0.85 },
   white: { tile: [1.6, 1.2], color: '#eeeae0', alt: '#e4dfd4', share: 0.3, spread: 0.03, gap: 0.9 },
   rock: { tile: [0.7, 0.5], color: '#8e857a', alt: '#7c7369', share: 0.4, spread: 0.06, gap: 0.75 },
-  // glass (its own glossy mesh, opaque tinted paper): the gaps are the mullions
-  glass: { tile: [1.6, 2.4], color: '#7f9ca8', spread: 0.04, gap: 0.3 },
-  skylight: { tile: [1.4, 1.4], color: '#a7bcb2', spread: 0.04, gap: 0.45 },
+  // glass (its own glossy mesh, see-through up close, solid far off): the gaps are the mullions
+  glass: { tile: [1.6, 2.4], color: '#a9c7d1', spread: 0.04, gap: 0.3 },
+  skylight: { tile: [1.4, 1.4], color: '#c3d3c9', spread: 0.04, gap: 0.45 },
 } satisfies Record<string, Paint>
 
 export type PaintKey = keyof typeof PAINT

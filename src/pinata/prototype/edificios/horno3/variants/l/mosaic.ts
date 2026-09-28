@@ -90,15 +90,26 @@ const COLOR = /* glsl */ `
 }
 `
 
-/** the mosaic paper for a sheet's mesh; `glass` is glossy tinted paper (the gaps read as mullions). It's opaque: see-through,
- * the front and back walls' tiles and the floor behind slid across each other and shimmered from a distance */
+const GLASS_NEAR = 45
+const GLASS_FAR = 110
+const GLASS = `
+float gFar = smoothstep(${GLASS_NEAR.toFixed(1)}, ${GLASS_FAR.toFixed(1)}, length(vViewPosition));
+diffuseColor.a = mix(0.62, 1.0, gFar);
+diffuseColor.rgb *= mix(1.0, 0.74, gFar); // as dark as the see-through glass looked over the room behind it
+`
+
+/** the mosaic paper for a sheet's mesh; `glass` is glossy tinted paper (the gaps read as mullions), see-through up close
+ * and turning solid with distance (GLASS_NEAR → GLASS_FAR m): see-through from afar, the far walls' tiles and the floor
+ * behind slid across each other and shimmered. Glass draws its front faces only and writes depth, so a glass box never
+ * layers its back wall over its front one */
 export function mosaicMaterial({ glass = false } = {}) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: glass ? 0.35 : 0.95,
     metalness: 0,
-    side: THREE.DoubleSide,
+    side: glass ? THREE.FrontSide : THREE.DoubleSide,
     shadowSide: THREE.BackSide,
+    transparent: glass,
   })
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -108,7 +119,7 @@ export function mosaicMaterial({ glass = false } = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}${glass ? GLASS : ''}`)
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>

@@ -34,8 +34,9 @@
 //   door, two black slatted pergolas to the west and the sunken rock pit south of them.
 // - The green roof slopes from 6.5 m against the hall's west wall (the louvres rise straight out of it) down to its
 //   outer edge, never below 0.25 m, and meets the entrance's back wall.
-// - P9, the standalone rust truss, is an inclined lattice on A-frame legs, climbing from the east plaza square into the
-//   stair tower's east face at its 22.5 m landing (the user asked that it connect, 2026-09-28); it stands east of the stair
+// - P9, the standalone rust truss, is an inclined lattice on an A-frame leg, climbing from the long paved plaza into a head
+//   house at the end of the stair tower's arm, 30 m up, on its own trestle (the user asked that it connect structurally,
+//   2026-09-28); it stands on the plaza east of the stair
 //   tower (day video 50 s; the aerial's left edge). Its exact spot is the least certain.
 //
 // CONNECTION: every part is joined to the ground through parts it touches, and checkBlueprint (at the end) proves it:
@@ -342,8 +343,11 @@ const STOVE_TOP_HALF = 3.3
 /** the stair tower's centre, along the row past stove 3 */
 const TOWER_A = 2 * STOVE_GAP + 9.4
 const TOWER_W = 5.5
-/** where the P9 conveyor truss meets the stair tower: square onto its east face, at the 22.5 m landing */
-const CONVEYOR_Y = 22.5
+/** the stair tower's one arm, at 30 m on its east face: a short gallery out to the head house, where the standalone
+ * conveyor truss (P9) comes in from the north; the head house stands on its own trestle */
+const ARM_Y = 30
+const ARM_W = 2.6
+const HEAD = { a: TOWER_A + TOWER_W / 2 + 7 + 2.5, half: 2.5, base: ARM_Y - 1.6, eaves: 4.2 }
 
 function stoves(): Part[] {
   const g = 'P4' as const
@@ -435,8 +439,16 @@ function stacks(): Part[] {
   parts.push({ kind: 'truss', id: 'stair-tower', group: g, role: 'rust', from: tower, to: add(tower, [0, 45, 0]), width: TOWER_W, depth: TOWER_W, yaw: ROW_YAW })
   parts.push({ kind: 'deck', id: 'stair-tower-top', group: g, role: 'rust', y: 45.3, thick: 0.3, rails: true, railRole: 'accent', outline: rectR(TOWER_A - 3.4, -3.4, TOWER_A + 3.4, 3.4) })
   parts.push({ kind: 'hall', id: 'stair-tower-hut', group: g, role: 'rust', at: Rxz(TOWER_A, 0), base: 45.3, yaw: ROW_YAW + Math.PI / 2, length: 5, width: 4.4, eaves: 3, ridge: 4.6 })
-  // no cantilever arms: the real ones point at thin air, which read as unfinished (the user, 2026-09-28); the P9
-  // conveyor truss comes square into the tower's east face instead
+  // one arm (the user asked that nothing point at thin air): the head frame the P9 conveyor truss climbs up to
+  {
+    const root = R(TOWER_A + TOWER_W / 2, ARM_Y, 0)
+    const tip = R(HEAD.a - HEAD.half, ARM_Y, 0)
+    parts.push({ kind: 'truss', id: 'stair-tower-arm-1', group: g, role: 'rust', from: root, to: tip, width: ARM_W, depth: 2.2 })
+    // the head house at its end, on a trestle of its own down to the plaza
+    parts.push({ kind: 'truss', id: 'conveyor-trestle', group: g, role: 'rust', from: R(HEAD.a, 0, 0), to: R(HEAD.a, HEAD.base, 0), width: 4, depth: 4, yaw: ROW_YAW })
+    parts.push({ kind: 'deck', id: 'conveyor-head-floor', group: g, role: 'rust', y: HEAD.base, thick: 0.3, rails: false, outline: rectR(HEAD.a - HEAD.half - 0.1, -HEAD.half - 0.1, HEAD.a + HEAD.half + 0.1, HEAD.half + 0.1) })
+    parts.push({ kind: 'hall', id: 'conveyor-head', group: g, role: 'rust', at: Rxz(HEAD.a, 0), base: HEAD.base, yaw: ROW_YAW + Math.PI / 2, length: 2 * HEAD.half, width: 2 * HEAD.half, eaves: HEAD.eaves, ridge: HEAD.eaves + 1.6 })
+  }
   // flights inside the tower, zig-zagging on landings every 7.5 m; at the stove walkway's level (37.5) the landing
   // wraps round to the west face, where the walkway's last bridge comes in
   const T = (a: number, b: number) => Rxz(TOWER_A + a, b)
@@ -547,19 +559,18 @@ function ground(): Part[] {
 
 function standalone(): Part[] {
   const g = 'P9' as const
-  // it runs along the stove row's axis, square to the stair tower's east face, from a concrete foot on the east plaza up
-  // to the 22.5 m landing (its top chord at the landing, its end on the tower's face): a conveyor gallery feeding the tower
-  const lo: V3 = R(TOWER_A + TOWER_W / 2 + 21, 2.4, 0)
-  const hi: V3 = R(TOWER_A + TOWER_W / 2, CONVEYOR_Y - 1.6, 0)
+  const lo: V3 = [55, 2.4, -30]
+  // its top end climbs into the head house at the end of the stair tower's arm, square into its north wall
+  const hi: V3 = R(HEAD.a, ARM_Y, -HEAD.half)
   const parts: Part[] = [
     { kind: 'truss', id: 'lone-truss', group: g, role: 'rust', from: lo, to: hi, width: 4, depth: 3 },
-    { kind: 'box', id: 'lone-foot', group: g, role: 'concrete', at: [lo[0], 0, lo[2]], size: [4, 1.4, 5], yaw: ROW_YAW },
+    { kind: 'box', id: 'lone-foot', group: g, role: 'concrete', at: [lo[0], 0, lo[2] - 0.5], size: [5, 1.4, 4] },
   ]
-  // two A-frame legs under its span, reaching its underside, broad across it; its top end rests on the tower
+  // an A-frame leg under its middle, reaching its underside (its top end rests in the head house, on its trestle)
   const { n: up } = memberAxes(lo, hi)
-  for (const [t, n] of [[0.35, 1], [0.7, 2]] as const) {
+  for (const [t, n] of [[0.45, 1]] as const) {
     const p = add(lerp3(lo, hi, t), up, -1.5)
-    parts.push({ kind: 'truss', id: `lone-legs-${n}`, group: g, role: 'rust', from: [p[0], 0, p[2]], to: p, width: 4.5, depth: 1.6, yaw: ROW_YAW + Math.PI / 2 })
+    parts.push({ kind: 'truss', id: `lone-legs-${n}`, group: g, role: 'rust', from: [p[0], 0, p[2]], to: p, width: 4.5, depth: 1.6 })
   }
   return parts
 }
