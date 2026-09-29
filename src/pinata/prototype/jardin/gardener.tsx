@@ -48,7 +48,13 @@ export interface GardenerState {
   yaw: number
   /** while set, something else carries the gardener (a ride, a hop into it): it skips its own walking and its
    *  easing onto the ground, stands where `pos` and `yaw` put it, and plays `clip` (idle by default) */
-  ride?: { clip?: string; /** the clip's time, when the carrier drives it (a hop plays the jump clip) */ time?: number }
+  ride?: {
+    clip?: string
+    /** the clip's time, when the carrier drives it (a hop plays the jump clip) */
+    time?: number
+    /** the clip's playback speed, when the carrier sets it (a puppet walked by the page: its stride to its pace) */
+    speed?: number
+  }
   /** the page asks for a jump (the `jump` prop): read and cleared on the next frame */
   wantJump?: boolean
   /** the jump under way, if any (the `jump` prop) */
@@ -141,7 +147,7 @@ export function Gardener({
         s.air = undefined
       }
       anim.clip = s.ride.clip ?? 'idle'
-      anim.speed = 1
+      anim.speed = s.ride.speed ?? 1
       if (s.ride.time !== undefined) {
         anim.time = s.ride.time
         anim.speed = 0

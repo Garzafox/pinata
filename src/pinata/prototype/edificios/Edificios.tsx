@@ -7,13 +7,15 @@
 // landmark effects (./fx) on any variant that tags its vertices (types.ts, the fx contract): the rise from the map
 // (R) and the pop-up (U), replayable, with clockwork sounds (M mutes), and the night lighting. ?t=, ?look= and
 // ?intro= fix them for screenshots; window.__fx (dev) freezes an intro part-way.
-// Walk mode (G, or the Walk button): the gardener walks round the outside (WASD / arrows, Shift runs, at the Speed
-// slider's pace, ?speed=) on the floors and round the solids the blueprint gives (./walk), and rides the inclines'
-// cabins (Space in a boarding zone; elsewhere Space jumps, onto ledges and box tops, or off low edges); the camera
-// follows it. G again, or a view key, goes back to the views.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// Walk mode (G, or the Walk button, once the physics has loaded): the gardener walks round the outside (WASD / arrows,
+// Shift runs, at the Speed slider's pace, ?speed=), a capsule in a Rapier world of colliders made from the blueprint
+// (./walk: slides along walls, steps up and down small steps, climbs the flights, falls off unrailed edges, stopped by
+// the railings), and rides the inclines' cabins (Space in a boarding zone; elsewhere Space jumps, onto ledges and box
+// tops); the camera follows it. G again, or a view key, goes back to the views. C (dev) draws the colliders.
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
+import { Physics } from '@react-three/rapier'
 import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { DebugHandle } from '../jardin/common'
@@ -38,7 +40,7 @@ import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVari
 import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
 import { Rides } from './walk/rides'
-import { WalkWorld } from './walk/world'
+import { Walker } from './walk/walker'
 import s from './Edificios.module.css'
 
 const MODULES = import.meta.glob<{ default: BuildingVariant }>('./*/variants/*.ts')
@@ -245,13 +247,11 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   }, [rig, intro, clock])
   const leaf = useMemo(() => leafMaterial('B'), [])
   const ground = useMemo(groundGeometry, [])
-  // the walkable world (filled from the blueprint by WalkLayer); the gardener's plot field reads its floors too
-  const world = useMemo(() => new WalkWorld(), [])
-  const field = useMemo(() => {
-    const f = new Heightfield()
-    f.at = (x, z) => world.ground(x, z)
-    return f
-  }, [world])
+  // the walker (a capsule in the physics world WalkLayer fills from the blueprint) puppets the gardener, so the
+  // gardener's own ground is wherever the walker has put it
+  const walker = useMemo(() => new Walker(), [])
+  const [walkReady, setWalkReady] = useState(false)
+  const [showColliders, setShowColliders] = useState(false)
   const perf = usePerf()
   const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null)
   const gardener = useMemo(() => {
@@ -260,7 +260,13 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     g.yaw = Math.PI / 2
     return g
   }, [])
-  const rides = useMemo(() => new Rides(world, gardener), [world, gardener])
+  const rides = useMemo(() => new Rides(walker, gardener), [walker, gardener])
+  const field = useMemo(() => {
+    const f = new Heightfield()
+    f.at = () => gardener.pos.y
+    return f
+  }, [gardener])
+  const gardenerWorld = useMemo(() => ({ ground: () => gardener.pos.y, walkable: () => false }), [gardener])
   const cabinMats = useMemo(cabinMaterials, [])
   // the cabins light up with the building at night (their vertices carry the ride's part)
   useLayoutEffect(() => {
@@ -268,7 +274,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   }, [rig, cabinMats])
   /** into or out of walk mode: an intro stops, and back out the orbit's limits and the view return */
   const setWalking = (on: boolean) => {
-    if (on === walk) return
+    if (on === walk || (on && !walkReady)) return
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     if (on) intro.stop()
     else {
@@ -314,6 +320,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       if (k === 'r') play('rise')
       if (k === 'u') play('popup')
       if (k === 'm') setSound((x) => !x)
+      if (k === 'c' && import.meta.env.DEV) setShowColliders((x) => !x)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -339,11 +346,16 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         )}
         {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={CAMERAS.mid} />}
         <group userData={{ perf: 'gardener' }}>
-          <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={world.gardenerWorld} speed={speed} jump />
+          <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={gardenerWorld} speed={speed} />
         </group>
         {/* (Follow before the walk layer: the layer keeps the camera inside a room after Follow has moved it) */}
         {walk && <Follow state={gardener} explore controls={controls as never} />}
-        <WalkLayer building={building} gardener={gardener} world={world} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} onPrompt={setPrompt} />
+        {/* the physics loads its WASM on its own; the stage draws meanwhile, and Walk waits for it */}
+        <Suspense fallback={null}>
+          <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} debug={showColliders}>
+            <WalkLayer building={building} gardener={gardener} walker={walker} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} outfit={outfit} onPrompt={setPrompt} onReady={setWalkReady} />
+          </Physics>
+        </Suspense>
         <OrbitControls ref={controls as never} makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={1200} enableDamping />
         <ViewCamera view={view} walk={walk} controls={controls} />
         <PerfProbe perf={perf} />
@@ -376,8 +388,8 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           ))}
         </div>
         <div className={s.row}>
-          <button type="button" aria-pressed={walk} onClick={() => setWalking(!walk)} title="Walk the gardener round the outside (G)">
-            Walk
+          <button type="button" aria-pressed={walk} disabled={!walkReady} onClick={() => setWalking(!walk)} title={walkReady ? 'Walk the gardener round the outside (G)' : 'Loading the physics…'}>
+            {walkReady ? 'Walk' : 'Walk (loading…)'}
           </button>
           {walk && <SpeedSlider speed={speed} onChange={setSpeed} />}
         </div>
@@ -413,7 +425,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           {!rig && built && <em>no fx tags on this variant</em>}
         </div>
         {walk ? (
-          <p>WASD / arrows: walk · Shift: run · Space: jump (at a cabin: ride in) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf</p>
+          <p>WASD / arrows: walk · Shift: run · Space: jump (at a cabin: ride in) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf{import.meta.env.DEV ? ' · C: colliders' : ''}</p>
         ) : (
           <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · G: walk · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
         )}

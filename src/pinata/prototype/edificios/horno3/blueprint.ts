@@ -82,8 +82,9 @@ export interface Truss extends Base<'truss'> { from: V3; to: V3; width: number; 
 export interface Beam extends Base<'beam'> { from: V3; to: V3; width: number; depth: number; yaw?: number }
 /** a flat slab whose top is at y: platforms, walkways, the plaza; rails per edge (edge i = outline[i] → outline[i+1]) */
 export interface Deck extends Base<'deck'> { y: number; outline: V2[]; thick: number; rails: boolean | boolean[]; railRole?: Role }
-/** one straight flight, from the lower end to the upper end */
-export interface Stair extends Base<'stair'> { from: V3; to: V3; width: number }
+/** one straight flight, from the lower end to the upper end; `rails` (default true): a handrail up each side, posts with
+ *  a top rail and a mid-rail, from the flight's foot to its head (the decks' railings open where it arrives) */
+export interface Stair extends Base<'stair'> { from: V3; to: V3; width: number; rails?: boolean }
 /** a block standing on at (the centre of its base) */
 export interface Box extends Base<'box'> { at: V3; size: V3; yaw?: number }
 /** a doorway in a hall's wall: its side in the hall's frame ('+x'/'-x' the long walls, '+z'/'-z' the gable ends),
@@ -393,8 +394,10 @@ function stoves(): Part[] {
       parts.push({ kind: 'beam', id: `stove-post-${k + 1}-${n}`, group: g, role: 'steel', from: foot, to: [foot[0], WALK_Y - 0.4, foot[2]], width: 0.35, depth: 0.35, yaw: ROW_YAW })
     }
   }
+  // (as wide as the stove tops' mouths, so their rails meet the tops' railings at the corners; joinWalkways trims their
+  // ends flush with the decks they run onto)
   const bridge = (id: string, a0: number, a1: number) =>
-    parts.push({ kind: 'deck', id, group: g, role: 'steel', y: WALK_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent', outline: rectR(a0, -gap + 0.1, a1, gap - 0.1) })
+    parts.push({ kind: 'deck', id, group: g, role: 'steel', y: WALK_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent', outline: rectR(a0, -gap, a1, gap) })
   bridge('stove-bridge-1', H2 - 0.5, STOVE_GAP - H2 + 0.5)
   bridge('stove-bridge-2', STOVE_GAP + H2 - 0.5, 2 * STOVE_GAP - H2 + 0.5)
   // (the last one through the stair tower's west doorway, a hand onto its landing)
@@ -490,7 +493,7 @@ function stacks(): Part[] {
   // flights inside the tower, zig-zagging on landings every 7.5 m (each starting 5 cm short of the flight's head, so
   // the steep flight's last treads don't run under its slab); at the gallery's level (30) the landing runs round
   // the south side to the east doorway; at the stove walkway's (37.5) it wraps round to the west face, where the
-  // walkway's last bridge comes in
+  // walkway's last bridge comes in (its inner edge in line with the bridge's side, so their rails run on as one)
   for (let i = 0; i < 6; i++) {
     const y0 = i * 7.5
     const [a0, a1] = i % 2 === 0 ? [-1.8, 1.8] : [1.8, -1.8]
@@ -501,11 +504,17 @@ function stacks(): Part[] {
     const y = y0 + 7.5
     const land: [number, number][] =
       y === WALK_Y
-        ? [[-2.65, -2.65], [2.65, -2.65], [2.65, 2.65], [1.75, 2.65], [1.75, -1.8], [-1.6, -1.8], [-1.6, 1.4], [-2.65, 1.4]]
+        ? [[-2.65, -2.65], [2.65, -2.65], [2.65, 2.65], [1.75, 2.65], [1.75, -1.8], [-1.6, -1.8], [-1.6, 1.3], [-2.65, 1.3]]
         : y === ARM_Y
           ? [[-2.65, -2.65], [-1.75, -2.65], [-1.75, 1.8], [1.6, 1.8], [1.6, -2.65], [2.65, -2.65], [2.65, 2.65], [-2.65, 2.65]]
           : [[1.75 * s, -2.65], [2.65 * s, -2.65], [2.65 * s, 2.65], [1.75 * s, 2.65]]
-    parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: false, outline: land.map(([a, bb]) => T(a, bb)) })
+    // railed along the stairwell (its inner edges; openRails opens them where the flights arrive and leave), not along
+    // the tower's braced faces
+    const inner = land.map(([a0, b0], k) => {
+      const [a1, b1] = land[(k + 1) % land.length]!
+      return !((Math.abs(a0) > 2.6 && Math.abs(a1) > 2.6 && a0 === a1) || (Math.abs(b0) > 2.6 && Math.abs(b1) > 2.6 && b0 === b1))
+    })
+    parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: inner, railRole: 'accent', outline: land.map(([a, bb]) => T(a, bb)) })
   }
   return parts
 }
@@ -616,8 +625,76 @@ function standalone(): Part[] {
   return parts
 }
 
-/** the whole complex */
-// ── the openings in the railings ──────────────────────────────────────────────────────────────────────────────────
+// ── walkways and the openings in the railings ─────────────────────────────────────────────────────────────────────
+
+/** a walkway: a railed deck open at both ends (the stove bridges, the catwalk, the arm's gallery) */
+const WALKWAY = /catwalk|bridge|walk/
+
+/** where segment a → b crosses segment p → q: s along a → b, u along p → q, and the sine of the angle between them */
+function cross2(a: V2, b: V2, p: V2, q: V2) {
+  const r: V2 = [b[0] - a[0], b[1] - a[1]]
+  const e: V2 = [q[0] - p[0], q[1] - p[1]]
+  const den = r[0] * e[1] - r[1] * e[0]
+  if (Math.abs(den) < 1e-9) return undefined
+  const s = ((p[0] - a[0]) * e[1] - (p[1] - a[1]) * e[0]) / den
+  const u = ((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / den
+  if (s < 0 || s > 1 || u < 0 || u > 1) return undefined
+  return { s, u, sin: Math.abs(den) / (Math.hypot(...r) * Math.hypot(...e)) }
+}
+
+/**
+ * A walkway meets the decks at its level flush: each open end is trimmed back along its sides to the edge of the deck
+ * it runs onto, so no two slabs overlap (their coplanar tops flickered, and the walkway's rails ran on over the deck,
+ * past and through its railing, into the stair tower's lattice) and its side rails stop where that deck's railing
+ * takes over (openRails opens the deck's railing exactly as wide as the walkway, so the two meet at the corners).
+ */
+function joinWalkways(parts: Part[]): Part[] {
+  const inPoly = (poly: V2[], x: number, z: number) => polyDist(poly, x, z) < 0
+  return parts.map((w) => {
+    if (w.kind !== 'deck' || !WALKWAY.test(w.id) || !Array.isArray(w.rails) || w.outline.length !== 4) return w
+    const n = 4
+    const out = w.outline.map((q) => [q[0], q[1]] as V2)
+    for (let e = 0; e < n; e++) {
+      if (w.rails[e]) continue
+      const i = e
+      const j = (e + 1) % n
+      const mid: V2 = [(w.outline[i]![0] + w.outline[j]![0]) / 2, (w.outline[i]![1] + w.outline[j]![1]) / 2]
+      const on = parts.find((d): d is Deck => d !== w && d.kind === 'deck' && Math.abs(d.y - w.y) < 0.05 && inPoly(d.outline, mid[0], mid[1]))
+      if (!on) continue
+      // each end corner slides along its side to where the side enters that deck (back, or on a little if it stops
+      // short of it)
+      for (const [k, from] of [[i, (i + n - 1) % n], [j, (j + 1) % n]] as const) {
+        const a = w.outline[from]!
+        const b0 = w.outline[k]!
+        if (inPoly(on.outline, a[0], a[1])) continue
+        // (marched in 2 cm steps, then halved down to the edge: a corner may sit right on it)
+        const len = Math.hypot(b0[0] - a[0], b0[1] - a[1])
+        const at = (t: number): V2 => [a[0] + (b0[0] - a[0]) * t, a[1] + (b0[1] - a[1]) * t]
+        const touches = (t: number) => polyDist(on.outline, ...at(t)) <= 1e-4
+        const step = 0.02 / len
+        const end = 1 + 0.5 / len
+        let t = step
+        while (t <= end && !touches(t)) t += step
+        if (t > end) continue
+        let lo = t - step
+        for (let it = 0; it < 24; it++) {
+          const m = (lo + t) / 2
+          if (touches(m)) t = m
+          else lo = m
+        }
+        out[k] = at(t)
+      }
+    }
+    return { ...w, outline: out }
+  })
+}
+
+/**
+ * Where a stair or a walkway comes onto a railed deck, the deck's railing is cut open: the edge it crosses is split
+ * and the piece across the opening loses its rail (a flight crossing the edge at rail height, or a walkway at the
+ * deck's level). So no railing ever runs across a stair head or a bridge's mouth. The opening is as wide as the flight
+ * or the walkway, so the deck's railing ends where the flight's handrails or the walkway's rails begin.
+ */
 
 /**
  * Where a stair or a walkway comes onto a railed deck, the deck's railing is cut open: the edge it crosses is split
@@ -625,17 +702,7 @@ function standalone(): Part[] {
  * deck's level). So no railing ever runs across a stair head or a bridge's mouth.
  */
 function openRails(parts: Part[]): Part[] {
-  const cross2 = (a: V2, b: V2, p: V2, q: V2) => {
-    const r: V2 = [b[0] - a[0], b[1] - a[1]]
-    const e: V2 = [q[0] - p[0], q[1] - p[1]]
-    const den = r[0] * e[1] - r[1] * e[0]
-    if (Math.abs(den) < 1e-9) return undefined
-    const s = ((p[0] - a[0]) * e[1] - (p[1] - a[1]) * e[0]) / den
-    const u = ((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / den
-    if (s < 0 || s > 1 || u < 0 || u > 1) return undefined
-    return { s, u, sin: Math.abs(den) / (Math.hypot(...r) * Math.hypot(...e)) }
-  }
-  const walkways = parts.filter((w): w is Deck => w.kind === 'deck' && /catwalk|bridge/.test(w.id) && Array.isArray(w.rails))
+  const walkways = parts.filter((w): w is Deck => w.kind === 'deck' && WALKWAY.test(w.id) && Array.isArray(w.rails))
   return parts.map((d) => {
     if (d.kind !== 'deck' || d.rails === false) return d
     const n = d.outline.length
@@ -664,7 +731,7 @@ function openRails(parts: Part[]): Part[] {
       const ext = 0.5 / l
       const a: V2 = [st.from[0] - d2[0] * ext, st.from[2] - d2[1] * ext]
       const b: V2 = [st.to[0] + d2[0] * ext, st.to[2] + d2[1] * ext]
-      cut(a, b, st.width / 2 + 0.15, (s) => st.from[1] + (st.to[1] - st.from[1]) * (s * (1 + 2 * ext) - ext))
+      cut(a, b, st.width / 2, (s) => st.from[1] + (st.to[1] - st.from[1]) * (s * (1 + 2 * ext) - ext))
     }
     for (const w of walkways) {
       if (w === d || Math.abs(w.y - d.y) > 0.3) continue
@@ -676,12 +743,34 @@ function openRails(parts: Part[]): Part[] {
         const q = w.outline[(i + 1) % w.outline.length]!
         return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
       }
+      // an open end lying along one of this deck's railed edges (joinWalkways trimmed it flush): the opening is exactly
+      // that end
+      let flush = false
+      for (const k of open) {
+        const P = w.outline[k]!
+        const Q = w.outline[(k + 1) % w.outline.length]!
+        for (let i = 0; i < n; i++) {
+          if (!flags[i]) continue
+          const p = d.outline[i]!
+          const q = d.outline[(i + 1) % n]!
+          const e: V2 = [q[0] - p[0], q[1] - p[1]]
+          const l2 = e[0] * e[0] + e[1] * e[1]
+          const along = (x: V2) => ((x[0] - p[0]) * e[0] + (x[1] - p[1]) * e[1]) / l2
+          const off = (x: V2) => Math.abs((x[0] - p[0]) * e[1] - (x[1] - p[1]) * e[0]) / Math.sqrt(l2)
+          const [uP, uQ] = [along(P), along(Q)]
+          if (off(P) > 0.02 || off(Q) > 0.02 || Math.min(1, Math.max(uP, uQ)) - Math.max(0, Math.min(uP, uQ)) < 1e-3) continue
+          cuts.push({ edge: i, u0: Math.max(0, Math.min(uP, uQ)), u1: Math.min(1, Math.max(uP, uQ)) })
+          flush = true
+        }
+      }
+      if (flush) continue
       const [m0, m1] = [mid(open[0]!), mid(open[1]!)]
       const u: V2 = [m1[0] - m0[0], m1[1] - m0[1]]
       const ul = Math.hypot(...u)
-      const p0 = w.outline[open[0]!]!
-      const p1 = w.outline[(open[0]! + 1) % w.outline.length]!
-      cut([m0[0] - u[0] / ul, m0[1] - u[1] / ul], [m1[0] + u[0] / ul, m1[1] + u[1] / ul], Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 2 + 0.1)
+      // (its half-width: from the centre line square to a side)
+      const side = w.outline[(open[0]! + 1) % w.outline.length]!
+      const half = Math.abs((side[0] - m0[0]) * u[1] - (side[1] - m0[1]) * u[0]) / ul
+      cut([m0[0] - u[0] / ul, m0[1] - u[1] / ul], [m1[0] + u[0] / ul, m1[1] + u[1] / ul], half)
     }
     if (!cuts.length) return d
     const outline: V2[] = []
@@ -717,7 +806,7 @@ function openRails(parts: Part[]): Part[] {
   })
 }
 
-export const PARTS: Part[] = openRails([...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()])
+export const PARTS: Part[] = openRails(joinWalkways([...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()]))
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
 //
@@ -733,6 +822,7 @@ export const PARTS: Part[] = openRails([...furnace(), ...skipBridge(), ...gasCle
 //             a deck; the banners' rod hangs within bracket reach of a wall
 //   clipping  a pipe, stair, truss or beam that runs through a solid (or a pipe through a lattice's chords) away from
 //             its own ends, unless the pair is on the short list of intended crossings (CROSSINGS)
+//   stair-rail a railed flight's handrails clear of every other part along the flight (stairRailProblems)
 //   headroom  every flight (and 0.6 m onto its landings), walkway and landing clear to 2.1 m over its floor (below)
 
 const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
@@ -1414,6 +1504,49 @@ function headroomProblems(parts: Part[], bounds: Box3[]): string[] {
   return out
 }
 
+/** the handrails' heights over a flight's treads (the massing's RAIL_TOP and mid-rail) */
+const STAIR_RAILS = [0.55, 1.1]
+
+/**
+ * The handrail problems: a railed flight's rails (up each side, at STAIR_RAILS over its treads' line, away from its ends
+ * where they meet the decks' railings) run through another part: into a solid, through a lattice's face (a lattice the
+ * flight climbs inside counts only at its faces; any other, a leg or a girder, is solid through), a member, a pipe or
+ * another flight.
+ */
+function stairRailProblems(parts: Part[], bounds: Box3[]): string[] {
+  const out: string[] = []
+  for (const p of parts) {
+    if (p.kind !== 'stair' || p.rails === false) continue
+    const d2: V2 = [p.to[0] - p.from[0], p.to[2] - p.from[2]]
+    const l = Math.hypot(...d2)
+    const side: V2 = [-d2[1] / l, d2[0] / l]
+    const pts: V3[] = []
+    const len = Math.hypot(l, p.to[1] - p.from[1])
+    for (let t = 0.3; t <= len - 0.3 + 1e-6; t += 0.05) {
+      const f = t / len
+      for (const s of [-1, 1])
+        for (const h of STAIR_RAILS) pts.push([p.from[0] + d2[0] * f + side[0] * s * (p.width / 2), p.from[1] + (p.to[1] - p.from[1]) * f + h, p.from[2] + d2[1] * f + side[1] * s * (p.width / 2)])
+    }
+    const mid = lerp3(p.from, p.to, 0.5)
+    const box: Box3 = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }
+    for (const q of pts) for (let i = 0; i < 3; i++) (box.min[i] = Math.min(box.min[i]!, q[i]!)), (box.max[i] = Math.max(box.max[i]!, q[i]!))
+    parts.forEach((o, j) => {
+      if (o === p || boxGap(box, bounds[j]!) > 0.1 || ['sign', 'flags', 'slope'].includes(o.kind)) return
+      const inside = o.kind === 'truss' && obbDist(memberBox(o.from, o.to, o.width, o.depth, o.yaw), mid) === 0
+      const hit = (q: V3) => {
+        // (a lattice climbed inside, or a room: only their faces and walls, above the treads there)
+        if (o.kind === 'truss') return inside ? latticeDist(o, q, q[1] - 1.1) < 0.05 : obbDist(memberBox(o.from, o.to, o.width, o.depth, o.yaw), q) < 0.05
+        if (o.kind === 'hall' && ((o.base ?? 0) > 0.05 || o.doors?.length)) return hallWallDist(o, q) < 0.05
+        if (['beam', 'pipe', 'stair', 'rock', 'canopy'].includes(o.kind)) return distanceTo(o, q) < 0.05
+        return depthIn(o, q) > 0.03
+      }
+      const q = pts.find(hit)
+      if (q) out.push(`stair-rail: ${p.id}'s handrail runs through ${o.kind} ${o.id} at ${fmt(q)}`)
+    })
+  }
+  return out
+}
+
 /** the solid kinds that must rest on something reaching lower */
 const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
 /** what a truss's or a beam's end may meet */
@@ -1625,6 +1758,8 @@ export function checkBlueprint(parts: Part[]): string[] {
       }
     })
   })
+  // stair-rail: a flight's handrails (both sides, top rail and mid-rail) clear of every other part along the flight
+  out.push(...stairRailProblems(parts, bounds))
   // headroom: every flight, walkway and landing clear from its floor to HEADROOM
   out.push(...headroomProblems(parts, bounds))
   cache = { parts, out }

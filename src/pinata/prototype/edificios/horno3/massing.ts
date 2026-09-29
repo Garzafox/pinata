@@ -94,7 +94,11 @@ function extrudeXZ(outline: [number, number][], depth: number, holes: { at: [num
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 }).rotateX(-Math.PI / 2)
 }
 
-/** railings along a polyline's edges: a top rail and card posts */
+/** the height of a railing's top rail and its mid-rail over its floor (decks and flights alike) */
+export const RAIL_TOP = 1.1
+const RAIL_MID = 0.55
+
+/** railings along a polyline's edges: a top rail, a mid-rail and card posts */
 function railings(t: number[], outline: [number, number][], y: number, flags: boolean | boolean[]) {
   const n = outline.length
   for (let i = 0; i < n; i++) {
@@ -107,14 +111,37 @@ function railings(t: number[], outline: [number, number][], y: number, flags: bo
     if (len < 0.3) continue
     const along = q.clone().sub(p).normalize()
     const out = new THREE.Vector3(along.z, 0, -along.x)
-    member(t, p.clone().setY(y + 1.1), q.clone().setY(y + 1.1), out, UP, 0.09, 0.09)
-    member(t, p.clone().setY(y + 0.55), q.clone().setY(y + 0.55), out, UP, 0.05, 0.05)
+    member(t, p.clone().setY(y + RAIL_TOP), q.clone().setY(y + RAIL_TOP), out, UP, 0.09, 0.09)
+    member(t, p.clone().setY(y + RAIL_MID), q.clone().setY(y + RAIL_MID), out, UP, 0.05, 0.05)
     const posts = Math.max(1, Math.round(len / 2.2))
     for (let k = 0; k <= posts; k++) {
       const b = p.clone().lerp(q, k / posts)
-      strip(t, b, b.clone().setY(y + 1.1), out, 0.1)
+      strip(t, b, b.clone().setY(y + RAIL_TOP), out, 0.1)
     }
   }
+}
+
+/**
+ * A flight's handrails: up each side, on its stringer's line, a top rail and a mid-rail at the decks' railing heights
+ * over the treads' line, and card posts (as the decks' railings have) up to the top rail, one at each end of the flight (where it
+ * meets the deck's railing, cut open to exactly the flight's width) and about every 1.6 m between.
+ */
+function stairRails(lo: THREE.Vector3, hi: THREE.Vector3, side: THREE.Vector3, up: THREE.Vector3, width: number) {
+  const t: number[] = []
+  const len = lo.distanceTo(hi)
+  const posts = Math.max(1, Math.round(len / 1.6))
+  for (const s of [-1, 1]) {
+    const o = side.clone().multiplyScalar((s * width) / 2)
+    const a = lo.clone().add(o)
+    const b = hi.clone().add(o)
+    member(t, a.clone().setY(a.y + RAIL_TOP), b.clone().setY(b.y + RAIL_TOP), side, up, 0.09, 0.09)
+    member(t, a.clone().setY(a.y + RAIL_MID), b.clone().setY(b.y + RAIL_MID), side, up, 0.05, 0.05)
+    for (let k = 0; k <= posts; k++) {
+      const q = a.clone().lerp(b, k / posts)
+      strip(t, q, q.clone().setY(q.y + RAIL_TOP), side, 0.1)
+    }
+  }
+  return t
 }
 
 /** a slatted pergola on a canopy's four corners: posts, two beams along one pair of edges, slats across them */
@@ -238,8 +265,6 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
       const o = side.clone().multiplyScalar((s * p.width) / 2)
       member(t, lo.clone().add(o), hi.clone().add(o), side, up, 0.12, 0.35)
     }
-    const o = side.clone().multiplyScalar(p.width / 2)
-    member(t, lo.clone().add(o).setY(lo.y + 1), hi.clone().add(o).setY(hi.y + 1), side, up, 0.07, 0.07)
     const steps = Math.max(2, Math.ceil((hi.y - lo.y) / 0.32))
     const tread = run.clone().divideScalar(steps)
     const half = side.clone().multiplyScalar(p.width / 2)
@@ -249,7 +274,10 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
       const b = c.clone().addScaledVector(tread, 0.5)
       pushQuad(t, f.clone().sub(half), f.clone().add(half), b.clone().add(half), b.clone().sub(half))
     }
-    return [{ role: p.role, geometry: fromTris(t) }]
+    const out: Piece[] = [{ role: p.role, geometry: fromTris(t) }]
+    // the handrails, in the decks' rail colour (a piece of their own, 'accent')
+    if (p.rails !== false) out.push({ role: 'accent', geometry: fromTris(stairRails(lo, hi, side, up, p.width)) })
+    return out
   },
 
   box: (p) => {

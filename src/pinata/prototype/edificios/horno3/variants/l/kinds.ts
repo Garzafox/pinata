@@ -448,7 +448,8 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   truss: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role, 'member')]),
   beam: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role, 'member')]),
   deck: (p, sheet, s) => deck(sheet, s, p),
-  stair: (p, sheet, s) => massing(sheet, s, p, ['stair']),
+  // the flight, then its handrails in the rail paper
+  stair: (p, sheet, s) => massing(sheet, s, p, ['stair', 'rail']),
   box: (p, sheet, s) => box(p.role === 'glass' && p.id !== 'office-solar' ? s.glass : sheet, p),
   hall: (p, sheet) => hall(sheet, p),
   disc: (p, sheet, s) => massing(sheet, s, p, ['white', 'white', 'white', 'skylight']),
