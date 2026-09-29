@@ -3,6 +3,7 @@
 // and a page only needs one when its model isn't baked.
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildBurro } from '../burro/burro'
+import { buildCanguro } from '../canguro/canguro'
 import { buildCaballo } from '../caballo/caballo'
 import { buildCarnero } from '../carnero/carnero'
 import { buildCascabel } from '../cascabel/cascabel'
@@ -13,7 +14,6 @@ import { buildCocodrilo } from '../cocodrilo/cocodrilo'
 import { buildConejo } from '../conejo/conejo'
 import { buildElefante } from '../elefante/elefante'
 import { buildGallo } from '../gallo/gallo'
-import { buildGarza } from '../garza/garza'
 import { buildGorila } from '../gorila/gorila'
 import { buildGente } from '../gente/gente'
 import { buildHumano } from '../humano/humano'
@@ -70,11 +70,11 @@ export const bakers = {
   medusa: { build: buildMedusa } satisfies Baker<Parameters<typeof buildMedusa>, ReturnType<typeof buildMedusa>>,
   gorila: { build: buildGorila } satisfies Baker<Parameters<typeof buildGorila>, ReturnType<typeof buildGorila>>,
   pato: { build: buildPato } satisfies Baker<Parameters<typeof buildPato>, ReturnType<typeof buildPato>>,
-  garza: { build: buildGarza } satisfies Baker<Parameters<typeof buildGarza>, ReturnType<typeof buildGarza>>,
   rana: { build: buildRana } satisfies Baker<Parameters<typeof buildRana>, ReturnType<typeof buildRana>>,
   cascabel: { build: buildCascabel } satisfies Baker<Parameters<typeof buildCascabel>, ReturnType<typeof buildCascabel>>,
   elefante: { build: buildElefante } satisfies Baker<Parameters<typeof buildElefante>, ReturnType<typeof buildElefante>>,
   xolo: { build: buildXolo } satisfies Baker<Parameters<typeof buildXolo>, ReturnType<typeof buildXolo>>,
+  canguro: { build: buildCanguro } satisfies Baker<Parameters<typeof buildCanguro>, ReturnType<typeof buildCanguro>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,

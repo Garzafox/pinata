@@ -503,6 +503,15 @@ The notes below describe the old builder/verifier loop and are kept as history.
   angle (the head glides level), the bill split along its gape, a paper fish caught, tossed and swallowed head first
   (`strikeFit` aims the strike by forward kinematics), an open wing swapped in for the flap, an `acecho` stalk-and-strike
   clip. About 0.56 M tokens, ~60 min of loop.
+  Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
+  pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
+  shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
+  Canguro de fiesta (A as a mother, a pouch with a joey peeking; a turquoise alebrije) → the user couldn't choose
+  between B and B in C's colours and kept both as permanent colour schemes (`?scheme=lavanda|alebrije`, the panel's
+  Variant menu) → final pass (B only, the pouch and joey deleted, the alebrije collar made continuous). Leg IK from a
+  toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
+  (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
+  of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -658,6 +667,9 @@ Texture
   turns them into crosses), a seeded scatter with a minimum gap, kept off the rim seam and band edges; spots between
   narrow rings barely fit, so plan the gaps for them. Colours dealt from a short list (`SPOT_COLORS`), each spot the
   colour its nearest neighbours have least, so no colour clumps. Fuchsia reads too dark on charcoal.
+- A collar painted only on the neck and chest parts breaks into patches at the throat (the canguro's alebrije): the
+  head's chin and jaw parts win those cells and paint their own under-jaw colour through it. Paint a ring band over
+  every part it crosses (the canguro's `wholeCollar`), keeping only the nose out.
 - A patch ringed in bands on a curved back (the gorila's saddle): lay its oval in the back's own slope frame and measure
   its side edge round the flank (the skin's turn from the back's up × the back's radius), so the rings keep their
   width. A slice of a 3D ellipsoid, or a normal-angle test alone, smeared the ring down the rump and the flanks.
