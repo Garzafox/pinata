@@ -25,12 +25,21 @@ float mNear;
 float mShade = 1.0;
 float mh(vec4 p) { return fract(sin(dot(p, vec4(127.1, 311.7, 74.7, 191.3))) * 43758.5453); }
 float mh2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (MOSAIC_GRID: a straight grid, a curtain wall's panes: no slide, no jitter, no turn)
+#ifdef MOSAIC_GRID
+float mEdge(float k, float row) { return k; }
+#else
 float mEdge(float k, float row) { return k + (mh2(vec2(k, row)) - 0.5) * 0.3; }
+#endif
 // the loose brick grid: each row slid by its own amount, each tile's width jittered ±15%
 vec2 mBrick(vec2 uv, vec2 tile, out vec2 f, out float w) {
   vec2 g = uv / tile;
   float row = floor(g.y);
+#ifdef MOSAIC_GRID
+  float x = g.x;
+#else
   float x = g.x + mh2(vec2(row, 3.7));
+#endif
   float k = floor(x);
   float a = mEdge(k, row);
   float b = mEdge(k + 1.0, row);
@@ -75,7 +84,11 @@ const COLOR = /* glsl */ `
   // value drift, mostly darker
   float v = 1.0 + (mh(mTile + 5.1) - 0.7) * 2.0 * vMosaic.z;
   // the gap: measured in the tile's own turned frame
+#ifdef MOSAIC_GRID
+  float ang = 0.0;
+#else
   float ang = (mh(mTile + 8.3) - 0.5) * 0.175;
+#endif
   vec2 half_ = vec2(tw * tile.x, tile.y) * 0.5;
   vec2 q = (tf - 0.5) * half_ * 2.0;
   q = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * q;
@@ -101,11 +114,12 @@ diffuseColor.rgb *= mix(1.0, 0.74, gFar); // as dark as the see-through glass lo
 /** the mosaic paper for a sheet's mesh; `glass` is glossy tinted paper (the gaps read as mullions), see-through up close
  * and turning solid with distance (GLASS_NEAR → GLASS_FAR m): see-through from afar, the far walls' tiles and the floor
  * behind slid across each other and shimmered. Glass draws its front faces only and writes depth, so a glass box never
- * layers its back wall over its front one */
-export function mosaicMaterial({ glass = false } = {}) {
+ * layers its back wall over its front one. `mirror` is glossy paper, opaque at every distance, its tiles on a straight
+ * grid (a curtain wall's panes, their gaps the mullions): mirror glass with nothing to see behind it (the Arena's) */
+export function mosaicMaterial({ glass = false, mirror = false } = {}) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: glass ? 0.35 : 0.95,
+    roughness: glass ? 0.35 : mirror ? 0.3 : 0.95,
     metalness: 0,
     side: glass ? THREE.FrontSide : THREE.DoubleSide,
     shadowSide: THREE.BackSide,
@@ -118,7 +132,7 @@ export function mosaicMaterial({ glass = false } = {}) {
       // turn it, instead of reshuffling while it swings
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG}`)
+      .replace('#include <common>', `#include <common>\n${mirror ? '#define MOSAIC_GRID\n' : ''}${FRAG}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}${glass ? GLASS : ''}`)
       .replace(
         '#include <normal_fragment_maps>',
@@ -129,6 +143,6 @@ normal = normalize(normal + (vec3(mh(mTile + 1.3), mh(mTile + 17.1), mh(mTile + 
       // the tiles too: lit windows and floodlit steel read as laid paper squares with their gaps, not flat slabs
       .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance *= mShade;\n#include <lights_physical_fragment>')
   }
-  m.customProgramCacheKey = () => `edificios-kit-mosaic${glass ? '-glass' : ''}`
+  m.customProgramCacheKey = () => `edificios-kit-mosaic${glass ? '-glass' : ''}${mirror ? '-mirror' : ''}`
   return m
 }

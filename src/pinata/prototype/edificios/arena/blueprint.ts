@@ -18,7 +18,7 @@
 // - The four drums are OSM's four pill-shaped bumps (9.3 m wide, round-ended): the "four large lobbies, one at each
 //   corner" of LGZ's remodel. They run straight out from the glass, 28 m on the west (the entrance side) and 16 m on the
 //   east, 14 m tall with a flat white cap overhanging 0.5 m, clear of the arch over them (photos 3 and 4).
-// - The west end is the front: the "ARENA MONTERREY" letters centred between the drums, the Taquilla (a white booth
+// - The east end is the same as the west (the user, 2026-09-29), each a front: the "ARENA MONTERREY" letters centred between the drums, the Taquilla (a white booth
 //   under a flat canopy on posts, "TAQUILLA" on the glass over it), the blue "ENTRADA BALCÓN" boards on the drums'
 //   flanks, the compass rose in the plaza a little past the drums' tips, red-brown paving bands at its sides (photos 2
 //   and 4). The black pylon with its arched top stands at the plaza's north-west corner, facing the Fundidora–Madero
@@ -43,7 +43,7 @@ export type ArenaGroup = 'A1' | 'A2' | 'A3' | 'A4' | 'A5'
 export const GROUPS: Record<ArenaGroup, string> = {
   A1: 'the vault: its shell and ribs, the arches at its ends, the glass end walls under them',
   A2: 'the four glass drums (the corner lobbies) and their white caps',
-  A3: 'the west front: the ARENA MONTERREY letters, the Taquilla and its canopy, the entrance boards',
+  A3: 'the fronts at both ends: the ARENA MONTERREY letters, the Taquilla and its canopy, the entrance boards',
   A4: 'the black pylon with its arched top',
   A5: 'the ground: the west plaza, the compass rose and red bands, the east plaza, the lots, the planted strips',
 }
@@ -155,24 +155,30 @@ function drums(): Part[] {
   return out
 }
 
-// ── A3 · the west front ───────────────────────────────────────────────────────────────────────────────────────────
+// ── A3 · the fronts (the east end is the same as the west: the user, 2026-09-29) ──────────────────────────────
 
-function front(): Part[] {
-  const west: V2 = [-1, 0]
+/** one end's front, between its two drums: the letters, the Taquilla under its canopy, the entrance boards on the
+ *  drums' flanks facing each other. The west's ids are plain, the east's end in -e */
+function front(end: 'w' | 'e'): Part[] {
+  const s = end === 'w' ? -1 : 1
+  const glass = s < 0 ? UGW : UGE
+  const [n, so] = s < 0 ? [DRUMS[0], DRUMS[1]] : [DRUMS[2], DRUMS[3]]
+  const mid = (n.v + so.v) / 2
+  const id = (x: string) => (s < 0 ? x : `${x}-e`)
+  const out: V2 = [s, 0]
   // the Taquilla: a white booth against the glass, under a flat canopy on posts
-  const booth = box('taquilla', 'A3', 'white', [UGW - 5, VAXIS - 5, UGW, VAXIS + 5], 0, 3.2)
-  const [c0, c1, c2, c3]: V3[] = [N(UGW - 8.5, 4.2, VAXIS - 7.5), N(UGW - 8.5, 4.2, VAXIS + 7.5), N(UGW, 4.2, VAXIS + 7.5), N(UGW, 4.2, VAXIS - 7.5)]
-  const canopy: Canopy = { kind: 'canopy', id: 'taquilla-canopy', group: 'A3', role: 'white', corners: [c0!, c1!, c2!, c3!], thick: 0.3, posts: true }
-  // the drums' flanks facing the plaza's middle
-  const nw = DRUMS[0]
-  const sw = DRUMS[1]
+  const booth = box(id('taquilla'), 'A3', 'white', [glass, mid - 5, glass + s * 5, mid + 5], 0, 3.2)
+  const [c0, c1, c2, c3]: V3[] = [N(glass + s * 8.5, 4.2, mid - 7.5), N(glass + s * 8.5, 4.2, mid + 7.5), N(glass, 4.2, mid + 7.5), N(glass, 4.2, mid - 7.5)]
+  const canopy: Canopy = { kind: 'canopy', id: id('taquilla-canopy'), group: 'A3', role: 'white', corners: [c0!, c1!, c2!, c3!], thick: 0.3, posts: true }
+  // the boards on the drums' flanks, 14 m out on the west's long drums, 6 m on the east's short ones
+  const ub = glass + s * (s < 0 ? 14 : 6)
   return [
-    sign('sign-arena', 'A3', 'white', 'ARENA MONTERREY', [UGW, 12.5, VAXIS], west, [23, 2.6]),
-    sign('sign-taquilla', 'A3', 'white', 'TAQUILLA', [UGW, 5.8, VAXIS], west, [7, 1.1]),
+    sign(id('sign-arena'), 'A3', 'white', 'ARENA MONTERREY', [glass, 12.5, mid], out, [23, 2.6]),
+    sign(id('sign-taquilla'), 'A3', 'white', 'TAQUILLA', [glass, 5.8, mid], out, [7, 1.1]),
     booth,
     canopy,
-    paint(sign('sign-balcon-1', 'A3', 'bluegrey', 'ENTRADA BALCÓN 1', [-76, 3.4, nw.v - DRUM_W / 2], [0, -1], [3.4, 1.3]), PAINT.blue),
-    paint(sign('sign-balcon-2', 'A3', 'bluegrey', 'ENTRADA BALCÓN 2', [-76, 3.4, sw.v + DRUM_W / 2], [0, 1], [3.4, 1.3]), PAINT.blue),
+    paint(sign(id('sign-balcon-1'), 'A3', 'bluegrey', 'ENTRADA BALCÓN 1', [ub, 3.4, n.v - DRUM_W / 2], [0, -1], [3.4, 1.3]), PAINT.blue),
+    paint(sign(id('sign-balcon-2'), 'A3', 'bluegrey', 'ENTRADA BALCÓN 2', [ub, 3.4, so.v + DRUM_W / 2], [0, 1], [3.4, 1.3]), PAINT.blue),
   ]
 }
 
@@ -212,7 +218,7 @@ function ground(): Part[] {
   ]
 }
 
-export const PARTS: Part[] = [...vault(), ...drums(), ...front(), ...pylon(), ...ground()]
+export const PARTS: Part[] = [...vault(), ...drums(), ...front('w'), ...front('e'), ...pylon(), ...ground()]
 
 // ── the arena's own rules ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -253,7 +259,7 @@ function drumsClearArch(parts: Part[]): string[] {
 const REQUIRED = [
   'vault',
   'drum-nw', 'drum-nw-end', 'drum-nw-cap', 'drum-sw', 'drum-ne', 'drum-se',
-  'sign-arena', 'sign-taquilla', 'taquilla', 'taquilla-canopy',
+  'sign-arena', 'sign-taquilla', 'taquilla', 'taquilla-canopy', 'sign-arena-e', 'sign-taquilla-e', 'taquilla-e', 'taquilla-canopy-e',
   'pylon', 'pylon-logo',
   'plaza-west', 'rose', 'plaza-east', 'lot-north', 'lot-south',
 ]

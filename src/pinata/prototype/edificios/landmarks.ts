@@ -43,15 +43,15 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
   },
-  // (registered on its massing until a style is picked; not placed in the park yet: parque/load.ts PLACED)
+  // (its style is Horno 3's L, the user's pick; not placed in the park yet: parque/load.ts PLACED)
   arena: {
     key: 'arena',
-    name: 'Arena Monterrey · I Maqueta',
-    variant: () => import('./arena/variants/i').then((m) => m.default),
+    name: 'Arena Monterrey · L Mosaico',
+    variant: () => import('./arena/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.arena,
     fx: FX_SOURCES.arena,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+    farColor: () => import('./arena/variants/l/far').then((m) => m.farColor),
   },
   // (registered on its massing until a style is picked; not placed in the park yet: its sites span 420 × 480 m, so the
   // park will place it per chimney)
