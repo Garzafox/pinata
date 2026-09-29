@@ -213,9 +213,14 @@ const BW: Brick = { key: 'bw', group: 'C7', at: SITES.bw.park, plinth: 6, plinth
 
 // ── the B.O.F. tripod ──────────────────────────────────────────────────────────────────────────────────────────────
 
-const TRI = { foot: 8.7, knee: 3.2, kneeY: 46, top: 76, r: 1.0 }
+export const TRI = { foot: 8.7, knee: 3.2, kneeY: 46, top: 76, r: 1.0 }
 /** the legs' plan angles: west (the spiral stair), north-east (black), south-east */
-const LEGS = [Math.PI, -Math.PI / 3, Math.PI / 3]
+export const LEGS = [Math.PI, -Math.PI / 3, Math.PI / 3]
+/** leg k's axis at height y, in plan */
+export const bofAxis = (k: number, y: number): V2 => polar(L(...SITES.bof.park), y >= TRI.kneeY ? TRI.knee : TRI.foot + ((TRI.knee - TRI.foot) * y) / TRI.kneeY, LEGS[k]!)
+/** the spiral stair's turn at height y (a turn every 12 m), and its stringer's radius from the leg's axis */
+export const stairTurn = (y: number) => LEGS[0]! + (y / 12) * Math.PI * 2
+export const STAIR_R = TRI.r + 0.55
 const LEG_ROLE: Role[] = ['rust', 'steel', 'rust']
 const LEG_TINT = [PAINT.rust, PAINT.soot, PAINT.rust]
 
@@ -223,8 +228,7 @@ function tripod(): Part[] {
   const g: ChimneyGroup = 'C2'
   const c = L(...SITES.bof.park)
   const out: Part[] = []
-  /** a leg's axis at height y */
-  const axisAt = (k: number, y: number): V2 => polar(c, y >= TRI.kneeY ? TRI.knee : TRI.foot + ((TRI.knee - TRI.foot) * y) / TRI.kneeY, LEGS[k]!)
+  const axisAt = bofAxis
   const collars = (len: number) => Array.from({ length: Math.floor(len / 12) }, (_, i) => (i + 1) * 12).filter((y) => y < len - 1)
   for (let k = 0; k < 3; k++) {
     const foot = v3(axisAt(k, 0.13), 0.13)
@@ -257,8 +261,8 @@ function tripod(): Part[] {
   out.push(paint(vessel('bof-mast', g, 'grey', v3(c, 73), [[0.16, 0], [0.1, 13], [0, 13]], { sides: 6 }), PAINT.caps))
   // the spiral stair up the west leg: its stringer, wound round the leg (a turn every 12 m, six points a turn)
   const pts: V3[] = []
-  const ro = TRI.r + 0.55
-  const turn = (y: number) => LEGS[0]! + (y / 12) * Math.PI * 2
+  const ro = STAIR_R
+  const turn = stairTurn
   // it starts and ends in the leg (a bracket each end)
   pts.push(v3(polar(axisAt(0, 1), TRI.r - 0.15, turn(1)), 1))
   for (let y = 1; y <= 72; y += 2) pts.push(v3(polar(axisAt(0, y), ro, turn(y)), y))
