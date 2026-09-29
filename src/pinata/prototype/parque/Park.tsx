@@ -37,7 +37,7 @@ import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
 import { ParkGround } from './ground'
 import { parkGroundMaterial } from './groundMaterial'
-import { type Height, type Normal, heightFn, normalFn } from './height'
+import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { Skyline } from './skyline'
@@ -89,14 +89,7 @@ export function Park({
 
 function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle; lod: TreeLod; time: number; speed: number }) {
   const { park, ground, landmarks } = loaded
-  const height = useMemo(
-    () =>
-      heightFn(
-        (x, z) => ground.sample(3, x, z),
-        landmarks.map((l) => l.pad),
-      ),
-    [ground, landmarks],
-  )
+  const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.sample(3, x, z), landmarks.map((l) => l.pad))), [ground, landmarks])
   const zones = useMemo(() => landmarks.map((l) => new LandmarkZone({ key: l.def.key, origin: l.origin, radius: l.radius, ground: height })), [landmarks, height])
   const normal = useMemo(() => normalFn(height), [height])
   const leaf = useMemo(() => parkGroundMaterial(flat, ground), [flat, ground])

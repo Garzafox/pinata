@@ -11,7 +11,7 @@ import coverUrl from './data/cover.png'
 import parkUrl from './data/park.json?url'
 import type { HeroKey, ParkData } from './data/types'
 import { type Ring, centroid } from './geo'
-import { GroundMap, buildGroundMap } from './groundMap'
+import { GroundMap, buildGroundMap, coverClasses } from './groundMap'
 import { type Pad, padFor } from './height'
 
 /** a landmark standing in the park */
@@ -93,7 +93,7 @@ export function useLoaded(): Loaded | null {
     Promise.all([fetch(parkUrl).then((r) => r.json() as Promise<ParkData>), cover.decode()])
       .then(([raw]) => placeLandmarks(raw))
       .then(({ park, landmarks }) => {
-        if (live) setLoaded({ park, cover, ground: buildGroundMap(park, cover), landmarks })
+        if (live) setLoaded({ park, cover, ground: buildGroundMap(park, coverClasses(cover), landmarks.map((l) => l.pad)), landmarks })
       })
     return () => void (live = false)
   }, [])

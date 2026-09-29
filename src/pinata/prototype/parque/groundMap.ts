@@ -1,170 +1,205 @@
-// PROTOTYPE — the park's ground map: one RGBA texel a metre over the park and a margin (ParkData.map), saying how much of
-// each place is paving (R), dry grass (G), tree canopy (B) and water (A), and a walkable grid beside it (the main body,
-// less buildings, water and avenues). The ground's shader reads the texture (groundMaterial.ts); the ground's height
-// (height.ts), the grass and the gardener read `sample` and `walkable`. Built in the browser by `buildGroundMap` (below).
+// PROTOTYPE — the park's ground maps (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §1), built from the
+// park's data with the pure fields (fields.ts):
+//   lines   RGBA8, 2 m over the map: the nearest path centreline's distance and half-width, the nearest avenue's
+//   areas   RGBA8, 2 m over the map: signed distance to plazas and parking, to the shore; dry grass; tree shade
+//   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the basins, the pads)
+// and a walk grid a bit a metre. The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
+// (`sample`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it.
 import * as THREE from 'three'
 import type { ParkData } from './data/types'
-import type { Rect, Ring } from './geo'
+import {
+  AREA_RANGE,
+  type Grid,
+  LINE_RANGE,
+  bilinear,
+  bitAt,
+  decodeSigned,
+  decodeUnsigned,
+  encodeSigned,
+  encodeUnsigned,
+  gridOver,
+  halfGrid,
+  heightGrid,
+  lineField,
+  packBits,
+  polygonSdf,
+} from './fields'
+import { type Rect, inside } from './geo'
+import { type Pad, heightFn } from './height'
+
+const CELL = 2
+/** max half-widths the bytes hold: paths, avenues (m) */
+export const PATH_HALF = 8
+export const ROAD_HALF = 16
+/** coverage from a signed distance: 1 inside, 0 outside, over a metre */
+const cover = (d: number) => Math.max(0, Math.min(1, 0.5 - d))
+
+export interface CoverClasses {
+  w: number
+  h: number
+  /** a class a 2 m cell: 0 lawn, 1 dry, 2 canopy, 3 paved (cover.png's red / 60) */
+  classes: Uint8Array
+}
 
 export class GroundMap {
-  private tex: THREE.DataTexture | null = null
+  private tex: { lines: THREE.DataTexture; areas: THREE.DataTexture; height: THREE.DataTexture } | null = null
+  private readonly hAt: (x: number, z: number) => number
   constructor(
     readonly rect: Rect,
-    readonly cell: number,
-    readonly w: number,
-    readonly h: number,
-    readonly rgba: Uint8Array,
+    readonly grid: Grid,
+    readonly lines: Uint8Array,
+    readonly areas: Uint8Array,
+    readonly hgrid: Grid,
+    readonly heights: Uint16Array,
+    readonly walkGrid: Grid,
     readonly walk: Uint8Array,
-  ) {}
-
-  contains(x: number, z: number) {
-    return x >= this.rect.x0 && z >= this.rect.z0 && x < this.rect.x0 + this.w * this.cell && z < this.rect.z0 + this.h * this.cell
+  ) {
+    this.hAt = halfGrid(hgrid, heights)
   }
 
-  /** a channel at a world point, 0–1, bilinear between cell centres; 0 outside the map */
+  contains(x: number, z: number) {
+    return x >= this.rect.x0 && z >= this.rect.z0 && x < this.rect.x1 && z < this.rect.z1
+  }
+
+  /** 0 paving (paths, avenues, plazas), 1 dry grass, 2 tree shade, 3 water: 0–1, bilinear; 0 outside the map */
   sample(ch: 0 | 1 | 2 | 3, x: number, z: number) {
     if (!this.contains(x, z)) return 0
-    const fx = Math.min(this.w - 1, Math.max(0, (x - this.rect.x0) / this.cell - 0.5))
-    const fz = Math.min(this.h - 1, Math.max(0, (z - this.rect.z0) / this.cell - 0.5))
-    const i = Math.floor(fx)
-    const j = Math.floor(fz)
-    const u = fx - i
-    const v = fz - j
-    const i1 = Math.min(i + 1, this.w - 1)
-    const j1 = Math.min(j + 1, this.h - 1)
-    const at = (a: number, b: number) => this.rgba[(b * this.w + a) * 4 + ch]! / 255
-    return (at(i, j) * (1 - u) + at(i1, j) * u) * (1 - v) + (at(i, j1) * (1 - u) + at(i1, j1) * u) * v
+    const g = this.grid
+    if (ch === 1 || ch === 2) return bilinear(g, this.areas, 4, ch + 1, x, z) / 255
+    if (ch === 3) return cover(decodeSigned(bilinear(g, this.areas, 4, 1, x, z), AREA_RANGE))
+    const path = decodeUnsigned(bilinear(g, this.lines, 4, 0, x, z), LINE_RANGE) - decodeUnsigned(bilinear(g, this.lines, 4, 1, x, z), PATH_HALF)
+    const road = decodeUnsigned(bilinear(g, this.lines, 4, 2, x, z), LINE_RANGE) - decodeUnsigned(bilinear(g, this.lines, 4, 3, x, z), ROAD_HALF)
+    const area = decodeSigned(bilinear(g, this.areas, 4, 0, x, z), AREA_RANGE)
+    return cover(Math.min(path, road, area))
   }
 
   walkable(x: number, z: number) {
-    if (!this.contains(x, z)) return false
-    const i = Math.floor((x - this.rect.x0) / this.cell)
-    const j = Math.floor((z - this.rect.z0) / this.cell)
-    return this.walk[j * this.w + i]! > 127
+    const g = this.walkGrid
+    const i = Math.floor((x - g.x0) / g.cell)
+    const j = Math.floor((z - g.z0) / g.cell)
+    if (i < 0 || j < 0 || i >= g.w || j >= g.h) return false
+    return bitAt(this.walk, g.w, i, j)
   }
 
-  /** the map as a texture for the ground's shader (linear, mipmapped: far ground stays calm) */
-  get texture() {
+  heightAt(x: number, z: number) {
+    return this.hAt(x, z)
+  }
+
+  get textures() {
     if (!this.tex) {
-      const t = new THREE.DataTexture(this.rgba, this.w, this.h, THREE.RGBAFormat)
-      t.magFilter = THREE.LinearFilter
-      t.minFilter = THREE.LinearMipmapLinearFilter
-      t.generateMipmaps = true
-      t.needsUpdate = true
-      this.tex = t
+      const rgba = (data: Uint8Array) => {
+        const t = new THREE.DataTexture(data, this.grid.w, this.grid.h, THREE.RGBAFormat)
+        t.magFilter = THREE.LinearFilter
+        t.minFilter = THREE.LinearMipmapLinearFilter
+        t.generateMipmaps = true
+        t.needsUpdate = true
+        return t
+      }
+      const height = new THREE.DataTexture(this.heights, this.hgrid.w, this.hgrid.h, THREE.RedFormat, THREE.HalfFloatType)
+      height.magFilter = height.minFilter = THREE.LinearFilter
+      height.generateMipmaps = false
+      height.needsUpdate = true
+      this.tex = { lines: rgba(this.lines), areas: rgba(this.areas), height }
     }
     return this.tex
   }
+
+  /** until the park patch reads the new maps (Task 2) */
+  get texture() {
+    return this.textures.areas
+  }
+
+  get bytes() {
+    const map = this.grid.w * this.grid.h * 4
+    const h = this.hgrid.w * this.hgrid.h * 2
+    return { gpu: map * 2 * (4 / 3) + h, cpu: map * 2 + h + this.walk.length }
+  }
+
+  dispose() {
+    if (!this.tex) return
+    for (const t of Object.values(this.tex)) t.dispose()
+    this.tex = null
+  }
 }
 
-/**
- * The ground map from the park's data, drawn with a 2D canvas a layer at a time (paths as strokes of their width,
- * plazas, parking and water as fills, the cover's classes scaled up smooth) and packed into one RGBA array, so edges are
- * soft and the shader can fray them. One canvas is reused, so memory peaks at one layer.
- */
-export function buildGroundMap(park: ParkData, cover: HTMLImageElement): GroundMap {
-  const cell = 1
-  const r = park.map
-  const w = Math.round((r.x1 - r.x0) / cell)
-  const h = Math.round((r.z1 - r.z0) / cell)
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const g = canvas.getContext('2d', { willReadFrequently: true })!
-  const ring = (pts: Ring) => {
-    g.moveTo(pts[0]![0], pts[0]![1])
-    for (const p of pts.slice(1)) g.lineTo(p[0], p[1])
-    g.closePath()
+/** cover.png's classes (browser: through a canvas) */
+export function coverClasses(img: HTMLImageElement): CoverClasses {
+  const c = document.createElement('canvas')
+  c.width = img.width
+  c.height = img.height
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(img, 0, 0)
+  const d = g.getImageData(0, 0, img.width, img.height).data
+  const classes = new Uint8Array(img.width * img.height)
+  for (let k = 0; k < classes.length; k++) classes[k] = Math.round(d[k * 4]! / 60)
+  c.width = c.height = 0
+  return { w: img.width, h: img.height, classes }
+}
+
+export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly Pad[]): GroundMap {
+  const rect: Rect = { x0: park.map.x0, z0: park.map.z0, x1: park.map.x1, z1: park.map.z1 }
+  const g = gridOver(rect, CELL)
+  const paths = lineField(g, park.paths.filter((p) => p.line.length > 1).map((p) => ({ line: p.line, half: p.width / 2 })), LINE_RANGE)
+  const roads = lineField(g, park.roads.filter((r) => r.line.length > 1).map((r) => ({ line: r.line, half: r.width / 2 })), LINE_RANGE)
+  const areas = polygonSdf(g, park.areas.map((a) => a.ring), AREA_RANGE)
+  const water = polygonSdf(g, park.water.flatMap((w) => [w.ring, ...w.holes]), AREA_RANGE)
+  // the cover's 2 m classes, smoothed a cell (a 3 × 3 box), as dry and shade fractions
+  const cls = (i: number, j: number, c: number) => {
+    const ci = Math.min(cov.w - 1, Math.max(0, Math.floor((g.x0 + (i + 0.5) * CELL - park.map.x0) / park.map.cover)))
+    const cj = Math.min(cov.h - 1, Math.max(0, Math.floor((g.z0 + (j + 0.5) * CELL - park.map.z0) / park.map.cover)))
+    return cov.classes[cj * cov.w + ci] === c ? 1 : 0
   }
-  /** draw one layer white on black in world metres; its red channel */
-  const layer = (draw: () => void) => {
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.fillStyle = '#000'
-    g.fillRect(0, 0, w, h)
-    g.setTransform(1 / cell, 0, 0, 1 / cell, -r.x0 / cell, -r.z0 / cell)
-    g.fillStyle = g.strokeStyle = '#fff'
-    g.lineCap = g.lineJoin = 'round'
-    draw()
-    const d = g.getImageData(0, 0, w, h).data
-    const out = new Uint8Array(w * h)
-    for (let k = 0; k < out.length; k++) out[k] = d[k * 4]!
-    return out
+  const lines = new Uint8Array(g.w * g.h * 4)
+  const area = new Uint8Array(g.w * g.h * 4)
+  for (let j = 0; j < g.h; j++)
+    for (let i = 0; i < g.w; i++) {
+      const k = j * g.w + i
+      lines[k * 4] = encodeUnsigned(paths.dist[k]!, LINE_RANGE)
+      lines[k * 4 + 1] = encodeUnsigned(paths.half[k]!, PATH_HALF)
+      lines[k * 4 + 2] = encodeUnsigned(roads.dist[k]!, LINE_RANGE)
+      lines[k * 4 + 3] = encodeUnsigned(roads.half[k]!, ROAD_HALF)
+      area[k * 4] = encodeSigned(areas[k]!, AREA_RANGE)
+      area[k * 4 + 1] = encodeSigned(water[k]!, AREA_RANGE)
+      let dry = 0
+      let shade = 0
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          dry += cls(i + di, j + dj, 1)
+          shade += cls(i + di, j + dj, 2)
+        }
+      area[k * 4 + 2] = Math.round((dry / 9) * 255)
+      area[k * 4 + 3] = Math.round((shade / 9) * 255)
+    }
+  // the height over everything drawn, from the exact function on these very bytes' water
+  const waterAt = (x: number, z: number) =>
+    x < rect.x0 || z < rect.z0 || x >= rect.x1 || z >= rect.z1 ? 0 : cover(decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE))
+  const hgrid = gridOver(park.bounds, CELL)
+  const heights = heightGrid(hgrid, heightFn(waterAt, pads))
+  // walkable: the walk ring, less buildings (not the city's), water and avenues, a bit a metre. The ring by a scanline
+  // pass and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
+  const wg = gridOver(rect, 1)
+  const ring = polygonSdf(wg, [park.walk], 2)
+  const built = new Uint8Array(wg.w * wg.h)
+  for (const b of park.buildings) {
+    if (b.city) continue
+    const bb = b.ring.reduce((s, q) => ({ x0: Math.min(s.x0, q[0]), z0: Math.min(s.z0, q[1]), x1: Math.max(s.x1, q[0]), z1: Math.max(s.z1, q[1]) }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity })
+    const i0 = Math.max(0, Math.floor(bb.x0 - wg.x0))
+    const i1 = Math.min(wg.w - 1, Math.floor(bb.x1 - wg.x0))
+    const j0 = Math.max(0, Math.floor(bb.z0 - wg.z0))
+    const j1 = Math.min(wg.h - 1, Math.floor(bb.z1 - wg.z0))
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (inside([wg.x0 + i + 0.5, wg.z0 + j + 0.5], b.ring)) built[j * wg.w + i] = 1
   }
-  const paving = layer(() => {
-    for (const p of park.paths) {
-      g.lineWidth = p.width
-      g.beginPath()
-      g.moveTo(p.line[0]![0], p.line[0]![1])
-      for (const q of p.line.slice(1)) g.lineTo(q[0], q[1])
-      g.stroke()
-    }
-    // avenues (park.roads) are strips of paving too, so the lawn pattern and grass tufts don't show under them
-    for (const road of park.roads) {
-      g.lineWidth = road.width
-      g.beginPath()
-      g.moveTo(road.line[0]![0], road.line[0]![1])
-      for (const q of road.line.slice(1)) g.lineTo(q[0], q[1])
-      g.stroke()
-    }
-    g.beginPath()
-    for (const a of park.areas) ring(a.ring)
-    g.fill()
-  })
-  const waterRings = () => {
-    g.beginPath()
-    for (const wt of park.water) {
-      ring(wt.ring)
-      for (const hole of wt.holes) ring(hole)
-    }
-    g.fill('evenodd')
-  }
-  const water = layer(waterRings)
-  // the cover's classes, each as a mask scaled up from its 2 m cells with smoothing
-  const small = document.createElement('canvas')
-  small.width = cover.width
-  small.height = cover.height
-  const sg = small.getContext('2d', { willReadFrequently: true })!
-  sg.drawImage(cover, 0, 0)
-  const classes = sg.getImageData(0, 0, cover.width, cover.height).data
-  const coverMask = (code: number) =>
-    layer(() => {
-      const img = sg.createImageData(cover.width, cover.height)
-      for (let k = 0; k < img.data.length; k += 4) {
-        const on = Math.round(classes[k]! / 60) === code ? 255 : 0
-        img.data[k] = img.data[k + 1] = img.data[k + 2] = on
-        img.data[k + 3] = 255
-      }
-      sg.putImageData(img, 0, 0)
-      g.setTransform(1, 0, 0, 1, 0, 0)
-      g.imageSmoothingEnabled = true
-      g.drawImage(small, 0, 0, w, h)
-    })
-  const dry = coverMask(1)
-  const canopy = coverMask(2)
-  const walk = layer(() => {
-    g.beginPath()
-    ring(park.walk)
-    g.fill()
-    g.fillStyle = g.strokeStyle = '#000'
-    g.beginPath()
-    for (const b of park.buildings) if (!b.city) ring(b.ring)
-    g.fill()
-    waterRings()
-    for (const road of park.roads) {
-      g.lineWidth = road.width
-      g.beginPath()
-      g.moveTo(road.line[0]![0], road.line[0]![1])
-      for (const q of road.line.slice(1)) g.lineTo(q[0], q[1])
-      g.stroke()
-    }
-  })
-  const rgba = new Uint8Array(w * h * 4)
-  for (let k = 0; k < w * h; k++) {
-    rgba[k * 4] = paving[k]!
-    rgba[k * 4 + 1] = dry[k]!
-    rgba[k * 4 + 2] = canopy[k]!
-    rgba[k * 4 + 3] = water[k]!
-  }
-  canvas.width = canvas.height = 0
-  return new GroundMap(r, cell, w, h, rgba, walk)
+  const walk = packBits(
+    (i, j) => {
+      const k = j * wg.w + i
+      if (ring[k]! >= 0 || built[k]) return false
+      const x = wg.x0 + i + 0.5
+      const z = wg.z0 + j + 0.5
+      if (decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE) < 0) return false
+      return decodeUnsigned(bilinear(g, lines, 4, 2, x, z), LINE_RANGE) - decodeUnsigned(bilinear(g, lines, 4, 3, x, z), ROAD_HALF) >= 0
+    },
+    wg.w,
+    wg.h,
+  )
+  return new GroundMap(rect, g, lines, area, hgrid, heights, wg, walk)
 }

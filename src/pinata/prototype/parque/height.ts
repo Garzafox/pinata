@@ -47,3 +47,9 @@ export function heightFn(water: Height, pads: readonly Pad[] = []): Height {
 export function normalFn(height: Height): Normal {
   return (x, z, out, e = 0.5) => out.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize()
 }
+
+/** the park's ground as drawn: the map's height (the GPU draws the same half floats), except within 31 m of the plot's
+ * centre, where the jardín's hills ease out (the collar and the plot are CPU meshes on the exact function) */
+export function parkHeight(map: { heightAt: Height }, exact: Height): Height {
+  return (x, z) => (Math.max(Math.abs(x), Math.abs(z)) < 31 ? exact(x, z) : map.heightAt(x, z))
+}

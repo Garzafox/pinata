@@ -361,21 +361,28 @@ try {
   }
   // ── groundMap.ts ────────────────────────────────────────────────────────────────────────────────────────────────
   const M = await load('/src/pinata/prototype/parque/groundMap.ts')
-  await check('groundMap: bilinear between cells, 0 outside, walkable by cell', () => {
-    // 2 × 1 cells of 1 m from x = 0: paving 0 then 255
-    const rgba = new Uint8Array([0, 0, 0, 0, 255, 0, 0, 0])
-    const m = new M.GroundMap({ x0: 0, z0: 0, x1: 2, z1: 1 }, 1, 2, 1, rgba, new Uint8Array([255, 0]))
-    near(m.sample(0, 0.5, 0.5), 0, 1e-6, 'centre of cell 0')
-    near(m.sample(0, 1.0, 0.5), 0.5, 1e-6, 'between')
-    near(m.sample(0, 1.5, 0.5), 1, 1e-6, 'centre of cell 1')
-    assert.equal(m.sample(0, 5, 0.5), 0)
-    assert.ok(m.walkable(0.5, 0.5) && !m.walkable(1.5, 0.5) && !m.walkable(-3, 0))
-    assert.ok(m.contains(1, 0.5) && !m.contains(3, 0.5))
+  // a tiny map: 2 × 1 texels of 2 m from x = 0; dry grass 0 then 255; no paths, no avenues, no shore in range
+  const tiny = () => {
+    const rect = { x0: 0, z0: 0, x1: 4, z1: 2 }
+    const g = { x0: 0, z0: 0, cell: 2, w: 2, h: 1 }
+    const lines = new Uint8Array([255, 0, 255, 0, 255, 0, 255, 0])
+    const areas = new Uint8Array([255, 255, 0, 0, 255, 255, 255, 0])
+    const hgrid = { x0: 0, z0: 0, cell: 2, w: 2, h: 1 }
+    return new M.GroundMap(rect, g, lines, areas, hgrid, new Uint16Array(2), { x0: 0, z0: 0, cell: 1, w: 4, h: 2 }, new Uint8Array([0b00000011]))
+  }
+  await check('groundMap: bilinear between texels, 0 outside, walkable by bit', () => {
+    const m = tiny()
+    near(m.sample(1, 1, 1), 0, 1e-6, 'centre of texel 0')
+    near(m.sample(1, 2, 1), 0.5, 1e-6, 'between')
+    near(m.sample(1, 3, 1), 1, 1e-6, 'centre of texel 1')
+    assert.equal(m.sample(1, 9, 1), 0)
+    assert.ok(m.walkable(0.5, 0.5) && m.walkable(1.5, 0.5) && !m.walkable(2.5, 0.5) && !m.walkable(-3, 0))
+    assert.ok(m.contains(1, 0.5) && !m.contains(5, 0.5))
   })
   // ── groundMaterial.ts ───────────────────────────────────────────────────────────────────────────────────────────
   const GM = await load('/src/pinata/prototype/parque/groundMaterial.ts')
   await check("groundMaterial: onBeforeCompile injects uGroundMap and the paving pattern into leafGround's shader", () => {
-    const map = new M.GroundMap({ x0: 0, z0: 0, x1: 1, z1: 1 }, 1, 1, 1, new Uint8Array(4), new Uint8Array([255]))
+    const map = tiny()
     const leaf = GM.parkGroundMaterial('B', map)
     // a shader object shaped like the one three's WebGLProgram builds, without needing a renderer or a GL context
     const shader = { uniforms: { ...THREE.ShaderLib.standard.uniforms }, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
@@ -496,6 +503,86 @@ try {
     near(b.max.y, 11.5, 1e-6, 'top')
     near(b.min.z, 0, 1e-6, 'z0')
     near(b.max.z, 5, 1e-6, 'z1')
+  })
+  // ── fields.ts ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const Fd = await load('/src/pinata/prototype/parque/fields.ts')
+  await check('fields: distance to a line and its half-width, exact between texels', () => {
+    const g = Fd.gridOver({ x0: 0, z0: 0, x1: 40, z1: 40 }, 2)
+    const f = Fd.lineField(g, [{ line: [[0, 20], [40, 20]], half: 1.5 }], 16)
+    // texel (i, j) centres at (1 + 2i, 1 + 2j); row j = 9 is z = 19, 1 m off the line
+    near(f.dist[9 * g.w + 5], 1, 1e-6, 'dist')
+    near(f.half[9 * g.w + 5], 1.5, 1e-6, 'half')
+    near(f.dist[0], 16, 1e-6, 'saturates at the range')
+  })
+  await check('fields: the nearest of two lines gives its own half-width', () => {
+    const g = Fd.gridOver({ x0: 0, z0: 0, x1: 40, z1: 40 }, 2)
+    const f = Fd.lineField(g, [{ line: [[0, 10], [40, 10]], half: 1 }, { line: [[0, 30], [40, 30]], half: 3 }], 16)
+    near(f.half[4 * g.w + 5], 1, 1e-6, 'near the first') // z = 9
+    near(f.half[15 * g.w + 5], 3, 1e-6, 'near the second') // z = 31
+  })
+  await check('fields: polygon SDF is negative inside, positive outside, holes are outside', () => {
+    const g = Fd.gridOver({ x0: 0, z0: 0, x1: 40, z1: 40 }, 2)
+    const outer = [[4, 4], [36, 4], [36, 36], [4, 36]]
+    const hole = [[16, 16], [24, 16], [24, 24], [16, 24]]
+    const d = Fd.polygonSdf(g, [outer, hole], 16)
+    near(d[4 * g.w + 4], -5, 1e-6, 'inside, 5 m from the edge') // (9, 9)
+    near(d[1 * g.w + 10], 1, 1e-6, 'outside, 1 m') // (21, 3)
+    assert.ok(d[10 * g.w + 10] > 0, 'the hole is outside') // (21, 21)
+  })
+  await check('fields: byte encodings round-trip within a step', () => {
+    for (const v of [0, 1.5, 7.9, 16]) near(Fd.decodeUnsigned(Fd.encodeUnsigned(v, 16), 16), v, 16 / 255, `u ${v}`)
+    for (const v of [-16, -3, 0, 2.2, 16]) near(Fd.decodeSigned(Fd.encodeSigned(v, 16), 16), v, 16 / 127, `s ${v}`)
+    assert.equal(Fd.encodeSigned(0, 16), 128)
+  })
+  await check('fields: the half-float height grid samples back within 1 cm, bilinear between cells', () => {
+    const g = Fd.gridOver({ x0: -20, z0: -20, x1: 20, z1: 20 }, 2)
+    const fn = (x, z) => 0.3 + 0.01 * x - 0.02 * z
+    const at = Fd.halfGrid(g, Fd.heightGrid(g, fn))
+    for (const [x, z] of [[0, 0], [3.3, -7.1], [12.5, 9]]) near(at(x, z), fn(x, z), 0.01, `${x},${z}`)
+  })
+  await check('fields: packed bits read back', () => {
+    const bits = Fd.packBits((i, j) => (i + j) % 3 === 0, 13, 7)
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++) assert.equal(Fd.bitAt(bits, 13, i, j), (i + j) % 3 === 0)
+  })
+  await check('ground map: the real park, placement and memory', async () => {
+    const Gm = await load('/src/pinata/prototype/parque/groundMap.ts')
+    const Hh2 = await load('/src/pinata/prototype/parque/height.ts')
+    const park = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/park.json', 'utf8'))
+    const { PNG } = (await import('pngjs')).default
+    const img = PNG.sync.read(fs.readFileSync('src/pinata/prototype/parque/data/cover.png'))
+    const classes = new Uint8Array(img.width * img.height)
+    for (let k = 0; k < classes.length; k++) classes[k] = Math.round(img.data[k * 4] / 60)
+    const t0 = performance.now()
+    const m = Gm.buildGroundMap(park, { w: img.width, h: img.height, classes }, [])
+    const ms = performance.now() - t0
+    const mem = process.memoryUsage()
+    // a path vertex is paving, the lake's middle is water, a point 30 m out in the city is neither
+    const p = park.paths.find((q) => q.width >= 3 && q.line.length > 2).line[1]
+    assert.ok(m.sample(0, p[0], p[1]) > 0.9, `paving on a path: ${m.sample(0, p[0], p[1])}`)
+    const lake = park.water.find((w) => w.name === 'Lago Aceración').ring
+    const [lx, lz] = lake.reduce((s, q) => [s[0] + q[0] / lake.length, s[1] + q[1] / lake.length], [0, 0])
+    assert.ok(m.sample(3, lx, lz) > 0.9, 'water in the lake')
+    assert.ok(m.heightAt(lx, lz) < -1, 'the lake bed is sunk')
+    // the map's height agrees with the exact height function within 2 cm in the open, 4 m or more from any shore
+    // (a 2 m bilinear map across a 1.4 m basin edge is expected to differ there)
+    const exact = Hh2.heightFn((x, z) => m.sample(3, x, z))
+    const shoreDist = (x, z) => Math.abs(Fd.decodeSigned(Fd.bilinear(m.grid, m.areas, 4, 1, x, z), Fd.AREA_RANGE))
+    let worst = 0
+    let n = 0
+    for (let k = 0; k < 400; k++) {
+      const x = park.map.x0 + ((k * 97) % 2000) + 50
+      const z = park.map.z0 + ((k * 61) % 1200) + 50
+      if (!m.contains(x, z) || shoreDist(x, z) < 4 || Math.abs(x) < 40) continue
+      n++
+      worst = Math.max(worst, Math.abs(m.heightAt(x, z) - exact(x, z)))
+    }
+    assert.ok(n > 100, `only ${n} height samples in the open`)
+    assert.ok(worst < 0.02, `worst ${worst.toFixed(3)} m over ${n} points`)
+    const b = m.bytes
+    console.log(`     ground map: built in ${ms.toFixed(0)} ms; ${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB (gpu ${(b.gpu / 1e6).toFixed(1)}, cpu ${(b.cpu / 1e6).toFixed(1)}); heap ${(mem.heapUsed / 1e6).toFixed(0)} MB, rss ${(mem.rss / 1e6).toFixed(0)} MB; grid ${m.grid.w}x${m.grid.h}, heights ${m.hgrid.w}x${m.hgrid.h}`)
+    assert.ok(b.gpu + b.cpu < 24e6, `${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB`)
+    // the walk grid: a path is walkable, the lake is not
+    assert.ok(m.walkable(p[0], p[1]) && !m.walkable(lx, lz))
   })
 } finally {
   await server.close()
