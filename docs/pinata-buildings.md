@@ -205,6 +205,9 @@ Exterior only, unless the user asks for interiors.
 - **Far version (`edificios/far.ts`):** derived from PARTS. One vertex-coloured mesh of 3–6k triangles, tagged, keeping the garden silhouette. Near is within about 250 m, with hysteresis and a fade.
 - **Registration:** `landmarks.ts` `LANDMARKS` and the park's `PLACED` (`parque/load.ts`). When it's placed, the building's prism and any OSM footprint it covers stop extruding, and trees, grass and paths are cleared from its footprint.
 - **Walking into it:** a landmark zone (`zone.ts`, `ZoneDriver.tsx`, `walk/ZoneWalk.tsx`) hands the park's gardener to the Rapier walker inside a circle around the building, with no pop at the edge.
+- **A zone in the city ring:** the zone's circle reaches the building's farthest part, so a landmark with plazas and lots (the Arena's is 224 m) takes in city streets. Its walker now walks round the park's own buildings in the circle (`LandmarkZone` `obstacles`, from `Park.tsx`; canopies are walked under). Check what falls in the circle.
+- **Ground layers from far off:** the park's near plane is 0.1 m, so its depth steps reach ~10 cm at 400 m, and a plaza 10 cm over the ground (or an inlay 6 cm over the plaza) z-fights from the fly-over. Lay a style's ground in sheets per layer, each with a larger `polygonOffset` (Arena L: plazas, inlays, decals), and run the flicker test from 400 m up.
+- **Slopes the walker can climb:** the walker climbs 45°. A roof that springs from the ground at less than that (the Arena's vault, 44°) needs a kerb collider along its foot if it isn't meant to be climbed.
 - **Performance:** run `/prototype/parque?bench=1` before and after, with worst and p99 columns. The caps are about 300k triangles, 120 calls and 60 fps on desktop, plus the phone bench (`pnpm test:phoneLAN`).
 
 ## 4. City buildings (tier C)
