@@ -495,6 +495,14 @@ The notes below describe the old builder/verifier loop and are kept as history.
   C's body and asked for more belly → final pass (A's whole head, ears, trunk and jaw on C's torso; a belly volume of
   its own, bottom 0.94 → 0.78, with a rounded light patch). A 7-bone trunk curls grass to the opening mouth; ears on
   hinged pieces; a trumpet clip. About 0.66 M tokens, ~63 min of loop.
+  Avestruz (a common ostrich, crown 2.77 ≈ 1.45× the fox) in 2 passes: variants A Avestruz real (the photo's
+  proportions, Clásico charcoal and white), B Avestruz juguete (plumper, head 1.3×, shorter thicker neck and legs,
+  Masai hot pink), C Avestruz de plumas (A's neck and legs under fuller plumage: big skirts, a fanned tail, a neck
+  ruff, Alebrije cobalt and marigold) → the user took C's shape in B's colours; "the neck deforms" (the peck pinched
+  and kinked it at the base, the collar squashed, the body tipped 37°) and "the legs are too smooth" (bare legs in
+  plain colour) → final pass (five neck bones with soft blends, the collar held by one bone, the peck tipping 20° on
+  bent hocks; the legs papered with relief, a drumstick into a knobbly hock, scute rows down the shank). About
+  0.71 M tokens, ~68 min of loop.
   Garza (a great blue heron, a bird: `bird: true`) in 2 passes: variants A Garza morena (the real proportions, crown
   2.3, slate with rust neck and thighs, a black crown stripe), B Garcita (a toy: crown 1.94, a bigger head, a shorter
   thicker neck, egret white), C Garza de fiesta (A made taller, crown 2.5, a double nape plume, a full bib, 9 lacy
@@ -851,6 +859,14 @@ Birds (the gallo)
   the wrist (the hand a hair thinner, tucked under the inner piece, so no seam opens). Band it across the wing like the
   folded plate; bands along the span read as a racing stripe. Undo the body's pitch on the open wing so it stays level
   as the body tips forward, and put flight on the root (lift, path, heading, bank) so the legs go with it.
+- A long neck bent far (the avestruz's peck) on a few neck bones crumples: it pinched thin and kinked where it left
+  the body and the collar band squashed into a sliver (the user: "the neck deforms"). Spread the bend over five or
+  more neck bones with soft blends, hold a collar band on one bone so it stays even, and lower the body on bent legs
+  rather than tipping it far (37° stood the rump up). At a 20° tip the neck no longer reaches bare ground, so the
+  bird pecks a tall tuft.
+- Bare legs in plain colour beside a tiled body read as "too smooth" (the avestruz): paper bare skin too, in its own
+  colour, and give it anatomy (a drumstick into a knobbly hock, scute rows as tile rows down the shank); only nails
+  and bills stay plain.
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.

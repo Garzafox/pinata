@@ -2,6 +2,7 @@
 // Must stay free of browser-only APIs. Pages don't import it (useBaked names its model): it pulls in every builder,
 // and a page only needs one when its model isn't baked.
 import { buildAjolote } from '../ajolote/ajolote'
+import { buildAvestruz } from '../avestruz/avestruz'
 import { buildBurro } from '../burro/burro'
 import { buildCanguro } from '../canguro/canguro'
 import { buildCaballo } from '../caballo/caballo'
@@ -78,6 +79,7 @@ export const bakers = {
   rana: { build: buildRana } satisfies Baker<Parameters<typeof buildRana>, ReturnType<typeof buildRana>>,
   cascabel: { build: buildCascabel } satisfies Baker<Parameters<typeof buildCascabel>, ReturnType<typeof buildCascabel>>,
   elefante: { build: buildElefante } satisfies Baker<Parameters<typeof buildElefante>, ReturnType<typeof buildElefante>>,
+  avestruz: { build: buildAvestruz } satisfies Baker<Parameters<typeof buildAvestruz>, ReturnType<typeof buildAvestruz>>,
   xolo: { build: buildXolo } satisfies Baker<Parameters<typeof buildXolo>, ReturnType<typeof buildXolo>>,
   canguro: { build: buildCanguro } satisfies Baker<Parameters<typeof buildCanguro>, ReturnType<typeof buildCanguro>>,
   mono: { build: buildMono } satisfies Baker<Parameters<typeof buildMono>, ReturnType<typeof buildMono>>,
