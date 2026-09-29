@@ -41,12 +41,14 @@ import { BEACH, type GroundMap } from './groundMap'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
+import { NearPlane } from './nearPlane'
 import { A } from './looks/a'
 import { B } from './looks/b'
 import { C } from './looks/c'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
 import { ParkSun } from './sun'
+import { BuildingShadows } from './sunShadows'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
 import type { TreeStyle } from './treeLevels'
@@ -213,6 +215,8 @@ function Scene({
         )}
         <SwatchBake leaf={leaf} />
         <ParkSun uniforms={leaf.uniforms} map={ground} />
+        <BuildingShadows />
+        <NearPlane park={park} landmarks={landmarks} />
         <PresetPlot plot={plot} material={leaf.ground} onTap={onTap} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>

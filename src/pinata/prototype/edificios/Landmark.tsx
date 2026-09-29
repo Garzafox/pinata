@@ -8,13 +8,15 @@
 // hands over to the impostor through a second one. Both the near and far versions share one effects rig (./fx), so the
 // landmark lights up at night whichever is drawn; the impostor carries the rig's night glow baked (per look, by the
 // sky's uNight). The intros are left out (a later "landmark discovered" moment). The near version casts and takes
-// shadows, the others don't. Everything is built when first needed and disposed when dropped or unmounted. A near mesh
+// shadows, the others don't; near and far both cast and take the buildings' painted shadows (../parque/sunShade.ts: the
+// sun's view of the buildings, for shadows from any height, where the real ones cover a 60 m patch). Everything is built when first needed and disposed when dropped or unmounted. A near mesh
 // with a `spin` (the spin contract, ./types.ts: Nave Lewis's globe) turns about its pivot, held at rest while an intro
 // plays; the far version and the impostor keep it at rest (a sculpture a few metres across, past 250 m, on a phone).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
+import { addSunShade, castSun } from '../parque/sunShade'
 import { addFade, addSwap } from './fade'
 import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
@@ -94,6 +96,7 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         const material = farMaterial()
         addFade(material, lod, 'far')
         addSwap(material, swap, 'out')
+        addSunShade(material)
         let rig: FxRig | null = null
         try {
           rig = createFxRig([built.geometry, ...built.stubs], source)
@@ -104,6 +107,7 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         }
         const far = new THREE.Mesh(built.geometry, material)
         far.raycast = () => {}
+        castSun(far)
         far.userData.perf = 'landmark'
         if (import.meta.env.DEV) console.info(`[landmark ${def.key}] far: ${built.triangles} triangles (${built.stubs.length} small parts dropped), rig in ${Math.round(performance.now() - t0)} ms`)
         setBase({ far, stubs: built.stubs, rig, triangles: built.triangles })
@@ -145,7 +149,10 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
     const rig = base?.rig
     const mats = new Set(near.meshes.filter((m) => hasFx(m.geometry)).map((m) => m.material))
     for (const m of near.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
-    for (const m of near.meshes) addFade(m.material, lod, 'near')
+    for (const m of near.meshes) {
+      addFade(m.material, lod, 'near')
+      addSunShade(m.material)
+    }
     if (rig) for (const m of mats) patchFx(m, rig)
   }, [near, base, lod])
   useEffect(
@@ -314,10 +321,10 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         {near?.meshes.map((m, k) =>
           m.spin ? (
             <Spinning key={k} spin={m.spin} clock={spinClock}>
-              <mesh geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} />
+              <mesh geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
             </Spinning>
           ) : (
-            <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} />
+            <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
           ),
         )}
         {near && base?.rig?.lamps.group && <primitive object={base.rig.lamps.group} />}

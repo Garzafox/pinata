@@ -24,6 +24,7 @@ import { EYE_HEIGHT, HOLE, LEAF, MORPH, PATCH, RANGE, ROOT, SKIRT } from './cdlo
 import { AREA_RANGE, LINE_RANGE } from './fields'
 import { BEACH, CROWN_HALF, CROWN_MID, CROWN_STEP, type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
 import type { Look } from './looks/types'
+import { SUN_SHADE, SUN_SHADE_GLSL } from './sunShade'
 import { SURFACES as LAYERS, SWATCH_M } from './swatches'
 
 export interface ParkGroundUniforms {
@@ -280,8 +281,12 @@ const SURFACES = /* glsl */ `
     // the trees' painted shadow (its march has no derivatives; its edge's footprint is taken here, before any branch)
     float treeOcc = uPaint > 0.0 ? parkTreeShadow(vWPos) : 0.0;
     float treeAA = fwidth(treeOcc);
+    // the buildings' painted shadows (sunShade.ts: a map of their depth from the sun; explicit LOD, no derivatives),
+    // folded into the same painted term as the trees'
+    float bldOcc = uPaint > 0.0 ? parkBuildingShade(vWPos, vec3(0.0, 1.0, 0.0)) : 0.0;
     if (!s.inMap) {
       leafCol = vec3(0.78, 0.75, 0.72) * (0.92 + 0.08 * lnoise(P * 0.2));
+      parkSun *= 1.0 - uPaint * bldOcc;
       leafN = N;
       far = leafCol;
     } else {
@@ -369,7 +374,7 @@ const SURFACES = /* glsl */ `
         float pxM = max(length(dPx), length(dPy));
         float aa = clamp(treeAA, 0.02, 0.5);
         float sh = mix(smoothstep(0.5 - aa, 0.5 + aa, treeOcc), treeOcc, smoothstep(0.5, 2.0, pxM)) * (1.0 - smoothstep(2.5, 6.0, pxM));
-        parkSun *= 1.0 - uPaint * sh;
+        parkSun *= 1.0 - uPaint * max(sh, bldOcc);
       }
       #ifndef LOOK_PAPER_EDGE_OFF
       // the paper edges: at the nearest of the paving's edge and the shore, the upper sheet's side + (the lawn over the
@@ -509,7 +514,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     const base = m.onBeforeCompile
     m.onBeforeCompile = (shader, renderer) => {
       base.call(m, shader, renderer)
-      Object.assign(shader.uniforms, uniforms)
+      Object.assign(shader.uniforms, uniforms, SUN_SHADE)
       shader.fragmentShader = patch(shader.fragmentShader, look)
       if (kind !== 'terrain') return
       shader.vertexShader = terrainVertex(shader.vertexShader)
@@ -562,7 +567,7 @@ const FAR_DEFAULTS = /* glsl */ `
 function patch(f: string, look: Look) {
   // at file scope, just before main(): leafGround's helpers (lh, lnoise, soilAt, stoneAt, the flat pattern) are all
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
-  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\n${EDGE_DEFAULTS}\n${KEY}\nvoid main() {`)
+  f = swap(f, 'void main() {', `${DECODE}\n${SUN_SHADE_GLSL}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\n${EDGE_DEFAULTS}\n${KEY}\nvoid main() {`)
   // leafGround's sand and pond earth by height: the garden's plot only (the park's are by the shore map, below)
   for (const y of ['0.16', '0.02']) f = swap(f, `if (vWPos.y < uWater + ${y})`, `if (parkJardin(vWPos.xz) && vWPos.y < uWater + ${y})`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'

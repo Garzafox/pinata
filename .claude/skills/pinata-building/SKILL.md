@@ -75,7 +75,8 @@ Screenshot markup is literal: a red circle is the exact spot.
 6. **Walkable:** Rapier colliders per kind (`edificios/walk/colliders.ts`). Prove it by driving the gardener: every flight up and down, flood fill, 8× sprints, rails, openings, rides.
 7. **World:** `far.ts` gives the far version. Register in `landmarks.ts` and the park's `PLACED`, clear the prism and the footprint, add the zone handoff, and bench before and after. Meshes with `spin` turn in the park too (`Landmark.tsx`).
    - **The zone circle** reaches the farthest part, lots and plazas too. In the city ring it takes in streets, and its walker walks round the park's buildings inside it (`LandmarkZone` `obstacles`). List what falls in the circle.
-   - **Ground layers:** the park's near plane is 0.1 m, so depth steps reach ~10 cm at 400 m. Plazas, inlays and decals 5–10 cm apart z-fight from the fly-over. Lay each layer on its own sheet with a larger `polygonOffset` than the one under it.
+   - **Ground layers:** the park's near plane follows the camera's clearance (`parque/nearPlane.tsx`), but the stage and low views keep 0.1 m, where plazas, inlays and decals 5–10 cm apart z-fight at 400 m. Lay each layer on its own sheet with a larger `polygonOffset` than the one under it.
+   - **Shadows:** landmarks cast and take the park's painted building shadows through `Landmark.tsx` (`parque/sunShade.ts`: `castSun`, `addSunShade`). Nothing to do per building. A new prop or city mesh gets both calls.
 
 ## 4. Before showing anything
 
