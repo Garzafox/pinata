@@ -14,7 +14,7 @@ export const A: Look = {
       float line = 1.0 - smoothstep(0.04, 0.04 + px, -d);
       return mix(c, vec3(0.42, 0.36, 0.3), line * (1.0 - smoothstep(0.02, 0.08, px)));
     }
-    vec3 lookRoad(vec2 P, float d, float px, inout vec3 n) {
+    vec3 lookRoad(vec2 P, float d, float h, float px, inout vec3 n) {
       // today's strips' #6b6663, in the shader's linear colour
       return vec3(0.147, 0.133, 0.125) * (0.94 + 0.08 * lnoise(P * 3.0) + 0.03 * lh(floor(P * 20.0)));
     }`,

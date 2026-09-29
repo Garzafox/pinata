@@ -95,7 +95,7 @@ const SURFACES = /* glsl */ `
     if (k == 1) leafCol *= PARK_STRAW;
     else if (k == 2) leafCol = parkShaded(leafCol, P);
     else if (k == 3) leafCol = lookPath(P, -1.0, w, nB);
-    else if (k == 4) leafCol = lookRoad(P, -3.0, w, nB);
+    else if (k == 4) leafCol = lookRoad(P, -3.0, 6.0, w, nB);
     else if (k == 5) leafCol = uPal[6] * (0.9 + T.h * 0.2);
     far = leafCol;
   }
@@ -144,6 +144,15 @@ const SURFACES = /* glsl */ `
       // paving: paths and plazas, then avenues over them, each by its own edge; the look draws only where it shows
       float pave = max(parkStrip(s.pathC, s.pathH - jit, wLine.x), parkCover(s.area + jit, wArea));
       float road = parkStrip(s.roadC, s.roadH - jit, wLine.y);
+      #ifdef LOOK_EDGE
+      {
+        // the look's lawn just outside the nearest edge (a path's, a plaza's or an avenue's), under the paving
+        float dPave = min(s.path, s.area);
+        float dE = min(dPave, s.road) + jit;
+        float wE = s.road < dPave ? wLine.y : s.path < s.area ? wLine.x : wArea;
+        if (dE > 0.0 && dE < 1.0) leafCol *= lookEdge(P, dE, wE);
+      }
+      #endif
       if (pave > 0.0) {
         bool onPath = s.path < s.area;
         vec3 nP = N;
@@ -153,13 +162,13 @@ const SURFACES = /* glsl */ `
       }
       if (road > 0.0) {
         vec3 nR = N;
-        vec3 cR = lookRoad(P, s.road + jit, wLine.y, nR);
+        vec3 cR = lookRoad(P, s.road + jit, s.roadH - jit, wLine.y, nR);
         leafCol = mix(leafCol, cR, road);
         leafN = normalize(mix(leafN, nR, road));
       }
       // far: the same edges (crisp at any distance: the cover is by the pixel), in the paving's average colours
-      far = mix(far, vec3(0.78, 0.7, 0.6), pave);
-      far = mix(far, vec3(0.147, 0.133, 0.125), road);
+      far = mix(far, LOOK_FAR_PATH, pave);
+      far = mix(far, LOOK_FAR_ROAD, road);
       // or, once baked, the swatches: the near paper photographed, mixed by the same factors, and the shore's sand
       if (uSwatchOn > 0.5 && fade > 0.0) {
         // dry and shade by the near's own thresholds (so the shade stays under the trees, as near), eased back to the
@@ -297,10 +306,20 @@ function swap(src: string, anchor: string, by: string) {
   return src.replace(anchor, by)
 }
 
+/** the paving's average colours (the far until the swatches are baked), unless the look gives its own */
+const FAR_DEFAULTS = /* glsl */ `
+  #ifndef LOOK_FAR_PATH
+  #define LOOK_FAR_PATH vec3(0.78, 0.7, 0.6)
+  #endif
+  #ifndef LOOK_FAR_ROAD
+  #define LOOK_FAR_ROAD vec3(0.147, 0.133, 0.125)
+  #endif
+`
+
 function patch(f: string, look: Look) {
   // at file scope, just before main(): leafGround's helpers (lh, lnoise, soilAt, stoneAt, the flat pattern) are all
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
-  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\nvoid main() {`)
+  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\nvoid main() {`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'
   // (in bake mode the near look is what's photographed, however far the bake's camera)
   f = swap(f, FADE, `${FADE}\n#ifdef PARK_BAKE\nfade = 0.0;\n#endif\nparkFade = fade;`)

@@ -41,6 +41,8 @@ import { type Height, type Normal, heightFn, normalFn, parkHeight } from './heig
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { A } from './looks/a'
+import { B } from './looks/b'
+import { C } from './looks/c'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
 import { Collar, Terrain } from './terrain'
@@ -50,8 +52,8 @@ import { type TreeLod, Trees } from './trees'
 import { ParkWater } from './water'
 import s from './Park.module.css'
 
-/** the ground's looks (?look=): only A exists yet (the far-ground plan's Task 6 adds B and C, loaded on demand) */
-const looks: Record<LookKey, Look> = { A, B: A, C: A }
+/** the ground's looks (?look=): A cantera, B cut paper, C inked (a few lines of GLSL each, so all three are bundled) */
+const looks: Record<LookKey, Look> = { A, B, C }
 
 /** a landmark zone's physics: Rapier and the walker, loaded when the gardener first comes near */
 const ZoneWalk = lazy(() => import('../edificios/walk/ZoneWalk'))
