@@ -2,20 +2,10 @@
 // colour a share of the tiles take (two rusts, two charcoals, two greens), the tile's size in metres, how much each
 // tile's value drifts (only a touch, and mostly darker, so nothing reads as a light blotch) and how dark the gaps
 // between tiles are. The tower is small busy tiles in rust and charcoal; the museum is big calm tiles in a few greys.
-// Reusable for any landmark: a building is a handful of named papers.
+// Reusable for any landmark: a building is a handful of named papers (the Paint type is the kit's, ../../../kit/paint).
+import type { Paint } from '../../../kit/paint'
 
-export interface Paint {
-  color: string
-  /** a second colour, taken by `share` of the tiles (chosen per tile) */
-  alt?: string
-  share?: number
-  /** tile width and height (rows run horizontally on walls), metres */
-  tile: [number, number]
-  /** per-tile value drift (0.08 = about −10%…+6%) */
-  spread?: number
-  /** the gap between tiles: 1 = none, 0.6 = a dark line */
-  gap?: number
-}
+export type { Paint } from '../../../kit/paint'
 
 const TOWER = { tile: [0.9, 0.62] as [number, number], spread: 0.1, gap: 0.7 }
 const HALL = { tile: [2.6, 0.95] as [number, number], spread: 0.05, gap: 0.86 }
