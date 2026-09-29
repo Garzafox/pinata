@@ -3,10 +3,11 @@
 // far colours and its effects source (./fx/buildings.ts). Everything loads when asked for, so a page pays for a
 // landmark only once it's coming into view. Also the landmark's footprint on the ground (`footprintOf`), where the
 // page's grass and trees shouldn't grow, and the LOD's distances.
-import type { Part, Role } from './horno3/blueprint'
+import type { Part, Role } from './kit/parts'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
-import { boundsOf, polyDist } from './horno3/blueprint'
+import { boundsOf, polyDist } from './kit/geometry'
+import { ROLES } from './kit/parts'
 import type { BuildingKey, BuildingVariant } from './types'
 import { BLUEPRINTS } from './walk/world'
 
@@ -29,7 +30,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     variant: () => import('./horno3/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.horno3,
     fx: FX_SOURCES.horno3,
-    roles: () => import('./horno3/blueprint').then((m) => m.ROLES),
+    roles: async () => ROLES,
     farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
   },
 }

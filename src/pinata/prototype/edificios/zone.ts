@@ -12,7 +12,7 @@
 // (`blocks`), so the gardener never walks through the landmark on the park's ground.
 import * as THREE from 'three'
 import type { GardenerState } from '../jardin/gardener'
-import type { Part, V3 } from './horno3/blueprint'
+import type { Part, V3 } from './kit/parts'
 import type { BuildingKey } from './types'
 import { type ColliderSpec, type WalkColliders, collidersFor } from './walk/colliders'
 import { Rides } from './walk/rides'

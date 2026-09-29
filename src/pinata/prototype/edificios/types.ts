@@ -14,6 +14,9 @@ export type VariantKey = (typeof VARIANTS)[number]
 export const VIEWS = ['close', 'mid', 'far', 'drone'] as const
 export type ViewKey = (typeof VIEWS)[number]
 
+/** a building's stage views: per view, the camera's position and the point it looks at (its info.ts, ./views.ts) */
+export type StageViews = Record<ViewKey, { cam: [number, number, number]; target: [number, number, number] }>
+
 /** the stage's intro and night controls, as search params (?t=21&look=storybook&intro=rise) */
 export const INTROS = ['off', 'rise', 'popup'] as const
 export const LOOKS = ['photo', 'storybook'] as const

@@ -3,7 +3,7 @@
 // reads as the same building from the garden: rust-orange members, rust-brown decks, charcoal vessels and pipes, the
 // museum's greys, the blue-grey office, the pale paving.
 import * as THREE from 'three'
-import type { Part, Role } from '../../blueprint'
+import type { Part, Role } from '../../../kit/parts'
 import { PAINT, type Paint, type PaintKey } from './paint'
 
 const mean = new Map<PaintKey, string>()

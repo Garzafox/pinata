@@ -1,6 +1,6 @@
 // PROTOTYPE — walk mode's buildings: each one's blueprint parts, loaded when the stage walks it. What the walker stands on
 // and bumps into is made from them in ./colliders.ts, and run by Rapier in ./walker.ts.
-import type { Part } from '../horno3/blueprint'
+import type { Part } from '../kit/parts'
 import type { BuildingKey } from '../types'
 
 /** each building's blueprint parts, loaded when the stage walks it */

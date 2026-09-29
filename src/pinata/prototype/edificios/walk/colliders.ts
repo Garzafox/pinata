@@ -26,8 +26,9 @@
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
-import { type Part, type V2, type V3, hallWalls, memberAxes, planeY, polyDist } from '../horno3/blueprint'
-import { piecesOf, trussMembers } from '../horno3/massing'
+import { hallWalls, planeY, polyDist } from '../kit/geometry'
+import { piecesOf, trussMembers } from '../kit/massing'
+import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
 
 /** what the colliders' rails stand to over their floor (m): over the drawn railing (1.1), under the body's height */
 export const RAIL_H = 1.3

@@ -14,8 +14,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from './fx/tag'
-import { type Part, type Role, type V3, boundsOf, planeY } from './horno3/blueprint'
-import { piecesOf, trussMembers } from './horno3/massing'
+import { boundsOf, planeY } from './kit/geometry'
+import { piecesOf, trussMembers } from './kit/massing'
+import type { Part, Role, V3 } from './kit/parts'
 
 export interface FarOptions {
   /** the roles' order (the aRole index) */

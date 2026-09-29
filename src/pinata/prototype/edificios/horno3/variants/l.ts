@@ -7,13 +7,14 @@
 // mesh each: steelwork, museum, ground, glass) share one material, plus the board: lean, and legible far away, where
 // every tile fades to flat colour.
 import type { BuildingBuilt, BuildingVariant } from '../../types'
-import { PARTS, checkBlueprint } from '../blueprint'
+import { checkBlueprint } from '../../kit/check'
+import { PARTS, SPEC } from '../blueprint'
 import { type Sheets, stylePart } from './l/kinds'
 import { mosaicMaterial } from './l/mosaic'
 import { Sheet } from './l/sheet'
 
 function build(): BuildingBuilt {
-  for (const p of checkBlueprint(PARTS)) console.warn(`[horno3 L] blueprint: ${p}`)
+  for (const p of checkBlueprint(PARTS, SPEC)) console.warn(`[horno3 L] blueprint: ${p}`)
   const s: Sheets = { steel: new Sheet(), hall: new Sheet(), ground: new Sheet(), glass: new Sheet(), extra: [] }
   PARTS.forEach((p, i) => stylePart(s, p, i))
   for (const [k, sh] of Object.entries(s)) if (sh instanceof Sheet && sh.untagged) console.warn(`[horno3 L] ${sh.untagged} untagged vertices on the ${k} sheet`)

@@ -35,8 +35,8 @@ import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import type { FxSource } from './fx/plan'
 import { Clockwork, soundEvents } from './fx/sound'
 import { hasFx } from './fx/tag'
-import { GARDEN_VIEW } from './horno3/info'
-import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, type StageViews, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { STAGE_VIEWS } from './views'
 import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
 import { Rides } from './walk/rides'
@@ -44,14 +44,6 @@ import { Walker } from './walk/walker'
 import s from './Edificios.module.css'
 
 const MODULES = import.meta.glob<{ default: BuildingVariant }>('./*/variants/*.ts')
-
-/** camera position and target per view */
-const CAMERAS: Record<ViewKey, { cam: [number, number, number]; target: [number, number, number] }> = {
-  close: { cam: [30, 2, 112], target: [0, 17, 0] },
-  mid: { cam: [110, 28, 150], target: [0, 30, 0] },
-  far: { cam: [GARDEN_VIEW[0], 4, GARDEN_VIEW[1]], target: [0, 35, 0] },
-  drone: { cam: [-20, 230, 90], target: [0, 0, 0] },
-}
 
 function useVariant(building: BuildingKey, key: VariantKey) {
   const [state, setState] = useState<{ variant: BuildingVariant | null; built: BuildingBuilt | null; ms: number; error: string | null }>({ variant: null, built: null, ms: 0, error: null })
@@ -168,16 +160,16 @@ function TimeSlider({ clock }: { clock: DayClock }) {
 }
 
 /** moves the camera to a view when it changes */
-function ViewCamera({ view, walk, controls }: { view: ViewKey; walk: boolean; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null> }) {
+function ViewCamera({ views, view, walk, controls }: { views: StageViews; view: ViewKey; walk: boolean; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null> }) {
   const camera = useThree((st) => st.camera)
   useEffect(() => {
     // walking, the camera follows the gardener; back from a walk, the view again
     if (walk) return
-    const v = CAMERAS[view]
+    const v = views[view]
     camera.position.set(...v.cam)
     controls.current?.target.set(...v.target)
     controls.current?.update()
-  }, [view, walk, camera, controls])
+  }, [views, view, walk, camera, controls])
   return null
 }
 
@@ -203,6 +195,8 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (v: number)
 
 export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1 }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number }) {
   const { variant: v, built, ms, error } = useVariant(building, variant)
+  // the building's own views (its info.ts, via ./views.ts)
+  const views = STAGE_VIEWS[building]
   const [view, setView] = useState<ViewKey>('mid')
   const [walk, setWalk] = useState(false)
   const [prompt, setPrompt] = useState('')
@@ -328,7 +322,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   return (
     <div className={s.page}>
       {/* PCF: what three now draws for 'soft' anyway (PCFSoftShadowMap is gone), without the warning */}
-      <Canvas flat shadows="percentage" camera={{ position: CAMERAS.mid.cam, fov: 42, near: 0.5, far: 4000 }}>
+      <Canvas flat shadows="percentage" camera={{ position: views.mid.cam, fov: 42, near: 0.5, far: 4000 }}>
         <Cielo follow={sun} time={clock} look={look} shadowSize={shadowSize} shadowMapSize={4096} />
         <Skyline shade={CIELO.uniforms.uShade} />
         <mesh geometry={ground} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
@@ -344,7 +338,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
             </group>
           </group>
         )}
-        {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={CAMERAS.mid} />}
+        {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={views.mid} />}
         <group userData={{ perf: 'gardener' }}>
           <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={gardenerWorld} speed={speed} />
         </group>
@@ -357,7 +351,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           </Physics>
         </Suspense>
         <OrbitControls ref={controls as never} makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={1200} enableDamping />
-        <ViewCamera view={view} walk={walk} controls={controls} />
+        <ViewCamera views={views} view={view} walk={walk} controls={controls} />
         <PerfProbe perf={perf} />
         <DebugHandle />
       </Canvas>

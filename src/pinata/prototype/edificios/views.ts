@@ -1,0 +1,9 @@
+// PROTOTYPE — the stage's views of each building (./Edificios.tsx: 1 at the base, 2 across the plaza, 3 from the garden,
+// 4 a drone overhead), each building's own, from its info.ts: the stage reads them here, by key, and never imports a
+// building's folder itself.
+import { CAMERAS as HORNO3 } from './horno3/info'
+import type { BuildingKey, StageViews } from './types'
+
+export const STAGE_VIEWS: Record<BuildingKey, StageViews> = {
+  horno3: HORNO3,
+}

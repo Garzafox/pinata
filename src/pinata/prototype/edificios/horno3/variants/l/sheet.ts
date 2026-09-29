@@ -4,7 +4,7 @@
 // carries the landmark effects' tags (../../../fx/tag.ts): the part it belongs to and its role (`tag`, `role`).
 import * as THREE from 'three'
 import { FX_PART, FX_ROLE } from '../../../fx/tag'
-import { ROLES, type Role, type V3 } from '../../blueprint'
+import { ROLES, type Role, type V3 } from '../../../kit/parts'
 import type { Paint } from './paint'
 
 const lin = (hex: string) => new THREE.Color(hex)

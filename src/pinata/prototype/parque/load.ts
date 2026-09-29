@@ -4,7 +4,7 @@
 // footprint and a flat pad for the ground under it, and the park's own data makes way for it at runtime (the OSM
 // buildings it now covers aren't extruded, and trees standing on it are left out).
 import { useEffect, useState } from 'react'
-import type { V3 } from '../edificios/horno3/blueprint'
+import type { V3 } from '../edificios/kit/parts'
 import { type Footprint, LANDMARKS, type LandmarkDef, footprintOf } from '../edificios/landmarks'
 import type { BuildingKey } from '../edificios/types'
 import coverUrl from './data/cover.png'

@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import type { RapierContext } from '@react-three/rapier'
 import type { GardenerState } from '../../jardin/gardener'
 import { JUMP } from '../../humano/pose'
-import type { V2, V3 } from '../horno3/blueprint'
+import type { V2, V3 } from '../kit/parts'
 import type { ColliderSpec, Room, StairSpan, WalkColliders } from './colliders'
 
 type Rapier = RapierContext['rapier']

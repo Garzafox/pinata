@@ -4,6 +4,7 @@
 // floodlit orange-gold with white lamps along its rails, the stoves, stacks and uptakes red, the gas cleaning behind
 // them blue, the skip bridge white and cyan from inside, the glass and the entrance warm, the sunflower disc yellow, the
 // sign glowing, the plaza lamps on, the grey hall dark.
+import { ROLES } from '../kit/parts'
 import type { BuildingKey } from '../types'
 import { type FxPartInfo, type FxSource, GLASS, LIGHT, type LightSpec, defaultLight } from './plan'
 
@@ -37,7 +38,7 @@ function horno3Light(p: FxPartInfo): LightSpec {
 
 export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
   horno3: () =>
-    import('../horno3/blueprint').then(({ PARTS, ROLES }) => ({
+    import('../horno3/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
       light: horno3Light,

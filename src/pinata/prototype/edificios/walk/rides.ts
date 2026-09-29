@@ -14,7 +14,7 @@
 // house's floor is the landing, a room of its own).
 import type { GardenerState } from '../../jardin/gardener'
 import { JUMP } from '../../humano/pose'
-import { type Part, type V2, type V3, memberAxes } from '../horno3/blueprint'
+import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
 import type { BuildingKey } from '../types'
 import type { CabinBox } from './walker'
 

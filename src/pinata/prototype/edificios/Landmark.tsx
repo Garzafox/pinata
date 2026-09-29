@@ -11,7 +11,7 @@ import { addFade } from './fade'
 import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import { hasFx } from './fx/tag'
-import type { V3 } from './horno3/blueprint'
+import type { V3 } from './kit/parts'
 import { LOD, type LandmarkDef } from './landmarks'
 import type { BuildingBuilt } from './types'
 

@@ -6,7 +6,7 @@
 // Local frame: x across, +z uphill, y up, the floor's centre at the origin.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { type Role, ROLES } from '../horno3/blueprint'
+import { type Role, ROLES } from '../kit/parts'
 import { tagPart } from '../fx/tag'
 import { CABIN, type RideDef } from './rides'
 

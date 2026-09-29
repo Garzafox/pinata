@@ -9,8 +9,10 @@
 // 'accent', panes 'glass'; the office's window band and the entrance's vitrine 'glass', so they glow warm at night).
 import type * as THREE from 'three'
 import { tagPart } from '../../../fx/tag'
-import { HALL_YAW, type Kind, type Part, ROLES, ROW_YAW, type Role, SIGN_DEPTH, type V3, hallWalls } from '../../blueprint'
-import { piecesOf } from '../../massing'
+import { hallWalls } from '../../../kit/geometry'
+import { piecesOf } from '../../../kit/massing'
+import { type Kind, type Part, ROLES, type Role, SIGN_DEPTH, type V3 } from '../../../kit/parts'
+import { HALL_YAW, ROW_YAW } from '../../blueprint'
 import { BANNERS, PAINT, type Paint, type PaintKey } from './paint'
 import { Sheet, add, lerp, mul, norm, sub } from './sheet'
 import { signFace } from './sign'
