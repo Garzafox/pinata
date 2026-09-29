@@ -20,8 +20,12 @@ import { MIRROR, PAINT } from './paint'
 export interface Sheets {
   /** the building: the vault, its arches and ribs, the drums' caps, the Taquilla, the pylon, the boards */
   paper: Sheet
-  /** the plazas, the rose, the lots and the strips */
+  /** the plazas, the lots and the strips; the rose's disc and the red bands laid on them (`inlay`), and the rose's
+   *  star and rim laid on its disc (`decal`): three layers, each drawn with more polygon offset than the one under it
+   *  (../l.ts), since the park's depth steps are ~10 cm at 400 m and these lie 5–10 cm apart */
   ground: Sheet
+  inlay: Sheet
+  decal: Sheet
   /** the mirror glass: glossy paper, its own mesh */
   mirror: Sheet
   /** meshes with their own material (the printed signs) */
@@ -123,7 +127,7 @@ function drumBody(s: Sheets, p: Part) {
 const PROUD = 0.05
 
 function rose(s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
-  pieces(s.ground, p, [PAINT.roseBase])
+  pieces(s.inlay, p, [PAINT.roseBase])
   const n = p.outline.length
   const cx = p.outline.reduce((a, q) => a + q[0], 0) / n
   const cz = p.outline.reduce((a, q) => a + q[1], 0) / n
@@ -138,8 +142,8 @@ function rose(s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
     const a = (k / 8) * TAU
     const tip = P(k % 2 ? R * 0.62 : R * 0.9, a)
     const heart = P(0.35, a)
-    s.ground.use(PAINT.roseDark, YAW).face([heart, P(base, a - TAU / 16), tip], up)
-    s.ground.use(k % 2 ? PAINT.roseGrey : PAINT.roseRay, YAW).face([heart, tip, P(base, a + TAU / 16)], up)
+    s.decal.use(PAINT.roseDark, YAW).face([heart, P(base, a - TAU / 16), tip], up)
+    s.decal.use(k % 2 ? PAINT.roseGrey : PAINT.roseRay, YAW).face([heart, tip, P(base, a + TAU / 16)], up)
   }
   // the chequered rim
   const r0 = R * 0.93
@@ -148,14 +152,14 @@ function rose(s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
   for (let k = 0; k < segs; k++) {
     const a0 = (k / segs) * TAU
     const a1 = ((k + 1) / segs) * TAU
-    s.ground.use(k % 2 ? PAINT.rimDark : PAINT.rimLight, YAW).face([P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1)], up)
+    s.decal.use(k % 2 ? PAINT.rimDark : PAINT.rimLight, YAW).face([P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1)], up)
   }
 }
 
 function deck(s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
   if (p.id === 'rose') return rose(s, p)
-  const paper = p.id.startsWith('lot') ? PAINT.asphalt : p.id.startsWith('paving-red') ? PAINT.redPave : p.id.startsWith('strip') ? PAINT.green : PAINT.paving
-  pieces(s.ground, p, [paper])
+  if (p.id.startsWith('paving-red')) return pieces(s.inlay, p, [PAINT.redPave])
+  pieces(s.ground, p, [p.id.startsWith('lot') ? PAINT.asphalt : p.id.startsWith('strip') ? PAINT.green : PAINT.paving])
 }
 
 // ── signs ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -217,7 +221,7 @@ function style(s: Sheets, p: Part) {
 
 /** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
 export function stylePart(s: Sheets, p: Part, index: number) {
-  for (const sh of [s.paper, s.ground, s.mirror]) sh.tag(index, p.role)
+  for (const sh of [s.paper, s.ground, s.inlay, s.decal, s.mirror]) sh.tag(index, p.role)
   const extras = s.extra.length
   style(s, p)
   // the prints belong to the part too

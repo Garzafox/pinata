@@ -1,6 +1,6 @@
 // PROTOTYPE — loads Parque Fundidora's data for the page: park.json and the cover image (both built by
 // scripts/parque/build-park.mjs), fetched rather than bundled so the page's script stays small. Then places the finished
-// landmarks (../edificios/landmarks.ts: Horno 3 so far) on their heroes' footprints: each one's blueprint gives its
+// landmarks (../edificios/landmarks.ts: Horno 3 and Arena Monterrey so far) on their heroes' footprints: each one's blueprint gives its
 // footprint and a flat pad for the ground under it, and the park's own data makes way for it at runtime (the OSM
 // buildings it now covers aren't extruded, and trees standing on it are left out).
 import { useEffect, useState } from 'react'
@@ -37,7 +37,7 @@ export interface Loaded {
 }
 
 /** the heroes that have a finished landmark */
-const PLACED: Partial<Record<HeroKey, BuildingKey>> = { horno3: 'horno3' }
+const PLACED: Partial<Record<HeroKey, BuildingKey>> = { horno3: 'horno3', arena: 'arena' }
 
 /** how far past the footprint the pad stays flat (m), and the zone past the farthest part */
 const PAD_MARGIN = 4

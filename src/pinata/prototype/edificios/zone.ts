@@ -34,6 +34,16 @@ export interface ZoneOptions {
   radius: number
   /** the world's ground height (world x, z) */
   ground: (x: number, z: number) => number
+  /** the world's own buildings standing in the circle, walked round as solids (a landmark in the city ring has streets
+   *  of them in its circle, which the walker would otherwise pass through) */
+  obstacles?: ZoneObstacle[]
+}
+
+/** a world building in a zone's circle: its plan (world x, z), its foot and its top (world y) */
+export interface ZoneObstacle {
+  ring: [number, number][]
+  y0: number
+  y1: number
 }
 
 export class LandmarkZone {
@@ -53,6 +63,7 @@ export class LandmarkZone {
   /** the gardener is within the circle and a margin (the physics steps) */
   near = false
   private readonly ground: (x: number, z: number) => number
+  private readonly obstacles: ZoneObstacle[]
   private readonly goal = new THREE.Vector3()
   private readonly listeners = new Set<() => void>()
 
@@ -61,6 +72,7 @@ export class LandmarkZone {
     this.origin = o.origin
     this.radius = o.radius
     this.ground = o.ground
+    this.obstacles = o.obstacles ?? []
     this.rides = new Rides(this.walker, this.local)
   }
 
@@ -86,10 +98,16 @@ export class LandmarkZone {
     return !this.ready && this.dist(x, z) < this.radius
   }
 
-  /** the walker's colliders: the blueprint's (without the stage's flat ground) and the world's ground round it */
+  /** the walker's colliders: the blueprint's (without the stage's flat ground), the world's ground round it, and the
+   *  world's buildings in the circle (each the hull of its plan from its foot to its top, in the landmark's frame) */
   colliders = (parts: readonly Part[]): WalkColliders => {
     const c = collidersFor(parts, { stage: false })
     c.colliders.push(this.groundPatch())
+    const [ox, oy, oz] = this.origin
+    for (const b of this.obstacles) {
+      const points = new Float32Array(b.ring.flatMap(([x, z]) => [x - ox, b.y0 - oy, z - oz, x - ox, b.y1 - oy, z - oz]))
+      c.colliders.push({ id: 'zone-building', role: 'solid', shape: { k: 'hull', points }, at: [0, 0, 0], rot: [0, 0, 0, 1] })
+    }
     return c
   }
 

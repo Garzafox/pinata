@@ -43,7 +43,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
   },
-  // (its style is Horno 3's L, the user's pick; not placed in the park yet: parque/load.ts PLACED)
+  // (in Horno 3's L, the user's pick; placed in the park: parque/load.ts PLACED)
   arena: {
     key: 'arena',
     name: 'Arena Monterrey · L Mosaico',

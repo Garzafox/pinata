@@ -361,9 +361,12 @@ function hall(p: Extract<Part, { kind: 'hall' }>, out: ColliderSpec[], rooms: Ro
 /**
  * A barrel vault: the hall inside it, glass wall to glass wall, one hull of its arch's segment; past the glass, the shell
  * over the ground the walker reaches under the arch, a hull per piece of it (VAULT_PIECES across), out to its leaning
- * ends, so the ground under the overhang stays walkable up to the glass.
+ * ends, so the ground under the overhang stays walkable up to the glass; and a kerb VAULT_KERB tall along each long
+ * foot, where the shell meets the ground, since the arch springs at about 44°, under the walker's climb (and a jump
+ * from the planted strip beside it could land on it): the vault is walked round, not over.
  */
 const VAULT_PIECES = 16
+const VAULT_KERB = 2.5
 function vault(p: Extract<Part, { kind: 'vault' }>, out: ColliderSpec[]) {
   const zg = vaultGlass(p)
   const arc: V2[] = Array.from({ length: VAULT_PIECES + 1 }, (_, k) => vaultArc(p, k / VAULT_PIECES))
@@ -378,6 +381,14 @@ function vault(p: Extract<Part, { kind: 'vault' }>, out: ColliderSpec[]) {
         }
       out.push(hull(p.id, 'solid', pts))
     }
+  }
+  const feet = p.length / 2 - p.lean
+  for (const x of [-1, 1]) {
+    const k = x * (p.span / 2 - 0.15)
+    const [a0, , a1] = vaultW(p, k, 0, -feet)
+    const [b0, , b1] = vaultW(p, k, 0, feet)
+    const f = fence(p.id, 'solid', [a0, a1], [b0, b1], 0, VAULT_KERB, 0.3)
+    if (f) out.push(f)
   }
 }
 
