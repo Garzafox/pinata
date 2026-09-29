@@ -23,6 +23,7 @@ export const PINATAS = [
   { key: 'cerdo', label: 'Cerdo', to: '/prototype/cerdo' },
   { key: 'conejo', label: 'Conejo', to: '/prototype/conejo' },
   { key: 'gallo', label: 'Gallo', to: '/prototype/gallo' },
+  { key: 'gallina', label: 'Gallina', to: '/prototype/gallina' },
   { key: 'tortuga', label: 'Tortuga', to: '/prototype/tortuga' },
   { key: 'vaca', label: 'Vaca', to: '/prototype/vaca' },
   { key: 'cocodrilo', label: 'Cocodrilo', to: '/prototype/cocodrilo' },

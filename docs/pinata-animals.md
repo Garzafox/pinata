@@ -520,6 +520,15 @@ The notes below describe the old builder/verifier loop and are kept as history.
   menu) and C's crest as an optional switch on any of them (`?crest=1`, the panel's Crest toggle; its own mesh
   shown or hidden per frame, so it never rebakes). Clips: walk, idle, eat (a paper fig to an open O), hang by the
   tail from a paper branch. Scene ~11.6k triangles, 9 draw calls. About 0.57 M tokens, ~59 min of loop.
+  Gallina (the hen, the gallo's partner, built from a copy of the gallo: its split beak, hinged wing pieces and eyes,
+  with the head parts drawn in the gallo's head units and moved into the hen's) in 2 passes: variants A Gallina
+  criolla (a real backyard hen, chestnut with a gold-laced cape), B Gallinita juguete (a round toy, cream with
+  turquoise and fuchsia bands), C Gallina pinta de fiesta (A heavier and lower with a fuller upright tail, charcoal
+  with cream bars) → from the mix grid the user kept C's shape in A's and in B's colours as permanent variants (CA
+  default, CB; the panel's Variant menu, the medusa's pattern) → final pass (C's shape only, palette C and its bars
+  deleted, CA's cream breast and belly made one region under a level tile row, no rust line between them). Clips
+  walk, idle, eat (pecks at paper grain, the beak opening as a V), flap, and scratch (each foot rakes twice, a step
+  back, a peck). Scene ~15k triangles, 10 draw calls. About 0.55 M tokens, ~62 min of loop.
   Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
   pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
   shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
