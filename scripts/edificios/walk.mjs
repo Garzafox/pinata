@@ -2,12 +2,15 @@
 // KinematicCharacterController) among the blueprint's walk colliders (walk/colliders.ts, with the stage's fenced ground
 // slab), driven by goals like a tap, in Node. No dev server or browser.
 //
-//   node scripts/edificios/walk.mjs <building> [cx cz r0 r1] [runs] [speed]
+//   node scripts/edificios/walk.mjs <building> [cx cz r0 r1] [runs] [speed] [--free]
 //        → random sprints from a ring (r0…r1 m round (cx, cz), in the building's frame) to its far side, through
 //          the building, each up to 25 s: counts runs that end stuck inside something (overlapping for more than 3
 //          frames), that climb over 0.8 m (walked round, not over), that tunnel under the ground, and the one-frame
 //          overlaps the walker resolves itself, by collider
 //   defaults: the ring 1.1…1.5 × the building's reach round its origin, 300 runs, speed 8 (the 8× sprints)
+//   --free: every start (and goal) on free ground: none inside or on top of something (a floor over 0.5 m, or no room
+//          for the body), which a ring round a long building otherwise puts in it or on its roof (a start the walker is
+//          put down on a roof from reads as a climb, one inside a block as stuck)
 //
 // The runs stay on the stage's ground slab (±REACH, fenced). A building's own checks (standing on its plazas, reaching
 // its doors, its rides) are best added as a small script beside it that imports this file's `harness`.
@@ -21,7 +24,8 @@ if (!b) {
   console.log('usage: walk.mjs <building> [cx cz r0 r1] [runs] [speed]')
   process.exit(1)
 }
-const nums = rest.map(Number)
+const free = rest.includes('--free')
+const nums = rest.filter((a) => !a.startsWith('--')).map(Number)
 const root = resolve(import.meta.dirname, '../..')
 const pnpm = join(root, 'node_modules/.pnpm')
 // (Rapier comes with @react-three/rapier, from pnpm's store; esbuild isn't a dependency: npx fetches it once)
@@ -64,7 +68,12 @@ const at = (a: number) => {
   for (let k = 0; k < 60; k++, a += 7) {
     const r = R0 + rnd() * (R1 - R0)
     const q = [cx + r * Math.sin(a), cz - r * Math.cos(a)]
-    if (Math.abs(q[0]) < REACH - 8 && Math.abs(q[1]) < REACH - 8) return q
+    if (Math.abs(q[0]) >= REACH - 8 || Math.abs(q[1]) >= REACH - 8) continue
+    if (${free}) {
+      const f = w.floorNear(q[0], q[1], 0.3, 1, 3)
+      if (f === null || f > 0.5 || !w.fits(q[0], q[1], f)) continue
+    }
+    return q
   }
   return [cx, cz - R0]
 }

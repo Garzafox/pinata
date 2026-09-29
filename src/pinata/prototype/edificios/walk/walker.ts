@@ -25,6 +25,8 @@ const HALF = BODY_H / 2
 const SKIN = 0.02
 /** the controller: the tallest step it walks up, the furthest it snaps down, the steepest slope it climbs (off a flight) */
 export const AUTOSTEP = 0.45
+/** the room an autostep needs on top of the step (m) */
+const STEP_WIDTH = 0.2
 export const SNAP = 0.5
 export const MAX_SLOPE = (45 * Math.PI) / 180
 /** paces at 1× (m/s): the gardener's walk and run */
@@ -97,6 +99,8 @@ export class Walker {
   private readonly own = new Set<number>()
   /** each fixed collider's part and role, by handle (for `hits`) */
   private readonly names = new Map<number, string>()
+  /** the handles of the floors and ramps: what it may be lifted up out of */
+  private readonly floors = new Set<number>()
   /** what the controller ran into on the last update (dev) */
   hits: string[] = []
   private readonly notOwn = (c: RCollider) => !this.own.has(c.handle)
@@ -119,6 +123,7 @@ export class Walker {
       const col = world.createCollider(desc)
       this.statics.push(col)
       this.names.set(col.handle, `${c.role} ${c.id}`)
+      if (c.role === 'floor' || c.role === 'ramp') this.floors.add(col.handle)
       this.counts[c.role] = (this.counts[c.role] ?? 0) + 1
     }
     this.body = world.createCollider(rapier.ColliderDesc.capsule(HALF - BODY_R, BODY_R).setTranslation(this.at.x, this.at.y, this.at.z))
@@ -126,7 +131,7 @@ export class Walker {
     const k = world.createCharacterController(SKIN)
     k.setUp({ x: 0, y: 1, z: 0 })
     k.setSlideEnabled(true)
-    k.enableAutostep(AUTOSTEP, 0.2, true)
+    k.enableAutostep(AUTOSTEP, STEP_WIDTH, true)
     k.enableSnapToGround(SNAP)
     k.setMaxSlopeClimbAngle(MAX_SLOPE)
     k.setMinSlopeSlideAngle(MAX_SLOPE + 0.1)
@@ -171,6 +176,7 @@ export class Walker {
     this.kcc = null
     this.own.clear()
     this.names.clear()
+    this.floors.clear()
     this.ray = null
     this.shape = null
     this.core = null
@@ -223,11 +229,27 @@ export class Walker {
    * lifted, as `fits` is: under a lattice's sloping brace, lifted, it would touch the brace it's only standing under)
    */
   overlapping() {
+    return this.overlapsAt(this.at.x, this.at.y, this.at.z)
+  }
+
+  /** whether what the body overlaps, its centre at (x, y, z), is all floors (it has sunk into, and may be lifted out of) */
+  private inFloors(x: number, y: number, z: number) {
     const w = this.world
     const r = this.rapier
     if (!w || !r) return false
     this.core ??= new r.Capsule(HALF - BODY_R, BODY_R - SKIN)
-    return !!w.intersectionWithShape({ x: this.at.x, y: this.at.y + SKIN, z: this.at.z }, { x: 0, y: 0, z: 0, w: 1 }, this.core, undefined, undefined, undefined, undefined, this.notOwn)
+    let floors = true
+    w.intersectionsWithShape({ x, y: y + SKIN, z }, { x: 0, y: 0, z: 0, w: 1 }, this.core, (c) => (floors = this.floors.has(c.handle)), undefined, undefined, undefined, undefined, this.notOwn)
+    return floors
+  }
+
+  /** whether the body, its centre at (x, y, z), overlaps something (as `overlapping`) */
+  private overlapsAt(x: number, y: number, z: number) {
+    const w = this.world
+    const r = this.rapier
+    if (!w || !r) return false
+    this.core ??= new r.Capsule(HALF - BODY_R, BODY_R - SKIN)
+    return !!w.intersectionWithShape({ x, y: y + SKIN, z }, { x: 0, y: 0, z: 0, w: 1 }, this.core, undefined, undefined, undefined, undefined, this.notOwn)
   }
 
   /** (dev) the colliders holding a point */
@@ -368,7 +390,8 @@ export class Walker {
     const clear = () => !this.overlapping()
     if (!clear()) {
       const y0 = this.at.y
-      for (let k = 0; k < 4 && !clear(); k++) this.at.y += 0.04
+      // (only out of floors: lifted out of a wall it has grazed, it would climb it a few cm a frame)
+      if (this.inFloors(this.at.x, this.at.y, this.at.z)) for (let k = 0; k < 4 && !clear(); k++) this.at.y += 0.04
       if (!clear()) {
         this.at.y = y0
         if (this.safe.distanceTo(this.at) < 3 && this.fits(this.safe.x, this.safe.z, this.safe.y - HALF - SKIN - 0.02)) this.at.copy(this.safe)
@@ -376,6 +399,7 @@ export class Walker {
       }
       body.setTranslation(this.at)
     } else this.safe.copy(this.at)
+    const startClear = clear()
     // the keys, relative to where the camera looks
     let mx = 0
     let mz = 0
@@ -464,8 +488,36 @@ export class Walker {
       if (this.vy > 0) k.disableSnapToGround()
       else k.enableSnapToGround(SNAP)
     }
-    k.computeColliderMovement(body, { x: hx, y: dy, z: hz }, undefined, undefined, this.notSelf)
-    const mv = k.computedMovement()
+    type Move = { x: number; y: number; z: number }
+    const move = (f: number): Move => {
+      k.computeColliderMovement(body, { x: hx * f, y: dy, z: hz * f }, undefined, undefined, this.notSelf)
+      const m = k.computedMovement()
+      return { x: m.x, y: m.y, z: m.z }
+    }
+    let mv = move(1)
+    // the autostep, its round foot landing on an edge, can rise well over AUTOSTEP in a stride (0.69 m onto a hedge, onto
+    // a bollard or a chain): a rise like that, off a flight and out of a jump's ascent, is taken without the step
+    const overstep = !st && this.vy <= 0 && mv.y > AUTOSTEP + 0.03
+    if (overstep) {
+      k.disableAutostep()
+      mv = move(1)
+    }
+    // the controller doesn't resolve the contacts it makes: sliding at speed along a wall (or into the corner where a
+    // floor meets one) it can end a move a few cm inside, and the recovery above only puts it back where it last stood
+    // clear, to make the same move again, for good. A move ending inside something, from clear, is taken shorter (up to
+    // a few cm, as out of a floor it has settled into, it may lift out of it, but never out of a wall), or not at all
+    if (startClear && this.overlapsAt(this.at.x + mv.x, this.at.y + mv.y, this.at.z + mv.z)) {
+      const lift = (m: Move): Move | null => {
+        if (!this.inFloors(this.at.x + m.x, this.at.y + m.y, this.at.z + m.z)) return null
+        for (let j = 0; j <= 4; j++) if (!this.overlapsAt(this.at.x + m.x, this.at.y + m.y + j * 0.04, this.at.z + m.z)) return { x: m.x, y: m.y + j * 0.04, z: m.z }
+        return null
+      }
+      let ok = lift(mv)
+      for (const f of [0.5, 0.25]) if (!ok) ok = lift(move(f))
+      mv = ok ?? { x: 0, y: Math.max(0, mv.y), z: 0 }
+      if (!ok && this.overlapsAt(this.at.x, this.at.y + mv.y, this.at.z)) mv.y = 0
+    }
+    if (overstep) k.enableAutostep(AUTOSTEP, STEP_WIDTH, true)
     if (import.meta.env.DEV) {
       this.hits.length = 0
       for (let i = 0; i < k.numComputedCollisions(); i++) {

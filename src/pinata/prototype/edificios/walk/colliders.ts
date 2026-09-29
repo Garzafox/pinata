@@ -2,13 +2,15 @@
 // landmark (and the building skill). Plain data here (shapes, poses, and what each is for); ./walker.ts puts them in
 // the Rapier world, as fixed colliders, and runs the gardener's capsule among them.
 //
-// box, wall, rock, disc   solids: an oriented cuboid (a wall's slab), a rock's own hull, the sunflower's round rim
+// box, wall, rock, disc   solids: an oriented cuboid (a wall's slab), a rock's own hull (a bush's, role green, an
+//                         upright cylinder round it), the sunflower's round rim
 // hall                    a shed: a cuboid to its eaves and its roof's hull over it; a room (a raised hall, or one with
 //                         doors: the head house, the tower's hut) is its walls, less their doorways, and its roof; a
 //                         shed of its own section is that section's hull, run its length
 // vessel                  a hull per course of its profile (the polygon it's drawn as, frustum by frustum), laid over
 //                         on its axis when it has one
-// deck                    a slab (a closed trimesh of its outline, top to underside) and, along every railed edge, a
+// deck                    a slab (a closed trimesh of its outline, top to underside; a deep one's floor DECK_TOP deep on
+//                         a solid prism) and, along every railed edge, a
 //                         rail: a thin cuboid RAIL_H tall (a little over the drawn 1.1 m, so no jump clears it)
 // slope                   a solid berm: its plan in triangles, each a prism from under the ground to its planted plane
 //                         (so nothing gets under or into it, and nothing is ever found inside it)
@@ -23,7 +25,7 @@
 //                         one (a leg, a girder, an arm) is a solid cuboid, as a beam is
 // beam                    a solid cuboid along the member; an inclined one's ends are cut square to the plumb line, so
 //                         its lower corners don't poke into what it climbs into
-// pipe                    a capsule per run
+// pipe                    a capsule per run; a thin one low over the ground (a chain) a fence under it, as a rail
 // canopy                  its sheet's hull (thickened), and its posts
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
@@ -52,6 +54,11 @@ const LOW_TOP = 2
  *  (m) is a sill the body steps over: not a collider (a thin box underfoot snags the capsule's round foot, and the
  *  controller won't step up onto one too thin to stand on) */
 const SILL = 0.35
+/** a pipe this thin (m, radius) whose top is no higher than LOW_PIPE over the ground is a chain or a rope: a barrier */
+const THIN_PIPE = 0.1
+/** how deep a deck's floor is (m): under it, a deeper deck is a solid block */
+const DECK_TOP = 0.3
+const LOW_PIPE = 1.2
 
 export type ColliderShape =
   | { k: 'cuboid'; half: V3 }
@@ -475,7 +482,12 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
         const pts: V3[] = []
         for (let i = 0; i < pos.count; i++) pts.push([pos.getX(i), pos.getY(i), pos.getZ(i)])
         g.dispose()
-        out.push(hull(p.id, 'solid', pts))
+        if (p.role === 'green') {
+          // (a bush: its hull's round flanks climb under MAX_SLOPE; it stands upright, walked round, not up)
+          const r = Math.max(...pts.map(([x, , z]) => Math.hypot(x - p.at[0], z - p.at[2])))
+          const top = Math.max(...pts.map((q) => q[1]))
+          out.push({ id: p.id, role: 'solid', shape: { k: 'cylinder', half: (top - p.at[1]) / 2, r }, at: [p.at[0], (p.at[1] + top) / 2, p.at[2]], rot: NO_ROT })
+        } else out.push(hull(p.id, 'solid', pts))
         break
       }
       case 'disc':
@@ -493,7 +505,11 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
       case 'deck': {
         const outline = clean(p.outline)
         if (outline.length < 3) break
-        out.push({ id: p.id, role: 'floor', shape: prism(outline, [], p.y - p.thick, () => p.y), at: [0, 0, 0], rot: NO_ROT })
+        // (a deck deeper than DECK_TOP is a floor DECK_TOP deep on a solid block: the walker is lifted out of a floor it
+        // has sunk into, and grazing a tall deck's side it would be lifted up it)
+        const under = p.thick - DECK_TOP > 0.05 ? p.y - DECK_TOP : p.y - p.thick
+        out.push({ id: p.id, role: 'floor', shape: prism(outline, [], under, () => p.y), at: [0, 0, 0], rot: NO_ROT })
+        if (under > p.y - p.thick) out.push({ id: p.id, role: 'solid', shape: prism(outline, [], p.y - p.thick, () => under), at: [0, 0, 0], rot: NO_ROT })
         if (p.rails === false) break
         p.outline.forEach((a, i) => {
           if (Array.isArray(p.rails) && !p.rails[i]) return
@@ -520,11 +536,19 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
         break
       case 'pipe': {
         const pts = p.closed ? [...p.points, p.points[0]!] : p.points
+        // (a thin run low over the ground, a chain slung between bollards, is a barrier: the body can't pass under it and
+        // would step, or perch its round foot, onto it; a fence under it, RAIL_H tall, as a deck's rail)
+        const low = p.r <= THIN_PIPE && Math.max(...pts.map((q) => q[1])) + p.r <= LOW_PIPE
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1]!
           const b = pts[i]!
           const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
           if (len < 0.01) continue
+          if (low) {
+            const f = fence(p.id, 'rail', [a[0], a[2]], [b[0], b[2]], 0, RAIL_H, RAIL_THICK)
+            if (f) out.push(f)
+            continue
+          }
           const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
           q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
           out.push({ id: p.id, role: 'solid', shape: { k: 'capsule', half: len / 2, r: p.r }, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [q.x, q.y, q.z, q.w] })
