@@ -7,7 +7,8 @@
 // centre of its back, flush on the wall, the board standing out along its facing; the banners' rod runs 0.12 m proud
 // of the wall, so a style's brackets reach back to it. A railed deck whose id says catwalk, bridge or walk is a
 // walkway (./passes.ts WALKWAY); a deck whose id says landing is a stair landing (the check's headroom); a canopy whose
-// id starts with pergola is drawn slatted (./massing.ts).
+// id starts with pergola is drawn slatted (./massing.ts); a raised hall whose id says canopy is an overhang carried by
+// the block it laps onto, not a hut on a deck (./check.ts OVERHANG).
 
 /** a part's group: the building's own names for its parts' groups (Horno 3's P1…P9), declared in its blueprint's spec */
 export type Group = string

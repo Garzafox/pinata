@@ -30,6 +30,8 @@ export interface BlueprintSpec {
 /** a pool's water: a deck whose id says water, its surface WATER_DROP or more under the rim round every edge */
 export const WATER = /^water/
 export const WATER_DROP = 0.06
+/** a raised hall whose id says canopy: an overhang (the Auditorio's entrance canopy), not a hut on a deck */
+export const OVERHANG = /canopy/
 /** a paved ramp: a slope whose id says ramp, its foot as low as RAMP_FOOT (onto 10 cm paving, 6 cm proud of it) */
 export const RAMP = /ramp/
 export const RAMP_FOOT = 0.15
@@ -684,8 +686,8 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
         if (m.d > 0.35) out.push(`flags: ${p.id}'s rod at ${fmt(q)} is ${m.d.toFixed(2)} m from a wall (nearest ${m.who})`)
       }
     }
-    // a hut's floor on a deck
-    if (p.kind === 'hall' && (p.base ?? 0) > 0.05) {
+    // a hut's floor on a deck (a raised hall whose id says canopy is an overhang, carried by the block it laps onto)
+    if (p.kind === 'hall' && (p.base ?? 0) > 0.05 && !OVERHANG.test(p.id)) {
       for (const [x, z] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
         const q = hallW(p, (x * p.width) / 2, -0.02, (z * p.length) / 2)
         const m = nearest(q, ['deck'], p)
