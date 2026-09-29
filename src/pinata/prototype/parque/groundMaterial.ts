@@ -40,7 +40,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap) {
   m.onBeforeCompile = (shader, renderer) => {
     base.call(m, shader, renderer)
     shader.uniforms.uGroundMap = { value: map.texture }
-    shader.uniforms.uMapRect = { value: new THREE.Vector4(map.rect.x0, map.rect.z0, map.rect.x1 - map.rect.x0, map.rect.z1 - map.rect.z0) }
+    shader.uniforms.uMapRect = { value: new THREE.Vector4(map.rect.x0, map.rect.z0, map.grid.w * map.grid.cell, map.grid.h * map.grid.cell) }
     // leafGround.ts (another session's file) owns these two anchors; if it renames or removes either one, `.replace`
     // finds nothing and would otherwise fail silently, quietly losing paving, dry grass, shade and the city ground
     const UNIFORM_ANCHOR = 'uniform vec3 uPal[8];'

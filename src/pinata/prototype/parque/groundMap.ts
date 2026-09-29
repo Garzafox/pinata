@@ -43,6 +43,7 @@ export interface CoverClasses {
 
 export class GroundMap {
   private tex: { lines: THREE.DataTexture; areas: THREE.DataTexture; height: THREE.DataTexture } | null = null
+  private legacy: THREE.DataTexture | null = null
   private readonly hAt: (x: number, z: number) => number
   constructor(
     readonly rect: Rect,
@@ -104,9 +105,28 @@ export class GroundMap {
     return this.tex
   }
 
-  /** until the park patch reads the new maps (Task 2) */
+  /**
+   * until the park patch reads the new maps (Task 2): the old layout (R paving, G dry, B canopy, A water, 0–1) built once
+   * from the CPU sampler, so the current groundMaterial.ts keeps drawing what it drew
+   */
   get texture() {
-    return this.textures.areas
+    if (!this.legacy) {
+      const g = this.grid
+      const data = new Uint8Array(g.w * g.h * 4)
+      for (let j = 0; j < g.h; j++)
+        for (let i = 0; i < g.w; i++) {
+          const x = g.x0 + (i + 0.5) * g.cell
+          const z = g.z0 + (j + 0.5) * g.cell
+          for (let c = 0; c < 4; c++) data[(j * g.w + i) * 4 + c] = Math.round(this.sample(c as 0 | 1 | 2 | 3, x, z) * 255)
+        }
+      const t = new THREE.DataTexture(data, g.w, g.h, THREE.RGBAFormat)
+      t.magFilter = THREE.LinearFilter
+      t.minFilter = THREE.LinearMipmapLinearFilter
+      t.generateMipmaps = true
+      t.needsUpdate = true
+      this.legacy = t
+    }
+    return this.legacy
   }
 
   get bytes() {
@@ -116,6 +136,8 @@ export class GroundMap {
   }
 
   dispose() {
+    this.legacy?.dispose()
+    this.legacy = null
     if (!this.tex) return
     for (const t of Object.values(this.tex)) t.dispose()
     this.tex = null
