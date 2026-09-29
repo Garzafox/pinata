@@ -4,21 +4,25 @@
 //   halls        walls only where they can be seen, in courses (the dark room behind the curtain glass, pale panels
 //                above, brick on the annex); roofs are the roof sheets' (the blueprint's canopies), gables only at ends
 //   canopies     thin slabs, not grids: corrugated terracotta sheets (ribs down the slope), white caps and fascia,
-//                dark-glass risers, the globe's silver continents cut as wavy sheets between its rings
+//                dark-glass risers, the globe's silver continents cut as wavy sheets between its rings (kit foil)
 //   boxes        glass boxes with bronze mullion posts up into their crowns, pillars in speckled stone, hedges in leaves
 //   trusses      the entrance crowns (a perforated bronze plate, posts, the W zig-zag and the A's cross-bars, chords
 //                that grip the glass) and the chimney's ladder (rails, cut-out rungs, brackets into the shaft)
-//   vessels      lathes in courses with proud hoops; the Domo's geodesic foil; the tubes' polished steel with windows
-//   floors       one paper each: the apron, the paving, the red pavers, grass on soil, water, the tiled panel
+//   vessels      lathes in courses with proud hoops; the Domo's faceted mirror steel and the tubes' smooth steel with
+//                their window bands (the kit's foil, ../../../kit/foil); the globe's hubs over its poles
+//   floors       one paper each: the apron, the paving, the red pavers, grass on soil, the tiled panel; the pools on the
+//                kit's water (../../../kit/water), the weir spilling into the low channel
 // Every face is tagged for the landmark effects with its part's index and its role.
 import * as THREE from 'three'
 import { tagPart } from '../../../fx/tag'
+import type { Foil } from '../../../kit/foil'
 import { hallWalls, vesselAxes } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
 import { type Kind, type Part, ROLES, type Role, SIGN_DEPTH, type V2, type V3, memberAxes } from '../../../kit/parts'
 import { signFace } from '../../../kit/sign'
+import type { Water } from '../../../kit/water'
 import { PARTS, SEGS, UE, UW, VS } from '../../blueprint'
-import { HALL_U, HALL_V, UV } from '../../info'
+import { AXIS, HALL_U, HALL_V, N, UV } from '../../info'
 import { BANNER_ACCENTS, PAINT, SIGN } from './palette'
 import { type BPaint, Sheet, add, cross, dot, lerp, mul, norm, sub } from './sheet'
 
@@ -29,6 +33,10 @@ export interface Sheets {
   ground: Sheet
   /** the see-through curtain glass: its own mesh */
   glass: Sheet
+  /** the Domo, its tubes, the globe's continents (the kit's mirror steel) */
+  foil: Foil
+  /** the pools, the weir's spill (the kit's water) */
+  water: Water
   /** meshes with their own material (the printed sign) */
   extra: { geometry: THREE.BufferGeometry; material: THREE.Material }[]
 }
@@ -38,6 +46,8 @@ type P<K extends Kind> = Extract<Part, { kind: K }>
 const TAU = Math.PI * 2
 /** the tiles' frame: squared to the nave */
 const Y = HALL_U
+/** the nave frame's unit direction along it (u, ESE), in the world */
+const U_DIR = sub(N(1, 0, 0), N(0, 0, 0))
 /** the blueprint's lines this style needs (blueprint.ts keeps them private): the high shed's north wall (the
  *  clerestory's face), the north glass wall, the aisle's top against the high shed, the annex's west wall */
 const VM = 6.0
@@ -63,7 +73,7 @@ function byRole(role: Role): BPaint {
     case 'grey':
       return PAINT.panel
     case 'bluegrey':
-      return PAINT.tube
+      return PAINT.steel
     case 'glass':
       return PAINT.darkGlass
     case 'concrete':
@@ -204,9 +214,9 @@ function slab(sheet: Sheet, cs: V3[], thick: number, under?: BPaint, yaw = Y) {
   sheet.face(dn, [0, -1, 0])
 }
 
-function canopy(sheet: Sheet, p: P<'canopy'>) {
+function canopy(sheet: Sheet, s: Sheets, p: P<'canopy'>) {
   const id = p.id
-  if (id.startsWith('globe-continent')) return continent(sheet, p)
+  if (id.startsWith('globe-continent')) return continent(s.foil, p)
   // the corrugated sheets: their ribs run down the slope (the tiles locked to the plane, squared to the hall they roof)
   if (/^roof-\d+-[sn]$/.test(id)) return slab(sheet.use(PAINT.roof, Y, 1), p.corners, p.thick)
   if (id.startsWith('aisle-roof')) return slab(sheet.use(PAINT.aisle, Y, 1), p.corners, p.thick)
@@ -262,8 +272,9 @@ function ring(sheet: Sheet, p: P<'pipe'>) {
   }
 }
 
-/** a silver continent: a wavy cut sheet from one ring to the next, curved on the sphere, passing through both bands */
-function continent(sheet: Sheet, p: P<'canopy'>) {
+/** a silver continent: a wavy cut sheet from one ring to the next, curved on the sphere, passing through both bands,
+ *  in the kit's mirror steel */
+function continent(foil: Foil, p: P<'canopy'>) {
   const g = globeRings()
   const [c00, c10, c11, c01] = p.corners
   const i = g.rings.findIndex((r) => Math.abs(dot(sub(c00, g.c), r.m)) < 0.02)
@@ -277,13 +288,17 @@ function continent(sheet: Sheet, p: P<'canopy'>) {
     const q = lerp(lerp(c00, c10, s), lerp(c01, c11, s), tt2)
     return add(g.c, norm(sub(q, g.c)), Rc)
   }
-  sheet.use(PAINT.tube, Y)
   const S = 4
   const T = 3
+  const v = (q: V3) => new THREE.Vector3(q[0], q[1], q[2])
   for (let a = 0; a < S; a++)
     for (let b = 0; b < T; b++) {
       const q = [at(a / S, b / T), at((a + 1) / S, b / T), at((a + 1) / S, (b + 1) / T), at(a / S, (b + 1) / T)]
-      sheet.face(q, sub(mid(q), g.c))
+      // (wound outward: the foil takes its facet's normal from its winding)
+      const o = sub(mid(q), g.c)
+      const [q0, q1, q2, q3] = dot(cross(sub(q[1]!, q[0]!), sub(q[2]!, q[0]!)), o) < 0 ? [q[3]!, q[2]!, q[1]!, q[0]!] : [q[0]!, q[1]!, q[2]!, q[3]!]
+      foil.tri([v(q0), v(q1), v(q2)])
+      foil.tri([v(q0), v(q2), v(q3)])
     }
 }
 
@@ -448,7 +463,6 @@ interface VesselLook {
 function vesselLook(p: P<'vessel'>): VesselLook {
   const id = p.id
   if (id === 'chimney') return { paintAt: (y) => (y >= 41.99 ? PAINT.soot : PAINT.chimney), hoop: PAINT.chimneyBand }
-  if (id.startsWith('tube')) return { paintAt: () => PAINT.tube }
   if (id.startsWith('pot')) return { paintAt: (_y, top) => (top ? PAINT.soil : PAINT.pot) }
   if (id.startsWith('topiary')) return { paintAt: () => PAINT.leaf }
   if (id.startsWith('bin')) return { paintAt: (y) => (y < 0.78 ? PAINT.slats : PAINT.corten) }
@@ -480,8 +494,10 @@ function vesselPoint(p: P<'vessel'>) {
   }
 }
 
-function vessel(sheet: Sheet, p: P<'vessel'>) {
-  if (p.stagger) return geodesic(sheet, p)
+function vessel(sheet: Sheet, s: Sheets, p: P<'vessel'>) {
+  // the Domo's flat mirror facets, the tubes' smooth steel and window bands: the kit's foil
+  if (p.stagger) return void s.foil.sphere(p)
+  if (p.id.startsWith('tube')) return void s.foil.tube(p, { windows: true })
   const look = vesselLook(p)
   const n = p.sides ?? 16
   const at = vesselPoint(p)
@@ -520,75 +536,38 @@ function vessel(sheet: Sheet, p: P<'vessel'>) {
       }
     }
   }
-  if (p.id.startsWith('tube')) tubeWindows(sheet, p)
+  if (p.id === 'globe-base') globeHubs(sheet, p)
+}
+
+/** a plain lathe (the hubs): `sides` round, its caps and walls */
+function lathe(sheet: Sheet, at: V3, profile: [number, number][], sides: number) {
+  const P3 = (r: number, y: number, k: number): V3 => [at[0] + r * Math.sin((k / sides) * TAU), at[1] + y, at[2] + r * Math.cos((k / sides) * TAU)]
+  for (let i = 1; i < profile.length; i++) {
+    const [r0, y0] = profile[i - 1]!
+    const [r1, y1] = profile[i]!
+    for (let k = 0; k < sides; k++) {
+      const am = ((k + 0.5) / sides) * TAU
+      const out: V3 = [Math.sin(am) * (y1 - y0), -(r1 - r0), Math.cos(am) * (y1 - y0)]
+      const q = [P3(r0, y0, k), P3(r0, y0, k + 1), P3(r1, y1, k + 1), P3(r1, y1, k)]
+      if (r0 < 0.01) sheet.face([q[0]!, q[2]!, q[3]!], out)
+      else if (r1 < 0.01) sheet.face([q[0]!, q[1]!, q[2]!], out)
+      else sheet.face(q, out)
+    }
+  }
 }
 
 /**
- * The Domo: a geodesic sphere of mirror-foil triangles (every other course turned half a facet, each point nudged up to
- * 1.2% so neighbouring facets catch the sky differently), its seams drawn by the paper; the ground disc left out.
+ * The globe's hubs, where its rings cross at the poles: a corten cap over the top (proud of every ring's band) and a
+ * short post from inside the drum up round the bottom crossing. They belong to the first ring, so they turn with the
+ * globe (../b.ts splits the rings out to spin).
  */
-function geodesic(sheet: Sheet, p: P<'vessel'>) {
-  const sides = p.sides ?? 36
-  const prof = p.profile
-  const ys = prof.map(([, y]) => y)
-  const centre = add(p.at, [0, (Math.min(...ys) + Math.max(...ys)) / 2, 0])
-  const nudge = (i: number, j: number) => {
-    const h = Math.sin(i * 12.9898 + (((j % sides) + sides) % sides) * 78.233) * 43758.5453
-    return 1 + 0.012 * (2 * (h - Math.floor(h)) - 1)
-  }
-  const at = (i: number, j: number): V3 => {
-    const [r0, y] = prof[i]!
-    const r = r0 * nudge(i, j)
-    const a = ((j + (i % 2) * 0.5) / sides) * TAU + (p.yaw ?? 0)
-    return [p.at[0] + r * Math.sin(a), p.at[1] + y, p.at[2] + r * Math.cos(a)]
-  }
-  const tri = (a: V3, b: V3, c: V3) => {
-    const nn = cross(sub(b, a), sub(c, a))
-    if (Math.hypot(...nn) < 1e-8) return
-    sheet.face([a, b, c], sub(mid([a, b, c]), centre))
-  }
-  sheet.use(PAINT.foil, Y)
-  for (let i = 0; i + 1 < prof.length; i++) {
-    if (prof[i]![1] === 0 && prof[i + 1]![1] === 0) continue
-    for (let j = 0; j < sides; j++) {
-      if (i % 2 === 0) {
-        tri(at(i, j), at(i, j + 1), at(i + 1, j))
-        tri(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j))
-      } else {
-        tri(at(i, j), at(i + 1, j + 1), at(i + 1, j))
-        tri(at(i, j), at(i, j + 1), at(i + 1, j + 1))
-      }
-    }
-  }
-}
-
-/** a tube's window band: a row of dark windows down each side, 6 cm proud, from the landing block to the Domo's skin */
-function tubeWindows(sheet: Sheet, p: P<'vessel'>) {
-  const domo = byId('domo') as P<'vessel'>
-  const rMax = Math.max(...domo.profile.map(([r]) => r))
-  const yC = domo.profile.find(([r]) => r === rMax)![1]
-  const centre = add(domo.at, [0, yC, 0])
-  const f = vesselAxes(p)!
-  const axis = f[1]
-  const R = Math.max(...p.profile.map(([r]) => r))
-  const L = p.profile[p.profile.length - 1]![1]
-  let sIn = L
-  for (let s = 0; s < L; s += 0.05)
-    if (dist(add(p.at, axis, s), centre) < rMax) {
-      sIn = s
-      break
-    }
-  const side = norm(cross(axis, [0, 1, 0]))
-  const [s0, s1] = [1.7, sIn - 0.7]
-  const count = Math.max(1, Math.floor((s1 - s0) / 1.65))
-  const step = (s1 - s0) / count
-  sheet.use(PAINT.windows, Y)
-  for (const k of [-1, 1])
-    for (let j = 0; j < count; j++) {
-      const s = s0 + step * (j + 0.5)
-      const c = add(add(p.at, axis, s), side, k * (R + 0.01))
-      sheet.bar(add(c, axis, -0.52), add(c, axis, 0.52), 0.14, 0.5, side)
-    }
+function globeHubs(sheet: Sheet, base: P<'vessel'>) {
+  const g = globeRings()
+  sheet.tag(PARTS.findIndex((q) => q.id === 'globe-ring-1'), 'rust').use(PAINT.corten, Y)
+  lathe(sheet, [g.c[0], g.c[1] + g.R - 0.1, g.c[2]], [[0, 0], [0.32, 0], [0.32, 0.26], [0, 0.26]], 10)
+  const foot = base.at[1] + base.profile[base.profile.length - 1]![1] - 0.05
+  lathe(sheet, [g.c[0], foot, g.c[2]], [[0, 0], [0.34, 0], [0.34, g.c[1] - g.R + 0.1 - foot], [0, g.c[1] - g.R + 0.1 - foot]], 10)
+  sheet.tag(PARTS.indexOf(base), base.role)
 }
 
 // ── pipes: the globe's rings and the bollards' chains ────────────────────────────────────────────────────────────
@@ -604,7 +583,6 @@ function pipe(sheet: Sheet, p: P<'pipe'>) {
 // ── floors ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function floorLook(id: string): { top: BPaint; side: BPaint | null } {
-  if (id.startsWith('water')) return { top: PAINT.water, side: null }
   if (id.startsWith('lawn')) return { top: PAINT.grass, side: PAINT.soil }
   if (id.startsWith('paving-red')) return { top: PAINT.redPave, side: PAINT.redPave }
   if (id === 'plaza-north') return { top: PAINT.apron, side: PAINT.apron }
@@ -614,7 +592,9 @@ function floorLook(id: string): { top: BPaint; side: BPaint | null } {
   return { top: PAINT.paving, side: PAINT.paving }
 }
 
-function deck(sheet: Sheet, p: P<'deck'>) {
+function deck(sheet: Sheet, s: Sheets, p: P<'deck'>) {
+  // the water's surface only (its sides stand in the rims), on the kit's water, on a grid squared to the nave
+  if (p.id.startsWith('water')) return void s.water.pool(p.outline, p.y, { yaw: AXIS })
   const look = floorLook(p.id)
   const o = p.outline
   const y = p.y
@@ -649,10 +629,46 @@ function wallPaint(p: P<'wall'>): BPaint {
   return byRole(p.role)
 }
 
-function wall(sheet: Sheet, p: P<'wall'>) {
+function wall(sheet: Sheet, s: Sheets, p: P<'wall'>) {
   const a: V3 = [p.from[0], p.height / 2, p.from[1]]
   const b: V3 = [p.to[0], p.height / 2, p.to[1]]
   sheet.use(wallPaint(p), Y).bar(a, b, p.thick, p.height)
+  if (p.id.startsWith('fountain-weir-')) weir(s, p)
+}
+
+/** a point's inside a polygon (x, z) */
+function inside(q: V2, poly: V2[]) {
+  let c = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i]!, poly[j]!]
+    if (a[1] > q[1] !== b[1] > q[1] && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c
+  }
+  return c
+}
+
+/**
+ * The weir spilling (a wall across the fountain's east end, the upper pool west of it, the low channel east): the
+ * kit's spill over its crest, along the stretch of it the upper water reaches, 6 cm clear of the rims at its ends.
+ */
+function weir(s: Sheets, p: P<'wall'>) {
+  const upper = byId('water-fountain') as P<'deck'> | undefined
+  const low = PARTS.filter((q): q is P<'deck'> => q.kind === 'deck' && q.id.startsWith('water-fountain-low'))
+  if (!upper || !low.length) return
+  const L = Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1])
+  const e: V2 = [(p.to[0] - p.from[0]) / L, (p.to[1] - p.from[1]) / L]
+  const back: V2 = [-U_DIR[0], -U_DIR[2]]
+  const at = (t: number, o: number): V2 => [p.from[0] + e[0] * t + back[0] * o, p.from[1] + e[1] * t + back[1] * o]
+  let [t0, t1] = [Infinity, -Infinity]
+  for (let t = 0; t <= L; t += 0.02) {
+    if (!inside(at(t, p.thick / 2 + 0.05), upper.outline)) continue
+    t0 = Math.min(t0, t)
+    t1 = Math.max(t1, t)
+  }
+  if (!(t1 > t0)) return
+  const m = at((t0 + t1) / 2, -p.thick / 2 - 0.3)
+  const below = low.find((q) => inside(m, q.outline)) ?? low[0]!
+  s.water.role('glass').weir({ from: at(t0 + 0.06, 0), to: at(t1 - 0.06, 0), crest: p.height, thick: p.thick, upper: upper.y, lower: below.y, toward: [U_DIR[0], U_DIR[2]] })
+  s.water.role(p.role)
 }
 
 /** the massing's own pieces, in one paper each (the kinds this style doesn't redraw) */
@@ -710,18 +726,18 @@ function flags(sheet: Sheet, p: P<'flags'>) {
 type Styler<K extends Kind> = (p: P<K>, sheet: Sheet, s: Sheets) => void
 
 export const STYLE: { [K in Kind]: Styler<K> } = {
-  vessel: (p, sheet) => vessel(sheet, p),
+  vessel: (p, sheet, s) => vessel(sheet, s, p),
   pipe: (p, sheet) => pipe(sheet, p),
   truss: (p, sheet) => (p.id.startsWith('crown') ? crown(sheet, p) : p.id === 'chimney-ladder' ? ladder(sheet, p) : pieces(sheet, p, [PAINT.steel])),
   beam: (p, sheet) => sheet.use(PAINT.steel, Y).bar(p.from, p.to, p.width, p.depth),
-  deck: (p, sheet) => deck(sheet, p),
+  deck: (p, sheet, s) => deck(sheet, s, p),
   stair: (p, sheet) => pieces(sheet, p, [PAINT.steel, PAINT.bronze]),
   box: (p, sheet, s) => box(sheet, s, p),
   hall: (p, sheet) => hall(sheet, p),
   disc: (p, sheet) => pieces(sheet, p, [PAINT.white]),
   slope: (p, sheet) => pieces(sheet, p, [PAINT.ramp, PAINT.rim], (c) => (c[1] > 0.3 ? [0, 1, 0] : [0, 0, 0])),
-  wall: (p, sheet) => wall(sheet, p),
-  canopy: (p, sheet) => canopy(sheet, p),
+  wall: (p, sheet, s) => wall(sheet, s, p),
+  canopy: (p, sheet, s) => canopy(sheet, s, p),
   sign: (p, sheet, s) => sign(sheet, s, p),
   flags: (p, sheet) => flags(sheet, p),
   rock: (p, sheet) => pieces(sheet, p, [PAINT.leaf], (c) => sub(c, p.at)),
@@ -731,6 +747,8 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
 /** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
 export function stylePart(s: Sheets, p: Part, index: number) {
   for (const sh of [s.paper, s.ground, s.glass]) sh.tag(index, p.role)
+  s.foil.tag(index, p.role)
+  s.water.tag(index, p.role)
   const extras = s.extra.length
   ;(STYLE[p.kind] as Styler<Kind>)(p as never, sheetOf(s, p), s)
   for (const m of s.extra.slice(extras)) tagPart(m.geometry, index, ROLES.indexOf(p.role))

@@ -6,20 +6,20 @@
 //   corrugated  long lapped sheets with ribs down the slope, lit by a rippled normal (the roofs)
 //   brick       a running bond with pale mortar (the annex)
 //   mesh        perforated plate: real round holes, cut out up close (the entrance crowns)
-//   foil        mirror facets: each facet mirrors a painted sky and ground, its seams drawn (the Domo, the tubes)
 //   stone       speckled stone (the pillars, the benches, the platform)
 //   grass       small tiles in two greens with darker blade flecks
 //   leaf        round overlapping leaves (hedges, topiary, bushes)
 //   slats       vertical slats with real gaps (the corten bins)
 //   rungs       a ladder's rungs cut out of one card
-// Every fine print fades to its own average once it's only a few pixels across (ribs, holes, speckles, seams, mortar),
+// (The Domo's mirror steel and the pools are the kit's own foil and water: ../../../kit/foil, ../../../kit/water.)
+// Every fine print fades to its own average once it's only a few pixels across (ribs, holes, speckles, mortar),
 // so there is no moiré far away, and every value drift is mostly darker, so nothing reads as a light blotch. The glass
 // is see-through up close and solid tint beyond 45–110 m, as L's. The landmark effects (../../../fx) patch it on top.
 import * as THREE from 'three'
 import { CIELO } from '../../../../cielo/uniforms'
 
 /** the papers (a face's weave.x) */
-export const WEAVE = { tile: 0, grid: 1, corrugated: 2, brick: 3, mesh: 4, foil: 5, stone: 6, grass: 7, leaf: 8, water: 9, slats: 10, rungs: 11 } as const
+export const WEAVE = { tile: 0, grid: 1, corrugated: 2, brick: 3, mesh: 4, stone: 6, grass: 7, leaf: 8, slats: 10, rungs: 11 } as const
 export type WeaveKind = keyof typeof WEAVE
 
 const DECL = /* glsl */ `
@@ -30,7 +30,6 @@ varying vec3 vMN;
 varying vec2 vFrame;
 varying vec4 vWeave;
 varying vec2 vFinish;
-varying vec3 vBary;
 varying vec3 vWPos;
 `
 
@@ -148,20 +147,6 @@ const COLOR = /* glsl */ `
     // a ladder's rungs: only the rungs are kept; far away, none (the rails carry the ladder)
     float hf = 1.0 - smoothstep(0.06, 0.2, mpp / vWeave.y);
     if (hf < 0.5 || fract(muv.y / vWeave.y) > vWeave.z) discard;
-  } else if (wk == 5) {
-    // foil: each facet mirrors the painted sky at its own angle, a little brighter or duller, its seams dark
-    float fh = mh(vec4(floor(vMN * 60.0 + 0.5), 4.0));
-    vec3 vd = normalize(vWPos - cameraPosition);
-    vec3 env = mSky(reflect(vd, normalize(vMN)));
-    c = diffuseColor.rgb * env * (1.0 - vWeave.z + 2.0 * vWeave.z * fh);
-    shade = 1.0;
-    if (vWeave.y > 0.0) {
-      float be = min(min(vBary.x, vBary.y), vBary.z);
-      float bw = fwidth(be);
-      float sf = 1.0 - smoothstep(0.015, 0.05, bw);
-      shade *= mix(1.0, mix(0.5, 1.0, smoothstep(vWeave.y, vWeave.y + bw * 1.5, be)), sf);
-    }
-    mTilt = 0.0;
   }
   if (wk == 6 || wk == 7) {
     // speckles (stone) or blade flecks (grass): some small cells darker; far away, their average
@@ -172,7 +157,7 @@ const COLOR = /* glsl */ `
     float sf = 1.0 - smoothstep(0.25, 0.7, mpp / vWeave.y);
     shade *= 1.0 - vWeave.w * mix(vWeave.z * 0.8, sp, sf);
   }
-  // the painted sky a glossy paper mirrors (glass, water, glaze, steel)
+  // the painted sky a glossy paper mirrors (glass, glaze)
   if (vFinish.y > 0.0) {
     vec3 vd = normalize(vWPos - cameraPosition);
     mGlow = mSky(reflect(vd, normalize(vMN))) * vFinish.y;
@@ -207,12 +192,12 @@ export function paperMaterial({ glass = false } = {}) {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute vec4 mosaic;\nattribute vec4 alt;\nattribute vec2 tileFrame;\nattribute vec4 weave;\nattribute vec2 finish;\nattribute vec3 bary;\n${DECL}`,
+        `#include <common>\nattribute vec4 mosaic;\nattribute vec4 alt;\nattribute vec2 tileFrame;\nattribute vec4 weave;\nattribute vec2 finish;\n${DECL}`,
       )
       // the rest pose (position, normal), so the papers ride with a piece as the landmark effects move it
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame; vWeave = weave; vFinish = finish; vBary = bary;',
+        '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame; vWeave = weave; vFinish = finish;',
       )
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
     shader.fragmentShader = shader.fragmentShader

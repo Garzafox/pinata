@@ -1,7 +1,7 @@
 // PROTOTYPE — Nave Lewis, variant B: its Sheet. The kit's Sheet (../../../kit/sheet.ts), copied and taught B's papers:
 // each vertex carries its paper (colour, second colour and share, tile size, drift and gap) as the kit's does, plus the
-// weave (which paper, and its numbers), the finish (roughness, how much sky it mirrors) and each triangle's
-// barycentrics (the foil's seams), all read by B's material (./paper). One sheet is one mesh; every vertex carries the
+// weave (which paper, and its numbers) and the finish (roughness, how much sky it mirrors), all read by B's material
+// (./paper). One sheet is one mesh; every vertex carries the
 // landmark effects' tags (../../../fx/tag.ts).
 import * as THREE from 'three'
 import { FX_PART, FX_ROLE } from '../../../fx/tag'
@@ -35,7 +35,6 @@ export class Sheet {
   private frm: number[] = []
   private wv: number[] = []
   private fin: number[] = []
-  private bar_: number[] = []
   private parts: number[] = []
   private roles: number[] = []
   private part = -1
@@ -77,7 +76,7 @@ export class Sheet {
     return this
   }
 
-  private vert(p: V3, b: number) {
+  private vert(p: V3) {
     const s = this.paint!
     if (this.part < 0) this.untagged++
     this.parts.push(this.part)
@@ -89,13 +88,12 @@ export class Sheet {
     this.frm.push(...s.f)
     this.wv.push(...s.w)
     this.fin.push(...s.fin)
-    this.bar_.push(b === 0 ? 1 : 0, b === 1 ? 1 : 0, b === 2 ? 1 : 0)
   }
 
   tri(a: V3, b: V3, c: V3) {
-    this.vert(a, 0)
-    this.vert(b, 1)
-    this.vert(c, 2)
+    this.vert(a)
+    this.vert(b)
+    this.vert(c)
   }
 
   /** a flat convex face, wound so its normal agrees with `out` (if given) */
@@ -156,7 +154,6 @@ export class Sheet {
     g.setAttribute('tileFrame', new THREE.Float32BufferAttribute(this.frm, 2))
     g.setAttribute('weave', new THREE.Float32BufferAttribute(this.wv, 4))
     g.setAttribute('finish', new THREE.Float32BufferAttribute(this.fin, 2))
-    g.setAttribute('bary', new THREE.Float32BufferAttribute(this.bar_, 3))
     g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
     g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
     g.computeVertexNormals()
