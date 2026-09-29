@@ -4,10 +4,10 @@
 // the pattern for the building skill. Values live here, not in Edificios.tsx, so that page hot-updates in place.
 import type * as THREE from 'three'
 
-export const BUILDINGS = ['horno3', 'naveLewis', 'arena', 'chimeneas'] as const
+export const BUILDINGS = ['horno3', 'naveLewis', 'arena', 'chimeneas', 'cintermex'] as const
 export type BuildingKey = (typeof BUILDINGS)[number]
 /** each building's name, for the stage's heading */
-export const BUILDING_NAMES: Record<BuildingKey, string> = { horno3: 'Horno 3', naveLewis: 'Nave Lewis', arena: 'Arena Monterrey', chimeneas: 'Las chimeneas' }
+export const BUILDING_NAMES: Record<BuildingKey, string> = { horno3: 'Horno 3', naveLewis: 'Nave Lewis', arena: 'Arena Monterrey', chimeneas: 'Las chimeneas', cintermex: 'Cintermex' }
 
 export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'] as const
 export type VariantKey = (typeof VARIANTS)[number]

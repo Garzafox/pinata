@@ -147,7 +147,7 @@ function horno3Rides(parts: readonly Part[], world: RideHost): RideDef[] {
   return out
 }
 
-export const RIDES: Record<BuildingKey, (parts: readonly Part[], world: RideHost) => RideDef[]> = { horno3: horno3Rides, naveLewis: () => [], arena: () => [], chimeneas: () => [] }
+export const RIDES: Record<BuildingKey, (parts: readonly Part[], world: RideHost) => RideDef[]> = { horno3: horno3Rides, naveLewis: () => [], arena: () => [], chimeneas: () => [], cintermex: () => [] }
 
 type Phase = { k: 'park' } | { k: 'move'; from: 0 | 1; to: 0 | 1; p: number; carry: boolean; board: boolean }
 

@@ -80,6 +80,16 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     impostor: false,
     replaces: 'chimney',
   },
+  // (registered on its massing until its style is built; not placed in the park yet)
+  cintermex: {
+    key: 'cintermex',
+    name: 'Cintermex · I Maqueta',
+    variant: () => import('./cintermex/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.cintermex,
+    fx: FX_SOURCES.cintermex,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
