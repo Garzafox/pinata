@@ -478,6 +478,17 @@ function style(s: Sheets, p: Part) {
       if (id === 'granite') return prism(s.paper, boxRing(p), 0, [[p.size[1], PAINT.granite]], PAINT.granite)
       if (id === 'pylon') return prism(s.paper, boxRing(p), 0, [[p.size[1], PAINT.concrete]], PAINT.concrete)
       if (id.startsWith('chiller') || id === 'tower-roof-plant') return prism(s.paper, boxRing(p), p.at[1], [[p.at[1] + p.size[1], PAINT.plant]], PAINT.steel)
+      // the convention centre's two blocks: panels to a grey cap, and one roof over the whole rectangle, the cut corner
+      // and the notch behind the facet too (the overhang's roof met it edge to edge in a dashed seam from 400 m up)
+      if (id === 'convention' || id === 'convention-w') {
+        prism(s.panel, boxRing(p), 0, [[p.size[1] - 0.7, PAINT.panel]], null)
+        prism(s.paper, boxRing(p), p.size[1] - 0.7, [[p.size[1], PAINT.cap]], null)
+        if (id === 'convention-w') return
+        const west = PARTS.find((q) => q.id === 'convention-w')
+        const uv = [...boxRing(p), ...(west?.kind === 'box' ? boxRing(west) : [])].map(([x, z]) => UV(x, z))
+        const [u0, u1, v0, v1] = [Math.min(...uv.map((q) => q[0])), Math.max(...uv.map((q) => q[0])), Math.min(...uv.map((q) => q[1])), Math.max(...uv.map((q) => q[1]))]
+        return cap(s.paper.use(PAINT.roofWhite, YAW), [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)], p.size[1])
+      }
       if (id === 'court-block' || id === 'dock-gh') {
         prism(s.panel, boxRing(p), 0, [[p.size[1] - 0.5, PAINT.panelGrey]], null)
         return prism(s.paper, boxRing(p), p.size[1] - 0.5, [[p.size[1], PAINT.cap]], PAINT.roofA)
@@ -490,11 +501,6 @@ function style(s: Sheets, p: Part) {
       if (WATER.test(id)) return void s.water.pool(p.outline, p.y, { yaw: AXIS })
       // the convention centre's roof in one sheet over its cut corner too (the overhang's roof met it edge to edge in
       // one plane, a dashed seam from 400 m up); the overhang lays its walls and soffit only
-      if (id === 'convention') {
-        const oh = PARTS.find((q) => q.id === 'overhang-sw')
-        const whole = oh?.kind === 'deck' ? [p.outline[0]!, oh.outline[1]!, ...p.outline.slice(3)] : p.outline
-        return block(s, p, PAINT.panel, PAINT.roofWhite, null, whole)
-      }
       if (id === 'overhang-sw') return block(s, p, PAINT.panel, null, PAINT.soffit)
       if (id === 'tower') return tower(s, p)
       if (id.startsWith('band-')) return prism(s.paper, p.outline, p.y - p.thick, [[p.y, PAINT.maroon]], PAINT.maroon, PAINT.maroon)

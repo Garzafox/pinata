@@ -80,6 +80,31 @@ function naveLewisLight(p: FxPartInfo): LightSpec {
   return { light: LIGHT.NONE, glass: GLASS.OFF }
 }
 
+/**
+ * Cintermex at night, from its dusk and night photos (images/cintermex/user-04-south-plaza-dusk.webp: the red portal
+ * glowing over the warm glass, the plaza's lamps; gh-annex-park-entrance-night.jpg: the park lobby's upper ribbon window
+ * warm, the granite block's letters lit; the Arena's dusk photo: Cintermex's striped barrel lit behind it): the red space
+ * frame floodlit warm, so it burns red-orange; the glass warm (the entrances brightest, the hotel's ribbon windows and
+ * the skybridge dimmer); the Arcada's barrel, apse and gable softly washed white; the roof planes' soffits and the
+ * hotel's pylon a faint white; the signs glowing; the ladles uplit gold over their water's own lamps; lamplight on the
+ * plazas, the terrace and the aprons. The blocks, the lots, the yards and the fence stay dark.
+ */
+function cintermexLight(p: FxPartInfo): LightSpec {
+  const id = p.id
+  if (p.kind === 'sign') return { light: LIGHT.SIGN }
+  if (id.startsWith('portal-') && p.kind === 'truss') return { light: LIGHT.UPLIGHT, strength: 1.15 }
+  if (id === 'portal-glass' || id === 'doors-south' || id === 'arcada-glass-w' || id === 'lobby-west') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.8 }
+  if (id === 'lobby-east' || id.startsWith('front-glass')) return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.6 }
+  if (id === 'tower' || id === 'skybridge-tube' || id === 'stair-drum') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.45 }
+  if (id === 'arcada' || id === 'arcada-apse') return tinted({ light: LIGHT.UPLIGHT, strength: 0.45 }, TINT.WHITE)
+  if (id === 'arcada-gable-w') return tinted({ light: LIGHT.UPLIGHT, strength: 0.4 }, TINT.WHITE)
+  if (id === 'roof-plane' || id === 'roof-lobby' || id === 'porch-west' || id === 'pylon') return tinted({ light: LIGHT.UPLIGHT, strength: 0.3 }, TINT.WHITE)
+  if (id.startsWith('water-')) return { light: LIGHT.NONE, glass: GLASS.OFF }
+  if (/^olla-(portal|4)$/.test(id) || /^olla-(portal|4)-(post|beam|bail|gear|trunnion)/.test(id)) return { light: LIGHT.UPLIGHT, strength: 0.7 }
+  if (id === 'plaza-south' || id === 'terrace-south' || id === 'court-west' || id === 'apron-east' || id === 'podium-east') return { light: LIGHT.GROUND }
+  return { light: LIGHT.NONE, glass: GLASS.OFF }
+}
+
 /** the Auditorio Banamex at night, after the user's night photos (u10: the whole fan washed blue, the canopy lit warm
  *  white; u04: the fins washed magenta, their logos lit) and the user's ask for more colours than one wash (2026-09-29):
  *  the outer wall and skirt blue, the drum's band bright aqua over them, the fins magenta, the side walls' leaning ends
@@ -135,13 +160,13 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: false,
       front: [-0.57, -0.82],
     })),
-  // (registered with the default lighting until its night plan is made; its main front, the red portal, faces south)
+  // (its main front, the red portal, faces south)
   cintermex: () =>
     import('../cintermex/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: cintermexLight,
+      lamps: true,
       front: [-0.11, 0.99],
     })),
   // (its front, the entrance, faces north up its axis)

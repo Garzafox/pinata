@@ -299,7 +299,6 @@ function convention(): Part[] {
   const head: Truss = { kind: 'truss', id: 'portal-head', group: 'C3', role: 'accent', from: N(h0[0], TOP - 2.25, h0[1]), to: N(h1[0], TOP - 2.25, h1[1]), width: 3, depth: 4.5 }
   const [r0, r1] = [onFacet(0, PN + 1.5), onFacet(0, 0.3)]
   const roof: Truss = { kind: 'truss', id: 'portal-roof', group: 'C3', role: 'accent', from: N(r0[0], TOP - 0.75, r0[1]), to: N(r1[0], TOP - 0.75, r1[1]), width: 2 * PD + 4.5, depth: 1.5 }
-  const chamfered: V2[] = [[-80, -23.0], FA, FB, [36.5, -134.8], [36.5, -23.0]]
   const facet = wall('facet', 'C3', 'white', onFacet(-FL / 2 - 0.3, 0), onFacet(FL / 2 + 0.3, 0), H_CUT, 0.5)
   // over the facet the corner stands whole: the top floors overhang the cut, their soffit a grey space frame (the 2012
   // photo from beside the steps)
@@ -308,7 +307,11 @@ function convention(): Part[] {
   const [fu, fv] = onFacet(-PD - 3, 3)
   const [gu, gv] = onFacet(-PD - 3, 7.5)
   return [
-    paint({ ...floor('convention', 'C3', 'white', chamfered, H_CONV) }, PAINT.tile),
+    // two solid blocks round the cut corner (a deck would be a floor to the walker, which lifts out of one it sinks
+    // into): the main block from the facet's south end east, the west wing north of its west end; the notch behind the
+    // facet between them is closed by the facet and roofed by the styles
+    paint(box('convention', 'C3', 'white', [FB[0] - 0.3, -134.8, 36.5, -23.0], 0, H_CONV), PAINT.tile),
+    paint(box('convention-w', 'C3', 'white', [-80, FA[1], FB[0], -23.0], 0, H_CONV), PAINT.tile),
     paint(facet, PAINT.tile),
     paint(overhang, PAINT.tile),
     paint(box('penthouse', 'C3', 'white', [-34, -97, -15, -69], H_CONV - 0.3, 5.3), PAINT.tile),
@@ -575,7 +578,7 @@ function bandsProud(parts: Part[]): string[] {
 const REQUIRED = [
   'halls', 'front-west', 'sign-front', 'dock-canopy-n', 'frame-red',
   'arcada', 'arcada-gable-w', 'arcada-apse', 'arcada-glass-w', 'porch-west', 'lobby-west',
-  'convention', 'facet', 'overhang-sw', 'portal-roof', 'stair-drum', 'grille', 'balcony-w-5', 'balcony-w-10', 'terrace-south', 'steps-south', 'portal-leg-w', 'portal-leg-e', 'portal-head', 'portal-glass', 'sign-south',
+  'convention', 'convention-w', 'facet', 'overhang-sw', 'portal-roof', 'stair-drum', 'grille', 'balcony-w-5', 'balcony-w-10', 'terrace-south', 'steps-south', 'portal-leg-w', 'portal-leg-e', 'portal-head', 'portal-glass', 'sign-south',
   'granite', 'sign-east', 'roof-plane', 'lobby-east', 'roof-lobby', 'podium-east', 'stair-east', 'water-trough',
   'halls-gh', 'dock-gh', 'arcada-aisle', 'parking-e5', 'ramp-east',
   'tower', 'band-0', 'pylon', 'sign-hotel', 'stone-wedge', 'wing-w', 'wing-e', 'skybridge', 'skybridge-tube',
