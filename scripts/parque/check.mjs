@@ -381,14 +381,34 @@ try {
   })
   // ── groundMaterial.ts ───────────────────────────────────────────────────────────────────────────────────────────
   const GM = await load('/src/pinata/prototype/parque/groundMaterial.ts')
-  await check("groundMaterial: onBeforeCompile injects uGroundMap and the paving pattern into leafGround's shader", () => {
+  const LA = await load('/src/pinata/prototype/parque/looks/a.ts')
+  await check("groundMaterial: onBeforeCompile puts the maps' decoding and the look into leafGround's shader, and throws on a lost anchor", () => {
     const map = tiny()
-    const leaf = GM.parkGroundMaterial('B', map)
+    const park = GM.parkGroundMaterial('B', map, LA.A)
     // a shader object shaped like the one three's WebGLProgram builds, without needing a renderer or a GL context
-    const shader = { uniforms: { ...THREE.ShaderLib.standard.uniforms }, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
-    leaf.material.onBeforeCompile(shader, {})
-    assert.ok(shader.fragmentShader.includes('uGroundMap'), 'the ground-map uniform')
-    assert.ok(shader.fragmentShader.includes('stoneAt(P, 0.55'), 'the paving pattern')
+    const shader = () => ({ uniforms: { ...THREE.ShaderLib.standard.uniforms }, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader })
+    const sh = shader()
+    park.ground.onBeforeCompile(sh, {})
+    const f = sh.fragmentShader
+    for (const s of ['uniform sampler2D uLines', 'vec3 lookPath(', 'vec3 lookRoad(', 'parkFade = fade;', 'parkStrip(s.pathC'])
+      assert.ok(f.includes(s), s)
+    // the look's functions sit before main() and after leafGround's helpers; the surfaces just before the fade mix
+    assert.ok(f.indexOf('vec3 stoneAt(') < f.indexOf('vec3 lookPath(') && f.indexOf('vec3 lookPath(') < f.indexOf('void main() {'))
+    assert.ok(f.indexOf('ParkSurf s = parkSurf(P);') < f.indexOf('diffuseColor.rgb = mix(leafCol, far, fade);'))
+    assert.ok(!/\bfade\b/.test(f.slice(f.indexOf('vec3 lookPath('), f.indexOf('void main() {'))), "the look reads parkFade, not main()'s fade")
+    assert.ok(sh.uniforms.uLines.value === map.textures.lines && sh.uniforms.uAreas.value === map.textures.areas)
+    const bad = shader()
+    bad.fragmentShader = bad.fragmentShader.replace('void main() {', 'void  main() {')
+    assert.throws(() => park.ground.onBeforeCompile(bad, {}), /anchor/)
+    park.dispose()
+    map.dispose()
+  })
+  await check('edge: the avenues past the map rectangle are the pieces of their lines outside it', async () => {
+    const E = await load('/src/pinata/prototype/parque/edge.tsx')
+    const r = { x0: 0, z0: 0, x1: 10, z1: 10 }
+    assert.deepEqual(E.outside([[-5, 5], [15, 5]], r), [[[-5, 5], [0, 5]], [[10, 5], [15, 5]]])
+    assert.deepEqual(E.outside([[-5, 5], [-5, 20], [5, 20], [5, 5], [5, -5]], r), [[[-5, 5], [-5, 20], [5, 20], [5, 10]], [[5, 0], [5, -5]]])
+    assert.deepEqual(E.outside([[2, 2], [8, 8]], r), [])
   })
   // ── the jardín hooks ────────────────────────────────────────────────────────────────────────────────────────────
   await check('jardín: loopGeometry with the hills is the skirt, vertex for vertex', async () => {

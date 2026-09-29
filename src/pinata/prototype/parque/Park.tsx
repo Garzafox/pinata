@@ -40,11 +40,16 @@ import { parkGroundMaterial } from './groundMaterial'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
+import { A } from './looks/a'
+import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import { ParkWater } from './water'
 import s from './Park.module.css'
+
+/** the ground's looks (?look=): only A exists yet (the far-ground plan's Task 6 adds B and C, loaded on demand) */
+const looks: Record<LookKey, Look> = { A, B: A, C: A }
 
 /** a landmark zone's physics: Rapier and the walker, loaded when the gardener first comes near */
 const ZoneWalk = lazy(() => import('../edificios/walk/ZoneWalk'))
@@ -70,6 +75,7 @@ export function Park({
   lod = 'impostors',
   time = 12,
   speed = 1,
+  look = 'A',
 }: {
   flat: FlatKey
   map: boolean
@@ -80,19 +86,40 @@ export function Park({
   time?: number
   /** the gardener's starting pace */
   speed?: number
+  /** the ground's look (paths, plazas, avenues, water) */
+  look?: LookKey
 }) {
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} />
 }
 
-function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle; lod: TreeLod; time: number; speed: number }) {
+function Scene({
+  loaded,
+  flat,
+  bench,
+  trees,
+  lod,
+  time,
+  speed,
+  groundLook,
+}: {
+  loaded: Loaded
+  flat: FlatKey
+  bench: boolean
+  trees: TreeStyle
+  lod: TreeLod
+  time: number
+  speed: number
+  groundLook: LookKey
+}) {
   const { park, ground, landmarks } = loaded
   const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.sample(3, x, z), landmarks.map((l) => l.pad))), [ground, landmarks])
   const zones = useMemo(() => landmarks.map((l) => new LandmarkZone({ key: l.def.key, origin: l.origin, radius: l.radius, ground: height })), [landmarks, height])
   const normal = useMemo(() => normalFn(height), [height])
-  const leaf = useMemo(() => parkGroundMaterial(flat, ground), [flat, ground])
+  const leaf = useMemo(() => parkGroundMaterial(flat, ground, looks[groundLook]), [flat, ground, groundLook])
+  useEffect(() => () => leaf.dispose(), [leaf])
   const chunks = useMemo(() => chunksOver(park.bounds), [park])
   const plot = usePresetPlot()
   const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
@@ -140,14 +167,14 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
   const controls = useRef<OrbitLike | null>(null)
   const where = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __park: park, __gardener: gardener })
-  }, [park, gardener])
+    if (import.meta.env.DEV) Object.assign(window, { __park: park, __gardener: gardener, __groundMap: ground })
+  }, [park, gardener, ground])
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.ground} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
         {landmarks.map((l) => (
           <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
         ))}
@@ -161,7 +188,7 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
             </Suspense>
           ) : null,
         )}
-        <PresetPlot plot={plot} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
+        <PresetPlot plot={plot} material={leaf.ground} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
@@ -181,6 +208,9 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
         <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift runs) · F: fly over the park · P: perf'}</p>
         <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
+        <p className={s.hint}>
+          Ground look: {groundLook} · {LOOKS.filter((k) => k !== groundLook).map((k) => `?look=${k}`).join(', ')}
+        </p>
         <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
         <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
         {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space jumps (at a cabin: ride in)</p>}

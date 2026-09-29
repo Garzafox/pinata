@@ -1,0 +1,93 @@
+// PROTOTYPE tooling — fixed views of the park for before/after (docs/superpowers/plans/2026-09-29-park-far-ground.md):
+// near (third person on the round plaza's ring by Lago Aceración's west end), fly (a grazing look over the lake), top
+// (straight down from 240 m, east up, over the lake's west end and the round plaza west of it: the user's own view) and
+// road (the avenue north of the lake, from 25 m up), at each ?time, for a ?look; prints the ground map's bytes and the
+// renderer's memory, and the ground's and edge's triangles (the perf panel's rows).
+// usage: OUT=dir node scripts/parque/shots.mjs [http://localhost:3003] [--look=A] [--times=12,18.5] [--aa=0]
+import os from 'node:os'
+import path from 'node:path'
+import fs from 'node:fs'
+import { chromium } from 'playwright-core'
+
+const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:3003'
+const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
+const look = arg('look', '')
+const times = arg('times', '12,18.5').split(',').map(Number)
+const aa = arg('aa', '')
+const out = process.env.OUT ?? path.join(os.tmpdir(), 'parque-shots')
+fs.mkdirSync(out, { recursive: true })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text().slice(0, 2000)))
+page.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 2000)))
+for (const t of times) {
+  const q = new URLSearchParams({ time: String(t) })
+  if (look) q.set('look', look)
+  if (aa) q.set('aa', aa)
+  await page.goto(`${base}/prototype/parque?${q}`)
+  await page.waitForFunction(() => window.__park && window.__gardener && window.__jardin, null, { timeout: 120000 })
+  await page.waitForTimeout(9000)
+  await page.keyboard.press('p') // fold the perf panel so it doesn't cover the view
+  await page.keyboard.press('f')
+  await page.waitForTimeout(1200)
+  const views = await page.evaluate(() => {
+    const p = window.__park
+    const lake = p.water.filter((w) => w.name === 'Lago Aceración').sort((a, b) => b.ring.length - a.ring.length)[0].ring
+    const [lx, lz] = lake.reduce((s, q) => [s[0] + q[0] / lake.length, s[1] + q[1] / lake.length], [0, 0])
+    // the lake runs east–west; its islands sit at the west end, and the round plaza (a ring of footway with spokes) just
+    // west of that
+    const tip = lake.reduce((a, q) => (q[0] < a[0] ? q : a))
+    const mean = (r) => r.reduce((s, q) => [s[0] + q[0] / r.length, s[1] + q[1] / r.length], [0, 0])
+    const rings = p.paths.filter((q) => q.line.length > 8 && Math.hypot(q.line[0][0] - q.line.at(-1)[0], q.line[0][1] - q.line.at(-1)[1]) < 3)
+    const ring = rings.map((q) => ({ q, c: mean(q.line) })).sort((a, b) => Math.hypot(a.c[0] - tip[0], a.c[1] - tip[1]) - Math.hypot(b.c[0] - tip[0], b.c[1] - tip[1]))[0]
+    // near: 2.4 m over the ring's southernmost point, looking north-east along it, over the plaza toward the
+    // islands
+    const south = ring.q.line.reduce((a, q) => (q[1] > a[1] ? q : a))
+    const y = window.__groundMap?.heightAt(south[0], south[1]) ?? 0
+    // road: the park's north avenue (Calzada Madero) from 25 m up, 60 m south of its vertex nearest the lake
+    const madero = p.roads.filter((r) => r.name === 'Calzada Francisco I. Madero').flatMap((r) => r.line)
+    const av = madero.reduce((a, q) => (Math.hypot(q[0] - lx, q[1] - lz) < Math.hypot(a[0] - lx, a[1] - lz) ? q : a))
+    return [
+      { name: 'near', cam: [south[0], y + 2.4, south[1]], target: [south[0] + 14, y, south[1] - 12] },
+      { name: 'fly', cam: [lx - 80, 40, lz - 80], target: [lx, 0, lz] },
+      // the user's own view: straight down, east up (the lake's west end top, the round plaza below it), ~200 × 320 m
+      { name: 'top', cam: [tip[0] - 20.1, 240, tip[1] - 10], target: [tip[0] - 20, 0, tip[1] - 10] },
+      { name: 'road', cam: [av[0], 25, av[1] + 60], target: [av[0], 0, av[1]] },
+    ]
+  })
+  for (const v of views) {
+    await page.evaluate((v) => {
+      const { camera, controls } = window.__jardin
+      // the near view looks along the ground, lower than the orbit's usual limit
+      controls.maxPolarAngle = v.name === 'near' ? 1.56 : 1.45
+      camera.position.set(...v.cam)
+      controls.target.set(...v.target)
+      controls.update()
+    }, v)
+    await page.waitForTimeout(4000) // the near trees stream in round the camera
+    const file = path.join(out, `${v.name}-${look || 'default'}-${String(t).replace('.', '_')}.png`)
+    await page.screenshot({ path: file })
+    console.log('shot', file)
+  }
+  const mem = await page.evaluate(() => {
+    const { gl, scene } = window.__jardin
+    // triangles by the perf tag of each visible mesh's nearest tagged ancestor, as the perf panel counts them
+    const rows = {}
+    scene.traverseVisible((o) => {
+      if (!o.isMesh) return
+      let tag = 'other'
+      for (let p = o; p; p = p.parent)
+        if (p.userData.perf) {
+          tag = p.userData.perf
+          break
+        }
+      const g = o.geometry
+      const n = g.index ? g.index.count : (g.attributes.position?.count ?? 0)
+      const tris = Math.floor(Math.min(n, g.drawRange.count) / 3) * (o.isInstancedMesh ? o.count : 1)
+      rows[tag] = (rows[tag] ?? 0) + tris
+    })
+    return { map: window.__groundMap?.bytes ?? null, gl: gl.info.memory, triangles: { ground: rows.ground ?? 0, edge: rows.edge ?? 0, water: rows.water ?? 0 } }
+  })
+  console.log('memory', JSON.stringify(mem))
+}
+await browser.close()
