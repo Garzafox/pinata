@@ -361,6 +361,157 @@ export function chopPose(t: number, a: Amounts): Pose {
   return { rot, curl: { R: fist, L: fist }, lift: [lift.x, lift.y, lift.z] }
 }
 
+// ── the jump ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * The jump's timeline (s, at rate 1): a crouch until `takeoff` (the feet leave the ground there), the spring (arms
+ * flung up) into the airborne tuck, reached at `air`; the landing's squash from `land`, standing again at `end`. Played
+ * on its own it loops every `period` (a hop on the spot, for the stages' panels). A walker that really jumps drives it
+ * (../jardin/gardener.tsx): it holds `air` for as long as it's airborne, however long the fall, and jumps to `land`
+ * when it touches down.
+ */
+export const JUMP = { takeoff: 0.12, air: 0.5, land: 0.5, end: 0.85, period: 1.2 } as const
+
+/** the leg's two lengths (hip to knee, knee to ankle), as the chop's squat uses them */
+const LEG = 0.331
+
+interface JumpKey {
+  at: number
+  rot: Record<string, Euler3>
+  curl: number
+  /** the pelvis's rise (−: the squat's drop) */
+  y: number
+}
+
+/** knees bent by `b` with both soles flat on the ground and the hips pitched forward by `lean`, the knees a little
+ * apart: the legs' turns, and how far the hips drop for the feet to stay down */
+function squat(rot: Record<string, Euler3>, b: number, lean: number, apart: number) {
+  rot.pelvis = [0, 0, -lean]
+  for (const [n, s] of [['R', 1], ['L', -1]] as const) {
+    rot[`thigh${n}`] = [-s * apart, 0, b + lean]
+    rot[`shin${n}`] = [0, 0, -2 * b]
+    rot[`foot${n}`] = [s * apart, 0, b]
+  }
+  return -2 * LEG * (1 - Math.cos(b)) * Math.cos(apart)
+}
+
+const STAND: JumpKey = { at: 0, rot: FROZEN.rot, curl: 0.25, y: 0 }
+const CROUCH: JumpKey = (() => {
+  const rot: Record<string, Euler3> = {
+    spine: [0, 0, -0.1],
+    chest: [0, 0, -0.06],
+    neck: [0, 0, 0.14],
+    head: [0, 0, 0.22],
+    // arms swept back for the swing
+    upperarmR: [0.22, 0, -0.75],
+    upperarmL: [-0.22, 0, -0.75],
+    forearmR: [0, 0, 0.35],
+    forearmL: [0, 0, 0.35],
+    handR: [0, 0, -0.25],
+    handL: [0, 0, -0.25],
+  }
+  return { at: JUMP.takeoff, rot, curl: 0.55, y: squat(rot, 0.5, 0.25, 0.05) }
+})()
+// the spring: legs long and a little behind, toes pointed, the back arched, arms flung up in a V, hands open
+const SPRING: JumpKey = {
+  at: 0.22,
+  rot: {
+    pelvis: [0, 0, 0.05],
+    spine: [0, 0, 0.08],
+    chest: [0, 0, 0.06],
+    neck: [0, 0, 0.08],
+    head: [0, 0, 0.14],
+    thighR: [-0.04, 0, -0.14],
+    thighL: [0.04, 0, -0.1],
+    shinR: [0, 0, -0.1],
+    shinL: [0, 0, -0.16],
+    footR: [0, 0, -0.6],
+    footL: [0, 0, -0.55],
+    // (overhead, +x tips a right arm out to its side)
+    upperarmR: [0.42, 0, 2.55],
+    upperarmL: [-0.42, 0, 2.55],
+    forearmR: [0, 0, 0.3],
+    forearmL: [0, 0, 0.3],
+    handR: [0, 0, 0.2],
+    handL: [0, 0, 0.2],
+  },
+  curl: 0.05,
+  y: 0.035,
+}
+// the tuck: knees drawn up and apart, feet tucked under, arms out to the sides with the forearms forward, for balance
+const TUCK: JumpKey = {
+  at: JUMP.air,
+  rot: {
+    pelvis: [0, 0, -0.1],
+    spine: [0, 0, -0.1],
+    chest: [0, 0, -0.04],
+    neck: [0, 0, 0.1],
+    head: [0, 0, 0.16],
+    thighR: [-0.14, 0, 1.2],
+    thighL: [0.14, 0, 1.1],
+    shinR: [0, 0, -1.6],
+    shinL: [0, 0, -1.5],
+    footR: [0.08, 0, -0.2],
+    footL: [-0.08, 0, -0.25],
+    upperarmR: [-1.4, 0, 0.45],
+    upperarmL: [1.4, 0, 0.45],
+    forearmR: [0, 0, 0.75],
+    forearmL: [0, 0, 0.75],
+    handR: [0, 0, 0.15],
+    handL: [0, 0, 0.15],
+  },
+  curl: 0.35,
+  y: 0,
+}
+// the landing's squash: a deep knee bend, the body folding forward over it, the arms down and out in front
+const SQUASH: JumpKey = (() => {
+  const rot: Record<string, Euler3> = {
+    spine: [0, 0, -0.12],
+    chest: [0, 0, -0.08],
+    neck: [0, 0, 0.2],
+    head: [0, 0, 0.26],
+    upperarmR: [-0.6, 0, 0.55],
+    upperarmL: [0.6, 0, 0.55],
+    forearmR: [0, 0, 0.45],
+    forearmL: [0, 0, 0.45],
+    handR: [0, 0, 0.3],
+    handL: [0, 0, 0.3],
+  }
+  return { at: JUMP.land + 0.08, rot, curl: 0.3, y: squat(rot, 0.72, 0.3, 0.08) }
+})()
+// crouch (eased) → spring (fast out of it) → tuck (eased in) → [held while airborne] → squash (fast) → stand (eased)
+const JUMP_KEYS: JumpKey[] = [STAND, CROUCH, SPRING, TUCK, SQUASH, { ...STAND, at: JUMP.end }]
+const JUMP_EASE = [easeInOut, (x: number) => 1 - (1 - x) * (1 - x), easeInOut, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
+const JUMP_GROUP: [RegExp, keyof Amounts][] = [
+  [/^(upperarm|forearm|hand)/, 'arms'],
+  [/^(thigh|shin|foot|toes)/, 'legs'],
+  [/^(pelvis|spine|chest)/, 'body'],
+  [/^(neck|head)/, 'head'],
+]
+const JUMP_BONES = [...new Set(JUMP_KEYS.flatMap((k) => Object.keys(k.rot)))].map((n) => ({ n, g: JUMP_GROUP.find(([re]) => re.test(n))![1] }))
+const ZERO: Euler3 = [0, 0, 0]
+
+/** A papercraft hop: a short crouch with the arms swept back, the spring with the arms flung up, the knees tucked in
+ * the air, a squash on landing, and up again. Keyed on JUMP's timeline, looping every JUMP.period. */
+export function jumpPose(t: number, a: Amounts): Pose {
+  const ph = (((t * a.rate) % JUMP.period) + JUMP.period) % JUMP.period
+  let i = 0
+  while (i < JUMP_KEYS.length - 2 && ph >= JUMP_KEYS[i + 1]!.at) i++
+  const k0 = JUMP_KEYS[i]!
+  const k1 = JUMP_KEYS[i + 1]!
+  // (the tuck and the squash share a time: nothing lies between them but the airborne hold)
+  const e = k1.at > k0.at ? JUMP_EASE[i]!(Math.min(1, Math.max(0, (ph - k0.at) / (k1.at - k0.at)))) : 1
+  const rot: Record<string, Euler3> = {}
+  for (const { n, g } of JUMP_BONES) {
+    const s = STAND.rot[n] ?? ZERO
+    const r0 = k0.rot[n] ?? s
+    const r1 = k1.rot[n] ?? s
+    const m = a[g]
+    rot[n] = [0, 1, 2].map((j) => s[j]! + (r0[j]! + (r1[j]! - r0[j]!) * e - s[j]!) * m) as Euler3
+  }
+  const c = (k0.curl + (k1.curl - k0.curl) * e) * a.hands
+  return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
+}
+
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -384,8 +535,9 @@ export function eyesAt(t: number, amount: number): { look: [number, number]; bli
   return { look, blink: blink * Math.min(1, amount * 2) }
 }
 
-export const CLIPS = { walk: walkPose, idle: idlePose, wave: wavePose, hands: handsPose, chop: chopPose } as const
-export type HumanoClip = keyof typeof CLIPS
+export const CLIPS = { walk: walkPose, idle: idlePose, wave: wavePose, hands: handsPose, chop: chopPose, jump: jumpPose } as const
+/** the clips the stages' ?clip= offers; the jump plays wherever CLIPS is looked up (Dressed), driven by a walker */
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump'>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()

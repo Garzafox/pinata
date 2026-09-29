@@ -9,7 +9,8 @@
 // ?intro= fix them for screenshots; window.__fx (dev) freezes an intro part-way.
 // Walk mode (G, or the Walk button): the gardener walks round the outside (WASD / arrows, Shift runs, at the Speed
 // slider's pace, ?speed=) on the floors and round the solids the blueprint gives (./walk), and rides the inclines'
-// cabins (Space in a boarding zone); the camera follows it. G again, or a view key, goes back to the views.
+// cabins (Space in a boarding zone; elsewhere Space jumps, onto ledges and box tops, or off low edges); the camera
+// follows it. G again, or a view key, goes back to the views.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -338,7 +339,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         )}
         {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={CAMERAS.mid} />}
         <group userData={{ perf: 'gardener' }}>
-          <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={world.gardenerWorld} speed={speed} />
+          <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={world.gardenerWorld} speed={speed} jump />
         </group>
         {/* (Follow before the walk layer: the layer keeps the camera inside a room after Follow has moved it) */}
         {walk && <Follow state={gardener} explore controls={controls as never} />}
@@ -412,7 +413,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           {!rig && built && <em>no fx tags on this variant</em>}
         </div>
         {walk ? (
-          <p>WASD / arrows: walk · Shift: run · Space: jump in (at a cabin) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf</p>
+          <p>WASD / arrows: walk · Shift: run · Space: jump (at a cabin: ride in) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf</p>
         ) : (
           <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · G: walk · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
         )}

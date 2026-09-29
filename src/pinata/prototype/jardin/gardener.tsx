@@ -4,10 +4,15 @@
 // on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
 // pieces, and to the park round the plot (60 m out, or wherever the page's `world` allows). The camera follows it: whatever angle and distance you've orbited
 // to, it keeps them as the gardener moves.
+// JUMPING (optional, the `jump` prop; the edificios stage's walk mode): the page asks for a jump through
+// GardenerState.wantJump. From the ground, it crouches, springs up about JUMP_RISE and comes down under gravity, steered
+// in the air as on the ground; it lands on whatever floor the world's `air` gives under it (a ledge it has cleared, or
+// a lower one off an edge), playing the humans' jump clip (../humano/pose.ts JUMP) as it goes. No double jumps.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
+import { JUMP } from '../humano/pose'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
@@ -16,6 +21,25 @@ const HALF = SPAN / 2
 const REACH = 60
 const WALK = 2.2
 const RUN = 4.2
+/** a jump at 1×: how high the feet rise (m), and gravity (m/s²: brisk, for a snappy papercraft hop; a little more on
+ *  the way down). The speed slider speeds the whole jump up by √speed, so it rises as high and lasts 1/√speed as long */
+const JUMP_RISE = 1.1
+const GRAVITY = 16
+const FALL = 1.25
+const LAUNCH = Math.sqrt(2 * GRAVITY * JUMP_RISE)
+/** the fastest it falls (m/s at 1×) */
+const TERMINAL = 18
+
+/** a jump under way: the crouch, the flight, the landing */
+export interface Jumping {
+  phase: 'crouch' | 'air' | 'land'
+  /** seconds into this phase, at 1× (the jump's pace) */
+  t: number
+  /** vertical speed (m/s) */
+  vy: number
+  /** the animation's own time when the jump began (the jump drives the clip's time; this is handed back after) */
+  base: number
+}
 
 /** where the gardener is and where it's headed, shared with the page (the camera, the visitors' chips, the sun) */
 export interface GardenerState {
@@ -24,7 +48,11 @@ export interface GardenerState {
   yaw: number
   /** while set, something else carries the gardener (a ride, a hop into it): it skips its own walking and its
    *  easing onto the ground, stands where `pos` and `yaw` put it, and plays `clip` (idle by default) */
-  ride?: { clip?: string }
+  ride?: { clip?: string; /** the clip's time, when the carrier drives it (a hop plays the jump clip) */ time?: number }
+  /** the page asks for a jump (the `jump` prop): read and cleared on the next frame */
+  wantJump?: boolean
+  /** the jump under way, if any (the `jump` prop) */
+  air?: Jumping
 }
 export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
 
@@ -33,6 +61,20 @@ export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 
 export interface World {
   ground: (x: number, z: number) => number
   walkable: (x: number, z: number) => boolean
+  /** for jumping, where a body in the air may be (without it: the ground and `walkable`, at any height) */
+  air?: AirWorld
+}
+
+/** the world as a jump sees it; `feet` is the height of the body's soles */
+export interface AirWorld {
+  /** whether it may move through the air from (x0, z0) to (x1, z1) */
+  move: (x0: number, z0: number, x1: number, z1: number, feet: number) => boolean
+  /** the floor it comes down on at (x, z) */
+  floor: (x: number, z: number, feet: number) => number
+  /** whether its head is clear there (rising into something stops the rise) */
+  clear: (x: number, z: number, feet: number) => boolean
+  /** it has landed on `y` at (x, z); where it stands then, if the world moves it (onto a ledge it caught the edge of) */
+  land: (x: number, z: number, y: number) => [number, number] | null
 }
 
 export function Gardener({
@@ -43,6 +85,7 @@ export function Gardener({
   outfit,
   world,
   speed = 1,
+  jump = false,
 }: {
   state: GardenerState
   field: Heightfield
@@ -55,6 +98,8 @@ export function Gardener({
   world?: World
   /** scales its walking and running (1 by default) */
   speed?: number
+  /** it jumps when the page sets `state.wantJump` (off by default: the request is ignored) */
+  jump?: boolean
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
@@ -79,6 +124,8 @@ export function Gardener({
   const passable = (x: number, z: number) =>
     (world ? world.walkable(x, z) : Math.hypot(x, z) < REACH) && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
   const fwd = useMemo(() => new THREE.Vector3(), [])
+  // the jump's view of the world: the page's, or the ground and the walkable test at any height
+  const air: AirWorld = world?.air ?? { move: (_x0, _z0, x, z) => passable(x, z), floor: (x, z) => groundY(x, z), clear: () => true, land: () => null }
 
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.1)
@@ -86,9 +133,19 @@ export function Gardener({
     if (!g) return
     const s = state
     const k = keys.current
+    const ask = s.wantJump
+    s.wantJump = false
     if (s.ride) {
+      if (s.air) {
+        anim.time = s.air.base
+        s.air = undefined
+      }
       anim.clip = s.ride.clip ?? 'idle'
       anim.speed = 1
+      if (s.ride.time !== undefined) {
+        anim.time = s.ride.time
+        anim.speed = 0
+      }
       g.position.copy(s.pos)
       g.rotation.y = s.yaw
       return
@@ -116,6 +173,10 @@ export function Gardener({
       }
     }
     const len = Math.hypot(mx, mz)
+    // a jump: asked for on the ground (or as the last one lands), never in the air
+    if (jump && ask && active && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
+    const a = jump ? s.air : undefined
+    const flying = a?.phase === 'air'
     if (len > 1e-4) {
       const pace = (k.has('shift') ? RUN : WALK) * speed
       const want = Math.atan2(-mz, mx)
@@ -125,10 +186,11 @@ export function Gardener({
       const step = Math.min(pace * dt, s.goal ? len : Infinity)
       const nx = s.pos.x + (mx / len) * step
       const nz = s.pos.z + (mz / len) * step
-      // slide along what's in the way rather than stopping dead
-      if (passable(nx, nz)) s.pos.set(nx, s.pos.y, nz)
-      else if (passable(nx, s.pos.z)) s.pos.x = nx
-      else if (passable(s.pos.x, nz)) s.pos.z = nz
+      // slide along what's in the way rather than stopping dead (in the air, by the jump's rules)
+      const ok = flying ? (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y) : passable
+      if (ok(nx, nz)) s.pos.set(nx, s.pos.y, nz)
+      else if (ok(nx, s.pos.z)) s.pos.x = nx
+      else if (ok(s.pos.x, nz)) s.pos.z = nz
       else s.goal = null
       anim.clip = 'walk'
       // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
@@ -138,7 +200,43 @@ export function Gardener({
       anim.clip = 'idle'
       anim.speed = 1
     }
-    s.pos.y += (groundY(s.pos.x, s.pos.z) - s.pos.y) * Math.min(1, dt * 12)
+    if (a) {
+      const pace = Math.sqrt(speed)
+      a.t += dt * pace
+      if (a.phase === 'crouch' && a.t >= JUMP.takeoff) {
+        a.phase = 'air'
+        a.t = 0
+        a.vy = LAUNCH * pace
+      } else if (a.phase === 'air') {
+        const was = s.pos.y
+        a.vy = Math.max(-TERMINAL * pace, a.vy - GRAVITY * (a.vy < 0 ? FALL : 1) * pace * pace * dt)
+        const y = was + a.vy * dt
+        // rising into something overhead: the rise stops there
+        if (a.vy > 0 && !air.clear(s.pos.x, s.pos.z, y)) a.vy = 0
+        else s.pos.y = y
+        // coming down onto a floor (the highest a step above where the feet were: a fast fall can't pass through one)
+        const floor = air.floor(s.pos.x, s.pos.z, Math.max(was, s.pos.y))
+        if (a.vy <= 0 && s.pos.y <= floor) {
+          s.pos.y = Math.max(s.pos.y, Math.min(floor, was))
+          const at = air.land(s.pos.x, s.pos.z, floor)
+          if (at) s.pos.set(at[0], s.pos.y, at[1])
+          a.phase = 'land'
+          a.t = 0
+        }
+      } else if (a.phase === 'land' && (a.t >= JUMP.end - JUMP.land || (len > 1e-4 && a.t > 0.1))) {
+        // stood up again (or, walking on, once past the squash): the walk's or the idle's own time again
+        s.air = undefined
+        anim.time = a.base + JUMP.end
+      }
+      if (s.air) {
+        anim.clip = 'jump'
+        anim.speed = 0
+        // the clip's timeline, a period in (the clip loops on it; this keeps the eyes off their first blink)
+        anim.time = JUMP.period + (a.phase === 'crouch' ? Math.min(a.t, JUMP.takeoff) : a.phase === 'air' ? Math.min(JUMP.takeoff + a.t, JUMP.air) : JUMP.land + a.t)
+      }
+    }
+    // on the ground (not in a jump's flight), it eases onto the floor under it
+    if (a?.phase !== 'air') s.pos.y += (groundY(s.pos.x, s.pos.z) - s.pos.y) * Math.min(1, dt * 12)
     g.position.copy(s.pos)
     g.rotation.y = s.yaw
   })

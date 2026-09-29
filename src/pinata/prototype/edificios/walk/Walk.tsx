@@ -1,7 +1,8 @@
 // PROTOTYPE — walk mode's scene side: loads the building's blueprint into the walkable world (./world.ts) and its
 // rides (./rides.ts), draws the ride cabins (./cabin.ts), and each frame runs the rides (before the gardener moves, so
 // a carried gardener is drawn where its cabin is), keeps the walker's level in step with the gardener (after it
-// moves), hides the cabins while an intro plays, and hands the HUD its prompt. Space boards. In a room (the conveyor's
+// moves), hides the cabins while an intro plays, and hands the HUD its prompt. Space jumps (the gardener's `jump`),
+// or boards in a cabin's boarding zone. In a room (the conveyor's
 // head house) the orbit is held close, so the camera stays inside with the gardener.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -68,17 +69,19 @@ export function WalkLayer({
   )
   const cabins = useRef<(THREE.Group | null)[]>([])
 
-  // Space: jump in / call the cabin
+  // Space: in a boarding zone, jump in / call the cabin; anywhere else, jump
   useEffect(() => {
     if (!active) return
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.target instanceof HTMLInputElement) return
       e.preventDefault()
-      if (!e.repeat) rides.press()
+      if (e.repeat) return
+      if (gardener.air?.phase !== 'air' && rides.zone()) rides.press()
+      else gardener.wantJump = true
     }
     addEventListener('keydown', down)
     return () => removeEventListener('keydown', down)
-  }, [active, rides])
+  }, [active, rides, gardener])
 
   // the rides first (they place a carried gardener) …
   useFrame((_, raw) => {
@@ -97,7 +100,8 @@ export function WalkLayer({
   const room = useRef(false)
   const camera = useThree((st) => st.camera)
   useFrame(() => {
-    if (!gardener.ride) world.sync(gardener.pos.x, gardener.pos.z)
+    // (in a jump's flight the level stays the take-off one, until the landing sets it)
+    if (!gardener.ride && gardener.air?.phase !== 'air') world.sync(gardener.pos.x, gardener.pos.z)
     const text = active ? rides.prompt : ''
     if (text !== said.current) onPrompt((said.current = text))
     const c = controls.current as Controls | null
@@ -138,6 +142,7 @@ export function WalkLayer({
       rides,
       teleport: (x: number, z: number, y = 0) => {
         gardener.ride = undefined
+        gardener.air = undefined
         gardener.goal = null
         gardener.pos.set(x, y, z)
         world.place(x, y, z)

@@ -3,13 +3,16 @@
 // hops the gardener in (a short arc) and the cabin carries it to the other end, where it hops out; if the cabin is at
 // the far end, Space calls it first (it comes down empty) and the gardener boards when it arrives. The cabin keeps its
 // floor level; its uphill underside runs just clear of the incline's lattice (on the top chords, or inside it). The
-// ride holds the gardener through GardenerState.ride, so the gardener skips its own walking while it's carried.
+// ride holds the gardener through GardenerState.ride, so the gardener skips its own walking while it's carried. A hop
+// plays the humans' jump clip (the spring, the tuck, a squash on landing). A jump (the gardener's own) that comes up
+// against a parked cabin boards it too, from wherever it's jumped at.
 //
 // Horno 3 has two (HORNO3_RIDES): the skip bridge's glazed elevator, from the skip pit to the furnace's top deck (the
 // cabin rides on the bridge's top chords, since the glass shaft ends under the deck), and the standalone conveyor
 // truss, from its concrete foot into the head house at the end of the stair tower's arm (inside the lattice; the head
 // house's floor is the landing, a room of its own).
 import type { GardenerState } from '../../jardin/gardener'
+import { JUMP } from '../../humano/pose'
 import { type Part, type V2, type V3, memberAxes } from '../horno3/blueprint'
 import type { BuildingKey } from '../types'
 import type { WalkWorld } from './world'
@@ -22,6 +25,9 @@ const HOP_RISE = 1.7
 /** a boarding zone's radius round its exit spot (m), and how far off its floor's level the walker may be */
 const ZONE_R = 3.2
 const ZONE_DY = 1.2
+/** a jump boards a parked cabin when it comes within this of its sides (m), no lower than this under its floor */
+const JUMP_IN = 0.7
+const JUMP_IN_DY = 0.8
 
 export interface RideDef {
   id: string
@@ -144,6 +150,8 @@ export class Rides {
   hop: Hop | null = null
   /** the ride carrying the gardener, if any */
   riding = -1
+  /** seconds since a hop landed (its squash plays out), or null */
+  private landed: number | null = null
   /** the line the HUD shows */
   prompt = ''
   constructor(
@@ -193,12 +201,30 @@ export class Rides {
     const p = this.g.pos
     this.hop = { ride, into: true, end, from: [p.x, p.y, p.z], to: this.cabinAt(ride), t: 0 }
     this.g.goal = null
-    this.g.ride = { clip: 'idle' }
+    this.g.ride = { clip: 'jump', time: JUMP.period + JUMP.takeoff }
+  }
+
+  /** a jump in the air beside a parked cabin: the ride and the end it's parked at */
+  private jumpedAt(): { ride: number; end: 0 | 1 } | null {
+    const g = this.g
+    if (g.air?.phase !== 'air' || this.hop || this.riding >= 0) return null
+    for (let i = 0; i < this.defs.length; i++) {
+      const u = this.u[i]!
+      if (this.phase[i]!.k !== 'park' || (u !== 0 && u !== 1)) continue
+      const c = this.cabinAt(i)
+      const [ux, uz] = this.defs[i]!.uphill
+      const dx = g.pos.x - c[0]
+      const dz = g.pos.z - c[2]
+      if (Math.abs(dx * ux + dz * uz) < CABIN.hd + JUMP_IN && Math.abs(-dx * uz + dz * ux) < CABIN.hw + JUMP_IN && g.pos.y > c[1] - JUMP_IN_DY && g.pos.y < c[1] + CABIN.h / 2) return { ride: i, end: u }
+    }
+    return null
   }
 
   /** one frame: the cabins move, the hop arcs, the carried gardener follows its cabin */
   update(dt: number, speed: number) {
     const g = this.g
+    const j = this.jumpedAt()
+    if (j) this.hopIn(j.ride, j.end)
     for (let i = 0; i < this.defs.length; i++) {
       const ph = this.phase[i]!
       if (ph.k !== 'move') continue
@@ -223,6 +249,8 @@ export class Rides {
       h.t = Math.min(1, h.t + (dt * Math.min(2, Math.max(1, speed))) / HOP_S)
       const q = lerp(h.from, h.to, h.t)
       g.pos.set(q[0], q[1] + HOP_RISE * 4 * h.t * (1 - h.t), q[2])
+      // the jump clip: from the spring into the tuck, held till it's down
+      if (g.ride) g.ride.time = JUMP.period + Math.min(JUMP.air, JUMP.takeoff + h.t * HOP_S * 1.2)
       const dx = h.to[0] - h.from[0]
       const dz = h.to[2] - h.from[2]
       if (Math.hypot(dx, dz) > 0.05) g.yaw = yawOf(dx, dz)
@@ -235,15 +263,27 @@ export class Rides {
           this.phase[h.ride] = { k: 'move', from: h.end, to, p: 0, carry: true, board: false }
           const d = this.defs[h.ride]!
           g.yaw = yawOf(d.uphill[0] * (to ? 1 : -1), d.uphill[1] * (to ? 1 : -1))
+          this.landed = 0
         } else {
           g.ride = undefined
           this.world.place(h.to[0], h.to[1], h.to[2])
+          // the squash on the landing, played by the gardener
+          g.air = { phase: 'land', t: 0, vy: 0, base: 0 }
         }
       }
     }
     if (this.riding >= 0) {
       const c = this.cabinAt(this.riding)
       g.pos.set(c[0], c[1], c[2])
+      // aboard: the hop's squash, then standing
+      if (this.landed !== null && g.ride) {
+        this.landed += dt * Math.min(2, Math.max(1, speed))
+        if (this.landed < JUMP.end - JUMP.land) g.ride.time = JUMP.period + JUMP.land + this.landed
+        else {
+          g.ride = { clip: 'idle' }
+          this.landed = null
+        }
+      }
     }
     // the cabins block the walker where they stand
     this.world.dynamic = this.defs.map((d, i) => {

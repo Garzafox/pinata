@@ -5,7 +5,8 @@
 //         and every stair (a ramp between its ends). The gardener's floor is the highest one under it at most STEP
 //         above its current level, so it steps onto low things and climbs ramps but never onto a platform far above;
 //         a step down of more than STEP is an edge it won't walk off; a deck's slab (or a slope's mound) that comes
-//         between STEP and head height is a ledge in the way.
+//         between STEP and head height is a ledge in the way. A box's top is a floor too, but only one a jump has put
+//         the gardener on: it walks along it and down off it, never up onto it.
 // SOLIDS  the footprints of blocks, halls, vessels (their radius at the body's height), walls, rocks, the sunflower
 //         disc and canopy posts; trusses and beams (as their lattice's box: the legs, the trestle, and the incline's
 //         foot where it comes down low) and pipes, wherever they cross the body's height. A vertical lattice with
@@ -13,6 +14,11 @@
 // FENCES  thin things crossed rather than stood in: every railed deck edge; a stair tower's braced faces, but where
 //         its doorways open them; and the walls of a raised hall or one with doors (a hut on a deck, like the
 //         conveyor's head house), whose floor is a room you can stand in and leave only by its doors.
+// JUMPS  (the gardener's jump, `air`) in the air the body moves among the same solids at its feet's height and comes
+//         down on the highest floor at most STEP above its feet (so a jump lands on a ledge it has cleared, box tops
+//         included); a slab, a stair or a room's roof overhead stops it rising. Railed edges fence it from the level it
+//         took off from to over its head, however high it jumps; an unrailed edge may be jumped off if the floor below
+//         is no more than MAX_DROP down.
 // Everything sits in a grid of CELL-metre cells; a move is swept in SAMPLE steps (so a fast run can't tunnel through
 // a rail or climb a ramp in one stride). The walker's level is kept here (not the gardener's eased height): the page
 // calls `sync` after the gardener moves, and `place` when a ride puts it down somewhere.
@@ -33,6 +39,8 @@ const RAIL_H = 1.1
 const FENCE_R = 0.25
 /** a stair's stringers: its underside, for the headroom test */
 const STAIR_THICK = 0.35
+/** the deepest drop a jump may carry the gardener off an unrailed edge (m) */
+export const MAX_DROP = 2.5
 
 /** each building's blueprint parts, loaded when the stage walks it */
 export const BLUEPRINTS: Record<BuildingKey, () => Promise<readonly Part[]>> = {
@@ -40,7 +48,7 @@ export const BLUEPRINTS: Record<BuildingKey, () => Promise<readonly Part[]>> = {
 }
 
 type Floor =
-  | { k: 'deck'; y: number; under: number; poly: V2[] }
+  | { k: 'deck'; y: number; under: number; poly: V2[]; /** a box's top (its plan rectangle): jumped onto, not stepped up onto */ box?: Box }
   | { k: 'stair'; ax: number; az: number; dx: number; dz: number; len: number; half: number; y0: number; y1: number }
   | { k: 'slope'; poly: V2[]; holes: { at: V2; r: number }[]; plane: [V3, V3, V3] }
 
@@ -52,6 +60,19 @@ export type Solid = { y0: number; y1: number; /** the part it's from (for debugg
   | { k: 'member'; o: V3; a: V3; w: V3; n: V3; len: number; hw: number; hd: number }
   | { k: 'pipe'; a: V3; b: V3; r: number }
 )
+
+/** a plan rectangle: centre, its u axis (unit x, z), half sizes along u and across */
+interface Box {
+  cx: number
+  cz: number
+  ux: number
+  uz: number
+  hu: number
+  hv: number
+}
+
+/** (x, z) in a box's frame */
+const boxLocal = (b: Box, x: number, z: number): V2 => [(x - b.cx) * b.ux + (z - b.cz) * b.uz, -(x - b.cx) * b.uz + (z - b.cz) * b.ux]
 
 interface Fence {
   /** the part it's from (for debugging) */
@@ -172,6 +193,12 @@ export class WalkWorld {
   readonly gardenerWorld = {
     ground: (x: number, z: number) => this.ground(x, z),
     walkable: (x: number, z: number) => this.sweep(this.lx, this.lz, this.level, x, z) !== null,
+    air: {
+      move: (x0: number, z0: number, x1: number, z1: number, feet: number) => this.airMove(x0, z0, x1, z1, feet),
+      floor: (x: number, z: number, feet: number) => this.airFloor(x, z, feet) ?? this.level,
+      clear: (x: number, z: number, feet: number) => this.airClear(x, z, feet),
+      land: (x: number, z: number, y: number) => this.airLand(x, z, y),
+    },
   }
 
   private cell(ix: number, iz: number) {
@@ -240,9 +267,15 @@ export class WalkWorld {
         case 'slope':
           this.addFloor({ k: 'slope', poly: p.outline, holes: p.holes, plane: p.plane })
           break
-        case 'box':
-          this.addSolid(rect(p.at[0], p.at[2], p.yaw ?? 0, p.size[0], p.size[2], p.at[1], p.at[1] + p.size[1]))
+        case 'box': {
+          const s = rect(p.at[0], p.at[2], p.yaw ?? 0, p.size[0], p.size[2], p.at[1], p.at[1] + p.size[1]) as Extract<Solid, { k: 'rect' }>
+          this.addSolid(s)
+          // its top, to land a jump on
+          const c = (u: number, v: number): V2 => [s.cx + s.ux * u - s.uz * v, s.cz + s.uz * u + s.ux * v]
+          const box: Box = { cx: s.cx, cz: s.cz, ux: s.ux, uz: s.uz, hu: s.hu, hv: s.hv }
+          this.addFloor({ k: 'deck', y: s.y1, under: s.y0, box, poly: [c(-s.hu, -s.hv), c(s.hu, -s.hv), c(s.hu, s.hv), c(-s.hu, s.hv)] })
           break
+        }
         case 'hall': {
           const base = p.base ?? 0
           const s = rect(p.at[0], p.at[1], p.yaw, p.width, p.length, base, base + p.ridge) as Extract<Solid, { k: 'rect' }>
@@ -385,12 +418,103 @@ export class WalkWorld {
       for (const f of c.floors) {
         const y = this.floorHeight(f, x, z)
         if (y === null) continue
+        // a box's top is walked on (and down from) once a jump has put the walker up there, never stepped up onto
+        if (f.k === 'deck' && f.box) {
+          if (y <= ref + 0.05) best = Math.max(best, y)
+          continue
+        }
         if (y <= ref + STEP) best = Math.max(best, y)
         else if (f.k !== 'stair') above.push({ y, under: f.k === 'deck' ? f.under : -Infinity })
       }
     if (best < ref - STEP) return null
     for (const a of above) if (a.under < best + HEAD) return null
     return best
+  }
+
+  /** In the air, feet at `feet`: the floor it comes down on at (x, z), the highest at most STEP above its feet, or
+   *  null off the stage. A box's top counts wherever the body is over it (not only its centre): it lands on the edge. */
+  airFloor(x: number, z: number, feet: number): number | null {
+    if (x * x + z * z > REACH * REACH) return null
+    const c = this.at(x, z)
+    let best = 0
+    if (c)
+      for (const f of c.floors) {
+        let y: number | null
+        if (f.k === 'deck' && f.box) {
+          const [u, v] = boxLocal(f.box, x, z)
+          y = Math.abs(u) < f.box.hu + BODY_R && Math.abs(v) < f.box.hv + BODY_R ? f.y : null
+        } else y = this.floorHeight(f, x, z)
+        if (y !== null && y <= feet + STEP) best = Math.max(best, y)
+      }
+    return best
+  }
+
+  /** a jump has come down on `y` at (x, z): the walker's level is that floor's; landed on a box's edge, the spot it
+   *  stands on, pulled in onto the top (or null where it is) */
+  airLand(x: number, z: number, y: number): [number, number] | null {
+    this.lx = x
+    this.lz = z
+    this.level = y
+    const c = this.at(x, z)
+    if (!c || this.floorAt(x, z, y) === y) return null
+    for (const f of c.floors) {
+      if (f.k !== 'deck' || !f.box || Math.abs(f.y - y) > 1e-6) continue
+      const b = f.box
+      const [u, v] = boxLocal(b, x, z)
+      if (Math.abs(u) >= b.hu + BODY_R || Math.abs(v) >= b.hv + BODY_R) continue
+      const cu = Math.max(-b.hu + 0.05, Math.min(b.hu - 0.05, u))
+      const cv = Math.max(-b.hv + 0.05, Math.min(b.hv - 0.05, v))
+      this.lx = b.cx + b.ux * cu - b.uz * cv
+      this.lz = b.cz + b.uz * cu + b.ux * cv
+      return [this.lx, this.lz]
+    }
+    return null
+  }
+
+  /** whether a body in the air with its feet at `feet` (standing on `floor` if that's higher) fits at (x, z): no solid
+   *  in it, its head under every slab, flight and room roof over it */
+  airClear(x: number, z: number, feet: number, floor = this.airFloor(x, z, feet) ?? feet) {
+    const stand = Math.max(feet, floor)
+    if (this.solidAt(x, z, stand)) return false
+    const top = stand + HEAD
+    const c = this.at(x, z)
+    if (c)
+      for (const f of c.floors) {
+        const y = this.floorHeight(f, x, z)
+        if (y === null || y <= feet + STEP) continue
+        const under = f.k === 'deck' ? f.under : f.k === 'stair' ? y - STAIR_THICK : y - 0.5
+        if (under < top) return false
+      }
+    for (const r of this.rooms) {
+      if (r.base > stand + 0.5 || r.eaves < stand) continue
+      const dx = x - r.cx
+      const dz = z - r.cz
+      if (Math.abs(dx * r.ux + dz * r.uz) < r.hu && Math.abs(-dx * r.uz + dz * r.ux) < r.hv && r.eaves < top) return false
+    }
+    return true
+  }
+
+  /** a move through the air from (x0, z0) to (x1, z1), feet at `feet`: whether it's clear all the way (solids and
+   *  overheads as in airClear; railed edges from the take-off level up; no floor more than MAX_DROP below it) */
+  airMove(x0: number, z0: number, x1: number, z1: number, feet: number) {
+    if (!this.ready) return false
+    const d = Math.hypot(x1 - x0, z1 - z0)
+    const n = Math.max(1, Math.ceil(d / SAMPLE))
+    // rails fence from the lower of the take-off level and the feet, to over the head
+    const low = Math.min(this.level, feet)
+    let px = x0
+    let pz = z0
+    for (let k = 1; k <= n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n
+      const z = z0 + ((z1 - z0) * k) / n
+      const f = this.airFloor(x, z, feet)
+      if (f === null || f < this.level - MAX_DROP) return false
+      if (!this.airClear(x, z, feet, f)) return false
+      if (d > 1e-6 && this.fencedSpan(px, pz, x, z, low + 0.15, Math.max(feet, f) + HEAD)) return false
+      px = x
+      pz = z
+    }
+    return true
   }
 
   /** whether a solid is in the way of a body standing on `y` at (x, z) */
@@ -458,10 +582,13 @@ export class WalkWorld {
   }
 
   private fenced(ax: number, az: number, bx: number, bz: number, y: number) {
+    return this.fencedSpan(ax, az, bx, bz, y + 0.15, y + HEAD)
+  }
+
+  /** whether a fence overlapping the heights b0 … b1 stops a move from (ax, az) to (bx, bz) */
+  private fencedSpan(ax: number, az: number, bx: number, bz: number, b0: number, b1: number) {
     const c = this.at(bx, bz)
     if (!c) return false
-    const b0 = y + 0.15
-    const b1 = y + HEAD
     for (const f of c.fences) {
       if (f.y1 <= b0 || f.y0 >= b1) continue
       if (crosses(ax, az, bx, bz, f)) return true
