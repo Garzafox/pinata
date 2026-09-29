@@ -149,12 +149,15 @@ export class GroundMap {
         const t = new THREE.DataTexture(data, this.grid.w, this.grid.h, format)
         t.magFilter = t.minFilter = THREE.LinearFilter
         t.generateMipmaps = false
+        // rows are packed tight (a one-byte room map's rows are only 4-aligned when the map's width happens to be)
+        t.unpackAlignment = 1
         t.needsUpdate = true
         return t
       }
       const height = new THREE.DataTexture(this.heights, this.hgrid.w, this.hgrid.h, THREE.RedFormat, THREE.HalfFloatType)
       height.magFilter = height.minFilter = THREE.LinearFilter
       height.generateMipmaps = false
+      height.unpackAlignment = 1
       height.needsUpdate = true
       this.tex = { lines: rgba(this.lines), areas: rgba(this.areas), room: rgba(this.room, THREE.RedFormat), height }
     }
