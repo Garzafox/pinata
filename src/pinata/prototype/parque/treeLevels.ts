@@ -14,6 +14,8 @@
 //   haze  ~30: the same with three three-sided skirts and a flat trunk, for beyond ~300 m
 // Built at the origin, trunk base at y = 0, at the garden's HEIGHT; the park scales each one to its own height. Every
 // material gets a per-instance screen-door fade (withFade), so a tree can dissolve from one level into the next.
+// For the impostors (impostorTrees.tsx) only the full level is built, its materials patched for the distance band
+// instead (`wrap`), and the garden trees handed to `bake` first, before any of their materials is touched.
 import * as THREE from 'three'
 import { instanced } from '../arboles/pieces/kit'
 import { KINDS, type TreeBuilt, type TreeKind, type TreePart } from '../arboles/types'
@@ -738,8 +740,19 @@ function lowPoly(cls: Clump[], trunk: ReturnType<typeof trunkOf>, ring: number, 
 /** crepe, matte, the vertex colours: the far and haze levels' paper (one each, shared by the kinds) */
 export const lowPolyMaterial = () => withFade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide }))
 
-function levelsOf(kind: TreeKind, built: TreeBuilt, height: number, far: THREE.Material, haze: THREE.Material): KindLevels {
-  const near: (LevelMesh & { part: TreePart })[] = built.meshes.map((m) => ({ geometry: m.geometry, material: withFade(forInstancing(m.material)), part: m.part ?? 'canopy' }))
+function levelsOf(kind: TreeKind, built: TreeBuilt, height: number, far: THREE.Material, haze: THREE.Material, o: BuildOptions): KindLevels {
+  const wrap = o.wrap ?? withFade
+  const near: (LevelMesh & { part: TreePart })[] = built.meshes.map((m) => ({ geometry: m.geometry, material: wrap(forInstancing(m.material)), part: m.part ?? 'canopy' }))
+  const box = new THREE.Box3()
+  for (const m of near) {
+    m.geometry.computeBoundingBox()
+    box.union(m.geometry.boundingBox!)
+  }
+  const sphere = box.getBoundingSphere(new THREE.Sphere())
+  const sum = (ms: LevelMesh[]) => ms.reduce((n, m) => n + tris(m.geometry), 0)
+  const full = near.map(({ geometry, material }) => ({ geometry, material }))
+  if (o.levels === false)
+    return { kind, levels: [full, [], [], []], triangles: [sum(full), 0, 0, 0], centre: sphere.center, radius: sphere.radius }
   const mid = near.map((m) => ({ geometry: midMesh(m.geometry, m.part), material: m.material }))
   mid.forEach((m) => m.geometry.computeBoundingSphere())
   const canopy = near.filter((m) => m.part === 'canopy')
@@ -748,14 +761,7 @@ function levelsOf(kind: TreeKind, built: TreeBuilt, height: number, far: THREE.M
   const trunk = trunkOf(wood, height)
   const farG = lowPoly(clumps(canopy, flowers, 6), trunk, 4, 3)
   const hazeG = lowPoly(clumps(canopy, flowers, 3), trunk, 3, 1)
-  const box = new THREE.Box3()
-  for (const m of near) {
-    m.geometry.computeBoundingBox()
-    box.union(m.geometry.boundingBox!)
-  }
-  const sphere = box.getBoundingSphere(new THREE.Sphere())
-  const sum = (ms: LevelMesh[]) => ms.reduce((n, m) => n + tris(m.geometry), 0)
-  const levels: KindLevels['levels'] = [near.map(({ geometry, material }) => ({ geometry, material })), mid, [{ geometry: farG, material: far }], [{ geometry: hazeG, material: haze }]]
+  const levels: KindLevels['levels'] = [full, mid, [{ geometry: farG, material: far }], [{ geometry: hazeG, material: haze }]]
   return {
     kind,
     levels,
@@ -765,13 +771,22 @@ function levelsOf(kind: TreeKind, built: TreeBuilt, height: number, far: THREE.M
   }
 }
 
-export interface TreeSet {
+export interface BuildOptions {
+  /** false: the full level only (the impostors stand for the rest); default true */
+  levels?: boolean
+  /** how the full (and mid) level's materials are patched for swapping; default withFade */
+  wrap?: (m: THREE.Material) => THREE.Material
+}
+
+export interface TreeSet<B = unknown> {
   style: TreeStyle
   kinds: KindLevels[]
   far: THREE.Material
   haze: THREE.Material
-  /** ms building each kind (the garden tree and its levels) */
+  /** ms building each kind (the garden tree and its levels), and baking (if asked) */
   ms: number[]
+  /** what `bake` made */
+  baked: B | null
   dispose: () => void
 }
 
@@ -779,36 +794,63 @@ export interface TreeSet {
  * The chosen style's four kinds and their levels, built one kind per task (a yield between each, so frames keep
  * coming); the variant module is imported only now. `alive()` false stops it (and what's been built is dropped).
  */
-export async function buildTreeSet(style: TreeStyle, heights: Record<TreeKind, number>, alive: () => boolean): Promise<TreeSet | null> {
+export async function buildTreeSet<B extends { dispose: () => void }>(
+  style: TreeStyle,
+  heights: Record<TreeKind, number>,
+  alive: () => boolean,
+  /** `bake`: run on the four garden trees as built, before any of their materials is patched (null: stop) */
+  o: BuildOptions & { bake?: (built: { kind: TreeKind; built: TreeBuilt }[]) => Promise<B | null> } = {},
+): Promise<TreeSet<B> | null> {
   const variant = (style === 'C' ? await import('../arboles/variants/c') : await import('../arboles/variants/a')).default
   await MeshoptSimplifier.ready
   const far = lowPolyMaterial()
   const haze = lowPolyMaterial()
   const kinds: KindLevels[] = []
   const ms: number[] = []
+  const raw: { kind: TreeKind; built: TreeBuilt }[] = []
+  let baked: B | null = null
   const dispose = () => {
     const seen = new Set<THREE.Material>()
-    for (const k of kinds)
-      for (const l of k.levels)
-        for (const m of l) {
-          m.geometry.dispose()
-          if (!seen.has(m.material)) {
-            seen.add(m.material)
-            m.material.dispose()
-          }
-        }
+    const drop = (m: { geometry: THREE.BufferGeometry; material: THREE.Material }) => {
+      m.geometry.dispose()
+      if (!seen.has(m.material)) {
+        seen.add(m.material)
+        m.material.dispose()
+      }
+    }
+    for (const k of kinds) for (const l of k.levels) l.forEach(drop)
+    // built but not yet levelled (stopped mid-way)
+    for (const r of raw.slice(kinds.length)) r.built.meshes.forEach(drop)
     far.dispose()
     haze.dispose()
+    baked?.dispose()
+  }
+  const yieldTask = async () => {
+    await new Promise((r) => setTimeout(r, 0))
+    if (alive()) return true
+    dispose()
+    return false
   }
   for (const kind of KINDS) {
-    await new Promise((r) => setTimeout(r, 0))
-    if (!alive()) {
+    if (!(await yieldTask())) return null
+    const t0 = performance.now()
+    raw.push({ kind, built: variant.build(kind) })
+    ms.push(performance.now() - t0)
+  }
+  if (o.bake) {
+    const t0 = performance.now()
+    baked = await o.bake(raw)
+    if (!baked || !alive()) {
       dispose()
       return null
     }
-    const t0 = performance.now()
-    kinds.push(levelsOf(kind, variant.build(kind), heights[kind], far, haze))
-    ms.push(Math.round(performance.now() - t0))
+    ms.push(performance.now() - t0)
   }
-  return { style, kinds, far, haze, ms, dispose }
+  for (const [i, { kind, built }] of raw.entries()) {
+    if (!(await yieldTask())) return null
+    const t0 = performance.now()
+    kinds.push(levelsOf(kind, built, heights[kind], far, haze, o))
+    ms[i]! += performance.now() - t0
+  }
+  return { style, kinds, far, haze, ms: ms.map(Math.round), baked, dispose }
 }

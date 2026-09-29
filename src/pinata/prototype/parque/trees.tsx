@@ -1,4 +1,6 @@
-// PROTOTYPE — the park's trees: the garden's own trees (arboles/variants A, or C with ?trees=C), each park tree drawn at
+// PROTOTYPE — the park's trees, two ways: ?lod=impostors (the default) the full garden trees up close and impostors past
+// them (impostorTrees.tsx), or ?lod=meshes, kept to compare, the four mesh levels below.
+// The mesh levels: the garden's own trees (arboles/variants A, or C with ?trees=C), each park tree drawn at
 // one of four levels made from them (treeLevels.ts): near (the garden tree itself, casting shadows) for the few nearest
 // within ~32 m, mid (cut to ~10%) for the nearest 50 in view out to ~130 m, far (a paper skirt per clump) to ~300 m, haze
 // (three small skirts) beyond — every tree in a chunk at the far chunk level is haze without its level being judged, and
@@ -14,11 +16,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HEIGHT, KINDS } from '../arboles/types'
-import { chunkKey } from './chunks'
 import type { ParkData } from './data/types'
 import type { Height } from './height'
+import { ImpostorTrees } from './impostorTrees'
 import type { Levels } from './levels'
 import type { TreeSet, TreeStyle } from './treeLevels'
+import { placeTrees } from './treePlace'
 
 /** the lines between the levels (m from the camera to the tree's middle), and how far past each a tree keeps its level */
 const LINES = [32, 130, 300]
@@ -38,14 +41,7 @@ const WIDEN = 10
 const THIN_FROM = 450
 const THIN_TO = 1100
 const THIN_KEEP = 0.45
-/** trees sink this far (at garden size) into the ground, so slopes don't show under their roots */
-const SINK = 0.12
 const NONE = 255
-
-const hash = (x: number) => {
-  const h = Math.sin(x * 12.9898) * 43758.5453
-  return h - Math.floor(h)
-}
 
 interface Buffer {
   meshes: THREE.InstancedMesh[]
@@ -113,43 +109,7 @@ function rig(set: TreeSet, park: ParkData, height: Height): Rig {
       return { meshes, matrix, color, fade, drawn: new Int32Array(0) }
     }),
   )
-  const mats = new Float32Array(n * 16)
-  const tints = new Float32Array(n * 3)
-  const spheres = new Float32Array(n * 4)
-  const keys: string[] = []
-  const kind = new Uint8Array(n)
-  const lot = new Float32Array(n)
-  const m4 = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const up = new THREE.Vector3(0, 1, 0)
-  const v = new THREE.Vector3()
-  const s = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  for (let t = 0; t < n; t++) {
-    const x = park.trees[t * 4]!
-    const z = park.trees[t * 4 + 1]!
-    const k = park.trees[t * 4 + 2]!
-    const h = park.trees[t * 4 + 3]!
-    const kl = set.kinds[k]!
-    const size = h / HEIGHT[KINDS[k]!]
-    // ±15% wider or narrower, a touch taller or shorter
-    const wide = size * (1 + 0.3 * (hash(t + 0.1) - 0.5))
-    const tall = size * (1 + 0.1 * (hash(t + 0.2) - 0.5))
-    s.set(wide, tall, wide)
-    q.setFromAxisAngle(up, hash(t + 0.3) * Math.PI * 2)
-    v.set(x, height(x, z) - SINK * tall, z)
-    m4.compose(v, q, s)
-    m4.toArray(mats, t * 16)
-    // a little lighter or darker, warmer or cooler
-    const b = 0.93 + 0.14 * hash(t + 0.4)
-    const w = 0.03 * (hash(t + 0.5) - 0.5) * 2
-    tints.set([b * (1 + w), b, b * (1 - w)], t * 3)
-    c.copy(kl.centre).applyMatrix4(m4)
-    spheres.set([c.x, c.y, c.z, kl.radius * Math.max(wide, tall)], t * 4)
-    keys.push(chunkKey(x, z))
-    kind[t] = k
-    lot[t] = hash(t + 0.6)
-  }
+  const { mats, tints, spheres, keys, kind, lot } = placeTrees(park, height, set.kinds)
   return {
     buffers,
     all: buffers.flat().flatMap((b) => b.meshes),
@@ -178,7 +138,14 @@ function levelFor(d: number, prev: number) {
   return l
 }
 
-export function Trees({ park, levels, height, style }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle }) {
+export type TreeLod = 'impostors' | 'meshes'
+
+/** ?lod=impostors (the default): the full trees and impostors (impostorTrees.tsx); ?lod=meshes: the four mesh levels */
+export function Trees({ park, levels, height, style, lod = 'impostors' }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle; lod?: TreeLod }) {
+  return lod === 'meshes' ? <MeshTrees park={park} levels={levels} height={height} style={style} /> : <ImpostorTrees park={park} height={height} style={style} />
+}
+
+function MeshTrees({ park, levels, height, style }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle }) {
   const [set, setSet] = useState<TreeSet | null>(null)
   useEffect(() => {
     let alive = true

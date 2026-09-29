@@ -3,7 +3,8 @@
 // and the satellite (docs/superpowers/specs/2026-09-26-fundidora-park-design.md).
 // ?map=1 the park's data from above · ?flat=B (Briznas) or C (Flecos): the lawn's paper, by default Briznas on a desktop
 // and Flecos on a phone, as in the jardín · ?bench=1 a timed meadow, walk and fly-over for phones · ?trees=C the trees
-// as crepe pompoms (C) instead of the garden's crepe fringe (A).
+// as crepe pompoms (C) instead of the garden's crepe fringe (A) ·
+// ?lod=meshes the far trees as the old mesh levels instead of impostors.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { isPhone } from '~/pinata/prototype/jardin/quality'
@@ -16,13 +17,13 @@ const flag = z
 
 export const Route = createFileRoute('/prototype/parque')({
   // no default for `flat` here: this also runs on the server, which can't tell a phone
-  validateSearch: z.object({ flat: z.enum(['B', 'C']).optional().catch(undefined), map: flag, bench: flag, trees: z.enum(['A', 'C']).catch('A') }),
+  validateSearch: z.object({ flat: z.enum(['B', 'C']).optional().catch(undefined), map: flag, bench: flag, trees: z.enum(['A', 'C']).catch('A'), lod: z.enum(['impostors', 'meshes']).catch('impostors') }),
   head: () => ({ meta: [{ title: 'Parque Fundidora — prototype' }] }),
   ssr: false,
   component: Parque,
 })
 
 function Parque() {
-  const { flat, map, bench, trees } = Route.useSearch()
-  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} />
+  const { flat, map, bench, trees, lod } = Route.useSearch()
+  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} lod={lod} />
 }
