@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
 import { hallSection, hallWalls, planeY, vaultArc, vaultEnd, vaultGlass, vaultW, vesselAxes } from './geometry'
-import { type Handrail, type Kind, type Part, type Vault, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, railedEdge } from './parts'
+import { type Handrail, type Kind, type Part, type Vault, type Vessel, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, railedEdge } from './parts'
 
 /** a piece of geometry and the role it's painted in */
 export interface Piece {
@@ -89,6 +89,36 @@ function radiusAt(profile: [number, number][], y: number) {
 
 function lathe(profile: [number, number][], sides: number) {
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
+}
+
+/**
+ * A vessel's lathe as a soup, before its yaw and axis turn it: round, or across its `sweep` (./parts.ts Vessel) with a
+ * flat face at each end, the profile closed down its axis, wound outward. The massing and the far version share it.
+ */
+export function vesselLathe(p: Vessel, sides: number) {
+  if (!p.sweep) return lathe(p.profile, sides)
+  const [a0, a1] = p.sweep
+  const g = soup(new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides, a0, a1 - a0))
+  // the end faces: the profile and the axis back down to its foot, as one polygon in (r, y)
+  const outline = p.profile.map(([r, y]) => new THREE.Vector2(r, y))
+  const [r0, y0] = p.profile[0]!
+  const [rn, yn] = p.profile[p.profile.length - 1]!
+  if (rn > 1e-3) outline.push(new THREE.Vector2(0, yn))
+  if (r0 > 1e-3) outline.push(new THREE.Vector2(0, y0))
+  const tris = THREE.ShapeUtils.triangulateShape(outline, [])
+  const t: number[] = Array.from(g.getAttribute('position').array)
+  for (const [a, s] of [[a0, -1], [a1, 1]] as const) {
+    // outward: toward smaller angles at a0, larger at a1
+    const out = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(s)
+    const at = (q: THREE.Vector2) => new THREE.Vector3(q.x * Math.sin(a), q.y, q.x * Math.cos(a))
+    for (const [i, j, k] of tris) {
+      let [A, B, C] = [at(outline[i!]!), at(outline[j!]!), at(outline[k!]!)]
+      if (B.clone().sub(A).cross(C.clone().sub(A)).dot(out) < 0) [B, C] = [C, B]
+      t.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z)
+    }
+  }
+  g.dispose()
+  return fromTris(t)
 }
 
 /**
@@ -399,11 +429,13 @@ type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>) => Piece[]
 export const KINDS: { [K in Kind]: Builder<K> } = {
   vessel: (p) => {
     const sides = p.sides ?? 16
-    const g = p.stagger ? staggeredLathe(p.profile, sides) : lathe(p.profile, sides)
+    const g = p.stagger && !p.sweep ? staggeredLathe(p.profile, sides) : vesselLathe(p, sides)
     // the bands: a proud hoop at each height (from `at`, like the profile), hugging the profile's radius there
     const hoops = (p.bands ?? []).map((y) => {
       const r = radiusAt(p.profile, y) + 0.12
-      return lathe([[r - 0.14, y - 0.25], [r, y - 0.25], [r, y + 0.25], [r - 0.14, y + 0.25], [r - 0.14, y - 0.25]], sides)
+      const hoop: [number, number][] = [[r - 0.14, y - 0.25], [r, y - 0.25], [r, y + 0.25], [r - 0.14, y + 0.25], [r - 0.14, y - 0.25]]
+      // (across a wedge, only as far as it goes)
+      return p.sweep ? new THREE.LatheGeometry(hoop.map(([a, b]) => new THREE.Vector2(a, b)), sides, p.sweep[0], p.sweep[1] - p.sweep[0]) : lathe(hoop, sides)
     })
     // (a laid-over one turns from upright onto its axis, about its foot)
     const f = vesselAxes(p)

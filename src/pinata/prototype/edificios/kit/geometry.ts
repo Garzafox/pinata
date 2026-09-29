@@ -1,5 +1,5 @@
 // PROTOTYPE — the building kit's geometry on blueprint parts (./parts.ts), exact enough to reason with and no three.js:
-// each kind's solid as a distance (distanceTo: a lathe (upright or laid over), capsules, oriented boxes, slab prisms, a hall's extruded section,
+// each kind's solid as a distance (distanceTo: a lathe (upright, laid over, or a wedge of one), capsules, oriented boxes, slab prisms, a hall's extruded section,
 // a lattice as a hollow box), its bounds, a polygon's signed distance, a slope's plane and a hall's walls less its doors.
 // The check (./check.ts), the passes (./passes.ts), the far version, the walk colliders and a landmark's footprint use it.
 import { type Box, type Hall, type HallDoor, type Part, SIGN_DEPTH, type Sign, type Stair, type V2, type V3, type Vault, type Vessel, type Wall, add, clamp, cross3, dot3, lerp3, memberAxes, norm3, sub3 } from './parts'
@@ -120,6 +120,28 @@ export function outOfVessel(p: Vessel, q: V3): V3 {
   return add(add(add(p.at, f[0], d[0]), f[1], d[1]), f[2], d[2])
 }
 
+/** a swept vessel's wedge (./parts.ts Vessel `sweep`), its angles turned by its yaw; null for a whole one */
+export function sweepOf(p: Vessel): [number, number] | null {
+  if (!p.sweep) return null
+  return [p.sweep[0] + (p.yaw ?? 0), p.sweep[1] + (p.yaw ?? 0)]
+}
+/** the plan's signed distance (negative inside) from a swept vessel's wedge about its `at` (the wedge is convex: it spans
+ *  at most π); -Infinity for a whole vessel */
+export function sweepDist(p: Vessel, x: number, z: number) {
+  const w = sweepOf(p)
+  if (!w) return -Infinity
+  const dx = x - p.at[0]
+  const dz = z - p.at[2]
+  // each face's outward normal: away from the wedge, toward smaller angles at a0 and larger ones at a1
+  return Math.max(-Math.cos(w[0]) * dx + Math.sin(w[0]) * dz, Math.cos(w[1]) * dx - Math.sin(w[1]) * dz)
+}
+/** the angles a vessel is sampled at round its axis (yaw included): n round a whole one, n + 1 across a wedge, ends in */
+export function vesselAngles(p: Vessel, n: number): number[] {
+  const w = sweepOf(p)
+  if (!w) return Array.from({ length: n }, (_, k) => (k / n) * Math.PI * 2 + (p.yaw ?? 0))
+  return Array.from({ length: n + 1 }, (_, k) => w[0] + ((w[1] - w[0]) * k) / n)
+}
+
 /** a vessel's radius at y (from its foot); the widest where the profile steps; -1 outside it */
 export function vesselR(p: Vessel, y: number) {
   const pr = p.profile
@@ -158,11 +180,12 @@ export function vaultArch(p: Vault) {
   const si = Math.sqrt(Math.max(0, Ri * Ri - c * c))
   return { R, c, s, t0: Math.asin(s / R), Ri, si, ti: Math.asin(si / Ri) }
 }
-/** a point on a vault's outer (inner = false) or inner arc, `f` from 0 (its −x foot) to 1 (its +x foot): [x, y] */
+/** a point on a vault's outer (inner = false) or inner arc, `f` from 0 (its −x foot) to 1 (its +x foot): [x, y]; on a
+ *  half vault from 0 (its crown, x = 0) to 1 (its foot) */
 export function vaultArc(p: Vault, f: number, inner = false): V2 {
   const a = vaultArch(p)
   const r = inner ? a.Ri : a.R
-  const t = (inner ? a.ti : a.t0) * (2 * f - 1)
+  const t = (inner ? a.ti : a.t0) * (p.half ? f : 2 * f - 1)
   return [r * Math.sin(t), a.c + r * Math.cos(t)]
 }
 /** how far a vault's end reaches along its length at height y (the crown leans out by `lean`) */
@@ -188,8 +211,10 @@ function vaultDist(p: Vault, q: V3) {
   const [x, y, z] = intoVault(p, q)
   const a = vaultArch(p)
   const r = Math.hypot(x, y - a.c)
-  const core = prism(Math.max(r - a.R, -y), z, -vaultGlass(p), vaultGlass(p))
-  const shell = prism(Math.max(r - a.R, a.Ri - r, -y), Math.abs(z), 0, vaultEnd(p, y))
+  // a half vault stops at its middle line
+  const cut = p.half ? -x : -Infinity
+  const core = prism(Math.max(r - a.R, -y, cut), z, -vaultGlass(p), vaultGlass(p))
+  const shell = prism(Math.max(r - a.R, a.Ri - r, -y, cut), Math.abs(z), 0, vaultEnd(p, y))
   return Math.min(core, shell)
 }
 
@@ -203,12 +228,14 @@ export function distanceTo(p: Part, q: V3): number {
       const d = Math.hypot(q[0] - p.at[0], q[2] - p.at[2])
       const y0 = pr[0]![1]
       const y1 = pr[pr.length - 1]![1]
-      if (y < y0) return Math.hypot(y0 - y, Math.max(0, d - pr[0]![0]))
-      if (y > y1) return Math.hypot(y - y1, Math.max(0, d - pr[pr.length - 1]![0]))
+      // a swept one: the round's distance, and at least as far as the point is out of the wedge
+      const w = sweepDist(p, q[0], q[2])
+      if (y < y0) return Math.max(w, Math.hypot(y0 - y, Math.max(0, d - pr[0]![0])))
+      if (y > y1) return Math.max(w, Math.hypot(y - y1, Math.max(0, d - pr[pr.length - 1]![0])))
       // outside the wall: to the nearest point of the profile's outline (the side, or a shoulder above or below)
       let m = Infinity
       for (let i = 1; i < pr.length; i++) m = Math.min(m, segDist([d, y, 0], [pr[i - 1]![0], pr[i - 1]![1], 0], [pr[i]![0], pr[i]![1], 0]))
-      return d <= vesselR(p, y) ? 0 : m
+      return Math.max(w, d <= vesselR(p, y) ? 0 : m)
     }
     case 'pipe': {
       const pts = p.closed ? [...p.points, p.points[0]!] : p.points
@@ -284,6 +311,14 @@ export function boundsOf(p: Part): Box3 {
           }
         break
       }
+      if (p.sweep) {
+        // a wedge: its profile's rings across it, and its axis
+        for (const [r, y] of p.profile) {
+          pts.push([p.at[0], p.at[1] + y, p.at[2]])
+          for (const a of vesselAngles(p, 16)) pts.push([p.at[0] + r * Math.sin(a), p.at[1] + y, p.at[2] + r * Math.cos(a)])
+        }
+        break
+      }
       const rm = Math.max(...p.profile.map(([r]) => r))
       const ys = p.profile.map(([, y]) => y)
       pts.push([p.at[0] - rm, p.at[1] + Math.min(...ys), p.at[2] - rm], [p.at[0] + rm, p.at[1] + Math.max(...ys), p.at[2] + rm])
@@ -334,7 +369,7 @@ export function boundsOf(p: Part): Box3 {
     case 'vault': {
       const s = p.span / 2
       const L = p.length / 2
-      for (const x of [-s, s]) for (const y of [0, p.rise]) for (const z of [-L, L]) pts.push(vaultW(p, x, y, z))
+      for (const x of [p.half ? 0 : -s, s]) for (const y of [0, p.rise]) for (const z of [-L, L]) pts.push(vaultW(p, x, y, z))
       break
     }
   }

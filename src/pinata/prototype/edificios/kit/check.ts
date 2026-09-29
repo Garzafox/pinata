@@ -2,7 +2,7 @@
 // it to the eye (docs/pinata-buildings.md §3.3, the rules table). It must report 0 problems before anything is shown;
 // add a rule whenever the user finds a new class of bug. What is a building's own (its groups, the parts it can't do
 // without, its site, its intended crossings) comes in its BlueprintSpec, declared next to its PARTS.
-import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, intoVessel, memberBox, obbDist, obbLocal, obbPoints, outOfVessel, planeY, polyDist, segDist, signOBB, stairOBB, vaultArc, vaultEnd, vaultGlass, vaultW, vesselR, wallOBB } from './geometry'
+import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, intoVessel, memberBox, obbDist, obbLocal, obbPoints, outOfVessel, planeY, polyDist, segDist, signOBB, stairOBB, sweepDist, vaultArc, vaultEnd, vaultGlass, vaultW, vesselAngles, vesselR, wallOBB } from './geometry'
 import { type Group, type Kind, type Part, type Truss, type V2, type V3, type Vessel, type Deck, type Hall, add, clamp, cornerPosts, dot3, lerp3, memberAxes, sub3 } from './parts'
 import { POST_JOIN, RETURN_REACH, WALKWAY } from './passes'
 
@@ -102,9 +102,14 @@ function pointsOf(p: Part): V3[] {
     case 'vessel': {
       const out: V3[] = []
       const pr = p.profile
+      // round it, or across its wedge (with its end faces' middle line out from the axis)
+      const wedge = p.sweep ? vesselAngles(p, 12) : null
       const ring = (r: number, y: number) => {
         if (r < 0.05) out.push([p.at[0], p.at[1] + y, p.at[2]])
-        else for (let k = 0; k < 12; k++) out.push([p.at[0] + r * Math.cos((k / 12) * Math.PI * 2), p.at[1] + y, p.at[2] + r * Math.sin((k / 12) * Math.PI * 2)])
+        else if (wedge) {
+          for (const a of wedge) out.push([p.at[0] + r * Math.sin(a), p.at[1] + y, p.at[2] + r * Math.cos(a)])
+          for (const a of [wedge[0]!, wedge[wedge.length - 1]!]) out.push([p.at[0] + (r / 2) * Math.sin(a), p.at[1] + y, p.at[2] + (r / 2) * Math.cos(a)])
+        } else for (let k = 0; k < 12; k++) out.push([p.at[0] + r * Math.cos((k / 12) * Math.PI * 2), p.at[1] + y, p.at[2] + r * Math.sin((k / 12) * Math.PI * 2)])
       }
       for (let i = 0; i < pr.length; i++) {
         ring(pr[i]![0], pr[i]![1])
@@ -243,7 +248,7 @@ function depthIn(p: Part, q: V3): number {
       const y = q[1] - p.at[1]
       const pr = p.profile
       const r = vesselR(p, y)
-      return Math.min(r - Math.hypot(q[0] - p.at[0], q[2] - p.at[2]), y - pr[0]![1], pr[pr.length - 1]![1] - y)
+      return Math.min(r - Math.hypot(q[0] - p.at[0], q[2] - p.at[2]), y - pr[0]![1], pr[pr.length - 1]![1] - y, -sweepDist(p, q[0], q[2]))
     }
     case 'hall': {
       const c = Math.cos(p.yaw)
@@ -279,8 +284,9 @@ function vesselDeckGap(v: Vessel, d: Deck) {
 /** the gap between two parts (0 when they touch or overlap) */
 function gapBetween(a: Part, ba: Box3, b: Part, bb: Box3) {
   if (boxGap(ba, bb) > TOL + 0.3) return Infinity
-  if (a.kind === 'vessel' && !a.axis && b.kind === 'deck') return vesselDeckGap(a, b)
-  if (a.kind === 'deck' && b.kind === 'vessel' && !b.axis) return vesselDeckGap(b, a)
+  // (a whole upright vessel's round against the slab; a wedge takes the sampled way below)
+  if (a.kind === 'vessel' && !a.axis && !a.sweep && b.kind === 'deck') return vesselDeckGap(a, b)
+  if (a.kind === 'deck' && b.kind === 'vessel' && !b.axis && !b.sweep) return vesselDeckGap(b, a)
   let m = Infinity
   for (const s of segsOf(a)) m = Math.min(m, segGap(b, bb, s).gap)
   if (m <= 0) return 0

@@ -41,6 +41,10 @@ export interface Vessel extends Base<'vessel'> {
   at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[]; axis?: V3
   /** every other course turned half a side, so its faces are triangles: a geodesic sphere's facets (the massing) */
   stagger?: boolean
+  /** only the wedge between these two angles (rad, a0 < a1, at most π apart; upright vessels only): a fan's lathe, its
+   *  profile closed to the axis by a flat face at each end. An angle a points along (sin a, cos a) in (x, z), like
+   *  three's lathe, before `yaw` turns it; `sides` then counts the facets across the wedge (the Auditorio's fan) */
+  sweep?: [number, number]
 }
 /** a round pipe along a polyline (joints at the corners); `closed` makes a ring */
 export interface Pipe extends Base<'pipe'> { points: V3[]; r: number; closed?: boolean }
@@ -105,7 +109,13 @@ export interface Rock extends Base<'rock'> { at: V3; r: number; seed: number }
  *  ±length/2 and its feet at ±(length/2 − lean); the glazed end walls stand `setback` in from the feet, under the arch.
  *  `ribs` arches stand proud across it, evenly spaced between the feet. The shell's outside and ribs are drawn in its
  *  role, the ends' fascia and the soffit over the glass 'white', the end walls 'glass' */
-export interface Vault extends Base<'vault'> { at: V2; yaw: number; length: number; span: number; rise: number; thick: number; lean: number; setback: number; ribs: number }
+export interface Vault extends Base<'vault'> {
+  at: V2; yaw: number; length: number; span: number; rise: number; thick: number; lean: number; setback: number; ribs: number
+  /** only the arch's +x half, a quarter barrel: its crown stands on the vault's middle line (x = 0) against a wall it
+   *  leans on (set a little into it: no face is drawn there), the shell springing from the ground at x = +span/2 (the
+   *  Auditorio's wings) */
+  half?: boolean
+}
 
 export type Part = Vessel | Pipe | Truss | Beam | Deck | Stair | Box | Hall | Disc | Slope | Wall | Canopy | Sign | Flags | Rock | Vault
 export type Kind = Part['kind']

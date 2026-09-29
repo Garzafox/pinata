@@ -15,7 +15,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from './fx/tag'
 import { boundsOf, planeY, vesselAxes } from './kit/geometry'
-import { piecesOf, trussMembers, vaultPieces } from './kit/massing'
+import { piecesOf, trussMembers, vaultPieces, vesselLathe } from './kit/massing'
 import type { Part, Role, V3 } from './kit/parts'
 
 export interface FarOptions {
@@ -85,7 +85,7 @@ function farPieces(p: Part, o: Required<Pick<FarOptions, 'minSize' | 'minPipe'>>
   switch (p.kind) {
     case 'vessel': {
       const sides = Math.max(6, Math.min(12, Math.round((p.sides ?? 16) * 0.6)))
-      const g = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
+      const g = p.sweep ? vesselLathe(p, sides) : new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
       if (p.yaw) g.rotateY(p.yaw)
       const f = vesselAxes(p)
       if (f) g.applyMatrix4(new THREE.Matrix4().makeBasis(v(f[0]), v(f[1]), v(f[2])))

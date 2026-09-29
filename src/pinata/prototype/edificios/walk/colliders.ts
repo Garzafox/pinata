@@ -28,7 +28,7 @@
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
-import { hallWalls, outOfVessel, planeY, polyDist, vaultArc, vaultEnd, vaultGlass, vaultW } from '../kit/geometry'
+import { hallWalls, outOfVessel, planeY, polyDist, vaultArc, vaultEnd, vaultGlass, vaultW, vesselAngles } from '../kit/geometry'
 import { piecesOf, trussMembers } from '../kit/massing'
 import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
 
@@ -241,13 +241,12 @@ function berm(id: string, outline: V2[], holes: V2[][], top: (x: number, z: numb
 function vessel(p: Extract<Part, { kind: 'vessel' }>, out: ColliderSpec[]) {
   const n = p.sides ?? 16
   const yaw = p.yaw ?? 0
+  // a wedge's course is convex too (it spans at most π): its arc and its axis
+  const angles = p.sweep ? vesselAngles(p, n) : Array.from({ length: n }, (_, k) => (k / n) * Math.PI * 2 + yaw)
   const ring = (r: number, y: number): V3[] =>
     r < 0.02
       ? [[p.at[0], p.at[1] + y, p.at[2]]]
-      : Array.from({ length: n }, (_, k) => {
-          const a = (k / n) * Math.PI * 2 + yaw
-          return [p.at[0] + r * Math.sin(a), p.at[1] + y, p.at[2] + r * Math.cos(a)] as V3
-        })
+      : [...angles.map((a): V3 => [p.at[0] + r * Math.sin(a), p.at[1] + y, p.at[2] + r * Math.cos(a)]), ...(p.sweep ? [[p.at[0], p.at[1] + y, p.at[2]] as V3] : [])]
   for (let i = 1; i < p.profile.length; i++) {
     const [r0, y0] = p.profile[i - 1]!
     const [r1, y1] = p.profile[i]!
@@ -370,6 +369,8 @@ const VAULT_KERB = 2.5
 function vault(p: Extract<Part, { kind: 'vault' }>, out: ColliderSpec[]) {
   const zg = vaultGlass(p)
   const arc: V2[] = Array.from({ length: VAULT_PIECES + 1 }, (_, k) => vaultArc(p, k / VAULT_PIECES))
+  // (a half vault's segment closes down its middle line, crown to ground)
+  if (p.half) arc.push([0, 0])
   out.push(hull(p.id, 'solid', arc.flatMap(([x, y]) => [vaultW(p, x, y, -zg), vaultW(p, x, y, zg)])))
   for (const s of [-1, 1]) {
     for (let k = 0; k < VAULT_PIECES; k++) {
@@ -383,7 +384,7 @@ function vault(p: Extract<Part, { kind: 'vault' }>, out: ColliderSpec[]) {
     }
   }
   const feet = p.length / 2 - p.lean
-  for (const x of [-1, 1]) {
+  for (const x of p.half ? [1] : [-1, 1]) {
     const k = x * (p.span / 2 - 0.15)
     const [a0, , a1] = vaultW(p, k, 0, -feet)
     const [b0, , b1] = vaultW(p, k, 0, feet)
