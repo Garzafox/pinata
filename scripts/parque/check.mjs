@@ -400,8 +400,32 @@ try {
     const bad = shader()
     bad.fragmentShader = bad.fragmentShader.replace('void main() {', 'void  main() {')
     assert.throws(() => park.ground.onBeforeCompile(bad, {}), /anchor/)
+    // the far swatches: sampled past the band once on; the bake is the same shader, its albedo out, under PARK_BAKE
+    assert.ok(f.includes('uniform sampler2DArray uSwatches') && f.includes('textureGrad(uSwatches'))
+    assert.ok(park.bake !== park.ground && 'PARK_BAKE' in park.bake.defines && !('PARK_BAKE' in (park.ground.defines ?? {})))
+    const bk = shader()
+    park.bake.onBeforeCompile(bk, {})
+    assert.ok(bk.fragmentShader.includes('#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);'))
+    assert.ok(park.bake.customProgramCacheKey() !== park.ground.customProgramCacheKey())
+    park.setSwatches(new THREE.DataArrayTexture(new Uint8Array(4 * 6), 1, 1, 6))
+    assert.equal(park.uniforms.uSwatchOn.value, 1)
+    park.setSwatches(null)
+    assert.equal(park.uniforms.uSwatchOn.value, 0)
     park.dispose()
     map.dispose()
+  })
+  await check('swatches: seamless wraps, the left edge continues the right, the top the bottom', async () => {
+    const Sw = await load('/src/pinata/prototype/parque/swatches.ts')
+    const size = 8
+    const margin = 4
+    const n = size + margin
+    const src = new Uint8Array(n * n * 4)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) src.set([i * 20, j * 20, 0, 255], (j * n + i) * 4)
+    const out = Sw.seamless(src, size, margin)
+    assert.equal(out.length, size * size * 4)
+    // column 0 is the source's column `size` (what follows column size − 1 when tiled): no jump across the wrap
+    for (let j = margin; j < size; j++) assert.equal(out[(j * size + 0) * 4], size * 20)
+    for (let i = margin; i < size; i++) assert.equal(out[(0 * size + i) * 4 + 1], size * 20)
   })
   await check('edge: the avenues past the map rectangle are the pieces of their lines outside it', async () => {
     const E = await load('/src/pinata/prototype/parque/edge.tsx')

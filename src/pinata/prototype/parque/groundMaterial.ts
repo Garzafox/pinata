@@ -3,12 +3,14 @@
 // a distance drawn crisp by the pixel's own footprint (its size on the ground), so paths, avenues and plazas stay one
 // clean line from the path to the sky: paths and plazas (the look's paving), avenues (the look's card), dry grass takes
 // straw colours, the ground under trees darkens toward soil. Outside the map, the city's ground is plain grey card. The
-// far colour (what everything fades to with distance) follows the same edges.
+// far colour (what everything fades to with distance) follows the same edges: once the far swatches are baked
+// (swatches.ts: this same shader in bake mode, photographing each surface), it is those swatches, mixed by the maps.
 import * as THREE from 'three'
 import { type FlatKey, leafMaterial } from '../jardin/leafGround'
 import { AREA_RANGE, LINE_RANGE } from './fields'
 import { type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
 import type { Look } from './looks/types'
+import { SURFACES as LAYERS, SWATCH_M } from './swatches'
 
 export interface ParkGroundUniforms {
   uLines: { value: THREE.Texture }
@@ -16,12 +18,21 @@ export interface ParkGroundUniforms {
   uHeight: { value: THREE.Texture }
   uMapRect: { value: THREE.Vector4 }
   uHRect: { value: THREE.Vector4 }
+  /** the far swatches (a placeholder until the bake lands), whether they're on, and the bake's forced surface */
+  uSwatches: { value: THREE.DataArrayTexture }
+  uSwatchOn: { value: number }
+  uSurface: { value: number }
   [k: string]: { value: unknown }
 }
 
 export interface ParkGround {
   ground: THREE.MeshStandardMaterial
   uniforms: ParkGroundUniforms
+  /** the same shader in bake mode: albedo only, no fade, one surface forced (by setSurface, an index of SURFACES) */
+  bake: THREE.MeshStandardMaterial
+  setSurface(k: number): void
+  /** the baked swatches, or null to go back to the averaged far colours */
+  setSwatches(t: THREE.DataArrayTexture | null): void
   dispose(): void
 }
 
@@ -60,9 +71,30 @@ const DECODE = /* glsl */ `
   float parkStrip(float c, float h, float w) { return clamp((min(c + 0.5 * w, h) - max(c - 0.5 * w, -h)) / w, 0.0, 1.0); }
   // the look's functions live out here, where main()'s own 'fade' can't reach: main() copies it in
   float parkFade = 0.0;
+  // dry grass takes straw colours; under the trees, darker toward soil
+  const vec3 PARK_STRAW = vec3(1.35, 1.1, 0.6);
+  vec3 parkShaded(vec3 c, vec2 P) { return mix(c * 0.7, soilAt(P, 0.0), 0.45); }
+  // the far swatches: one layer a surface, in SURFACES' order (swatches.ts)
+  uniform sampler2DArray uSwatches;
+  uniform float uSwatchOn;
+  uniform float uSurface;
 `
 
 const SURFACES = /* glsl */ `
+  #ifdef PARK_BAKE
+  {
+    // bake mode: no maps, one surface forced, as it looks inside a big patch of it (swatches.ts)
+    int k = int(uSurface + 0.5);
+    float w = length(vec2(length(dFdx(P)), length(dFdy(P)))) + 1e-4;
+    vec3 nB = N;
+    if (k == 1) leafCol *= PARK_STRAW;
+    else if (k == 2) leafCol = parkShaded(leafCol, P);
+    else if (k == 3) leafCol = lookPath(P, -1.0, w, nB);
+    else if (k == 4) leafCol = lookRoad(P, -3.0, w, nB);
+    else if (k == 5) leafCol = uPal[6] * (0.9 + T.h * 0.2);
+    far = leafCol;
+  }
+  #else
   {
     ParkSurf s = parkSurf(P);
     // the pixel's footprint on the ground (m) across each edge. An area's distance is smooth at its edge, so its screen
@@ -77,6 +109,19 @@ const SURFACES = /* glsl */ `
     vec2 gy = max(abs(parkLineC(P + dPy) - c), abs(c - parkLineC(P - dPy)));
     vec2 wLine = sqrt(gx * gx + gy * gy) + 1e-4;
     float wArea = length(vec2(dFdx(s.area), dFdy(s.area))) + 1e-4;
+    float wWater = length(vec2(dFdx(s.water), dFdy(s.water))) + 1e-4;
+    // the far swatches' coordinates, at two scales, the second turned and offset so the repeat never lines up, with
+    // their footprints (the lookups sit in branches, so they take their gradients from here). v runs to −z, as the
+    // bake's camera saw it, so the swatch isn't a mirror image of the near paper.
+    vec2 Pm = vec2(P.x, -P.y);
+    mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+    vec2 ua = Pm / ${SWATCH_M.toFixed(1)};
+    vec2 uadx = vec2(dPx.x, -dPx.y) / ${SWATCH_M.toFixed(1)};
+    vec2 uady = vec2(dPy.x, -dPy.y) / ${SWATCH_M.toFixed(1)};
+    vec2 ub = turn * Pm / 31.0 + 0.37;
+    vec2 ubdx = turn * vec2(dPx.x, -dPx.y) / 31.0;
+    vec2 ubdy = turn * vec2(dPy.x, -dPy.y) / 31.0;
+    #define SW(k) mix(textureGrad(uSwatches, vec3(ua, k), uadx, uady).rgb, textureGrad(uSwatches, vec3(ub, k), ubdx, ubdy).rgb, 0.35)
     // a little jitter so a paper edge isn't ruler-straight up close
     float jit = (lnoise(P * 1.3) - 0.5) * 0.2 * (1.0 - fade);
     if (!s.inMap) {
@@ -84,12 +129,11 @@ const SURFACES = /* glsl */ `
       leafN = N;
       far = leafCol;
     } else {
-      vec3 straw = vec3(1.35, 1.1, 0.6);
       float dryK = smoothstep(0.3, 0.7, s.dry + jit);
-      leafCol = mix(leafCol, leafCol * straw, dryK);
-      far = mix(far, far * straw, s.dry);
+      leafCol = mix(leafCol, leafCol * PARK_STRAW, dryK);
+      far = mix(far, far * PARK_STRAW, s.dry);
       float shadeK = smoothstep(0.35, 0.8, s.shade + jit);
-      leafCol = mix(leafCol, mix(leafCol * 0.7, soilAt(P, 0.0), 0.45), shadeK);
+      leafCol = mix(leafCol, parkShaded(leafCol, P), shadeK);
       far = mix(far, far * 0.75, s.shade);
       // paving: paths and plazas, then avenues over them, each by its own edge; the look draws only where it shows
       float pave = max(parkStrip(s.pathC, s.pathH - jit, wLine.x), parkCover(s.area + jit, wArea));
@@ -110,29 +154,79 @@ const SURFACES = /* glsl */ `
       // far: the same edges (crisp at any distance: the cover is by the pixel), in the paving's average colours
       far = mix(far, vec3(0.78, 0.7, 0.6), pave);
       far = mix(far, vec3(0.147, 0.133, 0.125), road);
+      // or, once baked, the swatches: the near paper photographed, mixed by the same factors, and the shore's sand
+      if (uSwatchOn > 0.5 && fade > 0.0) {
+        // dry and shade by the near's own thresholds (so the shade stays under the trees, as near), eased back to the
+        // plain cover where a pixel spans a map texel or more (a threshold of a 2 m map would crawl there)
+        float soft = smoothstep(0.5, 2.0, max(length(dPx), length(dPy)));
+        float dryF = mix(smoothstep(0.3, 0.7, s.dry), s.dry, soft);
+        float shadeF = mix(smoothstep(0.35, 0.8, s.shade), s.shade, soft);
+        vec3 fFar = SW(0.0);
+        if (dryF > 0.0) fFar = mix(fFar, SW(1.0), dryF);
+        if (shadeF > 0.0) fFar = mix(fFar, SW(2.0), shadeF);
+        float sand = parkCover(s.water - 1.0, wWater) * (1.0 - parkCover(s.water + 1.5, wWater));
+        if (sand > 0.0) fFar = mix(fFar, SW(5.0), sand);
+        if (pave > 0.0) fFar = mix(fFar, SW(3.0), pave);
+        if (road > 0.0) fFar = mix(fFar, SW(4.0), road);
+        // a slow macro tone (mowing-stripe-like on lawns), so a far lawn reads as a lawn, not a tile
+        float macro = 0.93 + 0.07 * lnoise(P * 0.012) + 0.03 * sin(dot(P, vec2(0.06, 0.02)));
+        far = fFar * macro;
+      }
     }
+    #undef SW
   }
+  #endif
 `
 
+/** a stand-in for the swatches until the bake lands (never shown: uSwatchOn is 0 till then), one texel a layer */
+function placeholder() {
+  const t = new THREE.DataArrayTexture(new Uint8Array(4 * LAYERS.length).fill(128), 1, 1, LAYERS.length)
+  t.needsUpdate = true
+  return t
+}
+
 export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): ParkGround {
-  const leaf = leafMaterial(flat)
-  const m = leaf.material
   const tex = map.textures
+  const blank = placeholder()
   const uniforms: ParkGroundUniforms = {
     uLines: { value: tex.lines },
     uAreas: { value: tex.areas },
     uHeight: { value: tex.height },
     uMapRect: { value: new THREE.Vector4(map.rect.x0, map.rect.z0, map.grid.w * map.grid.cell, map.grid.h * map.grid.cell) },
     uHRect: { value: new THREE.Vector4(map.hgrid.x0, map.hgrid.z0, map.hgrid.w * map.hgrid.cell, map.hgrid.h * map.hgrid.cell) },
+    uSwatches: { value: blank },
+    uSwatchOn: { value: 0 },
+    uSurface: { value: 0 },
   }
-  const base = m.onBeforeCompile
-  m.onBeforeCompile = (shader, renderer) => {
-    base.call(m, shader, renderer)
-    Object.assign(shader.uniforms, uniforms)
-    shader.fragmentShader = patch(shader.fragmentShader, look)
+  const make = (bake: boolean) => {
+    const m = leafMaterial(flat).material
+    const base = m.onBeforeCompile
+    m.onBeforeCompile = (shader, renderer) => {
+      base.call(m, shader, renderer)
+      Object.assign(shader.uniforms, uniforms)
+      shader.fragmentShader = patch(shader.fragmentShader, look)
+    }
+    if (bake) m.defines = { PARK_BAKE: '' }
+    m.customProgramCacheKey = () => `parque-ground-${bake ? 'bake-' : ''}${flat}-${look.name}`
+    return m
   }
-  m.customProgramCacheKey = () => `parque-ground-${flat}-${look.name}`
-  return { ground: m, uniforms, dispose: () => m.dispose() }
+  const ground = make(false)
+  const bake = make(true)
+  return {
+    ground,
+    uniforms,
+    bake,
+    setSurface: (k) => void (uniforms.uSurface.value = k),
+    setSwatches: (t) => {
+      uniforms.uSwatches.value = t ?? blank
+      uniforms.uSwatchOn.value = t ? 1 : 0
+    },
+    dispose: () => {
+      ground.dispose()
+      bake.dispose()
+      blank.dispose()
+    },
+  }
 }
 
 /** leafGround.ts (another session's file) owns these anchors; if one is gone, fail loudly rather than lose the park */
@@ -146,7 +240,11 @@ function patch(f: string, look: Look) {
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
   f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\nvoid main() {`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'
-  f = swap(f, FADE, `${FADE}\nparkFade = fade;`)
+  // (in bake mode the near look is what's photographed, however far the bake's camera)
+  f = swap(f, FADE, `${FADE}\n#ifdef PARK_BAKE\nfade = 0.0;\n#endif\nparkFade = fade;`)
   const MIX = 'diffuseColor.rgb = mix(leafCol, far, fade);'
-  return swap(f, MIX, `${SURFACES}\n${MIX}`)
+  f = swap(f, MIX, `${SURFACES}\n${MIX}`)
+  // bake mode's output is the albedo, unlit (the scene's lights and the time of day light the swatches where they're drawn)
+  const OUT = '#include <opaque_fragment>'
+  return swap(f, OUT, `#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);\n#else\n${OUT}\n#endif`)
 }

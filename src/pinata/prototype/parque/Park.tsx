@@ -8,7 +8,7 @@
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Cielo } from '../cielo/Cielo'
@@ -36,13 +36,14 @@ import { FlyCam } from './fly'
 import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
 import { ParkGround } from './ground'
-import { type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
+import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { A } from './looks/a'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
+import { bakeSwatches, bakeLog } from './swatches'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import { ParkWater } from './water'
@@ -188,6 +189,7 @@ function Scene({
             </Suspense>
           ) : null,
         )}
+        <SwatchBake leaf={leaf} />
         <PresetPlot plot={plot} material={leaf.ground} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
@@ -222,6 +224,33 @@ function Scene({
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )
+}
+
+/** the ground's far swatches, photographed from the chosen look after the first paint (swatches.ts), a surface a frame */
+function SwatchBake({ leaf }: { leaf: ParkGroundMaterial }) {
+  const gl = useThree((st) => st.gl)
+  useEffect(() => {
+    let alive = true
+    let tex: THREE.DataArrayTexture | null = null
+    const raf = requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        void bakeSwatches(gl, leaf.bake, leaf.setSurface, () => alive).then((t) => {
+          if (!t) return
+          if (!alive) return t.dispose()
+          tex = t
+          leaf.setSwatches(t)
+          if (import.meta.env.DEV) Object.assign(window, { __swatches: t, __swatchLog: bakeLog, __parkGround: leaf })
+        }),
+      ),
+    )
+    return () => {
+      alive = false
+      cancelAnimationFrame(raf)
+      leaf.setSwatches(null)
+      tex?.dispose()
+    }
+  }, [gl, leaf])
+  return null
 }
 
 /** where the gardener is, in metres from Horno 3 (the research's frame), twice a second */
