@@ -19,6 +19,10 @@ export const ROOT = { x0: -1984, z0: -704, size: 4096 }
 /** RANGE[l]: a level-l node's vertices have slid all the way to the next level's grid by this distance (m), and a
  * level-(l + 1) node splits inside it */
 export const RANGE: readonly number[] = [80, 160, 320, 640, 1280, 2560, 5120]
+/** the ranges' scale for a view of this aspect (width / height): wider than 16:9 (an ultrawide), they shrink with it,
+ * so the wider view holds no more triangles; narrower, they stay. `select`, `morph` and the shader's uRange all take
+ * it, so the choice and the slide agree */
+export const rangeScale = (aspect: number) => Math.min(1, 16 / 9 / aspect)
 /** where in each range the slide starts (a fraction of it) */
 export const MORPH = 0.7
 /** how much the camera's height counts in its distance to the ground (`select` and `morph`, and so the shader): from
@@ -51,12 +55,13 @@ function dist(n: Node, c: { x: number; y: number; z: number }) {
   return Math.hypot(dx, c.y * EYE_HEIGHT, dz)
 }
 
-/** the nodes to draw this frame (the origin chunk's leaves skipped), `visible` culls by the frustum */
-export function select(cam: { x: number; y: number; z: number }, bounds: Rect, visible: (n: Node) => boolean, out: Node[]): Node[] {
+/** the nodes to draw this frame (the origin chunk's leaves skipped), `visible` culls by the frustum; `scale` the
+ * ranges' (rangeScale) */
+export function select(cam: { x: number; y: number; z: number }, bounds: Rect, visible: (n: Node) => boolean, out: Node[], scale = 1): Node[] {
   out.length = 0
   const visit = (n: Node) => {
     if (!overlaps(n, bounds) || inHole(n) || !visible(n)) return
-    const split = n.level > 0 && (dist(n, cam) < RANGE[n.level - 1]! || touchesHole(n))
+    const split = n.level > 0 && (dist(n, cam) < RANGE[n.level - 1]! * scale || touchesHole(n))
     if (!split) {
       out.push(n)
       return
@@ -75,9 +80,9 @@ export function select(cam: { x: number; y: number; z: number }, bounds: Rect, v
  * onto their even neighbours; once all the way, the vertex is on the next level's grid and goes on from there.
  * Measured from where the vertex has got to, so every node sharing a place slides it the same. Three levels up at most
  * (a node's grid never leaves its own square), and the origin chunk's edge never slides. `out.c` is the grid's spacing
- * there, as slid (m).
+ * there, as slid (m). `scale` the ranges' (rangeScale), as `select` took them.
  */
-export function morph(px: number, pz: number, level: number, cam: { x: number; y: number; z: number }, out: { x: number; z: number; c: number }) {
+export function morph(px: number, pz: number, level: number, cam: { x: number; y: number; z: number }, out: { x: number; z: number; c: number }, scale = 1) {
   out.x = px
   out.z = pz
   let c = (LEAF / PATCH) * 2 ** level
@@ -85,7 +90,7 @@ export function morph(px: number, pz: number, level: number, cam: { x: number; y
   if (Math.abs(Math.max(Math.abs(px), Math.abs(pz)) - HOLE) < 0.01) return out
   const top = Math.min(level + 3, RANGE.length - 1)
   for (let l = level; l <= top; l++) {
-    const r = RANGE[l]!
+    const r = RANGE[l]! * scale
     const d = Math.hypot(out.x - cam.x, cam.y * EYE_HEIGHT, out.z - cam.z)
     const m = Math.min(1, Math.max(0, (d - MORPH * r) / ((1 - MORPH) * r)))
     out.c = c * (1 + m)

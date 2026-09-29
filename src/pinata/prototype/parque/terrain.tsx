@@ -2,13 +2,15 @@
 // the camera has moved, just before the frame is drawn (so the nodes and the shader see the very camera that draws
 // them): one draw call, nothing rebuilt, the height from the map on the GPU (groundMaterial.ts, PARK_TERRAIN). The
 // origin chunk is the collar's (here, a CPU mesh on the exact height) and the plot's; the 12 rim leaves round it hang a
-// skirt, a second small draw. A tap on the terrain marches the ray against the same height (the plot has its own).
+// skirt, a second small draw. The ranges shrink for a view wider than 16:9 (rangeScale), in the choice and the shader
+// alike. A tap on the terrain marches the ray against the same height (the plot has its own), inside the drawn area.
 import { useEffect, useMemo } from 'react'
 import { type ThreeEvent, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { GRID_INDEX, HOLE, type Node, SKIRT, SKIRT_INDEX, heightRange, patchGeometry, rayMarch, rimmed, select } from './cdlod'
+import { GRID_INDEX, HOLE, type Node, RANGE, SKIRT, SKIRT_INDEX, heightRange, patchGeometry, rangeScale, rayMarch, rimmed, select } from './cdlod'
 import { collarGeometry } from './collar'
 import type { Rect } from './geo'
+import type { ParkGroundUniforms } from './groundMaterial'
 import type { GroundMap } from './groundMap'
 import type { Height, Normal } from './height'
 
@@ -21,7 +23,20 @@ const tapped = (onTap: (p: THREE.Vector3) => void) => (e: ThreeEvent<MouseEvent>
   if (e.delta <= 4) onTap(e.point.clone())
 }
 
-export function Terrain({ map, material, bounds, onTap }: { map: GroundMap; material: THREE.Material; bounds: Rect; onTap: (p: THREE.Vector3) => void }) {
+export function Terrain({
+  map,
+  material,
+  uniforms,
+  bounds,
+  onTap,
+}: {
+  map: GroundMap
+  material: THREE.Material
+  /** the ground's uniforms: the terrain sets uRange, scaled for the view's aspect */
+  uniforms: ParkGroundUniforms
+  bounds: Rect
+  onTap: (p: THREE.Vector3) => void
+}) {
   const scene = useThree((st) => st.scene)
   const get = useThree((st) => st.get)
   const { mesh, rim } = useMemo(() => {
@@ -50,10 +65,13 @@ export function Terrain({ map, material, bounds, onTap }: { map: GroundMap; mate
     const height = (x: number, z: number) => map.heightAt(x, z)
     mesh.raycast = (rc, hits) => {
       const p = rayMarch(rc.ray.origin, rc.ray.direction, height, 3000)
-      if (p && Math.max(Math.abs(p.x), Math.abs(p.z)) >= HOLE) hits.push({ distance: rc.ray.origin.distanceTo(p), point: p, object: mesh } as THREE.Intersection)
+      // not the origin chunk (the collar's and the plot's), nor past the drawn area
+      if (!p || Math.max(Math.abs(p.x), Math.abs(p.z)) < HOLE) return
+      if (p.x < bounds.x0 || p.x > bounds.x1 || p.z < bounds.z0 || p.z > bounds.z1) return
+      hits.push({ distance: rc.ray.origin.distanceTo(p), point: p, object: mesh } as THREE.Intersection)
     }
     return { mesh, rim }
-  }, [map, material])
+  }, [map, material, bounds])
   useEffect(
     () => () => {
       mesh.geometry.dispose()
@@ -109,14 +127,18 @@ export function Terrain({ map, material, bounds, onTap }: { map: GroundMap; mate
       last.copy(pv)
       was.copy(camera.position)
       frustum.setFromProjectionMatrix(pv)
-      const list = select(camera.position, bounds, visible, nodes)
+      // the ranges for this view's aspect, the same to the choice and to the shader's slide
+      const scale = rangeScale((camera as THREE.PerspectiveCamera).aspect ?? 16 / 9)
+      const range = uniforms.uRange.value
+      for (let l = 0; l < RANGE.length; l++) range[l] = RANGE[l]! * scale
+      const list = select(camera.position, bounds, visible, nodes, scale)
       write(mesh, list)
       write(rim, list.filter(rimmed))
     }
     return () => {
       scene.onBeforeRender = prev
     }
-  }, [scene, get, mesh, rim, map, bounds, span])
+  }, [scene, get, mesh, rim, map, bounds, span, uniforms])
   const tap = useMemo(() => tapped(onTap), [onTap])
   return (
     <>

@@ -166,6 +166,8 @@ function Scene({
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   useHotkeys((k) => k === 'f' && setFly((f) => !f))
+  // a tap sends the gardener off, but not while flying (it would set off on landing, for a place tapped from the air)
+  const onTap = (p: THREE.Vector3) => void (fly || (gardener.goal = p))
   const perf = usePerf()
   const quality = useMemo(defaultQuality, [])
   const controls = useRef<OrbitLike | null>(null)
@@ -178,7 +180,7 @@ function Scene({
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={onTap} />
         {landmarks.map((l) => (
           <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
         ))}
@@ -193,7 +195,7 @@ function Scene({
           ) : null,
         )}
         <SwatchBake leaf={leaf} />
-        <PresetPlot plot={plot} material={leaf.ground} onTap={(p) => void (gardener.goal = p)} />
+        <PresetPlot plot={plot} material={leaf.ground} onTap={onTap} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
@@ -303,7 +305,7 @@ function World({
   return (
     <>
       <Collar height={height} normal={normal} material={material} onTap={onTap} />
-      <Terrain map={map} material={terrain} bounds={park.bounds} onTap={onTap} />
+      <Terrain map={map} material={terrain} uniforms={waterUniforms} bounds={park.bounds} onTap={onTap} />
       <ParkWater park={park} uniforms={waterUniforms} look={look} />
       <Buildings park={park} height={height} placed={placed} />
       <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />

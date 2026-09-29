@@ -2,8 +2,8 @@
 // near (third person on the round plaza's ring by Lago Aceración's west end), shore (the lake up close, just off its south
 // shore), fly (a grazing look over the lake), top (straight down from 240 m, east up, over the lake's west end and the
 // round plaza west of it: the user's own view) and road (the avenue north of the lake, from 25 m up), at each ?time, for
-// a ?look; prints the ground map's bytes and the renderer's memory, and the ground's and edge's triangles (the perf
-// panel's rows).
+// a ?look; prints the ground map's bytes, the far swatches' atlas and their total, the renderer's memory, and the
+// ground's and edge's triangles (the perf panel's rows).
 // usage: OUT=dir node scripts/parque/shots.mjs [http://localhost:3003] [--look=A] [--times=12,18.5] [--aa=0]
 //        [--views=near,shore,fly,top,road]
 import os from 'node:os'
@@ -121,7 +121,12 @@ for (const t of times) {
       const tris = Math.floor(Math.min(n, g.drawRange.count) / 3) * (o.isInstancedMesh ? o.count : 1)
       rows[tag] = (rows[tag] ?? 0) + tris
     })
-    return { map: window.__groundMap?.bytes ?? null, gl: gl.info.memory, triangles: { ground: rows.ground ?? 0, edge: rows.edge ?? 0, water: rows.water ?? 0 } }
+    // the far swatches' atlas: its layers and mips on the GPU, and its JS copy if still held
+    const at = window.__swatches?.image
+    const swatches = at ? { gpu: Math.round((at.width * at.height * at.depth * 4 * 4) / 3), js: at.data?.length ?? 0 } : null
+    const map = window.__groundMap?.bytes ?? null
+    const total = map && swatches ? map.gpu + map.cpu + swatches.gpu + swatches.js : null
+    return { map, swatches, total, gl: gl.info.memory, triangles: { ground: rows.ground ?? 0, edge: rows.edge ?? 0, water: rows.water ?? 0 } }
   })
   console.log('memory', JSON.stringify(mem))
 }

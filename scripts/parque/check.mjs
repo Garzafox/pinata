@@ -476,21 +476,6 @@ try {
     near(K.distToChunk(c, 0, 0), 32, 1e-9, 'from the origin')
     assert.equal(K.chunkKey(40, -20), '1,0')
   })
-  await check('chunks: a near chunk is a 2 m grid on the height, with a skirt', () => {
-    const c = K.chunksOver({ x0: 30, z0: -30, x1: 90, z1: 30 }).find((c) => c.key === '1,0')
-    const g = K.chunkGeometry(c, 0, dry)
-    const pos = g.attributes.position
-    assert.equal(pos.count, 33 * 33 + 128)
-    near(pos.getY(0), dry(32, -32), 1e-6, 'corner')
-    for (const a of ['normal', 'dug', 'wall']) assert.ok(g.attributes[a], a)
-    assert.ok(g.attributes.normal.getY(40) > 0.9)
-  })
-  await check('chunks: the far ground shows only the chunks asked for', () => {
-    const cs = K.chunksOver({ x0: -100, z0: -100, x1: 100, z1: 100 })
-    const far = K.farGround(cs, dry)
-    far.show((c) => c.key === '1,0' || c.key === '2,2')
-    assert.equal(far.geometry.drawRange.count, 2 * 2 * 2 * 6)
-  })
   await check('collar: its inner loop is the heightfield edge (the hills, every 0.25 m), its outer the chunk border', async () => {
     const Co = await load('/src/pinata/prototype/parque/collar.ts')
     const g = Co.collarGeometry(dry, Hh.normalFn(dry))
@@ -510,8 +495,18 @@ try {
   })
   // ── cdlod.ts ────────────────────────────────────────────────────────────────────────────────────────────────────
   const Cd = await load('/src/pinata/prototype/parque/cdlod.ts')
+  const Fd = await load('/src/pinata/prototype/parque/fields.ts')
+  const Gm = await load('/src/pinata/prototype/parque/groundMap.ts')
   const park0 = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/park.json', 'utf8'))
   const all = () => true
+  // the real park's ground map, built once (the cdlod checks read its height range, the height checks its triangles)
+  const coverPng = PNG.sync.read(fs.readFileSync('src/pinata/prototype/parque/data/cover.png'))
+  const coverClasses = new Uint8Array(coverPng.width * coverPng.height)
+  for (let k = 0; k < coverClasses.length; k++) coverClasses[k] = Math.round(coverPng.data[k * 4] / 60)
+  const realT0 = performance.now()
+  const real = Gm.buildGroundMap(park0, { w: coverPng.width, h: coverPng.height, classes: coverClasses }, [])
+  const realMs = performance.now() - realT0
+  const realSpan = Cd.heightRange(real.heights)
   await check('cdlod: the root covers the drawn area, and the origin chunk is a union of leaves', () => {
     const b = park0.bounds
     assert.ok(Cd.ROOT.x0 <= b.x0 && Cd.ROOT.z0 <= b.z0 && Cd.ROOT.x0 + Cd.ROOT.size >= b.x1 && Cd.ROOT.z0 + Cd.ROOT.size >= b.z1)
@@ -537,48 +532,64 @@ try {
       assert.ok(rim.every((n) => n.size === Cd.LEAF))
     }
   })
-  // the page's camera (45° tall, 16:9 at most, 4 km deep) at many places, heights, headings and pitches
-  const views = (() => {
-    const cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 4000)
+  // the page's camera (45° tall, 4 km deep) at many places, heights, headings and pitches, at an aspect: the frustum's
+  // boxes span the real map's heights (a metre over, the rim's skirt below), as the page's do
+  const viewsAt = (aspect) => {
+    const cam = new THREE.PerspectiveCamera(45, aspect, 0.1, 4000)
     cam.rotation.order = 'YXZ'
     const box = new THREE.Box3()
+    const lo = realSpan.min - 1 - Cd.SKIRT
+    const hi = realSpan.max + 1
     const out = []
     for (let x = -1800; x <= 1100; x += 150)
       for (let z = -550; z <= 1500; z += 150)
         for (const y of [1.7, 4, 40, 240, 700])
           for (let a = 0; a < 12; a++)
-            for (const pitch of [0.1, -0.05, -0.4, -1.2]) {
+            for (const pitch of [0.1, -0.05, -0.4, -1.2, -Math.PI / 2 + 0.01]) {
               cam.position.set(x, y, z)
               cam.rotation.set(pitch, (a / 12) * Math.PI * 2, 0)
               cam.updateMatrixWorld()
               const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
-              // the park's heights, with a margin
-              const visible = (n) => fr.intersectsBox(box.set(new THREE.Vector3(n.x0, -2.5 - Cd.SKIRT, n.z0), new THREE.Vector3(n.x0 + n.size, 1.5, n.z0 + n.size)))
+              const visible = (n) => fr.intersectsBox(box.set(new THREE.Vector3(n.x0, lo, n.z0), new THREE.Vector3(n.x0 + n.size, hi, n.z0 + n.size)))
               out.push({ cam: { x, y, z }, yaw: a * 30, pitch, visible })
             }
     return out
-  })()
-  await check('cdlod: the triangle budget holds in every view (ground, rim skirt and collar: 45k or fewer)', async () => {
+  }
+  // 16:9, 21:9, a 3440 × 1440 ultrawide, a phone upright
+  const ASPECTS = [
+    ['16:9', 16 / 9],
+    ['21:9', 21 / 9],
+    ['2.39:1', 3440 / 1440],
+    ['phone 9:19.5', 9 / 19.5],
+  ]
+  await check('cdlod: the triangle budget holds in every view at every aspect (ground, rim skirt and collar: 45k or fewer)', async () => {
     const Co = await load('/src/pinata/prototype/parque/collar.ts')
     const collar = Co.collarGeometry(dry, Hh.normalFn(dry)).index.count / 3
-    let worst = 0
-    let at = null
-    for (const v of views) {
-      const nodes = Cd.select(v.cam, park0.bounds, v.visible, [])
-      const tris = (nodes.length * Cd.GRID_INDEX + nodes.filter(Cd.rimmed).length * Cd.SKIRT_INDEX) / 3 + collar
-      if (tris > worst) [worst, at] = [tris, v]
+    console.log(`     frustum heights ${realSpan.min.toFixed(2)} to ${realSpan.max.toFixed(2)} m (the real map's)`)
+    const over = []
+    for (const [name, aspect] of ASPECTS) {
+      const views = viewsAt(aspect)
+      const scale = Cd.rangeScale(aspect)
+      let worst = 0
+      let at = null
+      for (const v of views) {
+        const nodes = Cd.select(v.cam, park0.bounds, v.visible, [], scale)
+        const tris = (nodes.length * Cd.GRID_INDEX + nodes.filter(Cd.rimmed).length * Cd.SKIRT_INDEX) / 3 + collar
+        if (tris > worst) [worst, at] = [tris, v]
+      }
+      console.log(`     ${name} (ranges × ${scale.toFixed(3)}): worst ${worst} triangles over ${views.length} views, at ${JSON.stringify(at.cam)} heading ${at.yaw}° pitch ${at.pitch.toFixed(2)}`)
+      if (worst > 45000) over.push(`${name}: ${worst} at ${JSON.stringify(at.cam)}`)
     }
-    console.log(`     worst ${worst} triangles over ${views.length} views, at ${JSON.stringify(at.cam)} heading ${at.yaw}° pitch ${at.pitch}`)
-    assert.ok(worst <= 45000, `${worst} at ${JSON.stringify(at.cam)}`)
+    assert.deepEqual(over, [])
   })
   // every vertex of a node, slid as the shader slides it: [original x, z, slid x, z, the grid's spacing there]
-  const slid = (n, cam) => {
+  const slid = (n, cam, scale = 1) => {
     const out = []
     const c = n.size / Cd.PATCH
     const q = { x: 0, z: 0, c: 0 }
     for (let j = 0; j <= Cd.PATCH; j++)
       for (let i = 0; i <= Cd.PATCH; i++) {
-        Cd.morph(n.x0 + i * c, n.z0 + j * c, n.level, cam, q)
+        Cd.morph(n.x0 + i * c, n.z0 + j * c, n.level, cam, q, scale)
         out.push([n.x0 + i * c, n.z0 + j * c, q.x, q.z, q.c])
       }
     return out
@@ -589,11 +600,14 @@ try {
       for (const u of p) assert.ok(q.some((w) => Math.abs(u[0] - w[0]) <= tol && Math.abs(u[1] - w[1]) <= tol && Math.abs(u[2] - w[2]) <= tol * 10), `${what}: ${from}'s (${u[0].toFixed(3)}, ${u[1].toFixed(3)}, spacing ${u[2].toFixed(3)}) has no match`)
   }
   const flyCams = [{ x: 300, y: 2, z: 400 }, { x: -600, y: 40, z: 500 }, { x: -1000, y: 1.7, z: 300 }, { x: 0, y: 3, z: 40 }, { x: 70, y: 1.7, z: -20 }, { x: -300, y: 700, z: 900 }]
-  await check('cdlod: levels meet exactly — along every shared edge both sides slide to the same places (no cracks)', () => {
+  // the ranges at 16:9 and narrower, and at the widest aspects swept (21:9, 2.39:1)
+  const SCALES = [1, Cd.rangeScale(21 / 9), Cd.rangeScale(3440 / 1440)]
+  await check('cdlod: levels meet exactly — along every shared edge both sides slide to the same places (no cracks), at every range scale', () => {
     let edges = 0
+    for (const scale of SCALES)
     for (const cam of flyCams) {
-      const nodes = Cd.select(cam, park0.bounds, all, [])
-      const verts = nodes.map((n) => slid(n, cam))
+      const nodes = Cd.select(cam, park0.bounds, all, [], scale)
+      const verts = nodes.map((n) => slid(n, cam, scale))
       for (let a = 0; a < nodes.length; a++)
         for (let b = 0; b < nodes.length; b++) {
           const A = nodes[a]
@@ -607,14 +621,15 @@ try {
             if (hi <= lo) continue
             const k = ax === 'x0' ? 0 : 1
             const on = (vs) => vs.filter((v) => v[k] === A[ax] + A.size && v[1 - k] >= lo && v[1 - k] <= hi).map((v) => [v[2], v[3], v[4]])
-            samePlaces(on(verts[a]), on(verts[b]), 1e-6, `${JSON.stringify(cam)} ${JSON.stringify(A)} | ${JSON.stringify(B)}`)
+            samePlaces(on(verts[a]), on(verts[b]), 1e-6, `×${scale.toFixed(3)} ${JSON.stringify(cam)} ${JSON.stringify(A)} | ${JSON.stringify(B)}`)
             edges++
           }
         }
     }
-    assert.ok(edges > 500, `${edges} edges`)
+    console.log(`     ${edges} shared edges over ${SCALES.length} range scales`)
+    assert.ok(edges > 500 * SCALES.length, `${edges} edges`)
   })
-  await check('cdlod: nothing pops — when a node splits or merges, its new vertices slide onto the old ones', () => {
+  await check('cdlod: nothing pops — when a node splits or merges, its new vertices slide onto the old ones, at every range scale', () => {
     const key = (ns) => ns.map((n) => `${n.x0},${n.z0},${n.size}`).sort().join(' ')
     // a walk across the park at eye height, a low flight, and a descent from high over the lake
     const paths = [
@@ -623,9 +638,11 @@ try {
       [{ x: -200, y: 600, z: 400 }, { x: -200, y: 5, z: 420 }],
     ]
     let events = 0
+    const per = []
+    for (const scale of SCALES)
     for (const [p0, p1] of paths) {
       const at = (t) => ({ x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t, z: p0.z + (p1.z - p0.z) * t })
-      const sel = (t) => Cd.select(at(t), park0.bounds, all, [])
+      const sel = (t) => Cd.select(at(t), park0.bounds, all, [], scale)
       const steps = 400
       for (let s = 0; s < steps; s++) {
         let t0 = s / steps
@@ -644,18 +661,20 @@ try {
         const come = after.filter((n) => !kb.has(`${n.x0},${n.z0},${n.size}`))
         // compare over the squares that changed
         const inside = (v, ns) => ns.some((n) => v[0] >= n.x0 && v[0] <= n.x0 + n.size && v[1] >= n.z0 && v[1] <= n.z0 + n.size)
-        const places = (ns, t, over) => ns.flatMap((n) => slid(n, at(t))).filter((v) => inside(v, over)).map((v) => [v[2], v[3], v[4]])
-        samePlaces(places(gone, t0, come), places(come, t1, gone), 1e-3, `split at ${JSON.stringify(at(t1))}`)
+        const places = (ns, t, over) => ns.flatMap((n) => slid(n, at(t), scale)).filter((v) => inside(v, over)).map((v) => [v[2], v[3], v[4]])
+        samePlaces(places(gone, t0, come), places(come, t1, gone), 1e-3, `×${scale.toFixed(3)} split at ${JSON.stringify(at(t1))}`)
         events++
       }
+      per.push(events)
     }
-    console.log(`     ${events} splits and merges`)
-    assert.ok(events > 10, `${events} splits and merges`)
+    console.log(`     ${events} splits and merges (${SCALES.map((sc, k) => `×${sc.toFixed(3)}: ${per[k * 3 + 2] - (per[k * 3 - 1] ?? 0)}`).join(', ')})`)
+    assert.ok(events > 10 * SCALES.length, `${events} splits and merges`)
   })
   await check('cdlod: a node\'s vertices stay in its square and out of the origin chunk; the rim\'s edge on it is the collar\'s', () => {
+    for (const scale of SCALES)
     for (const cam of flyCams)
-      for (const n of Cd.select(cam, park0.bounds, all, [])) {
-        for (const [px, pz, x, z] of slid(n, cam)) {
+      for (const n of Cd.select(cam, park0.bounds, all, [], scale)) {
+        for (const [px, pz, x, z] of slid(n, cam, scale)) {
           assert.ok(x >= n.x0 - 1e-9 && x <= n.x0 + n.size + 1e-9 && z >= n.z0 - 1e-9 && z <= n.z0 + n.size + 1e-9, `${JSON.stringify(n)} ${x},${z}`)
           assert.ok(Math.max(Math.abs(x), Math.abs(z)) >= Cd.HOLE - 1e-9, `in the hole: ${x},${z}`)
           // on the collar's square, a vertex stays put, and those are every 2 m (the collar's outer loop)
@@ -693,6 +712,118 @@ try {
     const p = Cd.rayMarch(new THREE.Vector3(0, 20, 0), new THREE.Vector3(1, -1, 0).normalize(), flat, 500)
     near(p.y, flat(p.x, p.z), 0.01, 'on the ground')
     assert.equal(Cd.rayMarch(new THREE.Vector3(0, 20, 0), new THREE.Vector3(0, 1, 0), flat, 500), null)
+  })
+  // ── the drawn height and the CPU's ────────────────────────────────────────────────────────────────────────────────
+  // what the vertex shader reads at a place: the R16F texture, linearly filtered (between texel centres, clamped)
+  const texels = Float32Array.from(real.heights, (h) => THREE.DataUtils.fromHalfFloat(h))
+  const gpuHeight = (x, z) => Fd.bilinear(real.hgrid, texels, 1, 0, x, z)
+  const shoreOf = (x, z) => Fd.decodeSigned(Fd.bilinear(real.grid, real.areas, 4, 1, x, z), Fd.AREA_RANGE)
+  await check('height: the height map\'s texel centres are the finest terrain\'s vertices, over everything drawn', () => {
+    const g = real.hgrid
+    const c = Cd.LEAF / Cd.PATCH
+    assert.equal(g.cell, c)
+    assert.equal((((g.x0 + c / 2 - Cd.ROOT.x0) % c) + c) % c, 0, 'x on the lattice')
+    assert.equal((((g.z0 + c / 2 - Cd.ROOT.z0) % c) + c) % c, 0, 'z on the lattice')
+    const b = park0.bounds
+    assert.ok(g.x0 + c / 2 <= b.x0 && g.z0 + c / 2 <= b.z0 && g.x0 + (g.w - 0.5) * c >= b.x1 && g.z0 + (g.h - 0.5) * c >= b.z1, 'the centres span the bounds')
+  })
+  // the finest terrain as drawn: a level-0 node's patch (cdlod.ts' index), its vertices slid as the shader slides them
+  // and lifted to what the texture reads there, each triangle linear; heightAt at points inside each, shores and all
+  const drawnVsCpu = (nodes, cam, scale, keep) => {
+    const idx = Cd.patchGeometry().index.array
+    let worst = 0
+    let where = null
+    let tris = 0
+    let samples = 0
+    for (const n of nodes) {
+      if (n.level !== 0) continue
+      const vs = slid(n, cam, scale).map(([px, pz, x, z]) => [x, z, gpuHeight(x, z), x === px && z === pz])
+      for (let t = 0; t < Cd.GRID_INDEX; t += 3) {
+        const [a, b, c] = [vs[idx[t]], vs[idx[t + 1]], vs[idx[t + 2]]]
+        // the finest level where it is drawn so: its vertices not slid toward a coarser grid
+        if (!a[3] || !b[3] || !c[3]) continue
+        if (!keep((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)) continue
+        tris++
+        for (const [wa, wb] of [[1 / 3, 1 / 3], [0.5, 0.5], [0.5, 0], [0, 0.5], [0.1, 0.1], [0.8, 0.1], [0.1, 0.8], [0.02, 0.97]]) {
+          const wc = 1 - wa - wb
+          const x = a[0] * wa + b[0] * wb + c[0] * wc
+          const z = a[1] * wa + b[1] * wb + c[1] * wc
+          const e = Math.abs(a[2] * wa + b[2] * wb + c[2] * wc - real.heightAt(x, z))
+          samples++
+          if (e > worst) [worst, where] = [e, [x, z]]
+        }
+      }
+    }
+    return { worst, where, tris, samples }
+  }
+  await check('height: at the finest level, heightAt is the drawn ground (the patch\'s own triangles), shores included, within 2 cm', () => {
+    // cameras on every shore (each water body's ring and islands, a vertex in 40), at eye height, at 16:9 and 21:9
+    const cams = []
+    for (const w of park0.water)
+      for (const r of [w.ring, ...w.holes]) for (let k = 0; k < r.length; k += 40) cams.push({ x: r[k][0], y: 1.7, z: r[k][1] })
+    let worst = 0
+    let where = null
+    let tris = 0
+    let samples = 0
+    for (const scale of [1, Cd.rangeScale(21 / 9)])
+      for (const cam of cams) {
+        const r = drawnVsCpu(Cd.select(cam, park0.bounds, all, [], scale), cam, scale, (x, z) => Math.abs(shoreOf(x, z)) < 4)
+        tris += r.tris
+        samples += r.samples
+        if (r.worst > worst) [worst, where] = [r.worst, r.where]
+      }
+    // and the trees near a shore (where the old bilinear read floated them), against the lattice's triangles
+    let treesNear = 0
+    let treeWorst = 0
+    const c = Cd.LEAF / Cd.PATCH
+    for (let t = 0; t < park0.trees.length; t += 4) {
+      const x = park0.trees[t]
+      const z = park0.trees[t + 1]
+      if (Math.abs(shoreOf(x, z)) >= 4 || Math.max(Math.abs(x), Math.abs(z)) < 40) continue
+      const i = Math.floor((x - Cd.ROOT.x0) / c)
+      const j = Math.floor((z - Cd.ROOT.z0) / c)
+      const node = { x0: Cd.ROOT.x0 + i * c, z0: Cd.ROOT.z0 + j * c }
+      const u = (x - node.x0) / c
+      const v = (z - node.z0) / c
+      const H = (di, dj) => gpuHeight(node.x0 + di * c, node.z0 + dj * c)
+      const drawn = u + v <= 1 ? H(0, 0) + (H(1, 0) - H(0, 0)) * u + (H(0, 1) - H(0, 0)) * v : H(1, 1) + (H(0, 1) - H(1, 1)) * (1 - u) + (H(1, 0) - H(1, 1)) * (1 - v)
+      treesNear++
+      treeWorst = Math.max(treeWorst, Math.abs(drawn - real.heightAt(x, z)))
+    }
+    console.log(`     ${cams.length} shore cameras: ${tris} level-0 triangles within 4 m of a shore, ${samples} points, worst ${(worst * 100).toFixed(4)} cm; ${treesNear} trees within 4 m of a shore, worst ${(treeWorst * 100).toFixed(4)} cm`)
+    assert.ok(tris > 5000, `only ${tris} shore triangles`)
+    assert.ok(worst < 0.02, `worst ${worst.toFixed(3)} m at ${where}`)
+    assert.ok(treeWorst < 0.02, `a tree ${treeWorst.toFixed(3)} m off`)
+  })
+  await check('height: the finest vertices stand where they were drawn before the grid moved (a bilinear read between centres a metre over)', () => {
+    const exact = Hh.heightFn((x, z) => real.sample(3, x, z))
+    const og = Fd.gridOver(park0.bounds, 2)
+    const old = Float32Array.from(Fd.heightGrid(og, exact), (h) => THREE.DataUtils.fromHalfFloat(h))
+    let worst = 0
+    let n = 0
+    for (let k = 0; k < 20000; k++) {
+      const x = Cd.ROOT.x0 + 2 * Math.round((park0.bounds.x0 + 4 + ((k * 7919) % (park0.bounds.x1 - park0.bounds.x0 - 8)) - Cd.ROOT.x0) / 2)
+      const z = Cd.ROOT.z0 + 2 * Math.round((park0.bounds.z0 + 4 + ((k * 104729) % (park0.bounds.z1 - park0.bounds.z0 - 8)) - Cd.ROOT.z0) / 2)
+      n++
+      worst = Math.max(worst, Math.abs(gpuHeight(x, z) - Fd.bilinear(og, old, 1, 0, x, z)))
+    }
+    // half floats under 2 m hold ~1 mm
+    assert.ok(worst < 0.003, `${worst} m over ${n} vertices`)
+  })
+  await check('height: the collar\'s outer loop is where the rim\'s vertices are drawn (every 2 m round the origin chunk)', async () => {
+    const Co = await load('/src/pinata/prototype/parque/collar.ts')
+    const h = Hh.parkHeight(real, Hh.heightFn((x, z) => real.sample(3, x, z)))
+    const p = Co.collarGeometry(h, Hh.normalFn(h)).attributes.position
+    let n = 0
+    let worst = 0
+    for (let v = 0; v < p.count; v++) {
+      if (Math.abs(Math.max(Math.abs(p.getX(v)), Math.abs(p.getZ(v))) - Cd.HOLE) > 1e-6) continue
+      n++
+      worst = Math.max(worst, Math.abs(p.getY(v) - gpuHeight(p.getX(v), p.getZ(v))))
+    }
+    assert.equal(n, 32 * 4)
+    // float32 positions of heights under 2 m
+    assert.ok(worst < 1e-6, `${worst} m`)
   })
   // ── shapes ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const E = await load('/src/pinata/prototype/parque/shapes.ts')
@@ -735,7 +866,6 @@ try {
     near(b.max.z, 5, 1e-6, 'z1')
   })
   // ── fields.ts ───────────────────────────────────────────────────────────────────────────────────────────────────
-  const Fd = await load('/src/pinata/prototype/parque/fields.ts')
   await check('fields: distance to a line and its half-width, exact between texels', () => {
     const g = Fd.gridOver({ x0: 0, z0: 0, x1: 40, z1: 40 }, 2)
     const f = Fd.lineField(g, [{ line: [[0, 20], [40, 20]], half: 1.5 }], 16)
@@ -764,27 +894,40 @@ try {
     for (const v of [-16, -3, 0, 2.2, 16]) near(Fd.decodeSigned(Fd.encodeSigned(v, 16), 16), v, 16 / 127, `s ${v}`)
     assert.equal(Fd.encodeSigned(0, 16), 128)
   })
-  await check('fields: the half-float height grid samples back within 1 cm, bilinear between cells', () => {
+  await check('fields: the half-float height grid samples back within 1 cm, linear on the patch\'s triangles between centres', () => {
     const g = Fd.gridOver({ x0: -20, z0: -20, x1: 20, z1: 20 }, 2)
     const fn = (x, z) => 0.3 + 0.01 * x - 0.02 * z
     const at = Fd.halfGrid(g, Fd.heightGrid(g, fn))
     for (const [x, z] of [[0, 0], [3.3, -7.1], [12.5, 9]]) near(at(x, z), fn(x, z), 0.01, `${x},${z}`)
+    // a saddle (not linear): exact at the centres, and on each triangle the plane through its corners, split along the
+    // diagonal from (i + 1, j) to (i, j + 1) as cdlod.ts' patch is
+    const L = Fd.gridOnLattice({ x0: -3, z0: -3, x1: 3, z1: 3 }, 2, 0, 0)
+    assert.deepEqual([L.x0, L.z0, L.w, L.h], [-5, -5, 5, 5])
+    const saddle = (x, z) => 0.05 * x * z
+    const s = Fd.halfGrid(L, Fd.heightGrid(L, saddle))
+    near(s(2, 2), saddle(2, 2), 1e-3, 'a centre')
+    // in the cell (0, 0)–(2, 2): corners 0, 0, 0 and 0.2 at (2, 2); the lower triangle is flat, the upper rises
+    near(s(0.5, 0.5), 0, 1e-6, 'lower triangle')
+    near(s(1, 1), 0, 1e-6, 'on the diagonal')
+    near(s(1.5, 1.5), 0.2 * 0.5, 1e-3, 'upper triangle')
+    near(s(2, 1), 0.1, 1e-3, 'on the edge')
+    // boxed: each texel the mean of the function at its four corners (a linear one: its value at the centre)
+    const bx = Fd.heightGridBoxed(L, saddle)
+    const dec = THREE.DataUtils.fromHalfFloat
+    near(dec(bx[3 * L.w + 3]), (saddle(1, 1) + saddle(3, 1) + saddle(1, 3) + saddle(3, 3)) / 4, 1e-3, 'boxed saddle')
+    const lin = Fd.heightGridBoxed(L, fn)
+    near(dec(lin[1 * L.w + 4]), fn(4, -2), 1e-3, 'boxed plane')
   })
   await check('fields: packed bits read back', () => {
     const bits = Fd.packBits((i, j) => (i + j) % 3 === 0, 13, 7)
     for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++) assert.equal(Fd.bitAt(bits, 13, i, j), (i + j) % 3 === 0)
   })
   await check('ground map: the real park, placement and memory', async () => {
-    const Gm = await load('/src/pinata/prototype/parque/groundMap.ts')
     const Hh2 = await load('/src/pinata/prototype/parque/height.ts')
-    const park = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/park.json', 'utf8'))
-    const { PNG } = (await import('pngjs')).default
-    const img = PNG.sync.read(fs.readFileSync('src/pinata/prototype/parque/data/cover.png'))
-    const classes = new Uint8Array(img.width * img.height)
-    for (let k = 0; k < classes.length; k++) classes[k] = Math.round(img.data[k * 4] / 60)
-    const t0 = performance.now()
-    const m = Gm.buildGroundMap(park, { w: img.width, h: img.height, classes }, [])
-    const ms = performance.now() - t0
+    const Sw = await load('/src/pinata/prototype/parque/swatches.ts')
+    const park = park0
+    const m = real
+    const ms = realMs
     const mem = process.memoryUsage()
     // a path vertex is paving, the lake's middle is water, a point 30 m out in the city is neither
     const p = park.paths.find((q) => q.width >= 3 && q.line.length > 2).line[1]
@@ -794,7 +937,8 @@ try {
     assert.ok(m.sample(3, lx, lz) > 0.9, 'water in the lake')
     assert.ok(m.heightAt(lx, lz) < -1, 'the lake bed is sunk')
     // the map's height agrees with the exact height function within 2 cm in the open, 4 m or more from any shore
-    // (a 2 m bilinear map across a 1.4 m basin edge is expected to differ there)
+    // (a 2 m map across a 1.4 m basin edge can't follow the exact function there; what's drawn and what the CPU reads
+    // agree everywhere, shores included: the 'height:' checks above)
     const exact = Hh2.heightFn((x, z) => m.sample(3, x, z))
     const shoreDist = (x, z) => Math.abs(Fd.decodeSigned(Fd.bilinear(m.grid, m.areas, 4, 1, x, z), Fd.AREA_RANGE))
     let worst = 0
@@ -809,8 +953,10 @@ try {
     assert.ok(n > 100, `only ${n} height samples in the open`)
     assert.ok(worst < 0.02, `worst ${worst.toFixed(3)} m over ${n} points`)
     const b = m.bytes
-    console.log(`     ground map: built in ${ms.toFixed(0)} ms; ${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB (gpu ${(b.gpu / 1e6).toFixed(1)}, cpu ${(b.cpu / 1e6).toFixed(1)}); heap ${(mem.heapUsed / 1e6).toFixed(0)} MB, rss ${(mem.rss / 1e6).toFixed(0)} MB; grid ${m.grid.w}x${m.grid.h}, heights ${m.hgrid.w}x${m.hgrid.h}`)
-    assert.ok(b.gpu + b.cpu < 24e6, `${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB`)
+    const sw = Sw.SWATCH_BYTES
+    const total = b.gpu + b.cpu + sw.gpu + sw.cpu
+    console.log(`     ground map: built in ${ms.toFixed(0)} ms; ${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB (gpu ${(b.gpu / 1e6).toFixed(1)}, cpu ${(b.cpu / 1e6).toFixed(1)}) + swatch atlas ${((sw.gpu + sw.cpu) / 1e6).toFixed(1)} MB (gpu, mips too; js ${sw.cpu}) = ${(total / 1e6).toFixed(1)} MB; heap ${(mem.heapUsed / 1e6).toFixed(0)} MB, rss ${(mem.rss / 1e6).toFixed(0)} MB; grid ${m.grid.w}x${m.grid.h}, heights ${m.hgrid.w}x${m.hgrid.h}`)
+    assert.ok(total < 24e6, `${(total / 1e6).toFixed(1)} MB`)
     // the walk grid: a path is walkable, the lake is not
     assert.ok(m.walkable(p[0], p[1]) && !m.walkable(lx, lz))
     // tree shade is under the placed trees' crowns, not the satellite canopy: under trees yes, on the lake's

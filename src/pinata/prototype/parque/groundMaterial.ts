@@ -21,6 +21,8 @@ export interface ParkGroundUniforms {
   uHeight: { value: THREE.Texture }
   uMapRect: { value: THREE.Vector4 }
   uHRect: { value: THREE.Vector4 }
+  /** the terrain's ranges (cdlod.ts' RANGE), scaled for the view's aspect by the terrain as it picks its nodes */
+  uRange: { value: number[] }
   /** the far swatches (a placeholder until the bake lands), whether they're on, and the bake's forced surface */
   uSwatches: { value: THREE.DataArrayTexture }
   uSwatchOn: { value: number }
@@ -259,8 +261,8 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     uSwatches: { value: blank },
     uSwatchOn: { value: 0 },
     uSurface: { value: 0 },
+    uRange: { value: [...RANGE] },
   }
-  const range = { value: [...RANGE] }
   const make = (kind: 'ground' | 'bake' | 'terrain') => {
     const m = leafMaterial(flat).material
     const base = m.onBeforeCompile
@@ -269,7 +271,6 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
       Object.assign(shader.uniforms, uniforms)
       shader.fragmentShader = patch(shader.fragmentShader, look)
       if (kind !== 'terrain') return
-      shader.uniforms.uRange = range
       shader.vertexShader = terrainVertex(shader.vertexShader)
       shader.fragmentShader = terrainFragment(shader.fragmentShader)
     }

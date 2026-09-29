@@ -17,6 +17,9 @@ export const SWATCH_M = 12.8
 export const MARGIN = 64
 /** the bake's supersampling: rendered at this many pixels a swatch pixel, each way */
 const SUPER = 2
+/** what the baked atlas holds: on the GPU its layers and their mips (a third more); in JS nothing once uploaded (the
+ * bytes are let go then) */
+export const SWATCH_BYTES = { gpu: Math.round(((SWATCH * SWATCH * 4 * SURFACES.length) * 4) / 3), cpu: 0 }
 
 /** RGBA (size + margin)² → size², tiling without a seam: each of the first `margin` columns (rows) fades from the
  * source's column past the edge (size + i) to its own, so column 0 continues column size − 1 */
@@ -155,5 +158,10 @@ export async function bakeSwatches(gl: THREE.WebGLRenderer, bakeMaterial: THREE.
   tex.generateMipmaps = true
   tex.anisotropy = gl.capabilities.getMaxAnisotropy()
   tex.needsUpdate = true
+  // once on the GPU the JS copy goes (nothing uploads it again)
+  tex.onUpdate = () => {
+    ;(tex.image as { data: Uint8Array | null }).data = null
+    tex.onUpdate = null
+  }
   return tex
 }

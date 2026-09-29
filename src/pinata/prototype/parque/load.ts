@@ -88,14 +88,21 @@ export function useLoaded(): Loaded | null {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   useEffect(() => {
     let live = true
+    let ground: GroundMap | null = null
     const cover = new Image()
     cover.src = coverUrl
     Promise.all([fetch(parkUrl).then((r) => r.json() as Promise<ParkData>), cover.decode()])
       .then(([raw]) => placeLandmarks(raw))
       .then(({ park, landmarks }) => {
-        if (live) setLoaded({ park, cover, ground: buildGroundMap(park, coverClasses(cover), landmarks.map((l) => l.pad)), landmarks })
+        if (!live) return
+        ground = buildGroundMap(park, coverClasses(cover), landmarks.map((l) => l.pad))
+        setLoaded({ park, cover, ground, landmarks })
       })
-    return () => void (live = false)
+    return () => {
+      live = false
+      // the maps' textures go with the page
+      ground?.dispose()
+    }
   }, [])
   return loaded
 }

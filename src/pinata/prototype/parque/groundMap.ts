@@ -3,9 +3,11 @@
 //   lines   RGBA8, 2 m over the map: the nearest path centreline's distance and half-width, the nearest avenue's
 //   areas   RGBA8, 2 m over the map: signed distance to plazas and parking, to the shore; dry grass; tree shade (under
 //           the trees actually placed, each crown a soft disk, so shade and bare ground are only where a tree stands)
-//   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the basins, the pads)
+//   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the basins, the pads),
+//           its texel centres on the terrain's finest vertices (cdlod.ts)
 // and a walk grid a bit a metre. The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
-// (`sample`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it.
+// (`sample`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it: `heightAt` is the
+// finest terrain's own triangles, exactly.
 import * as THREE from 'three'
 import { HEIGHT, KINDS, type TreeKind } from '../arboles/types'
 import type { ParkData } from './data/types'
@@ -19,13 +21,15 @@ import {
   decodeUnsigned,
   encodeSigned,
   encodeUnsigned,
+  gridOnLattice,
   gridOver,
   halfGrid,
-  heightGrid,
+  heightGridBoxed,
   lineField,
   packBits,
   polygonSdf,
 } from './fields'
+import { LEAF, PATCH, ROOT } from './cdlod'
 import { type Rect, inside } from './geo'
 import { type Pad, heightFn } from './height'
 import { girthOf } from './treePlace'
@@ -117,6 +121,7 @@ export class GroundMap {
     return bitAt(this.walk, g.w, i, j)
   }
 
+  /** the ground's height: linear on the finest terrain's triangles through the texels (fields.ts' halfGrid) */
   heightAt(x: number, z: number) {
     return this.hAt(x, z)
   }
@@ -201,8 +206,11 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   // the height over everything drawn, from the exact function on these very bytes' water
   const waterAt = (x: number, z: number) =>
     x < rect.x0 || z < rect.z0 || x >= rect.x1 || z >= rect.z1 ? 0 : cover(decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE))
-  const hgrid = gridOver(park.bounds, CELL)
-  const heights = heightGrid(hgrid, heightFn(waterAt, pads))
+  // its texel centres on the finest terrain's vertices (ROOT + k·2 m), so each vertex reads a texel as it is and
+  // heightAt (the same triangles through those values) is the drawn ground; each texel the mean over its cell, so the
+  // shores stay as smooth as they were drawn
+  const hgrid = gridOnLattice(park.bounds, LEAF / PATCH, ROOT.x0, ROOT.z0)
+  const heights = heightGridBoxed(hgrid, heightFn(waterAt, pads))
   // walkable: the walk ring, less buildings (not the city's), water and avenues, a bit a metre. The ring by a scanline
   // pass and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
   const wg = gridOver(rect, 1)

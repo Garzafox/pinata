@@ -14,6 +14,16 @@ export interface Grid {
   h: number
 }
 export const gridOver = (r: Rect, cell: number): Grid => ({ x0: r.x0, z0: r.z0, cell, w: Math.ceil((r.x1 - r.x0) / cell), h: Math.ceil((r.z1 - r.z0) / cell) })
+/** a grid whose texel centres are the points (ox + k·cell, oz + k·cell) (a lattice), from the last at or before the
+ * rectangle's near corner to the first at or past its far one: the height map's, whose centres are the terrain's finest
+ * vertices (cdlod.ts), so each vertex reads one texel exactly */
+export function gridOnLattice(r: Rect, cell: number, ox: number, oz: number): Grid {
+  const i0 = Math.floor((r.x0 - ox) / cell)
+  const j0 = Math.floor((r.z0 - oz) / cell)
+  const i1 = Math.ceil((r.x1 - ox) / cell)
+  const j1 = Math.ceil((r.z1 - oz) / cell)
+  return { x0: ox + (i0 - 0.5) * cell, z0: oz + (j0 - 0.5) * cell, cell, w: i1 - i0 + 1, h: j1 - j0 + 1 }
+}
 
 export const LINE_RANGE = 16
 export const AREA_RANGE = 16
@@ -152,12 +162,39 @@ export function heightGrid(g: Grid, height: (x: number, z: number) => number) {
   return out
 }
 
+/**
+ * the height at each texel centre as the mean of the function at the texel's four corners, as half floats: a box over
+ * the cell, so a basin's edge (1.4 m down over half a metre) steps down over a texel or two instead of all at once,
+ * and the finest triangles through these values draw the shore as smoothly as a bilinear read between centres half a
+ * cell over did (the ground as it was drawn before the grid moved onto the terrain's vertices). One evaluation a corner,
+ * two rows held at a time.
+ */
+export function heightGridBoxed(g: Grid, height: (x: number, z: number) => number) {
+  const out = new Uint16Array(g.w * g.h)
+  let a = new Float64Array(g.w + 1)
+  let b = new Float64Array(g.w + 1)
+  const row = (r: Float64Array, j: number) => {
+    const z = g.z0 + j * g.cell
+    for (let i = 0; i <= g.w; i++) r[i] = height(g.x0 + i * g.cell, z)
+  }
+  row(a, 0)
+  for (let j = 0; j < g.h; j++) {
+    row(b, j + 1)
+    for (let i = 0; i < g.w; i++) out[j * g.w + i] = THREE.DataUtils.toHalfFloat((a[i]! + a[i + 1]! + b[i]! + b[i + 1]!) / 4)
+    ;[a, b] = [b, a]
+  }
+  return out
+}
+
 /** the 65,536 halfs decoded once */
 let HALF: Float32Array | null = null
 
 /**
- * bilinear on a half-float grid: the same maths as `bilinear` with the four corners decoded through the lookup,
- * inlined (no closure, no proxy: this is called thousands of times a frame by the grass, the trees and the gardener)
+ * a half-float grid read as the terrain draws it at its finest (cdlod.ts' patch, its vertices on the texel centres):
+ * each cell between four centres is two triangles split along the diagonal from (i + 1, j) to (i, j + 1), and the
+ * height is linear on each, so what stands on the ground stands on the drawn triangles, shores and all (bilinear would
+ * bow away from them across a basin's edge). The corners are decoded through the lookup, inlined (no closure, no
+ * proxy: this is called thousands of times a frame by the grass, the trees and the gardener). Clamped at the edges.
  */
 export function halfGrid(g: Grid, halfs: Uint16Array) {
   if (!HALF) {
@@ -175,9 +212,14 @@ export function halfGrid(g: Grid, halfs: Uint16Array) {
     const v = fz - j
     const i1 = Math.min(i + 1, w - 1)
     const j1 = Math.min(j + 1, h - 1)
-    const r0 = j * w
-    const r1 = j1 * w
-    return (lut[halfs[r0 + i]!]! * (1 - u) + lut[halfs[r0 + i1]!]! * u) * (1 - v) + (lut[halfs[r1 + i]!]! * (1 - u) + lut[halfs[r1 + i1]!]! * u) * v
+    const h10 = lut[halfs[j * w + i1]!]!
+    const h01 = lut[halfs[j1 * w + i]!]!
+    if (u + v <= 1) {
+      const h00 = lut[halfs[j * w + i]!]!
+      return h00 + (h10 - h00) * u + (h01 - h00) * v
+    }
+    const h11 = lut[halfs[j1 * w + i1]!]!
+    return h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v)
   }
 }
 
