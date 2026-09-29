@@ -136,11 +136,11 @@ The garden is at **(u 360, v 366)**: north-east, 513 m off.
 
 - **The block:** u −80 … 36.5, v −134.8 … −23, about **21 m** tall (four levels; the Magno Salón's 8 m on the second) [SRC, PHOTO, ?]; white-grey **tile cladding** on a fine grid (photos 2, 5). On its roof, a **penthouse** over the Magno Salón, u −34 … −15, v −97 … −69, about 5 m [SAT].
 - **The west face** (photos 5, 14, 15): **two long balconies**, about 3 m deep, at ≈ 5 and ≈ 10 m, with **yellow soffits and red rails**, running about 60 m; a **dark glass stair drum** (≈ 6 m across, to the roof) and a **yellow grille square** (≈ 7 × 7 m) near the south-west corner.
-- **The south front** (photos 2–4): the main entrance, at its west end.
-  - **The red portal:** a space-frame inverted U, about **26 m wide and 16.5 m tall** (photo 2: 0.78 of the façade's height, 1.66 times as wide as tall); each leg a lattice about 4.5 m wide and 3 m deep; the head a lattice about 4.5 m deep; it stands about 3 m out from the wall.
-  - Inside it, a **glass wall on a red grid** about 14 × 8 m, over a white band lettered **"Centro Internacional de Negocios"** in red, over **red-framed glass doors**.
-  - A **wide flight of about 6 steps** up from the plaza to a terrace about 1 m high along the front.
-  - **Two flagpoles** west of the portal.
+- **The south-west corner** (the user, comparing the photos side by side: "the red metallic structure is placed at an angle and goes into the building's corner"; the satellite's diagonal red band): the corner is **cut at 45° into a glazed facet** about 24 m wide, **up to about 15.5 m**; above that the top floors stand whole and **overhang the facet**, their soffit a grey space frame (the 2012 web photo from beside the steps).
+  - **The red portal:** a space frame of small cubic cells (about 1.5 m, each face braced by a zigzag of diagonals), an inverted U **on the diagonal**, about 5 m out from the facet: its legs (4.5 × 3 m) stand just past the facet's ends, its head (4.5 m deep) spans them under the overhang, and a lattice roof runs from the head back into the corner.
+  - On the facet, a **glass wall on a red grid** about 15 × 8.5 m, over a white band lettered **"Centro Internacional de Negocios"** in red, over **red-framed glass doors**.
+  - A **wide flight** up from the plaza to a terrace about 1 m high along the facet.
+  - **Two flagpoles** on the terrace west of the portal.
 
 ### C4 · The east entrance (the park side)
 
@@ -173,6 +173,15 @@ The garden is at **(u 360, v 366)**: north-east, 513 m off.
 - **The west court:** the paved court u −146 … −106, v −33 … −7 in front of the Arcada's west lobby, under the **porch on V-columns** (≈ 7 m high, u −134 … −112), with a ramp and steps.
 - **The north yard:** asphalt, v 89.6 … 105, the length of the halls.
 - **The east lawn:** grass from the east faces out to the park's track (u 160 … 175), with the podium's paths.
+
+## In the park
+
+Built in **L** (the user went with L; the massing I is in 7b97dae). Placed at its frame's park point (it isn't one of the
+park's heroes), standing in for OSM ways 30987005, 1444076705, 115482417 and 532336765 (named: the plan's bounds also
+take in the park's Acceso 1 gate, which stays, and the plaza stops short of it). Its walk zone follows its footprint;
+the Arena's 224 m circle reaches its north edge, so the Arena's walker walks Cintermex's parts too. 22.5k triangles near,
+4.2k far. Left out: the footbridge over Av. Fundidora, the park's red A-frame bridge by the hotel, the Metro L6 viaduct;
+the plazas' trees and the lot's palms (pinata-flora), their planters built.
 
 ## From the garden
 
