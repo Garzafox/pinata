@@ -40,6 +40,11 @@ export interface Sheets {
   roof: Sheet
   /** the plazas, the fountain, the globe, the furniture */
   ground: Sheet
+  /** the lawns, the red paving and the tiled panel, 6–8 cm over the plazas; and the panel's navy lines and crosses, 6 cm
+   *  over its tiles: each its own depth layer (./paper groundLayer), as from the park's fly-over they z-fought what's
+   *  under them */
+  inlay: Sheet
+  decal: Sheet
   /** the curtain walls, the clerestory, the risers (see-through near) */
   glass: Sheet
   /** the pools, the weir's spill (the kit's water) */
@@ -253,7 +258,7 @@ function levelYaw(cs: V3[]) {
 }
 
 /** a slab on four top corners, `thick` deep: top, underside and edges */
-function slab(sheet: Sheet, cs: V3[], thick: number, top: Paint, under: Paint, yaw: number, lock: number) {
+function slab(sheet: Sheet, cs: V3[], thick: number, top: Paint, under: Paint, yaw: number, lock: number, bottom = true) {
   const down: V3 = [0, -thick, 0]
   const bot = cs.map((c) => add(c, down))
   const mid = centre(...cs)
@@ -262,7 +267,7 @@ function slab(sheet: Sheet, cs: V3[], thick: number, top: Paint, under: Paint, y
     const e = mul(add(cs[k]!, cs[(k + 1) % 4]!), 0.5)
     sheet.face([cs[k]!, cs[(k + 1) % 4]!, bot[(k + 1) % 4]!, bot[k]!], [e[0] - mid[0], 0, e[2] - mid[2]])
   }
-  sheet.use(under, yaw, lock).face(bot, [0, -1, 0])
+  if (bottom) sheet.use(under, yaw, lock).face(bot, [0, -1, 0])
 }
 
 function canopy(s: Sheets, p: Canopy, ctx: Ctx) {
@@ -275,8 +280,9 @@ function canopy(s: Sheets, p: Canopy, ctx: Ctx) {
     return
   }
   if (p.role === 'white') {
-    // the ridge caps (slabs) and the fascia boards (cards)
-    if (p.thick > 0.01) slab(s.hall, cs, p.thick, PAINT.white, PAINT.white, FRAME, -1)
+    // the ridge caps (slabs, with no underside: it lies on the sheets, and on the two-sided paper it z-fought the caps'
+    // tops from the park's fly-over) and the fascia boards (cards)
+    if (p.thick > 0.01) slab(s.hall, cs, p.thick, PAINT.white, PAINT.white, FRAME, -1, false)
     else s.hall.use(PAINT.white, FRAME).face(cs)
     return
   }
@@ -693,8 +699,10 @@ function deck(s: Sheets, p: Deck) {
   // the water's surface only (its sides stand in the rims), on a grid squared to the nave
   if (p.id.startsWith('water')) return void s.water.pool(p.outline, p.y, { yaw: AXIS })
   const [piece] = piecesOf(p)
-  s.ground.use(deckPaint(p), FRAME)
-  lay(s.ground, piece!.geometry, true)
+  // (the lawns, the red paving and the tiles lie over the plazas: a layer of their own)
+  const sheet = /^(lawn|paving-red|fountain-tiles)/.test(p.id) ? s.inlay : s.ground
+  sheet.use(deckPaint(p), FRAME)
+  lay(sheet, piece!.geometry, true)
 }
 
 /** a point's inside a polygon (x, z) */
@@ -738,7 +746,7 @@ function weir(s: Sheets, p: Wall, ctx: Ctx) {
 
 /** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
 export function stylePart(s: Sheets, ctx: Ctx, p: Part, index: number) {
-  for (const sh of [s.hall, s.roof, s.ground, s.glass, s.water]) sh.tag(index, p.role)
+  for (const sh of [s.hall, s.roof, s.ground, s.inlay, s.decal, s.glass, s.water]) sh.tag(index, p.role)
   s.foil.tag(index, p.role)
   s.mesh.tag(index, p.role)
   const extras = s.extra.length
@@ -776,7 +784,7 @@ export function stylePart(s: Sheets, ctx: Ctx, p: Part, index: number) {
     }
     case 'wall': {
       const paint = p.role === 'bluegrey' ? PAINT.navy : p.role === 'concrete' ? PAINT.rim : PAINT.wall
-      const sheet = ground ? s.ground : s.hall
+      const sheet = p.id.startsWith('fountain-tiles') ? s.decal : ground ? s.ground : s.hall
       for (const pc of piecesOf(p)) lay(sheet.use(paint, FRAME), pc.geometry, p.id.startsWith('fountain-tiles'))
       if (p.id.startsWith('fountain-weir-')) weir(s, p, ctx)
       break

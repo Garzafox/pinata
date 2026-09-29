@@ -26,8 +26,19 @@ function extend(m: THREE.Material, key: string, edit: (s: THREE.WebGLProgramPara
 /** the corrugation's pitch (m) */
 const PITCH = 0.34
 
+/** the ground's layers, each pulled toward the camera in depth a little more than the one under it (1: the plazas and
+ *  the furniture over the park's ground, 2: the lawns, the red paving and the tiles over the plazas, 3: the tiles' navy
+ *  lines): from the park's fly-over, where its depth steps reach 10 cm (a 0.1 m near plane), the few centimetres
+ *  between them z-fought. Two steps a layer: the pools, 29 cm over the plazas under them, take layer 1's pull too
+ *  (`layered`), or the plazas would show through them */
+export const LAYER_UNITS = 2
+export const layered = <M extends THREE.Material>(m: M, k: number) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -LAYER_UNITS * k })
+export const groundLayer = (k: number) => layered(mosaicMaterial(), k)
+
+/** (the roof sheets are closed slabs, drawn front faces only: from far above their undersides, 20 cm down, z-fought
+ *  their tops) */
 export function roofPaper() {
-  return extend(mosaicMaterial(), 'naveLewis-a-roof', (s) => {
+  return extend(Object.assign(mosaicMaterial(), { side: THREE.FrontSide }), 'naveLewis-a-roof', (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCorr;\nvarying float vAlong;')
       .replace(

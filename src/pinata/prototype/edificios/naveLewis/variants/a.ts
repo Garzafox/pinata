@@ -20,7 +20,7 @@ import { Water, waterMaterial } from '../../kit/water'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
 import { PARTS, WATER_LIGHTS, checkBlueprint } from '../blueprint'
 import { type Sheets, stylePart } from './a/kinds'
-import { Tris, gridGlass, meshMaterial, roofPaper } from './a/paper'
+import { Tris, gridGlass, groundLayer, layered, meshMaterial, roofPaper } from './a/paper'
 
 /** the globe's parts that turn (its rings, their hubs, its continents: not the drum it stands on), and a turn's seconds */
 const GLOBE_SPINS = (id: string) => id.startsWith('globe-ring') || id.startsWith('globe-continent')
@@ -29,7 +29,7 @@ const GLOBE_TURN = 50
 function build(): BuildingBuilt {
   for (const p of checkBlueprint(PARTS)) console.warn(`[naveLewis A] blueprint: ${p}`)
   const s: Sheets = {
-    hall: new Sheet(), roof: new Sheet(), ground: new Sheet(), glass: new Sheet(), water: new Water(),
+    hall: new Sheet(), roof: new Sheet(), ground: new Sheet(), inlay: new Sheet(), decal: new Sheet(), glass: new Sheet(), water: new Water(),
     foil: new Foil(), mesh: new Tris({ perf: 2 }), extra: [],
   }
   const ctx = { parts: PARTS }
@@ -39,8 +39,8 @@ function build(): BuildingBuilt {
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
   const layers: [Sheet | Tris | Foil | Water, () => BuildingBuilt['meshes'][number]['material']][] = [
-    [s.hall, () => paper], [s.ground, () => paper], [s.roof, roofPaper], [s.glass, gridGlass],
-    [s.water, () => waterMaterial({ spots: WATER_LIGHTS })], [s.foil, foilMaterial], [s.mesh, meshMaterial],
+    [s.hall, () => paper], [s.ground, () => groundLayer(1)], [s.inlay, () => groundLayer(2)], [s.decal, () => groundLayer(3)], [s.roof, roofPaper], [s.glass, gridGlass],
+    [s.water, () => layered(waterMaterial({ spots: WATER_LIGHTS }), 1)], [s.foil, foilMaterial], [s.mesh, meshMaterial],
   ]
   for (const [sheet, material] of layers) {
     if (!sheet.triangles) continue
