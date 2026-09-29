@@ -397,6 +397,13 @@ try {
     assert.ok(f.indexOf('ParkSurf s = parkSurf(P);') < f.indexOf('diffuseColor.rgb = mix(leafCol, far, fade);'))
     assert.ok(!/\bfade\b/.test(f.slice(f.indexOf('vec3 lookPath('), f.indexOf('void main() {'))), "the look reads parkFade, not main()'s fade")
     assert.ok(sh.uniforms.uLines.value === map.textures.lines && sh.uniforms.uAreas.value === map.textures.areas)
+    // the water is the ground's: the look's lookWater before main(), painted by the shore map, glinting, reflecting
+    // the sky; leafGround's sand by height only in the garden's plot
+    for (const s of ['vec3 lookWater(', 'parkWet = parkCover(s.water, wWater);', 'roughnessFactor = mix(roughnessFactor, 0.18, parkWet);', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, sky, k * parkWet);', 'if (parkJardin(vWPos.xz) && vWPos.y < uWater + 0.16)', 'if (parkJardin(vWPos.xz) && vWPos.y < uWater + 0.02)'])
+      assert.ok(f.includes(s), s)
+    assert.ok(f.indexOf('vec3 lookWater(') < f.indexOf('void main() {') && f.indexOf('parkWet = parkCover') < f.indexOf('#include <roughnessmap_fragment>'))
+    assert.ok(!/if \(vWPos\.y < uWater/.test(f), "no height-based sand outside the plot")
+    assert.ok(sh.uniforms.uClock && sh.uniforms.uNight && sh.uniforms.uShade)
     const bad = shader()
     bad.fragmentShader = bad.fragmentShader.replace('void main() {', 'void  main() {')
     assert.throws(() => park.ground.onBeforeCompile(bad, {}), /anchor/)
@@ -446,15 +453,26 @@ try {
   const T = await load('/src/pinata/prototype/jardin/terrain.ts')
   const Hh = await load('/src/pinata/prototype/parque/height.ts')
   const K = await load('/src/pinata/prototype/parque/chunks.ts')
-  const dry = Hh.heightFn(() => 0)
-  await check('height: the hills at the plot, a gentle roll far off, the lake well under the water', () => {
+  // (no shore anywhere: the shore distance is always far)
+  const dry = Hh.heightFn(() => Infinity)
+  await check('height: the hills at the plot, a gentle roll far off, the water flat at the water line, a bank easing up from it', () => {
     near(dry(11, 3), T.hills(11, 3), 1e-9, 'at the edge')
     near(dry(-13.5, 13), T.hills(-13.5, 13), 1e-9, 'just beyond')
     for (const [x, z] of [[200, 0], [-300, 450], [600, -100]]) {
       const y = dry(x, z)
       assert.ok(y >= 0 && y < 0.7, `${y} at ${x},${z}`)
     }
-    assert.ok(Hh.heightFn(() => 1)(300, 300) < T.WATER - 0.4)
+    // in the water (the shore distance < 0) and at its edge, the ground is the water's surface
+    for (const d of [-12, -3, -0.2, 0]) assert.equal(Hh.heightFn(() => d)(300, 300), T.WATER, `at ${d} m`)
+    // out of it, the bank rises from the water line to the roll over BANK metres, never down, never below the water
+    let last = T.WATER
+    for (let d = 0.05; d <= Hh.BANK + 0.5; d += 0.05) {
+      const y = Hh.heightFn(() => d)(300, 300)
+      assert.ok(y >= last - 1e-12 && y <= dry(300, 300) + 1e-12, `${y} at ${d} m`)
+      last = y
+    }
+    near(Hh.heightFn(() => Hh.BANK)(300, 300), dry(300, 300), 1e-9, 'the roll at the bank\'s top')
+    assert.ok(Hh.BANK >= 1 && Hh.BANK <= 2, `the bank eases over ${Hh.BANK} m`)
   })
   await check('chunks: levels by distance, and a few metres of hysteresis', () => {
     assert.equal(K.levelFor(89), 0)
@@ -795,8 +813,45 @@ try {
     assert.ok(worst < 0.02, `worst ${worst.toFixed(3)} m at ${where}`)
     assert.ok(treeWorst < 0.02, `a tree ${treeWorst.toFixed(3)} m off`)
   })
+  await check("height: the water is flat at the water line (within 1 cm) wherever a triangle lies all in it, and the land by a shore never dips below it", () => {
+    // a triangle's corners are within 2.83 m of a point in it, and each corner's texel is the mean over its 2 m cell:
+    // 4.5 m in, nothing of the bank reaches
+    let inside = 0
+    let worstIn = 0
+    let whereIn = null
+    let bank = 0
+    let lowBank = Infinity
+    let whereBank = null
+    let lifted = 0
+    let wet = 0
+    // (not within 5 m of the map's edge, where the canal runs out of it: past the edge is land, the city's)
+    const b = real.rect
+    for (let z = b.z0 + 5; z < b.z1 - 5; z += 1.7)
+      for (let x = b.x0 + 5; x < b.x1 - 5; x += 1.7) {
+        const d = shoreOf(x, z)
+        if (d >= 2) continue
+        const y = real.heightAt(x, z)
+        if (d < 0) {
+          wet++
+          if (y > T.WATER + 0.01) lifted++
+        }
+        if (d < -4.5) {
+          inside++
+          if (Math.abs(y - T.WATER) > worstIn) [worstIn, whereIn] = [Math.abs(y - T.WATER), [x, z]]
+        } else if (d >= 0) {
+          bank++
+          if (y < lowBank) [lowBank, whereBank] = [y, [x, z]]
+        }
+      }
+    console.log(`     ${inside} points 4.5 m or more into the water, worst ${(worstIn * 100).toFixed(3)} cm off the water line; ${bank} on land within 2 m of a shore, lowest ${(lowBank - T.WATER).toFixed(4)} m over it; ${lifted} of ${wet} water points (by the shore) over it by 1 cm or more`)
+    assert.ok(inside > 10000, `only ${inside} points in the water`)
+    assert.ok(worstIn <= 0.01, `${worstIn.toFixed(4)} m off at ${whereIn} (${shoreOf(...whereIn).toFixed(2)} m in)`)
+    assert.ok(bank > 2000, `only ${bank} bank points`)
+    // (half floats round −0.3 to within 0.1 mm)
+    assert.ok(lowBank >= T.WATER - 1e-3, `${lowBank.toFixed(4)} at ${whereBank}`)
+  })
   await check('height: the finest vertices stand where they were drawn before the grid moved (a bilinear read between centres a metre over)', () => {
-    const exact = Hh.heightFn((x, z) => real.sample(3, x, z))
+    const exact = Hh.heightFn((x, z) => real.shore(x, z))
     const og = Fd.gridOver(park0.bounds, 2)
     const old = Float32Array.from(Fd.heightGrid(og, exact), (h) => THREE.DataUtils.fromHalfFloat(h))
     let worst = 0
@@ -812,7 +867,7 @@ try {
   })
   await check('height: the collar\'s outer loop is where the rim\'s vertices are drawn (every 2 m round the origin chunk)', async () => {
     const Co = await load('/src/pinata/prototype/parque/collar.ts')
-    const h = Hh.parkHeight(real, Hh.heightFn((x, z) => real.sample(3, x, z)))
+    const h = Hh.parkHeight(real, Hh.heightFn((x, z) => real.shore(x, z)))
     const p = Co.collarGeometry(h, Hh.normalFn(h)).attributes.position
     let n = 0
     let worst = 0
@@ -889,6 +944,19 @@ try {
     near(d[1 * g.w + 10], 1, 1e-6, 'outside, 1 m') // (21, 3)
     assert.ok(d[10 * g.w + 10] > 0, 'the hole is outside') // (21, 21)
   })
+  await check("fields: a channel's middle depth reaches every texel across it, and the shore's land beside it", () => {
+    const g = Fd.gridOver({ x0: 0, z0: 0, x1: 60, z1: 40 }, 2)
+    // a channel 10 m wide (z 15–25) opening into a pool 30 m wide (x 40–60 … z 5–35)
+    const ring = [[0, 15], [40, 15], [40, 5], [60, 5], [60, 35], [40, 35], [40, 25], [0, 25]]
+    const sdf = Fd.polygonSdf(g, [ring], 16)
+    const deep = Fd.ridgeDepth(g, [ring], sdf, 16)
+    const at = (x, z) => deep[Math.floor(z / 2) * g.w + Math.floor(x / 2)]
+    for (const z of [15.5, 17, 19, 21, 23, 24.5]) near(at(15, z), 5, 0.3, `across the channel at z ${z}`)
+    near(at(15, 13), 5, 0.3, 'the land by the channel')
+    // (the pool's middle is a little off its centre, away from the channel's mouth: 10.4 m from every edge)
+    near(at(50, 20), 10.4, 0.3, "the pool's middle")
+    assert.equal(at(15, 5), 0, 'land far from the water')
+  })
   await check('fields: byte encodings round-trip within a step', () => {
     for (const v of [0, 1.5, 7.9, 16]) near(Fd.decodeUnsigned(Fd.encodeUnsigned(v, 16), 16), v, 16 / 255, `u ${v}`)
     for (const v of [-16, -3, 0, 2.2, 16]) near(Fd.decodeSigned(Fd.encodeSigned(v, 16), 16), v, 16 / 127, `s ${v}`)
@@ -935,11 +1003,11 @@ try {
     const lake = park.water.find((w) => w.name === 'Lago Aceración').ring
     const [lx, lz] = lake.reduce((s, q) => [s[0] + q[0] / lake.length, s[1] + q[1] / lake.length], [0, 0])
     assert.ok(m.sample(3, lx, lz) > 0.9, 'water in the lake')
-    assert.ok(m.heightAt(lx, lz) < -1, 'the lake bed is sunk')
+    near(m.heightAt(lx, lz), T.WATER, 0.01, "the lake's surface")
     // the map's height agrees with the exact height function within 2 cm in the open, 4 m or more from any shore
-    // (a 2 m map across a 1.4 m basin edge can't follow the exact function there; what's drawn and what the CPU reads
-    // agree everywhere, shores included: the 'height:' checks above)
-    const exact = Hh2.heightFn((x, z) => m.sample(3, x, z))
+    // (a 2 m map across a bank can't follow the exact function there; what's drawn and what the CPU reads agree
+    // everywhere, shores included: the 'height:' checks above)
+    const exact = Hh2.heightFn((x, z) => m.shore(x, z))
     const shoreDist = (x, z) => Math.abs(Fd.decodeSigned(Fd.bilinear(m.grid, m.areas, 4, 1, x, z), Fd.AREA_RANGE))
     let worst = 0
     let n = 0

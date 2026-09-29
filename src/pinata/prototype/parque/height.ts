@@ -1,16 +1,18 @@
 // PROTOTYPE — the park's ground height. At the plot's edge it's exactly the jardín's hills (so the plot's heightfield,
 // the collar and the grass meet it without a seam); within 20 m past the edge it eases into a gentle roll (Fundidora is a
-// flat river terrace: never more than ~0.65 m, never below 0); and where the ground map says water, it sinks into a
-// basin 1.4 m deep, well under the water line, with a sandy shore where it crosses it (the jardín's paper does that).
+// flat river terrace: never more than ~0.65 m, never below 0); where the ground map says water (its shore distance
+// < 0) it's flat at the water line, the water's own surface (the ground's shader paints the water there, by the same
+// map: groundMaterial.ts), and outside it the bank eases down to meet it over BANK metres, never below it.
 // Under a landmark placed in the park (../edificios/landmarks.ts) it's a flat pad at the roll's height at its centre
 // (`padFor`), easing back into the roll round it, so its plazas meet the lawn cleanly.
 import * as THREE from 'three'
-import { PLOT, hills, noise } from '../jardin/terrain'
+import { PLOT, WATER, hills, noise } from '../jardin/terrain'
 
 export type Height = (x: number, z: number) => number
 export type Normal = (x: number, z: number, out: THREE.Vector3, e?: number) => THREE.Vector3
 
-const BASIN = 1.4
+/** how far from the water's edge the bank eases down to the water line (m) */
+export const BANK = 1.5
 
 export const gentle = (x: number, z: number) => noise(x * 0.02 + 11, z * 0.02) * 0.5 + noise(x * 0.07, z * 0.07 + 4) * 0.15
 
@@ -29,9 +31,12 @@ export function padFor(x0: number, z0: number, x1: number, z1: number, ease = 18
   return { x0, z0, x1, z1, y: gentle((x0 + x1) / 2, (z0 + z1) / 2), ease }
 }
 
-/** `water(x, z)`: 0–1, how much of a place is water (the ground map's alpha); `pads`: flat pads under landmarks */
-export function heightFn(water: Height, pads: readonly Pad[] = []): Height {
+/** `shore(x, z)`: the signed distance to the nearest shore (m, < 0 in the water: the ground map's `shore`); `pads`:
+ * flat pads under landmarks */
+export function heightFn(shore: Height, pads: readonly Pad[] = []): Height {
   return (x, z) => {
+    const d = shore(x, z)
+    if (d <= 0) return WATER
     const past = Math.max(Math.abs(x), Math.abs(z)) - PLOT / 2
     const k = THREE.MathUtils.smoothstep(past, 4, 20)
     let base = k < 1 ? hills(x, z) * (1 - k) + gentle(x, z) * k : gentle(x, z)
@@ -39,7 +44,8 @@ export function heightFn(water: Height, pads: readonly Pad[] = []): Height {
       const d = Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.z0 - z, 0, z - p.z1))
       if (d < p.ease) base += (p.y - base) * (1 - THREE.MathUtils.smoothstep(d, 0, p.ease))
     }
-    return base - THREE.MathUtils.smoothstep(water(x, z), 0.15, 0.7) * BASIN
+    // (the roll is never below 0, so the bank only ever rises from the water)
+    return d >= BANK ? base : WATER + (base - WATER) * THREE.MathUtils.smoothstep(d, 0, BANK)
   }
 }
 

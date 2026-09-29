@@ -43,14 +43,17 @@ export const C: Look = {
       float m = wn(P * 0.09) * 0.65 + wn(P * 0.37 + 5.3) * 0.35;
       vec3 c = mix(vec3(0.238, 0.565, 0.761), vec3(0.076, 0.314, 0.604), smoothstep(0.3, 0.7, m));
       // three sheets over one another toward the middle, edges at 2, 6 and 12 m from the shore, torn (wobbled by the
-      // noise, so a pixel's edge is spread by the wobble's slope too); the overlap's edge a touch darker, up close
+      // noise, so a pixel's edge is spread by the wobble's slope too); the overlap's edge a touch darker, up close. Each
+      // narrowing to an end where a channel hasn't room for it (parkBandEdge), so a narrow channel holds no scraps
       float wob = (wn(P * 0.45 + 2.0) - 0.5) * 1.6;
       float x = depth + wob;
       float aa = px * 1.5 + 0.01;
       float rimK = 1.0 - smoothstep(0.05, 0.3, px);
+      float r = max(1.5, 3.0 * px);
       vec3 tint = vec3(0.74, 0.83, 0.92);
       for (int i = 0; i < 3; i++) {
         float e = i == 0 ? 2.0 : i == 1 ? 6.0 : 12.0;
+        e = parkBandEdge(P, depth, e, r);
         c *= mix(vec3(1.0), tint, smoothstep(e - aa, e + aa, x));
         c *= 1.0 - 0.2 * rimK * (1.0 - smoothstep(0.05, 0.05 + aa, abs(x - e - 0.06)));
       }

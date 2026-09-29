@@ -1,6 +1,6 @@
 // PROTOTYPE — look A, "today's, sharpened" (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §5): paths and
 // plazas are the cantera stones they were, now with a crisp edge and a thin mortar line at it; avenues are grey card
-// with a faint fibre; the water is blue with a pale shore band (water.tsx).
+// with a faint fibre; the water is blue with a pale shore band (drawn by the ground: groundMaterial.ts).
 import type { Look } from './types'
 
 export const A: Look = {

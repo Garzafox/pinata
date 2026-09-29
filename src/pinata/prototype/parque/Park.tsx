@@ -1,6 +1,7 @@
 // PROTOTYPE — Parque Fundidora, the real park at real scale (docs/superpowers/specs/2026-09-26-fundidora-park-design.md).
 // Loads the park's data, then shows it top-down (?map=1) or as the world the gardener walks: the ground as one patch
-// drawn at every quadtree node round the camera (terrain.tsx), the sky and the mountains at their real bearings, and
+// drawn at every quadtree node round the camera (terrain.tsx), its water and beaches painted by its own shader from the
+// shore map (groundMaterial.ts), the sky and the mountains at their real bearings, and
 // the perf panel (P). The sky and light are the game's time of day (../cielo: the sun by day, the moon by night, the
 // mountains shaded with it), set from the panel bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always
 // runs at noon. T runs dusk or dawn, N switches the night look (photo / storybook).
@@ -36,7 +37,7 @@ import { FlyCam } from './fly'
 import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
 import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
-import type { GroundMap } from './groundMap'
+import { BEACH, type GroundMap } from './groundMap'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
@@ -49,7 +50,6 @@ import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
-import { ParkWater } from './water'
 import s from './Park.module.css'
 
 /** the ground's looks (?look=): A cantera, B cut paper, C inked (a few lines of GLSL each, so all three are bundled) */
@@ -119,7 +119,7 @@ function Scene({
   groundLook: LookKey
 }) {
   const { park, ground, landmarks } = loaded
-  const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.sample(3, x, z), landmarks.map((l) => l.pad))), [ground, landmarks])
+  const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.map((l) => l.pad))), [ground, landmarks])
   const zones = useMemo(() => landmarks.map((l) => new LandmarkZone({ key: l.def.key, origin: l.origin, radius: l.radius, ground: height })), [landmarks, height])
   const normal = useMemo(() => normalFn(height), [height])
   const leaf = useMemo(() => parkGroundMaterial(flat, ground, looks[groundLook]), [flat, ground, groundLook])
@@ -133,7 +133,7 @@ function Scene({
   const bare = (x: number, z: number, chance: number) =>
     !ground.contains(x, z) ||
     ground.sample(0, x, z) > 0.4 ||
-    ground.sample(3, x, z) > 0.1 ||
+    ground.shore(x, z) < BEACH ||
     (ground.sample(2, x, z) > 0.6 && chance < 0.6) ||
     (inPlot(x, z) && (plot.field.at(x, z) < WATER + 0.05 || plot.field.dugAt(x, z) > 0.04)) ||
     plot.blocked(x, z) ||
@@ -180,7 +180,7 @@ function Scene({
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={onTap} />
+        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} />
         {landmarks.map((l) => (
           <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
         ))}
@@ -280,8 +280,7 @@ function World({
   normal,
   material,
   terrain,
-  waterUniforms,
-  look,
+  uniforms,
   trees,
   lod,
   placed,
@@ -294,8 +293,7 @@ function World({
   normal: Normal
   material: THREE.Material
   terrain: THREE.Material
-  waterUniforms: ParkGroundUniforms
-  look: Look
+  uniforms: ParkGroundUniforms
   trees: TreeStyle
   lod: TreeLod
   placed: readonly HeroKey[]
@@ -305,8 +303,7 @@ function World({
   return (
     <>
       <Collar height={height} normal={normal} material={material} onTap={onTap} />
-      <Terrain map={map} material={terrain} uniforms={waterUniforms} bounds={park.bounds} onTap={onTap} />
-      <ParkWater park={park} uniforms={waterUniforms} look={look} />
+      <Terrain map={map} material={terrain} uniforms={uniforms} bounds={park.bounds} onTap={onTap} />
       <Buildings park={park} height={height} placed={placed} />
       <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />
       <Edge park={park} height={height} />

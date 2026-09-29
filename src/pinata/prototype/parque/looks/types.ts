@@ -1,6 +1,6 @@
 // PROTOTYPE — a look for the park's ground (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §5): how its
-// paths, plazas, avenues and water are drawn, as GLSL the ground's and the water's shaders take in. The maps say where
-// each edge is (groundMap.ts); a look says only what lies on either side of it.
+// paths, plazas, avenues and water are drawn, as GLSL the ground's shader takes in. The maps say where each edge is
+// (groundMap.ts); a look says only what lies on either side of it.
 export type LookKey = 'A' | 'B' | 'C'
 export const LOOKS: readonly LookKey[] = ['A', 'B', 'C']
 
@@ -21,8 +21,12 @@ export interface Look {
    *  fwidth, and no implicit-LOD texture lookups inside a look (textureLod only); anything like that is passed in, as
    *  px is. */
   ground: string
-  /** GLSL for the water's fragment (water.tsx), at file scope after its uniforms (uAreas, uMapRect, uClock, uNight,
-   *  uShade) and its noise (wh, wn): vec3 lookWater(vec2 P, float d, float px, float depth) — d: signed shore distance
-   *  (< 0 in the water), depth = −d, px the pixel's footprint (m) */
+  /** GLSL for the water, which the ground's fragment shader paints where the shore distance is < 0 (groundMaterial.ts),
+   *  at file scope after the ground's (so uAreas, uMapRect, uClock, uNight, uShade, the water's noise wh and wn,
+   *  and parkBandEdge are in scope; `fade` is parkFade, as for `ground`): vec3 lookWater(vec2 P, float d,
+   *  float px, float depth) — d: signed shore distance (< 0 in the water), depth = −d, px the pixel's footprint (m). It
+   *  runs in non-uniform control flow too: no derivatives, textureLod only. parkBandEdge(P, depth, D, r) gives where a
+   *  band from depth D in starts there: D where the channel is D + r deep at its middle, deeper where it isn't (the band
+   *  narrows to an end), for bands that must not break into slivers in a narrow channel. */
   water: string
 }

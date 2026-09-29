@@ -1,8 +1,8 @@
 // PROTOTYPE — look B, "cut paper" (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §5): paths and plazas
 // are pale card laid on the lawn, a thin darker kerb along each edge, the card's soft shadow on the lawn beside it and,
 // up close, its edge lifting a touch; avenues are darker card with a dashed centre line; the water is paper cut in
-// bands, paler at the shore and darker toward the middle (steps at 1, 4 and 10 m, each with a thin darker line), with
-// short drawn ripple strokes along the breeze.
+// bands, paler at the shore and darker toward the middle (steps at 1, 4 and 10 m, each with a thin darker line, each
+// narrowing to an end where a channel hasn't room for it), with short drawn ripple strokes along the breeze.
 import { AREA_RANGE, LINE_RANGE } from '../fields'
 import { PATH_HALF } from '../groundMap'
 import type { Look } from './types'
@@ -86,16 +86,22 @@ export const B: Look = {
       vec3 t2 = vec3(0.047, 0.238, 0.430);
       vec3 t3 = vec3(0.017, 0.109, 0.254);
       float h = 0.5 * px;
-      float s1 = smoothstep(1.0 - h, 1.0 + h, depth);
-      float s2 = smoothstep(4.0 - h, 4.0 + h, depth);
-      float s3 = smoothstep(10.0 - h, 10.0 + h, depth);
+      // each band's edge where the channel has room for it (parkBandEdge): narrowing to a point and ending where it
+      // hasn't (some metres, and a few pixels), so a channel only just deep enough holds no dashes along its middle
+      float r = max(1.5, 3.0 * px);
+      float e1 = parkBandEdge(P, depth, 1.0, r);
+      float e2 = parkBandEdge(P, depth, 4.0, r);
+      float e3 = parkBandEdge(P, depth, 10.0, r);
+      float s1 = smoothstep(e1 - h, e1 + h, depth);
+      float s2 = smoothstep(e2 - h, e2 + h, depth);
+      float s3 = smoothstep(e3 - h, e3 + h, depth);
       vec3 c = mix(mix(mix(t0, t1, s1), t2, s2), t3, s3);
       // each step's edge: a thin darker line (6 cm) on its deeper side, weakening to its share of a wider pixel
       float lw = 0.06;
       float lk = min(1.0, 1.5 * lw / px);
-      c = mix(c, t1 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - 1.0 - 0.5 * lw))) * lk);
-      c = mix(c, t2 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - 4.0 - 0.5 * lw))) * lk);
-      c = mix(c, t3 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - 10.0 - 0.5 * lw))) * lk);
+      c = mix(c, t1 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - e1 - 0.5 * lw))) * lk);
+      c = mix(c, t2 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - e2 - 0.5 * lw))) * lk);
+      c = mix(c, t3 * 0.62, (1.0 - smoothstep(lw, lw + px, abs(depth - e3 - 0.5 * lw))) * lk);
       // drawn ripples: a short pale stroke in some of the cells of a grid laid along the breeze, drifting slowly with
       // it, tapered at the ends; faded as they shrink under a pixel, and kept off the shallows
       float k = (1.0 - smoothstep(0.03, 0.12, px)) * smoothstep(1.5, 2.5, depth);

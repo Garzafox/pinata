@@ -1,23 +1,30 @@
 // PROTOTYPE — the park's ground paper: the jardín's own (../jardin/leafGround.ts: Briznas or Flecos on the flat, soil
-// on walls and where dug, sand at the water), with the park's maps (groundMap.ts) laid over it per pixel. Every edge is
-// a distance drawn crisp by the pixel's own footprint (its size on the ground), so paths, avenues and plazas stay one
-// clean line from the path to the sky: paths and plazas (the look's paving), avenues (the look's card), dry grass takes
-// straw colours, the ground under trees darkens toward soil. Outside the map, the city's ground is plain grey card. The
+// on walls and where dug; its sand by height only in the garden's own plot), with the park's maps (groundMap.ts) laid
+// over it per pixel. Every edge is a distance drawn crisp by the pixel's own footprint (its size on the ground), so
+// paths, avenues and plazas stay one clean line from the path to the sky: paths and plazas (the look's paving), avenues
+// (the look's card), dry grass takes straw colours, the ground under trees darkens toward soil, a beach along every
+// shore, and the water itself (the look's, with ripples, the sky's reflection and a glint): the ground lies flat at the
+// water line there (height.ts), so every shore line is the map's, fixed in the world however the terrain's triangles
+// morph. Outside the map, the city's ground is plain grey card. The
 // far colour (what everything fades to with distance) follows the same edges: once the far swatches are baked
 // (swatches.ts: this same shader in bake mode, photographing each surface), it is those swatches, mixed by the maps.
 // The terrain's copy (terrain.tsx) builds its own vertices: each is a place on a quadtree node's grid (cdlod.ts), slid
 // toward the coarser grids by distance and lifted to the height map, and each pixel takes its normal from that map.
 import * as THREE from 'three'
+import { CIELO } from '../cielo/uniforms'
 import { type FlatKey, leafMaterial } from '../jardin/leafGround'
+import { SPAN } from '../jardin/terrain'
 import { EYE_HEIGHT, HOLE, LEAF, MORPH, PATCH, RANGE, ROOT, SKIRT } from './cdlod'
 import { AREA_RANGE, LINE_RANGE } from './fields'
-import { type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
+import { BEACH, type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
 import type { Look } from './looks/types'
 import { SURFACES as LAYERS, SWATCH_M } from './swatches'
 
 export interface ParkGroundUniforms {
   uLines: { value: THREE.Texture }
   uAreas: { value: THREE.Texture }
+  /** the water's depth at its channel's middle (groundMap.ts' room) */
+  uRoom: { value: THREE.Texture }
   uHeight: { value: THREE.Texture }
   uMapRect: { value: THREE.Vector4 }
   uHRect: { value: THREE.Vector4 }
@@ -27,6 +34,10 @@ export interface ParkGroundUniforms {
   uSwatches: { value: THREE.DataArrayTexture }
   uSwatchOn: { value: number }
   uSurface: { value: number }
+  /** the sky's (../cielo): the ripples' clock, and the night and shade the water's reflection takes */
+  uClock: { value: number }
+  uNight: { value: number }
+  uShade: { value: THREE.Color }
   [k: string]: { value: unknown }
 }
 
@@ -85,6 +96,29 @@ const DECODE = /* glsl */ `
   uniform sampler2DArray uSwatches;
   uniform float uSwatchOn;
   uniform float uSurface;
+  // leafGround's sand and pond earth are by height: only in the garden's own plot (its dug pond under the jardín's water
+  // plane); the park's beach and water are by the shore map
+  bool parkJardin(vec2 p) { return max(abs(p.x), abs(p.y)) < ${(SPAN / 2 + 0.5).toFixed(1)}; }
+  // the water: the sky's uniforms, and the water's noise (the look's lookWater and the ripples)
+  uniform float uClock;
+  uniform float uNight;
+  uniform vec3 uShade;
+  float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float wn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(wh(i), wh(i + vec2(1, 0)), u.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), u.x), u.y); }
+  // where a band of water from depth D inward starts at P (depth there: its distance in from the shore): at D where
+  // the channel is D + r deep at its middle (the room map, from the polygons themselves); where it's shallower, deeper
+  // in by half as much again as it falls short, so the band narrows to a point and ends cleanly, instead of a sliver
+  // along a channel only just deep enough, beading as the distance bytes wobble round D
+  uniform sampler2D uRoom;
+  float parkBandEdge(vec2 P, float depth, float D, float r) {
+    float m = textureLod(uRoom, parkUv(P), 0.0).r * ${AREA_RANGE.toFixed(1)};
+    return D + 1.5 * max(D + r - m, 0.0);
+  }
+  // how much of the pixel is water, and the water's normal (world): set in main(), read at the roughness, the normal
+  // and the sky's reflection
+  float parkWet = 0.0;
+  vec3 parkWaterN = vec3(0.0, 1.0, 0.0);
 `
 
 const SURFACES = /* glsl */ `
@@ -98,7 +132,7 @@ const SURFACES = /* glsl */ `
     else if (k == 2) leafCol = parkShaded(leafCol, P);
     else if (k == 3) leafCol = lookPath(P, -1.0, w, nB);
     else if (k == 4) leafCol = lookRoad(P, -3.0, 6.0, w, nB);
-    else if (k == 5) leafCol = uPal[6] * (0.9 + T.h * 0.2);
+    else if (k == 5) leafCol = mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85);
     far = leafCol;
   }
   #else
@@ -116,8 +150,9 @@ const SURFACES = /* glsl */ `
     vec2 gy = max(abs(parkLineC(P + dPy) - c), abs(c - parkLineC(P - dPy)));
     vec2 wLine = sqrt(gx * gx + gy * gy) + 1e-4;
     float wArea = length(vec2(dFdx(s.area), dFdy(s.area))) + 1e-4;
-    // the shore's sand is the near's own (leafGround: below the water line + 16 cm), by the pixel's footprint in height
-    float wSand = length(vec2(dFdx(vWPos.y), dFdy(vWPos.y))) + 1e-4;
+    float wWater = length(vec2(dFdx(s.water), dFdy(s.water))) + 1e-4;
+    // the pixel's footprint along x and along z (m), for the water's look and its ripples
+    float pxW = max(length(vec2(dPx.x, dPy.x)), length(vec2(dPx.y, dPy.y))) + 1e-4;
     // the far swatches' coordinates, at two scales, the second turned and offset so the repeat never lines up, with
     // their footprints (the lookups sit in branches, so they take their gradients from here). v runs to −z, as the
     // bake's camera saw it, so the swatch isn't a mirror image of the near paper.
@@ -143,6 +178,13 @@ const SURFACES = /* glsl */ `
       float shadeK = smoothstep(0.35, 0.8, s.shade + jit);
       leafCol = mix(leafCol, parkShaded(leafCol, P), shadeK);
       far = mix(far, far * 0.75, s.shade);
+      // the beach: a band along every shore by the shore map, crisp by the pixel, the same near and far (the far
+      // swatch is this very sand, baked); paths cross it
+      float beach = parkCover(s.water - ${BEACH.toFixed(2)}, wWater);
+      if (beach > 0.0) {
+        leafCol = mix(leafCol, mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85), beach);
+        far = mix(far, mix(far, uPal[6], 0.85), beach);
+      }
       // paving: paths and plazas, then avenues over them, each by its own edge; the look draws only where it shows
       float pave = max(parkStrip(s.pathC, s.pathH - jit, wLine.x), parkCover(s.area + jit, wArea));
       float road = parkStrip(s.roadC, s.roadH - jit, wLine.y);
@@ -181,13 +223,31 @@ const SURFACES = /* glsl */ `
         vec3 fFar = SW(0.0);
         if (dryF > 0.0) fFar = mix(fFar, SW(1.0), dryF);
         if (shadeF > 0.0) fFar = mix(fFar, SW(2.0), shadeF);
-        float sand = parkCover(vWPos.y - (uWater + 0.16), wSand);
-        if (sand > 0.0) fFar = mix(fFar, SW(5.0), sand);
+        if (beach > 0.0) fFar = mix(fFar, SW(5.0), beach);
         if (pave > 0.0) fFar = mix(fFar, SW(3.0), pave);
         if (road > 0.0) fFar = mix(fFar, SW(4.0), road);
         // a slow macro tone (mowing-stripe-like on lawns), so a far lawn reads as a lawn, not a tile
         float macro = 0.93 + 0.07 * lnoise(P * 0.012) + 0.03 * sin(dot(P, vec2(0.06, 0.02)));
         far = fFar * macro;
+      }
+      // the water, over everything (a path running into it ends at the shore line), its edge the map's shore, crisp by
+      // the pixel; the same colour near and far, so no ring where the near fades out
+      parkWet = parkCover(s.water, wWater);
+      if (parkWet > 0.0) {
+        vec3 cW = lookWater(P, s.water, pxW, -s.water);
+        leafCol = mix(leafCol, cW, parkWet);
+        far = mix(far, cW, parkWet);
+        // ripples: two slow layers, as a tilt; faded as they shrink under a few pixels (far: calm, with glints)
+        float t = uClock;
+        vec2 q1 = P * 0.35 + vec2(t * 0.05, t * 0.03);
+        vec2 q2 = P * 0.9 - vec2(t * 0.04, -t * 0.06);
+        float e = 0.05;
+        vec2 g1 = vec2(wn(q1 + vec2(e, 0.0)) - wn(q1 - vec2(e, 0.0)), wn(q1 + vec2(0.0, e)) - wn(q1 - vec2(0.0, e))) / (2.0 * e);
+        vec2 g2 = vec2(wn(q2 + vec2(e, 0.0)) - wn(q2 - vec2(e, 0.0)), wn(q2 + vec2(0.0, e)) - wn(q2 - vec2(0.0, e))) / (2.0 * e);
+        float k1 = 1.0 - smoothstep(0.15, 0.6, pxW * 0.35);
+        float k2 = 1.0 - smoothstep(0.15, 0.6, pxW * 0.9);
+        vec2 g = g1 * 0.06 * k1 + g2 * 0.03 * k2;
+        parkWaterN = normalize(vec3(-g.x, 1.0, -g.y));
       }
     }
     #undef SW
@@ -255,6 +315,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
   const uniforms: ParkGroundUniforms = {
     uLines: { value: tex.lines },
     uAreas: { value: tex.areas },
+    uRoom: { value: tex.room },
     uHeight: { value: tex.height },
     uMapRect: { value: new THREE.Vector4(map.rect.x0, map.rect.z0, map.grid.w * map.grid.cell, map.grid.h * map.grid.cell) },
     uHRect: { value: new THREE.Vector4(map.hgrid.x0, map.hgrid.z0, map.hgrid.w * map.hgrid.cell, map.hgrid.h * map.hgrid.cell) },
@@ -262,6 +323,9 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     uSwatchOn: { value: 0 },
     uSurface: { value: 0 },
     uRange: { value: [...RANGE] },
+    uClock: CIELO.uniforms.uClock,
+    uNight: CIELO.uniforms.uNight,
+    uShade: CIELO.uniforms.uShade,
   }
   const make = (kind: 'ground' | 'bake' | 'terrain') => {
     const m = leafMaterial(flat).material
@@ -320,7 +384,9 @@ const FAR_DEFAULTS = /* glsl */ `
 function patch(f: string, look: Look) {
   // at file scope, just before main(): leafGround's helpers (lh, lnoise, soilAt, stoneAt, the flat pattern) are all
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
-  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\nvoid main() {`)
+  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\nvoid main() {`)
+  // leafGround's sand and pond earth by height: the garden's plot only (the park's are by the shore map, below)
+  for (const y of ['0.16', '0.02']) f = swap(f, `if (vWPos.y < uWater + ${y})`, `if (parkJardin(vWPos.xz) && vWPos.y < uWater + ${y})`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'
   // (in bake mode the near look is what's photographed, however far the bake's camera)
   f = swap(f, FADE, `${FADE}\n#ifdef PARK_BAKE\nfade = 0.0;\n#endif\nparkFade = fade;`)
@@ -328,8 +394,44 @@ function patch(f: string, look: Look) {
   f = swap(f, MIX, `${SURFACES}\n${MIX}`)
   // bake mode's output is the albedo, unlit (the scene's lights and the time of day light the swatches where they're drawn)
   const OUT = '#include <opaque_fragment>'
-  return swap(f, OUT, `#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);\n#else\n${OUT}\n#endif`)
+  f = swap(f, OUT, `#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);\n#else\n${OUT}\n#endif`)
+  // the water: its low roughness (the sun and the moon glint on it), its rippled normal, and the sky it reflects
+  const ROUGH = '#include <roughnessmap_fragment>'
+  f = swap(f, ROUGH, `${ROUGH}\nroughnessFactor = mix(roughnessFactor, 0.18, parkWet);`)
+  const NORMAL = 'normal = normalize((viewMatrix * vec4(leafN, 0.0)).xyz);'
+  f = swap(f, NORMAL, `${NORMAL}\nif (parkWet > 0.0) normal = normalize(mix(normal, (viewMatrix * vec4(parkWaterN, 0.0)).xyz, parkWet));`)
+  const FOG = '#include <fog_fragment>'
+  return swap(f, FOG, `${SKY}\n${FOG}`)
 }
+
+/**
+ * the sky the water reflects, by Fresnel on its rippled normal (near, ripples catch it on their slopes; far, where
+ * they've faded, the water is a calm sheet): the horizon's colour (the fog's) low, a zenith tint higher. The game's
+ * day sky is peach, which would turn the lake to milk, so the zenith tint is a paper blue by day, taking the horizon's
+ * gold as uShade warms (golden hour, dusk), and the night's deep blue by uNight; the reflection is fainter by day (blue
+ * water with a sheen) and full once the sky has colour.
+ */
+const SKY = /* glsl */ `
+  #ifndef PARK_BAKE
+  if (parkWet > 0.0) {
+    vec3 V = normalize(cameraPosition - vWPos);
+    float fres = pow(1.0 - max(dot(V, parkWaterN), 0.0), 5.0);
+    vec3 R = reflect(-V, parkWaterN);
+    #ifdef USE_FOG
+      vec3 horizon = fogColor;
+    #else
+      vec3 horizon = uShade;
+    #endif
+    // warm: 0 under a white (noon) or blue (night) shade, 1 at golden hour's #f6d2bc
+    float warm = clamp((1.0 - uShade.b / max(uShade.r, 1e-3)) * 2.2, 0.0, 1.0);
+    float night = smoothstep(0.3, 0.9, uNight);
+    vec3 zenith = mix(mix(vec3(0.33, 0.58, 0.79), horizon, warm * 0.85), vec3(0.01, 0.023, 0.133), night);
+    vec3 sky = mix(horizon, zenith, smoothstep(0.0, 0.3, R.y));
+    float k = mix(0.01 + 0.28 * fres, 0.12 + 0.75 * fres, max(warm, night * 0.5));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, sky, k * parkWet);
+  }
+  #endif
+`
 
 /** the terrain's vertices (leafGround's vertex shader, after its own patch): three's object normal and position become
  * the node's slid and lifted vertex; leafGround's lines after '#include <begin_vertex>' (vWPos, vWN) stay after it */

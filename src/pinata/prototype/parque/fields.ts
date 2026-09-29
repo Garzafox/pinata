@@ -136,6 +136,102 @@ export function polygonSdf(g: Grid, rings: Ring[], range: number) {
   return out
 }
 
+/**
+ * how deep the water a texel lies in gets, at the middle of its channel: from each texel inside the polygons (the SDF
+ * < 0) a climb away from the nearest edge (the distance's own slope, exact) until the distance stops growing (the
+ * channel's middle), its distance there (≤ range); then each texel within two of the water takes the deepest of the
+ * water texels round it, so a read between texels at the shore finds the channel's, not the land's 0; eased over a few
+ * texels. The shader draws a band of water only where the channel is deep enough to hold it, from this
+ * (groundMaterial.ts' parkBandEdge), so a band ends cleanly in a narrowing channel instead of beading along it.
+ */
+export function ridgeDepth(g: Grid, rings: Ring[], sdf: Float32Array, range: number) {
+  const segs: number[] = []
+  for (const r of rings) for (let k = 0; k < r.length; k++) segs.push(r[k]![0], r[k]![1], r[(k + 1) % r.length]![0], r[(k + 1) % r.length]![1])
+  const sa = new Float32Array(segs)
+  const b = new Buckets(g, range, sa)
+  // the distance to the nearest edge and the nearest point on it
+  const near = { d: 0, x: 0, z: 0 }
+  const nearest = (x: number, z: number) => {
+    near.d = range
+    near.x = x
+    near.z = z
+    b.near(x, z, (s) => {
+      const ax = sa[s * 4]!
+      const az = sa[s * 4 + 1]!
+      const dx = sa[s * 4 + 2]! - ax
+      const dz = sa[s * 4 + 3]! - az
+      const l2 = dx * dx + dz * dz
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0
+      const d = Math.hypot(x - ax - t * dx, z - az - t * dz)
+      if (d < near.d) {
+        near.d = d
+        near.x = ax + t * dx
+        near.z = az + t * dz
+      }
+    })
+    return near
+  }
+  const deep = new Float32Array(g.w * g.h)
+  for (let j = 0; j < g.h; j++)
+    for (let i = 0; i < g.w; i++) {
+      const k = j * g.w + i
+      if (sdf[k]! >= 0) continue
+      let x = g.x0 + (i + 0.5) * g.cell
+      let z = g.z0 + (j + 0.5) * g.cell
+      let { d, x: qx, z: qz } = nearest(x, z)
+      let step = 0.5
+      while (d < range && step > 0.06) {
+        const l = Math.hypot(x - qx, z - qz)
+        if (l < 1e-6) break
+        const nx = x + ((x - qx) / l) * step
+        const nz = z + ((z - qz) / l) * step
+        const n = nearest(nx, nz)
+        if (n.d > d + step * 0.25) [x, z, d, qx, qz] = [nx, nz, n.d, n.x, n.z]
+        else step /= 2
+      }
+      deep[k] = Math.min(d, range)
+    }
+  const out = deep.slice()
+  const wet = new Uint8Array(g.w * g.h)
+  for (let j = 0; j < g.h; j++)
+    for (let i = 0; i < g.w; i++) {
+      if (sdf[j * g.w + i]! < 0) {
+        wet[j * g.w + i] = 1
+        continue
+      }
+      let m = 0
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const a = i + di
+          const c = j + dj
+          if (a >= 0 && c >= 0 && a < g.w && c < g.h && sdf[c * g.w + a]! < 0) m = Math.max(m, deep[c * g.w + a]!)
+        }
+      if (m > 0) wet[j * g.w + i] = 1
+      out[j * g.w + i] = m
+    }
+  // then eased over 5 × 5 texels (the water's and its rim's only), so where a narrow channel opens into a wider one the
+  // depth ramps over ten metres and a band narrows to a point along it, instead of jumping from texel to texel
+  const blur = (src: Float32Array, di: number, dj: number) => {
+    const dst = new Float32Array(src.length)
+    for (let j = 0; j < g.h; j++)
+      for (let i = 0; i < g.w; i++) {
+        if (!wet[j * g.w + i]) continue
+        let sum = 0
+        let n = 0
+        for (let t = -2; t <= 2; t++) {
+          const a = i + t * di
+          const c = j + t * dj
+          if (a < 0 || c < 0 || a >= g.w || c >= g.h || !wet[c * g.w + a]) continue
+          sum += src[c * g.w + a]!
+          n++
+        }
+        dst[j * g.w + i] = sum / n
+      }
+    return dst
+  }
+  return blur(blur(out, 1, 0), 0, 1)
+}
+
 export const encodeUnsigned = (v: number, max: number) => Math.round(Math.max(0, Math.min(1, v / max)) * 255)
 export const decodeUnsigned = (b: number, max: number) => (b / 255) * max
 export const encodeSigned = (v: number, range: number) => Math.round(128 + Math.max(-1, Math.min(1, v / range)) * 127)
@@ -164,10 +260,9 @@ export function heightGrid(g: Grid, height: (x: number, z: number) => number) {
 
 /**
  * the height at each texel centre as the mean of the function at the texel's four corners, as half floats: a box over
- * the cell, so a basin's edge (1.4 m down over half a metre) steps down over a texel or two instead of all at once,
- * and the finest triangles through these values draw the shore as smoothly as a bilinear read between centres half a
- * cell over did (the ground as it was drawn before the grid moved onto the terrain's vertices). One evaluation a corner,
- * two rows held at a time.
+ * the cell, so a bank (down to the water line over a metre and a half) eases down over a texel or two instead of all
+ * at once, as smoothly as a bilinear read between centres half a cell over would draw it. One evaluation a corner, two
+ * rows held at a time.
  */
 export function heightGridBoxed(g: Grid, height: (x: number, z: number) => number) {
   const out = new Uint16Array(g.w * g.h)

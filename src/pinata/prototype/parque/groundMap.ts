@@ -3,10 +3,12 @@
 //   lines   RGBA8, 2 m over the map: the nearest path centreline's distance and half-width, the nearest avenue's
 //   areas   RGBA8, 2 m over the map: signed distance to plazas and parking, to the shore; dry grass; tree shade (under
 //           the trees actually placed, each crown a soft disk, so shade and bare ground are only where a tree stands)
-//   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the basins, the pads),
-//           its texel centres on the terrain's finest vertices (cdlod.ts)
+//   room    R8, 2 m over the map: how deep the water gets at the middle of each channel (fields.ts' ridgeDepth), so
+//           the looks' bands of water end cleanly where a channel narrows
+//   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the water flat at the
+//           water line with its banks, the pads), its texel centres on the terrain's finest vertices (cdlod.ts)
 // and a walk grid a bit a metre. The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
-// (`sample`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it: `heightAt` is the
+// (`sample`, `shore`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it: `heightAt` is the
 // finest terrain's own triangles, exactly.
 import * as THREE from 'three'
 import { HEIGHT, KINDS, type TreeKind } from '../arboles/types'
@@ -28,6 +30,7 @@ import {
   lineField,
   packBits,
   polygonSdf,
+  ridgeDepth,
 } from './fields'
 import { LEAF, PATCH, ROOT } from './cdlod'
 import { type Rect, inside } from './geo'
@@ -38,6 +41,9 @@ const CELL = 2
 /** max half-widths the bytes hold: paths, avenues (m) */
 export const PATH_HALF = 8
 export const ROAD_HALF = 16
+/** the beach: a band this wide (m) along every shore, outside the water's edge (the ground's shader draws it by the
+ * shore distance; no grass grows on it) */
+export const BEACH = 1.2
 
 /** each kind's shade radius at the garden's height (m): 0.6 of its impostor's widest half (impostors.ts' fit, read
  * from the live park: sabino 3.71, encino 4.18, anacahuita 2.63, palo verde 3.99; that half is the widest of every
@@ -82,7 +88,7 @@ export interface CoverClasses {
 }
 
 export class GroundMap {
-  private tex: { lines: THREE.DataTexture; areas: THREE.DataTexture; height: THREE.DataTexture } | null = null
+  private tex: { lines: THREE.DataTexture; areas: THREE.DataTexture; room: THREE.DataTexture; height: THREE.DataTexture } | null = null
   private readonly hAt: (x: number, z: number) => number
   constructor(
     readonly rect: Rect,
@@ -93,6 +99,8 @@ export class GroundMap {
     readonly heights: Uint16Array,
     readonly walkGrid: Grid,
     readonly walk: Uint8Array,
+    /** the water's depth at its channel's middle, a byte a texel of the map's grid (0–AREA_RANGE) */
+    readonly room: Uint8Array = new Uint8Array(grid.w * grid.h),
   ) {
     this.hAt = halfGrid(hgrid, heights)
   }
@@ -113,6 +121,13 @@ export class GroundMap {
     return cover(Math.min(path, road, area))
   }
 
+  /** the signed distance to the nearest shore (m, < 0 in the water; ± AREA_RANGE at most), bilinear; far outside the
+   * map */
+  shore(x: number, z: number) {
+    if (!this.contains(x, z)) return AREA_RANGE
+    return decodeSigned(bilinear(this.grid, this.areas, 4, 1, x, z), AREA_RANGE)
+  }
+
   walkable(x: number, z: number) {
     const g = this.walkGrid
     const i = Math.floor((x - g.x0) / g.cell)
@@ -130,8 +145,8 @@ export class GroundMap {
     if (!this.tex) {
       // no mipmaps: a mip averages distances (a thin path's centreline reads farther than it is, and fades or beads by
       // how it lies on the texels); the shader filters each edge by the pixel's own footprint instead
-      const rgba = (data: Uint8Array) => {
-        const t = new THREE.DataTexture(data, this.grid.w, this.grid.h, THREE.RGBAFormat)
+      const rgba = (data: Uint8Array, format: THREE.PixelFormat = THREE.RGBAFormat) => {
+        const t = new THREE.DataTexture(data, this.grid.w, this.grid.h, format)
         t.magFilter = t.minFilter = THREE.LinearFilter
         t.generateMipmaps = false
         t.needsUpdate = true
@@ -141,7 +156,7 @@ export class GroundMap {
       height.magFilter = height.minFilter = THREE.LinearFilter
       height.generateMipmaps = false
       height.needsUpdate = true
-      this.tex = { lines: rgba(this.lines), areas: rgba(this.areas), height }
+      this.tex = { lines: rgba(this.lines), areas: rgba(this.areas), room: rgba(this.room, THREE.RedFormat), height }
     }
     return this.tex
   }
@@ -149,7 +164,8 @@ export class GroundMap {
   get bytes() {
     const map = this.grid.w * this.grid.h * 4
     const h = this.hgrid.w * this.hgrid.h * 2
-    return { gpu: map * 2 + h, cpu: map * 2 + h + this.walk.length }
+    const room = this.room.length
+    return { gpu: map * 2 + room + h, cpu: map * 2 + room + h + this.walk.length }
   }
 
   dispose() {
@@ -179,7 +195,10 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   const paths = lineField(g, park.paths.filter((p) => p.line.length > 1).map((p) => ({ line: p.line, half: p.width / 2 })), LINE_RANGE)
   const roads = lineField(g, park.roads.filter((r) => r.line.length > 1).map((r) => ({ line: r.line, half: r.width / 2 })), LINE_RANGE)
   const areas = polygonSdf(g, park.areas.map((a) => a.ring), AREA_RANGE)
-  const water = polygonSdf(g, park.water.flatMap((w) => [w.ring, ...w.holes]), AREA_RANGE)
+  const waterRings = park.water.flatMap((w) => [w.ring, ...w.holes])
+  const water = polygonSdf(g, waterRings, AREA_RANGE)
+  const deep = ridgeDepth(g, waterRings, water, AREA_RANGE)
+  const room = Uint8Array.from(deep, (d) => encodeUnsigned(d, AREA_RANGE))
   const shadeOf = crownShade(g, park.trees)
   // the cover's 2 m classes, smoothed a cell (a 3 × 3 box), as the dry fraction
   const cls = (i: number, j: number, c: number) => {
@@ -203,14 +222,14 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
       area[k * 4 + 2] = Math.round((dry / 9) * 255)
       area[k * 4 + 3] = Math.round(shadeOf[k]! * 255)
     }
-  // the height over everything drawn, from the exact function on these very bytes' water
-  const waterAt = (x: number, z: number) =>
-    x < rect.x0 || z < rect.z0 || x >= rect.x1 || z >= rect.z1 ? 0 : cover(decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE))
+  // the height over everything drawn, from the exact function on these very bytes' shore distance
+  const shoreAt = (x: number, z: number) =>
+    x < rect.x0 || z < rect.z0 || x >= rect.x1 || z >= rect.z1 ? AREA_RANGE : decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE)
   // its texel centres on the finest terrain's vertices (ROOT + k·2 m), so each vertex reads a texel as it is and
-  // heightAt (the same triangles through those values) is the drawn ground; each texel the mean over its cell, so the
-  // shores stay as smooth as they were drawn
+  // heightAt (the same triangles through those values) is the drawn ground; each texel the mean over its cell, so a
+  // bank eases down to the water over a texel or two
   const hgrid = gridOnLattice(park.bounds, LEAF / PATCH, ROOT.x0, ROOT.z0)
-  const heights = heightGridBoxed(hgrid, heightFn(waterAt, pads))
+  const heights = heightGridBoxed(hgrid, heightFn(shoreAt, pads))
   // walkable: the walk ring, less buildings (not the city's), water and avenues, a bit a metre. The ring by a scanline
   // pass and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
   const wg = gridOver(rect, 1)
@@ -231,11 +250,13 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
       if (ring[k]! >= 0 || built[k]) return false
       const x = wg.x0 + i + 0.5
       const z = wg.z0 + j + 0.5
-      if (decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE) < 0) return false
+      // the whole cell on land (its centre over half its diagonal from the water): the water is painted to the shore
+      // line exactly, so a cell reaching past it would let the gardener stand with its feet in the water
+      if (decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE) < 0.75) return false
       return decodeUnsigned(bilinear(g, lines, 4, 2, x, z), LINE_RANGE) - decodeUnsigned(bilinear(g, lines, 4, 3, x, z), ROAD_HALF) >= 0
     },
     wg.w,
     wg.h,
   )
-  return new GroundMap(rect, g, lines, area, hgrid, heights, wg, walk)
+  return new GroundMap(rect, g, lines, area, hgrid, heights, wg, walk, room)
 }

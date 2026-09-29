@@ -1,11 +1,12 @@
 // PROTOTYPE tooling — fixed views of the park for before/after (docs/superpowers/plans/2026-09-29-park-far-ground.md):
 // near (third person on the round plaza's ring by Lago Aceración's west end), shore (the lake up close, just off its south
-// shore), fly (a grazing look over the lake), top (straight down from 240 m, east up, over the lake's west end and the
-// round plaza west of it: the user's own view) and road (the avenue north of the lake, from 25 m up), at each ?time, for
-// a ?look; prints the ground map's bytes, the far swatches' atlas and their total, the renderer's memory, and the
-// ground's and edge's triangles (the perf panel's rows).
+// shore), edge (the gardener's eye on the bank of that shore, looking out over the water's edge), fly (a grazing look
+// over the lake), top (straight down from 240 m, east up, over the lake's west end and the round plaza west of it: the
+// user's own view) and road (the avenue north of the lake, from 25 m up), at each ?time, for a ?look; prints the ground
+// map's bytes, the far swatches' atlas and their total, the renderer's memory, and the ground's and edge's triangles
+// (the perf panel's rows). For the ground in motion, motion.mjs.
 // usage: OUT=dir node scripts/parque/shots.mjs [http://localhost:3003] [--look=A] [--times=12,18.5] [--aa=0]
-//        [--views=near,shore,fly,top,road]
+//        [--views=near,shore,edge,fly,top,road]
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -80,9 +81,15 @@ for (const t of times) {
       }
     }
     const sy = window.__groundMap?.heightAt(sc[0], sc[1]) ?? 0
+    // edge: the gardener's eye on the bank (4 m back from the lake's south shore, below the open water's middle),
+    // looking out over the water's edge
+    let ez = sc[1]
+    while (window.__groundMap && window.__groundMap.shore(sc[0], ez) < 4) ez += 0.5
+    const ey = window.__groundMap?.heightAt(sc[0], ez) ?? 0
     return [
       { name: 'near', cam: [south[0], y + 2.4, south[1]], target: [south[0] + 14, y, south[1] - 12] },
       { name: 'shore', cam: [sc[0], sy + 3, sc[1]], target: [sc[0], sy - 1, sc[1] - 30] },
+      { name: 'edge', cam: [sc[0] - 3, ey + 1.6, ez], target: [sc[0] + 6, ey - 0.6, ez - 14] },
       { name: 'fly', cam: [lx - 80, 40, lz - 80], target: [lx, 0, lz] },
       // the user's own view: straight down, east up (the lake's west end top, the round plaza below it), ~200 × 320 m
       { name: 'top', cam: [tip[0] - 20.1, 240, tip[1] - 10], target: [tip[0] - 20, 0, tip[1] - 10] },
@@ -94,7 +101,7 @@ for (const t of times) {
     await page.evaluate((v) => {
       const { camera, controls } = window.__jardin
       // the near view looks along the ground, lower than the orbit's usual limit
-      controls.maxPolarAngle = v.name === 'near' || v.name === 'shore' ? 1.56 : 1.45
+      controls.maxPolarAngle = v.name === 'near' || v.name === 'shore' || v.name === 'edge' ? 1.56 : 1.45
       camera.position.set(...v.cam)
       controls.target.set(...v.target)
       controls.update()
