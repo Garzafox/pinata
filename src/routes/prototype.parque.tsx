@@ -4,7 +4,9 @@
 // ?map=1 the park's data from above · ?flat=B (Briznas) or C (Flecos): the lawn's paper, by default Briznas on a desktop
 // and Flecos on a phone, as in the jardín · ?bench=1 a timed meadow, walk and fly-over for phones · ?trees=C the trees
 // as crepe pompoms (C) instead of the garden's crepe fringe (A) ·
-// ?lod=meshes the far trees as the old mesh levels instead of impostors.
+// ?lod=meshes the far trees as the old mesh levels instead of impostors · ?time=18.5 the hour it starts at (0–24, noon by
+// default; ?bench=1 always runs at noon) · ?speed=2 the gardener's pace (0.5–4×, 1 by default); both only the starting
+// values of the page's sliders.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { isPhone } from '~/pinata/prototype/jardin/quality'
@@ -17,7 +19,15 @@ const flag = z
 
 export const Route = createFileRoute('/prototype/parque')({
   // no default for `flat` here: this also runs on the server, which can't tell a phone
-  validateSearch: z.object({ flat: z.enum(['B', 'C']).optional().catch(undefined), map: flag, bench: flag, trees: z.enum(['A', 'C']).catch('A'), lod: z.enum(['impostors', 'meshes']).catch('impostors') }),
+  validateSearch: z.object({
+    flat: z.enum(['B', 'C']).optional().catch(undefined),
+    map: flag,
+    bench: flag,
+    trees: z.enum(['A', 'C']).catch('A'),
+    lod: z.enum(['impostors', 'meshes']).catch('impostors'),
+    time: z.coerce.number().min(0).max(24).catch(12),
+    speed: z.coerce.number().min(0.5).max(4).catch(1),
+  }),
   head: () => ({ meta: [{ title: 'Parque Fundidora — prototype' }] }),
   ssr: false,
   // the gardener's parts start loading now, while the page builds its world (see preloadOutfit); imported here, not at
@@ -27,6 +37,6 @@ export const Route = createFileRoute('/prototype/parque')({
 })
 
 function Parque() {
-  const { flat, map, bench, trees, lod } = Route.useSearch()
-  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} lod={lod} />
+  const { flat, map, bench, trees, lod, time, speed } = Route.useSearch()
+  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} lod={lod} time={time} speed={speed} />
 }

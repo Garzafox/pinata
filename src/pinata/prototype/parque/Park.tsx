@@ -1,10 +1,15 @@
 // PROTOTYPE — Parque Fundidora, the real park at real scale (docs/superpowers/specs/2026-09-26-fundidora-park-design.md).
 // Loads the park's data, then shows it top-down (?map=1) or as the world the gardener walks: the ground in chunks at
-// three levels of detail, the sky and the mountains at their real bearings, and the perf panel (P).
+// three levels of detail, the sky and the mountains at their real bearings, and the perf panel (P). The sky and light are
+// the game's time of day (../cielo: the sun by day, the moon by night, the mountains shaded with it), set from the panel
+// bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always runs at noon.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { Cielo } from '../cielo/Cielo'
+import { useDayClock } from '../cielo/clock'
+import { CIELO } from '../cielo/uniforms'
 import { DebugHandle, useHotkeys } from '../jardin/common'
 import { Follow, Gardener, newGardener, type World as GardenerWorld } from '../jardin/gardener'
 import type { FlatKey } from '../jardin/leafGround'
@@ -15,6 +20,7 @@ import { type Outfit, loadOutfit } from '../vestidor/outfit'
 import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
 import { Buildings } from './buildings'
 import { type Chunk, chunksOver } from './chunks'
+import { DayPanel } from './dayPanel'
 import type { ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
@@ -25,7 +31,6 @@ import { ParkGround } from './ground'
 import { parkGroundMaterial } from './groundMaterial'
 import { type Height, type Normal, heightFn, normalFn } from './height'
 import { useLevels } from './levels'
-import { ParkLights } from './lights'
 import { type Loaded, useLoaded } from './load'
 import { Skyline } from './skyline'
 import type { TreeStyle } from './treeLevels'
@@ -46,14 +51,32 @@ function smoothEdges() {
   return aa === '1' ? true : aa === '0' ? false : !isPhone()
 }
 
-export function Park({ flat, map, bench, trees = 'A', lod = 'impostors' }: { flat: FlatKey; map: boolean; bench: boolean; trees?: TreeStyle; lod?: TreeLod }) {
+export function Park({
+  flat,
+  map,
+  bench,
+  trees = 'A',
+  lod = 'impostors',
+  time = 12,
+  speed = 1,
+}: {
+  flat: FlatKey
+  map: boolean
+  bench: boolean
+  trees?: TreeStyle
+  lod?: TreeLod
+  /** the hour it starts at (noon by default; the bench always runs at noon) */
+  time?: number
+  /** the gardener's starting pace */
+  speed?: number
+}) {
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} />
 }
 
-function Scene({ loaded, flat, bench, trees, lod }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle; lod: TreeLod }) {
+function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle; lod: TreeLod; time: number; speed: number }) {
   const { park, ground } = loaded
   const height = useMemo(() => heightFn((x, z) => ground.sample(3, x, z)), [ground])
   const normal = useMemo(() => normalFn(height), [height])
@@ -77,6 +100,8 @@ function Scene({ loaded, flat, bench, trees, lod }: { loaded: Loaded; flat: Flat
     return g
   }, [park])
   const [outfit] = useState<Outfit>(loadOutfit)
+  const clock = useDayClock(time)
+  const [pace, setPace] = useState(speed)
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   useHotkeys((k) => k === 'f' && setFly((f) => !f))
@@ -90,13 +115,13 @@ function Scene({ loaded, flat, bench, trees, lod }: { loaded: Loaded; flat: Flat
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
-        <ParkLights follow={gardener} />
-        <Skyline />
+        <Cielo follow={gardener} time={clock} />
+        <Skyline shade={CIELO.uniforms.uShade} />
         <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} trees={trees} lod={lod} onTap={(p) => void (gardener.goal = p)} />
         <PresetPlot plot={plot} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
-          <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} />
+          <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
         </group>
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
@@ -113,8 +138,10 @@ function Scene({ loaded, flat, bench, trees, lod }: { loaded: Loaded; flat: Flat
         <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift runs) · F: fly over the park · P: perf'}</p>
         <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
+        <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
         <p className={s.where} ref={where} />
       </div>
+      {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
       {rows && <ParkBenchResults rows={rows} />}
     </div>

@@ -102,3 +102,48 @@
   white-space: pre;
   font: 12px/1.4 ui-monospace, monospace;
 }
+
+/* the time of day and the gardener's pace, bottom left (the perf panel is bottom right) */
+.day {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 10;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(255 248 238 / 0.88);
+  backdrop-filter: blur(6px);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row input[type='range'] {
+  width: min(180px, 42vw);
+  margin: 0;
+}
+
+.row button {
+  padding: 3px 10px;
+  border: 1px solid rgb(43 29 22 / 0.25);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.7);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.name {
+  width: 34px;
+  opacity: 0.75;
+}
+
+.value {
+  width: 42px;
+  font-variant-numeric: tabular-nums;
+}
