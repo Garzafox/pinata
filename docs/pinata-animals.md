@@ -512,6 +512,23 @@ The notes below describe the old builder/verifier loop and are kept as history.
   toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
   (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
   of loop.
+  Mono araña (a Geoffroy's spider monkey, from the gorila's primate recipe: a 12-bone tail chain, arm IK) in 2
+  passes: variants A Geoffroy clásico (the real slim build, the longest arms, a high question-mark tail; rufous with
+  black limbs and cap, cream spectacles), B Monito juguete (a 1.3× head, a tight tail spiral; a black coat with a tan
+  eye ring), C Mono de fiesta (A with a crest of paper cards and an open tail loop; alebrije colours) → the user kept
+  A's shape in all three palettes as permanent variants (AA Geoffroy, AB Negro, AC Alebrije, the panel's Variant
+  menu) and C's crest as an optional switch on any of them (`?crest=1`, the panel's Crest toggle; its own mesh
+  shown or hidden per frame, so it never rebakes). Clips: walk, idle, eat (a paper fig to an open O), hang by the
+  tail from a paper branch. Scene ~11.6k triangles, 9 draw calls. About 0.57 M tokens, ~59 min of loop.
+  Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
+  pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
+  shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
+  Canguro de fiesta (A as a mother, a pouch with a joey peeking; a turquoise alebrije) → the user couldn't choose
+  between B and B in C's colours and kept both as permanent colour schemes (`?scheme=lavanda|alebrije`, the panel's
+  Variant menu) → final pass (B only, the pouch and joey deleted, the alebrije collar made continuous). Leg IK from a
+  toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
+  (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
+  of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -851,7 +868,9 @@ Jellies (the medusa)
 - When the user wants to compare combinations, render a sheet of every shape × palette: they kept three of the nine
   rather than one, as permanent variants with the panel's `variants` dropdown. The garza went the same way from the
   first mix grid (one shape, all three palettes), so a pick from the mix grid may be several cells: pass them to the
-  final pass as a permanent `variant` enum instead of collapsing the palette switch.
+  final pass as a permanent `variant` enum instead of collapsing the palette switch. The mono araña went the same way (one
+  shape in all three palettes), with a decorative extra they liked on one variant (C's crest) kept as an optional
+  switch rather than baked in: build such an extra as its own mesh on its bone so the switch never rebakes.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).

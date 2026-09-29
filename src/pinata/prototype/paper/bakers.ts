@@ -23,6 +23,7 @@ import { buildMariachi } from '../mariachi/mariachi'
 import { buildManta } from '../manta/manta'
 import { buildMedusa } from '../medusa/medusa'
 import { buildMonarca } from '../monarca/monarca'
+import { buildMono } from '../mono/mono'
 import { buildMurcielago } from '../murcielago/murcielago'
 import { buildOso } from '../oso/oso'
 import { buildPato } from '../pato/pato'
@@ -75,6 +76,7 @@ export const bakers = {
   elefante: { build: buildElefante } satisfies Baker<Parameters<typeof buildElefante>, ReturnType<typeof buildElefante>>,
   xolo: { build: buildXolo } satisfies Baker<Parameters<typeof buildXolo>, ReturnType<typeof buildXolo>>,
   canguro: { build: buildCanguro } satisfies Baker<Parameters<typeof buildCanguro>, ReturnType<typeof buildCanguro>>,
+  mono: { build: buildMono } satisfies Baker<Parameters<typeof buildMono>, ReturnType<typeof buildMono>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
