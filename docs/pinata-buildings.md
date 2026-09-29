@@ -80,6 +80,9 @@ Horno 3 re-exports it and builds identically:
 - `massing.ts`: the plain-card maquette (`KINDS`, `piecesOf`, `buildMassing`)
 - `passes.ts`: `openRails`, `joinRails` and `joinWalkways`
 - L's paper: `mosaic.ts` (`mosaicMaterial`, with the `glass` and `mirror` options), `sheet.ts` (`Sheet`), `sign.ts` (`signFace` and `signTexture`, for a board or for letters alone over glass) and `paint.ts` (the `Paint` type). L's own palette and per-kind stylers (`horno3/variants/l/paint.ts`, `kinds.ts`) stay Horno 3's.
+- `foil.ts`: faceted mirror foil that reflects a painted sky, dimmed at night (`Foil` with `.sphere`, `.tube(…, { windows })` and `.soup`; `foilMaterial`). Nave Lewis's Domo and tubes use it. It was salvaged from a losing variant the user liked.
+- `water.ts`: papercraft water for pools, fountains and weirs (`Water` with `.pool` and `.weir`; `waterMaterial({ spots })`), sitting 6 cm under its rim. It has a light shallow band, a darker deep body, cut-paper ripple crests, sun sparkles and a sky and wall reflection. **It lights itself at night** from its list of underwater lamps (`spots`).
+- `spin.ts`: moving parts. `splitSpin(meshes, PARTS, pred, { period })` puts a part's triangles into their own mesh carrying `spin` (the contract is in `types.ts`). The stage and the park's `Landmark.tsx` turn it, and hold it still during an intro. Nave Lewis's globe turns once every 50 s.
 
 `far.ts`, `walk/colliders.ts`, `fx/` and `landmarks.ts` take any PARTS list.
 
@@ -101,6 +104,8 @@ kit. Round 1 once imported a tree variant's noise, which broke when that variant
   - the parts by group (P1…), with sizes estimated from the photos
   - the silhouette **from the garden**: measure the building's own distance from the garden, `park.json`'s `origin`. Horno 3 is 570 m off; Nave Lewis is ~190 m, inside the near range, so its near version is always on screen from home. Budget it that way.
 - **Unclear placement:** ask, e.g. "is the dome part of Nave Lewis?".
+- **For the grounds (fountains, pools, plazas, beds), use a satellite top-down.** Ask the user for one early. Ground photos misjudge plan shapes: Nave Lewis's fountain was built wrong twice from them (a U-shaped pool beside the Domo), then right in one pass from the user's satellite crop (a 55.6 × 21.6 m pool with a raised platform down its middle, north of the nave's east half). Scale the image by a known dimension (the nave's 39 m width, its 15.2 m roof segments), cross-check against OSM footways, and overlay the top-down render on the satellite.
+- **Pin down which way each photo looks** before placing anything from it, using landmarks in frame (the Cerro de la Silla, Horno 3, the chimneys). Two of Nave Lewis's aerials both looked from the west, although one was saved as "from the east"; rename the file when it's wrong.
 - **Photos pasted in chat aren't on disk.** Ask the user to save them into `images/<key>/`, and name each one in the anatomy doc (file name, viewpoint, what it shows) so the record holds even before they're saved.
 
 ### 3.3 The blueprint (shared data, no three.js)
@@ -127,7 +132,8 @@ kit. Round 1 once imported a tree variant's noise, which broke when that variant
 | `vault` | barrel vaults springing from the ground, their end arches leaning out over set-back glass ends, ribs (the Arena's roof) |
 
 - **Coordinates:** metres at real scale; the origin is the OSM footprint's centroid; ground at 0; north −z, east +x.
-- **Roles:** each part has a material role, e.g. `rust`, `steel`, `grey`, `glass`, `concrete`, `white`, `green` and `accent`.
+- **Roles:** each part has a material role, e.g. `rust`, `steel`, `grey`, `glass`, `concrete`, `white`, `green` and `accent`. **Don't add a role:** every style has exhaustive per-role switches (L's `far.ts` and `kinds.ts`), so a new role breaks them, and the fx's `aRole` indices would shift. Map new materials onto the existing roles, and give finer tints with the per-part `paint` hint (and `shine` for gloss), which the massing reads. Nave Lewis's brick, corten, bronze mesh, silver, water and terracotta all went this way.
+- **Extend a kind before adding one:** a `hall` takes any cross-`section` (Nave Lewis's gable with its lean-to), and a `vessel` lies down with `axis` (its tubes, the stone disc).
 - **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis took a `hall` of its own section; the Arena took a new `vault` kind, since a hall's hull would fill the ground under its overhang. A new kind touches ten places:
   - `kit/parts.ts`: its interface and the `Part` union
   - `kit/geometry.ts`: `distanceTo` and `boundsOf`
@@ -156,6 +162,10 @@ kit. Round 1 once imported a tree variant's noise, which broke when that variant
 | `slope` | slopes stay on or above the ground |
 | `sign` / `flags` | flush on a wall |
 | `site` | everything within the site |
+
+**Sheets that meet edge to edge show as dashes from 250 m** (the T-junction where Nave Lewis's porch roof met its aisle roof). Lap one under the other by 5–15 cm, and add a rule for it (Nave Lewis's `porchLaps`, a per-building rule for now; make it generic when a second building needs it).
+
+**One owner per part across landmarks.** Before placing a landmark, check the other landmarks' blueprints for anything inside its footprint. The Lewis chimney was in both Nave Lewis and the chimneys landmark; the chimneys own it now.
 
 Add a rule whenever the user finds a new class of bug, then fix what it finds. **Prove every new rule with a seeded break**
 before trusting it: move or resize a part in a copy of PARTS and see the rule report it. A rule that reports 0 hasn't shown
@@ -188,8 +198,8 @@ So:
 **When a round does run:**
 - **The variants:** one file each, `variants/<letter>.ts`, plus helpers in `variants/<letter>/`, **all built on the shared PARTS**.
 - **The agents:** one background agent per variant, each writing only its own files and **never committing**; you commit all of them together. Brief them once in `.superpowers/sdd/<plan>/<key>-roundN-brief.md`, with the user's verdicts verbatim, the budget and the §2 bar.
-- **Showing it:** a contact sheet (one row per variant, at the base, plaza and garden views), and a table with each variant's name, idea and triangle count.
-- **After the pick:** the pick ends the round. When the user says "delete all, keep X", delete the others, including the massing variant; the kit keeps `massing.ts`. Salvage the pieces they liked first.
+- **Showing it:** a contact sheet (one row per variant, at the base, plaza and garden views), and a table with each variant's name, idea and triangle count. Give **a full link for every variant**, e.g. `http://localhost:3003/prototype/edificios?b=naveLewis&variant=A`, never a bare `?variant=`.
+- **After the pick:** the pick ends the round. **"Go with X" (like "keep X" or "delete all, keep X") means delete the others**, including the massing variant; the kit keeps `massing.ts`. Delete only after salvaging the pieces the user liked into the kit, so every style can use them (D's sphere became `kit/foil.ts`). Say which commit still holds the deleted ones.
 
 **Memory:** record the verdicts as a feedback memory, `pinata-<key>-feedback.md`, in the user's memory folder (`~/.claude/projects/-Users-gerardogalan-Code-portfolio/memory/`, indexed in its `MEMORY.md`). Model it on `pinata-horno3-feedback.md`.
 
@@ -199,6 +209,9 @@ A variant opts in by tagging every vertex with `aPart` (its part index) and `aRo
 `edificios/fx/tag.ts`, before merging (the contract is in `edificios/types.ts`). Decorations take their host part; rails
 take `accent`; untagged meshes vanish during intros.
 - **The night plan** is per building, in `fx/buildings.ts` (Horno 3: an orange tower, red stoves, a white-and-blue skip bridge, amber windows; the looks are `photo` and `storybook`).
+- **Write the building's own plan before showing any night shot.** `defaultLight` lights every role that isn't a window as if it were one. It put a window grid on Nave Lewis's mirror Domo (role `bluegrey`), and its pools (role `glass`) glowed like windows; the user asked for the Domo's lighting to go.
+  - Give water `LIGHT.NONE`, since kit water lights itself.
+  - Take the colours from the night photos. For coloured uplights (Nave Lewis's magenta, pink and blue bands), use `tint` on the `LightSpec` (`fx/plan.ts` `tinted`).
 - **A style's own shader** must compose with `patchFx` in both the colour and depth passes. It must read the rest pose for anything position-based, so tiles ride with the pieces as they rise.
 - **Sky and time:** `cielo/` (`Cielo`, `useDayClock`, `CIELO.uniforms`).
 

@@ -41,15 +41,20 @@ Screenshot markup is literal: a red circle is the exact spot.
 
 ## 3. Landmark steps (N does 1–4 and 7)
 
-0. **The kit:** `edificios/kit/` holds the parts and kinds, `geometry`, `check`, `massing` and `passes`, and Horno 3 L's paper (`mosaic`, `sheet`, `sign`, `paint`).
+0. **The kit:** `edificios/kit/` holds the parts and kinds, `geometry`, `check`, `massing` and `passes`, Horno 3 L's paper (`mosaic`, `sheet`, `sign`, `paint`), `foil` (the mirror Domo), `water` (pools, weirs and their night lamps) and `spin` (moving parts).
    - **Per building:** the spec passed to `checkBlueprint` (groups, `REQUIRED`, `site`), and `info.ts` with its frame, `FOOTPRINT`, `CAMERAS` and `GARDEN_VIEW`. Take `FOOTPRINT` from `park.json`'s ring minus `parque/geo` `centroid`.
    - **Registering a building:** `types.ts` (`BUILDINGS`, `BUILDING_NAMES`), `views.ts`, `landmarks.ts`, `walk/world.ts`, `walk/rides.ts` and `fx/buildings.ts`.
    - **Never import another building's variant internals** or another session's. Copy them, or move them into the kit.
 1. **References and anatomy:** `docs/reference/places/fundidora/<key>-anatomy.md`, with parts, sizes and the silhouette from the garden.
    - Measure the distance from the garden: Horno 3 is 570 m away; Nave Lewis is ~190 m, so its near version is always on screen.
    - Photos pasted in chat aren't on disk. Ask the user to save them into `images/<key>/`, and name them in the anatomy doc.
+   - **For the grounds (fountains, plazas, beds), get a satellite top-down** and scale it by a known dimension. Ground photos got Nave Lewis's fountain wrong twice.
+   - **Check which way each photo looks** before placing anything from it, using landmarks in frame.
 2. **Blueprint:** `edificios/<key>/blueprint.ts`, with `PARTS` from the kit's kinds and roles, in metres, the origin at the OSM centroid.
    - `checkBlueprint` must report **0**. Add a rule for each new class of bug.
+   - **Don't add a role.** It breaks every style's exhaustive switches. Use the per-part `paint` or `shine` hints, and extend a kind (`hall.section`, `vessel.axis`) before adding one.
+   - **Sheets that meet edge to edge flicker as dashes:** lap them 5–15 cm. The lap rule is Nave Lewis's `porchLaps`; the second building that needs it moves it into `kit/check`.
+   - **One owner per part across landmarks:** check the other landmarks' blueprints for anything in your footprint (the Lewis chimney belongs to the chimneys).
    - **Prove every new rule with a seeded break** (a moved or resized part) before trusting it. A rule that measures the wrong part never fires.
    - **A new kind** touches:
      - `kit/parts`
@@ -64,11 +69,11 @@ Screenshot markup is literal: a red circle is the exact spot.
 3. **Massing:** variant I, compared with the top-down reference in the drone view (key 4). The user OKs the layout.
 4. **Style:** by default, build one variant in Horno 3 L's mosaic and palette, from the kit. The user has ended on L for every landmark: Horno 3, the Arena (no round), the chimneys (back to Horno 3's palette) and Nave Lewis (A, L unchanged).
    - Offer a round only if the building needs something L can't give, and ask first. In a round, vary within L (palette, detail, one element), not the technique; the user cherry-picks single elements across variants.
-   - **In a round:** one file per letter on the shared `PARTS`, one background agent each, and you commit them all. Show a contact sheet and a table of triangle counts.
-   - Their pick ends the round; "delete all, keep X" means delete.
-5. **Fx:** tag `aPart` and `aRole` (`edificios/fx/tag.ts`), and add the building's night plan to `fx/buildings.ts`.
+   - **In a round:** one file per letter on the shared `PARTS`, one background agent each, and you commit them all. Show a contact sheet, a table of triangle counts, and a **full link for each variant** (`http://localhost:3003/prototype/edificios?b=<key>&variant=<L>`).
+   - Their pick ends the round. **"Go with X" means delete the others.** First salvage the elements the user liked into the kit (D's sphere became `kit/foil`).
+5. **Fx:** tag `aPart` and `aRole` (`edificios/fx/tag.ts`), and add the building's night plan to `fx/buildings.ts` **before showing any night shot**. `defaultLight` lights every non-window role like a window: it lit Nave Lewis's mirror Domo in a grid and its pools as glass. Give water `LIGHT.NONE` (kit water lights itself), and take coloured uplights from the night photos with `tint`.
 6. **Walkable:** Rapier colliders per kind (`edificios/walk/colliders.ts`). Prove it by driving the gardener: every flight up and down, flood fill, 8× sprints, rails, openings, rides.
-7. **World:** `far.ts` gives the far version. Register in `landmarks.ts` and the park's `PLACED`, clear the prism and the footprint, add the zone handoff, and bench before and after.
+7. **World:** `far.ts` gives the far version. Register in `landmarks.ts` and the park's `PLACED`, clear the prism and the footprint, add the zone handoff, and bench before and after. Meshes with `spin` turn in the park too (`Landmark.tsx`).
    - **The zone circle** reaches the farthest part, lots and plazas too. In the city ring it takes in streets, and its walker walks round the park's buildings inside it (`LandmarkZone` `obstacles`). List what falls in the circle.
    - **Ground layers:** the park's near plane is 0.1 m, so depth steps reach ~10 cm at 400 m. Plazas, inlays and decals 5–10 cm apart z-fight from the fly-over. Lay each layer on its own sheet with a larger `polygonOffset` than the one under it.
 
