@@ -1,6 +1,6 @@
 ---
 name: pinata-building
-description: Use when making or revising anything built for the piñata world (a landmark or hero building like Horno 3, Nave Lewis, Arena Monterrey or the chimneys; a named building; the park's ordinary OSM buildings; or props such as rocks, barrels, crates, benches and lamps), or when the user reports parts that don't connect, rails that miss, stairs that can't be climbed, gaps the player should fit through, flicker from a distance, or buildings that look blocky. Not for trees or other plants (pinata-flora), animals (pinata-animal) or humans (pinata-human).
+description: Use when making or revising anything built for the piñata world (a landmark or hero building like Horno 3, Nave Lewis, Arena Monterrey or the chimneys; a named building; the park's ordinary OSM buildings; or props such as rocks, barrels, crates, benches and lamps), or when the user reports parts that don't connect, rails that miss, stairs that can't be climbed, gaps the player should fit through, flicker from a distance, glass that looks like a wall, or buildings that look blocky. Not for trees or other plants (pinata-flora), animals (pinata-animal) or humans (pinata-human).
 ---
 
 # Buildings and objects for the piñata world
@@ -14,8 +14,8 @@ is the short version.
 |---|---|---|---|
 | **P · prop** | barrel, crate, rock, bench, lamp | `paperPiece` (`arboles/pieces/kit.ts`), 2–3 looks, instanced, circle/box collision | 0.3–1.5k |
 | **C · city** | the hundreds of OSM houses, shops, warehouses | OSM tags → 4–6 archetypes, painted windows, merged per 64 m chunk, prism far | ~40k for all on screen |
-| **N · notable** | Casa Rosa, Centro de las Artes | a light blueprint, massing, one look round | 5–15k |
-| **L · landmark** | Horno 3, Nave Lewis, Arena, the chimneys | blueprint → massing → variants → fx → walkable → far and park | ≤ 40k |
+| **N · notable** | Casa Rosa, Centro de las Artes | a light blueprint, massing, one look | 5–15k |
+| **L · landmark** | Horno 3, Nave Lewis, Arena, the chimneys | blueprint → massing → style (L by default) → fx → walkable → far and park | ≤ 40k |
 
 - **Unsure what the player does there?** Ask: climb it, go in, or only walk round it. That sets how much of step 6 applies.
 - **Named park buildings** (Cineteca, Casa Rosa) stay C until the user promotes them.
@@ -28,30 +28,65 @@ is the short version.
 2. **Everything connects, and nothing ends in the air:** pipes, arms, trusses, rails into posts, walkways flush with their decks.
 3. **When asked to fix a joint, add the structural piece; never move or rotate what's there.**
 4. **Lean triangles.** They read the perf panel, so state the count every time.
-5. **The building reads as distinct from its machinery,** in colour and in form. Signs are crisp canvas prints and must be legible.
-6. **No noise:** no light blotches, no dense stripes or moiré, **no flicker at distance**. Decals sit at least 4 cm proud with a polygon offset. Nothing touching sits flush in the same plane: offset it 6 cm. Glass is see-through up close and opaque tint beyond 45–110 m.
+5. **The building reads as distinct from its machinery,** in colour and in form. Signs are crisp canvas prints (`kit/sign.ts`) and must be legible.
+6. **No noise:** no light blotches, no dense stripes or moiré, **no flicker at distance**.
+   - Decals sit at least 4 cm proud with a polygon offset.
+   - Nothing touching sits flush in the same plane: offset it 6 cm.
+   - **Glass with a room behind it** is see-through up close and an opaque tint beyond 45–110 m.
+   - **Mirror glass with nothing behind it** is `mosaicMaterial({ mirror: true })`: opaque, its panes on a straight grid. The mosaic's staggered rows make glass read as a stone wall.
 7. **Papercraft,** in the spirit of Viva Piñata. Voxels and plain prisms read as "too blocky". Build a requested mix exactly as asked.
-8. **They play it:** 8× sprints, every stair, the rides, jumps, and gaps they expect to squeeze through.
+8. **They play it:** 8× sprints, every stair, the rides, jumps, and gaps they expect to squeeze through. The walker climbs 45°, so a roof that meets the ground at a shallower angle gets a kerb collider along its foot unless it's meant to be climbed.
 
 Screenshot markup is literal: a red circle is the exact spot.
 
 ## 3. Landmark steps (N does 1–4 and 7)
 
-0. **The kit:** generic code still lives in `edificios/horno3/{blueprint,massing}.ts`. The first new landmark moves it to `edificios/kit/` and re-exports it, so Horno 3 builds unchanged. Make these per-building inputs: `checkBlueprint`'s groups, `REQUIRED` and ±80 m `site`, plus the stage's `CAMERAS`/`GARDEN_VIEW`. Never import another building's or another session's variant internals.
-1. **References and anatomy:** `docs/reference/places/fundidora/<key>-anatomy.md`, with parts, sizes and the silhouette from the garden. Measure the distance: Horno 3 is 570 m away, Nave Lewis ~190 m, so its near version is always on screen.
-2. **Blueprint:** `edificios/<key>/blueprint.ts`, with `PARTS` from the kit's kinds and roles, metres, origin at the OSM centroid. `checkBlueprint` must report **0**; add a rule for each new class of bug.
+0. **The kit:** `edificios/kit/` holds the parts and kinds, `geometry`, `check`, `massing` and `passes`, and Horno 3 L's paper (`mosaic`, `sheet`, `sign`, `paint`).
+   - **Per building:** the spec passed to `checkBlueprint` (groups, `REQUIRED`, `site`), and `info.ts` with its frame, `FOOTPRINT`, `CAMERAS` and `GARDEN_VIEW`. Take `FOOTPRINT` from `park.json`'s ring minus `parque/geo` `centroid`.
+   - **Registering a building:** `types.ts` (`BUILDINGS`, `BUILDING_NAMES`), `views.ts`, `landmarks.ts`, `walk/world.ts`, `walk/rides.ts` and `fx/buildings.ts`.
+   - **Never import another building's variant internals** or another session's. Copy them, or move them into the kit.
+1. **References and anatomy:** `docs/reference/places/fundidora/<key>-anatomy.md`, with parts, sizes and the silhouette from the garden.
+   - Measure the distance from the garden: Horno 3 is 570 m away; Nave Lewis is ~190 m, so its near version is always on screen.
+   - Photos pasted in chat aren't on disk. Ask the user to save them into `images/<key>/`, and name them in the anatomy doc.
+2. **Blueprint:** `edificios/<key>/blueprint.ts`, with `PARTS` from the kit's kinds and roles, in metres, the origin at the OSM centroid.
+   - `checkBlueprint` must report **0**. Add a rule for each new class of bug.
+   - **Prove every new rule with a seeded break** (a moved or resized part) before trusting it. A rule that measures the wrong part never fires.
+   - **A new kind** touches:
+     - `kit/parts`
+     - `kit/geometry` (`distanceTo`, `boundsOf`)
+     - `kit/check` (`pointsOf`, and the `RESTING`, `END_ON` and `SOLID` lists, the sign's wall kinds)
+     - `kit/massing` `KINDS`
+     - `far.ts`
+     - `walk/colliders.ts`
+     - every style's exhaustive per-kind map
+
+     `tsc` finds the switches but not the check's lists: a kind missing from those is silently skipped.
 3. **Massing:** variant I, compared with the top-down reference in the drone view (key 4). The user OKs the layout.
-4. **Variants in parallel:** one file per letter on the shared `PARTS`, one background agent each, and you commit them all. Show a contact sheet and a table with triangle counts. Their pick ends the round; "delete all, keep X" means delete.
+4. **Style:** by default, build one variant in Horno 3 L's paper from the kit. The user picked it for Horno 3 and asked for it again on the Arena.
+   - Offer a round only if the building needs something L can't give, and ask first.
+   - **In a round:** one file per letter on the shared `PARTS`, one background agent each, and you commit them all. Show a contact sheet and a table of triangle counts.
+   - Their pick ends the round; "delete all, keep X" means delete.
 5. **Fx:** tag `aPart` and `aRole` (`edificios/fx/tag.ts`), and add the building's night plan to `fx/buildings.ts`.
 6. **Walkable:** Rapier colliders per kind (`edificios/walk/colliders.ts`). Prove it by driving the gardener: every flight up and down, flood fill, 8× sprints, rails, openings, rides.
-7. **World:** `far.ts` gives the far version; register in `landmarks.ts` and the park's `PLACED`; clear the prism and the footprint; add the zone handoff; bench before and after.
+7. **World:** `far.ts` gives the far version. Register in `landmarks.ts` and the park's `PLACED`, clear the prism and the footprint, add the zone handoff, and bench before and after.
+   - **The zone circle** reaches the farthest part, lots and plazas too. In the city ring it takes in streets, and its walker walks round the park's buildings inside it (`LandmarkZone` `obstacles`). List what falls in the circle.
+   - **Ground layers:** the park's near plane is 0.1 m, so depth steps reach ~10 cm at 400 m. Plazas, inlays and decals 5–10 cm apart z-fight from the fly-over. Lay each layer on its own sheet with a larger `polygonOffset` than the one under it.
 
 ## 4. Before showing anything
 
 - `tsc` shows no errors for edificios, parque, cielo or jardin, and the page logs none.
-- `checkBlueprint` reports 0.
+- `checkBlueprint` reports 0, and each new rule has caught a seeded break.
 - You've looked at every screenshot yourself: `scripts/edificios/shot.mjs views|cam|flicker`.
-- The flicker test: 3 nudged frames from 250 m, all identical.
+  - In zsh, pass the camera numbers as literal arguments. A `$var` holding them all arrives as one argument, and the shot silently renders empty sky.
+  - A phone-emulated park camera follows the gardener and can't be placed, so check the phone path through its logs and `window.__landmarks.<key>.show('far')`.
+- The flicker test: 3 nudged frames from 250 m **and from 400 m straight down**, all identical.
 - Triangles are within budget.
 - The walk tests pass.
-- Stage explicit paths only; never stash.
+
+## 5. Other sessions share the kit
+
+Other building sessions edit `kit/`, the registries and `parque/` at the same time.
+
+- Before editing those, message them (`ListAgents`, then `SendMessage`) and say which files.
+- Commit kit changes on their own and promptly, then tell the other sessions.
+- Commit only your own paths (`git add` new files, then `git commit -- <paths>`), after checking each diff holds only your hunks. Never stash.
