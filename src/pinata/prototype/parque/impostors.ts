@@ -9,13 +9,18 @@
 // is fitted to the tree as seen from its direction (so the horizon frames, the views walking, fill their cells), all
 // in one render per atlas. Each tree is then one quad, turned to the camera in the tree's own frame (so its yaw and
 // squash come out right), showing the three frames nearest the view blended by their barycentric weights (sharpened),
-// each sampled where the view actually meets the tree (one parallax step on the nearest frame's depth), so they line up
-// instead of ghosting; lit by the scene's own lights and fog through MeshStandardMaterial's chunks with the atlas's
-// normal (its averaged length kept, so a texel of scattered petals isn't lit as one flat face), as the paper is. On a
-// multisampled canvas the cut-out's edge is alpha-to-coverage. A distance band hands each tree over between full and
-// impostor: the two draw complementary halves of a 4×4 screen door, never a hole or a double.
+// each sampled where the view actually meets the tree in that frame (one parallax step on its own depth), so they line
+// up instead of ghosting and nothing jumps as the view passes from one frame to the next; lit by the scene's own lights
+// and fog through MeshStandardMaterial's chunks with the atlas's normal (its averaged length kept, so a texel of scattered
+// petals isn't lit as one flat face), as the paper is. On a multisampled canvas the cut-out's edge is alpha-to-coverage.
+// The bake draws the park's own patch on the tile-mosaic wood (treePaper.ts) at the park's typical scale per kind.
+// A tree swapping between full and impostor (impostorTrees.tsx) cross-fades over a fraction of a second (withSwap): on a
+// multisampled canvas by alpha-to-coverage, the one coming in fading in over the other while that's still whole, then the
+// one going out fading off it, so there's never a hole; without multisampling (phones), complementary halves of a 4×4
+// screen door.
 import * as THREE from 'three'
 import type { TreeBuilt, TreeKind } from '../arboles/types'
+import { bakeScale, parkPaper } from './treePaper'
 
 /** frames per side (GRID² in all) */
 export const GRID = 6
@@ -27,6 +32,13 @@ const PAD = 1.1
 const BUDGET = 32 * 1024 * 1024
 /** at most this many px an atlas side (phones) */
 const MAX_SIDE = 2048
+/** the frames' blend: their barycentric weights to this power (sharper: less ghosting between them, but a quicker hand
+ * from one to the next as the view turns) */
+const SHARP = 1.6
+/** the atlases' mip bias (below 0: sharper, and more shimmer as the view moves) */
+const MIP_BIAS = -0.25
+/** how much of each frame's depth the parallax step takes (1: all) */
+const PARALLAX = 0.85
 
 // ── the grid ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -77,43 +89,57 @@ float impScreen(vec2 p) {
 
 // ── the hand-over ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** the band: x its near edge (m from the camera to a tree's foot), y its width; shared by every tree material */
-export const BAND = { value: new THREE.Vector2(60, 8) }
-
-/** the look, shared by the kinds' materials (tuned against the full trees; __trees.tune in dev): x the frames' blend
- * sharpness (weights to this power), y parallax on (1) or off, z the atlases' mip bias, w how much of the averaged
- * normal's shortness is kept (1: all, 0: renormalised) */
-export const TUNE = { value: new THREE.Vector4(3, 1, -0.75, 1) }
-/** more: x to y the coverage ramp (smoothstep), z a sun term for the normal's shortness (0: none) */
-export const TUNE2 = { value: new THREE.Vector4(0.1, 0.5, 0, 0) }
+/**
+ * A swap's share, per instance (`fade`): 1 whole; p in (0, 1) coming in, p of the way; 2 + p going out, p of the way; 0
+ * (impostors only) hidden. With coverage (a multisampled canvas) the fragment's alpha, through alpha-to-coverage: the one
+ * coming in over the first half, the one going out over the second, so one of the two is always whole. Without, the
+ * complementary shares of a 4×4 screen door (p of the pixels in, the rest out).
+ */
+const GLSL_FADE = /* glsl */ `
+float impFade(float f) {
+  #ifdef IMP_A2C
+    return f < 0.999 ? min(1.0, 2.0 * f) : f > 1.5 ? min(1.0, 6.0 - 2.0 * f) : 1.0;
+  #else
+    float s = impScreen(gl_FragCoord.xy);
+    return f < 0.999 ? step(s, f - 1e-4) : f > 1.5 ? step(f - 2.0, s) : 1.0;
+  #endif
+}`
 
 /**
- * The full tree's half of the hand-over: in the band it draws the pixels the impostor leaves, the share of them falling
- * from all at the near edge to none at the far edge (by the camera's distance to the instance's foot, worked out the
- * same way as the impostor's). Outside instancing it draws whole.
+ * The full tree's half of a swap: each instance's `fade` (see GLSL_FADE), on a geometry carrying it as an instanced
+ * attribute. With `coverage`, alpha-to-coverage, the canvas's own alpha left alone. Outside instancing it draws whole.
  */
-export function withBand<M extends THREE.Material>(m: M): M {
-  if (m.userData.band) return m
-  m.userData.band = true
+export function withSwap<M extends THREE.Material>(m: M, coverage: boolean): M {
+  if (m.userData.swap) return m
+  m.userData.swap = true
   const base = m.onBeforeCompile.bind(m)
   const key = m.customProgramCacheKey.bind(m)
+  if (coverage) {
+    m.alphaToCoverage = true
+    m.blending = THREE.CustomBlending
+    m.blendSrc = THREE.OneFactor
+    m.blendDst = THREE.ZeroFactor
+    m.blendSrcAlpha = THREE.ZeroFactor
+    m.blendDstAlpha = THREE.OneFactor
+  }
   m.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer)
-    shader.uniforms.uBand = BAND
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uBand;\nvarying float vBandShare;').replace(
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSwap;\n#ifdef USE_INSTANCING\nattribute float fade;\n#endif').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        vBandShare = clamp((distance(cameraPosition, (modelMatrix * instanceMatrix)[3].xyz) - uBand.x) / uBand.y, 0.0, 1.0);
+        vSwap = fade;
       #else
-        vBandShare = 0.0;
+        vSwap = 1.0;
       #endif`,
     )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vBandShare;\n${GLSL_SCREEN}`)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (impScreen(gl_FragCoord.xy) < vBandShare) discard;')
+      .replace('#include <common>', `${coverage ? '#define IMP_A2C\n' : ''}#include <common>\nvarying float vSwap;\n${GLSL_SCREEN}\n${GLSL_FADE}`)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat swapA = impFade(vSwap);\nif (swapA <= 0.0) discard;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = swapA;')
   }
-  m.customProgramCacheKey = () => `${key()}-band`
+  m.customProgramCacheKey = () => `${key()}-swap${coverage ? '-a2c' : ''}`
+  m.needsUpdate = true
   return m
 }
 
@@ -250,25 +276,27 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 
 /**
  * Bakes the four kinds' atlases, a pass per frame (albedo, then normals, per kind), so the page never stalls long.
- * `scale` per kind: the park's typical tree over the garden's; `count`: how many the park has. Each kind's share of
- * BUDGET goes as √(its area in the park × its count): the common kinds (encino, anacahuita: the groves, where the band
- * is drawn in closest) get more px per metre than the few big sabinos.
+ * `scale` per kind: the park's typical tree over the garden's, its height and its girth (treePlace.ts girthOf);
+ * `count`: how many the park has. Each kind's share of BUDGET goes as √(its area in the park × its count): the common
+ * kinds (encino, anacahuita: the groves, where the full trees are drawn in closest) get more px per metre than the few
+ * big sabinos. The tile-mosaic wood is drawn with the park's patch (treePaper.ts) at the typical tree's scale, so its
+ * tiles and grout come out as the full trees' do.
  */
 export async function bakeImpostors(
   gl: THREE.WebGLRenderer,
-  input: { kind: TreeKind; built: TreeBuilt; scale: number; count: number }[],
+  input: { kind: TreeKind; built: TreeBuilt; scale: number; girth: number; count: number }[],
   alive: () => boolean,
 ): Promise<Impostors | null> {
   const fits = input.map((i) => fit(i.built))
   // each kind's atlas area at one px per park metre in its horizon frames (GRID² frames of 2U(1+m)·s by 2V(1+m)·s,
   // U and V the largest horizon frame's half-size), its density relative to the others ((count / area)^¼, so its
   // memory goes as √(area · count)), and the px per metre that fills the budget (2 atlases, 4 B a texel, mips 4/3)
-  const areas = fits.map((f, k) => GRID * GRID * 4 * f.cell.x * f.cell.y * (1 + MARGIN) ** 2 * input[k]!.scale ** 2)
+  const areas = fits.map((f, k) => GRID * GRID * 4 * f.cell.x * f.cell.y * (1 + MARGIN) ** 2 * input[k]!.scale * input[k]!.girth)
   const dens = areas.map((a, k) => (Math.max(1, input[k]!.count) / a) ** 0.25)
   const total = areas.reduce((t, a, k) => t + a * dens[k]! ** 2, 0)
   const rho = Math.sqrt(BUDGET / (total * 2 * 4 * (4 / 3)))
   const sizes = fits.map((f, k) => {
-    const s = input[k]!.scale * dens[k]! * rho
+    const s = Math.sqrt(input[k]!.scale * input[k]!.girth) * dens[k]! * rho
     let w = Math.floor(2 * f.cell.x * (1 + MARGIN) * s)
     let h = Math.floor(2 * f.cell.y * (1 + MARGIN) * s)
     const over = Math.max(1, (GRID * Math.max(w, h)) / MAX_SIDE)
@@ -370,7 +398,9 @@ export async function bakeImpostors(
     const cam = new THREE.OrthographicCamera(0, GRID * cw, GRID * ch, 0, 0.01, camZ * 2)
     cam.position.set(0, 0, camZ)
     cam.updateMatrixWorld()
-    const undo = [...new Set(built.meshes.map((m) => m.material))].map(forBake)
+    const mats = [...new Set(built.meshes.map((m) => m.material))]
+    for (const m of mats) bakeScale(parkPaper(m))?.set(input[k]!.girth, input[k]!.scale, input[k]!.girth)
+    const undo = mats.map(forBake)
     const albedo = new THREE.WebGLRenderTarget(W, H, {
       colorSpace: THREE.SRGBColorSpace,
       depthBuffer: false,
@@ -449,9 +479,9 @@ export function impostorQuad() {
 
 /**
  * A kind's impostor material: MeshStandardMaterial (matte, as the paper is) whose quad turns to the camera and whose
- * colour and normal come from the atlases. Per instance: its matrix and tint (as the full trees'), and `state`: 0 hidden
- * (it's a full tree, well inside the band), 1 sharing the band with its full tree, 2 alone (drawn whole). With
- * `coverage` (a multisampled canvas), the cut-out's edge is alpha-to-coverage, the canvas's own alpha left alone.
+ * colour and normal come from the atlases. Per instance: its matrix and tint (as the full trees'), and `fade` (see
+ * GLSL_FADE): 0 hidden (it's a full tree; the quad collapses), 1 whole, or swapping with its full tree. With `coverage`
+ * (a multisampled canvas), the cut-out's edge and the swap are alpha-to-coverage, the canvas's own alpha left alone.
  */
 export function impostorMaterial(im: Impostor, coverage: boolean) {
   // with coverage, the atlas's own coverage is the fragment's (thin wisps stay as thin as the full tree's); without, cut
@@ -475,9 +505,7 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
     uGrid: { value: GRID },
     uInner: { value: 1 / (1 + MARGIN) },
     uPad: { value: PAD },
-    uBand: BAND,
-    uTune: TUNE,
-    uTune2: TUNE2,
+    uFramePx: { value: new THREE.Vector2(...im.frame) },
   }
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
@@ -492,8 +520,7 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         #define IMP_FRAMES ${GRID * GRID}
         uniform vec4 uFrames[IMP_FRAMES];
         vec4 impFrame(vec2 c) { return uFrames[int(c.x + 0.5) + int(c.y + 0.5) * ${GRID}]; }
-        uniform vec2 uBand;
-        attribute float state;
+        attribute float fade;
         varying vec2 vQ0;
         varying vec2 vQ1;
         varying vec2 vQ2;
@@ -502,7 +529,7 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         varying vec2 vC2;
         varying vec3 vW;
         varying vec3 vD;
-        varying float vShare;
+        varying float vFade;
         varying mat3 vToView;
         ${GLSL_GRID}
         // where a point of the quad (p, from the middle) falls in the frame at grid cell c: along the view onto that
@@ -519,6 +546,8 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
       )
       .replace(
         '#include <begin_vertex>',
+        // the camera in the tree's own frame (its turn and its scale, wide × tall × wide, undone), so the view picked
+        // and the quad's plane are the tree's as scaled
         `mat4 impWorld = modelMatrix * instanceMatrix;
         vec3 impCam = (inverse(impWorld) * vec4(cameraPosition, 1.0)).xyz;
         vec3 impD = normalize(impCam - uCentre);
@@ -526,7 +555,7 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         vec3 impU;
         impBasis(impD, impR, impU);
         vec3 impP = (position.x * uHalf.x * impR + position.y * uHalf.y * impU) * uPad;
-        vec3 transformed = state < 0.5 ? uCentre : uCentre + impP;
+        vec3 transformed = fade < 0.0005 ? uCentre : uCentre + impP;
         vec2 impG = impUV(impD) * (uGrid - 1.0);
         vec2 impC = min(floor(impG), vec2(uGrid - 2.0));
         vec2 impF = impG - impC;
@@ -545,23 +574,22 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         vQ1 = impQ(impP, vC1, impD);
         vQ2 = impQ(impP, vC2, impD);
         vD = impD;
-        vShare = state > 1.5 ? 1.0 : clamp((distance(cameraPosition, impWorld[3].xyz) - uBand.x) / uBand.y, 0.0, 1.0);
+        vFade = fade;
         vToView = mat3(viewMatrix) * transpose(inverse(mat3(impWorld)));`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>
+        `${coverage ? '#define IMP_A2C\n' : ''}#include <common>
         uniform sampler2D uAlbedo;
         uniform sampler2D uNormals;
-        uniform vec4 uTune;
-        uniform vec4 uTune2;
         uniform float uRadius;
         #define IMP_FRAMES ${GRID * GRID}
         uniform vec4 uFrames[IMP_FRAMES];
         vec4 impFrame(vec2 c) { return uFrames[int(c.x + 0.5) + int(c.y + 0.5) * ${GRID}]; }
         uniform float uGrid;
         uniform float uInner;
+        uniform vec2 uFramePx;
         varying vec2 vQ0;
         varying vec2 vQ1;
         varying vec2 vQ2;
@@ -570,68 +598,56 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         varying vec2 vC2;
         varying vec3 vW;
         varying vec3 vD;
-        varying float vShare;
+        varying float vFade;
         varying mat3 vToView;
         ${GLSL_SCREEN}
+        ${GLSL_FADE}
         ${GLSL_GRID}
         vec4 impTap(sampler2D t, vec2 c, vec2 q) {
           vec2 inside = step(abs(q), vec2(1.0));
-          return texture(t, (c + 0.5 + 0.5 * clamp(q, -1.0, 1.0) * uInner) / uGrid, uTune.z) * inside.x * inside.y;
+          return texture(t, (c + 0.5 + 0.5 * clamp(q, -1.0, 1.0) * uInner) / uGrid, ${MIP_BIAS.toFixed(3)}) * inside.x * inside.y;
         }
-        // a point (from the tree's middle) in the frame at grid cell c, over the tree's half-size
-        vec2 impAt(vec3 x, vec2 c) {
+        // one parallax step in the frame at grid cell c: where the view (v, toward the camera) crossing the frame's plane
+        // at q meets the tree, by the frame's own depth there, back in the frame
+        vec2 impStep(vec2 c, vec2 q, vec3 v) {
+          vec3 d = impDir(c / (uGrid - 1.0));
           vec3 r;
           vec3 u;
-          impBasis(impDir(c / (uGrid - 1.0)), r, u);
-          vec4 f = impFrame(c);
-          return (vec2(dot(x, r), dot(x, u)) - f.xy) / f.zw;
+          impBasis(d, r, u);
+          float cover = impTap(uAlbedo, c, q).a;
+          float h = cover > 0.02 ? (impTap(uNormals, c, q).a / cover - 0.5) * 2.0 * uRadius * ${PARALLAX.toFixed(3)} : 0.0;
+          return q + h / max(dot(v, d), 0.2) * vec2(dot(v, r), dot(v, u)) / impFrame(c).zw;
         }`,
       )
       .replace(
         '#include <map_fragment>',
-        `vec3 impW = pow(vW, vec3(uTune.x));
+        `vec3 impW = pow(vW, vec3(${SHARP.toFixed(3)}));
         impW /= impW.x + impW.y + impW.z;
-        // where the view meets the tree: the nearest frame's depth where the view crosses its plane, one parallax step
-        // along the view to it, and that point found in each of the three frames, so they line up instead of ghosting
-        vec2 impCn = vC0;
-        vec2 impQn = vQ0;
-        if (vW.y > vW.x && vW.y >= vW.z) { impCn = vC1; impQn = vQ1; }
-        else if (vW.z > vW.x && vW.z > vW.y) { impCn = vC2; impQn = vQ2; }
-        vec3 impDn = impDir(impCn / (uGrid - 1.0));
-        vec3 impRn;
-        vec3 impUn;
-        impBasis(impDn, impRn, impUn);
         vec3 impV = normalize(vD);
-        float impCover = impTap(uAlbedo, impCn, impQn).a;
-        float impDepth = impTap(uNormals, impCn, impQn).a;
-        float impH = uTune.y > 0.5 && impCover > 0.02 ? (impDepth / impCover - 0.5) * 2.0 * uRadius : 0.0;
-        vec4 impFn = impFrame(impCn);
-        vec2 impQh = impQn + impH / max(dot(impV, impDn), 0.2) * vec2(dot(impV, impRn), dot(impV, impUn)) / impFn.zw;
-        vec2 impPh = impQh * impFn.zw + impFn.xy;
-        vec3 impX = impPh.x * impRn + impPh.y * impUn + impH * impDn;
-        vec2 impQ0 = impAt(impX, vC0);
-        vec2 impQ1 = impAt(impX, vC1);
-        vec2 impQ2 = impAt(impX, vC2);
+        // each frame stepped along the view on its own depth, so the three line up where the view meets the tree, and
+        // as the view turns from one frame to the next nothing jumps
+        vec2 impQ0 = impStep(vC0, vQ0, impV);
+        vec2 impQ1 = impStep(vC1, vQ1, impV);
+        vec2 impQ2 = impStep(vC2, vQ2, impV);
         vec4 impA = impW.x * impTap(uAlbedo, vC0, impQ0) + impW.y * impTap(uAlbedo, vC1, impQ1) + impW.z * impTap(uAlbedo, vC2, impQ2);
         vec4 impN = impW.x * impTap(uNormals, vC0, impQ0) + impW.y * impTap(uNormals, vC1, impQ1) + impW.z * impTap(uNormals, vC2, impQ2);
-        if (impScreen(gl_FragCoord.xy) >= vShare) discard;
-        if (impA.a < 0.02) discard;
+        float impSwap = impFade(vFade);
+        if (impSwap <= 0.0 || impA.a < 0.02) discard;
         diffuseColor.rgb = impA.rgb / impA.a;
-        diffuseColor.a = smoothstep(uTune2.x, uTune2.y, impA.a);
+        // the cut-out's edge: soft where the atlas is minified (its mips' partial coverage is the tree's fine wisps), crisp
+        // (a pixel's anti-aliasing) where it's magnified, so a near impostor's wide half-covered patches don't turn
+        // into the coverage's dither
+        float impTexels = length(fwidth(vQ0) * 0.5 * uInner * uFramePx);
+        float impSoft = smoothstep(0.8, 2.0, impTexels);
+        float impAw = max(fwidth(impA.a), 1e-3);
+        diffuseColor.a = smoothstep(mix(0.3 - impAw, 0.1, impSoft), mix(0.3 + impAw, 0.5, impSoft), impA.a) * impSwap;
         vec3 impNormal = impN.rgb / impA.a * 2.0 - 1.0;
         float impLen = min(1.0, length(impNormal));`,
       )
       .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        #if NUM_DIR_LIGHTS > 0
-          totalEmissiveRadiance += (1.0 - impLen) * uTune2.z * directionalLights[0].color * diffuseColor.rgb * RECIPROCAL_PI;
-        #endif`,
-      )
-      .replace(
         '#include <normal_fragment_begin>',
         `float faceDirection = 1.0;
-        vec3 normal = normalize(vToView * impNormal) * mix(1.0, impLen, uTune.w);
+        vec3 normal = normalize(vToView * impNormal) * impLen;
         vec3 nonPerturbedNormal = normal;`,
       )
   }

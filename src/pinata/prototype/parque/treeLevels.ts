@@ -14,12 +14,14 @@
 //   haze  ~30: the same with three three-sided skirts and a flat trunk, for beyond ~300 m
 // Built at the origin, trunk base at y = 0, at the garden's HEIGHT; the park scales each one to its own height. Every
 // material gets a per-instance screen-door fade (withFade), so a tree can dissolve from one level into the next.
-// For the impostors (impostorTrees.tsx) only the full level is built, its materials patched for the distance band
-// instead (`wrap`), and the garden trees handed to `bake` first, before any of their materials is touched.
+// For the impostors (impostorTrees.tsx) only the full level is built, its materials patched for their swaps instead
+// (`wrap`), and the garden trees handed to `bake` first, before the level's own patches. The tile-mosaic wood takes the
+// park's patch (treePaper.ts: tiles at their real size on a scaled tree, the grout filtered) at every level.
 import * as THREE from 'three'
 import { instanced } from '../arboles/pieces/kit'
 import { KINDS, type TreeBuilt, type TreeKind, type TreePart } from '../arboles/types'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
+import { isTiled, parkPaper } from './treePaper'
 
 export type TreeStyle = 'A' | 'C'
 
@@ -48,11 +50,11 @@ function rng(seed: number) {
 
 // ── instancing ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** the tile-mosaic wood through kit.ts's `instanced`; C's petals lean their shading out of the pompom along
- * `petalOut`, which needs each instance's turn too */
+/** the tile-mosaic wood through the park's patch (treePaper.ts) and kit.ts's `instanced`; C's petals lean their shading
+ * out of the pompom along `petalOut`, which needs each instance's turn too */
 function forInstancing(m: THREE.Material) {
   const key = m.customProgramCacheKey()
-  if (key.startsWith('paper-tiles')) return instanced(m)
+  if (isTiled(m)) return instanced(parkPaper(m))
   if (key === 'arboles-c-petal') {
     const base = m.onBeforeCompile.bind(m)
     m.onBeforeCompile = (shader, renderer) => {
