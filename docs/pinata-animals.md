@@ -555,6 +555,18 @@ The notes below describe the old builder/verifier loop and are kept as history.
   coordinates (`trainPaper.ts`); the display fans it about the rump with a basis quaternion per feather, then rattles
   it. Clips walk (head-bob), idle, eat (pecks grain, the bill split along its gape), flap and display. Scene ~22–24k
   triangles, 9–15 draw calls. About 0.68 M tokens, ~69 min of loop.
+  Jirafa (a giraffe, the tallest piñata: ossicone tips 3.46, withers ≈ 2.0) in 2 passes: variants A Jirafa clásica
+  (the real build: the back sloping from the withers, the neck at ~56°; caramel reticulated patches), B Jirafita (a
+  toy calf: a bigger head, eyes and ossicones, a shorter neck and legs; marigold and honey on butter cream), C Jirafa
+  de fiesta (A with a longer neck and a curled-card mane; jagged alebrije patches on lilac) → from the mix grid the
+  user kept A's shape in all three palettes as permanent coats (`?variant=A|B|C`, the panel's Variant menu), then
+  asked for "jirafitas as well as baby options that grow into adults": B's shape became the cría, built at its real
+  size (0.55 of the adult), with a joven between (`?stage=cria|joven|adulta`, the panel's Stage menu, each stage in
+  every coat) and a `grow` clip that pops cría → joven → adulta with paper confetti. The coat is a Voronoi network
+  from a seeded Poisson scatter on the mesh (gaps in absolute units, cream lines two tile rows). Clips walk (a pace:
+  same-side legs together, a big neck bob), idle, eat (an acacia branch placed by FK at the mouth's reach) and drink
+  (the fore legs splay until the hooves reach the ground, then the neck bends to a puddle). Scene ~18.7k triangles,
+  7 draw calls. About 0.76 M tokens, ~80 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -911,6 +923,13 @@ Jellies (the medusa)
   final pass as a permanent `variant` enum instead of collapsing the palette switch. The mono araña went the same way (one
   shape in all three palettes), with a decorative extra they liked on one variant (C's crest) kept as an optional
   switch rather than baked in: build such an extra as its own mesh on its bone so the switch never rebakes.
+
+Growth stages (the jirafa)
+- A baby that grows into the adult: blend every shape number from the toy calf's (age 0) to the adult's (age 1)
+  and build each stage at its real size (`SIZE` on every layout length, blend, pivot and skin radius), never the
+  adult built and scaled down. The mesher's cell, the slit's cells, the ink, the tile rows and the cream line stay
+  absolute; the patch gaps shrink as √SIZE so a calf still gets whole patches. Re-fit the eat and drink by FK per
+  stage. A grow clip preloads every stage's bake for the coat and pops each one in from the last one's height.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
