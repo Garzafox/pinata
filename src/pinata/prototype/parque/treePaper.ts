@@ -28,6 +28,10 @@ const ROWS = 0.5
 /** the tile's height on screen (px) under which it's the field's mean (value, tilt, grout, shingling), and over which
  * it's the whole mosaic */
 const K_PX = [2, 6] as const
+/** the tile's height on screen (px) over which a trunk's bark bands are the garden's, and under which they're softened to
+ * BAND_FAR of their contrast (toward the palette's mean): they soften from further out than the tiles fade */
+const BAND_PX = [4, 16] as const
+const BAND_FAR = 0.3
 
 /** the tile-mosaic materials (paper/tileMaterial.ts), by their program key */
 export const isTiled = (m: THREE.Material) => m.customProgramCacheKey().startsWith('paper-tiles')
@@ -124,11 +128,19 @@ export function parkPaper<M extends THREE.Material>(m: M): M {
     }
     f = swap(f, '* uLook.z * (1.0 - inkMask)', '* uLook.z * parkK * (1.0 - inkMask)', missing)
     // the bark's bands: each tile takes its centre's, so a band's edge steps tile by tile, jittered by the bricks; as the
-    // tiles shrink, the band at the pixel itself instead (the region grid's own steady edge, not a ragged one)
+    // tiles shrink, the band at the pixel itself instead (the region grid's own steady edge, not a ragged one). And the
+    // bands themselves soften toward the palette's mean (a trunk's palette is all its bark tones) as the trunk gets small
+    // on screen, earlier than the tiles fade and keeping BAND_FAR of their contrast, so a grove reads calm: up close the
+    // garden's bands, from afar an even bark (the user: "the tree trunk mosaic pattern now looks patchy")
     f = swap(
       f,
       'diffuseColor.rgb = uPal[region] * v * shade;',
-      'diffuseColor.rgb = (parkK < 1.0 ? mix(uPal[paperRegion(vObjPos)], uPal[region], parkK) : uPal[region]) * v * shade;',
+      `vec3 parkBand = parkK < 1.0 ? mix(uPal[paperRegion(vObjPos)], uPal[region], parkK) : uPal[region];
+          vec3 parkMean = vec3(0.0);
+          for (int i = 0; i < uPal.length(); i++) parkMean += uPal[i];
+          parkMean /= float(uPal.length());
+          float parkB = smoothstep(${BAND_PX[0].toFixed(2)}, ${BAND_PX[1].toFixed(2)}, uTile.y / parkPx);
+          diffuseColor.rgb = mix(parkMean, parkBand, mix(${BAND_FAR.toFixed(2)}, 1.0, parkB)) * v * shade;`,
       missing,
     )
     if (missing.length && import.meta.env.DEV) console.warn(`parkPaper: tileMaterial changed, not found:\n${missing.join('\n')}`)
