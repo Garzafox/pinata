@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
-import { type Kind, type Part, type Role, ROLES, SIGN_DEPTH, type V3, planeY } from './blueprint'
+import { type Kind, type Part, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, hallWalls, planeY } from './blueprint'
 
 /** a piece of geometry and the role it's painted in */
 export interface Piece {
@@ -138,6 +138,9 @@ function pergola(p: Extract<Part, { kind: 'canopy' }>): Piece[] {
   return [{ role: p.role, geometry: fromTris(t) }]
 }
 
+/** a lattice's faces in the order the truss builder walks its corners ((-w,-d) → (+w,-d) → (+w,+d) → (-w,+d)) */
+const TRUSS_FACES: TrussDoor['face'][] = ['-d', '+w', '+d', '-w']
+
 /** one part → its pieces */
 type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>) => Piece[]
 
@@ -182,17 +185,22 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     const chord = Math.min(0.45, Math.max(0.12, Math.min(p.width, p.depth) * 0.1))
     for (const c of corners) member(t, from.clone().add(c), to.clone().add(c), w, d, chord, chord)
     const bays = Math.max(1, Math.round(len / (Math.max(p.width, p.depth) * 1.15)))
+    const at = (s: number) => from.clone().addScaledVector(a, s)
     for (let f = 0; f < 4; f++) {
       const c0 = corners[f]!
       const c1 = corners[(f + 1) % 4]!
       const n = c0.clone().add(c1).normalize()
-      for (let b = 0; b <= bays; b++) {
-        const s0 = from.clone().addScaledVector(a, (len * b) / bays)
-        strip(t, s0.clone().add(c0), s0.clone().add(c1), n, chord * 0.8)
-        if (b === bays) continue
-        const s1 = from.clone().addScaledVector(a, (len * (b + 1)) / bays)
+      // this face's doorways: its bracing left out over them, a strip across at their sill and head
+      const doors = (p.doors ?? []).filter((d) => d.face === TRUSS_FACES[f]).map((d): [number, number] => [d.y0, d.y0 + d.height])
+      const inDoor = (s: number) => doors.some(([d0, d1]) => s > d0 + 1e-3 && s < d1 - 1e-3)
+      const across = [...Array.from({ length: bays + 1 }, (_, b) => (len * b) / bays), ...doors.flat().filter((s) => s > 1e-3 && s < len - 1e-3)]
+      for (const s of across) if (!inDoor(s)) strip(t, at(s).add(c0), at(s).add(c1), n, chord * 0.8)
+      for (let b = 0; b < bays; b++) {
+        // the bay, less its doorways; each piece braced corner to corner
+        let pieces: [number, number][] = [[(len * b) / bays, (len * (b + 1)) / bays]]
+        for (const [d0, d1] of doors) pieces = pieces.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, d0)], [Math.max(s0, d1), s1]]).filter(([s0, s1]) => s1 - s0 > 0.3)
         const [p0, p1] = (b + f) % 2 ? [c0, c1] : [c1, c0]
-        strip(t, s0.clone().add(p0), s1.clone().add(p1), n, chord * 0.7)
+        for (const [s0, s1] of pieces) strip(t, at(s0).add(p0), at(s1).add(p1), n, chord * 0.7)
       }
     }
     return [{ role: p.role, geometry: fromTris(t) }]
@@ -256,9 +264,30 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     const sec: [number, number][] = c
       ? [[-h, 0], [h, 0], [h, p.eaves], [c.half, c.base], [c.half, c.top], [c.ridgeHalf, c.top], [0, p.ridge], [-c.ridgeHalf, c.top], [-c.half, c.top], [-c.half, c.base], [-h, p.eaves]]
       : [[-h, 0], [h, 0], [h, p.eaves], [0, p.ridge], [-h, p.eaves]]
-    const shape = new THREE.Shape(sec.map(([x, y]) => new THREE.Vector2(x, y)))
-    const g = new THREE.ExtrudeGeometry(shape, { depth: p.length, bevelEnabled: false }).translate(0, 0, -p.length / 2)
-    return [{ role: p.role, geometry: g.rotateY(p.yaw).translate(p.at[0], p.base ?? 0, p.at[1]) }]
+    if (!p.doors?.length) {
+      const shape = new THREE.Shape(sec.map(([x, y]) => new THREE.Vector2(x, y)))
+      const g = new THREE.ExtrudeGeometry(shape, { depth: p.length, bevelEnabled: false }).translate(0, 0, -p.length / 2)
+      return [{ role: p.role, geometry: g.rotateY(p.yaw).translate(p.at[0], p.base ?? 0, p.at[1]) }]
+    }
+    // with doorways: its walls less the doors, the gables' triangles, the roof (no floor: it's a room on its deck)
+    const t: number[] = []
+    const L = p.length / 2
+    const cy = Math.cos(p.yaw)
+    const sy = Math.sin(p.yaw)
+    const W = (x: number, y: number, z: number) => new THREE.Vector3(p.at[0] + x * cy + z * sy, (p.base ?? 0) + y, p.at[1] - x * sy + z * cy)
+    for (const wl of hallWalls(p)) {
+      const k = wl.side[0] === '+' ? 1 : -1
+      const P = (u: number, y: number) => (wl.side[1] === 'x' ? W(k * h, y, u) : W(u, y, k * L))
+      pushQuad(t, P(wl.u0, wl.y0), P(wl.u1, wl.y0), P(wl.u1, wl.y1), P(wl.u0, wl.y1))
+    }
+    for (const k of [-1, 1]) {
+      const a = W(-h, p.eaves, k * L)
+      const b = W(h, p.eaves, k * L)
+      const c = W(0, p.ridge, k * L)
+      t.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
+      pushQuad(t, W(k * h, p.eaves, -L), W(k * h, p.eaves, L), W(0, p.ridge, L), W(0, p.ridge, -L))
+    }
+    return [{ role: p.role, geometry: fromTris(t) }]
   },
 
   disc: (p) => {

@@ -71,8 +71,13 @@ interface Base<K extends string> {
 export interface Vessel extends Base<'vessel'> { at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[] }
 /** a round pipe along a polyline (joints at the corners); `closed` makes a ring */
 export interface Pipe extends Base<'pipe'> { points: V3[]; r: number; closed?: boolean }
-/** an open box lattice from → to (axis), width across (horizontal), depth the other way; `yaw` turns a vertical one */
-export interface Truss extends Base<'truss'> { from: V3; to: V3; width: number; depth: number; yaw?: number }
+/** a doorway through one face of a lattice, its bracing left out between the legs: the face ('+w'/'-w' across, '+d'/'-d'
+ *  the other way, as memberAxes gives w and n), from `y0` along the member from its `from` end, `height` tall */
+export interface TrussDoor { face: '+w' | '-w' | '+d' | '-d'; y0: number; height: number }
+/** an open box lattice from → to (axis), width across (horizontal), depth the other way; `yaw` turns a vertical one.
+ *  A vertical one with flights inside is a stair tower: walkable inside, solid only at its legs, its bracing a wall
+ *  but where `doors` open it */
+export interface Truss extends Base<'truss'> { from: V3; to: V3; width: number; depth: number; yaw?: number; doors?: TrussDoor[] }
 /** a solid member from → to: a strut, a leg, the elevator's glass shaft */
 export interface Beam extends Base<'beam'> { from: V3; to: V3; width: number; depth: number; yaw?: number }
 /** a flat slab whose top is at y: platforms, walkways, the plaza; rails per edge (edge i = outline[i] → outline[i+1]) */
@@ -81,11 +86,17 @@ export interface Deck extends Base<'deck'> { y: number; outline: V2[]; thick: nu
 export interface Stair extends Base<'stair'> { from: V3; to: V3; width: number }
 /** a block standing on at (the centre of its base) */
 export interface Box extends Base<'box'> { at: V3; size: V3; yaw?: number }
+/** a doorway in a hall's wall: its side in the hall's frame ('+x'/'-x' the long walls, '+z'/'-z' the gable ends),
+ *  `width` wide and `height` tall from the hall's floor, its middle `offset` along the wall from the wall's middle
+ *  (along the hall's x on a gable end, its z on a long wall) */
+export interface HallDoor { side: '+x' | '-x' | '+z' | '-z'; width: number; height: number; offset?: number }
 /** a gabled shed on a rectangle (length along its yaw's z): walls to eaves, roof to ridge, optionally a clerestory tier */
 export interface Hall extends Base<'hall'> {
   at: V2; base?: number; yaw: number; length: number; width: number; eaves: number; ridge: number
   /** the raised middle tier: walls at ±half from y = base to top, the upper gable reaching ±ridgeHalf */
   clerestory?: { half: number; base: number; top: number; ridgeHalf: number }
+  /** doorways (a hall with doors is a room you walk into) */
+  doors?: HallDoor[]
 }
 /** the sunflower skylight: a rim wall of radius r whose top is at at[1], radial ribs over glass, a round centre */
 export interface Disc extends Base<'disc'> { at: V3; r: number; ribs: number; hub: number }
@@ -150,9 +161,16 @@ const BUSTLE_R = 8.9
 const LEG_X = 8.5
 const LEG_Z = 7
 
-/** a platform: the frame's rectangle (x west…east, z ±zHalf) plus a stair landing on its south side (x a…b, z to 11.5) */
+/** the zig-zag's flights run side by side (a switchback), never one over the other: the flight climbing east at z 10,
+ *  the one climbing west outside it at z 11.4; the landings reach past both, to LANDING_S */
+const STAIR_Z = [10, 11.4] as const
+const LANDING_S = 12.15
+/** a landing east of the south-east leg joins its platform by a neck south of the leg, north of the flight below */
+const NECK: V2 = [6, 9.2]
+/** a platform: the frame's rectangle (x west…east, z ±zHalf) plus a stair landing on its south side (x a…b, z to LANDING_S) */
 function platform(east: number, a: number, b: number, zHalf = 8.5, west = -10.5): V2[] {
-  const pts: [number, number][] = [[west, -zHalf], [east, -zHalf], [east, zHalf], [b, zHalf], [b, 11.5], [a, 11.5], [a, zHalf], [west, zHalf]]
+  const neck: [number, number][] = a > 5 && zHalf < NECK[1] ? [[a, NECK[1]], [NECK[0], NECK[1]], [NECK[0], zHalf]] : [[a, zHalf]]
+  const pts: [number, number][] = [[west, -zHalf], [east, -zHalf], [east, zHalf], [b, zHalf], [b, LANDING_S], [a, LANDING_S], ...neck, [west, zHalf]]
   const out: [number, number][] = []
   for (const p of pts) {
     const q = out[out.length - 1]
@@ -228,16 +246,17 @@ function furnace(): Part[] {
     // pipe and of the flight below, carries the walk out to its east landing
     const outline =
       east < 6
-        ? ([[west, -z], [east, -z], [east, 6.3], [b, 6.3], [b, 11.5], [a, 11.5], [a, 9.2], [east, 9.2], [east, z], [west, z]] as V2[]).map(([x, zz]) => Hxz(x, zz))
+        ? ([[west, -z], [east, -z], [east, 6.3], [b, 6.3], [b, LANDING_S], [a, LANDING_S], [a, NECK[1]], [east, NECK[1]], [east, z], [west, z]] as V2[]).map(([x, zz]) => Hxz(x, zz))
         : platform(east, a, b, z, west)
     parts.push({ kind: 'deck', id: `level-${y}`, group: g, role: 'rust', y, thick: 0.4, rails: true, railRole: 'accent', outline })
   })
   parts.push({ kind: 'deck', id: 'top-deck', group: g, role: 'rust', y: TOP, thick: 0.5, rails: true, railRole: 'accent', outline: platform(10.5, ...LANDING_W, 8) })
-  // the zig-zag stairs up the south face, one flight between each pair of levels
+  // the zig-zag stairs up the south face, one flight between each pair of levels, side by side
   const levels = [...LEVELS, TOP]
   for (let i = 0; i < levels.length - 1; i++) {
     const [x0, x1] = i % 2 === 0 ? [1.5, 9.5] : [9.5, 1.5]
-    parts.push({ kind: 'stair', id: `frame-stair-${i + 1}`, group: g, role: 'rust', from: H(x0, levels[i]!, 10), to: H(x1, levels[i + 1]!, 10), width: 1.3 })
+    const z = STAIR_Z[i % 2]!
+    parts.push({ kind: 'stair', id: `frame-stair-${i + 1}`, group: g, role: 'rust', from: H(x0, levels[i]!, z), to: H(x1, levels[i + 1]!, z), width: 1.3 })
   }
   // on the top deck: the four uptake cups in a row, the hoist house
   ;[-7.5, -2.5, 2.5, 7.5].forEach((x, k) => {
@@ -343,11 +362,15 @@ const STOVE_TOP_HALF = 3.3
 /** the stair tower's centre, along the row past stove 3 */
 const TOWER_A = 2 * STOVE_GAP + 9.4
 const TOWER_W = 5.5
-/** the stair tower's one arm, at 30 m on its east face: a short gallery out to the head house, where the standalone
- * conveyor truss (P9) comes in from the north; the head house stands on its own trestle */
+/** the stair tower's one arm, on its east face: a walkable gallery (a railed deck on the arm's truss) from the tower's
+ * landing at 30 m out to the head house, where the standalone conveyor truss (P9) comes in from the north; the head
+ * house stands on its own trestle, its floor level with the gallery, a doorway facing the tower */
 const ARM_Y = 30
 const ARM_W = 2.6
-const HEAD = { a: TOWER_A + TOWER_W / 2 + 7 + 2.5, half: 2.5, base: ARM_Y - 1.6, eaves: 4.2 }
+const ARM_DEPTH = 2.2
+const HEAD = { a: TOWER_A + TOWER_W / 2 + 7 + 2.5, half: 2.5, base: ARM_Y, eaves: 4.2 }
+/** the stair tower's doorways: how tall the gap in its bracing is */
+const TOWER_DOOR = 2.4
 
 function stoves(): Part[] {
   const g = 'P4' as const
@@ -374,7 +397,8 @@ function stoves(): Part[] {
     parts.push({ kind: 'deck', id, group: g, role: 'steel', y: WALK_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent', outline: rectR(a0, -gap + 0.1, a1, gap - 0.1) })
   bridge('stove-bridge-1', H2 - 0.5, STOVE_GAP - H2 + 0.5)
   bridge('stove-bridge-2', STOVE_GAP + H2 - 0.5, 2 * STOVE_GAP - H2 + 0.5)
-  bridge('stove-bridge-3', 2 * STOVE_GAP + H2 - 0.5, TOWER_A - TOWER_W / 2 + 1.1)
+  // (the last one through the stair tower's west doorway, a hand onto its landing)
+  bridge('stove-bridge-3', 2 * STOVE_GAP + H2 - 0.5, TOWER_A - TOWER_W / 2 + 0.2)
   // the catwalk bridge from the furnace platform's south side (clear of the frame's leg) to stove 1's top, its deck
   // running a metre onto each
   const from = H(4, WALK_Y - 1.4, 7.8)
@@ -434,24 +458,39 @@ function stacks(): Part[] {
   }
   parts.push({ kind: 'deck', id: 'stack-y-platform', group: g, role: 'steel', y: 57, thick: 0.3, rails: true, railRole: 'accent',
     outline: rectR(1.5 * STOVE_GAP - 3.6, 3.9, 1.5 * STOVE_GAP + 3.6, 8.7) })
-  // the rust stair tower at the east end of the stoves, its hut on top, its two arms
+  // the rust stair tower at the east end of the stoves, its hut on top, its arm: a stair tower you climb inside (its
+  // bracing leaves doorways at the foot, onto the arm's gallery and onto the stove walkway's last bridge)
   const tower = R(TOWER_A, 0, 0)
-  parts.push({ kind: 'truss', id: 'stair-tower', group: g, role: 'rust', from: tower, to: add(tower, [0, 45, 0]), width: TOWER_W, depth: TOWER_W, yaw: ROW_YAW })
-  parts.push({ kind: 'deck', id: 'stair-tower-top', group: g, role: 'rust', y: 45.3, thick: 0.3, rails: true, railRole: 'accent', outline: rectR(TOWER_A - 3.4, -3.4, TOWER_A + 3.4, 3.4) })
-  parts.push({ kind: 'hall', id: 'stair-tower-hut', group: g, role: 'rust', at: Rxz(TOWER_A, 0), base: 45.3, yaw: ROW_YAW + Math.PI / 2, length: 5, width: 4.4, eaves: 3, ridge: 4.6 })
-  // one arm (the user asked that nothing point at thin air): the head frame the P9 conveyor truss climbs up to
-  {
-    const root = R(TOWER_A + TOWER_W / 2, ARM_Y, 0)
-    const tip = R(HEAD.a - HEAD.half, ARM_Y, 0)
-    parts.push({ kind: 'truss', id: 'stair-tower-arm-1', group: g, role: 'rust', from: root, to: tip, width: ARM_W, depth: 2.2 })
-    // the head house at its end, on a trestle of its own down to the plaza
-    parts.push({ kind: 'truss', id: 'conveyor-trestle', group: g, role: 'rust', from: R(HEAD.a, 0, 0), to: R(HEAD.a, HEAD.base, 0), width: 4, depth: 4, yaw: ROW_YAW })
-    parts.push({ kind: 'deck', id: 'conveyor-head-floor', group: g, role: 'rust', y: HEAD.base, thick: 0.3, rails: false, outline: rectR(HEAD.a - HEAD.half - 0.1, -HEAD.half - 0.1, HEAD.a + HEAD.half + 0.1, HEAD.half + 0.1) })
-    parts.push({ kind: 'hall', id: 'conveyor-head', group: g, role: 'rust', at: Rxz(HEAD.a, 0), base: HEAD.base, yaw: ROW_YAW + Math.PI / 2, length: 2 * HEAD.half, width: 2 * HEAD.half, eaves: HEAD.eaves, ridge: HEAD.eaves + 1.6 })
-  }
-  // flights inside the tower, zig-zagging on landings every 7.5 m; at the stove walkway's level (37.5) the landing
-  // wraps round to the west face, where the walkway's last bridge comes in
+  parts.push({ kind: 'truss', id: 'stair-tower', group: g, role: 'rust', from: tower, to: add(tower, [0, 45, 0]), width: TOWER_W, depth: TOWER_W, yaw: ROW_YAW,
+    doors: [{ face: '-w', y0: 0, height: TOWER_DOOR }, { face: '+w', y0: ARM_Y, height: TOWER_DOOR }, { face: '-w', y0: WALK_Y, height: TOWER_DOOR }] })
   const T = (a: number, b: number) => Rxz(TOWER_A + a, b)
+  // the top deck, with the stairwell where the last flight comes up into the hut (a keyhole: a slit in from the west
+  // edge, rail-less, to the hole, whose rails stop where the flight arrives)
+  const top: [number, number, boolean][] = [
+    [-3.4, -3.4, true], [3.4, -3.4, true], [3.4, 3.4, true], [-3.4, 3.4, true], [-3.4, 1.2, false], [-1.8, 1.2, false],
+    [-1.8, 1.85, true], [-0.4, 1.85, true], [-0.4, 0.55, true], [-1.8, 0.55, false], [-1.8, 1.2, false], [-3.4, 1.2, true],
+  ]
+  parts.push({ kind: 'deck', id: 'stair-tower-top', group: g, role: 'rust', y: 45.3, thick: 0.3, rails: top.map((q) => q[2]), railRole: 'accent', outline: top.map(([a, b]) => T(a, b)) })
+  // the hut over the stairwell, its door in the west gable where the flight arrives
+  parts.push({ kind: 'hall', id: 'stair-tower-hut', group: g, role: 'rust', at: Rxz(TOWER_A, 0), base: 45.3, yaw: ROW_YAW + Math.PI / 2, length: 5, width: 4.4, eaves: 3, ridge: 4.6,
+    doors: [{ side: '-z', width: 1.2, height: 2.4, offset: -1.2 }] })
+  // one arm (the user asked that nothing point at thin air): the head frame the P9 conveyor truss climbs up to, its
+  // truss under the gallery's deck, into the head house's trestle
+  {
+    const y = ARM_Y - 0.3 - ARM_DEPTH / 2
+    parts.push({ kind: 'truss', id: 'stair-tower-arm-1', group: g, role: 'rust', from: R(TOWER_A + TOWER_W / 2, y, 0), to: R(HEAD.a - 2, y, 0), width: ARM_W, depth: ARM_DEPTH })
+    parts.push({ kind: 'deck', id: 'stair-tower-arm-walk', group: g, role: 'rust', y: ARM_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent',
+      outline: rectR(TOWER_A + 2.55, -ARM_W / 2, HEAD.a - HEAD.half, ARM_W / 2) })
+    // the head house at its end, on a trestle of its own down to the plaza
+    parts.push({ kind: 'truss', id: 'conveyor-trestle', group: g, role: 'rust', from: R(HEAD.a, 0, 0), to: R(HEAD.a, HEAD.base - 0.3, 0), width: 4, depth: 4, yaw: ROW_YAW })
+    parts.push({ kind: 'deck', id: 'conveyor-head-floor', group: g, role: 'rust', y: HEAD.base, thick: 0.3, rails: false, outline: rectR(HEAD.a - HEAD.half - 0.1, -HEAD.half - 0.1, HEAD.a + HEAD.half + 0.1, HEAD.half + 0.1) })
+    parts.push({ kind: 'hall', id: 'conveyor-head', group: g, role: 'rust', at: Rxz(HEAD.a, 0), base: HEAD.base, yaw: ROW_YAW + Math.PI / 2, length: 2 * HEAD.half, width: 2 * HEAD.half, eaves: HEAD.eaves, ridge: HEAD.eaves + 1.6,
+      doors: [{ side: '-z', width: 1.6, height: 2.4 }] })
+  }
+  // flights inside the tower, zig-zagging on landings every 7.5 m (each starting 5 cm short of the flight's head, so
+  // the steep flight's last treads don't run under its slab); at the gallery's level (30) the landing runs round
+  // the south side to the east doorway; at the stove walkway's (37.5) it wraps round to the west face, where the
+  // walkway's last bridge comes in
   for (let i = 0; i < 6; i++) {
     const y0 = i * 7.5
     const [a0, a1] = i % 2 === 0 ? [-1.8, 1.8] : [1.8, -1.8]
@@ -462,8 +501,10 @@ function stacks(): Part[] {
     const y = y0 + 7.5
     const land: [number, number][] =
       y === WALK_Y
-        ? [[-2.65, -2.65], [2.65, -2.65], [2.65, 2.65], [1.6, 2.65], [1.6, -1.8], [-1.6, -1.8], [-1.6, 1.4], [-2.65, 1.4]]
-        : [[1.6 * s, -2.65], [2.65 * s, -2.65], [2.65 * s, 2.65], [1.6 * s, 2.65]]
+        ? [[-2.65, -2.65], [2.65, -2.65], [2.65, 2.65], [1.75, 2.65], [1.75, -1.8], [-1.6, -1.8], [-1.6, 1.4], [-2.65, 1.4]]
+        : y === ARM_Y
+          ? [[-2.65, -2.65], [-1.75, -2.65], [-1.75, 1.8], [1.6, 1.8], [1.6, -2.65], [2.65, -2.65], [2.65, 2.65], [-2.65, 2.65]]
+          : [[1.75 * s, -2.65], [2.65 * s, -2.65], [2.65 * s, 2.65], [1.75 * s, 2.65]]
     parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: false, outline: land.map(([a, bb]) => T(a, bb)) })
   }
   return parts
@@ -561,7 +602,7 @@ function standalone(): Part[] {
   const g = 'P9' as const
   const lo: V3 = [55, 2.4, -30]
   // its top end climbs into the head house at the end of the stair tower's arm, square into its north wall
-  const hi: V3 = R(HEAD.a, ARM_Y, -HEAD.half)
+  const hi: V3 = R(HEAD.a, HEAD.base + 1.6, -HEAD.half)
   const parts: Part[] = [
     { kind: 'truss', id: 'lone-truss', group: g, role: 'rust', from: lo, to: hi, width: 4, depth: 3 },
     { kind: 'box', id: 'lone-foot', group: g, role: 'concrete', at: [lo[0], 0, lo[2] - 0.5], size: [5, 1.4, 4] },
@@ -692,6 +733,7 @@ export const PARTS: Part[] = openRails([...furnace(), ...skipBridge(), ...gasCle
 //             a deck; the banners' rod hangs within bracket reach of a wall
 //   clipping  a pipe, stair, truss or beam that runs through a solid (or a pipe through a lattice's chords) away from
 //             its own ends, unless the pair is on the short list of intended crossings (CROSSINGS)
+//   headroom  every flight (and 0.6 m onto its landings), walkway and landing clear to 2.1 m over its floor (below)
 
 const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
 
@@ -1200,6 +1242,178 @@ function gapBetween(a: Part, ba: Box3, b: Part, bb: Box3) {
   return Math.max(0, m)
 }
 
+// ── headroom ──────────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// The walker's paths (every flight, run on 0.6 m past each end onto its landings; the walkways' middle lines; the
+// stair tower's landings) must be clear from the floor to HEADROOM over it: nothing within BODY_CLEAR of the line the
+// walker's middle follows. A deck no more than a step above the floor there is one it steps onto, not a ledge. A
+// lattice counts only where it is: its four faces (less their doorways) and its end frames, not its hollow inside; a
+// hall that is a room (raised, or with doors) only at its walls (less their doorways) and its ceiling.
+
+/** the clear height a walker's path keeps over its floor (m), and how close to its middle line a part may come */
+const HEADROOM = 2.1
+const BODY_CLEAR = 0.2
+/** the highest a deck may stand over the floor and still be stepped onto (the walk world's STEP) */
+const STEP_UP = 0.6
+
+/** the distance from q to a lattice's faces (less their doorways) and its end frames (but a frame at the walker's feet,
+ *  under `floor` + a step, is a sill it steps over) */
+function latticeDist(p: Truss, q: V3, floor: number): number {
+  const { a, w, n, len } = memberAxes(p.from, p.to, p.yaw)
+  const d = sub3(q, p.from)
+  const l0 = dot3(d, a)
+  const l1 = dot3(d, w)
+  const l2 = dot3(d, n)
+  const hw = p.width / 2
+  const hd = p.depth / 2
+  let m = Infinity
+  for (const face of ['+w', '-w', '+d', '-d'] as const) {
+    const across = face[1] === 'w'
+    const normal = across ? l1 - (face[0] === '+' ? hw : -hw) : l2 - (face[0] === '+' ? hd : -hd)
+    const side = across ? Math.max(0, Math.abs(l2) - hd) : Math.max(0, Math.abs(l1) - hw)
+    // the face's spans along the member, less its doorways
+    let spans: [number, number][] = [[0, len]]
+    for (const dr of p.doors ?? []) {
+      if (dr.face !== face) continue
+      spans = spans.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, dr.y0)], [Math.max(s0, dr.y0 + dr.height), s1]]).filter(([s0, s1]) => s1 > s0 + 1e-6)
+    }
+    for (const [s0, s1] of spans) m = Math.min(m, Math.hypot(normal, side, Math.max(0, s0 - l0, l0 - s1)))
+  }
+  // the end frames: the four edges round each end
+  const cs: V3[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => add(add([0, 0, 0], w, i! * hw), n, j! * hd))
+  for (const e of [p.from, p.to])
+    cs.forEach((c, k) => {
+      const [a0, a1] = [add(e, c), add(e, cs[(k + 1) % 4]!)]
+      if (Math.max(a0[1], a1[1]) > floor + STEP_UP) m = Math.min(m, segDist(q, a0, a1) - 0.15)
+    })
+  return Math.max(0, m)
+}
+
+/** a hall's walls up to its eaves, less its doors: each piece on its side, u0 … u1 along the wall (the hall's z on a
+ *  long wall, its x on a gable end) and y0 … y1 up from its floor (the gables' triangles and the roof are above) */
+export function hallWalls(p: Hall) {
+  const h = p.width / 2
+  const L = p.length / 2
+  const out: { side: HallDoor['side']; u0: number; u1: number; y0: number; y1: number }[] = []
+  for (const side of ['+x', '-x', '+z', '-z'] as const) {
+    const half = side[1] === 'x' ? L : h
+    let pieces = [{ u0: -half, u1: half, y0: 0, y1: p.eaves }]
+    for (const d of p.doors ?? []) {
+      if (d.side !== side) continue
+      const c = d.offset ?? 0
+      pieces = pieces.flatMap((q) => {
+        if (c + d.width / 2 <= q.u0 || c - d.width / 2 >= q.u1 || d.height <= q.y0) return [q]
+        return [
+          { ...q, u1: Math.min(q.u1, c - d.width / 2) },
+          { ...q, u0: Math.max(q.u0, c + d.width / 2) },
+          { u0: Math.max(q.u0, c - d.width / 2), u1: Math.min(q.u1, c + d.width / 2), y0: Math.max(q.y0, d.height), y1: q.y1 },
+        ].filter((r) => r.u1 > r.u0 + 1e-6 && r.y1 > r.y0 + 1e-6)
+      })
+    }
+    for (const q of pieces) out.push({ side, ...q })
+  }
+  return out
+}
+
+/** the distance from q to a room-hall's walls (less its doors) and its ceiling at the eaves */
+function hallWallDist(p: Hall, q: V3): number {
+  const c = Math.cos(p.yaw)
+  const sn = Math.sin(p.yaw)
+  const dx = q[0] - p.at[0]
+  const dz = q[2] - p.at[1]
+  const x = dx * c - dz * sn
+  const z = dx * sn + dz * c
+  const y = q[1] - (p.base ?? 0)
+  const h = p.width / 2
+  const L = p.length / 2
+  let m = Math.hypot(y - p.eaves, Math.max(0, Math.abs(x) - h), Math.max(0, Math.abs(z) - L))
+  for (const wl of hallWalls(p)) {
+    const onX = wl.side[1] === 'x'
+    const normal = (onX ? x : z) - (wl.side[0] === '+' ? 1 : -1) * (onX ? h : L)
+    const u = onX ? z : x
+    m = Math.min(m, Math.hypot(normal, Math.max(0, wl.u0 - u, u - wl.u1), Math.max(0, wl.y0 - y, y - wl.y1)))
+  }
+  return m
+}
+
+/** how close a walker's middle line at q (standing on `floor`) comes to a part (a lattice's faces, a room's walls,
+ *  anything else's solid); Infinity for what it steps onto: a deck, or a flight's treads there, no more than a step up */
+function walkerDist(o: Part, q: V3, floor: number) {
+  if (o.kind === 'deck' && o.y <= floor + STEP_UP) return Infinity
+  if (o.kind === 'stair') {
+    const d2: V2 = [o.to[0] - o.from[0], o.to[2] - o.from[2]]
+    const l = Math.hypot(...d2)
+    const t = clamp(((q[0] - o.from[0]) * d2[0] + (q[2] - o.from[2]) * d2[1]) / (l * l), 0, 1)
+    if (o.from[1] + (o.to[1] - o.from[1]) * t <= floor + STEP_UP) return Infinity
+  }
+  if (o.kind === 'truss') return latticeDist(o, q, floor)
+  if (o.kind === 'hall' && ((o.base ?? 0) > 0.05 || o.doors?.length)) return hallWallDist(o, q)
+  return distanceTo(o, q)
+}
+
+/** the walker's paths: [the part, the floor points its middle line passes] */
+function walkerPaths(parts: Part[]): [Part, V3[]][] {
+  const out: [Part, V3[]][] = []
+  for (const p of parts) {
+    const pts: V3[] = []
+    if (p.kind === 'stair') {
+      const d2: V2 = [p.to[0] - p.from[0], p.to[2] - p.from[2]]
+      const l = Math.hypot(...d2)
+      const u: V2 = [d2[0] / l, d2[1] / l]
+      const side: V2 = [-u[1], u[0]]
+      const off = Math.max(0, p.width / 2 - 0.35)
+      for (let t = -0.6; t <= l + 0.6 + 1e-6; t += 0.2) {
+        const y = p.from[1] + (p.to[1] - p.from[1]) * clamp(t / l, 0, 1)
+        for (const o of off ? [-off, 0, off] : [0]) pts.push([p.from[0] + u[0] * t + side[0] * o, y, p.from[2] + u[1] * t + side[1] * o])
+      }
+    } else if (p.kind === 'deck' && /catwalk|bridge|walk/.test(p.id) && Array.isArray(p.rails)) {
+      const open = p.outline.map((_, i) => i).filter((i) => !(p.rails as boolean[])[i])
+      if (open.length !== 2) continue
+      const mid = (i: number): V2 => {
+        const a = p.outline[i]!
+        const b = p.outline[(i + 1) % p.outline.length]!
+        return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      }
+      const [m0, m1] = [mid(open[0]!), mid(open[1]!)]
+      const l = Math.hypot(m1[0] - m0[0], m1[1] - m0[1])
+      const u: V2 = [(m1[0] - m0[0]) / l, (m1[1] - m0[1]) / l]
+      for (let t = -0.5; t <= l + 0.5 + 1e-6; t += 0.25) for (const o of [-0.3, 0, 0.3]) pts.push([m0[0] + u[0] * t - u[1] * o, p.y, m0[1] + u[1] * t + u[0] * o])
+    } else if (p.kind === 'deck' && /landing/.test(p.id)) {
+      const xs = p.outline.map((q) => q[0])
+      const zs = p.outline.map((q) => q[1])
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.4)
+        for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.4) if (polyDist(p.outline, x, z) < -0.35) pts.push([x, p.y, z])
+    }
+    if (pts.length) out.push([p, pts])
+  }
+  return out
+}
+
+/** the headroom problems: a part within reach of a walker's path, from its floor to HEADROOM over it */
+function headroomProblems(parts: Part[], bounds: Box3[]): string[] {
+  const out: string[] = []
+  const HS = [0.3, 0.8, 1.3, 1.8, HEADROOM]
+  for (const [p, pts] of walkerPaths(parts)) {
+    const min: V3 = [Infinity, Infinity, Infinity]
+    const max: V3 = [-Infinity, -Infinity, -Infinity]
+    for (const q of pts) for (let i = 0; i < 3; i++) (min[i] = Math.min(min[i]!, q[i]!)), (max[i] = Math.max(max[i]!, q[i]! + (i === 1 ? HEADROOM : 0)))
+    const box: Box3 = { min, max }
+    parts.forEach((o, j) => {
+      if (o === p || boxGap(box, bounds[j]!) > BODY_CLEAR + 0.1) return
+      for (const q of pts) {
+        for (const h of HS) {
+          const at: V3 = [q[0], q[1] + h, q[2]]
+          if (walkerDist(o, at, q[1]) < BODY_CLEAR) {
+            out.push(`headroom: ${p.kind} ${p.id}'s path is blocked by ${o.kind} ${o.id} ${h.toFixed(1)} m over its floor at ${fmt(at)}`)
+            return
+          }
+        }
+      }
+    })
+  }
+  return out
+}
+
 /** the solid kinds that must rest on something reaching lower */
 const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
 /** what a truss's or a beam's end may meet */
@@ -1210,7 +1424,7 @@ let cache: { parts: Part[]; out: string[] } | undefined
 /**
  * The blueprint's problems, each prefixed with its check: missing groups or parts, duplicate ids, parts outside the
  * site or under the ground, and the connection checks above (support, rests, pipe-end, stair-end, member-end,
- * walkway, sign, flags, hut, clip).
+ * walkway, sign, flags, hut, clip), and the walker's headroom over every flight, walkway and landing.
  */
 export function checkBlueprint(parts: Part[]): string[] {
   if (cache?.parts === parts) return cache.out
@@ -1411,6 +1625,8 @@ export function checkBlueprint(parts: Part[]): string[] {
       }
     })
   })
+  // headroom: every flight, walkway and landing clear from its floor to HEADROOM
+  out.push(...headroomProblems(parts, bounds))
   cache = { parts, out }
   return out
 }

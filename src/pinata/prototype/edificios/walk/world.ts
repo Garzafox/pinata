@@ -7,10 +7,12 @@
 //         a step down of more than STEP is an edge it won't walk off; a deck's slab (or a slope's mound) that comes
 //         between STEP and head height is a ledge in the way.
 // SOLIDS  the footprints of blocks, halls, vessels (their radius at the body's height), walls, rocks, the sunflower
-//         disc and canopy posts; trusses and beams (as their lattice's box: the legs, the stair tower, the trestle,
-//         and the incline's foot where it comes down low) and pipes, wherever they cross the body's height.
-// FENCES  thin things crossed rather than stood in: every railed deck edge, and the walls of a raised hall (a hut on
-//         a deck, like the conveyor's head house), whose floor is a room you can stand in but not walk out of.
+//         disc and canopy posts; trusses and beams (as their lattice's box: the legs, the trestle, and the incline's
+//         foot where it comes down low) and pipes, wherever they cross the body's height. A vertical lattice with
+//         flights inside it (the stair tower) is solid only at its four legs.
+// FENCES  thin things crossed rather than stood in: every railed deck edge; a stair tower's braced faces, but where
+//         its doorways open them; and the walls of a raised hall or one with doors (a hut on a deck, like the
+//         conveyor's head house), whose floor is a room you can stand in and leave only by its doors.
 // Everything sits in a grid of CELL-metre cells; a move is swept in SAMPLE steps (so a fast run can't tunnel through
 // a rail or climb a ramp in one stride). The walker's level is kept here (not the gardener's eased height): the page
 // calls `sync` after the gardener moves, and `place` when a ride puts it down somewhere.
@@ -43,7 +45,7 @@ type Floor =
   | { k: 'slope'; poly: V2[]; holes: { at: V2; r: number }[]; plane: [V3, V3, V3] }
 
 /** a solid's shape; y0 … y1 its vertical span */
-export type Solid = { y0: number; y1: number } & (
+export type Solid = { y0: number; y1: number; /** the part it's from (for debugging) */ id?: string } & (
   | { k: 'rect'; cx: number; cz: number; ux: number; uz: number; hu: number; hv: number }
   | { k: 'round'; x: number; z: number; r: number }
   | { k: 'lathe'; x: number; z: number; y: number; profile: [number, number][]; sides: number; yaw: number }
@@ -52,6 +54,8 @@ export type Solid = { y0: number; y1: number } & (
 )
 
 interface Fence {
+  /** the part it's from (for debugging) */
+  id?: string
   x0: number
   z0: number
   x1: number
@@ -197,10 +201,14 @@ export class WalkWorld {
     }
     this.insert(b, (c) => c.floors.push(f))
   }
+  /** the part being added (its solids and fences carry its id) */
+  private cur = ''
   private addSolid(s: Solid) {
+    s.id ??= this.cur
     this.insert(solidBounds(s), (c) => c.solids.push(s))
   }
   private addFence(f: Fence) {
+    f.id ??= this.cur
     this.insert([Math.min(f.x0, f.x1), Math.min(f.z0, f.z1), Math.max(f.x0, f.x1), Math.max(f.z0, f.z1)], (c) => c.fences.push(f))
   }
 
@@ -209,6 +217,7 @@ export class WalkWorld {
     this.cells.clear()
     this.rooms = []
     for (const p of parts) {
+      this.cur = p.id
       switch (p.kind) {
         case 'deck': {
           this.addFloor({ k: 'deck', y: p.y, under: p.y - p.thick, poly: p.outline })
@@ -237,18 +246,38 @@ export class WalkWorld {
         case 'hall': {
           const base = p.base ?? 0
           const s = rect(p.at[0], p.at[1], p.yaw, p.width, p.length, base, base + p.ridge) as Extract<Solid, { k: 'rect' }>
-          if (base < 0.05) {
+          if (base < 0.05 && !p.doors?.length) {
             this.addSolid(s)
             break
           }
-          // a raised hall: a room on its deck, walled in
+          // a raised hall (or one with doors): a room on its floor, walled in but where its doors are
           this.rooms.push({ id: p.id, cx: s.cx, cz: s.cz, ux: s.ux, uz: s.uz, hu: s.hu, hv: s.hv, base, eaves: base + p.eaves })
-          const c = (i: number, j: number): V2 => [s.cx + s.ux * i * s.hu - s.uz * j * s.hv, s.cz + s.uz * i * s.hu + s.ux * j * s.hv]
-          const cs = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]
-          cs.forEach(([x0, z0], i) => {
-            const [x1, z1] = cs[(i + 1) % 4]!
-            this.addFence({ x0, z0, x1, z1, y0: base, y1: base + p.ridge })
-          })
+          // the hall frame (x across, z along) → plan
+          const at = (x: number, z: number): V2 => [s.cx + s.ux * x - s.uz * z, s.cz + s.uz * x + s.ux * z]
+          const h = p.width / 2
+          const L = p.length / 2
+          for (const side of ['+x', '-x', '+z', '-z'] as const) {
+            const k = side[0] === '+' ? 1 : -1
+            const onX = side[1] === 'x'
+            const half = onX ? L : h
+            const P = (u: number): V2 => (onX ? at(k * h, u) : at(u, k * L))
+            // the wall's spans along it, less its doors (over a door, only its lintel)
+            let spans: [number, number][] = [[-half, half]]
+            for (const d of p.doors ?? []) {
+              if (d.side !== side) continue
+              const c = d.offset ?? 0
+              const [d0, d1] = [c - d.width / 2, c + d.width / 2]
+              spans = spans.flatMap(([u0, u1]): [number, number][] => [[u0, Math.min(u1, d0)], [Math.max(u0, d1), u1]]).filter(([u0, u1]) => u1 > u0 + 1e-6)
+              const [x0, z0] = P(d0)
+              const [x1, z1] = P(d1)
+              this.addFence({ x0, z0, x1, z1, y0: base + d.height, y1: base + p.ridge })
+            }
+            for (const [u0, u1] of spans) {
+              const [x0, z0] = P(u0)
+              const [x1, z1] = P(u1)
+              this.addFence({ x0, z0, x1, z1, y0: base, y1: base + p.ridge })
+            }
+          }
           break
         }
         case 'vessel':
@@ -260,10 +289,15 @@ export class WalkWorld {
           const y0 = Math.min(p.from[1], p.to[1]) - (Math.abs(n[1]) * p.depth) / 2
           const y1 = Math.max(p.from[1], p.to[1]) + (Math.abs(n[1]) * p.depth) / 2
           if (Math.abs(a[1]) > 0.985) {
-            // a vertical one: its plan rectangle
+            // a vertical one: its plan rectangle; a stair tower (flights inside it) is solid only at its legs, its
+            // braced faces walls but where its doors are
             const cx = (p.from[0] + p.to[0]) / 2
             const cz = (p.from[2] + p.to[2]) / 2
-            this.addSolid({ k: 'rect', cx, cz, ux: w[0], uz: w[2], hu: p.width / 2, hv: p.depth / 2, y0: Math.min(p.from[1], p.to[1]), y1: Math.max(p.from[1], p.to[1]) })
+            const ylo = Math.min(p.from[1], p.to[1])
+            const yhi = Math.max(p.from[1], p.to[1])
+            const inside = (q: V3) => q[1] >= ylo - 0.1 && q[1] <= yhi + 0.5 && Math.abs((q[0] - cx) * w[0] + (q[2] - cz) * w[2]) < p.width / 2 && Math.abs(-(q[0] - cx) * w[2] + (q[2] - cz) * w[0]) < p.depth / 2
+            if (p.kind === 'truss' && parts.some((o) => o.kind === 'stair' && inside([(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2, (o.from[2] + o.to[2]) / 2]))) this.stairTower(p, cx, cz, [w[0], w[2]], ylo, yhi)
+            else this.addSolid({ k: 'rect', cx, cz, ux: w[0], uz: w[2], hu: p.width / 2, hv: p.depth / 2, y0: ylo, y1: yhi })
           } else this.addSolid({ k: 'member', o: p.from, a, w, n, len, hw: p.width / 2, hd: p.depth / 2, y0, y1 })
           break
         }
@@ -298,6 +332,30 @@ export class WalkWorld {
     }
     this.ready = true
     this.place(this.lx, this.level, this.lz)
+  }
+
+  /** a stair tower: its four legs solid, its faces fences from foot to top but where its doors open them */
+  private stairTower(p: Extract<Part, { kind: 'truss' }>, cx: number, cz: number, [ux, uz]: V2, y0: number, y1: number) {
+    // the legs: the lattice's corner chords (as the massing draws them)
+    const leg = Math.min(0.45, Math.max(0.12, Math.min(p.width, p.depth) * 0.1))
+    const hw = p.width / 2
+    const hd = p.depth / 2
+    // the tower frame (u across its width, v across its depth) → plan
+    const at = (u: number, v: number): V2 => [cx + ux * u - uz * v, cz + uz * u + ux * v]
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const [lx, lz] = at(i * hw, j * hd)
+      this.addSolid({ k: 'rect', cx: lx, cz: lz, ux, uz, hu: leg / 2, hv: leg / 2, y0, y1 })
+    }
+    for (const face of ['+w', '-w', '+d', '-d'] as const) {
+      const k = face[0] === '+' ? 1 : -1
+      const [a, b] = face[1] === 'w' ? [at(k * hw, -hd), at(k * hw, hd)] : [at(-hw, k * hd), at(hw, k * hd)]
+      let spans: [number, number][] = [[y0, y1]]
+      for (const d of p.doors ?? []) {
+        if (d.face !== face) continue
+        spans = spans.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, y0 + d.y0)], [Math.max(s0, y0 + d.y0 + d.height), s1]]).filter(([s0, s1]) => s1 > s0 + 1e-6)
+      }
+      for (const [s0, s1] of spans) this.addFence({ x0: a[0], z0: a[1], x1: b[0], z1: b[1], y0: s0, y1: s1 })
+    }
   }
 
   private floorHeight(f: Floor, x: number, z: number): number | null {

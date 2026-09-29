@@ -9,7 +9,7 @@
 // 'accent', panes 'glass'; the office's window band and the entrance's vitrine 'glass', so they glow warm at night).
 import type * as THREE from 'three'
 import { tagPart } from '../../../fx/tag'
-import { HALL_YAW, type Kind, type Part, ROLES, ROW_YAW, type Role, SIGN_DEPTH, type V3 } from '../../blueprint'
+import { HALL_YAW, type Kind, type Part, ROLES, ROW_YAW, type Role, SIGN_DEPTH, type V3, hallWalls } from '../../blueprint'
 import { piecesOf } from '../../massing'
 import { BANNERS, PAINT, type Paint, type PaintKey } from './paint'
 import { Sheet, add, lerp, mul, norm, sub } from './sheet'
@@ -232,7 +232,11 @@ function deck(sheet: Sheet, s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
   let cx = 0
   let cz = 0
   for (const [x, z] of p.outline) (cx += x / n), (cz += z / n)
+  // (not along a keyhole's slit: an edge the outline runs back along)
+  const same = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6
+  const slit = (i: number) => p.outline.some((q, j) => same(q, p.outline[(i + 1) % n]!) && same(p.outline[(j + 1) % n]!, p.outline[i]!))
   for (let i = 0; i < n; i++) {
+    if (slit(i)) continue
     const [x0, z0] = p.outline[i]!
     const [x1, z1] = p.outline[(i + 1) % n]!
     const mx = (x0 + x1) / 2 - cx
@@ -273,27 +277,34 @@ function hall(sheet: Sheet, p: Extract<Part, { kind: 'hall' }>) {
   /** the hall frame (x across, y up from the base, z along) → world */
   const W = (x: number, y: number, z: number): V3 => [p.at[0] + x * c + z * sn, base + y, p.at[1] - x * sn + z * c]
   const dir = (x: number, y: number, z: number): V3 => [x * c + z * sn, y, -x * sn + z * c]
-  // the long walls, in courses
-  for (const s of [-1, 1]) {
+  // the walls up to the eaves (less their doorways), in courses
+  for (const wl of hallWalls(p)) {
+    const k = wl.side[0] === '+' ? 1 : -1
+    const onX = wl.side[1] === 'x'
+    const P = (u: number, y: number) => (onX ? W(k * h, y, u) : W(u, y, k * L))
     let y = 0
     for (const [top, paint] of look.walls) {
       const y1 = Math.min(top, p.eaves)
-      if (y1 <= y) continue
-      sheet.use(paint, p.yaw).face([W(s * h, y, -L), W(s * h, y, L), W(s * h, y1, L), W(s * h, y1, -L)], dir(s, 0, 0))
-      y = y1
+      const [c0, c1] = [Math.max(y, wl.y0), Math.min(y1, wl.y1)]
+      if (c1 > c0) sheet.use(paint, p.yaw).face([P(wl.u0, c0), P(wl.u1, c0), P(wl.u1, c1), P(wl.u0, c1)], onX ? dir(k, 0, 0) : dir(0, 0, k))
+      y = Math.max(y, y1)
     }
   }
-  // the gable ends: the wall courses, the roof's triangle (or trapezoid), the clerestory and its gable
+  // a dark frame round each doorway: two jambs and a head, proud of the wall both ways
+  for (const d of p.doors ?? []) {
+    const k = d.side[0] === '+' ? 1 : -1
+    const onX = d.side[1] === 'x'
+    const P = (u: number, y: number) => (onX ? W(k * h, y, u) : W(u, y, k * L))
+    const c = d.offset ?? 0
+    const along = onX ? dir(0, 0, 1) : dir(1, 0, 0)
+    sheet.use(look.soffit, p.yaw)
+    for (const u of [c - d.width / 2 - 0.07, c + d.width / 2 + 0.07]) sheet.bar(P(u, 0), P(u, d.height + 0.14), 0.14, 0.24, along)
+    sheet.bar(P(c - d.width / 2 - 0.14, d.height + 0.07), P(c + d.width / 2 + 0.14, d.height + 0.07), 0.14, 0.24, [0, 1, 0])
+  }
+  // the gable ends: the roof's triangle (or trapezoid), the clerestory and its gable
   const cl = p.clerestory
   for (const s of [-1, 1]) {
     const out = dir(0, 0, s)
-    let y = 0
-    for (const [top, paint] of look.walls) {
-      const y1 = Math.min(top, p.eaves)
-      if (y1 <= y) continue
-      sheet.use(paint, p.yaw).face([W(-h, y, s * L), W(h, y, s * L), W(h, y1, s * L), W(-h, y1, s * L)], out)
-      y = y1
-    }
     sheet.use(look.gable, p.yaw)
     if (cl) {
       sheet.face([W(-h, p.eaves, s * L), W(h, p.eaves, s * L), W(cl.half, cl.base, s * L), W(-cl.half, cl.base, s * L)], out)
