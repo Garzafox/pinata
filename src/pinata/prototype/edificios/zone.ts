@@ -10,6 +10,13 @@
 // faced (no pop: the walker is put down on the same ground); walking out past the circle and a margin, on its feet,
 // hands it back. Until the walker is ready (the physics loads when the gardener first comes near) the circle is a wall
 // (`blocks`), so the gardener never walks through the landmark on the park's ground.
+//
+// A long landmark's zone may follow its footprint instead (`shape`, `footprintShape`: Nave Lewis, whose circle would
+// take in the garden): every distance past the circle is then the distance past the shape, and the ground patch covers
+// the shape's bounds. Where another landmark's parts come within it (the chimneys' Lewis stack by Nave Lewis), its walker
+// walks those as well (`neighbours`) and the other's zone there goes, so no walker ever passes through the other's
+// parts. (A page that builds its zones without passing `shape` or `neighbours` picks them up by the zone's id from
+// `ZONE_SHAPES` and `ZONE_NEIGHBOURS`, which the park's loader fills.)
 import * as THREE from 'three'
 import type { GardenerState } from '../jardin/gardener'
 import type { Part, V3 } from './kit/parts'
@@ -42,6 +49,76 @@ export interface ZoneOptions {
   /** the world's own buildings standing in the circle, walked round as solids (a landmark in the city ring has streets
    *  of them in its circle, which the walker would otherwise pass through) */
   obstacles?: ZoneObstacle[]
+  /** the zone's shape when it isn't the circle (default: `ZONE_SHAPES` by id, or the circle) */
+  shape?: ZoneShape
+  /** another landmark's parts its walker walks as well, where the two meet (default: `ZONE_NEIGHBOURS` by id) */
+  neighbours?: ZoneNeighbour[]
+}
+
+/** another landmark's parts in a zone (the chimneys' Lewis stack in Nave Lewis's): their frame's origin less this one's */
+export interface ZoneNeighbour {
+  parts: readonly Part[]
+  offset: V3
+}
+
+/** the zones' neighbours by zone id, for a page that builds its zones without passing them (the park: parque/load.ts) */
+export const ZONE_NEIGHBOURS = new Map<string, ZoneNeighbour[]>()
+
+/** a zone that follows a landmark's footprint: how far a world point is past it (m, ≤ 0 inside), and its bounds */
+export interface ZoneShape {
+  outside: (x: number, z: number) => number
+  /** world x0, z0, x1, z1 */
+  bounds: [number, number, number, number]
+}
+
+/** the zones' shapes by zone id, for a page that builds its zones without passing one (the park: parque/load.ts) */
+export const ZONE_SHAPES = new Map<string, ZoneShape>()
+
+/**
+ * A zone `margin` m past a footprint (`covers`, world x, z, over the world bounds x0..x1, z0..z1): a distance field on a
+ * `cell` m grid reaching `reach` m past the bounds (an 8-neighbour chamfer, within a few per cent), and past the grid
+ * the distance to the bounds (never more than the true distance, so the physics wakes no later).
+ */
+export function footprintShape(covers: (x: number, z: number) => boolean, [x0, z0, x1, z1]: [number, number, number, number], margin: number, reach = 60, cell = 1): ZoneShape {
+  const gx0 = x0 - reach
+  const gz0 = z0 - reach
+  const w = Math.ceil((x1 - x0 + 2 * reach) / cell)
+  const h = Math.ceil((z1 - z0 + 2 * reach) / cell)
+  const d = new Float32Array(w * h).fill(1e9)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (covers(gx0 + (i + 0.5) * cell, gz0 + (j + 0.5) * cell)) d[j * w + i] = 0
+  const D = cell * Math.SQRT2
+  const relax = (k: number, n: number, c: number) => {
+    if (d[n]! + c < d[k]!) d[k] = d[n]! + c
+  }
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const k = j * w + i
+      if (i > 0) relax(k, k - 1, cell)
+      if (j > 0) {
+        relax(k, k - w, cell)
+        if (i > 0) relax(k, k - w - 1, D)
+        if (i < w - 1) relax(k, k - w + 1, D)
+      }
+    }
+  for (let j = h - 1; j >= 0; j--)
+    for (let i = w - 1; i >= 0; i--) {
+      const k = j * w + i
+      if (i < w - 1) relax(k, k + 1, cell)
+      if (j < h - 1) {
+        relax(k, k + w, cell)
+        if (i < w - 1) relax(k, k + w + 1, D)
+        if (i > 0) relax(k, k + w - 1, D)
+      }
+    }
+  return {
+    bounds: [x0 - margin, z0 - margin, x1 + margin, z1 + margin],
+    outside: (x, z) => {
+      const i = Math.floor((x - gx0) / cell)
+      const j = Math.floor((z - gz0) / cell)
+      if (i >= 0 && j >= 0 && i < w && j < h) return d[j * w + i]! - margin
+      return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) - margin
+    },
+  }
 }
 
 /** a world building in a zone's circle: its plan (world x, z), its foot and its top (world y) */
@@ -72,6 +149,8 @@ export class LandmarkZone {
   near = false
   private readonly ground: (x: number, z: number) => number
   private readonly obstacles: ZoneObstacle[]
+  private readonly shape: ZoneShape | null
+  private readonly neighbours: ZoneNeighbour[]
   private readonly goal = new THREE.Vector3()
   private readonly listeners = new Set<() => void>()
 
@@ -83,6 +162,8 @@ export class LandmarkZone {
     this.id = o.id ?? o.key
     this.ground = o.ground
     this.obstacles = o.obstacles ?? []
+    this.shape = o.shape ?? ZONE_SHAPES.get(this.id) ?? null
+    this.neighbours = o.neighbours ?? ZONE_NEIGHBOURS.get(this.id) ?? []
     this.rides = new Rides(this.walker, this.local)
   }
 
@@ -98,8 +179,10 @@ export class LandmarkZone {
   /** (for the walk layer, read each frame) */
   isInside = () => this.inside
 
-  /** horizontal distance from the centre (world x, z) */
+  /** horizontal distance from the centre (world x, z); for a shaped zone, the radius plus the distance past the shape
+   *  (so everything measured against the circle measures against the shape) */
   dist(x: number, z: number) {
+    if (this.shape) return this.radius + this.shape.outside(x, z)
     return Math.hypot(x - this.centre[0], z - this.centre[1])
   }
 
@@ -113,6 +196,13 @@ export class LandmarkZone {
   colliders = (parts: readonly Part[]): WalkColliders => {
     const c = collidersFor(parts, { stage: false })
     c.colliders.push(this.groundPatch())
+    // the neighbours' parts, moved into this frame (their flights too, for the stair assist)
+    for (const n of this.neighbours) {
+      const [dx, dy, dz] = n.offset
+      const m = collidersFor(n.parts, { stage: false })
+      for (const s of m.colliders) c.colliders.push({ ...s, at: [s.at[0] + dx, s.at[1] + dy, s.at[2] + dz] })
+      for (const s of m.stairs) c.stairs.push({ ...s, from: [s.from[0] + dx, s.from[1] + dy, s.from[2] + dz], to: [s.to[0] + dx, s.to[1] + dy, s.to[2] + dz] })
+    }
     const [ox, oy, oz] = this.origin
     for (const b of this.obstacles) {
       const points = new Float32Array(b.ring.flatMap(([x, z]) => [x - ox, b.y0 - oy, z - oz, x - ox, b.y1 - oy, z - oz]))
@@ -127,24 +217,27 @@ export class LandmarkZone {
     const [cx, cz] = this.centre
     const s = PATCH_STEP
     const reach = this.radius + PATCH_MARGIN
-    // the grid on the world's even metres (where the park's near ground has its vertices), round the circle
-    const wx0 = Math.floor((cx - reach) / s) * s
-    const wz0 = Math.floor((cz - reach) / s) * s
-    const n = Math.ceil((2 * reach) / s) + 1
-    const vertices = new Float32Array(n * n * 3)
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) {
+    // the grid on the world's even metres (where the park's near ground has its vertices), round the circle (or the
+    // shape's bounds)
+    const [bx0, bz0, bx1, bz1] = this.shape ? this.shape.bounds.map((v, i) => v + (i < 2 ? -1 : 1) * (LEAVE + PATCH_MARGIN)) : [cx - reach, cz - reach, cx + reach, cz + reach]
+    const wx0 = Math.floor(bx0! / s) * s
+    const wz0 = Math.floor(bz0! / s) * s
+    const nx = this.shape ? Math.ceil((bx1! - wx0) / s) + 1 : Math.ceil((2 * reach) / s) + 1
+    const nz = this.shape ? Math.ceil((bz1! - wz0) / s) + 1 : nx
+    const vertices = new Float32Array(nx * nz * 3)
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
         const x = wx0 + i * s
         const z = wz0 + j * s
-        vertices.set([x - ox, this.ground(x, z) - oy, z - oz], (j * n + i) * 3)
+        vertices.set([x - ox, this.ground(x, z) - oy, z - oz], (j * nx + i) * 3)
       }
-    const indices = new Uint32Array((n - 1) * (n - 1) * 6)
+    const indices = new Uint32Array((nx - 1) * (nz - 1) * 6)
     let k = 0
     // (the park's chunks' triangulation: v, v+V, v+1 and v+1, v+V, v+V+1)
-    for (let j = 0; j < n - 1; j++)
-      for (let i = 0; i < n - 1; i++) {
-        const v = j * n + i
-        indices.set([v, v + n, v + 1, v + 1, v + n, v + n + 1], k)
+    for (let j = 0; j < nz - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        const v = j * nx + i
+        indices.set([v, v + nx, v + 1, v + 1, v + nx, v + nx + 1], k)
         k += 6
       }
     return { id: 'zone-ground', role: 'floor', shape: { k: 'trimesh', vertices, indices }, at: [0, 0, 0], rot: [0, 0, 0, 1] }

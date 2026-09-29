@@ -1,18 +1,20 @@
 // PROTOTYPE — loads Parque Fundidora's data for the page: park.json and the cover image (both built by
 // scripts/parque/build-park.mjs), fetched rather than bundled so the page's script stays small. Then places the finished
-// landmarks (../edificios/landmarks.ts: Horno 3 and Arena Monterrey on their heroes' footprints, the chimneys at their
-// frame's park point, each of their sites on its own): each one's blueprint gives its
+// landmarks (../edificios/landmarks.ts: Horno 3, Nave Lewis and Arena Monterrey on their heroes' footprints, the chimneys
+// at their frame's park point, each of their sites on its own): each one's blueprint gives its
 // footprint and a flat pad for the ground under it, and the park's own data makes way for it at runtime (the OSM
-// buildings it now covers aren't extruded, and trees standing on it are left out).
+// buildings it now covers aren't extruded, and trees standing on it are left out). Nave Lewis's zone follows its
+// footprint (its def's `zone`), as a circle round it would take in the garden.
 import { useEffect, useState } from 'react'
-import type { V3 } from '../edificios/kit/parts'
-import { LANDMARKS, type LandmarkDef, footprintOf } from '../edificios/landmarks'
+import type { Part, V3 } from '../edificios/kit/parts'
+import { type Footprint, LANDMARKS, type LandmarkDef, footprintOf } from '../edificios/landmarks'
 import type { BuildingKey } from '../edificios/types'
 import coverUrl from './data/cover.png'
 import parkUrl from './data/park.json?url'
 import type { HeroKey, ParkData } from './data/types'
 import { type Ring, centroid } from './geo'
 import { GroundMap, buildGroundMap, coverClasses } from './groundMap'
+import { ZONE_NEIGHBOURS, ZONE_SHAPES, type ZoneNeighbour, footprintShape } from '../edificios/zone'
 import { type Pad, padFor } from './height'
 
 /** a landmark standing in the park */
@@ -42,13 +44,15 @@ export interface Loaded {
 }
 
 /** the heroes that have a finished landmark (the landmarks with an `at` are placed there as well) */
-const PLACED: Partial<Record<HeroKey, BuildingKey>> = { horno3: 'horno3', arena: 'arena' }
+const PLACED: Partial<Record<HeroKey, BuildingKey>> = { horno3: 'horno3', naveLewis: 'naveLewis', arena: 'arena' }
 
 /** how far past the footprint the pad stays flat (m), and the zone past the farthest part */
 const PAD_MARGIN = 4
 const ZONE_MARGIN = 5
 /** trees keep this far off any part standing on the ground (m) */
 const TREE_CLEAR = 3.5
+/** a landmark whose zone follows its footprint measures its LOD from points this far apart over it (m) */
+const LOD_STEP = 40
 
 async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmarks: ParkLandmark[] }> {
   const landmarks: ParkLandmark[] = []
@@ -56,6 +60,9 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   let trees = park.trees
   let points = park.points
   const placements: { key: BuildingKey; hero: HeroKey | null; at: [number, number] }[] = []
+  // (for the zones' meeting, after: each site's parts and plan, each footprint zone's plan)
+  const siteZones: { id: string; parts: readonly Part[]; footprint: Footprint; at: [number, number] }[] = []
+  const shapedZones: { id: string; footprint: Footprint; at: [number, number] }[] = []
   for (const [hero, key] of Object.entries(PLACED) as [HeroKey, BuildingKey][]) {
     const b = park.buildings.find((x) => x.hero === hero)
     if (b) placements.push({ key, hero, at: centroid(b.ring) })
@@ -100,7 +107,21 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
         const sz = cz + (footprint.z0 + footprint.z1) / 2
         const reach = Math.hypot(footprint.x1 - footprint.x0, footprint.z1 - footprint.z0) / 2
         zones.push({ id: `${key}-${k + 1}`, centre: [sx, sz], radius: reach + ZONE_MARGIN })
+        siteZones.push({ id: `${key}-${k + 1}`, parts, footprint, at })
         centres.push([sx, pad.y, sz])
+      } else if (def.zone === 'footprint') {
+        // the zone ZONE_MARGIN past every part on the ground (../edificios/zone.ts footprintShape); its circle, for the
+        // ground patch and the park's buildings in it, reaches the farthest cell of the footprint itself (the parts'
+        // plan bounds overshoot a long skewed plaza's)
+        let reach = 0
+        for (let x = footprint.x0; x < footprint.x1; x++) for (let z = footprint.z0; z < footprint.z1; z++) if (footprint.covers(x, z)) reach = Math.max(reach, Math.hypot(x, z))
+        shapedZones.push({ id: key, footprint, at })
+        zones.push({ id: key, centre: [cx, cz], radius: reach + 1 + ZONE_MARGIN })
+        // its LOD measures from the nearest of points LOD_STEP m apart over its footprint (a phone off its west tip is
+        // 100 m from it but 250 m from its centre)
+        centres.push([cx, pad.y, cz])
+        for (let x = Math.ceil(footprint.x0 / LOD_STEP) * LOD_STEP; x < footprint.x1; x += LOD_STEP)
+          for (let z = Math.ceil(footprint.z0 / LOD_STEP) * LOD_STEP; z < footprint.z1; z += LOD_STEP) if (footprint.covers(x, z)) centres.push([cx + x, pad.y, cz + z])
       } else {
         zones.push({ id: key, centre: [cx, cz], radius: footprint.radius + ZONE_MARGIN })
         centres.push([cx, pad.y, cz])
@@ -109,6 +130,42 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     // the park's placeholders it stands in for (the chimneys' cylinders)
     if (def.replaces) points = points.filter((q) => q.kind !== def.replaces)
     landmarks.push({ def, id: key, hero, origin: [cx, pads[0]!.y, cz], pads, zones, centres, covers: (x, z) => covers.some((c) => c(x, z)) })
+  }
+  // a landmark whose pad takes in a site of one spread over several (Nave Lewis's plan, the chimneys' Lewis stack beside
+  // its Pabellón 2) stands at that one's height, so the two are one flat ground where they meet (the sites' height is
+  // shared by all seven, so it's the one that gives way)
+  const meets = (a: Pad, b: Pad) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1
+  for (const l of landmarks) {
+    if (l.def.sites) continue
+    const site = landmarks.find((o) => o.def.sites && o.pads.some((q) => l.pads.some((p) => meets(p, q))))
+    if (!site) continue
+    const y = site.pads[0]!.y
+    if (import.meta.env.DEV) console.info(`[parque] ${l.id} meets ${site.id}'s pads: it stands at their height (${l.origin[1].toFixed(2)} → ${y.toFixed(2)} m)`)
+    for (const p of l.pads) p.y = y
+    l.origin[1] = y
+    for (const c of l.centres) c[1] = y
+  }
+  // a zone that follows its footprint takes in the sites of a landmark spread over several that come within its margin
+  // (the chimneys' Lewis stack, 3 m off Nave Lewis's Pabellón 2): two walkers overlapping would each walk through the
+  // other's parts, so the site's own zone goes, and this one walks the site's parts as well, its shape round both
+  const plan = (f: Footprint, [ax, az]: [number, number]) => ({ covers: (x: number, z: number) => f.covers(x - ax, z - az), bounds: [ax + f.x0, az + f.z0, ax + f.x1, az + f.z1] })
+  for (const s of shapedZones) {
+    const own = landmarks.find((l) => l.zones.some((z) => z.id === s.id))!
+    const plans = [plan(s.footprint, s.at)]
+    const shape0 = footprintShape(plans[0]!.covers, plans[0]!.bounds as [number, number, number, number], ZONE_MARGIN)
+    const neighbours: ZoneNeighbour[] = []
+    for (const site of siteZones) {
+      const l = landmarks.find((o) => o.zones.some((z) => z.id === site.id))!
+      const z = l.zones.find((q) => q.id === site.id)!
+      if (l === own || shape0.outside(z.centre[0], z.centre[1]) > z.radius) continue
+      l.zones = l.zones.filter((q) => q !== z)
+      plans.push(plan(site.footprint, site.at))
+      neighbours.push({ parts: site.parts, offset: [l.origin[0] - own.origin[0], l.origin[1] - own.origin[1], l.origin[2] - own.origin[2]] })
+      if (import.meta.env.DEV) console.info(`[parque] ${s.id}'s zone takes in ${site.id}'s (its walker walks both)`)
+    }
+    const bounds = plans.reduce((b, p) => [Math.min(b[0]!, p.bounds[0]!), Math.min(b[1]!, p.bounds[1]!), Math.max(b[2]!, p.bounds[2]!), Math.max(b[3]!, p.bounds[3]!)], plans[0]!.bounds)
+    ZONE_SHAPES.set(s.id, plans.length > 1 ? footprintShape((x, z) => plans.some((p) => p.covers(x, z)), bounds as [number, number, number, number], ZONE_MARGIN) : shape0)
+    if (neighbours.length) ZONE_NEIGHBOURS.set(s.id, neighbours)
   }
   return { park: { ...park, buildings, trees, points }, landmarks }
 }

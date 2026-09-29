@@ -8,7 +8,9 @@
 // hands over to the impostor through a second one. Both the near and far versions share one effects rig (./fx), so the
 // landmark lights up at night whichever is drawn; the impostor carries the rig's night glow baked (per look, by the
 // sky's uNight). The intros are left out (a later "landmark discovered" moment). The near version casts and takes
-// shadows, the others don't. Everything is built when first needed and disposed when dropped or unmounted.
+// shadows, the others don't. Everything is built when first needed and disposed when dropped or unmounted. A near mesh
+// with a `spin` (the spin contract, ./types.ts: Nave Lewis's globe) turns about its pivot, held at rest while an intro
+// plays; the far version and the impostor keep it at rest (a sculpture a few metres across, past 250 m, on a phone).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -20,7 +22,7 @@ import { hasFx } from './fx/tag'
 import { IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorBox, impostorFits, impostorMaterial } from './impostor'
 import type { V3 } from './kit/parts'
 import { LOD, type LandmarkDef, impostorsWanted } from './landmarks'
-import type { BuildingBuilt } from './types'
+import type { BuildingBuilt, Spin } from './types'
 
 interface Base {
   far: THREE.Mesh
@@ -39,12 +41,31 @@ interface Imp {
 /** (dev) which level to draw whatever the distance, for comparisons from one spot */
 type Force = 'near' | 'impostor' | 'far' | null
 
+/** the turning meshes' clock: seconds turned since the building stood (0 while an intro plays) */
+interface SpinClock {
+  t: number
+}
+
+/** a near mesh that turns: a group at its pivot, turned by the clock each frame (no allocation), the mesh at −pivot
+ *  inside it */
+function Spinning({ spin, clock, children }: { spin: Spin; clock: SpinClock; children: React.ReactNode }) {
+  const group = useRef<THREE.Group>(null)
+  const axis = useMemo(() => new THREE.Vector3(...spin.axis).normalize(), [spin])
+  useFrame(() => void group.current?.quaternion.setFromAxisAngle(axis, (clock.t * spin.rate) % (Math.PI * 2)))
+  return (
+    <group ref={group} position={spin.pivot}>
+      <group position={[-spin.pivot[0], -spin.pivot[1], -spin.pivot[2]]}>{children}</group>
+    </group>
+  )
+}
+
 export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; origin: V3; centres?: readonly V3[]; onRig?: (rig: FxRig | null) => void }) {
   const camera = useThree((st) => st.camera)
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
   const lod = useMemo(() => ({ value: 0 }), [])
   const swap = useMemo(() => ({ value: 0 }), [])
+  const spinClock = useMemo<SpinClock>(() => ({ t: 0 }), [])
   const at = useMemo(() => new THREE.Vector3(...origin), [origin])
   const coverage = useMemo(() => !!gl.getContextAttributes()?.antialias, [gl])
   // on desktop the full model stands at every distance (31.5k triangles, 5 calls; its tiles fade to flat colour far off):
@@ -255,6 +276,8 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
     if (impGroup.current) impGroup.current.visible = s.f < 1 && swap.value > 0 && !!imp
     if (nearGroup.current) nearGroup.current.visible = s.f > 0
     base?.rig?.lamps.update()
+    // the turning meshes hold at rest while an intro plays (the rig's mode), and pick up from there
+    spinClock.t = (base?.rig?.uniforms.uFxMode.value ?? 0) >= 0.5 ? 0 : spinClock.t + dt
   })
 
   useEffect(() => {
@@ -288,7 +311,15 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         {imp && <primitive object={imp.mesh} />}
       </group>
       <group ref={nearGroup} visible={false}>
-        {near?.meshes.map((m, k) => <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} />)}
+        {near?.meshes.map((m, k) =>
+          m.spin ? (
+            <Spinning key={k} spin={m.spin} clock={spinClock}>
+              <mesh geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} />
+            </Spinning>
+          ) : (
+            <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} />
+          ),
+        )}
         {near && base?.rig?.lamps.group && <primitive object={base.rig.lamps.group} />}
       </group>
     </group>

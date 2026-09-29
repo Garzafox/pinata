@@ -32,6 +32,10 @@ export interface LandmarkDef {
   impostor?: false
   /** the park's placeholder points of this kind it stands in for, which make way ('chimney': the cylinders) */
   replaces?: string
+  /** 'footprint': its walk-round zone follows its footprint, a margin past every part on the ground, instead of a
+   *  circle round its centre (Nave Lewis: 340 m long, so a circle round it would take in the garden, 118 m past its
+   *  nearest plaza) */
+  zone?: 'footprint'
 }
 
 export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
@@ -44,7 +48,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
   },
-  // (in A, the user's pick; not placed in the park yet: parque/load.ts PLACED)
+  // (in A, the user's pick; placed in the park: parque/load.ts PLACED, its zone following its footprint)
   naveLewis: {
     key: 'naveLewis',
     name: 'Nave Lewis · A Mosaico oxidado',
@@ -53,6 +57,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.naveLewis,
     roles: async () => ROLES,
     farColor: () => import('./naveLewis/variants/a/far').then((m) => m.farColor),
+    zone: 'footprint',
   },
   // (in Horno 3's L, the user's pick; placed in the park: parque/load.ts PLACED)
   arena: {

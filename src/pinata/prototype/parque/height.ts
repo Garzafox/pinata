@@ -40,10 +40,20 @@ export function heightFn(shore: Height, pads: readonly Pad[] = []): Height {
     const past = Math.max(Math.abs(x), Math.abs(z)) - PLOT / 2
     const k = THREE.MathUtils.smoothstep(past, 4, 20)
     let base = k < 1 ? hills(x, z) * (1 - k) + gentle(x, z) * k : gentle(x, z)
+    // each pad pulls with weight w / (1 − w) (w its ease, 1 on its rectangle): alone, the same ease as a plain blend;
+    // where two landmarks' eases meet (Nave Lewis's west tip in the Arena's), each stays exactly flat on its own
+    // rectangle and the ground between blends smoothly, rather than the later pad tilting the earlier one's plazas
+    let sw = 0
+    let sy = 0
     for (const p of pads) {
       const d = Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.z0 - z, 0, z - p.z1))
-      if (d < p.ease) base += (p.y - base) * (1 - THREE.MathUtils.smoothstep(d, 0, p.ease))
+      if (d >= p.ease) continue
+      const w = 1 - THREE.MathUtils.smoothstep(d, 0, p.ease)
+      const W = w / Math.max(1 - w, 1e-6)
+      sw += W
+      sy += W * p.y
     }
+    if (sw) base = (base + sy) / (1 + sw)
     // (the roll is never below 0, so the bank only ever rises from the water)
     return d >= BANK ? base : WATER + (base - WATER) * THREE.MathUtils.smoothstep(d, 0, BANK)
   }
