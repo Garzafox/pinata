@@ -495,6 +495,14 @@ The notes below describe the old builder/verifier loop and are kept as history.
   C's body and asked for more belly → final pass (A's whole head, ears, trunk and jaw on C's torso; a belly volume of
   its own, bottom 0.94 → 0.78, with a rounded light patch). A 7-bone trunk curls grass to the opening mouth; ears on
   hinged pieces; a trumpet clip. About 0.66 M tokens, ~63 min of loop.
+  Garza (a great blue heron, a bird: `bird: true`) in 2 passes: variants A Garza morena (the real proportions, crown
+  2.3, slate with rust neck and thighs, a black crown stripe), B Garcita (a toy: crown 1.94, a bigger head, a shorter
+  thicker neck, egret white), C Garza de fiesta (A made taller, crown 2.5, a double nape plume, a full bib, 9 lacy
+  aigrettes, alebrije colours) → from the mix grid the user kept C's shape in all three palettes as permanent variants
+  (CA morena, CB blanca, CC fiesta, the medusa's way) → final pass. A 5-bone neck posed by each segment's absolute
+  angle (the head glides level), the bill split along its gape, a paper fish caught, tossed and swallowed head first
+  (`strikeFit` aims the strike by forward kinematics), an open wing swapped in for the flap, an `acecho` stalk-and-strike
+  clip. About 0.56 M tokens, ~60 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -829,7 +837,9 @@ Jellies (the medusa)
 - Tentacles as crepe streamers (flat ribbons, the piñata's tails) and oral arms as ruffled ribbons read right. Tips
   curled more than about 1.3 rad read as octopus hooks.
 - When the user wants to compare combinations, render a sheet of every shape × palette: they kept three of the nine
-  rather than one, as permanent variants with the panel's `variants` dropdown.
+  rather than one, as permanent variants with the panel's `variants` dropdown. The garza went the same way from the
+  first mix grid (one shape, all three palettes), so a pick from the mix grid may be several cells: pass them to the
+  final pass as a permanent `variant` enum instead of collapsing the palette switch.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).
