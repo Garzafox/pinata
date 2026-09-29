@@ -4,8 +4,10 @@
 //
 // box, wall, rock, disc   solids: an oriented cuboid (a wall's slab), a rock's own hull, the sunflower's round rim
 // hall                    a shed: a cuboid to its eaves and its roof's hull over it; a room (a raised hall, or one with
-//                         doors: the head house, the tower's hut) is its walls, less their doorways, and its roof
-// vessel                  a hull per course of its profile (the polygon it's drawn as, frustum by frustum)
+//                         doors: the head house, the tower's hut) is its walls, less their doorways, and its roof; a
+//                         shed of its own section is that section's hull, run its length
+// vessel                  a hull per course of its profile (the polygon it's drawn as, frustum by frustum), laid over
+//                         on its axis when it has one
 // deck                    a slab (a closed trimesh of its outline, top to underside) and, along every railed edge, a
 //                         rail: a thin cuboid RAIL_H tall (a little over the drawn 1.1 m, so no jump clears it)
 // slope                   a solid berm: its plan in triangles, each a prism from under the ground to its planted plane
@@ -26,7 +28,7 @@
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
-import { hallWalls, planeY, polyDist } from '../kit/geometry'
+import { hallWalls, outOfVessel, planeY, polyDist } from '../kit/geometry'
 import { piecesOf, trussMembers } from '../kit/massing'
 import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
 
@@ -250,7 +252,8 @@ function vessel(p: Extract<Part, { kind: 'vessel' }>, out: ColliderSpec[]) {
     const [r0, y0] = p.profile[i - 1]!
     const [r1, y1] = p.profile[i]!
     if (Math.abs(y1 - y0) < 0.02 || (r0 < 0.02 && r1 < 0.02)) continue
-    out.push(hull(p.id, 'solid', [...ring(r0, y0), ...ring(r1, y1)]))
+    const pts = [...ring(r0, y0), ...ring(r1, y1)]
+    out.push(hull(p.id, 'solid', p.axis ? pts.map((q) => outOfVessel(p, q)) : pts))
   }
 }
 
@@ -327,6 +330,11 @@ function hall(p: Extract<Part, { kind: 'hall' }>, out: ColliderSpec[], rooms: Ro
   const W = (x: number, y: number, z: number): V3 => [p.at[0] + X[0] * x + Z[0] * z, base + y, p.at[1] + X[2] * x + Z[2] * z]
   const h = p.width / 2
   const L = p.length / 2
+  // a shed of its own section: one hull of it, run the hall's length (it has no doors; a notch in its outline fills in)
+  if (p.section) {
+    out.push(hull(p.id, 'solid', p.section.flatMap(([x, y]) => [W(x, y, -L), W(x, y, L)])))
+    return
+  }
   // the roof: its section over the eaves (the clerestory's too), run the hall's length
   const c = p.clerestory
   const sec: [number, number][] = c

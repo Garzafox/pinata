@@ -2,10 +2,10 @@
 // triangles, for the park to draw past its near range (~250 m) and from the garden 570 m off. One flat card mesh in
 // the style's own colours (one colour a part and role, from the caller: the average of its paper), vertex-coloured, so
 // the whole landmark is one draw call. Per kind:
-//   vessel   a coarser lathe (at most 12 sides, no bands)          pipe    open 6-sided runs (thin ones dropped)
+//   vessel   a coarser lathe (at most 12 sides, no bands; laid over on its axis)   pipe    open 6-sided runs (thin ones dropped)
 //   truss    an open lattice as its chords and its ties (no braces); a narrow one a solid box
 //   beam, box, wall, sign   a box                                   deck    its top and its fascia (no rails)
-//   hall     the massing's own shed                                 disc    rim, glass and hub, 16 sides
+//   hall     the massing's own shed (its own section, if it has one)   disc    rim, glass and hub, 16 sides
 //   slope    its plane, coarse                                      canopy  one card (and its posts)
 //   stair, flags, rock, anything under `minSize`: dropped
 // Every vertex is tagged for the landmark effects (./fx/tag.ts: aPart, aRole), so the far version lights up at night
@@ -14,7 +14,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from './fx/tag'
-import { boundsOf, planeY } from './kit/geometry'
+import { boundsOf, planeY, vesselAxes } from './kit/geometry'
 import { piecesOf, trussMembers } from './kit/massing'
 import type { Part, Role, V3 } from './kit/parts'
 
@@ -87,6 +87,8 @@ function farPieces(p: Part, o: Required<Pick<FarOptions, 'minSize' | 'minPipe'>>
       const sides = Math.max(6, Math.min(12, Math.round((p.sides ?? 16) * 0.6)))
       const g = new THREE.LatheGeometry(p.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
       if (p.yaw) g.rotateY(p.yaw)
+      const f = vesselAxes(p)
+      if (f) g.applyMatrix4(new THREE.Matrix4().makeBasis(v(f[0]), v(f[1]), v(f[2])))
       return [{ role: p.role, geometry: g.translate(...p.at) }]
     }
     case 'pipe': {

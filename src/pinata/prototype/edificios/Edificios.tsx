@@ -280,7 +280,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     }
     setWalk(on)
   }
-  const setSpeed = (v: number) => navigate({ to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant, speed: Math.round(v * 100) / 100 }), replace: true })
+  const setSpeed = (v: number) => navigate({ from: '/prototype/edificios', to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant, speed: Math.round(v * 100) / 100 }), replace: true })
   // the sun's shadow patch takes in the whole landmark: centred on its site, its half-size the site's radius and a
   // margin for the long evening shadows, on a 4096 map (~6 cm a texel)
   const sun = useMemo(() => ({ pos: new THREE.Vector3(0, 0, 20) }), [])
@@ -292,7 +292,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   // only the variants this building has (◀ ▶ skip the empty slots)
   const have = VARIANTS.filter((k) => MODULES[`./${building}/variants/${k.toLowerCase()}.ts`])
   const i = Math.max(0, have.indexOf(variant))
-  const go = (d: number) => navigate({ to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant: have[(i + d + have.length) % have.length] ?? variant }), replace: true })
+  const go = (d: number) => navigate({ from: '/prototype/edificios', to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant: have[(i + d + have.length) % have.length] ?? variant }), replace: true })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return

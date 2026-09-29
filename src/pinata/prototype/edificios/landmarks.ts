@@ -33,6 +33,16 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
   },
+  // (registered on its massing until a style is picked; not placed in the park yet: parque/load.ts PLACED)
+  naveLewis: {
+    key: 'naveLewis',
+    name: 'Nave Lewis · I Maqueta',
+    variant: () => import('./naveLewis/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.naveLewis,
+    fx: FX_SOURCES.naveLewis,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + LOD_HYST), built once the camera

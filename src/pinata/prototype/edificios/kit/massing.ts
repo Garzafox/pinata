@@ -1,15 +1,16 @@
 // PROTOTYPE — the building kit's massing: any blueprint (./parts.ts) built as a white-card architect's maquette, one plain
-// construction per kind (lathes, round pipes, open box lattices of chords and card strips, slabs with railings, flights
-// of steps, blocks, gabled sheds, the sunflower disc, the planted slope…), merged into one flat-tinted mesh per material
-// role. A style can reuse it as its base: KINDS is the per-kind function map (part → pieces, each with a role),
-// piecesOf one part's, and buildMassing takes the parts, the colours and a filter. Every vertex is tagged with its
-// part's index in `parts` and its role's in ROLES (aPart / aRole, ../fx/tag.ts), so the stage's intros and night
-// lighting work on it. trussMembers is a lattice's members as drawn, which the far version and the walk colliders share.
+// construction per kind (lathes, upright or laid over, round pipes, open box lattices of chords and card strips, slabs
+// with railings, flights of steps, blocks, gabled sheds or sheds of any section, the sunflower disc, the planted
+// slope…), merged into one flat-tinted mesh per material role. A style can reuse it as its base: KINDS is the per-kind
+// function map (part → pieces, each with a role), piecesOf one part's, and buildMassing takes the parts, the colours and
+// a filter. Every vertex is tagged with its part's index in `parts` and its role's in ROLES (aPart / aRole,
+// ../fx/tag.ts), so the stage's intros and night lighting work on it. trussMembers is a lattice's members as drawn,
+// which the far version and the walk colliders share.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
-import { hallWalls, planeY } from './geometry'
+import { hallSection, hallWalls, planeY, vesselAxes } from './geometry'
 import { type Handrail, type Kind, type Part, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, railedEdge } from './parts'
 
 /** a piece of geometry and the role it's painted in */
@@ -272,8 +273,12 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
       const r = radiusAt(p.profile, y) + 0.12
       return lathe([[r - 0.14, y - 0.25], [r, y - 0.25], [r, y + 0.25], [r - 0.14, y + 0.25], [r - 0.14, y - 0.25]], sides)
     })
+    // (a laid-over one turns from upright onto its axis, about its foot)
+    const f = vesselAxes(p)
+    const lay = f && new THREE.Matrix4().makeBasis(v(f[0]), v(f[1]), v(f[2]))
     return [g, ...hoops].map((geometry) => {
       if (p.yaw) geometry.rotateY(p.yaw)
+      if (lay) geometry.applyMatrix4(lay)
       return { role: p.role, geometry: geometry.translate(...p.at) }
     })
   },
@@ -360,10 +365,12 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
   hall: (p) => {
     const h = p.width / 2
     const c = p.clerestory
-    const sec: [number, number][] = c
-      ? [[-h, 0], [h, 0], [h, p.eaves], [c.half, c.base], [c.half, c.top], [c.ridgeHalf, c.top], [0, p.ridge], [-c.ridgeHalf, c.top], [-c.half, c.top], [-c.half, c.base], [-h, p.eaves]]
-      : [[-h, 0], [h, 0], [h, p.eaves], [0, p.ridge], [-h, p.eaves]]
-    if (!p.doors?.length) {
+    const sec: [number, number][] = p.section
+      ? hallSection(p)
+      : c
+        ? [[-h, 0], [h, 0], [h, p.eaves], [c.half, c.base], [c.half, c.top], [c.ridgeHalf, c.top], [0, p.ridge], [-c.ridgeHalf, c.top], [-c.half, c.top], [-c.half, c.base], [-h, p.eaves]]
+        : [[-h, 0], [h, 0], [h, p.eaves], [0, p.ridge], [-h, p.eaves]]
+    if (!p.doors?.length || p.section) {
       const shape = new THREE.Shape(sec.map(([x, y]) => new THREE.Vector2(x, y)))
       const g = new THREE.ExtrudeGeometry(shape, { depth: p.length, bevelEnabled: false }).translate(0, 0, -p.length / 2)
       return [{ role: p.role, geometry: g.rotateY(p.yaw).translate(p.at[0], p.base ?? 0, p.at[1]) }]

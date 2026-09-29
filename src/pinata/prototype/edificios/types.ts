@@ -4,7 +4,7 @@
 // the pattern for the building skill. Values live here, not in Edificios.tsx, so that page hot-updates in place.
 import type * as THREE from 'three'
 
-export const BUILDINGS = ['horno3'] as const
+export const BUILDINGS = ['horno3', 'naveLewis'] as const
 export type BuildingKey = (typeof BUILDINGS)[number]
 
 export const VARIANTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'] as const

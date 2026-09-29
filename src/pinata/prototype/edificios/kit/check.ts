@@ -2,7 +2,7 @@
 // it to the eye (docs/pinata-buildings.md §3.3, the rules table). It must report 0 problems before anything is shown;
 // add a rule whenever the user finds a new class of bug. What is a building's own (its groups, the parts it can't do
 // without, its site, its intended crossings) comes in its BlueprintSpec, declared next to its PARTS.
-import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, memberBox, obbDist, obbLocal, obbPoints, planeY, polyDist, segDist, signOBB, stairOBB, vesselR, wallOBB } from './geometry'
+import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, intoVessel, memberBox, obbDist, obbLocal, obbPoints, outOfVessel, planeY, polyDist, segDist, signOBB, stairOBB, vesselR, wallOBB } from './geometry'
 import { type Group, type Kind, type Part, type Truss, type V2, type V3, type Vessel, type Deck, type Hall, add, clamp, cornerPosts, dot3, lerp3, memberAxes, sub3 } from './parts'
 import { POST_JOIN, RETURN_REACH, WALKWAY } from './passes'
 
@@ -20,7 +20,18 @@ export interface BlueprintSpec {
   crossings: [RegExp, RegExp, string][]
   /** members (trusses, beams) whose ends may meet only decks: a catwalk's lattice under its deck */
   deckEnds?: RegExp
+  /** the building's own rules, each returning its problems (prefixed like the kit's): its roof bays tile the ridge… */
+  rules?: ((parts: Part[]) => string[])[]
+  /** check that no two decks overlap flush (the `coplanar` rule). Opt-in: Horno 3 predates it, and its plaza and
+   *  east-plaza overlap flush (a latent flicker its check doesn't report, so its blueprint stays as it is) */
+  coplanar?: boolean
 }
+
+/** a pool's water: a deck whose id says water, its surface WATER_DROP or more under the rim round every edge */
+export const WATER = /^water/
+export const WATER_DROP = 0.06
+/** two floors closer than this in height where they overlap in plan z-fight (docs/pinata-buildings.md §2.6) */
+const COPLANAR = 0.06
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
 //
@@ -31,9 +42,9 @@ export interface BlueprintSpec {
 //   support   every part connects, through a chain of touching parts, to the ground; the solid kinds (decks, vessels,
 //             blocks, halls, canopies…) rest on something that reaches lower than they do
 //   ends      a pipe's ends sit on or in a vessel, a deck or another pipe; a stair's ends land on a deck (at its level)
-//             or the ground; a truss's or a beam's ends meet a deck, a truss, a beam, a vessel, a block or the ground;
-//             the catwalk and the walkways' open ends meet decks; a sign's back and a hut's floor sit flush on a wall and
-//             a deck; the banners' rod hangs within bracket reach of a wall
+//             or the ground; a truss's or a beam's ends meet a deck, a truss, a beam, a vessel, a block, a roof sheet
+//             or the ground; the catwalk and the walkways' open ends meet decks; a sign's back and a hut's floor sit
+//             flush on a wall and a deck; the banners' rod hangs within bracket reach of a wall
 //   clipping  a pipe, stair, truss or beam that runs through a solid (or a pipe through a lattice's chords) away from
 //             its own ends, unless the pair is on the short list of intended crossings (the spec's crossings)
 //   stair-rail a railed flight's handrails clear of every other part along the flight (stairRailProblems)
@@ -41,6 +52,10 @@ export interface BlueprintSpec {
 //             deck its handrail ends on the deck's edge, in the post of the railing's opening, at the same height; a
 //             walkway's side rails end in the posts of the deck they run onto
 //   headroom  every flight (and 0.6 m onto its landings), walkway and landing clear to 2.1 m over its floor (below)
+//   hall      a hall of its own section stands on its floor, within its width, its ridge its top, with no doors
+//   coplanar  (opt-in, spec.coplanar) no two decks overlap in plan with their tops within 6 cm (they flicker from afar)
+//   water     a pool's water (a deck whose id says water) sits 6 cm or more under a rim along every edge
+//   the building's own rules (spec.rules): Nave Lewis's bays tile its ridge, its tubes land in the block and the Domo…
 
 const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
 
@@ -97,7 +112,7 @@ function pointsOf(p: Part): V3[] {
         for (let k = 1; k < n; k++) ring(r0 + ((r1 - r0) * k) / n, y0 + ((y1 - y0) * k) / n)
       }
       out.push([p.at[0], p.at[1] + pr[0]![1], p.at[2]])
-      return out
+      return p.axis ? out.map((q) => outOfVessel(p, q)) : out
     }
     case 'deck': {
       const out: V3[] = []
@@ -208,6 +223,7 @@ function depthIn(p: Part, q: V3): number {
     case 'sign':
       return obb(signOBB(p))
     case 'vessel': {
+      if (p.axis) q = intoVessel(p, q)
       const y = q[1] - p.at[1]
       const pr = p.profile
       const r = vesselR(p, y)
@@ -247,8 +263,8 @@ function vesselDeckGap(v: Vessel, d: Deck) {
 /** the gap between two parts (0 when they touch or overlap) */
 function gapBetween(a: Part, ba: Box3, b: Part, bb: Box3) {
   if (boxGap(ba, bb) > TOL + 0.3) return Infinity
-  if (a.kind === 'vessel' && b.kind === 'deck') return vesselDeckGap(a, b)
-  if (a.kind === 'deck' && b.kind === 'vessel') return vesselDeckGap(b, a)
+  if (a.kind === 'vessel' && !a.axis && b.kind === 'deck') return vesselDeckGap(a, b)
+  if (a.kind === 'deck' && b.kind === 'vessel' && !b.axis) return vesselDeckGap(b, a)
   let m = Infinity
   for (const s of segsOf(a)) m = Math.min(m, segGap(b, bb, s).gap)
   if (m <= 0) return 0
@@ -515,16 +531,16 @@ function railJoinProblems(parts: Part[]): string[] {
 
 /** the solid kinds that must rest on something reaching lower */
 const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
-/** what a truss's or a beam's end may meet */
-const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall']
+/** what a truss's or a beam's end may meet (a column's head may carry a roof sheet) */
+const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall', 'canopy']
 
 let cache: { parts: Part[]; spec: BlueprintSpec; out: string[] } | undefined
 
 /**
  * The blueprint's problems, each prefixed with its check: missing groups or parts, duplicate ids, groups the spec
  * doesn't declare, parts outside the site or under the ground, and the connection checks above (support, rests,
- * pipe-end, stair-end, member-end, walkway, sign, flags, hut, clip), and the walker's headroom over every flight,
- * walkway and landing.
+ * pipe-end, stair-end, member-end, walkway, sign, flags, hut, hall, water, coplanar when asked, clip), the
+ * building's own rules, and the walker's headroom over every flight, walkway and landing.
  */
 export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
   if (cache?.parts === parts && cache.spec === spec) return cache.out
@@ -673,6 +689,52 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
       if (fill > TOL) out.push(`slope: ${p.id}'s hole at (${h.at.join(', ')}) leaves a ${fill.toFixed(2)} m gap round what fills it`)
     }
   }
+
+  // a hall with its own section: standing on its floor, within its width, and no doors (they're cut in gable walls)
+  for (const p of parts) {
+    if (p.kind !== 'hall' || !p.section) continue
+    const ys = p.section.map(([, y]) => y)
+    if (Math.min(...ys) < -1e-6 || Math.min(...ys) > 0.05) out.push(`hall: ${p.id}'s section doesn't stand on its floor (lowest y ${Math.min(...ys).toFixed(2)})`)
+    if (p.section.some(([x]) => Math.abs(x) > p.width / 2 + 1e-6)) out.push(`hall: ${p.id}'s section is wider than its width (${p.width} m)`)
+    if (Math.abs(Math.max(...ys) - p.ridge) > 0.01) out.push(`hall: ${p.id}'s ridge (${p.ridge}) isn't its section's top (${Math.max(...ys).toFixed(2)})`)
+    if (p.doors?.length) out.push(`hall: ${p.id} has a section and doors (doors are cut in the gable's walls only)`)
+  }
+  // coplanar: two floors overlapping in plan with their tops within COPLANAR of each other flicker from afar
+  const decks = parts.map((p, i) => [p, i] as const).filter((e): e is readonly [Deck, number] => e[0].kind === 'deck')
+  const inner = (d: Deck): V2[] => {
+    const n = d.outline.length
+    const c: V2 = [d.outline.reduce((s, q) => s + q[0], 0) / n, d.outline.reduce((s, q) => s + q[1], 0) / n]
+    return [...d.outline.map(([x, z]): V2 => [x + (c[0] - x) * 0.02, z + (c[1] - z) * 0.02]), c].filter((q) => polyDist(d.outline, q[0], q[1]) < -0.05)
+  }
+  for (let a = 0; spec.coplanar && a < decks.length; a++)
+    for (let b = a + 1; b < decks.length; b++) {
+      const [da, ia] = decks[a]!
+      const [db, ib] = decks[b]!
+      if (Math.abs(da.y - db.y) >= COPLANAR - 1e-6 || boxGap(bounds[ia]!, bounds[ib]!) > 0) continue
+      const over = inner(da).find((q) => polyDist(db.outline, q[0], q[1]) < -0.05) ?? inner(db).find((q) => polyDist(da.outline, q[0], q[1]) < -0.05)
+      if (over) out.push(`coplanar: decks ${da.id} and ${db.id} overlap at (${over.map((c) => c.toFixed(1)).join(', ')}) with their tops ${Math.abs(da.y - db.y).toFixed(2)} m apart`)
+    }
+  // water: a pool's surface sits WATER_DROP or more under a rim all round (a wall, a block or a vessel along each edge)
+  for (const [w] of decks) {
+    if (!WATER.test(w.id)) continue
+    const n = w.outline.length
+    for (let k = 0; k < n; k++) {
+      const [x0, z0] = w.outline[k]!
+      const [x1, z1] = w.outline[(k + 1) % n]!
+      if (Math.hypot(x1 - x0, z1 - z0) < 0.3) continue
+      for (const t of [0.2, 0.5, 0.8]) {
+        const q: V3 = [x0 + (x1 - x0) * t, w.y - 0.02, z0 + (z1 - z0) * t]
+        const rims = parts.filter((o) => (o.kind === 'wall' || o.kind === 'box' || o.kind === 'vessel') && distanceTo(o, q) <= 0.15)
+        const low = rims.find((o) => boundsOf(o).max[1] < w.y + WATER_DROP - 1e-6)
+        if (!rims.length) out.push(`water: ${w.id}'s edge ${k} at ${fmt(q)} has no rim`)
+        else if (low) out.push(`water: ${w.id} stands ${(w.y - boundsOf(low).max[1]).toFixed(2)} m over its rim ${low.id} (it must sit ${WATER_DROP} m under it) at ${fmt(q)}`)
+        else continue
+        break
+      }
+    }
+  }
+  // the building's own rules
+  for (const rule of spec.rules ?? []) out.push(...rule(parts))
 
   // clipping: a linear part running through a solid (or a pipe through a lattice's chords) away from its own ends
   const SOLID: Kind[] = ['vessel', 'box', 'hall', 'deck', 'wall', 'disc', 'sign']

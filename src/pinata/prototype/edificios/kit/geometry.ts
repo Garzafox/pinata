@@ -1,5 +1,5 @@
 // PROTOTYPE — the building kit's geometry on blueprint parts (./parts.ts), exact enough to reason with and no three.js:
-// each kind's solid as a distance (distanceTo: a lathe, capsules, oriented boxes, slab prisms, a hall's extruded section,
+// each kind's solid as a distance (distanceTo: a lathe (upright or laid over), capsules, oriented boxes, slab prisms, a hall's extruded section,
 // a lattice as a hollow box), its bounds, a polygon's signed distance, a slope's plane and a hall's walls less its doors.
 // The check (./check.ts), the passes (./passes.ts), the far version, the walk colliders and a landmark's footprint use it.
 import { type Box, type Hall, type HallDoor, type Part, SIGN_DEPTH, type Sign, type Stair, type V2, type V3, type Vessel, type Wall, add, clamp, cross3, dot3, lerp3, memberAxes, norm3, sub3 } from './parts'
@@ -97,6 +97,29 @@ export function triDist(p: V3, a: V3, b: V3, c: V3) {
   return Math.min(segDist(p, a, b), segDist(p, b, c), segDist(p, c, a))
 }
 
+/** a laid-over vessel's frame (its `axis`): the unit vectors its lathe's x, y (the axis) and z go to, right-handed; null
+ *  for an upright one */
+export function vesselAxes(p: Vessel): [V3, V3, V3] | null {
+  if (!p.axis) return null
+  const y = norm3(p.axis)
+  const x = norm3(cross3(Math.abs(y[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], y))
+  return [x, y, cross3(x, y)]
+}
+/** a world point in a vessel's own frame, as if it stood upright on its `at` (itself for an upright one) */
+export function intoVessel(p: Vessel, q: V3): V3 {
+  const f = vesselAxes(p)
+  if (!f) return q
+  const d = sub3(q, p.at)
+  return [p.at[0] + dot3(d, f[0]), p.at[1] + dot3(d, f[1]), p.at[2] + dot3(d, f[2])]
+}
+/** a point in a vessel's upright frame back in the world (the inverse of intoVessel) */
+export function outOfVessel(p: Vessel, q: V3): V3 {
+  const f = vesselAxes(p)
+  if (!f) return q
+  const d = sub3(q, p.at)
+  return add(add(add(p.at, f[0], d[0]), f[1], d[1]), f[2], d[2])
+}
+
 /** a vessel's radius at y (from its foot); the widest where the profile steps; -1 outside it */
 export function vesselR(p: Vessel, y: number) {
   const pr = p.profile
@@ -110,8 +133,9 @@ export function vesselR(p: Vessel, y: number) {
   return r
 }
 
-/** the hall's cross-section, [x across, y up] */
+/** the hall's cross-section, [x across, y up]: its own `section`, or the gable (and clerestory) */
 export function hallSection(p: Hall): V2[] {
+  if (p.section) return p.section
   const h = p.width / 2
   const c = p.clerestory
   return c
@@ -128,6 +152,7 @@ export const hallW = (p: Hall, x: number, y: number, z: number): V3 => {
 export function distanceTo(p: Part, q: V3): number {
   switch (p.kind) {
     case 'vessel': {
+      if (p.axis) q = intoVessel(p, q)
       const pr = p.profile
       const y = q[1] - p.at[1]
       const d = Math.hypot(q[0] - p.at[0], q[2] - p.at[2])
@@ -202,6 +227,16 @@ export function boundsOf(p: Part): Box3 {
   }
   switch (p.kind) {
     case 'vessel': {
+      if (p.axis) {
+        // a laid-over one: its profile's rings, turned into the world (16 points round, so a ring lying on its side
+        // reaches exactly down to its lowest point)
+        for (const [r, y] of p.profile)
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2
+            pts.push(outOfVessel(p, [p.at[0] + r * Math.cos(a), p.at[1] + y, p.at[2] + r * Math.sin(a)]))
+          }
+        break
+      }
       const rm = Math.max(...p.profile.map(([r]) => r))
       const ys = p.profile.map(([, y]) => y)
       pts.push([p.at[0] - rm, p.at[1] + Math.min(...ys), p.at[2] - rm], [p.at[0] + rm, p.at[1] + Math.max(...ys), p.at[2] + rm])

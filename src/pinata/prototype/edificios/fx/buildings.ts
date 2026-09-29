@@ -45,4 +45,13 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [0, 1],
     })),
+  // (registered with the default lighting until its night plan is made, from the anatomy's night notes)
+  naveLewis: () =>
+    import('../naveLewis/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0.3, -0.95],
+    })),
 }

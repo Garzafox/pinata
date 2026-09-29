@@ -27,8 +27,10 @@ interface Base<K extends string> {
   role: Role
 }
 
-/** a round (or polygonal) body of revolution: shell, stoves, dust catcher, silos, stacks, cups; profile = [radius, y] from `at`, bands = heights from `at` */
-export interface Vessel extends Base<'vessel'> { at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[] }
+/** a round (or polygonal) body of revolution: shell, stoves, dust catcher, silos, stacks, cups; profile = [radius, y] from `at`, bands = heights from `at`.
+ *  `axis` (a unit vector, default straight up) lays it over: the profile's y then runs along it from `at` (a tube lying
+ *  on the ground, a stone disc standing on its edge); `yaw` still turns its sides about that axis */
+export interface Vessel extends Base<'vessel'> { at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[]; axis?: V3 }
 /** a round pipe along a polyline (joints at the corners); `closed` makes a ring */
 export interface Pipe extends Base<'pipe'> { points: V3[]; r: number; closed?: boolean }
 /** a doorway through one face of a lattice, its bracing left out between the legs: the face ('+w'/'-w' across, '+d'/'-d'
@@ -59,9 +61,14 @@ export interface Box extends Base<'box'> { at: V3; size: V3; yaw?: number }
  *  `width` wide and `height` tall from the hall's floor, its middle `offset` along the wall from the wall's middle
  *  (along the hall's x on a gable end, its z on a long wall) */
 export interface HallDoor { side: '+x' | '-x' | '+z' | '-z'; width: number; height: number; offset?: number }
-/** a gabled shed on a rectangle (length along its yaw's z): walls to eaves, roof to ridge, optionally a clerestory tier */
+/** a gabled shed on a rectangle (length along its yaw's z): walls to eaves, roof to ridge, optionally a clerestory tier.
+ *  `section` gives it any cross-section instead (an industrial shed's lopsided gable: [x across, y up] from its floor,
+ *  a closed outline standing on y 0 within ±width/2); then `eaves` is its lowest eave and `ridge` its top, and it has
+ *  no doors */
 export interface Hall extends Base<'hall'> {
   at: V2; base?: number; yaw: number; length: number; width: number; eaves: number; ridge: number
+  /** the shed's own cross-section, [x across, y up] (replaces the gable and the clerestory) */
+  section?: V2[]
   /** the raised middle tier: walls at ±half from y = base to top, the upper gable reaching ±ridgeHalf */
   clerestory?: { half: number; base: number; top: number; ridgeHalf: number }
   /** doorways (a hall with doors is a room you walk into) */
