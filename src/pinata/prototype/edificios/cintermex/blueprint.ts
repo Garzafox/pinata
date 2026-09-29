@@ -37,7 +37,7 @@
 // neighbours all along it; the hotel's bands stand proud of its glass all round.
 import { type BlueprintSpec, RAMP_FOOT, checkBlueprint as checkKit } from '../kit/check'
 import { distanceTo, polyDist } from '../kit/geometry'
-import type { Beam, Box, Canopy, Deck, Group, Hall, Part, Role, Sign, Slope, Stair, Truss, V2, V3, Vessel, Wall } from '../kit/parts'
+import type { Beam, Box, Canopy, Deck, Group, Hall, Part, Pipe, Role, Sign, Slope, Stair, Truss, V2, V3, Vessel, Wall } from '../kit/parts'
 import { AXIS, FACING, HALL_U, N, P, YAW_U } from './info'
 
 /** Cintermex's groups (the anatomy's parts) */
@@ -70,6 +70,8 @@ const GABLE_T = 0.8
 const H_HALLS = 15
 const H_FRONT = 18
 const H_CONV = 21
+/** the south-west corner is cut back to the facet up to H_CUT; above it the corner overhangs */
+const H_CUT = 15.5
 const H_GH = 13
 const H_GRANITE = 17
 const H_LOBBY = 12
@@ -262,36 +264,81 @@ function arcada(): Part[] {
 
 // ── C3 · the convention centre ────────────────────────────────────────────────────────────────────────────────────
 
+/** the south-west corner's glazed facet, cut at 45° (the user: the red frame stands at an angle into the corner; the
+ *  photos from the south-west and the satellite's diagonal red band): its ends on the west and south faces, its middle */
+const FA: V2 = [-80, -117.8]
+const FB: V2 = [-63, -134.8]
+const FC: V2 = [(FA[0] + FB[0]) / 2, (FA[1] + FB[1]) / 2]
+const FL = Math.hypot(FB[0] - FA[0], FB[1] - FA[1])
+/** along the facet (toward its south end) and out of it (south-west) */
+const FD: V2 = [Math.SQRT1_2, -Math.SQRT1_2]
+const FN: V2 = [-Math.SQRT1_2, -Math.SQRT1_2]
+/** a point d along the facet and n out of it, from its middle */
+const onFacet = (d: number, n: number): V2 => [FC[0] + FD[0] * d + FN[0] * n, FC[1] + FD[1] * d + FN[1] * n]
+/** the yaw that turns a block's (or an upright lattice's) local x to the plan direction (du, dv) */
+const yawAlong = (du: number, dv: number) => {
+  const [x, z] = P(du, dv)
+  return Math.atan2(-z, x)
+}
+/** a block centred on (u, v), its local x along (du, dv), lx by lz in plan, from y0, h tall */
+const boxTurned = (id: string, group: Group, role: Role, [u, v]: V2, [du, dv]: V2, lx: number, lz: number, y0: number, h: number): Box => ({
+  kind: 'box', id, group, role, at: N(u, y0, v), size: [lx, h, lz], yaw: yawAlong(du, dv),
+})
+
 function convention(): Part[] {
-  // the red portal: two lattice legs on the terrace and a lattice head across their tops, standing out from the wall
-  const PV = -137.5
-  const legs = [-75.75, -54.25].map((u, i): Truss => ({
-    kind: 'truss', id: `portal-leg-${i ? 'e' : 'w'}`, group: 'C3', role: 'accent', from: N(u, TERRACE, PV), to: N(u, 16.5, PV), width: 4.5, depth: 3, yaw: YAW_U,
-  }))
-  const head: Truss = { kind: 'truss', id: 'portal-head', group: 'C3', role: 'accent', from: N(-75.75, 14.25, PV), to: N(-54.25, 14.25, PV), width: 3, depth: 4.5 }
+  // the red portal on the diagonal: two lattice legs on the terrace PN out from the facet, a lattice head across their
+  // tops, and a lattice roof from the head back into the corner
+  const PN = 5
+  const PD = 13.5
+  const TOP = H_CUT - 0.3
+  const legs = [-PD, PD].map((d, i): Truss => {
+    const [u, v] = onFacet(d, PN)
+    return { kind: 'truss', id: `portal-leg-${i ? 'e' : 'w'}`, group: 'C3', role: 'accent', from: N(u, TERRACE, v), to: N(u, TOP, v), width: 4.5, depth: 3, yaw: yawAlong(...FD) }
+  })
+  const [h0, h1] = [onFacet(-PD, PN), onFacet(PD, PN)]
+  const head: Truss = { kind: 'truss', id: 'portal-head', group: 'C3', role: 'accent', from: N(h0[0], TOP - 2.25, h0[1]), to: N(h1[0], TOP - 2.25, h1[1]), width: 3, depth: 4.5 }
+  const [r0, r1] = [onFacet(0, PN + 1.5), onFacet(0, 0.3)]
+  const roof: Truss = { kind: 'truss', id: 'portal-roof', group: 'C3', role: 'accent', from: N(r0[0], TOP - 0.75, r0[1]), to: N(r1[0], TOP - 0.75, r1[1]), width: 2 * PD + 4.5, depth: 1.5 }
+  const chamfered: V2[] = [[-80, -23.0], FA, FB, [36.5, -134.8], [36.5, -23.0]]
+  const facet = wall('facet', 'C3', 'white', onFacet(-FL / 2 - 0.3, 0), onFacet(FL / 2 + 0.3, 0), H_CUT, 0.5)
+  // over the facet the corner stands whole: the top floors overhang the cut, their soffit a grey space frame (the 2012
+  // photo from beside the steps)
+  const overhang = { ...floor('overhang-sw', 'C3', 'white', [FA, [-80, -134.8], FB], H_CONV), thick: H_CONV - H_CUT }
+  const [su, sv] = onFacet(0, 0.25)
+  const [fu, fv] = onFacet(-PD - 3, 3)
+  const [gu, gv] = onFacet(-PD - 3, 7.5)
   return [
-    paint(box('convention', 'C3', 'white', [-80, -134.8, 36.5, -23.0], 0, H_CONV), PAINT.tile),
+    paint({ ...floor('convention', 'C3', 'white', chamfered, H_CONV) }, PAINT.tile),
+    paint(facet, PAINT.tile),
+    paint(overhang, PAINT.tile),
     paint(box('penthouse', 'C3', 'white', [-34, -97, -15, -69], H_CONV - 0.3, 5.3), PAINT.tile),
     // the block between the court and the lot, on to the convention centre
-    paint(box('court-block', 'C3', 'grey', [-134.4, -41.2, -79.7, -33.1], 0, 8), PAINT.silver),
-    // the west face: two balconies (yellow soffits, red rails), the dark glass stair drum, the yellow grille
-    ...[5, 10].map((y) => paint({ ...floor(`balcony-w-${y}`, 'C3', 'white', rectUV(-83, -120, -80, -60), y), thick: 0.45, rails: [true, false, true, true], railRole: 'accent' as Role }, PAINT.yellow)),
-    paint(drum('stair-drum', 'C3', 'glass', -80.4, -126, 3.2, 0, H_CONV + 2), PAINT.darkGlass),
-    paint(box('grille', 'C3', 'accent', [-80.4, -112, -79.9, -104], 6, 7), PAINT.yellow),
-    // the south front: the terrace, its steps, the portal, the glass on its red grid, the doors, the lettered band
-    paint(floor('terrace-south', 'C3', 'concrete', rectUV(-92, -141, -38, -134.5), TERRACE), PAINT.paving),
-    paint(flight('steps-south', 'C3', 'concrete', [-64, PAVE, -146.5], [-64, TERRACE, -141], 24), PAINT.paving),
+    paint(box('court-block', 'C3', 'grey', [-134.4, -41.2, -79.7, -33.1], 0, 3.5), PAINT.silver),
+    // the west face, north to south: two balconies (yellow soffits, red rails), the dark glass stair drum, the yellow grille
+    ...[5, 10].map((y) => paint({ ...floor(`balcony-w-${y}`, 'C3', 'white', rectUV(-83, -98, -80, -45), y), thick: 0.45, rails: [true, false, true, true], railRole: 'accent' as Role }, PAINT.yellow)),
+    paint(drum('stair-drum', 'C3', 'glass', -80.4, -103, 3.2, 0, H_CONV + 2), PAINT.darkGlass),
+    paint(box('grille', 'C3', 'accent', [-80.4, -114.5, -79.9, -107.5], 6, 7), PAINT.yellow),
+    // the facet: the terrace and its steps, the portal, the glass on its red grid, the doors, the lettered band
+    paint(floor('terrace-south', 'C3', 'concrete', [onFacet(-PD - 5, 0.3), onFacet(PD + 5, 0.3), onFacet(PD + 5, 9), onFacet(-PD - 5, 9)], TERRACE), PAINT.paving),
+    paint({ ...flight('steps-south', 'C3', 'concrete', [0, PAVE, 0], [0, TERRACE, 0], 30), from: N(...onFacetY(0, 13, PAVE)), to: N(...onFacetY(0, 9, TERRACE)) }, PAINT.paving),
     ...legs.map((l) => paint(l, PAINT.red)),
     paint(head, PAINT.red),
-    paint(box('portal-glass', 'C3', 'glass', [-72.5, -135.2, -57.5, -134.5], 5, 8.5), PAINT.darkGlass),
-    paint(box('doors-south', 'C3', 'glass', [-71, -135.1, -57, -134.5], TERRACE, 2), PAINT.darkGlass),
-    sign('sign-south', 'C3', 'white', 'CENTRO INTERNACIONAL DE NEGOCIOS', [-64, 3.7, -134.8], [0, -1], [15, 1.1]),
-    // two flags on poles west of the portal
-    ...[-86, -89].flatMap((u, i): Part[] => [
-      paint(drum(`flagpole-${i}`, 'C3', 'steel', u, -139.5, 0.09, TERRACE, 13, 8), PAINT.plant),
-      box(`flag-${i}`, 'C3', i ? 'white' : 'green', [u + 0.09, -139.53, u + 2.5, -139.47], 11.2, 1.6),
+    paint(roof, PAINT.red),
+    paint(boxTurned('portal-glass', 'C3', 'glass', onFacet(0, 0.4), FD, 15, 0.5, 5, 8.5), PAINT.darkGlass),
+    paint(boxTurned('doors-south', 'C3', 'glass', onFacet(0, 0.4), FD, 14, 0.5, TERRACE, 2.3), PAINT.darkGlass),
+    sign('sign-south', 'C3', 'white', 'CENTRO INTERNACIONAL DE NEGOCIOS', [su, 3.9, sv], FN, [15, 1.1]),
+    // two flags on poles on the terrace, west of the portal
+    ...[[fu, fv], [gu, gv]].flatMap(([u, v], i): Part[] => [
+      paint(drum(`flagpole-${i}`, 'C3', 'steel', u!, v!, 0.09, TERRACE, 13, 8), PAINT.plant),
+      box(`flag-${i}`, 'C3', i ? 'white' : 'green', [u! + 0.09, v! - 0.03, u! + 2.5, v! + 0.03], 11.2, 1.6),
     ]),
   ]
+}
+
+/** a point d along the facet, n out of it, at height y: (u, y, v) */
+const onFacetY = (d: number, n: number, y: number): V3 => {
+  const [u, v] = onFacet(d, n)
+  return [u, y, v]
 }
 
 // ── C4 · the east entrance ────────────────────────────────────────────────────────────────────────────────────────
@@ -301,10 +348,10 @@ function eastEntrance(): Part[] {
     paint(box('granite', 'C4', 'steel', [148.7, -26, 163, -3.8], 0, H_GRANITE), PAINT.granite),
     sign('sign-east', 'C4', 'white', 'CINTERMEX', [163, 14, -14.9], [1, 0], [11, 1.6]),
     // the upper roof plane over the block, cantilevered east to a point at its north-east corner
-    paint(sheet('roof-plane', 'C4', 'white', [[148.7, -27], [171, -27], [178, -2], [148.7, -2]], H_GRANITE + 0.6, 0.6), PAINT.tile),
+    paint(sheet('roof-plane', 'C4', 'white', [[148.7, -27], [171, -27], [178, -2], [148.7, -2]], H_GRANITE + 0.66, 0.6), PAINT.tile),
     // the glass lobby along G/H and its lower roof plane
     paint(box('lobby-east', 'C4', 'glass', [148.7, -107, 160, -25.7], 0, H_LOBBY), PAINT.greenGlass),
-    paint(sheet('roof-lobby', 'C4', 'white', rectUV(148.7, -108, 166, -26.2), H_LOBBY + 0.5, 0.5), PAINT.tile),
+    paint(sheet('roof-lobby', 'C4', 'white', rectUV(148.7, -108, 166, -26.2), H_LOBBY + 0.56, 0.5), PAINT.tile),
     // the granite podium, its stair from the park, the fountain trough at its foot
     paint(floor('podium-east', 'C4', 'concrete', rectUV(162.7, -25.4, 172.3, -4.5), PODIUM), PAINT.granite),
     paint(flight('stair-east', 'C4', 'concrete', [181, PAVE, -14.5], [172, PODIUM, -14.5], 7), PAINT.granite),
@@ -360,11 +407,11 @@ const TOWER: V2[] = chaikin(
 function hotel(): Part[] {
   const band = inflate(TOWER, BAND_OUT)
   const wedge: Hall = {
-    kind: 'hall', id: 'stone-wedge', group: 'C6', role: 'concrete', at: P(-14, -245), yaw: HALL_U, length: 12, width: 13, eaves: 0, ridge: 15,
+    kind: 'hall', id: 'stone-wedge', group: 'C6', role: 'concrete', at: P(-30, -247.9), yaw: HALL_U, length: 10, width: 13, eaves: 0, ridge: 15,
     section: [[-6.5, 0], [6.5, 0], [6.5, 15]],
   }
   const wing = (id: string, u: number, v: number, length: number, width: number): Hall => ({
-    kind: 'hall', id, group: 'C6', role: 'bluegrey', at: P(u, v), yaw: HALL_U, length, width, eaves: 8, ridge: 12,
+    kind: 'hall', id, group: 'C6', role: 'bluegrey', at: P(u, v), yaw: HALL_U, length, width, eaves: 8.5, ridge: 10,
   })
   return [
     paint(floor('tower', 'C6', 'glass', TOWER, HOTEL_TOP), PAINT.greenGlass),
@@ -411,44 +458,61 @@ function skybridge(): Part[] {
 
 // ── C7 · the ground ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** the ladle fountain: its round pool (an ochre rim, the water 6 cm under it), the riveted ladle tipped to pour between
- *  two posts it rests on, the beam across their heads, the gear wheel on the west post */
-function ladle(): Part[] {
-  const [U, V] = [-58, -154]
+/** a round fountain at (U, V) r across: its ochre rim, the water 6 cm under it; with a pour direction, the riveted ladle
+ *  tipped to pour that way between two posts it rests on, the beam across their heads, a gear wheel on one post */
+function fountain(id: string, U: number, V: number, r: number, pour: V2 | null): Part[] {
   const RIM = 0.55
+  const out: Part[] = [
+    paint({ ...drum(`${id}-rim`, 'C7', 'rust', U, V, r, 0, RIM, 40), profile: [[r - 0.5, 0], [r, 0], [r, RIM], [r - 0.5, RIM]] }, PAINT.ochre),
+    paint({ ...floor(`water-${id}`, 'C7', 'glass', Array.from({ length: 40 }, (_, k): V2 => [U + (r - 0.45) * Math.cos((k / 40) * Math.PI * 2), V + (r - 0.45) * Math.sin((k / 40) * Math.PI * 2)]), RIM - 0.06), thick: 0.35 }, PAINT.water),
+  ]
+  if (!pour) return out
   const tilt = (35 * Math.PI) / 180
-  // the ladle's axis tipped toward the plaza (−v)
-  const [dx, dz] = P(0, -1)
+  const [dx, dz] = P(...pour)
   const axis: V3 = [dx * Math.sin(tilt), Math.cos(tilt), dz * Math.sin(tilt)]
   const mid = N(U, 3.4, V)
   const at: V3 = [mid[0] - axis[0] * 1.7, mid[1] - axis[1] * 1.7, mid[2] - axis[2] * 1.7]
-  const cup: Vessel = { kind: 'vessel', id: 'ladle', group: 'C7', role: 'rust', at, axis, profile: [[0, 0], [1.6, 0], [2.0, 3.2], [2.12, 3.4]], sides: 20 }
-  const [gx, gz] = P(-1, 0)
-  const gear: Vessel = { kind: 'vessel', id: 'ladle-gear', group: 'C7', role: 'rust', at: N(U - 2.4, 2.9, V - 0.4), axis: [gx, 0, gz], profile: [[0, 0], [1.7, 0], [1.7, 0.22], [0, 0.22]], sides: 20 }
-  return [
-    paint({ ...drum('pool-rim', 'C7', 'rust', U, V, 6.2, 0, RIM, 40), profile: [[5.7, 0], [6.2, 0], [6.2, RIM], [5.7, RIM]] }, PAINT.ochre),
-    paint({ ...floor('water-pool', 'C7', 'glass', Array.from({ length: 40 }, (_, k): V2 => [U + 5.75 * Math.cos((k / 40) * Math.PI * 2), V + 5.75 * Math.sin((k / 40) * Math.PI * 2)]), RIM - 0.06), thick: 0.35 }, PAINT.water),
-    paint(beam('ladle-post-w', 'C7', 'rust', [U - 2.1, RIM - 0.06, V], [U - 2.1, 6.8, V], 0.6), PAINT.rust),
-    paint(beam('ladle-post-e', 'C7', 'rust', [U + 2.1, RIM - 0.06, V], [U + 2.1, 6.8, V], 0.6), PAINT.rust),
-    paint(beam('ladle-beam', 'C7', 'rust', [U - 2.1, 6.8, V], [U + 2.1, 6.8, V], 0.6), PAINT.rust),
-    paint(cup, PAINT.rust),
+  // the posts stand either side, across the pour
+  const [pu, pv]: V2 = [-pour[1], pour[0]]
+  const post = (s: number): V2 => [U + pu * 2.1 * s, V + pv * 2.1 * s]
+  const [a, b] = [post(-1), post(1)]
+  const [gx, gz] = P(-pu, -pv)
+  const gear: Vessel = { kind: 'vessel', id: `${id}-gear`, group: 'C7', role: 'rust', at: N(a[0] - pu * 0.3, 2.9, a[1] - pv * 0.3), axis: [gx, 0, gz], profile: [[0, 0], [1.7, 0], [1.7, 0.22], [0, 0.22]], sides: 20 }
+  out.push(
+    paint(beam(`${id}-post-a`, 'C7', 'rust', [a[0], RIM - 0.06, a[1]], [a[0], 6.8, a[1]], 0.6), PAINT.rust),
+    paint(beam(`${id}-post-b`, 'C7', 'rust', [b[0], RIM - 0.06, b[1]], [b[0], 6.8, b[1]], 0.6), PAINT.rust),
+    paint(beam(`${id}-beam`, 'C7', 'rust', [a[0], 6.8, a[1]], [b[0], 6.8, b[1]], 0.6), PAINT.rust),
+    paint({ kind: 'vessel', id, group: 'C7', role: 'rust', at, axis, profile: [[0, 0], [1.6, 0], [2.0, 3.2], [2.12, 3.4]], sides: 20 } satisfies Vessel, PAINT.rust),
+    // its trunnions, out through the posts past the rim, and its bail: an arch from one to the other over the beam, as
+    // the steel mill hung it from its crane
+    ...[-1, 1].map((sg) => paint({ kind: 'pipe', id: `${id}-trunnion-${sg < 0 ? 'a' : 'b'}`, group: 'C7', role: 'rust', r: 0.22, points: [N(U + pu * 1.5 * sg, 3.4, V + pv * 1.5 * sg), N(U + pu * 2.55 * sg, 3.4, V + pv * 2.55 * sg)] } satisfies Pipe, PAINT.rust)),
+    paint({ kind: 'pipe', id: `${id}-bail`, group: 'C7', role: 'rust', r: 0.16, points: Array.from({ length: 9 }, (_, k): V3 => {
+      const t = (k / 8) * Math.PI
+      const s = -Math.cos(t)
+      return N(U + pu * 2.5 * s, 3.4 + 4.8 * Math.sin(t), V + pv * 2.5 * s)
+    }) } satisfies Pipe, PAINT.rust),
     paint(gear, PAINT.rust),
-  ]
+  )
+  return out
 }
 
 function ground(): Part[] {
   const planters: Part[] = []
-  for (const v of [-62, -88, -114]) for (const u of [-134, -120, -106, -93]) planters.push(paint(drum(`planter-${u}-${v}`, 'C7', 'concrete', u, v, 1.1, PAVE, 0.8, 16), PAINT.paving))
+  for (const v of [-58, -80, -102]) for (const u of [-134, -120, -106, -93]) planters.push(paint(drum(`planter-${u}-${v}`, 'C7', 'concrete', u, v, 1.1, PAVE, 0.8, 16), PAINT.paving))
   return [
-    paint(floor('plaza-south', 'C7', 'concrete', rectUV(-90, -168, 36.5, -134.8), PAVE), PAINT.paving),
-    ...ladle(),
+    paint(floor('plaza-south', 'C7', 'concrete', [[-137, -116.2], [-80.3, -116.2], [FA[0] - 0.2, FA[1] + 0.2], [FB[0] - 0.3, FB[1] - 0.1], [36.5, -134.9], [36.5, -197.5], [-120, -197.5], [-137, -181]], PAVE), PAINT.paving),
+    // the three round fountains of OSM (ways 1262980990–2): the portal's ladle on its diagonal, the Olla de Fundición
+    // #4 north of the hotel, a plain one by Acceso 1
+    ...fountain('olla-portal', -111.5, -146.8, 6.7, FN),
+    ...fountain('olla-4', -72, -187.6, 6.7, [0, -1]),
+    ...fountain('pool-acceso', -112.3, -187.2, 6.7, null),
     paint(floor('court-west', 'C7', 'concrete', rectUV(-146, -33.1, -76.4, -6.5), PAVE), PAINT.paving),
-    paint(floor('lot-west', 'C7', 'concrete', rectUV(-146, -134.3, -80.3, -41.2), PAVE), PAINT.asphalt),
+    paint(floor('lot-west', 'C7', 'concrete', rectUV(-146, -116, -80.3, -41.2), PAVE), PAINT.asphalt),
     ...planters,
     // the steel picket fence along the avenue, its red gates
     paint(wall('fence-west-n', 'C7', 'steel', [-145.8, -41.2], [-145.8, -80], 2.5, 0.08, 0.18), PAINT.black),
     paint(wall('gate-west', 'C7', 'accent', [-145.8, -80], [-145.8, -88], 2.2, 0.08, 0.14), PAINT.red),
-    paint(wall('fence-west-s', 'C7', 'steel', [-145.8, -88], [-145.8, -134.3], 2.5, 0.08, 0.18), PAINT.black),
+    paint(wall('fence-west-s', 'C7', 'steel', [-145.8, -88], [-145.8, -116], 2.5, 0.08, 0.18), PAINT.black),
     paint(floor('yard-north', 'C7', 'concrete', rectUV(-125.5, 89.6, 149, 105), PAVE), PAINT.asphalt),
     paint(floor('yard-service', 'C7', 'concrete', rectUV(36.5, -68.3, 69, -29.8), PAVE), PAINT.asphalt),
     paint(floor('yard-dock-gh', 'C7', 'concrete', rectUV(69.3, -130, 149, -113), PAVE), PAINT.asphalt),
@@ -467,7 +531,7 @@ function arcadaFlanks(parts: Part[]): string[] {
   const a = parts.find((p) => p.id === 'arcada')
   if (!a) return []
   const out: string[] = []
-  const others = parts.filter((p) => p !== a && (p.kind === 'box' || p.kind === 'hall'))
+  const others = parts.filter((p) => p !== a && (p.kind === 'box' || p.kind === 'hall' || p.kind === 'deck'))
   for (const v of [AV1 - 0.15, AV0 + 0.15])
     for (let u = AUW + 1; u <= AUE - 1; u += 4)
       for (const y of [1, 6]) {
@@ -510,11 +574,11 @@ function bandsProud(parts: Part[]): string[] {
 const REQUIRED = [
   'halls', 'front-west', 'sign-front', 'dock-canopy-n', 'frame-red',
   'arcada', 'arcada-gable-w', 'arcada-apse', 'arcada-glass-w', 'porch-west', 'lobby-west',
-  'convention', 'stair-drum', 'grille', 'balcony-w-5', 'balcony-w-10', 'terrace-south', 'steps-south', 'portal-leg-w', 'portal-leg-e', 'portal-head', 'portal-glass', 'sign-south',
+  'convention', 'facet', 'overhang-sw', 'portal-roof', 'stair-drum', 'grille', 'balcony-w-5', 'balcony-w-10', 'terrace-south', 'steps-south', 'portal-leg-w', 'portal-leg-e', 'portal-head', 'portal-glass', 'sign-south',
   'granite', 'sign-east', 'roof-plane', 'lobby-east', 'roof-lobby', 'podium-east', 'stair-east', 'water-trough',
   'halls-gh', 'dock-gh', 'arcada-aisle', 'parking-e5', 'ramp-east',
   'tower', 'band-0', 'pylon', 'sign-hotel', 'stone-wedge', 'wing-w', 'wing-e', 'skybridge', 'skybridge-tube',
-  'plaza-south', 'ladle', 'water-pool', 'lot-west', 'court-west', 'yard-north',
+  'plaza-south', 'olla-portal', 'water-olla-portal', 'olla-4', 'lot-west', 'court-west', 'yard-north',
 ]
 
 /** Cintermex's spec for the kit's checkBlueprint: all seven groups, its site (the block, the hotel, the yards, ±~150 m
