@@ -66,15 +66,15 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
   },
   // (registered on its massing until a style is picked; not placed in the park yet: its sites span 420 × 480 m, so the
   // park will place it per chimney)
-  // (in C, the user's pick; placed in the park at its frame's origin, each chimney a site of its own)
+  // (in B, the user's pick over C; placed in the park at its frame's origin, each chimney a site of its own)
   chimeneas: {
     key: 'chimeneas',
-    name: 'Las chimeneas · C Piñata',
-    variant: () => import('./chimeneas/variants/c').then((m) => m.default),
+    name: 'Las chimeneas · B Oxidado',
+    variant: () => import('./chimeneas/variants/b').then((m) => m.default),
     parts: BLUEPRINTS.chimeneas,
     fx: FX_SOURCES.chimeneas,
     roles: async () => ROLES,
-    farColor: () => import('./chimeneas/variants/c/far').then((m) => m.farColor),
+    farColor: () => import('./chimeneas/variants/b/far').then((m) => m.farColor),
     at: CHIMENEAS_AT,
     sites: [['C1'], ['C2'], ['C3'], ['C4'], ['C5'], ['C6'], ['C7', 'H1']],
     impostor: false,
