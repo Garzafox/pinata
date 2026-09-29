@@ -4,6 +4,7 @@
 // landmark only once it's coming into view. Also the landmark's footprint on the ground (`footprintOf`), where the
 // page's grass and trees shouldn't grow, and the LOD's distances.
 import type { Group, Part, Role, V2 } from './kit/parts'
+import { BUILDINGS as AUDITORIO_BUILDINGS, ORIGIN as AUDITORIO_AT } from './auditorio/info'
 import { ORIGIN as CHIMENEAS_AT } from './chimeneas/info'
 import { ORIGIN as CINTERMEX_AT, REPLACES as CINTERMEX_BUILDINGS } from './cintermex/info'
 import type { FxSource } from './fx/plan'
@@ -104,7 +105,8 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: CINTERMEX_BUILDINGS,
   },
-  // (in L, the house style; not placed in the park yet)
+  // (in L, the house style, the user's pick; placed at its OSM centroid, standing in for its prism, its zone following
+  // its footprint: the plaza reaches 175 m north of the fan's centre)
   auditorio: {
     key: 'auditorio',
     name: 'Auditorio Banamex · L Mosaico',
@@ -113,6 +115,9 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.auditorio,
     roles: async () => ROLES,
     farColor: () => import('./auditorio/variants/l/far').then((m) => m.farColor),
+    at: AUDITORIO_AT,
+    zone: 'footprint',
+    buildings: AUDITORIO_BUILDINGS,
   },
 }
 

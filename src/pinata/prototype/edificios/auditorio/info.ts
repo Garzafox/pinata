@@ -12,6 +12,12 @@ import type { StageViews } from '../types'
 //   the rim         radius RIM, from bearing FACE_W to FACE_E (the fan's flat sides; the wings lie along them, outside)
 //   the axis        bearing AXIS, their bisector: the stage at the centre (south), the entrance on the rim (north)
 
+/** where the park places it (park x, z; ../landmarks.ts `at`): OSM way 175305228's area centroid, the frame's origin (it
+ *  isn't a hero in park.json, so it's placed by this point, like the chimneys and Cintermex) */
+export const ORIGIN: V2 = [354.5, 408.5]
+/** the park's OSM buildings it stands in for: its own way (the park's plain prism of it) */
+export const BUILDINGS: readonly number[] = [175305228]
+
 /** the fan's centre (its rim's arc centre), metres from the centroid */
 export const CENTRE: V2 = [7.5, 45.5]
 /** the rim's radius (OSM, fitted) */
