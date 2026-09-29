@@ -17,7 +17,7 @@ import type { Look } from './looks/types'
 function waterMaterial(uniforms: ParkGroundUniforms, look: Look) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0 })
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uAreas: uniforms.uAreas, uMapRect: uniforms.uMapRect, uClock: CIELO.uniforms.uClock })
+    Object.assign(shader.uniforms, { uAreas: uniforms.uAreas, uMapRect: uniforms.uMapRect, uClock: CIELO.uniforms.uClock, uNight: CIELO.uniforms.uNight, uShade: CIELO.uniforms.uShade })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
@@ -33,6 +33,8 @@ function waterMaterial(uniforms: ParkGroundUniforms, look: Look) {
       uniform sampler2D uAreas;
       uniform vec4 uMapRect;
       uniform float uClock;
+      uniform float uNight;
+      uniform vec3 uShade;
       float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float wn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
         return mix(mix(wh(i), wh(i + vec2(1, 0)), u.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), u.x), u.y); }
@@ -59,23 +61,36 @@ function waterMaterial(uniforms: ParkGroundUniforms, look: Look) {
         float e = 0.05;
         vec2 g1 = vec2(wn(q1 + vec2(e, 0.0)) - wn(q1 - vec2(e, 0.0)), wn(q1 + vec2(0.0, e)) - wn(q1 - vec2(0.0, e))) / (2.0 * e);
         vec2 g2 = vec2(wn(q2 + vec2(e, 0.0)) - wn(q2 - vec2(e, 0.0)), wn(q2 + vec2(0.0, e)) - wn(q2 - vec2(0.0, e))) / (2.0 * e);
-        float k1 = smoothstep(0.6, 0.15, px * 0.35);
-        float k2 = smoothstep(0.6, 0.15, px * 0.9);
+        float k1 = 1.0 - smoothstep(0.15, 0.6, px * 0.35);
+        float k2 = 1.0 - smoothstep(0.15, 0.6, px * 0.9);
         vec2 g = g1 * 0.06 * k1 + g2 * 0.03 * k2;
         wN = normalize(vec3(-g.x, 1.0, -g.y));
         normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
       }`,
     )
-    // the sky at a grazing look: toward the fog's colour (the horizon's), by Fresnel on the rippled normal (so near
-    // ripples show as the sky's colour catching their slopes; far, where they've faded, the water is a calm sheet)
+    // the sky it reflects, by Fresnel on the rippled normal (near ripples catch it on their slopes; far, where they've
+    // faded, the water is a calm sheet). The sky a reflected ray sees: the horizon's colour (the fog's) low, a zenith tint
+    // higher. The game's day sky is peach, which would turn the lake to milk, so the zenith tint is a paper blue by day,
+    // taking the horizon's gold as uShade warms (golden hour, dusk), and the night's deep blue by uNight; the reflection
+    // is fainter by day (blue water with a sheen) and full once the sky has colour.
     f = need(f, '#include <fog_fragment>').replace(
       '#include <fog_fragment>',
       `{
         vec3 V = normalize(cameraPosition - vWPos);
         float fres = pow(1.0 - max(dot(V, wN), 0.0), 5.0);
+        vec3 R = reflect(-V, wN);
         #ifdef USE_FOG
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.1 + 0.55 * fres);
+          vec3 horizon = fogColor;
+        #else
+          vec3 horizon = uShade;
         #endif
+        // warm: 0 under a white (noon) or blue (night) shade, 1 at golden hour's #f6d2bc
+        float warm = clamp((1.0 - uShade.b / max(uShade.r, 1e-3)) * 2.2, 0.0, 1.0);
+        float night = smoothstep(0.3, 0.9, uNight);
+        vec3 zenith = mix(mix(vec3(0.33, 0.58, 0.79), horizon, warm * 0.85), vec3(0.01, 0.023, 0.133), night);
+        vec3 sky = mix(horizon, zenith, smoothstep(0.0, 0.3, R.y));
+        float k = mix(0.01 + 0.28 * fres, 0.12 + 0.75 * fres, max(warm, night * 0.5));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, sky, k);
       }
       #include <fog_fragment>`,
     )
