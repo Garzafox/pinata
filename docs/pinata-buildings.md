@@ -1,0 +1,252 @@
+# Buildings and objects for the piñata world
+
+This is the full process behind the `pinata-building` skill. It covers anything built, as opposed to grown or alive, in the
+papercraft piñata world: hero landmarks, ordinary city buildings, and props (rocks, barrels, crates, benches, lamps).
+**Trees** have their own round and stage (`/prototype/arboles`, `src/pinata/prototype/arboles/`; memory
+`pinata-arboles-feedback`), and so do animals and humans (the `pinata-animal`, `pinata-human` and `pinata-anime-human`
+skills).
+
+It was learned on **Horno 3**: 2 rounds, 13 styles and about 20 fix passes, ending at variant **L, Mosaico oxidado** (see
+[Horno 3's history](#horno-3s-history)). Most buildings are far simpler than Horno 3, so **first pick a tier**. A tier
+sets how much of the pipeline a job gets.
+
+## 1. Pick the tier
+
+| Tier | What | Examples | Pipeline | Near budget | Where |
+|---|---|---|---|---|---|
+| **P · prop** | a small object, many copies | barrel, crate, rock, bench, lamp, planter | one builder file, 2–3 looks, instanced | 300–1.5k triangles | `jardin/props.ts`, `arboles/pieces/kit.ts` (`paperPiece`) |
+| **C · city** | the hundreds of ordinary OSM buildings | houses, shops, warehouses, schools | archetypes from OSM data, procedural, merged per chunk | about 40k triangles on screen for all of them together | `parque/buildings.tsx`, `park.json` |
+| **N · notable** | a named building people know but don't climb | Casa Rosa, Centro de las Artes, Cineteca | a light blueprint (≤ 30 parts), one look round | 5–15k | `edificios/<key>/` |
+| **L · landmark** | a hero of the park, often walked into, climbed or ridden | Horno 3, Nave Lewis, Arena Monterrey, the chimneys | the full pipeline in §3 | ≤ 40k (Horno 3 L: 31.5k) | `edificios/<key>/` |
+
+- **Tier L:** the user calls something a hero, or it's on the park's hero list (`scripts/parque/heights.ts`, `HEROES`). Ask what the player does there: climb it, go in, or only walk round it and onto its apron. That sets how much of §3.7 applies: a shed nobody enters needs only its solids and apron. A chimney is tier L but tiny: a vessel, bands and a ladder.
+- **Tier N:** a named building the player only walks past. Named buildings inside the park (the Cineteca, Casa Rosa, Centro de las Artes) **stay tier C until the user promotes them**; ask when you meet one.
+- **Tier C:** everything else with an OSM footprint.
+- **Tier P:** anything without a footprint.
+- **Promotion:** a tier can be promoted later, e.g. a city building becomes notable once the user cares about it. The data and the kit carry over.
+
+## 2. What the user judges, in order
+
+These come from the user's real verdicts. Nothing else in this doc matters as much.
+
+1. **Completeness and faithfulness to the real place.** Round 1 of Horno 3 had eight styles and no winner, because "all of them missed important parts; the real one is longer and has more parts". The fix was a part list taken from drone video and photos *before* styling. For tiers N and L, gather the references first, and ask the user for photos or video. They have given drone videos, a souvenir model and aerials when asked.
+2. **Nothing ends in the air, and everything connects.** Watch for:
+   - a pipe hanging from the top
+   - cantilever arms pointing at nothing, even where the real building has them
+   - a truss stopping in mid-air
+   - rails that miss their posts
+   - walkways overlapping the decks they join
+   - stairs that pass through the flight below
+
+   The user sees all of these, and they read as bugs, not as detail.
+3. **Structural sense.** When the user asks to connect two things, add the missing structural piece: a head house on its own trestle, or a landing. **Don't move or rotate the existing structure.** Moving the conveyor to "fix" a joint got "why did you rotate everything? bring it back, just fix the connection".
+4. **Lean triangles.** The user reads the perf panel. They praised a 9k build, called 64–67k "too many", and picked a 31k one. State the triangle count every time.
+5. **Readable parts:**
+   - The building must look distinct from its machinery, in colour and in form. A grey louvred hall against a rusty tower worked, and "no distinction between the building and the tower" sank two styles.
+   - **Text must be legible.** A mosaic can't letter a word; print a crisp canvas sign.
+6. **No visual noise:**
+   - no random light blotches ("pigeon poop")
+   - no dense stripes or moiré ("too many stripes")
+   - **no flicker from a distance**
+
+   Flicker is always coplanar faces:
+   - A decal less than about 4 cm proud of its wall z-fights, so put it about 4 cm out and add a polygon offset.
+   - A glass box whose floor or roof sits in the plane of a deck or canopy flickers, so stop it 6 cm short.
+   - See-through glass shimmers from afar, because its far wall's tiles slide across the near one. Keep it see-through up close and fade it to opaque tint between 45 and 110 m; the user liked it see-through near.
+   - A cabin parked flush on its stop flickers, so park it 6 cm above.
+7. **Style.** It is papercraft in the spirit of Viva Piñata: round, crafted, colourful, made of paper. **Voxel and blocky looks are rejected**, and a plain prism was "too blocky… are they placeholders?". The user mixes across variants ("A's rusty tower, E's greys, B's sign, H's flags"). Build a mix as asked; don't average it.
+8. **Playability.** The user *plays* buildings:
+   - walks them at 8× speed
+   - climbs every stair
+   - rides the elevators
+   - jumps
+   - squeezes through gaps in the lattices
+
+   Report on the level of "a stair I can't use" or "a gap I should fit through": they read as bugs, so test for them in §3.5.
+
+The user **reads screenshot markup literally**: a red circle is the exact spot, and a blue line is the exact member. Ask when a mark is ambiguous.
+
+## 3. The landmark pipeline (tier L; tier N takes steps 1–4 and 7)
+
+### 3.1 The shared kit (do this first, once)
+
+In the Horno 3 work, the generic code grew inside Horno 3's own files. The first new landmark **moves it out** into
+`src/pinata/prototype/edificios/kit/` and re-exports it from Horno 3, so Horno 3 still builds identically:
+- the part types and kinds, `checkBlueprint` and its helpers (`openRails`, `joinRails`, `joinWalkways`, `memberAxes`, `boundsOf`, `polyDist`, `planeY`, `hallWalls`), all from `horno3/blueprint.ts`
+- `piecesOf` and `trussMembers`, from `horno3/massing.ts`
+
+`far.ts`, `walk/colliders.ts`, `fx/` and `landmarks.ts` already take any PARTS list, so just point their imports at the kit.
+Some of `checkBlueprint` is still Horno 3's. Make it the building's input:
+- the `Group` literal P1–P9 and its required groups and ids (`REQUIRED`)
+- the ±80 m `site` limit (Nave Lewis is ~250 m long)
+- the stage's `GARDEN_VIEW` and `CAMERAS`, which `Edificios.tsx` imports from `horno3/info.ts`; they move to each building's `info.ts`
+A style's paper, such as L's `variants/l/mosaic.ts`, `sheet.ts` and `sign.ts`, moves to `kit/` as well if a second building
+reuses it. **Never import another building's variant internals, or another session's variant**: copy the code into the
+kit or extract it there. Round 1 once imported a tree variant's noise, which broke when that variant was deleted.
+
+### 3.2 References, then an anatomy doc
+
+- **References:** `docs/reference/places/fundidora/images/<key>/`, plus any video. Pull frames with ffmpeg into contact sheets (`fps=1/6,scale=640:-1,tile=4x2`).
+- **The part list:** write `docs/reference/places/fundidora/<key>-anatomy.md` (model: `horno3-anatomy.md`). It lists:
+  - sources, with what each shows
+  - OSM positions
+  - the parts by group (P1…), with sizes estimated from the photos
+  - the silhouette **from the garden**: measure the building's own distance from the garden, `park.json`'s `origin`. Horno 3 is 570 m off; Nave Lewis is ~190 m, inside the near range, so its near version is always on screen from home. Budget it that way.
+- **Unclear placement:** ask, e.g. "is the dome part of Nave Lewis?".
+
+### 3.3 The blueprint (shared data, no three.js)
+
+`edificios/<key>/blueprint.ts` exports `PARTS: Part[]`, built from the kit's kinds:
+
+| Kind | For |
+|---|---|
+| `vessel` | lathe bodies: silos, stoves, chimneys, domes |
+| `pipe` | runs of pipe |
+| `truss` | open lattices, with `doors` |
+| `beam` | struts and legs |
+| `deck` | slabs and platforms; rails per edge |
+| `stair` | flights, with handrails |
+| `box` | blocks |
+| `hall` | gabled sheds: clerestory, `doors` |
+| `disc` | round skylights |
+| `slope` | green roofs and berms |
+| `wall` | walls |
+| `canopy` | roofs on posts |
+| `sign` | legible boards |
+| `flags` | banners |
+| `rock` | boulders |
+
+- **Coordinates:** metres at real scale; the origin is the OSM footprint's centroid; ground at 0; north −z, east +x.
+- **Roles:** each part has a material role, e.g. `rust`, `steel`, `grey`, `glass`, `concrete`, `white`, `green` and `accent`.
+- **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis will likely want a `hall` with brick walls (a role) and roof trusses (`truss`); the Arena, a `vessel`-like oval or a new `shell` kind. Every new kind gets:
+  - a massing piece
+  - a far piece
+  - a collider rule
+  - a `checkBlueprint` rule
+- **The header comment** states the orientation chosen and the evidence for it.
+
+`checkBlueprint` must report **zero problems**. Its rules, each born from a user report:
+
+| Rule | What it checks |
+|---|---|
+| `support` | everything is connected to the ground through touching parts |
+| `pipe-end` | both ends of a pipe land in a vessel, deck or pipe |
+| `member-end` | truss and beam ends meet something |
+| `stair-end` | stair ends land on decks or ground |
+| `rests` | every deck rests on something |
+| `clip` | nothing passes through what it shouldn't; a small allow-list |
+| `headroom` | 2.1 m clear over every tread and walkway |
+| `stair-rail` / `rail-join` | handrails end in the openings' posts at the same height |
+| `walkway` | walkways join their decks |
+| `slope` | slopes stay on or above the ground |
+| `sign` / `flags` | flush on a wall |
+| `site` | everything within the site |
+
+Add a rule whenever the user finds a new class of bug, then fix what it finds. Seed a few deliberate breaks to prove the rule catches them.
+
+### 3.4 Massing, and the user's check on the layout
+
+`massing.ts` (in the kit) draws PARTS in plain card, one simple piece per kind, with open lattices. Show it as variant **I**
+on the stage with the **drone view** (key 4), next to the top-down reference, and get the user's OK on layout and
+completeness before any styling. This is where "the hall should be longer" came in.
+
+### 3.5 Style variants, in parallel
+
+- **The stage:** `/prototype/edificios?b=<key>&variant=<L>`. Register the key in `types.ts` `BUILDINGS` and move `CAMERAS` and `GARDEN_VIEW` into the building's `info.ts`. Views: 1 base, 2 plaza, 3 garden at 570 m, 4 drone. Keys: ← / →.
+- **The variants:** one file each, `variants/<letter>.ts`, plus helpers in `variants/<letter>/`, **all built on the shared PARTS**.
+- **The agents:** one background agent per variant, each writing only its own files, **never committing**; you commit all of them together.
+  - Brief them once in `.superpowers/sdd/<plan>/<key>-roundN-brief.md` with the user's verdicts verbatim, the budget and the §2 bar.
+  - Screenshots: `node scripts/edificios/shot.mjs views|cam|flicker <b> <variant> <out> …` (playwright-core, system Chrome with `--use-angle=metal`; `window.__jardin` holds the R3F state). `views` writes `-close/-mid/-far/-drone`; `cam` takes a placed camera; `flicker` takes the 3-frame test.
+- **Showing a round:**
+  - send a contact sheet (one row per variant at the base, plaza and garden views)
+  - give a table with each variant's name, idea and triangle count
+  - explain how to mix
+- **After the pick:** the pick ends the round. When the user says "delete all, keep X", delete the others, including the massing variant; the kit keeps `massing.ts`.
+- **Memory:** record the verdicts as a feedback memory, `pinata-<key>-feedback.md`, in the user's memory folder (`~/.claude/projects/-Users-gerardogalan-Code-portfolio/memory/`, indexed in its `MEMORY.md`). Model it on `pinata-horno3-feedback.md`.
+- **Themes:** in round 1 each variant is a different construction technique. Round 2 onward, each variant is a different *mix* of what the user praised.
+
+### 3.6 Effects: rise, pop-up, night (landmarks, optionally notable)
+
+A variant opts in by tagging every vertex with `aPart` (its part index) and `aRole`, using `tagPart` or `pushTag` from
+`edificios/fx/tag.ts`, before merging (the contract is in `edificios/types.ts`). Decorations take their host part; rails
+take `accent`; untagged meshes vanish during intros.
+- **The night plan** is per building, in `fx/buildings.ts` (Horno 3: an orange tower, red stoves, a white-and-blue skip bridge, amber windows; the looks are `photo` and `storybook`).
+- **A style's own shader** must compose with `patchFx` in both the colour and depth passes. It must read the rest pose for anything position-based, so tiles ride with the pieces as they rise.
+- **Sky and time:** `cielo/` (`Cielo`, `useDayClock`, `CIELO.uniforms`).
+
+### 3.7 Walkability (whatever the player can climb)
+
+`edificios/walk/` holds Rapier's `KinematicCharacterController`: a capsule 0.3 × 1.7 m that steps 0.45 m, snaps 0.5 m, climbs 45°, falls and jumps. It runs against colliders built **per kind from PARTS** (`walk/colliders.ts`):
+
+| Part | Collider |
+|---|---|
+| solids | cuboids and hulls |
+| decks | slabs, with a 1.3 m fence per railed edge |
+| stairs | a ramp plus rail fences |
+| slopes | closed berms, so nothing gets under them |
+| lattices a body fits through | their members, as thin cuboids within reach |
+| narrow trusses | solid |
+| halls and trusses with `doors` | gaps in the solid |
+
+Rides (elevators) are in `walk/rides.ts`, with cabins in `cabin.ts`.
+
+Test it by driving the gardener, not by reasoning about it:
+- **The traversal test:** every flight walks up and down, and a flood fill from the plaza reaches every deck meant to be reached. Keep the script.
+- **8× sprints:** hundreds of random runs, with none tunnelling, getting stuck, or getting under anything.
+- **Rails and openings:** rails block walks and jumps, and every opening the user would expect to fit through lets the capsule pass.
+- **Rides and speed:** both directions of every ride, at 1× and 4×.
+- **Frame rate:** 60 fps, with the physics cost reported.
+
+Exterior only, unless the user asks for interiors.
+
+### 3.8 Into the world: far version, placement, zone
+
+- **Far version (`edificios/far.ts`):** derived from PARTS. One vertex-coloured mesh of 3–6k triangles, tagged, keeping the garden silhouette. Near is within about 250 m, with hysteresis and a fade.
+- **Registration:** `landmarks.ts` `LANDMARKS` and the park's `PLACED` (`parque/load.ts`). When it's placed, the building's prism and any OSM footprint it covers stop extruding, and trees, grass and paths are cleared from its footprint.
+- **Walking into it:** a landmark zone (`zone.ts`, `ZoneDriver.tsx`, `walk/ZoneWalk.tsx`) hands the park's gardener to the Rapier walker inside a circle around the building, with no pop at the edge.
+- **Performance:** run `/prototype/parque?bench=1` before and after, with worst and p99 columns. The caps are about 300k triangles, 120 calls and 60 fps on desktop, plus the phone bench (`pnpm test:phoneLAN`).
+
+## 4. City buildings (tier C)
+
+- **Data:** `park.json` drops OSM's building type. Carry `building=*`, `building:levels`, `roof:shape` and shop/amenity tags through `scripts/parque/build-park.mjs` into `parque/data/types.ts`, then run `check.mjs`.
+- **Archetypes:** 4–6 archetypes from type × footprint × height, with Monterrey in mind:
+  - a flat-roofed **casa** with a parapet and a water tank
+  - a **local** with a roll-up shutter and a painted sign band
+  - a **bodega** in corrugated card with a sawtooth or barrel roof
+  - a **multi-storey** block with window bands
+  - **civic** buildings: school, church, hospital
+- **Variety:** seeded per OSM id, so it's stable across builds.
+- **Detail:** windows, doors and floor lines are *painted* in the paper per floor. They are not modelled, except for a few protruding pieces: parapet, eaves, awning and tank.
+- **Aliasing:** fade fine print to flat colour with distance (§2 point 6), and keep text on a canvas print.
+- **Merging and levels:** merge per 64 m chunk into one mesh per material. Levels: near is full trim, mid has no trim, far is today's prism, all through the park's `levels.ts` hysteresis.
+- **Budget:** the ~40k is near and mid on screen together; the far prisms are what the park already pays today.
+- **The look round:** run it on the park itself with `?buildings=A|B|C` and fixed viewpoints: a street edge, the meadow, and dusk. Screenshots use `scripts/parque/walk.mjs`, which has fixed viewpoints. The spec calls this look round 4 (`docs/superpowers/specs/2026-09-26-fundidora-park-design.md`).
+- **Collisions:** prisms block the park gardener through `world.walkable`; no Rapier is needed.
+
+## 5. Props (tier P)
+
+- **Build:** one builder per prop with `paperPiece` (`arboles/pieces/kit.ts`): an SDF shape, simplified to a triangle budget, wrapped in tile-mosaic paper with relief, painted by region. Crepe fringe (`jardin/crepe.ts`) where it helps.
+- **Budgets:** rock ~300, crate ~400, barrel ~600, lamp ~800, bench ~1.2k triangles. Build under 100 ms.
+- **Where they live:** builders in `src/pinata/prototype/utileria/<prop>.ts`, with their own stage at `src/routes/prototype.utileria.tsx` and `/prototype/utileria?prop=<key>&variant=<L>`. Model the stage on the arboles stage and its `?pieces=1` preview (`arboles/pieces/Preview.tsx`), with the gardener for scale and the same ← / → keys.
+- **Showing them:** 2–3 looks per prop on that stage. Ask the setting questions up front, e.g. "steel drums or wooden barrels? This is a steelworks".
+- **Drawing:** instanced, one draw call per kind.
+- **Placement:** seeded, clear of water, avenues and landmark zones. Draw near the gardener only.
+- **Collision** is circles and boxes, widened by the 0.3 m body radius. A lamp blocks at its post only.
+  - **In the park:** add them to `world.walkable` (`parque/Park.tsx`) and to the plot's `blocked` (`parque/plot.tsx`).
+  - **In the garden:** there's no `world` there. The gardener and visitors are blocked per 1 m tile by `blockedTile` (`jardin/Garden.tsx`), so add a sub-tile shape test there, so a round prop doesn't block its whole tile.
+  - **Inside a landmark zone:** use Rapier primitives.
+- **Night:** a prop that lights up (a lamp, a lantern) reads `CIELO.uniforms.uNight` (`cielo/uniforms.ts`, 0 by day to 1 at night) for its glow and pool of light. Its cascade switch-on is at dusk, like the landmarks' lamps (`edificios/fx/lamps.ts`).
+
+## 6. Checks before you show anything
+
+- `npx tsc --noEmit 2>&1 | grep -E "edificios|parque|cielo|jardin"` prints nothing, and the page logs no errors.
+- `checkBlueprint` reports 0 problems (tiers N and L).
+- Look at **every** screenshot yourself: the four views and matched reference angles; for tier L, also the joints up close and the night looks.
+- **Flicker test:** 3 frames from 250–300 m with small camera nudges, zoomed with a narrow FOV. They must match.
+- Triangles and draw calls are reported, within budget.
+- For anything walkable, the traversal and sprint tests (§3.7) pass.
+- Git: stage by explicit path only (other sessions share the worktree), and never stash or restore. The commit trailer is `Co-Authored-By`.
+
+## Horno 3's history
+
+The record from the drone videos to L: commits 6ec82c2 (round 1) → b9efcca (the blueprint) → b9518c8 (round 2) → 53360b3 (fx) → 6e40d98 (connections) → c651643/ca710a1 (fixes after the pick) → f0a4406 (only L kept) → c59b044/765e46f/e4b44f1/459c2d2/1a8b639 (walk mode, stairs, jump, Rapier, rails and lattices). The briefs are in `.superpowers/sdd/2026-09-26-fundidora-park/horno3-*.md`.
