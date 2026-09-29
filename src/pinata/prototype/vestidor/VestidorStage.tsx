@@ -57,13 +57,19 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
   const [pending, setPending] = useState(true)
   // the row last stepped: its ◀ and ▶ are fetched ahead first
   const lastRow = useRef<Slot | null>(null)
+  // an outfit that wears other parts is pending from the render that asks for it (Dressed only says so in its effect,
+  // a render later: meanwhile the fetch ahead would have started from parts not drawn yet)
+  const wear = (o: Outfit) => {
+    if (SLOT_ROWS.some(({ slot }) => normalize(o)[slot] !== outfit[slot])) setPending(true)
+    setOutfit(o)
+  }
   const step = (slot: Slot, optional: boolean, d: number) => {
     lastRow.current = slot
-    setOutfit(stepped(outfit, slot, optional, d))
+    wear(stepped(outfit, slot, optional, d))
   }
   const surprise = () => {
     lastRow.current = null
-    setOutfit(randomOutfit())
+    wear(randomOutfit())
   }
   useFetchAhead(outfit, pending, SLOT_ROWS, lastRow, import.meta.env.DEV && !shot)
   const recolor = (key: string, i: 0 | 1 | 2 | 3, c: string) => {

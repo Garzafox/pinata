@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
-import { preloadBaked, useBaked } from '../paper/bake'
+import { useBaked } from '../paper/bake'
 import { riggedFlaps } from '../paper/flaps'
 import { BONES, handFrame } from '../humano/body'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
@@ -19,6 +19,7 @@ import type { PaintedEyes } from '../humano/paint'
 import { useRoomEnv } from '../gente/GenteStage'
 import type { Fragment, PartBone } from './contract'
 import { REST } from './motion'
+import { preloadOutfit } from './fetchAhead'
 import { BODIES, type Outfit, colorsOf, partRequest, skinRequest, strideOf, worn } from './outfit'
 import { PARTS } from './parts'
 import { type ColorUniforms, colorUniforms, setColors } from './paint/colors'
@@ -194,13 +195,11 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
   const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment } | null>(null)
   useEffect(() => {
     let live = true
-    const keys = worn(outfit)
-    const { sleeve, legsFrom, legsTo } = skinRequest(outfit)
-    // in Skin's order, so the request (and its memo key) is the one Skin makes
-    const skinP = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+    // found in the memo if the page preloaded it (or fetched it ahead)
+    const { keys, skin: skinP, parts: partsP } = preloadOutfit(outfit)
     // a part that fails to load (not even built here) doesn't hold the outfit back forever: the rest swaps in, and that
     // slot keeps drawing the part it had (its Part has no new fragment to show), or stays empty if it had none
-    void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', partRequest(outfit, k)))]).then(([sk, ...got]) => {
+    void Promise.allSettled([skinP, ...partsP]).then(([sk, ...got]) => {
       if (!live) return
       const parts = new Map<string, Fragment>()
       got.forEach((g, i) => g.status === 'fulfilled' && parts.set(keys[i]!, g.value))

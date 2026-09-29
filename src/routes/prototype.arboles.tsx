@@ -13,6 +13,9 @@ export const Route = createFileRoute('/prototype/arboles')({
   validateSearch: z.object({ variant: z.enum(VARIANTS).catch('A'), action: z.enum(ACTIONS).catch('alive'), pieces: z.union([z.boolean(), z.number(), z.string()]).optional().transform((v) => v === true || v === 1 || v === '1' || v === 'true').catch(false) }),
   head: () => ({ meta: [{ title: 'Árboles — prototype' }] }),
   ssr: false,
+  // the gardener's parts start loading now, while the page builds its world (see preloadOutfit); imported here, not at
+  // the top, so the route tree (every page's) doesn't load the vestidor and three with it
+  loader: () => void import('~/pinata/prototype/vestidor/fetchAhead').then((m) => m.preloadOutfit()),
   component: Page,
 })
 

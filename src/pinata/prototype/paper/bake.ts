@@ -198,26 +198,58 @@ if (import.meta.hot) {
   })
 }
 
-/** the memoized fetch (or local build) of model `name` with `args`, started on the first ask and shared after */
-function load<K extends BakerName>(name: K, args: Parameters<Build<K>>): Promise<Built<K>> {
+// the keys whose memoized fetch was started by fetchBaked, still on its way: it doesn't build when it fails
+const speculative = new Set<string>()
+
+/**
+ * the memoized fetch (or local build) of model `name` with `args`, started on the first ask and shared after.
+ * `fallback` false (fetchBaked): if the fetch fails, nothing is built here — the promise rejects and the memo forgets
+ * it, so the next ask fetches again.
+ */
+function load<K extends BakerName>(name: K, args: Parameters<Build<K>>, fallback = true): Promise<Built<K>> {
   const argsJson = JSON.stringify(args)
   const key = `${name}:${argsJson}`
   let p = memo.get(key) as Promise<Built<K>> | undefined
+  if (p && fallback && speculative.has(key)) {
+    // a real ask for a model fetched ahead and still on its way: it builds here if that fetch fails, as any real ask
+    speculative.delete(key)
+    p = p.catch((err) => {
+      console.warn(`[pinata] no baked ${name}, building in the browser`, err)
+      return build(name, args)
+    })
+    memo.set(key, p)
+  }
   if (!p) {
     const url = import.meta.env.DEV
       ? `/__pinata/bake?name=${encodeURIComponent(name)}&args=${encodeURIComponent(argsJson)}`
       : `${import.meta.env.BASE_URL}${bakedFile(name, argsJson)}`
     const unpacker = (UNPACK[name] as (() => Promise<(data: unknown) => Built<K>>) | undefined)?.()
-    p = Promise.all([fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`bake ${r.status}`)))), unpacker])
-      .then(([buf, unpack]) => {
-        const up = unpack ?? ((data: unknown) => data as Built<K>)
-        if (import.meta.hot) loaded.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
-        return up(deserialize(buf))
-      })
-      .catch((err) => {
+    const fetched = Promise.all([fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`bake ${r.status}`)))), unpacker]).then(([buf, unpack]) => {
+      const up = unpack ?? ((data: unknown) => data as Built<K>)
+      if (import.meta.hot) loaded.set(key, { url, unpack: up, bytes: new Uint8Array(buf) })
+      return up(deserialize(buf))
+    })
+    if (fallback)
+      p = fetched.catch((err) => {
         console.warn(`[pinata] no baked ${name}, building in the browser`, err)
         return build(name, args)
       })
+    else {
+      speculative.add(key)
+      const own: Promise<Built<K>> = fetched.then(
+        (v) => {
+          speculative.delete(key)
+          return v
+        },
+        (err) => {
+          speculative.delete(key)
+          // forgotten, unless a real ask has already taken it over (and builds)
+          if (memo.get(key) === own) memo.delete(key)
+          throw err
+        },
+      )
+      p = own
+    }
     memo.set(key, p)
   }
   return p
@@ -229,6 +261,17 @@ function load<K extends BakerName>(name: K, args: Parameters<Build<K>>): Promise
  */
 export function preloadBaked<K extends BakerName>(name: K, ...args: Parameters<Build<K>>): Promise<Built<K>> {
   return load(name, args)
+}
+
+/**
+ * preloadBaked for a model the page only might show (fetched ahead of a click): it's never built here. If the fetch
+ * fails (a bake error, a restarting dev server) the promise rejects and nothing is kept, so a later real ask
+ * (useBaked, preloadBaked) fetches again and, failing, builds as usual; a real ask while it's on its way takes it over
+ * and builds if it fails. Building in the page runs on its main thread (every builder loaded, seconds to half a minute
+ * a model): not for something nobody asked to see.
+ */
+export function fetchBaked<K extends BakerName>(name: K, ...args: Parameters<Build<K>>): Promise<Built<K>> {
+  return load(name, args, false)
 }
 
 /**

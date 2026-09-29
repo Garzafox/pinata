@@ -1,16 +1,41 @@
-// PROTOTYPE — the Vestidor fetching ahead: once the outfit asked for is drawn, every part and skin variant one click
-// away (each row's ◀ and ▶) is fetched into the page's memo (../paper/bake.ts), so the next click on any row swaps at
-// once instead of waiting on the dev server (a bake the first time: 1–3 s a part, the mandil fitted over a skirt ~40 s).
+// PROTOTYPE — the gardener's parts loaded before they're drawn, into the page's memo (../paper/bake.ts): the outfit a
+// page is about to draw (preloadOutfit, which Dressed waits on), and in the Vestidor, once the outfit asked for is drawn,
+// every part and skin variant one click away (each row's ◀ and ▶), so the next click on any row swaps at once instead
+// of waiting on the dev server (a bake the first time: 1–3 s a part, the mandil fitted over a skirt ~40 s).
 import { useEffect } from 'react'
-import { preloadBaked } from '../paper/bake'
+import { fetchBaked, preloadBaked } from '../paper/bake'
 import type { Slot } from './contract'
 import type { VestidorRequest } from './build'
-import { type Outfit, normalize, partRequest, partsIn, skinRequest, stepped, worn } from './outfit'
+import { type Outfit, loadOutfit, normalize, partRequest, partsIn, skinRequest, stepped, worn } from './outfit'
 
 export type Row = { slot: Slot; optional: boolean }
 
-/** requests at once: enough to keep the dev server's bake workers busy, few enough that a click finds one free */
+/**
+ * starts loading outfit `o` (by default the saved one, the gardener's) as Dressed asks for it (each part worn as
+ * partRequest asks for it, the skin in Skin's key order), for the fragments Dressed waits for. A page that will draw the
+ * gardener calls it as early as it can (its route loader), so the bakes overlap building the world rather than follow it. The normal path (preloadBaked, which
+ * builds here if a fetch fails): the page is certain to ask for these a moment later, and would build them then anyway.
+ */
+export function preloadOutfit(o: Outfit = loadOutfit()) {
+  const { sleeve, legsFrom, legsTo } = skinRequest(o)
+  const keys = worn(o)
+  const skin = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+  const parts = keys.map((k) => preloadBaked('vestidor', partRequest(o, k)))
+  // a failure (not even built here) is Dressed's to handle, when it waits on these: not an unhandled rejection before
+  for (const p of [skin, ...parts]) p.catch(() => {})
+  return { keys, skin, parts }
+}
+
+/**
+ * requests at once: enough to keep the dev server's bake workers busy, few enough that a click finds one free. The pool
+ * has max(2, min(4, cores − 2)) workers (scripts/pinata-bake-plugin.ts's POOL): on a 2-worker pool two fitted bakes
+ * (the extras over a skirt or dress, queued last, up to ~40 s each) can hold every worker, and a click then waits for
+ * one of them
+ */
 const WIDTH = 2
+/** a request not back by then frees its place in the queue (it isn't cancelled: it may still land in the memo), so one
+ *  that hangs doesn't stop fetching ahead for the page's life; the slowest bake is ~40 s */
+const GIVE_UP_MS = 90_000
 
 /**
  * what every row's ◀ and ▶ reach from `outfit`, as Dressed will ask for it, each once, in the order to fetch it: the
@@ -47,12 +72,19 @@ let active = 0
 function pump() {
   while (active < WIDTH && queue.length) {
     active++
-    void preloadBaked('vestidor', queue.shift()!)
+    let freed = false
+    const free = () => {
+      if (freed) return
+      freed = true
+      clearTimeout(timer)
+      active--
+      pump()
+    }
+    const timer = setTimeout(free, GIVE_UP_MS)
+    // fetched, never built here: a failure is forgotten, and a real ask for it later fetches again (see fetchBaked)
+    void fetchBaked('vestidor', queue.shift()!)
       .catch((err) => console.warn('[vestidor] fetching ahead failed', err))
-      .finally(() => {
-        active--
-        pump()
-      })
+      .finally(free)
   }
 }
 
