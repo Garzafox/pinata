@@ -12,6 +12,13 @@ import type { StageViews } from '../types'
 //   u  along the halls, toward the park (bearing 96.1°, a little south of east)
 //   v  across them, toward the north side and the Arena (bearing 6.1°)
 
+/** where the park places the building: its frame's origin, OSM way 30987005's area centroid (park x, z) */
+export const ORIGIN: [number, number] = [-396.9155, 324.8584]
+
+/** the OSM buildings of park.json it stands in for: Cintermex, halls G/H (a city building), the Holiday Inn's tower and
+ *  its low wing. Named, as its plan's bounds also take in the park's Acceso 1 gate, which stays */
+export const REPLACES = [30987005, 1444076705, 115482417, 532336765] as const
+
 /** the halls' axis, off due east (rad): the world turns by it */
 export const AXIS = Math.atan2(28.9, 268.5)
 const C = Math.cos(AXIS)

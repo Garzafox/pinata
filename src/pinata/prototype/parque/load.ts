@@ -4,7 +4,8 @@
 // at their frame's park point, each of their sites on its own): each one's blueprint gives its
 // footprint and a flat pad for the ground under it, and the park's own data makes way for it at runtime (the OSM
 // buildings it now covers aren't extruded, and trees standing on it are left out). Nave Lewis's zone follows its
-// footprint (its def's `zone`), as a circle round it would take in the garden.
+// footprint (its def's `zone`), as a circle round it would take in the garden. Cintermex stands at its frame's park point
+// in place of the buildings it names; where two landmarks' zones reach each other's parts, each walks both.
 import { useEffect, useState } from 'react'
 import type { Part, V3 } from '../edificios/kit/parts'
 import { type Footprint, LANDMARKS, type LandmarkDef, footprintOf } from '../edificios/landmarks'
@@ -63,6 +64,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   // (for the zones' meeting, after: each site's parts and plan, each footprint zone's plan)
   const siteZones: { id: string; parts: readonly Part[]; footprint: Footprint; at: [number, number] }[] = []
   const shapedZones: { id: string; footprint: Footprint; at: [number, number] }[] = []
+  const wholes: { id: string; parts: readonly Part[]; footprint: Footprint; at: [number, number] }[] = []
   for (const [hero, key] of Object.entries(PLACED) as [HeroKey, BuildingKey][]) {
     const b = park.buildings.find((x) => x.hero === hero)
     if (b) placements.push({ key, hero, at: centroid(b.ring) })
@@ -87,9 +89,11 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
       const pad = padFor(cx + footprint.x0 - PAD_MARGIN, cz + footprint.z0 - PAD_MARGIN, cx + footprint.x1 + PAD_MARGIN, cz + footprint.z1 + PAD_MARGIN)
       if (shared !== null) pad.y = shared
       pads.push(pad)
-      // the park's own buildings inside the blueprint's plan (most of their corners), besides the hero: covered by it now
+      // the park's own buildings inside the blueprint's plan (most of their corners), besides the hero: covered by it now;
+      // or the ones the landmark names (Cintermex, in the city ring: its city buildings go too, the park's gate stays)
       const inPlan = (r: Ring) => r.filter(([x, z]) => x - cx > footprint.x0 && x - cx < footprint.x1 && z - cz > footprint.z0 && z - cz < footprint.z1).length >= r.length / 2
-      const covered = buildings.filter((o) => !o.city && !o.hero && inPlan(o.ring))
+      const named = def.buildings
+      const covered = named ? (k === 0 ? buildings.filter((o) => named.includes(o.id)) : []) : buildings.filter((o) => !o.city && !o.hero && inPlan(o.ring))
       if (import.meta.env.DEV && covered.length) console.info(`[parque] ${key} covers OSM buildings ${covered.map((o) => o.id).join(', ')}`)
       buildings = buildings.filter((o) => !covered.includes(o))
       const kept: number[] = []
@@ -126,6 +130,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
         zones.push({ id: key, centre: [cx, cz], radius: footprint.radius + ZONE_MARGIN })
         centres.push([cx, pad.y, cz])
       }
+      if (!def.sites) wholes.push({ id: key, parts, footprint, at })
     }
     // the park's placeholders it stands in for (the chimneys' cylinders)
     if (def.replaces) points = points.filter((q) => q.kind !== def.replaces)
@@ -148,6 +153,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   // a zone that follows its footprint takes in the sites of a landmark spread over several that come within its margin
   // (the chimneys' Lewis stack, 3 m off Nave Lewis's Pabellón 2): two walkers overlapping would each walk through the
   // other's parts, so the site's own zone goes, and this one walks the site's parts as well, its shape round both
+  const fromSites = new Map<string, ZoneNeighbour[]>()
   const plan = (f: Footprint, [ax, az]: [number, number]) => ({ covers: (x: number, z: number) => f.covers(x - ax, z - az), bounds: [ax + f.x0, az + f.z0, ax + f.x1, az + f.z1] })
   for (const s of shapedZones) {
     const own = landmarks.find((l) => l.zones.some((z) => z.id === s.id))!
@@ -155,7 +161,9 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     const shape0 = footprintShape(plans[0]!.covers, plans[0]!.bounds as [number, number, number, number], ZONE_MARGIN)
     const neighbours: ZoneNeighbour[] = []
     for (const site of siteZones) {
-      const l = landmarks.find((o) => o.zones.some((z) => z.id === site.id))!
+      // (a site another footprint zone has already taken in has no zone of its own left)
+      const l = landmarks.find((o) => o.zones.some((z) => z.id === site.id))
+      if (!l) continue
       const z = l.zones.find((q) => q.id === site.id)!
       if (l === own || shape0.outside(z.centre[0], z.centre[1]) > z.radius) continue
       l.zones = l.zones.filter((q) => q !== z)
@@ -166,6 +174,31 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     const bounds = plans.reduce((b, p) => [Math.min(b[0]!, p.bounds[0]!), Math.min(b[1]!, p.bounds[1]!), Math.max(b[2]!, p.bounds[2]!), Math.max(b[3]!, p.bounds[3]!)], plans[0]!.bounds)
     ZONE_SHAPES.set(s.id, plans.length > 1 ? footprintShape((x, z) => plans.some((p) => p.covers(x, z)), bounds as [number, number, number, number], ZONE_MARGIN) : shape0)
     if (neighbours.length) ZONE_NEIGHBOURS.set(s.id, neighbours)
+    fromSites.set(s.id, neighbours)
+  }
+  // two whole landmarks whose zones reach each other's parts (the Arena's circle takes in Cintermex's north edge): each
+  // walker walks the other's parts as well, so neither walks through the other where they meet
+  const inZone = (l: ParkLandmark, x: number, z: number) =>
+    l.zones.some((zn) => {
+      const shape = ZONE_SHAPES.get(zn.id)
+      return shape ? shape.outside(x, z) <= 0 : Math.hypot(x - zn.centre[0], z - zn.centre[1]) <= zn.radius
+    })
+  for (const a of wholes) {
+    const la = landmarks.find((l) => l.id === a.id)!
+    // (built afresh on every load: the map outlives a reload)
+    const list = [...(fromSites.get(a.id) ?? [])]
+    for (const b of wholes) {
+      if (b === a) continue
+      const lb = landmarks.find((l) => l.id === b.id)!
+      let meets = false
+      for (let x = b.footprint.x0; x < b.footprint.x1 && !meets; x += 4)
+        for (let z = b.footprint.z0; z < b.footprint.z1 && !meets; z += 4) meets = b.footprint.covers(x, z) && inZone(la, b.at[0] + x, b.at[1] + z)
+      if (!meets) continue
+      list.push({ parts: b.parts, offset: [lb.origin[0] - la.origin[0], lb.origin[1] - la.origin[1], lb.origin[2] - la.origin[2]] })
+      if (import.meta.env.DEV) console.info(`[parque] ${a.id}'s zone reaches ${b.id}'s parts (its walker walks both)`)
+    }
+    if (list.length) ZONE_NEIGHBOURS.set(a.id, list)
+    else ZONE_NEIGHBOURS.delete(a.id)
   }
   return { park: { ...park, buildings, trees, points }, landmarks }
 }

@@ -500,7 +500,8 @@ function ground(): Part[] {
   const planters: Part[] = []
   for (const v of [-58, -80, -102]) for (const u of [-134, -120, -106, -93]) planters.push(paint(drum(`planter-${u}-${v}`, 'C7', 'concrete', u, v, 1.1, PAVE, 0.8, 16), PAINT.paving))
   return [
-    paint(floor('plaza-south', 'C7', 'concrete', [[-137, -116.2], [-80.3, -116.2], [FA[0] - 0.2, FA[1] + 0.2], [FB[0] - 0.3, FB[1] - 0.1], [36.5, -134.9], [36.5, -197.5], [-120, -197.5], [-137, -181]], PAVE), PAINT.paving),
+    paint(floor('plaza-south', 'C7', 'concrete', [[-137, -116.2], [-80.3, -116.2], [FA[0] - 0.2, FA[1] + 0.2], [FB[0] - 0.3, FB[1] - 0.1], [36.5, -134.9], [36.5, -197.5], [-105, -197.5], [-105, -152], [-137, -152]], PAVE), PAINT.paving),
+    // (the plaza leaves the park's Acceso 1 gate, u −128 … −117, v −177 … −156, on the park's ground)
     // the three round fountains of OSM (ways 1262980990–2): the portal's ladle on its diagonal, the Olla de Fundición
     // #4 north of the hotel, a plain one by Acceso 1
     ...fountain('olla-portal', -111.5, -146.8, 6.7, FN),

@@ -5,6 +5,7 @@
 // page's grass and trees shouldn't grow, and the LOD's distances.
 import type { Group, Part, Role, V2 } from './kit/parts'
 import { ORIGIN as CHIMENEAS_AT } from './chimeneas/info'
+import { ORIGIN as CINTERMEX_AT, REPLACES as CINTERMEX_BUILDINGS } from './cintermex/info'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
 import { boundsOf, polyDist } from './kit/geometry'
@@ -36,6 +37,10 @@ export interface LandmarkDef {
    *  circle round its centre (Nave Lewis: 340 m long, so a circle round it would take in the garden, 118 m past its
    *  nearest plaza) */
   zone?: 'footprint'
+  /** the park's OSM buildings it stands in for, by id, instead of those with most of their corners in its plan's bounds:
+   *  a landmark in the city ring (Cintermex) covers city buildings too, and its bounds take in things that stay (the
+   *  park's Acceso 1 gate) */
+  buildings?: readonly number[]
 }
 
 export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
@@ -85,15 +90,19 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     impostor: false,
     replaces: 'chimney',
   },
-  // (registered on its massing until its style is built; not placed in the park yet)
+  // (in L, the user's pick; placed in the park at its frame's park point (it has no hero), standing in for the OSM
+  // buildings it covers, its zone following its footprint: a circle round the block and the hotel would reach 285 m)
   cintermex: {
     key: 'cintermex',
-    name: 'Cintermex · I Maqueta',
-    variant: () => import('./cintermex/variants/i').then((m) => m.default),
+    name: 'Cintermex · L Mosaico',
+    variant: () => import('./cintermex/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.cintermex,
     fx: FX_SOURCES.cintermex,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./cintermex/variants/l/far').then((m) => m.farColor),
+    at: CINTERMEX_AT,
+    zone: 'footprint',
+    buildings: CINTERMEX_BUILDINGS,
   },
   // (in L, the house style; not placed in the park yet)
   auditorio: {
