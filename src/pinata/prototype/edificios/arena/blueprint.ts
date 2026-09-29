@@ -23,9 +23,14 @@
 //   flanks, the compass rose in the plaza a little past the drums' tips, red-brown paving bands at its sides (photos 2
 //   and 4). The black pylon with its arched top stands at the plaza's north-west corner, facing the Fundidora–Madero
 //   corner (photo 5, the satellite's long shadow).
-// - The ground: the west plaza from the glass out to u −116; the east plaza out to the park's fence (u 170); the north
-//   lot (to Av. Madero) and the south lot (to Acceso 2); a planted strip along each long side, where the satellite's
-//   rows of trees stand (the city's trees: none are in park.json yet).
+// - The ground: the west plaza from the glass out to u −116; the east plaza out to the park's fence; the north lot out
+//   to Av. Madero, the west lot out to Av. Fundidora and the service road looping round the west plaza, and the south
+//   lot (to Acceso 2); a planted strip along each long side, where the satellite's rows of trees stand (the city's
+//   trees: none are in park.json yet). The paving reaches the streets (the user, 2026-09-29: "roads dont connect
+//   cleanly with the pavement of buildings"; the lots and the east plaza stopped on lawn 8–75 m short of them): each
+//   edge that meets a street runs along its kerb (park.json's centreline, offset by its half width less 0.5 m, so the
+//   paving tucks under the road's edge), and the east plaza runs to 1 m inside the park's fence, where it jogs in at
+//   the north-east gate.
 // - The massing's tints (each part's `paint`): the vault's pale grey metal against its white fascia, the mirror glass,
 //   the drums' glass and white caps, the black pylon, concrete against the terracotta rose and the red-brown bands,
 //   asphalt, grass.
@@ -202,6 +207,24 @@ function pylon(): Part[] {
 
 // ── A5 · the ground ───────────────────────────────────────────────────────────────────────────────────────────────
 
+/** the kerbs the ground runs to (arena frame): Av. Madero's south side (its centreline, park.json, (−250.2, 85.1) →
+ *  (69.3, 157.6) → (268.7, 202.8), 16 m wide), for the north lot and the east plaza */
+const MADERO: V2[] = [[-248.5, 77.8], [71.0, 150.3], [270.4, 195.5]]
+const madero = (u: number) => {
+  const k = u < MADERO[1]![0] ? 0 : 1
+  const [[u0, v0], [u1, v1]] = [MADERO[k]!, MADERO[k + 1]!]
+  return v0 + ((u - u0) / (u1 - u0)) * (v1 - v0)
+}
+/** the west lot: from the south lot's corner up Av. Fundidora's east kerb (16 m wide), round the service road's inner
+ *  kerb (8 m wide) to where it runs into the north lot at u −116 */
+const WEST_LOT: V2[] = [
+  [-116, -130], [-119.8, -130], [-125.1, -114.6], [-183.5, -27.2], [-193.2, -10.5], [-218.9, 33.6], [-221.8, 53.5],
+  [-218.9, 62.1], [-206.1, 74.2], [-197.5, 77.2], [-119.1, 93.7], [-116, 94.7],
+]
+/** the park's fence east of the arena (park.json), 1 m inside it: straight north to the gate, where it jogs west to
+ *  meet Av. Madero */
+const FENCE_E: V2[] = [[190, -104], [189.9, 124.1], [171, 134.5], [166.4, 158.2]]
+
 function ground(): Part[] {
   const rose: V2[] = Array.from({ length: 40 }, (_, k): V2 => [-97 + 16 * Math.cos((k / 40) * Math.PI * 2), VAXIS + 16 * Math.sin((k / 40) * Math.PI * 2)])
   return [
@@ -209,8 +232,9 @@ function ground(): Part[] {
     paint(floor('rose', 'A5', 'rust', rose, INLAY), PAINT.rose),
     paint(floor('paving-red-s', 'A5', 'rust', rectUV(-116, -66, -70, -56), INLAY), PAINT.redPave),
     paint(floor('paving-red-n', 'A5', 'rust', rectUV(-116, 56, -70, 66), INLAY), PAINT.redPave),
-    floor('plaza-east', 'A5', 'concrete', rectUV(UGE, -104, 170, 106), PAVE),
-    paint(floor('lot-north', 'A5', 'concrete', rectUV(-116, 69, UGE, 109), PAVE), PAINT.asphalt),
+    floor('plaza-east', 'A5', 'concrete', [[UGE, -104], ...FENCE_E, [166.4, madero(166.4)], [71.0, madero(71.0)], [UGE, madero(UGE)]], PAVE),
+    paint(floor('lot-north', 'A5', 'concrete', [[-116, 69], [UGE, 69], [UGE, madero(UGE)], [-116, madero(-116)]], PAVE), PAINT.asphalt),
+    paint(floor('lot-west', 'A5', 'concrete', WEST_LOT, PAVE), PAINT.asphalt),
     paint(floor('lot-south', 'A5', 'concrete', rectUV(-116, -130, UGE, -69), PAVE), PAINT.asphalt),
     // the planted strips along the long sides, kerbed 0.3 m, clear of the vault's feet
     paint(floor('strip-north', 'A5', 'green', rectUV(UGW, VN + 0.3, UGE, 69), 0.3), PAINT.grass),
@@ -264,12 +288,12 @@ const REQUIRED = [
   'plaza-west', 'rose', 'plaza-east', 'lot-north', 'lot-south',
 ]
 
-/** the arena's spec for the kit's checkBlueprint: all five groups, its site (the building, its plazas and its lots,
- *  ±~160 m), its own rules, and no flush floors */
+/** the arena's spec for the kit's checkBlueprint: all five groups, its site (the building, its plazas and its lots out
+ *  to the streets and the park's fence), its own rules, and no flush floors */
 export const SPEC: BlueprintSpec = {
   groups: GROUPS,
   required: REQUIRED,
-  site: { x: [-150, 185], z: [-145, 145] },
+  site: { x: [-220, 210], z: [-155, 145] },
   crossings: [],
   rules: [drumsOnGlass, drumsClearArch],
   coplanar: true,

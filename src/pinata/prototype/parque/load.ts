@@ -3,7 +3,8 @@
 // landmarks (../edificios/landmarks.ts: Horno 3, Nave Lewis and Arena Monterrey on their heroes' footprints, the chimneys
 // at their frame's park point, each of their sites on its own): each one's blueprint gives its
 // footprint and a flat pad for the ground under it, and the park's own data makes way for it at runtime (the OSM
-// buildings it now covers aren't extruded, and trees standing on it are left out). Nave Lewis's zone follows its
+// buildings it now covers aren't extruded, and trees standing on it are left out), and the paths and roads that stop
+// short of its paving reach it (./joins.ts). Nave Lewis's zone follows its
 // footprint (its def's `zone`), as a circle round it would take in the garden. Cintermex stands at its frame's park point
 // in place of the buildings it names; where two landmarks' zones reach each other's parts, each walks both.
 import { useEffect, useState } from 'react'
@@ -17,6 +18,7 @@ import { type Ring, centroid } from './geo'
 import { GroundMap, buildGroundMap, coverClasses } from './groundMap'
 import { ZONE_NEIGHBOURS, ZONE_SHAPES, type ZoneNeighbour, footprintShape } from '../edificios/zone'
 import { type Pad, padFor } from './height'
+import { joinPaving } from './joins'
 
 /** a landmark standing in the park */
 export interface ParkLandmark {
@@ -60,6 +62,8 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   let buildings = park.buildings
   let trees = park.trees
   let points = park.points
+  // every landmark's paving on the ground (its plazas and lots: concrete decks at ground level), in the world
+  const paving: [number, number][][] = []
   const placements: { key: BuildingKey; hero: HeroKey | null; at: [number, number] }[] = []
   // (for the zones' meeting, after: each site's parts and plan, each footprint zone's plan)
   const siteZones: { id: string; parts: readonly Part[]; footprint: Footprint; at: [number, number] }[] = []
@@ -74,6 +78,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     const def = LANDMARKS[key]
     const all = await def.parts()
     const [cx, cz] = at
+    for (const q of all) if (q.kind === 'deck' && q.role === 'concrete' && q.y - q.thick <= 0.05 && q.y <= 0.2) paving.push(q.outline.map(([x, z]) => [x + cx, z + cz]))
     // one site (the whole landmark), or one a site of a landmark spread over several; a spread one's pads all take the
     // roll's height at its frame's centre (the one frame puts every part's foot at y 0), which differs from the roll at
     // its sites by well under half a metre, eased out over the pad's margin
@@ -200,7 +205,10 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     if (list.length) ZONE_NEIGHBOURS.set(a.id, list)
     else ZONE_NEIGHBOURS.delete(a.id)
   }
-  return { park: { ...park, buildings, trees, points }, landmarks }
+  // the paths and roads meet the landmarks' paving cleanly (./joins.ts)
+  const { paths, roads, ends, slid } = joinPaving(park.paths, park.roads, paving)
+  if (import.meta.env.DEV && ends + slid) console.info(`[parque] the ways meet the landmarks' paving: ${ends} dead ends carried on to it, ${slid} vertices slid under its edge`)
+  return { park: { ...park, buildings, trees, points, paths, roads }, landmarks }
 }
 
 export function useLoaded(): Loaded | null {
