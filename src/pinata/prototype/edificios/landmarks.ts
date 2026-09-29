@@ -44,15 +44,15 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
   },
-  // (registered on its massing until a style is picked; not placed in the park yet: parque/load.ts PLACED)
+  // (in A, the user's pick; not placed in the park yet: parque/load.ts PLACED)
   naveLewis: {
     key: 'naveLewis',
-    name: 'Nave Lewis · I Maqueta',
-    variant: () => import('./naveLewis/variants/i').then((m) => m.default),
+    name: 'Nave Lewis · A Mosaico oxidado',
+    variant: () => import('./naveLewis/variants/a').then((m) => m.default),
     parts: BLUEPRINTS.naveLewis,
     fx: FX_SOURCES.naveLewis,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+    farColor: () => import('./naveLewis/variants/a/far').then((m) => m.farColor),
   },
   // (in Horno 3's L, the user's pick; placed in the park: parque/load.ts PLACED)
   arena: {

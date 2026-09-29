@@ -1,23 +1,30 @@
 // PROTOTYPE — the building kit's water, for pools, fountains and weirs: papercraft water in the photos' deep teal-green
 // (Nave Lewis: domo-tubes-fountain.webp, fountain-pillars-disc.webp), style-independent.
 //   - A pool's surface (`pool`) is its outline cut into cells of ~2.5 m (on a grid squared to the pool, through its own
-//     corners, so a rectangular pool is whole cells), each vertex knowing how far it is from the rim: the water is
-//     darker at the rims and lighter in the middle.
-//   - Wavy cut-paper bands drift across it slowly (CIELO's uClock, in the shader: nothing to update), each band a flat
-//     step of tone with a crisp edge, and a finer ripple up close that fades to nothing before it would shimmer.
-//   - It mirrors the painted sky (./foil.ts PAINTED_SKY) faintly, more at a glance, with a little sheen on the ripples.
+//     corners, so a rectangular pool is whole cells), each vertex knowing how far it is from the rim. The water's depth
+//     is laid in cut-paper layers from that: a light shallow band inside the rim, the greener body, a darker middle,
+//     their edges scalloped and wandering slowly.
+//   - Its ripples are crisp cut-paper crests: short crescents bowed downstream, tapering to points, in staggered cells
+//     drifting with the flow (CIELO's uClock, in the shader: nothing to update), each growing and shrinking on its own
+//     beat, a darker layer peeking out under it; three sizes, the small ones only up close and the big slow swells out
+//     to the middle distance, each fading to nothing before it would shimmer (no moiré from afar).
+//   - It mirrors the painted sky (./foil.ts PAINTED_SKY), rippling, faint looking down and strong at a glance, with the
+//     walls and trees round the pool as a dark band low in it; at dusk the glowing sky, rose, and the water keeps its
+//     teal; the sun sparkles on it in little cut four-point stars that twinkle, brightest where the water mirrors the
+//     sun (the scene's first directional light), a soft glitter far off.
 //   - A weir (`weir`) spills: a sheet over the crest and down its face (6 cm off the stone everywhere), white at the lip
 //     and streaked as it falls, into a scalloped white foam lip on the water below (6 cm over it).
-//   - At night it goes dark: the sky's reflection dims with uNight, and the landmark effects' glow on it (the pools are
-//     role 'glass', which the default night plan lights like a window) is cut to a soft shimmer on the bands, the fx
-//     lights reflected, not a glowing slab. (Night plans: leave the pools' parts on LIGHT.NONE; their glass tint, if any,
-//     only tints that shimmer.)
+//   - At night it goes dark: the sky's reflection dims with uNight, and the landmark effects' glow on it is cut to a
+//     soft shimmer on the crests, the fx lights reflected, not a glowing slab (night plans: leave the pools' parts on
+//     LIGHT.NONE with GLASS.OFF). Its own light is its underwater lamps (`spots`, a few, fixed: GLSL constants): each a
+//     pool of light in cut-paper rings, white-hot over the lamp and bluer to its scalloped rim, the crests catching it,
+//     switching on one by one in the dusk cascade with uNight.
 // Keep a pool's surface 6 cm under its rims (the blueprints do) and never in the plane of anything else.
 //
 //   const water = new Water()
 //   water.tag(index, part.role).pool(deck.outline, deck.y, { yaw })          // a deck's outline (world x, z), its top
 //   water.tag(i, 'glass').weir({ from, to, crest, thick, upper, lower, toward })
-//   meshes.push({ geometry: water.build(), material: waterMaterial() })
+//   meshes.push({ geometry: water.build(), material: waterMaterial({ spots: [{ at: [x, z], color: '#58e0ff' }] }) })
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
 import { FX_PART, FX_ROLE } from '../fx/tag'
@@ -269,25 +276,66 @@ export class Water {
 }
 
 export interface WaterColors {
-  /** the middle of a pool, the water at its rims, the foam (sRGB) */
-  shallow?: string
+  /** the lighter shallow band inside the rims, the pool's body, its deep middle, the ripples' crests, the foam (sRGB) */
+  edge?: string
+  body?: string
   deep?: string
+  crest?: string
   foam?: string
+}
+
+/** an underwater lamp: a glowing pool of light in the water at night (the fountains' spots) */
+export interface WaterSpot {
+  /** where it sits under the water (the building's frame: x, z) */
+  at: V2
+  /** its light (sRGB) */
+  color: string
+  /** its pool of light's radius (m; default 2.2) */
+  r?: number
+}
+
+export interface WaterOptions extends WaterColors {
+  /** the underwater lamps (a few: every water pixel sums them) */
+  spots?: readonly WaterSpot[]
 }
 
 const lin = (hex: string) => new THREE.Color(hex)
 const vec = (c: THREE.Color) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`
 
+/** the spots as GLSL constants (the lamps don't move: no uniforms to update) */
+function spotsGlsl(spots: readonly WaterSpot[]) {
+  if (!spots.length) return '#define W_SPOTS 0'
+  const p = spots.map((s) => `vec3(${s.at[0].toFixed(2)}, ${s.at[1].toFixed(2)}, ${(s.r ?? 2.2).toFixed(2)})`).join(', ')
+  const c = spots.map((s) => vec(lin(s.color))).join(', ')
+  return `#define W_SPOTS ${spots.length}
+const vec3 wSpotP[${spots.length}] = vec3[](${p});
+const vec3 wSpotC[${spots.length}] = vec3[](${c});`
+}
+
 /** the paper water material every Water is drawn with */
-export function waterMaterial({ shallow = '#467f6c', deep = '#18392f', foam = '#eef2ea' }: WaterColors = {}): THREE.MeshStandardMaterial {
+export function waterMaterial({
+  edge = '#7fb9a2',
+  body = '#2f6b5b',
+  deep = '#1e4d42',
+  crest = '#c9eadb',
+  foam = '#eef2ea',
+  spots = [],
+}: WaterOptions = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.42, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.BackSide })
+  const E = vec(lin(edge))
+  const B = vec(lin(body))
+  const D = vec(lin(deep))
+  const K = vec(lin(crest))
+  const F = vec(lin(foam))
   m.onBeforeCompile = (shader) => {
-    // (the sky's uniforms under the water's own names: the landmark effects declare uNight and uClock themselves)
+    // (the sky's uniforms under the water's own names: the landmark effects declare uNight and the rest themselves)
     shader.uniforms.wNight = CIELO.uniforms.uNight
     shader.uniforms.wClock = CIELO.uniforms.uClock
+    shader.uniforms.wLook = CIELO.uniforms.uLook
+    shader.uniforms.wShade = CIELO.uniforms.uShade
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 water;\nvarying vec3 wObj;\nvarying vec4 wW;')
-      // the rest pose, so the bands ride with the water through the landmark effects' intros
+      // the rest pose, so the ripples ride with the water through the landmark effects' intros
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nwObj = position; wW = water;')
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -295,15 +343,40 @@ export function waterMaterial({ shallow = '#467f6c', deep = '#18392f', foam = '#
         `#include <common>
 uniform float wNight;
 uniform float wClock;
+uniform float wLook;
+uniform vec3 wShade;
 varying vec3 wObj;
 varying vec4 wW;
+${spotsGlsl(spots)}
 float wKind;
-/** the bands' value (−1…1) and how much of the fine ripple survives here */
-float wBand = 0.0;
-float wKeep = 1.0;
+/** the ripples' crests here (0…1, already faded with distance), for the sheen and the lamps to catch */
+float wCrest = 0.0;
 float wH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 /** a crisp step at e across x, anti-aliased over its own pixel width */
 float wStep(float e, float x) { float a = max(fwidth(x), 1e-4); return smoothstep(e - a, e + a, x); }
+/**
+ * The cut-paper ripples: short crescent crests (bowed downstream, tapering to points) in staggered cells drifting
+ * with the flow, each growing and shrinking on its own beat, with a darker paper layer peeking out under it.
+ * Returns (crest, its shadow).
+ */
+vec2 wRipples(vec2 q, float t, float cellA, float cellB, float seed, float bend) {
+  vec2 fd = vec2(0.92, 0.38);
+  vec2 ab = vec2(dot(q, fd) - t * 0.16, dot(q, vec2(-fd.y, fd.x))) / vec2(cellA, cellB);
+  ab.y += 0.5 * mod(floor(ab.x), 2.0);
+  vec2 id = floor(ab) + seed;
+  float h = wH(id);
+  float h2 = wH(id + 7.31);
+  vec2 f = (fract(ab) - 0.5) * vec2(cellA, cellB) - (vec2(h, h2) - 0.5) * vec2(0.25 * cellA, 0.3 * cellB);
+  // its half-length breathing, and where it is along it
+  float hl = cellB * (0.2 + 0.1 * h2) * (0.75 + 0.25 * sin(t * 0.8 + h * 6.283));
+  float xn = f.y / hl;
+  float bow = f.x + bend * cellA * xn * xn;
+  float w = cellA * 0.085 * max(0.0, 1.0 - xn * xn);
+  float on = step(0.28, h) * step(abs(xn), 1.0);
+  float crest = on * (1.0 - wStep(w, abs(bow)));
+  float under = on * (1.0 - wStep(w * 1.2, abs(bow - cellA * 0.07))) * (1.0 - crest);
+  return vec2(crest, under);
+}
 ${PAINTED_SKY}`,
       )
       .replace(
@@ -316,24 +389,28 @@ ${PAINTED_SKY}`,
   vec3 c;
   if (wKind < 0.5) {
     vec2 q = wObj.xz;
-    // darker at the rims, lighter in the middle
-    c = mix(${vec(lin(deep))}, ${vec(lin(shallow))}, smoothstep(0.0, 3.5, wW.x));
-    // wavy cut-paper bands, 4.4 m apart, their lines wandering, drifting slowly across the pool
-    float f = dot(q, vec2(0.92, 0.38)) + 1.5 * sin(dot(q, vec2(-0.38, 0.92)) * 0.31 + t * 0.07) + 0.55 * sin(dot(q, vec2(0.6, 0.8)) * 0.83 - t * 0.05) - t * 0.16;
-    float ph = fract(f / 4.4);
-    float aa = max(fwidth(f) / 4.4, 1e-4);
-    float lite = smoothstep(0.0, aa, ph) * (1.0 - smoothstep(0.26 - aa, 0.26 + aa, ph));
-    float dark = smoothstep(0.58 - aa, 0.58 + aa, ph) * (1.0 - smoothstep(0.66 - aa, 0.66 + aa, ph));
-    // (once the bands are only a few pixels apart, their average)
-    float keepB = 1.0 - smoothstep(0.06, 0.16, aa);
-    lite = mix(0.26, lite, keepB);
-    dark = mix(0.08, dark, keepB);
-    wBand = lite;
-    c *= 1.0 + 0.18 * lite - 0.12 * dark;
-    // a fine ripple up close, gone before it would be under a few pixels
-    wKeep = 1.0 - smoothstep(0.03, 0.09, px);
-    float r = sin(q.x * 5.7 + 0.8 * sin(q.y * 1.9 + t * 0.6) + t * 0.9) * sin(q.y * 4.9 - t * 0.7);
-    c *= 1.0 + 0.06 * wKeep * (wStep(0.55, r) - 0.6 * (1.0 - wStep(-0.6, r)));
+    // the depth in cut-paper layers: a light shallow band inside the rim, the body, the deep middle; their edges
+    // scalloped a little, wandering slowly
+    float along = q.x * 1.7 + q.y * 2.3;
+    float wob = 0.1 * sin(along + t * 0.3) + 0.05 * sin(along * 2.9 - t * 0.5);
+    float d = wW.x + wob * (1.0 - smoothstep(0.03, 0.08, px));
+    c = mix(${E}, ${B}, wStep(0.55, d));
+    c = mix(c, ${D}, wStep(2.1, d));
+    // the ripples, two sizes (the small ones only up close), fading to their average before they'd shimmer
+    float keep = 1.0 - smoothstep(0.035, 0.08, px);
+    float keepS = 1.0 - smoothstep(0.018, 0.04, px);
+    vec2 r1 = wRipples(q, t, 1.2, 1.9, 0.0, 0.16);
+    vec2 r2 = wRipples(q + vec2(0.37, 0.61), t * 1.3, 0.6, 0.95, 13.0, 0.16);
+    // (and big slow swells, softer, that carry the texture out to the middle distance)
+    float keepL = 0.6 * (1.0 - smoothstep(0.09, 0.2, px));
+    vec2 r3 = wRipples(q + vec2(1.9, -0.7), t * 0.8, 2.8, 4.4, 29.0, 0.07);
+    float cr = max(max(r1.x * keep, r2.x * keepS), r3.x * keepL);
+    float un = max(max(r1.y * keep, r2.y * keepS), r3.y * keepL) * (1.0 - cr);
+    // (the crests stand out less on the pale shallow band)
+    float onBody = 0.55 + 0.45 * wStep(0.55, d);
+    c = mix(c, ${K}, cr * 0.8 * onBody);
+    c = mix(c, c * 0.72, un * onBody);
+    wCrest = cr;
   } else if (wKind < 1.5) {
     // the spilling sheet: white at the lip, then thin white streaks sliding down it (fading with distance)
     float lip = 1.0 - smoothstep(0.1, 0.32, wW.w);
@@ -342,12 +419,14 @@ ${PAINTED_SKY}`,
     float ph = fract(wW.w * 0.9 - t * 1.1 + lane * 7.0);
     float streak = step(0.5, lane) * (1.0 - wStep(0.12, across)) * wStep(0.45, ph);
     float k = 1.0 - smoothstep(0.015, 0.05, px);
-    c = mix(${vec(lin(shallow))} * 0.95, ${vec(lin(foam))}, max(lip * 0.9, 0.5 * streak * k + 0.1));
+    c = mix(${B} * 1.2, ${F}, max(lip * 0.9, 0.5 * streak * k + 0.1));
+    wCrest = lip;
   } else {
     // the foam lip: white paper, a few soft grey patches churning
     float churn = sin(wW.z * 3.3 + t * 1.3) * sin(wW.z * 1.7 - t * 0.8 + wW.w * 2.0);
-    c = ${vec(lin(foam))} * (1.0 - 0.07 * wStep(0.3, churn) * (1.0 - smoothstep(0.02, 0.06, px)));
-    c = mix(c, ${vec(lin(shallow))} * 1.4, smoothstep(0.75, 1.0, wW.w) * 0.35);
+    c = ${F} * (1.0 - 0.07 * wStep(0.3, churn) * (1.0 - smoothstep(0.02, 0.06, px)));
+    c = mix(c, ${E}, smoothstep(0.75, 1.0, wW.w) * 0.35);
+    wCrest = 1.0;
   }
   diffuseColor.rgb *= c;
 }`,
@@ -358,21 +437,82 @@ ${PAINTED_SKY}`,
         `vec3 wE0 = totalEmissiveRadiance;
 #include <emissivemap_fragment>
 {
-  // the landmark effects' glow (spliced in just above) cut to a soft shimmer on the light bands: the lights reflected,
+  // the landmark effects' glow (spliced in just above) cut to a soft shimmer on the crests: the lights reflected,
   // never a glowing slab
   vec3 fx = totalEmissiveRadiance - wE0;
-  float shimmer = wKind < 0.5 ? 0.002 + 0.009 * wBand : 0.01;
+  float shimmer = wKind < 0.5 ? 0.002 + 0.01 * wCrest : 0.01;
   totalEmissiveRadiance = wE0 + fx * shimmer;
-  // the painted sky, faintly, more at a glance, dimming into the night
+  float day = 1.0 - 0.92 * wNight;
   vec3 wV = normalize(vViewPosition);
-  vec3 wR = inverseTransformDirection(reflect(-wV, normal), viewMatrix);
-  float fr = pow(1.0 - clamp(dot(wV, normal), 0.0, 1.0), 4.0);
-  // (a sheen along the light bands)
-  float refl = wKind < 0.5 ? (0.04 + 0.22 * fr) * (1.0 + 0.8 * wBand) : 0.04;
-  totalEmissiveRadiance += paintedSky(wR) * refl * (1.0 - 0.92 * wNight) * ${vec(lin('#9fc3bb'))};
+  vec2 q = wObj.xz;
+  float t = wClock;
+  float px = max(length(fwidth(wObj)), 1e-4);
+  if (wKind < 0.5) {
+    // the sky mirrored, rippling a little, and the walls and trees round the pool as a dark band low in it; faint
+    // looking down, strong at a glance; tinted by the sky's light (rose at dusk)
+    vec3 wR = inverseTransformDirection(reflect(-wV, normal), viewMatrix);
+    float keepR = 1.0 - smoothstep(0.02, 0.08, px);
+    wR.xz += 0.05 * keepR * vec2(sin(q.x * 1.3 + q.y * 0.4 + t * 0.8), sin(q.y * 1.1 - q.x * 0.3 - t * 0.7));
+    wR = normalize(wR);
+    vec3 sky = paintedSky(wR);
+    float wall = smoothstep(0.3, 0.1, wR.y) * (0.6 + 0.4 * sin(atan(wR.z, wR.x) * 3.0 + 0.7));
+    // (at dusk it mirrors the glowing sky, stronger)
+    float dusk = smoothstep(0.02, 0.2, wNight) * (1.0 - smoothstep(0.45, 0.75, wNight));
+    sky = mix(sky, vec3(0.9, 0.42, 0.33), dusk * 0.35);
+    sky = mix(sky, vec3(0.05, 0.06, 0.05), wall * 0.7);
+    float fr = pow(1.0 - clamp(dot(wV, normal), 0.0, 1.0), 5.0);
+    float refl = (0.04 + 0.32 * fr) * (1.0 + 0.8 * wCrest) * (1.0 + 0.5 * dusk);
+    totalEmissiveRadiance += sky * refl * day * wShade * mix(${vec(lin('#b4d2ca'))}, vec3(1.0), dusk * 0.3);
+    // (and the water keeps its own teal in the dimming light: the evening glow in it)
+    totalEmissiveRadiance += diffuseColor.rgb * 0.14 * dusk;
+    // the sun's sparkle: little four-point stars cut in the water, twinkling on the ripples, brightest where the water
+    // mirrors the sun; far off, a soft glitter
+#if NUM_DIR_LIGHTS > 0
+    vec3 sunV = directionalLights[0].direction;
+    vec3 sunC = directionalLights[0].color;
+    float lobe = pow(max(dot(reflect(-wV, normal), sunV), 0.0), 5.0);
+    vec2 gq = (q - vec2(0.92, 0.38) * t * 0.16) / 0.7;
+    vec2 gid = floor(gq);
+    float gh = wH(gid + 3.1);
+    vec2 gf = fract(gq) - 0.5 - (vec2(gh, wH(gid + 1.7)) - 0.5) * 0.55;
+    float star = 1.0 - wStep(0.22, min(abs(gf.x) + 3.5 * abs(gf.y), 3.5 * abs(gf.x) + abs(gf.y)));
+    float tw = pow(max(0.0, sin(t * (1.2 + 1.8 * gh) + gh * 40.0)), 6.0) * step(0.3, gh);
+    float keepG = 1.0 - smoothstep(0.02, 0.05, px);
+    float glint = star * tw * keepG * (0.8 + 3.0 * lobe) + (1.0 - keepG) * 0.12 * lobe;
+    totalEmissiveRadiance += sunC * glint * day * 0.9;
+#endif
+  } else {
+    totalEmissiveRadiance += paintedSky(vec3(0.0, 1.0, 0.0)) * 0.04 * day * wShade;
+  }
+#if W_SPOTS > 0
+  {
+    // the underwater lamps: each a pool of light in cut-paper rings (their edges scalloped, rippling), white-hot over
+    // its lamp and bluer out to its rim, the crests catching it; switching on one by one at dusk. (No early outs and
+    // no derivatives in the loop: its steps are anti-aliased over a width taken outside it.)
+    vec3 sp = vec3(0.0);
+    float aa = max(px, 1e-3) * 0.7;
+    for (int i = 0; i < W_SPOTS; i++) {
+      float hi = wH(vec2(float(i), 5.0));
+      float on = smoothstep(0.3 + 0.1 * hi, 0.34 + 0.1 * hi, wNight);
+      vec2 dd = q - wSpotP[i].xy;
+      float R = wSpotP[i].z;
+      float d = length(dd);
+      float a = atan(dd.y, dd.x);
+      float dr = d + R * (0.05 * sin(a * 7.0 + t * 0.9 + float(i)) + 0.03 * sin(a * 3.0 - t * 1.3));
+      float o1 = 1.0 - smoothstep(R - aa, R + aa, dr);
+      float o2 = 1.0 - smoothstep(0.6 * R - aa, 0.6 * R + aa, dr);
+      float o3 = 1.0 - smoothstep(0.28 * R - aa, 0.28 * R + aa, dr);
+      float o4 = 1.0 - smoothstep(0.09 * R - aa, 0.09 * R + aa, d);
+      vec3 cl = wSpotC[i];
+      sp += (cl * vec3(0.3, 0.8, 1.0) * 0.16 * o1 + cl * vec3(0.6, 0.92, 1.0) * 0.26 * o2 + cl * 0.45 * o3 + cl * 1.1 * o4) * on;
+    }
+    totalEmissiveRadiance += sp * (1.0 + 1.2 * wCrest) * mix(1.0, 0.6, wLook);
+  }
+#endif
 }`,
       )
   }
-  m.customProgramCacheKey = () => 'edificios-kit-water'
+  const key = spots.map((s) => `${s.at[0].toFixed(1)},${s.at[1].toFixed(1)},${s.color},${s.r ?? ''}`).join(';')
+  m.customProgramCacheKey = () => `edificios-kit-water|${edge}|${body}|${deep}|${crest}|${foam}|${key}`
   return m
 }

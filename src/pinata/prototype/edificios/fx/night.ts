@@ -6,7 +6,7 @@
 // point of the dusk (its switch-on time in the schedule, ./assemble), with a short flicker: the cascade.
 // Reads the schedule row of the part (vertex side, into varyings) and the lamp grid (./lamps).
 import { CIELO_GLSL } from '../../cielo/uniforms'
-import { GLASS, LIGHT } from './plan'
+import { GLASS, LIGHT, TINT, TINT_STRIDE } from './plan'
 
 /** vertex side: the varyings the night reads (the rest-pose position in the building's own frame, so patterns stay put
  *  and the lamp grid lines up wherever the building stands: its world position less uFxOrigin, where its frame sits) */
@@ -50,6 +50,11 @@ varying vec4 vFxLight;
 varying vec4 vFxInfo;
 varying float vFxGlass;
 float fxHash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+/** an uplight's tint (./plan.ts TINT), in the photo look (the storybook's is dimmer, like its gold) */
+vec3 fxTint(float t) {
+  vec3 c = t < ${f(TINT.MAGENTA + 0.5)} ? vec3(1.0, 0.1, 0.6) : t < ${f(TINT.PINK + 0.5)} ? vec3(1.0, 0.38, 0.74) : t < ${f(TINT.BLUE + 0.5)} ? vec3(0.3, 0.32, 1.0) : t < ${f(TINT.AQUA + 0.5)} ? vec3(0.3, 0.88, 1.0) : vec3(0.82, 0.9, 1.0);
+  return mix(c, c * 0.42, uLook);
+}
 float fxHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 vec3 fxNight(vec3 albedo, vec3 nW) {
@@ -61,6 +66,9 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
   float look = uLook;
   float light = vFxLight.x;
   float str = vFxLight.y;
+  // a tint rides in the strength (./plan.ts tinted): its whole TINT_STRIDEs
+  float tint = floor(str / ${f(TINT_STRIDE)} + 0.001);
+  str -= tint * ${f(TINT_STRIDE)};
   float role = vFxLight.w;
   float y = vFxPos.y;
   float h = clamp((y - vFxInfo.x) / max(vFxInfo.y - vFxInfo.x, 0.5), 0.0, 1.0);
@@ -89,7 +97,9 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
     g *= 0.72 + 0.4 * exp(-y / 35.0);
     // the storybook's glow stays low: lanterns at the foot, the top left to the moon
     g *= mix(1.0, exp(-y / 22.0), look);
-    e = gold * min(g, 1.35) * str * tex;
+    if (tint < 0.5) e = gold * min(g, 1.35) * str * tex;
+    // (a tinted light keeps the paper's print in its brightness, not its colour: magenta on a grey wall stays magenta)
+    else e = fxTint(tint) * min(g, 1.35) * str * mix(vec3(dot(tex, vec3(0.333))), tex, 0.25);
   } else if (light > ${f(LIGHT.HOT - 0.5)} && light < ${f(LIGHT.HOT + 0.5)}) {
     // red-hot on the side it's seen from, orange at its foot, blue round its edges (the gaps between the stoves)
     vec3 toEye = cameraPosition - uFxOrigin - vFxPos;

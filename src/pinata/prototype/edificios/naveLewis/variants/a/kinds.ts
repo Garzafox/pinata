@@ -11,8 +11,8 @@
 //              into the wall over them; the entrance boxes' bronze columns up into their roofs; roofs, doors, the
 //              pillars' fine stone grain, hedges, benches
 //   trusses    the entrance crowns: a perforated bronze panel (its own mesh) between a head and a sill frame, the W's
-//              braces 4 cm proud of it; the chimney's ladder with its rungs and brackets
-//   vessels    the Domo's facets and the tubes (the foil), the tubes' windows; the chimney with its bands; the pots,
+//              braces 4 cm proud of it
+//   vessels    the Domo's facets and the tubes (the foil), the tubes' windows; the pots,
 //              the topiary, the bins, the bollards, the flagpoles, the globe's drum
 //   pipes      the globe's rings as flat corten bands with a hub at each pole; the chains, slung
 //   floors     their slabs without undersides; the pools' water on the kit's water, and the weir spilling over into the
@@ -369,18 +369,6 @@ function vessel(s: Sheets, p: Vessel, ctx: Ctx) {
     lay(s.ground, piece!.geometry)
     return
   }
-  if (p.id === 'chimney') {
-    const bands = p.bands ?? []
-    lathe(s.hall, p.at, p.profile, p.sides ?? 16, () => PAINT.chimney)
-    // proud bands, 0.5 m, hugging the taper
-    const r0 = p.profile[0]![0]
-    const top = p.profile[1]!
-    for (const b of bands) {
-      const r = r0 + ((top[0] - r0) * b) / top[1] + 0.1
-      lathe(s.hall, p.at, [[r - 0.12, b - 0.25], [r, b - 0.25], [r, b + 0.25], [r - 0.12, b + 0.25]], p.sides ?? 16, () => PAINT.chimneyBand)
-    }
-    return
-  }
   const id = p.id
   if (id.startsWith('topiary')) return lathe(s.ground, p.at, BALL, 8, () => PAINT.topiary)
   if (id.startsWith('pot')) return lathe(s.ground, p.at, p.profile, 10, () => PAINT.pot)
@@ -583,7 +571,7 @@ function box(s: Sheets, p: Box, ctx: Ctx) {
   block(p.group === 'P6' || p.group === 'P7' || p.group === 'P8' ? s.ground : s.hall, p, PAINT.wall, PAINT.wall)
 }
 
-// ── trusses: the entrance crowns, the chimney's ladder ──────────────────────────────────────────────────────────
+// ── trusses: the entrance crowns ──────────────────────────────────────────────────────────────────────────────────
 
 /** the crown's frames: their depth out from the crown's centre line (−0.21…+0.32: 9 cm off the glass to past the
  *  braces), their height; the panel's plane (0.2 out); the braces' plane (4 cm off it), their width and pitch */
@@ -645,32 +633,6 @@ function crown(s: Sheets, p: Truss, ctx: Ctx) {
     s.hall.bar(W(t0, BRACE, ya), W(t1, BRACE, yb), 0.06, BRACE_W, oW)
   }
   s.hall.role(p.role)
-}
-
-/** the chimney's ladder: two rails 0.3 off its middle, a rung every 1.2 m (a thin card facing out), a bracket back
- *  into the chimney every ~6 m */
-function ladder(s: Sheets, p: Truss, ctx: Ctx) {
-  const chim = byId(ctx, 'chimney') as Vessel
-  const axis: V3 = [chim.at[0], 0, chim.at[2]]
-  const a = p.from
-  const b = p.to
-  const toward = (q: V3) => norm([axis[0] - q[0], 0, axis[2] - q[2]])
-  const side = norm(cross(toward(a), [0, 1, 0]))
-  s.hall.use(PAINT.steel, FRAME)
-  for (const k of [-1, 1]) s.hall.bar(add(a, side, k * 0.3), add(b, side, k * 0.3), 0.08, 0.08, side)
-  const L = b[1] - a[1]
-  for (let y = 0.6; y < L - 0.2; y += 1.2) {
-    const c = lerp(a, b, y / L)
-    const out = mul(toward(c), -1)
-    s.hall.face([add(c, side, -0.3), add(c, side, 0.3), add(add(c, side, 0.3), [0, 0.05, 0]), add(add(c, side, -0.3), [0, 0.05, 0])], out)
-  }
-  for (let y = 3; y < L; y += 6) {
-    const c = lerp(a, b, y / L)
-    for (const k of [-1, 1]) {
-      const q = add(c, side, k * 0.3)
-      s.hall.bar(q, add(q, toward(q), 0.5), 0.06, 0.06)
-    }
-  }
 }
 
 // ── the sign and the banners ──────────────────────────────────────────────────────────────────────────────────────
@@ -793,7 +755,6 @@ export function stylePart(s: Sheets, ctx: Ctx, p: Part, index: number) {
       break
     case 'truss':
       if (p.id.startsWith('crown')) crown(s, p, ctx)
-      else if (p.id === 'chimney-ladder') ladder(s, p, ctx)
       else for (const pc of piecesOf(p)) lay(s.hall.use(PAINT.steel, FRAME), pc.geometry)
       break
     case 'vessel':

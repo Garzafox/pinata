@@ -12,7 +12,7 @@ import { Foil, foilMaterial } from '../../kit/foil'
 import { splitSpin } from '../../kit/spin'
 import { Water, waterMaterial } from '../../kit/water'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
-import { PARTS, checkBlueprint } from '../blueprint'
+import { PARTS, WATER_LIGHTS, checkBlueprint } from '../blueprint'
 import { type Sheets, stylePart } from './b/kinds'
 import { paperMaterial } from './b/paper'
 import { Sheet } from './b/sheet'
@@ -31,7 +31,7 @@ function build(): BuildingBuilt {
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
   const layers: [Sheet | Foil | Water, () => BuildingBuilt['meshes'][number]['material']][] = [
-    [s.paper, () => paper], [s.ground, () => paper], [s.glass, () => glass], [s.water, waterMaterial], [s.foil, foilMaterial],
+    [s.paper, () => paper], [s.ground, () => paper], [s.glass, () => glass], [s.water, () => waterMaterial({ spots: WATER_LIGHTS })], [s.foil, foilMaterial],
   ]
   for (const [sheet, material] of layers) {
     if (!sheet.triangles) continue

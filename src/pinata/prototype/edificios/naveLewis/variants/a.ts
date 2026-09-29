@@ -8,8 +8,9 @@
 // hedges. Two materials of its own (./a/paper): the entrance crowns' perforated bronze (see-through holes up close,
 // the W's braces proud of it) and the curtain glass on a straight grid (see-through near, dark tint far); and the kit's
 // shared pieces: the Domo, its tubes and the globe's continents in mirror-steel foil (../../kit/foil: each flat facet
-// mirrors a painted sky), the pools in paper water (../../kit/water: deep teal-green, darker at the rims, drifting
-// bands, the weir spilling into a foam lip), and the corten globe turning once a minute or so (../../kit/spin). The
+// mirrors a painted sky), the pools in paper water (../../kit/water: a light shallow band, a green body, cut-paper
+// ripples and sun sparkles, the weir spilling into a foam lip, and the fountains' underwater lamps at night: the
+// blueprint's WATER_LIGHTS), and the corten globe turning once a minute or so (../../kit/spin). The
 // NAVE LEWIS board is a crisp print. Nine meshes.
 import { Foil, foilMaterial } from '../../kit/foil'
 import { mosaicMaterial } from '../../kit/mosaic'
@@ -17,7 +18,7 @@ import { Sheet } from '../../kit/sheet'
 import { splitSpin } from '../../kit/spin'
 import { Water, waterMaterial } from '../../kit/water'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
-import { PARTS, checkBlueprint } from '../blueprint'
+import { PARTS, WATER_LIGHTS, checkBlueprint } from '../blueprint'
 import { type Sheets, stylePart } from './a/kinds'
 import { Tris, gridGlass, meshMaterial, roofPaper } from './a/paper'
 
@@ -39,7 +40,7 @@ function build(): BuildingBuilt {
   let triangles = 0
   const layers: [Sheet | Tris | Foil | Water, () => BuildingBuilt['meshes'][number]['material']][] = [
     [s.hall, () => paper], [s.ground, () => paper], [s.roof, roofPaper], [s.glass, gridGlass],
-    [s.water, waterMaterial], [s.foil, foilMaterial], [s.mesh, meshMaterial],
+    [s.water, () => waterMaterial({ spots: WATER_LIGHTS })], [s.foil, foilMaterial], [s.mesh, meshMaterial],
   ]
   for (const [sheet, material] of layers) {
     if (!sheet.triangles) continue

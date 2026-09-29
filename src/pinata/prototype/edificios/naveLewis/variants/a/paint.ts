@@ -33,10 +33,7 @@ export const PAINT = {
   brick: { tile: [0.62, 0.27], color: '#9c4d35', alt: '#87412d', share: 0.45, spread: 0.08, gap: 1.2 },
   /** its tall ochre doors */
   door: { ...SMALL, tile: [0.7, 0.6], color: '#d29b3c', alt: '#c58c34', share: 0.35, spread: 0.05, gap: 0.82 },
-  /** the Lewis chimney's pale concrete, its bands */
-  chimney: { ...BIG, tile: [1.1, 0.8], color: '#bdb8af', alt: '#b0aba2', share: 0.4 },
-  chimneyBand: { ...SMALL, tile: [0.8, 0.5], color: '#8f8a82', alt: '#827d76', share: 0.4 },
-  /** dark steel: the ladder, the chains */
+  /** dark steel: the chains, the tubes' saddles */
   steel: { ...SMALL, tile: [0.6, 0.4], color: '#38383c', alt: '#434042', share: 0.35 },
   /** the tubes' little windows, the banners' ground */
   window: { tile: [1.2, 0.8], color: '#1e252b', spread: 0.02, gap: 0.9 },

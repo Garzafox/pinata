@@ -27,12 +27,29 @@ export type Light = (typeof LIGHT)[keyof typeof LIGHT]
 export const GLASS = { OFF: -1, WARM: 0, GOLD: 1, CYAN: 2, WHITE: 3 } as const
 export type GlassTint = (typeof GLASS)[keyof typeof GLASS]
 
+/** an uplight's colour when it isn't the usual orange-gold: the show lighting of Nave Lewis's night photos (magenta,
+ *  pink and blue on the walls and the globe), aqua, cool white (./night.ts fxTint) */
+export const TINT = { GOLD: 0, MAGENTA: 1, PINK: 2, BLUE: 3, AQUA: 4, WHITE: 5 } as const
+export type Tint = (typeof TINT)[keyof typeof TINT]
+
+/** a tint rides in the schedule's strength channel (strength + TINT_STRIDE × tint; ./night.ts splits them), so the
+ *  packed schedule (./assemble.ts) keeps its layout; a strength stays under it */
+export const TINT_STRIDE = 16
+
 export interface LightSpec {
   light: Light
-  /** 1 = the look's usual strength */
+  /** 1 = the look's usual strength (with a tint packed in: see `tinted`) */
   strength?: number
   glass?: GlassTint
   glassStrength?: number
+  /** the uplight's colour (UPLIGHT only; default the gold): set it with `tinted`, which packs it into `strength` */
+  tint?: Tint
+}
+
+/** an UPLIGHT in a colour of its own: the spec with its tint recorded and packed into its strength */
+export function tinted(spec: LightSpec, tint: Tint): LightSpec {
+  const strength = Math.min(spec.strength ?? 1, TINT_STRIDE - 1)
+  return { ...spec, tint, strength: strength + TINT_STRIDE * tint }
 }
 
 /** a part as the effects see it (a blueprint Part fits) */

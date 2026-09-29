@@ -6,7 +6,7 @@
 // sign glowing, the plaza lamps on, the grey hall dark.
 import { ROLES } from '../kit/parts'
 import type { BuildingKey } from '../types'
-import { type FxPartInfo, type FxSource, GLASS, LIGHT, type LightSpec, defaultLight } from './plan'
+import { type FxPartInfo, type FxSource, GLASS, LIGHT, type LightSpec, TINT, defaultLight, tinted } from './plan'
 
 function horno3Light(p: FxPartInfo): LightSpec {
   const id = p.id
@@ -36,6 +36,50 @@ function horno3Light(p: FxPartInfo): LightSpec {
   return defaultLight(p)
 }
 
+/**
+ * Nave Lewis at night, from its night photos (docs/reference/places/fundidora/images/nave-lewis/
+ * entrance-night-teotihuacan.png, globe-night-lighting.webp): the pale wall band over the glass uplit in show colours
+ * (blue-violet west of the main entrance, where the globe stands; pink, then magenta, east of it; Pabellón 2 pink), the
+ * entrance crowns magenta (the main one), blue (west) and pink (east), the globe magenta with its pool's rim, the glass
+ * curtain walls, the entrance boxes and the clerestory warm, the NAVE LEWIS sign glowing, the fountain's white pillars
+ * softly uplit cool white, lamplight on the plazas by the entrances. The Domo and its tubes stay dark (the user: "remove
+ * the sphere lighting"), and so do the roofs, the annex's brick, the street furniture and the lawns; the pools are dark
+ * too, their light is the water's own (../kit/water: the underwater lamps, naveLewis/blueprint.ts WATER_LIGHTS).
+ */
+function naveLewisLight(p: FxPartInfo): LightSpec {
+  const id = p.id
+  const seg = /^nave-(\d+)$/.exec(id)
+  // the high shed's wall band: blue-violet west of the main entrance (segments 1–7), pink by it, magenta to the east
+  if (seg) {
+    const k = Number(seg[1])
+    return tinted({ light: LIGHT.UPLIGHT, strength: 0.75 }, k <= 7 ? TINT.BLUE : k <= 10 ? TINT.PINK : TINT.MAGENTA)
+  }
+  if (id === 'nave-aisle') return tinted({ light: LIGHT.UPLIGHT, strength: 0.45 }, TINT.BLUE)
+  if (id === 'pabellon-2') return tinted({ light: LIGHT.UPLIGHT, strength: 0.6 }, TINT.PINK)
+  // the crowns
+  const crown = /^crown-([swe])-/.exec(id)
+  if (crown) return tinted({ light: LIGHT.UPLIGHT, strength: 1.1 }, crown[1] === 's' ? TINT.MAGENTA : crown[1] === 'w' ? TINT.BLUE : TINT.PINK)
+  // the glass: the curtain walls, the entrance boxes, the glass box and the landing block warm; the clerestory and the
+  // risers' panes a little dimmer
+  if (/^entrance-[swe]$/.test(id)) return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.75 }
+  if (id.startsWith('glass-') || id === 'landing-block') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.5 }
+  if (id.startsWith('clerestory-') || id.startsWith('riser-')) return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.45 }
+  if (p.kind === 'sign') return { light: LIGHT.SIGN }
+  if (p.kind === 'flags') return { light: LIGHT.SIGN, strength: 0.35 }
+  // the Domo and its tubes: dark
+  if (id === 'domo' || id.startsWith('tube-')) return { light: LIGHT.NONE, glass: GLASS.OFF }
+  // the globe, uplit magenta from the lamps in its pool, and its pool's rim catching it
+  if (id.startsWith('globe-rim')) return tinted({ light: LIGHT.UPLIGHT, strength: 0.55 }, TINT.MAGENTA)
+  if (id.startsWith('globe-')) return tinted({ light: LIGHT.UPLIGHT, strength: 1.25 }, TINT.MAGENTA)
+  // the fountain's white pillars and their caps, softly uplit
+  if (id.startsWith('pillar-')) return tinted({ light: LIGHT.UPLIGHT, strength: 0.3 }, TINT.WHITE)
+  // the pools and the weir: the water's own lamps
+  if (id.startsWith('water-')) return { light: LIGHT.NONE, glass: GLASS.OFF }
+  // lamplight on the plazas by the entrances
+  if (id === 'plaza-south' || id === 'plaza-west' || id === 'path-east' || id.startsWith('paving-red')) return { light: LIGHT.GROUND }
+  return { light: LIGHT.NONE, glass: GLASS.OFF }
+}
+
 export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
   horno3: () =>
     import('../horno3/blueprint').then(({ PARTS }) => ({
@@ -45,13 +89,12 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made, from the anatomy's night notes)
   naveLewis: () =>
     import('../naveLewis/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: naveLewisLight,
+      lamps: true,
       front: [0.3, -0.95],
     })),
   // (registered with the default lighting until its night plan is made: the glass glows warm, the arch reads white)
