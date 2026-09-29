@@ -209,7 +209,7 @@ The offsets are metres East / North of Horno 3. Sizes are OSM footprints unless 
 | Feature | Offset | Notes |
 |---|---|---|
 | **Nave Lewis** (Molino de Combinación Lewis, rolling mill from 1956) | −217, +367 | Long shed on a WNW–ESE diagonal, about 250 m long, 11,196 m² footprint **[OSM]**. Exhibition centre with 10,000+ m² in two halls; hosted the Fórum Universal de las Culturas in 2007. |
-| Domo de Proyecciones (silver dome, 2007) | about −135, +390 **[MAP]** | at the west end of Nave Lewis |
+| Domo de Proyecciones (silver dome, 2007) | −196, +406 **[OSM]** (way 618082307, a 22 m circle) | On the **north side of Nave Lewis, at its middle**, joined to it by two tubes (way 618082306). It is 21 m across and 18 m high **[SRC]**. The earlier [MAP] fit (−135, +390) and "west end" were wrong; see `nave-lewis-anatomy.md`. |
 | **Lago Aceración** | +220, +432 | 2.03 ha net, bbox about 350 m × 115 m, 2 islands **[OSM]**; north-east quadrant |
 | Explanada B.O.F. / Zona Infantil / Plaza Fórum | about +30 to +110, +285 to +445 **[MAP]** | paved plaza, industrial-themed playground |
 | **Chimneys** | OSM maps 6 of them in a band from about −100 to +220 E and +230 to +360 N **[OSM]** | The official map lists 7: Molino Lewis reheating furnaces, B.O.F. furnace, Aceración furnaces (a group by the lake), Molino 46", Molinos 32"/28", Molino 40" reheating furnaces, and the B&W boilers by the Horno Alto No. 1 area. Heights are not documented **[?]**. |
