@@ -57,6 +57,7 @@ Headless browser checks use `playwright-core` with the system Chrome, as `script
 | `src/pinata/prototype/jardin/gardener.tsx`, `Garden.tsx` | Modify: the gardener wears the saved outfit; a Vestidor button |
 | `scripts/vestidor/check.mjs` | Node checks (grows task by task) |
 | `scripts/vestidor/shots.mjs` | Headless screenshots: every combination, and before/after against the original characters |
+| `scripts/vestidor/warm.mjs` | Warms the dev server's bake cache with every request the Vestidor can make (added after the plan) |
 
 ---
 

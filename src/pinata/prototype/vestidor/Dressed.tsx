@@ -2,10 +2,11 @@
 // ../paper/bake.ts), all skinned to one skeleton built here from BONES; each part painted with its colours (uniforms,
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
 // stride; a part's own bones (a cape's) moved by the part itself; the painted eyes of the mask, if it has them,
-// glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). Parts
-// appear one by one as each is fetched (baked, cached), not all at once, the first time; after that a changed outfit is
-// one visual unit: the one drawn stays whole until every part and the skin of the new one has loaded, then all of it
-// swaps in one commit, so nothing vanishes (or shows the wrong skin under it) during a switch.
+// glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). An outfit
+// is one visual unit: nothing of the first one is drawn until every part and its skin have loaded (fetched baked,
+// cached), then all of it appears in one commit, never a body without its head; after that the one drawn stays whole
+// until every part and the skin of the new one has loaded, then all of it swaps in one commit, so nothing vanishes (or
+// shows the wrong skin under it) during a switch.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -169,7 +170,7 @@ const SLOTS = ['bottom', 'dress', 'top', 'shoes', 'extra', 'mask'] as const
 
 /**
  * `onPending` (the Vestidor's, to show that a click is loading): called with true when the outfit asked for wears other
- * parts than the one drawn, and with false once it's drawn (and once at first, with false)
+ * parts than the one drawn — at first, until the first outfit is drawn, as nothing is — and with false once it's drawn
  */
 export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: Outfit; anim: AnimControls; freeze?: boolean; onPending?: (pending: boolean) => void }) {
   const r = useMemo(rig, [])
@@ -184,11 +185,13 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
     if (u) setColors(u, c)
     else uniforms.set(k, colorUniforms(c))
   }
-  // the outfit drawn, and the fragments it was waited for with: at first the one asked for (its parts appear as they
-  // arrive); after a change, the new one only once all its parts and its skin have loaded (a newer change wins over
-  // one still loading). The body shape goes with it (a random outfit changes both); colours follow the asked-for outfit
-  // at once, as recolouring loads nothing.
-  const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment }>(() => ({ outfit, parts: new Map() }))
+  // the outfit drawn, and the fragments it was waited for with: none at first, and the one asked for only once all its
+  // parts and its skin have loaded, the first as every later one (a newer change wins over one still loading). Not
+  // what's complete meanwhile: which parts come first is the order the dev server happens to finish them in, so the
+  // figure built itself up in a different order each time (a body with no head, the headless first frames on a cold
+  // bake), and a switch's gate is the same wait. The body shape goes with it (a random outfit changes both); colours
+  // follow the asked-for outfit at once, as recolouring loads nothing.
+  const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment } | null>(null)
   useEffect(() => {
     let live = true
     const keys = worn(outfit)
@@ -207,9 +210,10 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
       live = false
     }
   }, [outfit])
-  const shown = drawn.outfit
-  // loading: a slot asked for isn't drawn yet (colours and the body shape load nothing, so they never are)
-  const pending = SLOTS.some((slot) => outfit[slot] !== shown[slot])
+  // until the first outfit is drawn, the pose and body shape follow the one asked for (with nothing on the bones)
+  const shown = drawn?.outfit ?? outfit
+  // loading: nothing is drawn yet, or a slot asked for isn't (colours and the body shape load nothing, so they never are)
+  const pending = !drawn || SLOTS.some((slot) => outfit[slot] !== shown[slot])
   useEffect(() => onPending?.(pending), [pending, onPending])
   const skin = skinRequest(shown)
   const body = BODIES[shown.body]
@@ -232,8 +236,8 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
   return (
     <>
       <primitive object={r.g} />
-      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} ready={drawn.skin} />
-      {SLOTS.map((slot) => {
+      {drawn && <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} ready={drawn.skin} />}
+      {drawn && SLOTS.map((slot) => {
         const k = shown[slot]
         // a slot the drawn outfit leaves empty unmounts (its part detached) in the commit that swaps the rest in
         return k ? <Part key={slot} r={r} partKey={k} request={partRequest(shown, k)} ready={drawn.parts.get(k)} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null

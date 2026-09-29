@@ -89,6 +89,18 @@ export function partRequest(o: Outfit, key: string): { part: string; over?: stri
 
 export const strideOf = (o: Outfit) => PARTS[o.dress ?? o.bottom ?? '']?.stride ?? 1
 
+/** the outfit ◀ (d = -1) or ▶ (d = 1) on a slot's row leads to: a dress takes the top and bottom slots, and choosing a
+ *  top or bottom takes the dress off. `optional`: the row can be left empty (a step reaches none too) */
+export function stepped(outfit: Outfit, slot: Slot, optional: boolean, d: number): Outfit {
+  const list: (string | null)[] = [...(optional ? [null] : []), ...partsIn(slot).map((p) => p.key)]
+  const current = outfit[slot]
+  const next = list[(list.indexOf(current) + d + list.length) % list.length] ?? null
+  if (slot === 'dress') return { ...outfit, dress: next, top: next ? null : (outfit.top ?? partsIn('top')[0]!.key), bottom: next ? null : (outfit.bottom ?? partsIn('bottom')[0]!.key) }
+  const o: Outfit = { ...outfit, ...(slot === 'top' || slot === 'bottom' ? { dress: null } : {}) }
+  ;(o as Record<Slot, string | null>)[slot] = next
+  return o
+}
+
 export function randomOutfit(rand: () => number = Math.random): Outfit {
   const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)]!
   const dresses = partsIn('dress')

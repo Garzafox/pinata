@@ -83,6 +83,15 @@ browser the chosen parts are loaded and drawn together on one skeleton, as `Gent
 appears in well under a second; changing one garment loads only that part. Budget: roughly 8–12 draw calls and a
 triangle count similar to the current Piñatero.
 
+Built: an outfit is drawn whole or not at all — the first one appears once all its parts and its skin have loaded (the
+panel says "cargando…" meanwhile), and a change keeps the old outfit until the new one has. Once drawn, the Vestidor
+fetches ahead everything one click away (`vestidor/fetchAhead.ts`: every row's ◀ and ▶, the row just stepped first,
+extras fitted over a skirt or dress last, two requests at a time; dev server only), so a click on any row swaps in about
+a frame instead of waiting on a bake (1–3 s a part, ~40 s for the mandil fitted over the enredo). Bakes are cached per
+the builder's sources, so an edit to a part, the body or the kit makes them all cold again: `node
+scripts/vestidor/warm.mjs` (the dev server running) bakes every part, every fitted extra and every reachable skin
+variant ahead (94 requests, ~40 s cold); `scripts/vestidor/shots.mjs` takes the screenshots, `check.mjs` the checks.
+
 ### 4. The builder screen: `/prototype/vestidor`
 
 - The gardener on a slowly turning plinth (drag to spin, zoom to the mask). One row per slot with ◀ ▶ and the part's
