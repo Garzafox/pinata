@@ -1,24 +1,33 @@
 // PROTOTYPE — the park's own patch on its trees' tile-mosaic wood (paper/tileMaterial.ts, shared with the piñatas, left
 // as it is): the park draws each garden tree scaled up to its own height (treePlace.ts), which would scale the tiles with
-// it (a 20 m sabino in bricks twice the garden's) and leave the grout between them far thinner than a pixel from a few
-// metres off, where it aliases into bright seams (the rounded tile edges catching the sun). So, park only:
-//   tiles   the tile grid is laid on the position scaled by the instance's own scale (its matrix's columns), so a tree
-//           twice the garden's height has twice the rows, each tile the garden's real size; the region grid that picks
-//           each tile's colour is still read in the tree's own frame, so the bark's strips and bands stay where they are
-//   grout   the dark line and the rounded edge round each tile are filtered by the pixel's footprint on the paper
-//           (fwidth): anti-aliased while they're a few pixels wide, fading into the tile's own colour (with the line's
-//           average darkening) as they thin under a pixel; the rounded edges' lean is gentler than the garden's
-//           (BEVEL), and the line itself is a deeper tone of the tile's bark (GROUT), never a light one
+// it (a 20 m sabino in bricks twice the garden's), and its trunks are mostly seen from tens of metres, where the tiles are
+// a few pixels and their grout far under one. Unfiltered, the grout aliases into bright seams; dropped alone, the tiles
+// keep their random shades with no outline and the trunk reads as blotches. So, park only:
+//   tiles   the tile grid is laid on the position scaled by the instance's own scale (its matrix's columns) to the power
+//           ROWS, so a tree twice the garden's height has √2 times the rows, each tile √2 the garden's size: a readable
+//           mosaic, neither the garden's bricks blown up nor a fine weave; the region grid that picks each tile's colour
+//           is still read in the tree's own frame, so the bark's strips and bands stay where they are
+//   fading  the tile's size on screen (the pixel's footprint on that grid) sets how much of the mosaic is drawn: all of
+//           it while a tile is K_PX[1] px or more, the field's mean at K_PX[0] px or less, everything that varies tile by
+//           tile going together: each tile's value and tilt, the shingling and the lip's shade, the grout line (never
+//           thinner than about a pixel, anti-aliased, fading into its average darkening) and the band colour (from the
+//           tile's centre to the pixel's own, so a band's edge stops being ragged); the rounded edges also flatten once
+//           they're under a few pixels wide (where they'd only glint), and lean less than the garden's (BEVEL)
 //   normals the relief's normal goes to view space through the inverse transpose of the instance's turn and scale
 //           (non-uniform now: trees are scaled less wide than tall), not the matrix itself
 // The impostor bake (impostors.ts) draws the same patched materials, a garden-size tree standing in for the park's
-// typical one (`bakeScale`), so the photos match the full trees.
+// typical one (`bakeScale`), so the photos match the full trees: at the hand-over both are at the field's mean.
 import * as THREE from 'three'
 
 /** how much of the garden's rounded-edge lean the park's tiles keep */
 const BEVEL = 0.55
-/** how far the grout line goes toward its deeper bark tone (0: the tile's own darkened edge, as the garden has it) */
-const GROUT = 0.6
+/** the rows multiply with the tree's scale to this power, so its tiles grow by the rest: 0.5, a tree twice the garden's
+ * has √2 times the rows, each tile √2 the garden's size (1: the garden's real tile size on every tree, a fine weave on
+ * the big ones; 0: the garden's bricks scaled with the tree) */
+const ROWS = 0.5
+/** the tile's height on screen (px) under which it's the field's mean (value, tilt, grout, shingling), and over which
+ * it's the whole mosaic */
+const K_PX = [2, 6] as const
 
 /** the tile-mosaic materials (paper/tileMaterial.ts), by their program key */
 export const isTiled = (m: THREE.Material) => m.customProgramCacheKey().startsWith('paper-tiles')
@@ -72,47 +81,54 @@ export function parkPaper<M extends THREE.Material>(m: M): M {
         missing,
       )
     let f = shader.fragmentShader
-    f = swap(f, '#include <common>', '#include <common>\nvarying vec3 vParkS;\nfloat parkTileRes = 1.0;', missing)
-    // the tiles on the scaled position (the plane picked by the scaled surface's normal); each tile's centre back in the
-    // tree's own frame for its region
-    f = swap(f, 'vec3 an = abs(on);', 'vec3 an = abs(normalize(on / vParkS));', missing)
-    f = swap(f, 'vec2 ci = brickCell(planeUv(a, vObjPos), f, w, ctr);', 'vec2 ci = brickCell(planeUv(a, vObjPos * vParkS), f, w, ctr);\n            ctr /= planeUv(a, vParkS);', missing)
+    f = swap(f, '#include <common>', '#include <common>\nvarying vec3 vParkS;\nfloat parkK = 1.0;\nfloat parkPx = 1.0;', missing)
+    // the tiles on the position scaled by the instance's scale to the power ROWS (the plane picked by the scaled surface's
+    // normal); each tile's centre back in the tree's own frame for its region. The pixel's footprint on that grid (the
+    // longer of its two sides) gives the tiles' size on screen, and so parkK: 1 while a tile is a clear square of
+    // K_PX[1] px or more, 0 (the field's mean) at K_PX[0] px or less
     f = swap(
       f,
-      'float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y;',
-      `// the pixel's footprint on the paper (m); how well the grout (its line and rounded edge) and the tiles themselves
-          // are resolved (1: a few px wide, 0: under one)
-          float parkPx = length(fwidth(vObjPos * vParkS)) + 1e-6;
-          float parkRes = smoothstep(0.6, 2.5, (0.0045 + uRelief.z * uTile.y) / parkPx);
-          parkTileRes = smoothstep(1.2, 4.0, uTile.y / parkPx);
-          // each tile's own value, calmer where the tiles are down to a pixel or two (where it would only crawl)
-          float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y * mix(0.4, 1.0, parkTileRes);`,
+      'vec3 an = abs(on);',
+      `vec3 an = abs(normalize(on / vParkS));
+          vec3 parkG = pow(vParkS, vec3(${ROWS.toFixed(3)}));
+          vec3 parkP = vObjPos * parkG;
+          parkPx = max(length(dFdx(parkP)), length(dFdy(parkP))) + 1e-6;
+          parkK = smoothstep(${K_PX[0].toFixed(2)}, ${K_PX[1].toFixed(2)}, uTile.y / parkPx);`,
       missing,
     )
+    f = swap(f, 'vec2 ci = brickCell(planeUv(a, vObjPos), f, w, ctr);', 'vec2 ci = brickCell(planeUv(a, parkP), f, w, ctr);\n            ctr /= planeUv(a, parkG);', missing)
+    // each tile's own value: toward the mean as the tiles shrink
+    f = swap(f, 'float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y;', 'float v = 1.0 + (tileHash(tileId + 5.1) * 2.0 - 1.0) * uLook.y * parkK;', missing)
+    // the grout: the garden's line, but never under about a pixel wide (half a pixel each side, anti-aliased over one), so
+    // it stays a line instead of breaking into dashes; it fades with the tiles' own variation into its average share
+    // (the garden's line width over the tile's), so a tile never keeps a random shade without its outline
     f = swap(
       f,
       'float shade = mix(uLook.x, 1.0, smoothstep(-0.001, 0.0045, edge));',
-      `// the grout line anti-aliased while it's resolved, its average share of the tile once it's under a pixel; its
-          // rounded edges flatten the same way
-          float parkLine = smoothstep(-0.001 - 0.5 * parkPx, 0.0045 + 0.5 * parkPx, edge);
+      `float parkLine = smoothstep(-0.001 - 0.5 * parkPx, max(0.0045, 0.5 * parkPx) + 0.5 * parkPx, edge);
           float parkShare = min(1.0, 0.011 * (1.0 / (tw * uTile.x) + 1.0 / uTile.y));
-          float parkGrout = (1.0 - parkLine) * parkRes;
-          float shade = mix(uLook.x, 1.0, mix(1.0 - parkShare, parkLine, parkRes));`,
+          float shade = mix(uLook.x, 1.0, mix(1.0 - parkShare, parkLine, parkK));`,
       missing,
     )
-    // the shingling, the lip's shade and each tile's tilt: their averages once the tiles are down to a pixel or two
-    f = swap(f, 'shade *= mix(1.05, 0.94, tf.y);', 'shade *= mix(1.0, mix(1.05, 0.94, tf.y), parkTileRes);', missing)
+    // the shingling, the lip's shade and each tile's tilt: their averages as the tiles shrink
+    f = swap(f, 'shade *= mix(1.05, 0.94, tf.y);', 'shade *= mix(0.995, mix(1.05, 0.94, tf.y), parkK);', missing)
     if (f.includes('uRelief.w * smoothstep(0.6, 1.0, tf.y)')) {
-      f = swap(f, 'g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z;', `g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z * parkRes * ${BEVEL.toFixed(3)};`, missing)
-      f = swap(f, 'shade *= 1.0 - uRelief.w * smoothstep(0.6, 1.0, tf.y);', 'shade *= 1.0 - uRelief.w * mix(0.2, smoothstep(0.6, 1.0, tf.y), parkTileRes);', missing)
+      // the rounded edges flatten once they're under a few pixels wide (they'd only glint), and with the tiles
+      f = swap(
+        f,
+        'g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z;',
+        `g -= sign(qt) * 6.0 * t * (1.0 - t) / uRelief.z * ${BEVEL.toFixed(3)} * parkK * smoothstep(1.0, 3.0, uRelief.z * uTile.y / parkPx);`,
+        missing,
+      )
+      f = swap(f, 'shade *= 1.0 - uRelief.w * smoothstep(0.6, 1.0, tf.y);', 'shade *= 1.0 - uRelief.w * mix(0.2, smoothstep(0.6, 1.0, tf.y), parkK);', missing)
     }
-    f = swap(f, '* uLook.z * (1.0 - inkMask)', '* uLook.z * parkTileRes * (1.0 - inkMask)', missing)
+    f = swap(f, '* uLook.z * (1.0 - inkMask)', '* uLook.z * parkK * (1.0 - inkMask)', missing)
+    // the bark's bands: each tile takes its centre's, so a band's edge steps tile by tile, jittered by the bricks; as the
+    // tiles shrink, the band at the pixel itself instead (the region grid's own steady edge, not a ragged one)
     f = swap(
       f,
       'diffuseColor.rgb = uPal[region] * v * shade;',
-      `diffuseColor.rgb = uPal[region] * v * shade;
-          // the grout line a deeper tone of the tile's bark
-          diffuseColor.rgb = mix(diffuseColor.rgb, uPal[region] * vec3(0.46, 0.4, 0.36), parkGrout * ${GROUT.toFixed(3)});`,
+      'diffuseColor.rgb = (parkK < 1.0 ? mix(uPal[paperRegion(vObjPos)], uPal[region], parkK) : uPal[region]) * v * shade;',
       missing,
     )
     if (missing.length && import.meta.env.DEV) console.warn(`parkPaper: tileMaterial changed, not found:\n${missing.join('\n')}`)
