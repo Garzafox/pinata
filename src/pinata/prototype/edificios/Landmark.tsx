@@ -39,7 +39,7 @@ interface Imp {
 /** (dev) which level to draw whatever the distance, for comparisons from one spot */
 type Force = 'near' | 'impostor' | 'far' | null
 
-export function Landmark({ def, origin, onRig }: { def: LandmarkDef; origin: V3; onRig?: (rig: FxRig | null) => void }) {
+export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; origin: V3; centres?: readonly V3[]; onRig?: (rig: FxRig | null) => void }) {
   const camera = useThree((st) => st.camera)
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
@@ -51,7 +51,9 @@ export function Landmark({ def, origin, onRig }: { def: LandmarkDef; origin: V3;
   // the baked impostor was too soft from the park (1.8 px/m in 24 MB against 4–6 px/m on screen). Phones, with their
   // small screens, take the impostor beyond NEAR_IMPOSTOR, or the geometric far version (?impostor=0, short of memory)
   const whole = useMemo(() => !isPhone(), [])
-  const canBake = useMemo(() => !whole && impostorsWanted() && impostorFits(gl, true), [gl, whole])
+  const canBake = useMemo(() => !whole && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, whole, def])
+  // (a landmark spread over sites measures its LOD from the nearest one)
+  const sites = useMemo(() => (centres ?? [origin]).map((c) => new THREE.Vector3(...c)), [centres, origin])
   const [base, setBase] = useState<Base | null>(null)
   const [near, setNear] = useState<BuildingBuilt | null>(null)
   const [imp, setImp] = useState<Imp | null>(null)
@@ -225,7 +227,7 @@ export function Landmark({ def, origin, onRig }: { def: LandmarkDef; origin: V3;
   useFrame((_, raw) => {
     const s = st.current
     const dt = Math.min(raw, 0.1)
-    const d = camera.position.distanceTo(at)
+    const d = Math.min(...sites.map((c) => camera.position.distanceTo(c)))
     const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : LOD.NEAR
     if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking))) build()
     // (the near version built for the bake, not wanted here yet)

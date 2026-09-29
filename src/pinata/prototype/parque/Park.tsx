@@ -119,20 +119,22 @@ function Scene({
   groundLook: LookKey
 }) {
   const { park, ground, landmarks } = loaded
-  const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.map((l) => l.pad))), [ground, landmarks])
+  const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.flatMap((l) => l.pads))), [ground, landmarks])
   const zones = useMemo(
     () =>
-      landmarks.map((l) => {
-        // the park's buildings standing in the circle (the city's round a landmark in the city ring), as the park draws
-        // them (buildings.tsx), but the canopies, walked under, and the placed landmarks' heroes (in their own zones)
-        const obstacles = park.buildings
-          .filter((b) => b.kind !== 'canopy' && !(b.hero && landmarks.some((o) => o.hero === b.hero)) && b.ring.some(([x, z]) => Math.hypot(x - l.origin[0], z - l.origin[2]) < l.radius + 12))
-          .map((b) => {
-            const y0 = Math.min(...b.ring.map(([x, z]) => height(x, z))) - 0.5
-            return { ring: b.ring, y0, y1: y0 + b.height + 0.5 }
-          })
-        return new LandmarkZone({ key: l.def.key, origin: l.origin, radius: l.radius, ground: height, obstacles })
-      }),
+      landmarks.flatMap((l) =>
+        l.zones.map((zn) => {
+          // the park's buildings standing in the circle (the city's round a landmark in the city ring), as the park draws
+          // them (buildings.tsx), but the canopies, walked under, and the placed landmarks' heroes (in their own zones)
+          const obstacles = park.buildings
+            .filter((b) => b.kind !== 'canopy' && !(b.hero && landmarks.some((o) => o.hero === b.hero)) && b.ring.some(([x, z]) => Math.hypot(x - zn.centre[0], z - zn.centre[1]) < zn.radius + 12))
+            .map((b) => {
+              const y0 = Math.min(...b.ring.map(([x, z]) => height(x, z))) - 0.5
+              return { ring: b.ring, y0, y1: y0 + b.height + 0.5 }
+            })
+          return new LandmarkZone({ key: l.def.key, id: zn.id, origin: l.origin, centre: zn.centre, radius: zn.radius, ground: height, obstacles })
+        }),
+      ),
     [landmarks, height, park],
   )
   const normal = useMemo(() => normalFn(height), [height])
@@ -169,8 +171,8 @@ function Scene({
     return () => offs.forEach((off) => off())
   }, [zones])
   const [rigs, setRigs] = useState<Record<string, FxRig | null>>({})
-  const onRig = useMemo(() => Object.fromEntries(landmarks.map((l) => [l.def.key, (r: FxRig | null) => setRigs((m) => ({ ...m, [l.def.key]: r }))])), [landmarks])
-  const placed = useMemo(() => landmarks.map((l) => l.hero), [landmarks])
+  const onRig = useMemo(() => Object.fromEntries(landmarks.map((l) => [l.id, (r: FxRig | null) => setRigs((m) => ({ ...m, [l.id]: r }))])), [landmarks])
+  const placed = useMemo(() => landmarks.flatMap((l) => (l.hero ? [l.hero] : [])), [landmarks])
   const [prompt, setPrompt] = useState('')
   const onPrompt = useCallback((t: string) => setPrompt(t), [])
   useHotkeys((k) => {
@@ -196,14 +198,14 @@ function Scene({
         <Skyline shade={CIELO.uniforms.uShade} />
         <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} />
         {landmarks.map((l) => (
-          <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
+          <Landmark key={l.id} def={l.def} origin={l.origin} centres={l.centres} onRig={onRig[l.id]} />
         ))}
         {zones.map((z) => (
-          <ZoneDriver key={z.key} zone={z} gardener={gardener} />
+          <ZoneDriver key={z.id} zone={z} gardener={gardener} />
         ))}
         {zones.map((z) =>
           z.wake ? (
-            <Suspense key={z.key} fallback={null}>
+            <Suspense key={z.id} fallback={null}>
               <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} onPrompt={onPrompt} />
             </Suspense>
           ) : null,

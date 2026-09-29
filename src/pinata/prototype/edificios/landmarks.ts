@@ -3,7 +3,8 @@
 // far colours and its effects source (./fx/buildings.ts). Everything loads when asked for, so a page pays for a
 // landmark only once it's coming into view. Also the landmark's footprint on the ground (`footprintOf`), where the
 // page's grass and trees shouldn't grow, and the LOD's distances.
-import type { Part, Role } from './kit/parts'
+import type { Group, Part, Role, V2 } from './kit/parts'
+import { ORIGIN as CHIMENEAS_AT } from './chimeneas/info'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
 import { boundsOf, polyDist } from './kit/geometry'
@@ -21,6 +22,16 @@ export interface LandmarkDef {
   roles: () => Promise<readonly Role[]>
   /** the far version's colour for a part's piece */
   farColor: () => Promise<(p: Part, role: Role) => string>
+  /** where the park places a landmark that has no hero footprint (park x, z: its frame's origin) */
+  at?: V2
+  /** a landmark spread over sites (the chimneys): each site's groups. The park gives each its own pad, clearing and
+   *  zone, in the landmark's one frame */
+  sites?: readonly (readonly Group[])[]
+  /** false: no baked impostor; the geometric far version stands in past the near range (thin stacks keep their shape
+   *  better as geometry than in a baked view) */
+  impostor?: false
+  /** the park's placeholder points of this kind it stands in for, which make way ('chimney': the cylinders) */
+  replaces?: string
 }
 
 export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
@@ -55,14 +66,19 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
   },
   // (registered on its massing until a style is picked; not placed in the park yet: its sites span 420 × 480 m, so the
   // park will place it per chimney)
+  // (in C, the user's pick; placed in the park at its frame's origin, each chimney a site of its own)
   chimeneas: {
     key: 'chimeneas',
-    name: 'Las chimeneas · I Maqueta',
-    variant: () => import('./chimeneas/variants/i').then((m) => m.default),
+    name: 'Las chimeneas · C Piñata',
+    variant: () => import('./chimeneas/variants/c').then((m) => m.default),
     parts: BLUEPRINTS.chimeneas,
     fx: FX_SOURCES.chimeneas,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+    farColor: () => import('./chimeneas/variants/c/far').then((m) => m.farColor),
+    at: CHIMENEAS_AT,
+    sites: [['C1'], ['C2'], ['C3'], ['C4'], ['C5'], ['C6'], ['C7', 'H1']],
+    impostor: false,
+    replaces: 'chimney',
   },
 }
 

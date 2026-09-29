@@ -32,6 +32,11 @@ export interface ZoneOptions {
   origin: V3
   /** the circle's radius (m) */
   radius: number
+  /** the circle's centre (world x, z) when it isn't the frame's origin: one site of a landmark spread over several
+   *  (the chimneys), each with its own zone in the landmark's one frame */
+  centre?: [number, number]
+  /** the zone's name on the page, when a landmark has several (default: the key) */
+  id?: string
   /** the world's ground height (world x, z) */
   ground: (x: number, z: number) => number
   /** the world's own buildings standing in the circle, walked round as solids (a landmark in the city ring has streets
@@ -48,8 +53,11 @@ export interface ZoneObstacle {
 
 export class LandmarkZone {
   readonly key: BuildingKey
+  readonly id: string
   readonly origin: V3
   readonly radius: number
+  /** the circle's centre (world x, z) */
+  readonly centre: [number, number]
   readonly walker = new Walker()
   /** the gardener in the landmark's frame, for the walker and the rides */
   readonly local: GardenerState = { pos: new THREE.Vector3(), goal: null, yaw: 0 }
@@ -71,6 +79,8 @@ export class LandmarkZone {
     this.key = o.key
     this.origin = o.origin
     this.radius = o.radius
+    this.centre = o.centre ?? [o.origin[0], o.origin[2]]
+    this.id = o.id ?? o.key
     this.ground = o.ground
     this.obstacles = o.obstacles ?? []
     this.rides = new Rides(this.walker, this.local)
@@ -90,7 +100,7 @@ export class LandmarkZone {
 
   /** horizontal distance from the centre (world x, z) */
   dist(x: number, z: number) {
-    return Math.hypot(x - this.origin[0], z - this.origin[2])
+    return Math.hypot(x - this.centre[0], z - this.centre[1])
   }
 
   /** the world's walkable map says no inside the circle until the walker is ready */
@@ -114,11 +124,12 @@ export class LandmarkZone {
   /** the world's ground over the zone, as a triangle mesh in the landmark's frame on the world's own 2 m grid */
   groundPatch(): ColliderSpec {
     const [ox, oy, oz] = this.origin
+    const [cx, cz] = this.centre
     const s = PATCH_STEP
     const reach = this.radius + PATCH_MARGIN
-    // the grid on the world's even metres (where the park's near ground has its vertices)
-    const wx0 = Math.floor((ox - reach) / s) * s
-    const wz0 = Math.floor((oz - reach) / s) * s
+    // the grid on the world's even metres (where the park's near ground has its vertices), round the circle
+    const wx0 = Math.floor((cx - reach) / s) * s
+    const wz0 = Math.floor((cz - reach) / s) * s
     const n = Math.ceil((2 * reach) / s) + 1
     const vertices = new Float32Array(n * n * 3)
     for (let j = 0; j < n; j++)

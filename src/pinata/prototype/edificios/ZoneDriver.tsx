@@ -14,7 +14,7 @@ export function ZoneDriver({ zone, gardener }: { zone: LandmarkZone; gardener: G
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __zones?: Record<string, unknown> }
     w.__zones ??= {}
-    w.__zones[zone.key] = {
+    w.__zones[zone.id] = {
       zone,
       info: () => ({ ready: zone.ready, inside: zone.inside, wake: zone.wake, near: zone.near, d: Math.round(zone.dist(gardener.pos.x, gardener.pos.z) * 10) / 10, pos: gardener.pos.toArray().map((v) => Math.round(v * 100) / 100), yaw: gardener.yaw, grounded: zone.walker.grounded, riding: zone.rides.riding, hop: !!zone.rides.hop, prompt: zone.rides.prompt, air: zone.walker.air?.phase ?? null }),
     }

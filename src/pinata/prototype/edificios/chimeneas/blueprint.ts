@@ -365,9 +365,9 @@ function yard(): Part[] {
   const n = Math.hypot(dx, dz)
   const fy = 14
   out.push(paint(pipe('bw-flue', g, 'steel', [[s5[0] + (dx / n) * (stoveR(fy) - 0.1), fy, s5[1] + (dz / n) * (stoveR(fy) - 0.1)], [bw[0] - (dx / n) * 2.5, fy, bw[1] - (dz / n) * 2.5]], 0.5), PAINT.soot))
-  // the low brick walls: west of the planter (photo 10), and east from the B&W along the lawn (photo 11)
-  out.push(paint(wall('yard-wall-w', g, 'rust', corner(-h, h - 2), along(SHELL_C, -h - 14, h - 2), 2.6, 0.5), PAINT.brick))
-  out.push(paint(wall('yard-wall-e', g, 'rust', along(bw, 4.5, 3.2), along(bw, 30, 3.2), 1.4, 0.5), PAINT.brick))
+  // the low brick wall east from the B&W along the lawn (photo 11), 14 m, short of the path round the plaza (the park's
+  // footways run hard by the planter's west side, so no wall there)
+  out.push(paint(wall('yard-wall-e', g, 'rust', along(bw, 4.5, 3.2), along(bw, 18.5, 3.2), 1.4, 0.5), PAINT.brick))
   // the water tower: a stone base and a steel tank with a caged ladder (photos 13–15)
   const wt = L(431, 554)
   out.push(paint(vessel('water-tower-base', g, 'concrete', v3(wt, 0), [[3.3, 0], [3.1, 6.3], [3.35, 6.3], [3.35, 6.6], [0, 6.6]], { sides: 20 }), PAINT.stone))
