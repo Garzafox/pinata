@@ -15,8 +15,15 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
+import { paperFlower } from './flower'
 import {
+  BEAK_ANGLE,
+  BEAK_LEN,
   BIRD_PAPER,
+  FLOWER_MOUTH,
+  FLOWER_TUBE,
+  JAW_HINGE,
+  TONGUE_OUT,
   type BirdPose,
   REGIONS,
   FROZEN,
@@ -27,6 +34,7 @@ import {
   TAIL_PIVOT,
   type Bird,
   darting,
+  eatPose,
   headEuler,
   flyPose,
   hoverPose,
@@ -194,19 +202,34 @@ const COLIBRI_ANIM: AnimSpec = {
     { key: 'hover', label: 'Hover' },
     { key: 'fly', label: 'Fly' },
     { key: 'perch', label: 'Perched' },
+    { key: 'eat', label: 'Eat (sip a flower)' },
   ],
   duration: 6,
   channels: [
-    { key: 'wings', label: 'Wing stroke', value: 1, only: ['hover', 'fly'] },
+    { key: 'wings', label: 'Wing stroke', value: 1, only: ['hover', 'fly', 'eat'] },
     { key: 'wings', label: 'Wing shuffle', value: 1, only: ['perch'] },
-    { key: 'beat', label: 'Wingbeat', value: HOVER.beat, min: 0.5, max: 12, step: 0.5, unit: ' Hz', only: ['hover', 'fly'] },
+    { key: 'beat', label: 'Wingbeat', value: HOVER.beat, min: 0.5, max: 12, step: 0.5, unit: ' Hz', only: ['hover', 'fly', 'eat'] },
     { key: 'bob', label: 'Body bob', value: 1 },
     { key: 'tail', label: 'Tail flick', value: 1 },
-    { key: 'head', label: 'Head darts', value: 1 },
+    { key: 'head', label: 'Head darts', value: 1, only: ['hover', 'fly', 'perch'] },
   ],
 }
 
-const CLIPS = { hover: hoverPose, fly: flyPose, perch: perchPose } as const
+const CLIPS = { hover: hoverPose, fly: flyPose, perch: perchPose, eat: eatPose } as const
+
+/** the tongue: a thin tapered pink rod from the jaw's hinge along the beak (unit length, scaled to reach) */
+const TONGUE_RGB = '#f4a6bd'
+function tongueGeometry() {
+  // along +x from 0 to 1, fattest at its root, a hair of a forked tip
+  const g = new THREE.CylinderGeometry(0.0045, 0.0085, 1, 8, 1)
+  g.rotateZ(-Math.PI / 2)
+  g.translate(0.5, 0, 0)
+  return g
+}
+/** eating, the bird and its flower are drawn this far back (bird units), so the flower is in frame */
+const EAT_SHIFT = 0.25
+/** the tongue's length (from the hinge) with its tip at the beak's tip */
+const TONGUE_LEN = BEAK_LEN - 0.12
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 export type ColibriMesh = 'simple' | 'full'
@@ -220,6 +243,7 @@ function Colibri({
   look,
   tileLook,
   anim,
+  at,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -229,9 +253,10 @@ function Colibri({
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
+  at?: number
 }) {
   const bird = useBaked('colibri', EYE.scale, scaled(OUTLINE, cfg.tileScale), mesh === 'full' ? null : MESH_SIMPLIFY)
-  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} anim={anim} /> : null
+  return bird ? <ColibriModel cfg={cfg} freeze={freeze} bird={bird} paper={paper} flaps={flaps} look={look} tileLook={tileLook} anim={anim} at={at} /> : null
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
@@ -262,6 +287,7 @@ function ColibriModel({
   look,
   tileLook,
   anim,
+  at,
 }: {
   cfg: ViewConfig
   freeze: boolean
@@ -271,22 +297,27 @@ function ColibriModel({
   look: StripLook
   tileLook: TileLook
   anim: AnimControls
+  /** hold the clip at this time (s) instead of playing it */
+  at?: number
 }) {
   const rig = useMemo(() => {
     const skin = birdSkin(bird, cfg, paper, look, tileLook)
     const material = skin.material
     const fs = cfg.tileScale
     const bodyLook = scaled(OUTLINE, fs).look
-    // bones: root, head (at the neck), tail (at the rump)
+    // bones: root, head (at the neck), tail (at the rump), jaw (the lower mandible, hinged where the beak leaves the face)
     const root = new THREE.Bone()
     const head = new THREE.Bone()
     head.position.set(...NECK)
     const tail = new THREE.Bone()
     tail.position.set(...TAIL_PIVOT)
     root.add(head, tail)
+    const jaw = new THREE.Bone()
+    jaw.position.set(JAW_HINGE[0] - NECK[0], JAW_HINGE[1] - NECK[1], JAW_HINGE[2] - NECK[2])
+    head.add(jaw)
     const body = new THREE.SkinnedMesh(bird.body, material)
     body.add(root)
-    const skeleton = new THREE.Skeleton([root, head, tail])
+    const skeleton = new THREE.Skeleton([root, head, tail, jaw])
     body.bind(skeleton)
     body.frustumCulled = false
     // the shells ride the same skeleton
@@ -305,6 +336,15 @@ function ColibriModel({
     }
     const headAttach = attach(head, NECK)
     const tailAttach = attach(tail, TAIL_PIVOT)
+    // the tongue rides the head, from the hinge along the middle of the gape (half the jaw's turn), hidden until used
+    const tongueMaterial = new THREE.MeshStandardMaterial({ color: TONGUE_RGB, roughness: 0.55 })
+    const tongueGeo = tongueGeometry()
+    const tongue = new THREE.Group()
+    tongue.position.set(...JAW_HINGE)
+    const tongueMesh = new THREE.Mesh(tongueGeo, tongueMaterial)
+    tongue.add(tongueMesh)
+    tongue.visible = false
+    headAttach.add(tongue)
     const tabLook: FlapLook = { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs }
     // the body's, head's and tail's flaps in one mesh, each riding its part
     const flapMeshes = flaps ? riggedFlaps([root, headAttach, tailAttach].map((parent, i) => ({ flaps: bird.flaps[i]!, look: bodyLook, parent }))) : []
@@ -324,12 +364,14 @@ function ColibriModel({
     group.add(body, ...shells, ...wings.map((w) => w.pivot), ...flapMeshes)
     const dispose = () => {
       skin.dispose()
+      tongueMaterial.dispose()
+      tongueGeo.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, head, tail, wings, headAttach, dispose }
+    return { group, head, tail, jaw, tongue, tongueMesh, wings, headAttach, dispose }
   }, [bird, cfg, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -367,31 +409,56 @@ function ColibriModel({
     })
   }
 
+  // the flower it feeds at, shown for the eat clip only (it stays put while the bird darts in and out)
+  const flower = useMemo(
+    () => paperFlower({ mouth: FLOWER_MOUTH, dir: [Math.cos(BEAK_ANGLE), Math.sin(BEAK_ANGLE), 0], length: FLOWER_TUBE, ground: cfg.ground ?? -0.78 }),
+    [cfg],
+  )
+  useEffect(() => () => flower.dispose(), [flower])
+
   const head = useRef<[number, number]>([0, 0])
   const shadow = useRef<THREE.Mesh>(null)
+  const scene = useRef<THREE.Group>(null)
   useFrame((state, dt) => {
     updateEyes(state.camera)
     // animation time from the panel (paused, scrubbed or sped up)
     const step = advance(anim, dt)
-    const t = anim.time
+    const t = at ?? anim.time
     const v = anim.values
+    const hover = { wings: v.wings ?? 1, beat: v.beat ?? HOVER.beat, bob: v.bob ?? 1, tail: v.tail ?? 1 }
     let pose: BirdPose
+    const eating = !freeze && anim.clip === 'eat'
+    flower.group.visible = eating
+    // eating, the bird and its flower slide back together, so the views' framing takes them both in
+    if (scene.current) scene.current.position.x = eating ? -EAT_SHIFT : 0
     if (freeze) pose = { ...FROZEN, headYaw: cfg.headYaw }
-    else {
+    else if (eating) {
+      // on the flower: the clip holds the head itself
+      pose = eatPose(t, hover)
+      head.current = [pose.headYaw, pose.headPitch]
+    } else {
       // the head darts: snaps toward a new target and holds (paused: straight to it, so scrubbing is exact)
       // flying forward the head mostly faces ahead; perched it looks around more slowly
       const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'hover'
       const [ty, tp] = darting(clip === 'perch' ? t * 0.6 : t, (v.head ?? 1) * (clip === 'fly' ? 0.35 : 1))
-      const k = anim.playing ? 1 - Math.exp(-step * 16) : 1
+      const k = anim.playing && at === undefined ? 1 - Math.exp(-step * 16) : 1
       head.current = [head.current[0] + (ty - head.current[0]) * k, head.current[1] + (tp - head.current[1]) * k]
-      const hover = { wings: v.wings ?? 1, beat: v.beat ?? HOVER.beat, bob: v.bob ?? 1, tail: v.tail ?? 1 }
       pose = { ...CLIPS[clip](t, hover), headYaw: head.current[0], headPitch: head.current[1] }
     }
-    rig.group.position.y = pose.bob
+    // darting in and out along the beak, so it goes straight into the flower
+    const reach = pose.reach ?? 0
+    rig.group.position.set(reach * Math.cos(BEAK_ANGLE), pose.bob + reach * Math.sin(BEAK_ANGLE), 0)
     rig.group.rotation.z = pose.pitch
     rig.group.rotation.x = pose.roll ?? 0
     rig.head.quaternion.setFromEuler(headEuler(pose))
     rig.tail.rotation.set(0, 0, pose.tail)
+    const gape = pose.jaw ?? 0
+    rig.jaw.rotation.set(0, 0, -gape)
+    const tg = pose.tongue ?? 0
+    rig.tongue.visible = tg > 0.02
+    rig.tongue.rotation.set(0, 0, BEAK_ANGLE - gape / 2)
+    // retracted it lies inside the beak; at 1 its tip is at the beak's, past 1 it reaches out beyond it
+    rig.tongueMesh.scale.set(Math.max(0.05, TONGUE_LEN * Math.min(1, tg) + TONGUE_OUT * Math.max(0, tg - 1)), 1, 1)
     for (const w of rig.wings) wingQuaternion(pose, w.side, w.pivot.quaternion)
     if (shadow.current) {
       // the shadow tightens and darkens a touch as the bird dips
@@ -406,25 +473,28 @@ function ColibriModel({
 
   return (
     <group position={cfg.bird.pos} rotation-y={cfg.bird.yaw} scale={cfg.bird.scale}>
-      <primitive object={rig.group} />
-      {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
-          otherwise leave the eyes on the old, detached head */}
-      <Fragment key={rig.group.uuid}>
-        {createPortal(
-          bird.eyes.map((e, i) => (
-            <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
-              <Eye e={e} cam={camLocal} style={EYE} />
-            </group>
-          )),
-          rig.headAttach,
+      <group ref={scene}>
+        <primitive object={rig.group} />
+        <primitive object={flower.group} />
+        {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
+            otherwise leave the eyes on the old, detached head */}
+        <Fragment key={rig.group.uuid}>
+          {createPortal(
+            bird.eyes.map((e, i) => (
+              <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
+                <Eye e={e} cam={camLocal} style={EYE} />
+              </group>
+            )),
+            rig.headAttach,
+          )}
+        </Fragment>
+        {shadowTex && cfg.ground !== null && (
+          <mesh ref={shadow} position={[0.02, cfg.ground, 0]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[1.5, 1.0]} />
+            <meshBasicMaterial map={shadowTex} transparent opacity={0.2} depthWrite={false} color="#1b3b44" />
+          </mesh>
         )}
-      </Fragment>
-      {shadowTex && cfg.ground !== null && (
-        <mesh ref={shadow} position={[0.02, cfg.ground, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[1.5, 1.0]} />
-          <meshBasicMaterial map={shadowTex} transparent opacity={0.2} depthWrite={false} color="#1b3b44" />
-        </mesh>
-      )}
+      </group>
     </group>
   )
 }
@@ -461,6 +531,7 @@ export function ColibriStage({
   mesh = 'simple',
   knobs,
   clip,
+  at,
 }: {
   view: ColibriView
   freeze: boolean
@@ -468,12 +539,14 @@ export function ColibriStage({
   flaps?: boolean
   mesh?: ColibriMesh
   knobs?: string
-  /** the animation to start with (hover | fly | perch) */
+  /** the animation to start with (hover | fly | perch | eat) */
   clip?: string
+  /** hold the clip at this time (s): a motion frame for screenshots */
+  at?: number
 }) {
   const cfg = VIEWS[view]
   // frozen (screenshots): no panel, the fixed pose
-  const { controls: anim, panel } = useAnimControls(COLIBRI_ANIM, { hidden: freeze, clip })
+  const { controls: anim, panel } = useAnimControls(COLIBRI_ANIM, { hidden: freeze || at !== undefined, clip })
   const look = useMemo(() => withKnobs(STRIPS, knobs), [knobs])
   const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
   // the fox next to the bird takes the same paper and overrides
@@ -487,7 +560,7 @@ export function ColibriStage({
         <ambientLight intensity={0.6} />
         <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
         <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
-        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        <Colibri cfg={cfg} freeze={freeze} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} at={at} />
         {/* the fox idles on the bird's clock (its own motions at their defaults) */}
         {cfg.fox && <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} anim={freeze ? undefined : anim} />}
         <OrbitControls target={cfg.target} enableDamping />

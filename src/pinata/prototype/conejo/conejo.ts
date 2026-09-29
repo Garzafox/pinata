@@ -4,7 +4,8 @@
 //             with round paws, a big round head with chubby cheeks, two whisker pads and a small chin, two tall cupped
 //             ears (the right tip flops) and a round pom-pom tail, all blended with smooth-min. Eye sockets, the mouth
 //             (a short philtrum under the nose splitting into two small curves under the whisker pads, the bunny's
-//             "ω", with a thin ink line along it) and the pocket under the nose piece are carved into it.
+//             "ω", with a thin ink line along it), the pocket under the nose piece and the mouth's slit (under the
+//             whisker pads, over the chin, so the chin drops on a jaw bone to nibble) are carved into it.
 //             Conejo space: +x forward (the nose), +y up (the ground is y = 0), +z the bunny's left.
 //             The mesher's even grid is then thinned (../paper/simplify.ts), with the mouth's ink pinned.
 //   nose    — a separately meshed pink nose pad (a rounded triangle, point down, nostrils sculpted into it), riding the
@@ -12,8 +13,9 @@
 //   regions — a 3D grid of band regions painted per part (sky-blue coat, cream muzzle, bib, belly, socks and tail, pink
 //             inner ears, deep blue ear tips, a striped collar and cuffs); ../paper/tileMaterial.ts lays paper tiles
 //             over it, one region per tile, so band edges step like cut paper.
-//   skin    — body vertices are weighted to 11 bones (root, head, both ears, tail, both haunches, both hind feet, both
-//             front legs) by how near they are to each group of parts, so joints bend smoothly.
+//   skin    — body vertices are weighted to 12 bones (root, head, both ears, tail, both haunches, both hind feet, both
+//             front legs, the jaw) by how near they are to each group of parts, so joints bend smoothly; the jaw takes
+//             the head's share under the mouth's slit.
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), plus fixed paper cards:
 //             the pom-pom tail's fluff.
 import type { EyeSpec } from '../paper/Eye'
@@ -583,10 +585,60 @@ export function regionAt(tiles: Tiles, p: V3): Region {
   return REGIONS[tiles.data[i + ni * (j + nj * k)]!]!
 }
 
+// ── mouth slit ──────────────────────────────────────────────────────────────
+/**
+ * The mouth opens under the whisker pads: a thin slab (head-local, mid-surface at y `y`, half-height `h`) cut in over
+ * the chin, right through the muzzle inside an ellipse in (x, z) (centre `x`, radii `ax` back, `az` across: the mouth's
+ * corners), its ends rounded by `k`. The pads (and the ω on them) stay the upper lip on the head; the chin under the
+ * slit is the lower lip, on the jaw. Half-height 1.5 mesher cells (less and the lips fuse, see the vaca's
+ * SLIT_CELLS), narrowing toward the back to what the jaw's shut turn closes there (so shut, it closes all along).
+ */
+const SLIT = { y: -0.132, h: (1.5 * MESH_H) / HEAD_K, x: 0.27, ax: 0.14, az: 0.062, k: 0.006 }
+/** the jaw's hinge (head-local): behind the mouth's corners, level with the slit's floor, so the shut turn lifts the
+ * lower lip straight up against the pads (hinged above it, the lip swung forward past them and showed its dark top) */
+const JAW_HINGE: V3 = [0.06, -0.14, 0]
+/** the lips' front (head-local x), where the slit's whole gap must close */
+const LIP_FRONT = 0.2
+/** where the grass blade it chews comes out of the mouth (between the lips, a little inside them) and which way it hangs
+ * (forward, down and a little to its left, so it shows from the front too), in the rest pose */
+export const BLADE_ROOT: V3 = hat([LIP_FRONT - 0.035, SLIT.y - 0.002, 0.012])
+export const BLADE_DIR: V3 = norm(hdir([1, -0.12, 0.3]))
+/** The jaw's rest turn (rad, + = up): the chin pressed up against the pads by the slit's whole gap, so the shut mouth is
+ * one line. The eat clip opens it from there. */
+export const JAW_SHUT = (2 * SLIT.h) / (LIP_FRONT - JAW_HINGE[0])
+/** the slit's half-height at head-local x, z: its full SLIT.h at the lips, less behind them (what the shut turn closes)
+ * and toward the corners, a lens (cut as tall right out to the sides, the corners gaped shut and tore into shards) */
+const slitH = (x: number, z = 0) =>
+  Math.min(SLIT.h, Math.max(0.55 * SLIT.h, (JAW_SHUT * (x - JAW_HINGE[0])) / 2)) * (0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - (z / SLIT.az) ** 2)))
+/** The slit's distance (head-local, < 0 inside it), for a point in conejo space. */
+function slitDist(p: V3) {
+  const l = hlocal(p)
+  const e = (Math.hypot((l[0] - SLIT.x) / SLIT.ax, l[2] / SLIT.az) - 1) * SLIT.az
+  const dy = Math.abs(l[1] - SLIT.y) - slitH(l[0], l[2])
+  const w0 = e + SLIT.k
+  const w1 = dy + SLIT.k
+  return (Math.min(Math.max(w0, w1), 0) + Math.hypot(Math.max(w0, 0), Math.max(w1, 0)) - SLIT.k) * HEAD_K
+}
+/** the jaw's share of the head's weight: a step across the slit's mid-surface (half-width `ramp` in the slit, `rampBack`
+ * outside it, where the corners stretch rather than split), from the hinge forward over `fade`, and only within
+ * `width` either side (the cheeks stay on the head) */
+const JAW = { ramp: 0.3, rampBack: 0.03, fade: 0.07, width: [0.1, 0.13] as [number, number] }
+function jawShare(p: V3) {
+  const l = hlocal(p)
+  // (a little past the slit's ellipse too: its rounded ends' walls must split as sharply as the rest)
+  const inSlit = Math.hypot((l[0] - SLIT.x) / SLIT.ax, l[2] / SLIT.az) < 1.2
+  const r = inSlit ? JAW.ramp * slitH(l[0], l[2]) : JAW.rampBack
+  return smooth(SLIT.y + r, SLIT.y - r, l[1]) * smooth(JAW_HINGE[0], JAW_HINGE[0] + JAW.fade, l[0]) * (1 - smooth(JAW.width[0], JAW.width[1], Math.abs(l[2])))
+}
+/** how fast the slit's walls darken with depth under the plain surface (ink per unit depth, see MOUTH_INK), from `from`
+ * in (the lips' rounded rims stay paper, so the shut mouth is a soft crease, not a second dark line under the ω): a
+ * thin plum band, then near black (the burro's SLIT_INK) */
+const SLIT_INK = { k: 4, from: 0.006 }
+
 // ── bones ───────────────────────────────────────────────────────────────────
-/** root · head · ears · tail · haunches (at the hips) · hind feet (at the heels) · front legs (at the shoulders) */
-export const BONES = ['root', 'head', 'earL', 'earR', 'tail', 'haunchL', 'haunchR', 'footL', 'footR', 'armL', 'armR'] as const
-export const BONE_PARENT: number[] = [-1, 0, 1, 1, 0, 0, 0, 5, 6, 0, 0]
+/** root · head · ears · tail · haunches (at the hips) · hind feet (at the heels) · front legs (at the shoulders) · jaw */
+export const BONES = ['root', 'head', 'earL', 'earR', 'tail', 'haunchL', 'haunchR', 'footL', 'footR', 'armL', 'armR', 'jaw'] as const
+export const BONE_PARENT: number[] = [-1, 0, 1, 1, 0, 0, 0, 5, 6, 0, 0, 1]
 const HIP: V3 = [-0.1, 0.27, 0.13]
 export const BONE_PIVOT: V3[] = [
   ROOT_PIVOT,
@@ -600,9 +652,11 @@ export const BONE_PIVOT: V3[] = [
   mirror(FOOT.heel, -1),
   ARM.top,
   mirror(ARM.top, -1),
+  hat(JAW_HINGE),
 ]
 export const HEAD_BONE = 1
 export const TAIL_BONE = 4
+export const JAW_BONE = 11
 
 /** skinning groups, one per bone */
 const GROUP_OF: Record<string, number> = {
@@ -658,6 +712,10 @@ function skinner(parts: Part[]) {
     let sum = 0
     for (let g = 0; g < GROUPS; g++) sum += w[g] = Math.exp(-(d[g]! - m) / SKIN_TAU)
     for (let g = 0; g < GROUPS; g++) w[g]! /= sum
+    // the jaw: whatever of the head lies under the mouth's slit, in front of the hinge
+    const j = w[HEAD_BONE]! * jawShare(p)
+    w[JAW_BONE] = j
+    w[HEAD_BONE]! -= j
     return w
   }
 }
@@ -743,6 +801,8 @@ const MOUTH_LINE = { w: -0.0012, fade: 0.0025, reach: 0.014 }
 export const MOUTH_INK: Ink = [
   { below: 0.0019, color: [0x5a, 0x24, 0x3c] },
   { below: 0.0002, color: [0x2c, 0x10, 0x1a] },
+  // the open mouth's back, deepest of all (drawn flat, after the lights: see the stage's flatMouth)
+  { below: -0.012, color: [0x0c, 0x04, 0x07] },
 ]
 
 /** A 2D triangle's signed distance (iq). */
@@ -877,6 +937,8 @@ function face(f: Field, eyeScale: number) {
     return bd < MOUTH_LINE.reach ** 2 ? best : [0.1, 0, 0, 0]
   }
 
+  const SLIT_C = hat([SLIT.x - SLIT.ax / 2, SLIT.y, 0])
+  const SLIT_R = (SLIT.ax * 1.5 + 0.03) * HEAD_K
   const near = (g: Part, p: V3, m: number) => Math.hypot(p[0] - g.bc[0], p[1] - g.bc[1], p[2] - g.bc[2]) - g.br < m
 
   const carve =
@@ -888,6 +950,8 @@ function face(f: Field, eyeScale: number) {
       for (const g of grooves) if (near(g, p, 0.03)) d = -smin(-d, g.dist(x, y, z), 0.006)
       // the pocket under the nose piece
       if (len(sub(p, nc)) < 0.1) d = Math.max(d, -Math.max(tri(p) + NOSE_TUCK, -base(x, y, z) - NOSE_POCKET, -ahead(p) - 0.05))
+      // the mouth's slit
+      if (len(sub(p, SLIT_C)) < SLIT_R) d = Math.max(d, -slitDist(p))
       return d
     }
 
@@ -925,7 +989,7 @@ const tint = (rgb: Rgb, k: number): Rgb => [rgb[0] * k, rgb[1] * k, rgb[2] * k]
  * the shoulders (from the front, tufts on the flanks and haunches stuck out like shards; single flaps
  * scattered along the outline read as stray flags, not fluff) */
 const FLAP_TUFT = { cell: 0.08, share: 0.14, backX: -0.1, backY: 0.42, haunchX: -0.12, haunchY: 0.16 }
-const FLAP_KEEP = [0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const FLAP_KEEP = [0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 function bodyFlaps(
   body: THREE.BufferGeometry,
@@ -1014,7 +1078,7 @@ function paperCards(): Flap[][] {
 
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Conejo {
-  /** the whole body, skinned to BONES; it carries `ink` (unused: 1), `inkLine` (the mouth), `shade` (the ear cups) and
+  /** the whole body, skinned to BONES; it carries `ink` (the mouth's slit), `inkLine` (the mouth), `shade` (the ear cups) and
    * `planeBias` for tileMaterial */
   body: THREE.BufferGeometry
   tiles: Tiles
@@ -1038,6 +1102,49 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
   return { min, max }
 }
 
+/** The slit's lips as meshed are stepped (the mesher's cells along a sharp edge): opened, their rims read as rows of
+ * little teeth. A few passes of umbrella smoothing round them, on the vertices near the slit only, and their normals are
+ * taken from the smoothed faces. */
+const LIP_SMOOTH = { reach: 0.02, passes: 4, k: 0.5 }
+function smoothLips(geo: THREE.BufferGeometry) {
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const index = geo.index!.array
+  const near = hat([SLIT.x - SLIT.ax / 2, SLIT.y, 0])
+  const moving: number[] = []
+  const at = new Map<number, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+    if (len(sub(p, near)) < 0.25 && slitDist(p) < LIP_SMOOTH.reach) at.set(i, moving.push(i) - 1)
+  }
+  const nbr: Set<number>[] = moving.map(() => new Set())
+  for (let t = 0; t < index.length; t += 3)
+    for (let e = 0; e < 3; e++) {
+      const a = index[t + e]!
+      const ia = at.get(a)
+      if (ia === undefined) continue
+      nbr[ia]!.add(index[t + ((e + 1) % 3)]!).add(index[t + ((e + 2) % 3)]!)
+    }
+  const next = new Float32Array(moving.length * 3)
+  for (let pass = 0; pass < LIP_SMOOTH.passes; pass++) {
+    moving.forEach((v, i) => {
+      let sx = 0
+      let sy = 0
+      let sz = 0
+      for (const n of nbr[i]!) (sx += pos.getX(n)), (sy += pos.getY(n)), (sz += pos.getZ(n))
+      const c = nbr[i]!.size || 1
+      const k = LIP_SMOOTH.k
+      next.set([pos.getX(v) * (1 - k) + (sx / c) * k, pos.getY(v) * (1 - k) + (sy / c) * k, pos.getZ(v) * (1 - k) + (sz / c) * k], i * 3)
+    })
+    moving.forEach((v, i) => pos.setXYZ(v, next[i * 3]!, next[i * 3 + 1]!, next[i * 3 + 2]!))
+  }
+  const faces = geo.clone()
+  faces.computeVertexNormals()
+  const nf = faces.attributes.normal as THREE.BufferAttribute
+  const nrm = geo.attributes.normal as THREE.BufferAttribute
+  for (const v of moving) nrm.setXYZ(v, nf.getX(v), nf.getY(v), nf.getZ(v))
+  faces.dispose()
+}
+
 export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Conejo {
   const parts = bodyParts()
   const { field: plain, crease } = bodyField(parts)
@@ -1046,9 +1153,11 @@ export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings,
   const each = expand(parts)
   const b = bounds(each, 0.04)
   const body = surfaceNets(f, b.min, b.max, MESH_H)
+  smoothLips(body)
   const weights = skinner(each)
   const pos = body.attributes.position as THREE.BufferAttribute
   const ink = new Float32Array(pos.count).fill(1)
+  const slitNear = hat([SLIT.x - SLIT.ax / 2, SLIT.y, 0])
   const inkLine = new Float32Array(pos.count * 4)
   const shade = new Float32Array(pos.count)
   const bias = new Float32Array(pos.count * 3)
@@ -1076,7 +1185,10 @@ export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings,
     if (hk < 1.1 && p[1] > 0.08) sh *= 1 + CREASE.lit * (1 - smooth(0.6, 1.05, hk))
     shade[i] = sh
     const line = inkLine.subarray(i * 4, i * 4 + 3)
-    lock[i] = Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP ? 1 : 0
+    // the slit's walls darken with depth under the plain surface; they and the lips keep the fine mesh
+    const inSlit = len(sub(p, slitNear)) < 0.25 && slitDist(p) < 0.012
+    if (inSlit) ink[i] = 0.004 - SLIT_INK.k * Math.max(0, -plain(...p) - SLIT_INK.from)
+    lock[i] = Math.hypot(line[0]!, line[1]!, line[2]!) < INK_KEEP || inSlit ? 1 : 0
   }
   body.setAttribute('ink', new THREE.BufferAttribute(ink, 1))
   body.setAttribute('inkLine', new THREE.BufferAttribute(inkLine, 4))
@@ -1119,6 +1231,11 @@ export interface ConejoPose {
   haunch: [number, number]
   foot: [number, number]
   arm: [number, number]
+  /** the mouth: the jaw's drop (rad, + = open) and grind (rad, + = the chin toward the bunny's left) */
+  jaw?: number
+  grind?: number
+  /** a blade of grass in its mouth: how much of it still hangs out (0 = none, 1 = all of it) */
+  blade?: number
 }
 
 export const FROZEN: ConejoPose = {
@@ -1146,9 +1263,11 @@ export interface ConejoAmount {
   tail: number
   bob: number
   rate: number
+  /** the mouth's opening and chewing (eat) */
+  mouth?: number
 }
 
-export const CONEJO_AMOUNT: ConejoAmount = { legs: 1, head: 1, ears: 1, tail: 1, bob: 1, rate: 1 }
+export const CONEJO_AMOUNT: ConejoAmount = { legs: 1, head: 1, ears: 1, tail: 1, bob: 1, rate: 1, mouth: 1 }
 
 const bump = (x: number, a: number, b: number) => (x <= a || x >= b ? 0 : Math.sin((Math.PI * (x - a)) / (b - a)))
 
@@ -1315,6 +1434,51 @@ export function idlePose(t: number, headYaw = 0, a: ConejoAmount = CONEJO_AMOUNT
   }
 }
 
+/** One visit to the grass (s): see eatPose. */
+export const EAT = 5
+/** where the grass tuft stands (conejo x) and how tall: its top at the mouth when the head is down */
+export const TUFT = { x: 0.5, h: 0.4 }
+
+/**
+ * Eating: the bunny leans onto its front paws and dips its head to a tuft of grass (0–0.55 s), takes two nibbling bites
+ * (the chin drops, snaps shut, a small tug up on each), sits back up (to 1.95 s) and chews fast, the chin grinding side to
+ * side and the nose twitching with it (to 4.4 s), then settles. The ears lie back a little while the head is down.
+ */
+export function eatPose(t: number, headYaw = 0, a: ConejoAmount = CONEJO_AMOUNT): ConejoPose {
+  const u = (t * a.rate) % EAT
+  const m = a.mouth ?? 1
+  const down = smooth(0, 0.55, u) * (1 - smooth(1.45, 1.95, u))
+  const bite = (at: number) => bump(u, at, at + 0.36) ** 0.7
+  const bites = bite(0.6) + bite(1.02)
+  // the tug after each bite: the head lifts a touch, as if pulling the blade
+  const tug = bump(u, 0.8, 1.02) + bump(u, 1.22, 1.45)
+  const chewing = smooth(1.75, 1.95, u) * (1 - smooth(4.2, 4.4, u))
+  const chew = chewing * (0.5 - 0.5 * Math.cos(2 * Math.PI * 4 * (u - 1.95)))
+  const breath = Math.sin((2 * Math.PI * t) / 2.6)
+  // the blade the second bite tore off, drawn in a little with every chew until it's gone
+  const chews = Math.max(0, (u - 1.95) * 4)
+  const blade = u < 1.2 ? 0 : Math.max(0, 1 - (Math.floor(chews) + smooth(0.2, 0.6, chews % 1)) / 9)
+  return {
+    ...FROZEN,
+    bob: 0,
+    blade,
+    lean: a.bob * -0.2 * down,
+    breath: 1 + a.bob * 0.014 * breath,
+    nod: a.head * (-0.62 * down + 0.07 * tug + 0.04 * chew - 0.06 * chewing),
+    headYaw: headYaw * (1 - down),
+    headTilt: a.head * 0.04 * chewing * Math.sin(2 * Math.PI * 0.5 * u),
+    earBack: [0.04 + a.ears * (0.22 * down + 0.05 * chew), 0.04 + a.ears * (0.18 * down + 0.05 * chew)],
+    earOut: [0.1 + a.ears * 0.08 * down, 0.1 + a.ears * 0.08 * down],
+    tailSwing: 0,
+    tailLift: a.tail * 0.12 * down,
+    haunch: [0, 0],
+    foot: [0, 0],
+    arm: [0, 0],
+    jaw: m * (0.3 * bites + 0.16 * chew),
+    grind: m * 0.1 * chewing * Math.sin(2 * Math.PI * 4 * (u - 1.95) - 1.2),
+  }
+}
+
 /** where the body rocks on the ground when it leans: on the front paws' toes (nose down: the paws' soles tip up at the
  * back, never into the ground) or the heels (nose up) */
 const ROCK_FRONT: V3 = [PAW_C[0] + PAW_R[0] * 0.8, 0, 0]
@@ -1342,4 +1506,6 @@ export function applyPose(bones: THREE.Bone[], pose: ConejoPose) {
     bones[7 + i]!.rotation.set(0, 0, pose.foot[i]!)
     bones[9 + i]!.rotation.set(0, 0, pose.arm[i]!)
   }
+  // shut at rest (pressed up by the slit's gap), dropping open from there
+  bones[JAW_BONE]!.rotation.set(0, pose.grind ?? 0, JAW_SHUT - (pose.jaw ?? 0), 'YZX')
 }
