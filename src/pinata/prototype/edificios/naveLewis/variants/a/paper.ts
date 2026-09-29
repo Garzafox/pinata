@@ -5,11 +5,9 @@
 //   gridGlass     the kit's see-through glass, its panes on a straight grid (a curtain wall's, not brick rows)
 //   meshMaterial  the crowns' perforated bronze: holes cut in a staggered grid (see-through near), shrinking to nothing
 //                 and darkening to their average with distance (no moiré)
-//   mirrorMaterial the Domo's mirror steel: per-facet colours of what each panel sees, glossy, with its panel seams
-//                 fading with distance, and lifted by the daylight (a mirror never reads murky), not at night
-// and Tris, a flat triangle list for the two custom meshes, tagged for the landmark effects (aPart, aRole).
+// and Tris, a flat triangle list for the crowns' mesh, tagged for the landmark effects (aPart, aRole). (The Domo's
+// mirror steel and the pools' water are the kit's: ../../../kit/foil, ../../../kit/water.)
 import * as THREE from 'three'
-import { CIELO } from '../../../../cielo/uniforms'
 import { FX_PART, FX_ROLE } from '../../../fx/tag'
 import { mosaicMaterial } from '../../../kit/mosaic'
 import { ROLES, type Role, type V3 } from '../../../kit/parts'
@@ -92,31 +90,6 @@ export function meshMaterial() {
   diffuseColor.rgb *= mix(0.68, 1.0, near);
 }`,
     )
-  })
-}
-
-export function mirrorMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.45, flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide })
-  return extend(m, 'naveLewis-a-mirror', (s) => {
-    // (its own name for the sky's night, bound to the same uniform: the landmark effects declare uNight themselves)
-    s.uniforms.uNLNight = CIELO.uniforms.uNight
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 bary;\nvarying vec3 vBary;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBary = bary;')
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNLNight;\nvarying vec3 vBary;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-{
-  // the panels' seams: a dark line along each facet's edges, gone once it would be under a pixel
-  float e = min(min(vBary.x, vBary.y), vBary.z);
-  float w = max(fwidth(e), 1e-4);
-  float near = 1.0 - smoothstep(0.04, 0.12, w);
-  diffuseColor.rgb *= 1.0 - 0.42 * near * (1.0 - smoothstep(0.0, 0.03 + w, e));
-}`,
-      )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42 * (1.0 - smoothstep(0.05, 0.5, uNLNight));')
   })
 }
 

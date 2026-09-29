@@ -13,7 +13,7 @@
 // the railings), and rides the inclines' cabins (Space in a boarding zone; elsewhere Space jumps, onto ledges and box
 // tops); the camera follows it. G again, or a view key, goes back to the views. C (dev) draws the colliders.
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import { useNavigate } from '@tanstack/react-router'
@@ -35,7 +35,7 @@ import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import type { FxSource } from './fx/plan'
 import { Clockwork, soundEvents } from './fx/sound'
 import { hasFx } from './fx/tag'
-import { BUILDING_NAMES, type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, type StageViews, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { BUILDING_NAMES, type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, type Spin, type StageViews, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
 import { STAGE_VIEWS } from './views'
 import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
@@ -135,6 +135,23 @@ function useFxRig(built: BuildingBuilt | null, source: FxSource | null, options:
     return () => out?.rig.dispose()
   }, [out])
   return out
+}
+
+/** a mesh that turns (the spin contract, ./types.ts): a group at its pivot, turned by the angle each frame, the mesh at
+ *  −pivot inside it; the turn holds at 0 while an intro plays or is frozen, and picks up from there */
+function Spinning({ spin, intro, children }: { spin: Spin; intro: Intro; children: React.ReactNode }) {
+  const group = useRef<THREE.Group>(null)
+  const axis = useMemo(() => new THREE.Vector3(...spin.axis).normalize(), [spin])
+  const angle = useRef(0)
+  useFrame((_, dt) => {
+    angle.current = intro.playing || intro.frozen ? 0 : (angle.current + Math.min(dt, 0.1) * spin.rate) % (Math.PI * 2)
+    group.current?.quaternion.setFromAxisAngle(axis, angle.current)
+  })
+  return (
+    <group ref={group} position={spin.pivot}>
+      <group position={[-spin.pivot[0], -spin.pivot[1], -spin.pivot[2]]}>{children}</group>
+    </group>
+  )
 }
 
 const hh = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
@@ -239,6 +256,15 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       stop: () => intro.stop(),
     }
   }, [rig, intro, clock])
+  /** a built mesh, turning if it has a spin */
+  const spun = (m: BuildingBuilt['meshes'][number], k: number, node: React.ReactElement) =>
+    m.spin ? (
+      <Spinning key={k} spin={m.spin} intro={intro}>
+        {node}
+      </Spinning>
+    ) : (
+      node
+    )
   const leaf = useMemo(() => leafMaterial('B'), [])
   const ground = useMemo(groundGeometry, [])
   // the walker (a capsule in the physics world WalkLayer fills from the blueprint) puppets the gardener, so the
@@ -329,13 +355,9 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         {built && (
           <group key={variant} userData={{ perf: 'building' }}>
             {built.meshes.map((m, k) =>
-              rig && fx?.tagged.has(m.geometry) ? (
-                <mesh key={k} geometry={m.geometry} material={m.material} customDepthMaterial={rig.depthFor(m.material)} castShadow receiveShadow />
-              ) : null,
+              rig && fx?.tagged.has(m.geometry) ? spun(m, k, <mesh key={k} geometry={m.geometry} material={m.material} customDepthMaterial={rig.depthFor(m.material)} castShadow receiveShadow />) : null,
             )}
-            <group ref={untagged}>
-              {built.meshes.map((m, k) => (!fx?.tagged.has(m.geometry) ? <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow /> : null))}
-            </group>
+            <group ref={untagged}>{built.meshes.map((m, k) => (!fx?.tagged.has(m.geometry) ? spun(m, k, <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />) : null))}</group>
           </group>
         )}
         {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={views.mid} />}

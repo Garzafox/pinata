@@ -1,6 +1,8 @@
 // PROTOTYPE — Nave Lewis, variant A ("Mosaico oxidado"): the per-kind styling, after Horno 3 L's (horno3/variants/l/
 // kinds.ts, copied, not imported). Each blueprint part is laid by its kind onto the sheets (the kit's Sheet: one mesh
-// each) in its papers (./paint), and a few onto the two custom meshes (./paper: the Domo's mirror, the crowns' mesh):
+// each) in its papers (./paint), and a few onto meshes of their own: the kit's mirror steel (../../../kit/foil: the
+// Domo, its tubes, the globe's continents), the kit's water (../../../kit/water: the pools, the weir's spill) and the
+// crowns' perforated mesh (./paper):
 //   halls      any section: its walls cut into courses (the dark hall behind the glass up to 7.25 m, the pale panels
 //              over it; brick on the annex; glass walls on the landing block), its roof under the sheets
 //   canopies   the roof sheets as slabs in the corrugated paper, their long tiles down the slope; the white ridge caps
@@ -10,21 +12,25 @@
 //              pillars' fine stone grain, hedges, benches
 //   trusses    the entrance crowns: a perforated bronze panel (its own mesh) between a head and a sill frame, the W's
 //              braces 4 cm proud of it; the chimney's ladder with its rungs and brackets
-//   vessels    the Domo's facets and the tubes (the mirror), the tubes' windows; the chimney with its bands; the pots,
+//   vessels    the Domo's facets and the tubes (the foil), the tubes' windows; the chimney with its bands; the pots,
 //              the topiary, the bins, the bollards, the flagpoles, the globe's drum
 //   pipes      the globe's rings as flat corten bands with a hub at each pole; the chains, slung
-//   the rest   floors (their slabs without undersides), the ramp, the rims and tile lines, the columns, the bushes,
+//   floors     their slabs without undersides; the pools' water on the kit's water, and the weir spilling over into the
+//              low channel
+//   the rest   the ramp, the rims and tile lines, the columns, the bushes,
 //              the sign (a crisp print on a bronze board) and the banners
 // Every face is tagged with its part's index and its role (a mullion on a glass box is 'steel', a window 'glass').
 import * as THREE from 'three'
 import { tagPart } from '../../../fx/tag'
+import type { Foil } from '../../../kit/foil'
 import { hallSection, hallW, planeY } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
-import { type Box, type Canopy, type Deck, type Flags, type Hall, type Part, type Pipe, ROLES, SIGN_DEPTH, type Sign, type Truss, type V2, type V3, type Vessel } from '../../../kit/parts'
+import { type Box, type Canopy, type Deck, type Flags, type Hall, type Part, type Pipe, ROLES, SIGN_DEPTH, type Sign, type Truss, type V2, type V3, type Vessel, type Wall } from '../../../kit/parts'
 import { Sheet, add, cross, dot, len, lerp, mul, norm, sub } from '../../../kit/sheet'
 import { signFace } from '../../../kit/sign'
-import { HALL_U, N, UV } from '../../info'
-import { BANNER_ACCENTS, MESH, MIRROR, PAINT, type Paint } from './paint'
+import type { Water } from '../../../kit/water'
+import { AXIS, HALL_U, N, UV } from '../../info'
+import { BANNER_ACCENTS, MESH, PAINT, type Paint } from './paint'
 import type { Tris } from './paper'
 
 export interface Sheets {
@@ -36,10 +42,10 @@ export interface Sheets {
   ground: Sheet
   /** the curtain walls, the clerestory, the risers (see-through near) */
   glass: Sheet
-  /** the pools */
-  water: Sheet
-  /** the Domo, its tubes, the globe's continents */
-  mirror: Tris
+  /** the pools, the weir's spill (the kit's water) */
+  water: Water
+  /** the Domo, its tubes, the globe's continents (the kit's mirror steel) */
+  foil: Foil
   /** the crowns' perforated panels */
   mesh: Tris
   /** meshes with their own material (the sign's print) */
@@ -297,7 +303,7 @@ const LANDS: V2[][] = [
 
 /**
  * A continent: its land shape cut from the canopy's patch between two rings, laid on the sphere (the flat outline
- * triangulated, each triangle split twice and pushed out onto the globe), on the mirror mesh (silver, as the photos').
+ * triangulated, each triangle split twice and pushed out onto the globe), in the kit's mirror steel (silver, as the photos').
  */
 function continent(s: Sheets, p: Canopy, ctx: Ctx) {
   const k = Number(/(\d+)$/.exec(p.id)?.[1] ?? 1) - 1
@@ -318,65 +324,22 @@ function continent(s: Sheets, p: Canopy, ctx: Ctx) {
   }
   for (const f of faces) {
     for (const [a, b, d] of split([land[f[0]!]!, land[f[1]!]!, land[f[2]!]!], 2)) {
-      const [A, B, D] = [at(a), at(b), at(d)]
-      const n = norm(sub(centre(A, B, D), c))
-      s.mirror.tri(A, B, D, mirrorColor(n, centre(A, B, D)).multiplyScalar(1.06))
+      s.foil.tri([at(a), at(b), at(d)].map((q) => new THREE.Vector3(...q)))
     }
   }
 }
 
-// ── the mirror: the Domo, its tubes ──────────────────────────────────────────────────────────────────────────────
+// ── the mirror steel: the Domo, its tubes ────────────────────────────────────────────────────────────────────────
 
-const hash = (q: V3) => {
-  const x = Math.sin(q[0] * 12.9898 + q[1] * 78.233 + q[2] * 37.719) * 43758.5453
-  return x - Math.floor(x)
-}
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
-
-/** what a mirror facet facing n sees: the sky over it, the horizon's haze, the trees and the plaza under it, the nave's
- *  rust roof low on the side facing it; each panel a little off its neighbours */
-function mirrorColor(n: V3, at: V3) {
-  const ny = n[1]
-  const c = col(MIRROR.ground)
-  if (ny > 0.3) c.set(MIRROR.skyLow).lerp(col(MIRROR.sky), smooth(0.3, 0.8, ny))
-  else if (ny > 0.06) c.set(MIRROR.horizon).lerp(col(MIRROR.skyLow), smooth(0.06, 0.3, ny))
-  else if (ny > -0.2) c.set(MIRROR.trees).lerp(col(MIRROR.horizon), smooth(-0.2, 0.06, ny))
-  const south = -dot(n, V_DIR)
-  if (ny < 0.28 && ny > -0.3) c.lerp(col(MIRROR.roof), 0.32 * smooth(0.25, 0.8, south) * (1 - smooth(0.1, 0.28, ny)))
-  return c.multiplyScalar(0.9 + 0.14 * hash(at))
-}
-
-/** the Domo's facets (the massing's staggered lathe: the geodesic's triangles), each coloured by what it sees, with
- *  its seams (barycentric) */
+/** the Domo: the massing's staggered lathe (the geodesic's triangles), each facet flat foil mirroring the painted sky */
 function domo(s: Sheets, p: Vessel) {
-  const [piece] = piecesOf(p)
-  const mid: V3 = add(p.at, [0, 7, 0])
-  for (const [a, b, c] of trisOf(piece!.geometry)) {
-    const nn = normalOf(a, b, c)
-    if (len(nn) < 1e-9 || nn[1] / len(nn) < -0.9) continue
-    const m = centre(a, b, c)
-    const [q, r] = dot(nn, sub(m, mid)) < 0 ? [c, b] : [b, c]
-    const n = dot(nn, sub(m, mid)) < 0 ? mul(norm(nn), -1) : norm(nn)
-    s.mirror.tri(a, q, r, mirrorColor(n, m), { bary: [1, 0, 0, 0, 1, 0, 0, 0, 1] })
-  }
+  s.foil.sphere(p)
 }
 
-/** a tube: its capsule's facets (no seams), and its band of little windows along each side (glass), 5 a side */
+/** a tube: a smooth foil capsule with its joints, and its band of little windows along each side (glass), 5 a side */
 function tube(s: Sheets, p: Vessel) {
-  const [piece] = piecesOf(p)
+  s.foil.tube(p)
   const a = norm(p.axis!)
-  const axisAt = (q: V3) => add(p.at, a, dot(sub(q, p.at), a))
-  for (const [x, y, z] of trisOf(piece!.geometry)) {
-    const nn = normalOf(x, y, z)
-    if (len(nn) < 1e-9) continue
-    const m = centre(x, y, z)
-    const out = norm(sub(m, axisAt(m)))
-    const [q, r] = dot(nn, out) < 0 ? [z, y] : [y, z]
-    s.mirror.tri(x, q, r, mirrorColor(out, m))
-  }
   const R = Math.max(...p.profile.map(([r]) => r))
   const L = p.profile[p.profile.length - 1]![1]
   const side = norm(cross(a, [0, 1, 0]))
@@ -425,7 +388,12 @@ function vessel(s: Sheets, p: Vessel, ctx: Ctx) {
   if (id.startsWith('bollard')) return lathe(s.ground, p.at, p.profile, 4, () => PAINT.corten, p.yaw ?? 0)
   if (id === 'globe-base') {
     lathe(s.ground, p.at, p.profile, 16, () => PAINT.corten)
-    return globeHubs(s, ctx)
+    // (the hubs belong to the first ring, so they turn with the globe: ../a.ts splits it out to spin)
+    const ring = ctx.parts.findIndex((q) => q.id === 'globe-ring-1')
+    s.ground.tag(ring, 'rust')
+    globeHubs(s, ctx)
+    s.ground.tag(ctx.parts.indexOf(p), p.role)
+    return
   }
   lathe(p.group === 'P6' || p.group === 'P7' || p.group === 'P8' ? s.ground : s.hall, p.at, p.profile, Math.min(p.sides ?? 10, 10), () => PAINT.corten)
 }
@@ -760,14 +728,48 @@ function deckPaint(p: Deck): Paint {
 }
 
 function deck(s: Sheets, p: Deck) {
+  // the water's surface only (its sides stand in the rims), on a grid squared to the nave
+  if (p.id.startsWith('water')) return void s.water.pool(p.outline, p.y, { yaw: AXIS })
   const [piece] = piecesOf(p)
-  if (p.id.startsWith('water')) {
-    s.water.use(PAINT.water, FRAME)
-    lay(s.water, piece!.geometry, true)
-    return
-  }
   s.ground.use(deckPaint(p), FRAME)
   lay(s.ground, piece!.geometry, true)
+}
+
+/** a point's inside a polygon (x, z) */
+function inside(q: V2, poly: V2[]) {
+  let c = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i]!, poly[j]!]
+    if (a[1] > q[1] !== b[1] > q[1] && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c
+  }
+  return c
+}
+
+/**
+ * The weir spilling (a wall across the fountain's east end, the upper pool west of it, the low channel east): the
+ * kit's spill over its crest, along the stretch of it the upper water reaches, 6 cm clear of the rim and the kerb at
+ * its ends.
+ */
+function weir(s: Sheets, p: Wall, ctx: Ctx) {
+  const upper = byId(ctx, 'water-fountain') as Deck | undefined
+  const low = ctx.parts.filter((q): q is Deck => q.kind === 'deck' && q.id.startsWith('water-fountain-low'))
+  if (!upper || !low.length) return
+  const L = Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1])
+  const e: V2 = [(p.to[0] - p.from[0]) / L, (p.to[1] - p.from[1]) / L]
+  const back: V2 = [-U_DIR[0], -U_DIR[2]]
+  const at = (t: number, o: number): V2 => [p.from[0] + e[0] * t + back[0] * o, p.from[1] + e[1] * t + back[1] * o]
+  // the stretch the upper water reaches, just upstream of the wall
+  let [t0, t1] = [Infinity, -Infinity]
+  for (let t = 0; t <= L; t += 0.02) {
+    if (!inside(at(t, p.thick / 2 + 0.05), upper.outline)) continue
+    t0 = Math.min(t0, t)
+    t1 = Math.max(t1, t)
+  }
+  if (!(t1 > t0)) return
+  const mid = at((t0 + t1) / 2, -p.thick / 2 - 0.3)
+  const below = low.find((q) => inside(mid, q.outline)) ?? low[0]!
+  s.water.role('glass').weir({ from: at(t0 + 0.06, 0), to: at(t1 - 0.06, 0), crest: p.height, thick: p.thick, upper: upper.y, lower: below.y, toward: [U_DIR[0], U_DIR[2]] })
+  s.water.role(p.role)
 }
 
 // ── the map ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -775,7 +777,7 @@ function deck(s: Sheets, p: Deck) {
 /** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
 export function stylePart(s: Sheets, ctx: Ctx, p: Part, index: number) {
   for (const sh of [s.hall, s.roof, s.ground, s.glass, s.water]) sh.tag(index, p.role)
-  s.mirror.tag(index, p.role)
+  s.foil.tag(index, p.role)
   s.mesh.tag(index, p.role)
   const extras = s.extra.length
   const ground = p.group === 'P6' || p.group === 'P7' || p.group === 'P8'
@@ -815,6 +817,7 @@ export function stylePart(s: Sheets, ctx: Ctx, p: Part, index: number) {
       const paint = p.role === 'bluegrey' ? PAINT.navy : p.role === 'concrete' ? PAINT.rim : PAINT.wall
       const sheet = ground ? s.ground : s.hall
       for (const pc of piecesOf(p)) lay(sheet.use(paint, FRAME), pc.geometry, p.id.startsWith('fountain-tiles'))
+      if (p.id.startsWith('fountain-weir-')) weir(s, p, ctx)
       break
     }
     case 'beam':

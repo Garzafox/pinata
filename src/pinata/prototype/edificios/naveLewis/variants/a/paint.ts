@@ -70,25 +70,12 @@ export const PAINT = {
   topiary: { tile: [0.3, 0.24], color: '#5b8d40', alt: '#4d7c38', share: 0.5, spread: 0.06, gap: 0.78 },
   /** the white pots and flagpoles */
   pot: { tile: [0.3, 0.25], color: '#f4f1ea', alt: '#ebe7de', share: 0.3, spread: 0.02, gap: 0.92 },
-  /** the pools' water (glossy paper, a straight grid) */
-  water: { tile: [2.0, 2.0], color: '#6d9fb6', alt: '#6598af', share: 0.4, spread: 0.03, gap: 0.93 },
 } satisfies Record<string, Paint>
 
 export type PaintKey = keyof typeof PAINT
 
 /** the exhibition banners' accents (Teotihuacan's magenta, Einstein's green) */
 export const BANNER_ACCENTS = ['#c2407e', '#e0a53a', '#6cbf4a', '#c2407e']
-
-/** the Domo's mirror, by what its facets see (./mirror): the sky, the horizon's haze, the trees, the plaza, the nave's
- *  roof on the side facing it */
-export const MIRROR = {
-  sky: '#f3f7fb',
-  skyLow: '#d7e2ec',
-  horizon: '#aeb9c1',
-  trees: '#4c5a4a',
-  ground: '#6c6b66',
-  roof: '#b36d4f',
-}
 
 /** the crowns' perforated bronze mesh */
 export const MESH = '#6a4c34'

@@ -33,9 +33,29 @@ export const LOOKS = ['photo', 'storybook'] as const
 // A material a variant writes as a custom ShaderMaterial includes FX_CHUNKS and fxUniforms (fx/patch.ts) itself. A mesh
 // without aPart renders as before (hidden while an intro plays); one sharing a patched material gets aPart = −1.
 
+// ── the spin contract (kit/spin.ts) ─────────────────────────────────────────────────────────────────────────────
+// A variant may hand back meshes that turn (a sculpture: Nave Lewis's corten globe): such a mesh carries `spin`, and
+// whoever draws the building turns it about `pivot` (its own frame's coordinates) round `axis` at `rate`, every frame
+// without allocating. `kit/spin.ts` `splitSpin(meshes, PARTS, which, { period })` moves some parts' triangles into turning
+// meshes of their own. The turn is the mesh's object transform, so the fx still work on it: the intros move the rest
+// pose and the night reads the world position. While an intro plays (or is frozen) the turn holds at 0, and it picks up
+// from there once the building is up.
+//   - The stage (Edificios.tsx) applies it.
+//   - The park must too: Landmark.tsx should wrap a mesh with `spin` in a group at `pivot` turned by the angle, the mesh
+//     at −pivot inside it, under the landmark's own transform (not yet: Nave Lewis isn't placed).
+export interface Spin {
+  /** the point it turns about, in the building's frame */
+  pivot: [number, number, number]
+  /** the axis it turns round (unit) */
+  axis: [number, number, number]
+  /** radians a second (a turn in 50 s: 2π / 50) */
+  rate: number
+}
+
 export interface BuildingBuilt {
-  /** the parts, drawn as they are; built at the origin (the building's centre), ground at y = 0, north −z, east +x */
-  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material }[]
+  /** the parts, drawn as they are; built at the origin (the building's centre), ground at y = 0, north −z, east +x;
+   *  a mesh with `spin` turns (the spin contract above) */
+  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material; spin?: Spin }[]
   triangles: number
 }
 
