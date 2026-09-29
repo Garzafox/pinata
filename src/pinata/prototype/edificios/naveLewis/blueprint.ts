@@ -34,11 +34,14 @@
 //   face: the aerials). Pabellón 2 is OSM's south block in the east half; the Lewis chimney (OSM node 3521729088) stands
 //   in the walled yard at its east end, where OSM's outline wraps it, with its ladder down to its foot.
 // - The ground: the south plaza with the globe in its pool, bollards, the "1" totem, topiary pots and the red-brown
-//   paving in front of the main box; the north lobe round the Domo, the Domo on a ring of lawn, and east of it the
-//   fountain: a raised concrete platform (the user's rectangle, 0.95 m, a little over the water) wrapped on its west,
-//   south and north by a U-shaped channel, the wide south arm spilling over its weir into a lower basin, and a ramp
-//   down to the plaza on its east, the granite benches along it (domo-tubes-fountain.webp); the rust stone disc to its
-//   north-west; the north-west plaza; lawn strips along the north porch, hedge beds at the west entrance and the east
+//   paving in front of the main box; the north lobe round the Domo, the Domo on a ring of lawn; north of the nave's
+//   east half the fountain (measured off fountain-satellite.webp and OSM's footways round it): a long pool parallel to
+//   the nave, a pale platform along its middle from 54 m in, out over its weir and low channel to a dark grey ramp down
+//   to the plaza, a blue-and-white tiled panel at its west end, white stone pillars (square posts with cube caps, of
+//   varying heights) in rows round its rims, on the platform and in a dense block between the ramp and the nave, low
+//   stone benches between some (fountain-pillars-*.png), the rust stone disc beyond its north rim, a lawn strip with
+//   trees and a hedge between it and the nave, a lawn to its north; the north-west plaza; lawn strips along the north
+//   porch, hedge beds at the west entrance and the east
 //   gable, the lawn west of the globe (its trees are the park's); round slatted corten bins; the paths (the main
 //   approach up from the south on u ≈ −10, an east–west walk, the Maestranza path along the east gable); the round
 //   Foro al aire libre to the south-east (site plan).
@@ -64,7 +67,7 @@ export const GROUPS: Record<NLGroup, string> = {
   P3: 'the three entrance boxes, their mesh crowns, the sign and the banners',
   P4: 'Pabellón 2, the NW annex, the glass box, the Lewis chimney',
   P5: 'the Domo, its two tubes and their landing block',
-  P6: 'the globe and its pool, the fountain round its raised platform and ramp, its weir, the stone disc',
+  P6: 'the globe and its pool, the long fountain with its raised platform and ramp, its weir, its tiled panel and its pillars, the stone disc',
   P7: 'the plazas, the red paving, the lawns and hedge beds, the paths and the Foro al aire libre',
   P8: 'the street furniture: bollards and chains, the totem, pots, bins, bushes, flagpoles, benches',
 }
@@ -131,6 +134,12 @@ const PAINT = {
   hedge: '#4c7b3b',
   /** the granite benches */
   granite: '#b8b1a6',
+  /** the fountain's white stone pillars, its pale platform, its dark grey ramp, the tiled panel's white and navy */
+  stone: '#f2efe8',
+  platform: '#e2ddd2',
+  ramp: '#6c6f72',
+  tile: '#e9eff6',
+  navy: '#262f5c',
 } as const
 /** how polished the Domo's mirror steel is (the massing's glint) */
 const SHINE = 0.8
@@ -427,7 +436,13 @@ function domo(): Part[] {
   ]
 }
 
-// ── P6 · the globe and its pool, the reflecting pool and its weir, the stone disc ────────────────────────────────
+/** paving's top (m): every floor's, the forum's terraces above it; the red paving and the lawns lie on it, each 6 cm or
+ *  more over it (never flush) */
+const PAVE = 0.1
+const RED = PAVE + 0.06
+const LAWN = PAVE + 0.07
+
+// ── P6 · the globe and its pool, the fountain, its pillars, the stone disc ───────────────────────────────────────
 
 /** a rectangular basin: its rim walls (h tall, 0.3 thick, on the rectangle's lines, `skip` naming sides another basin's
  *  wall closes) and its water WATER_DROP under the rim, filling the inside */
@@ -446,49 +461,168 @@ const R_GLOBE = 3.6
 const R_RING = 0.15
 const BASE: [number, number] = [0.8, 0.6]
 
-/** the fountain east of the Domo (domo-tubes-fountain.webp, and the user's rectangle): its raised platform (u, v, top),
- *  the channel's outer walls' lines (west, south, north), where the channel and the platform end in the east, the
- *  channel's rim and walls' thickness, the ramp's run east */
-const FOUNT = { u0: 7.0, u1: 22.5, v0: 47.0, v1: 55.0, top: 0.95 }
-const CH = { w: 3.8, s: 37.0, n: 58.0 }
-const RIM = 0.8
+/**
+ * The fountain north of the nave's east half, measured off fountain-satellite.webp (a top-down with the nave's roof along
+ * its bottom: 11.8 px a metre at 2×, from the roof's 15.2 m segments and its 15 m aisle, the frame turned onto the
+ * nave's; north up) and cross-checked with OSM's footways, which run round its rims (v 37 and 56.5, u 36) and along its
+ * platform (v 46.5, to u 107): a long pool parallel to the nave, 55.6 × 21.6 m (u 37.2…92.8, v 36.2…57.8), 15 m clear
+ * of the porch's eave, a lawn strip between; a weir 4 m in from its east end over a low channel; a pale platform 5 m
+ * wide (v 44…49) running from 54 m in (u 54) out past the east end, where it comes down to the plaza as a dark grey ramp
+ * 14 m long (to u 106.8); a blue-and-white tiled panel 7.3 × 19 m at its west end (u 29.4…36.7, v 38.5…57.5); the
+ * white stone pillars in rows round its rims, on the platform's west part and in a dense block between the ramp and the
+ * nave (u 94…115, v 23…42; the satellite's white rows, and fountain-pillars-from-nave.png).
+ */
+const POOL = { u0: 37.2, u1: 92.8, v0: 36.2, v1: 57.8 }
+/** the weir's line (u), the rims' height (the water 6 cm under), the low channel's rim east of the weir */
+const WEIR = 88.8
+const RIM = 0.45
+const LOW_RIM = 0.25
+/** the platform: from u0 in the pool out to the pool's east rim, v0…v1, its top (0.65 m over the paving, 0.36 over the
+ *  water); its kerbs in the water along its sides stand 15 cm under its top */
+const PLAT = { u0: 54, v0: 44.0, v1: 49.0, top: 0.75 }
+const KERB = PLAT.top - 0.15
+/** the ramp's foot (u): 0.59 m down over 14 m (2.4°) */
+const RAMP_END = 106.8
+/** the tiled panel (u0, v0, u1, v1): three square-ish cells along v, a navy X in each */
+const TILES: R4 = [29.4, 38.5, 36.7, 57.5]
+/** the rims' and kerbs' thickness */
 const T = 0.3
-const RAMP = 7.0
 
 /**
- * The fountain: a raised concrete platform a little over the water, wrapped on its west, south and north by a U-shaped
- * channel (the south arm the wide reflecting pool, spilling over its weir, the east wall, into a lower basin), and a
- * ramp down to the plaza on its east. The channel's outer walls stand on its lines; the platform's kerbs stand in the
- * water against its sides (their tops 15 cm under its top); the walls meet end to face, never overlapping flush.
+ * The fountain: the long pool's rim walls round the upper water, the weir across its east end (either side of the
+ * platform) with a low channel beyond it, the platform on its kerbs, standing out of the water from 54 m in and running
+ * on over the weir and the channel to the dark grey ramp down to the plaza; the tiled panel at the west end. The walls
+ * meet end to face, never overlapping flush; each water sits 6 cm under the rims round it.
  */
 function fountain(): Part[] {
   const g = 'P6'
   const h = T / 2
-  const { u0, u1, v0, v1, top } = FOUNT
+  const { u0, u1, v0, v1 } = POOL
   const w = (id: string, a: number, b: number, c: number, d: number, ht = RIM) => wall(`fountain-${id}`, g, 'concrete', a, b, c, d, ht, T)
+  const [ks, kn] = [PLAT.v0 - T, PLAT.v1 + T]
   const parts: Part[] = [
-    floor('fountain-platform', g, 'concrete', rectUV(u0, v0, u1, v1), top),
-    // the channel's outer walls, and its east ends: the weir (the south arm's) and the north arm's end
-    w('rim-w', CH.w, CH.s - h, CH.w, CH.n + h),
-    w('rim-s', CH.w + h, CH.s, u1 - h, CH.s),
-    w('rim-n', CH.w + h, CH.n, u1 - h, CH.n),
-    w('weir', u1, CH.s - h, u1, v0 - T),
-    w('rim-e', u1, v1 + T, u1, CH.n + h),
-    // the platform's kerbs, in the water against its west, south and north sides
-    w('kerb-w', u0 - h, v0 - T, u0 - h, v1 + T),
-    w('kerb-s', u0, v0 - h, u1 + h, v0 - h),
-    w('kerb-n', u0, v1 + h, u1 + h, v1 + h),
-    // the water: the U between the walls' inner faces and the kerbs, 6 cm under the rims
-    paint(floor('water-fountain', g, 'glass', [[CH.w + h, CH.s + h], [u1 - h, CH.s + h], [u1 - h, v0 - T], [u0 - T, v0 - T], [u0 - T, v1 + T], [u1 - h, v1 + T], [u1 - h, CH.n - h], [CH.w + h, CH.n - h]], RIM - 0.06), PAINT.water),
-    // the lower basin the south arm spills into, east of the weir (its west side is the weir)
-    ...basin('fountain-low', g, [u1, CH.s, u1 + 3.8, v0 - h], 0.35, ['w']),
-    // the ramp down to the plaza, east of the platform: 0.95 m over 7 m (6.4°), its foot 6 cm over the paving
+    paint(floor('fountain-platform', g, 'concrete', rectUV(PLAT.u0, PLAT.v0, u1, PLAT.v1), PLAT.top), PAINT.platform),
+    // the pool's rims (west, south, north) to the weir
+    w('rim-w', u0, v0 - h, u0, v1 + h),
+    w('rim-s', u0 + h, v0, WEIR - h, v0),
+    w('rim-n', u0 + h, v1, WEIR - h, v1),
+    // the weir either side of the platform, from the rims to its kerbs
+    w('weir-s', WEIR, v0 - h, WEIR, ks),
+    w('weir-n', WEIR, kn, WEIR, v1 + h),
+    // the low channel's rims beyond the weir
+    w('low-s', WEIR + h, v0, u1 + h, v0, LOW_RIM),
+    w('low-n', WEIR + h, v1, u1 + h, v1, LOW_RIM),
+    w('low-e-s', u1, v0 + h, u1, ks, LOW_RIM),
+    w('low-e-n', u1, kn, u1, v1 - h, LOW_RIM),
+    // the platform's kerbs, in the water against its west, south and north sides, out to the channel's east rim
+    w('kerb-w', PLAT.u0 - h, ks, PLAT.u0 - h, kn, KERB),
+    w('kerb-s', PLAT.u0, PLAT.v0 - h, u1 + h, PLAT.v0 - h, KERB),
+    w('kerb-n', PLAT.u0, PLAT.v1 + h, u1 + h, PLAT.v1 + h, KERB),
+    // the upper water: the pool's inside less the platform and its kerbs, 6 cm under the rims
+    paint(floor('water-fountain', g, 'glass', [[u0 + h, v0 + h], [WEIR - h, v0 + h], [WEIR - h, ks], [PLAT.u0 - T, ks], [PLAT.u0 - T, kn], [WEIR - h, kn], [WEIR - h, v1 - h], [u0 + h, v1 - h]], RIM - 0.06), PAINT.water),
+    // the channel's water, either side of the platform
+    paint(floor('water-fountain-low-s', g, 'glass', rectUV(WEIR + h, v0 + h, u1 - h, ks), LOW_RIM - 0.06), PAINT.water),
+    paint(floor('water-fountain-low-n', g, 'glass', rectUV(WEIR + h, kn, u1 - h, v1 - h), LOW_RIM - 0.06), PAINT.water),
+    // the ramp down to the plaza, on from the platform past the pool's east end, its foot 6 cm over the paving
     {
-      kind: 'slope', id: 'fountain-ramp', group: g, role: 'concrete', holes: [],
-      outline: [P(u1, v0), P(u1 + RAMP, v0), P(u1 + RAMP, v1), P(u1, v1)],
-      plane: [N(u1, top, v0), N(u1 + RAMP, PAVE + 0.06, v0), N(u1, top, v1)],
+      kind: 'slope', id: 'fountain-ramp', group: g, role: 'concrete', paint: PAINT.ramp, holes: [],
+      outline: [P(u1, PLAT.v0), P(RAMP_END, PLAT.v0), P(RAMP_END, PLAT.v1), P(u1, PLAT.v1)],
+      plane: [N(u1, PLAT.top, PLAT.v0), N(RAMP_END, PAVE + 0.06, PLAT.v0), N(u1, PLAT.top, PLAT.v1)],
     },
   ]
+  // the tiled panel at the west end: white tiles 8 cm over the paving, a navy frame and cell lines 6 cm proud of them,
+  // and a navy X across each cell (its two bars 12 and 18 cm proud, so where they cross nothing lies flush)
+  const [a0, b0, a1, b1] = TILES
+  const TY = PAVE + 0.08
+  parts.push(paint(floor('fountain-tiles', g, 'white', rectUV(a0, b0, a1, b1), TY), PAINT.tile))
+  const line = (id: string, p: number, q: number, r: number, s: number, up: number) => parts.push(paint(wall(`fountain-tiles-${id}`, g, 'bluegrey', p, q, r, s, TY + up, T), PAINT.navy))
+  // (the frame 6 cm in from the tiles' edge, so its outer faces never lie flush on the tiles' sides)
+  const e = 0.06
+  const [i0, i1] = [a0 + e + T, a1 - e - T]
+  line('w', a0 + e + h, b0 + e, a0 + e + h, b1 - e, 0.06)
+  line('e', a1 - e - h, b0 + e, a1 - e - h, b1 - e, 0.06)
+  line('s', i0, b0 + e + h, i1, b0 + e + h, 0.06)
+  line('n', i0, b1 - e - h, i1, b1 - e - h, 0.06)
+  const cell = (b1 - b0) / 3
+  for (let k = 1; k < 3; k++) line(`line-${k}`, i0, b0 + k * cell, i1, b0 + k * cell, 0.06)
+  for (let k = 0; k < 3; k++) {
+    const [c0, c1] = [b0 + k * cell + e + h, b0 + (k + 1) * cell - e - h]
+    line(`x-${k + 1}a`, i0, c0, i1, c1, 0.12)
+    line(`x-${k + 1}b`, i1, c0, i0, c1, 0.18)
+  }
+  return parts
+}
+
+/** the white stone pillars: a square post PILLAR wide, 1.2–1.9 m tall (varying, as the photos'), a small cube cap on it */
+const PILLAR = 0.55
+const CAP_W = 0.3
+const CAP_H = 0.28
+/** the fountain's rows of pillars: [row, u, v, rise from the paving (the platform's on it), count, step along u (or v)] */
+type Row = { id: string; u: number; v: number; y: number; n: number; du: number; dv: number }
+const PILLAR_ROWS: Row[] = [
+  // two staggered rows along the pool's south rim, the walk between them and the hedge (fountain-pillars-disc.webp)
+  { id: 'a', u: 39.5, v: v0Row(POOL.v0, -1), y: PAVE, n: 20, du: 2.5, dv: 0 },
+  { id: 'b', u: 40.75, v: 34.2, y: PAVE, n: 10, du: 5, dv: 0 },
+  // along the north rim
+  { id: 'c', u: 40, v: v0Row(POOL.v1, 1), y: PAVE, n: 13, du: 4, dv: 0 },
+  // across the west end, west of the tiles
+  { id: 'w', u: 24, v: 40, y: PAVE, n: 6, du: 0, dv: 3 },
+  // on the platform's west part, three rows (the satellite's striped west end of the pale strip)
+  ...[44.9, 46.5, 48.1].map((v, k) => ({ id: `p${k + 1}`, u: 55.5, v, y: PLAT.top, n: 5, du: 2.5, dv: 0 })),
+  // the dense block between the ramp and the nave (the satellite's white rows, fountain-pillars-dusk.png)
+  { id: 'd1', u: 95.5, v: 42.2, y: PAVE, n: 7, du: 3, dv: 0 },
+  { id: 'd2', u: 98, v: 38.0, y: PAVE, n: 4, du: 3, dv: 0 },
+  { id: 'd3', u: 96.5, v: 31.0, y: PAVE, n: 5, du: 3, dv: 0 },
+  { id: 'd4', u: 98, v: 28.2, y: PAVE, n: 4, du: 3, dv: 0 },
+  { id: 'd5', u: 99.5, v: 25.4, y: PAVE, n: 3, du: 3, dv: 0 },
+  { id: 'd6', u: 95.5, v: 23.0, y: PAVE, n: 6, du: 3, dv: 0 },
+]
+/** a rim row's line: 0.6 m clear of the rim's outer face, on the side s */
+function v0Row(rim: number, s: 1 | -1) {
+  return rim + s * (T / 2 + 0.33 + PILLAR / 2)
+}
+/** the low stone benches between pillars: [row, the gaps (0 = between its first two) they sit in] */
+const BENCH_ROWS: [string, number[]][] = [
+  ['a', [0, 2, 5, 7, 10, 12, 15, 17]],
+  ['c', [1, 3, 5, 7, 9]],
+  ['w', [0, 2, 4]],
+  ['d1', [1, 3, 5]],
+  ['d3', [0, 2]],
+]
+const BENCH: [number, number, number] = [1.6, 0.42, 0.5]
+
+/** a pillar's height: 1.2–1.9 m, the same every build */
+const pillarH = (k: number) => {
+  const x = Math.sin(k * 12.9898 + 4.1) * 43758.5453
+  return 1.2 + 0.7 * (x - Math.floor(x))
+}
+
+function pillars(): Part[] {
+  const parts: Part[] = []
+  let k = 0
+  for (const r of PILLAR_ROWS) {
+    for (let i = 0; i < r.n; i++) {
+      const [u, v] = [r.u + i * r.du, r.v + i * r.dv]
+      const hgt = pillarH(k++)
+      const [p, c] = [PILLAR / 2, CAP_W / 2]
+      parts.push(paint(box(`pillar-${r.id}-${i + 1}`, 'P6', 'white', [u - p, v - p, u + p, v + p], r.y, hgt), PAINT.stone))
+      parts.push(paint(box(`pillar-${r.id}-${i + 1}-cap`, 'P6', 'white', [u - c, v - c, u + c, v + c], r.y + hgt, CAP_H), PAINT.stone))
+    }
+  }
+  return parts
+}
+
+function benches(): Part[] {
+  const parts: Part[] = []
+  let n = 0
+  for (const [id, gaps] of BENCH_ROWS) {
+    const r = PILLAR_ROWS.find((q) => q.id === id)!
+    for (const i of gaps) {
+      const [u, v] = [r.u + (i + 0.5) * r.du, r.v + (i + 0.5) * r.dv]
+      const [lu, lv] = r.du ? [BENCH[0], BENCH[2]] : [BENCH[2], BENCH[0]]
+      parts.push(paint(box(`bench-${++n}`, 'P8', 'concrete', [u - lu / 2, v - lv / 2, u + lu / 2, v + lv / 2], r.y, BENCH[1]), PAINT.granite))
+    }
+  }
   return parts
 }
 
@@ -511,19 +645,16 @@ function water(): Part[] {
   for (const [k, i, a, b] of [[1, 0, -10, 45], [2, 2, -35, 25], [3, 3, 10, 55]] as const) {
     parts.push(paint(sheet(`globe-continent-${k}`, g, 'bluegrey', [on(th(i), a * deg), on(th(i + 1), a * deg), on(th(i + 1), b * deg), on(th(i), b * deg)], 0.04), PAINT.silver))
   }
-  parts.push(...fountain())
-  // the big rust stone disc standing on its edge, facing east, north-west of the fountain
-  parts.push(lathe('stone-disc', g, 'rust', N(-0.35, 2.3, 59), [[0, 0], [2.3, 0], [2.3, 0.7], [0, 0.7]], 20, { axis: N(1, 0, 0), paint: PAINT.corten }))
+  parts.push(...fountain(), ...pillars())
+  // the big rust stone disc standing on its edge beyond the north rim, its faces turned south-west and north-east (seen
+  // nearly face-on across the pool in fountain-pillars-disc.webp, and obliquely from the east in domo-tubes-fountain)
+  const d = Math.SQRT1_2
+  parts.push(lathe('stone-disc', g, 'rust', N(50 - 0.35 * d, 2.3, 62.2 - 0.35 * d), [[0, 0], [2.3, 0], [2.3, 0.7], [0, 0.7]], 20, { axis: N(d, 0, d), paint: PAINT.corten }))
   return parts
 }
 
 // ── P7 · the plazas, the paths and the Foro al aire libre ────────────────────────────────────────────────────────
 
-/** paving's top (m): every floor's, the forum's terraces above it; the red paving and the lawns lie on it, each 6 cm or
- *  more over it (never flush) */
-const PAVE = 0.1
-const RED = PAVE + 0.06
-const LAWN = PAVE + 0.07
 /** a hedge's height and width */
 const HEDGE: [number, number] = [0.8, 0.5]
 /** the forum's centre (u, v), its floor's radius */
@@ -533,13 +664,14 @@ function ground(): Part[] {
   const g = 'P7'
   const vg = VG + 0.3
   const parts: Part[] = [
-    // the north lobe round the Domo, from under the porch out ~56 m (the site plan's bulge)
-    floor('plaza-north', g, 'concrete', [[-62, vg], [42, vg], ...arc(-10, vg, 52, 56, 0, Math.PI, 24).slice(1, -1)], PAVE),
+    // the north plaza, one floor (no seam to glint): the lobe round the Domo from under the porch out ~56 m (the site
+    // plan's bulge), and east of u 24 the fountain's plaza (fountain-satellite.webp), out past the pool to the walk
+    // north of its lawn and round the east gable
+    floor('plaza-north', g, 'concrete', [[-62, vg], [126, vg], [126, 77], [47, 77], [47, 62], [24, 62], ...arc(-10, vg, 52, 56, Math.acos(34 / 52), Math.PI, 20).slice(0, -1)], PAVE),
     // the concrete plazas north-west (round the annex) and west (the west entrance)
     floor('plaza-nw', g, 'concrete', rectUV(-125, vg, -62, 60), PAVE),
     floor('plaza-west', g, 'concrete', rectUV(-160, -30, -125, 60), PAVE),
-    // the paved porch walk east of the lobe, and on round the east gable
-    floor('path-north', g, 'concrete', rectUV(42, vg, 126, 24), PAVE),
+    // the paved walk on round the east gable
     floor('path-east', g, 'concrete', rectUV(121, -57, 126, vg), PAVE),
     // the south entrance plaza, the approach from the south, the east–west walk
     floor('plaza-south', g, 'concrete', rectUV(-70, -50, 22, VS - 0.3), PAVE),
@@ -567,7 +699,11 @@ function ground(): Part[] {
   const gapA = -Math.PI / 2
   lawn('domo', [...arc(DOMO[0], DOMO[1], 11.8, 11.8, gapA + 0.32, gapA + 2 * Math.PI - 0.32, 40), ...arc(DOMO[0], DOMO[1], 8.4, 8.4, gapA + 2 * Math.PI - 0.32, gapA + 0.32, 40)])
   lawn('n-1', rectUV(-88, 22.3, -22, 26))
-  lawn('n-2', rectUV(12, 22.3, 60, 26))
+  lawn('n-2', rectUV(12, 22.3, 36, 26))
+  // the fountain's lawns: the strip between the pool and the nave, the lawn north of the pool, its east end cut on the
+  // slant by the walk (fountain-satellite.webp)
+  lawn('fountain-s', rectUV(37.5, 22.4, 93.4, 32.2))
+  lawn('fountain-n', [[57, 61.5], [103.5, 61.5], [94.3, 71.2], [57, 71.2]])
   lawn('s-w', rectUV(-69, -46, -52, -22))
   lawn('w-1', rectUV(-152, -27, -136, -15))
   lawn('w-2', rectUV(-152, 7.5, -136, 19.5))
@@ -582,6 +718,10 @@ function ground(): Part[] {
     hedge(`w${k}-e`, u1 - hw, v0 + hw, u1, v1 - hw)
   }
   hedge('e', 127.5, -44, 127.5 + hw, -6)
+  // the fountain's hedges: along the south lawn's pool side (beyond the pillars along the walk), and along the north
+  // lawn's
+  hedge('fountain-s', 37.5, 32.2 - hw, 93.4, 32.2)
+  hedge('fountain-n', 57, 61.5, 103.5 - 0.1, 61.5 + hw)
   return parts
 }
 
@@ -627,7 +767,7 @@ function furniture(): Part[] {
   // foot, under the north porch, by the landing block, at the east box
   const bins: [number, number, number][] = [
     [-12.2, -36.6, PAVE], [1.6, -26.6, RED], [-49, -37.2, PAVE], [-140.5, -9.8, RED],
-    [31, 45.6, PAVE], [13.5, 19.6, PAVE], [-24, 27.5, PAVE], [123.5, -42, PAVE],
+    [27.5, 34.5, PAVE], [13.5, 19.6, PAVE], [-24, 27.5, PAVE], [123.5, -42, PAVE],
   ]
   bins.forEach(([u, v, y], k) => parts.push(lathe(`bin-${k + 1}`, g, 'rust', N(u, y, v), BIN, 10, { paint: PAINT.corten })))
   // bushes in the beds: in the west hedge beds, the east bed, the lawn west of the globe's pool, round the Domo
@@ -636,12 +776,15 @@ function furniture(): Part[] {
     [130.5, -38, 0.9], [131.5, -26, 1.1], [130.5, -14, 0.9],
     [-66, -26, 1.0], [-55.5, -29, 0.8],
     [2.1, 44.1, 0.8], [-3.2, 53.3, 0.9], [-19.1, 44.1, 1.0],
+    // the trees along the fountain's south lawn, the shrubs on its north lawn
+    [48, 28.5, 1.2], [62, 29, 1.3], [69, 25.5, 1.1], [77, 29, 1.3], [82, 25.5, 1.1], [90.5, 29, 1.2],
+    [84, 65, 0.9], [96, 65.2, 0.8],
   ]
   bushes.forEach(([u, v, r], k) => parts.push({ kind: 'rock', id: `bush-${k + 1}`, group: g, role: 'green', paint: PAINT.hedge, at: N(u, LAWN, v), r, seed: k + 3 }))
   // the row of tall flagpoles along the south-east walk (aerial-from-west-close)
   for (let k = 0; k < 15; k++) parts.push(lathe(`flagpole-${k + 1}`, g, 'white', N(20 + k * 6.4, 0, -45), [[0.12, 0], [0.07, 13], [0, 13]], 6))
-  // granite block benches on the fountain's platform, along its north side (domo-tubes-fountain.webp)
-  for (let k = 0; k < 4; k++) parts.push(paint(box(`bench-${k + 1}`, g, 'concrete', [10.5 + k * 3, 53.4, 12.7 + k * 3, 54], FOUNT.top, 0.45), PAINT.granite))
+  // the fountain's low stone benches between its pillars
+  parts.push(...benches())
   return parts
 }
 
@@ -744,8 +887,8 @@ const REQUIRED = [
   'entrance-s', 'entrance-w', 'entrance-e', 'crown-s-s', 'crown-w-w', 'crown-e-e', 'sign', 'banners-s', 'banners-e',
   'pabellon-2', 'annex', 'glass-box', 'chimney', 'chimney-ladder',
   'domo', 'tube-lower', 'tube-upper', 'landing-block',
-  'globe-base', 'globe-ring-1', 'water-globe', 'water-fountain', 'fountain-platform', 'fountain-ramp', 'fountain-weir', 'water-fountain-low', 'stone-disc',
-  'plaza-north', 'plaza-south', 'plaza-nw', 'forum-floor', 'forum-terrace-1', 'paving-red-s', 'lawn-domo', 'lawn-w-1', 'hedge-w1-s',
+  'globe-base', 'globe-ring-1', 'water-globe', 'water-fountain', 'fountain-platform', 'fountain-ramp', 'fountain-weir-s', 'water-fountain-low-s', 'fountain-tiles', 'fountain-tiles-x-1a', 'pillar-a-1', 'pillar-a-1-cap', 'pillar-p1-1', 'pillar-d1-1', 'stone-disc',
+  'plaza-north', 'plaza-south', 'plaza-nw', 'forum-floor', 'forum-terrace-1', 'paving-red-s', 'lawn-domo', 'lawn-w-1', 'lawn-fountain-s', 'lawn-fountain-n', 'hedge-w1-s', 'hedge-fountain-s',
   'bollard-1', 'chain-1', 'totem-1', 'pot-1', 'topiary-1', 'bin-1', 'bush-1', 'bench-1',
 ]
 
