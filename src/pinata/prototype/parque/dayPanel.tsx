@@ -1,5 +1,5 @@
 // PROTOTYPE — the park's small panel, bottom left: the time of day (a slider on the DayClock that Cielo reads, following
-// it while Dusk or Dawn runs) and the gardener's pace (0.5–4×; Shift still runs on top). A slider lets go of the keyboard
+// it while Dusk or Dawn runs) and the gardener's pace (0.5–10×; Shift still runs on top). A slider lets go of the keyboard
 // when the pointer or key comes up, so WASD walks again at once (the gardener ignores keys while an input has focus).
 import { useEffect, useRef } from 'react'
 import type { DayClock } from '../cielo/clock'
@@ -60,10 +60,14 @@ export function DayPanel({ clock, speed, onSpeed }: { clock: DayClock; speed: nu
         <input
           type="range"
           min={-1}
-          max={2}
+          max={Math.log2(10)}
           step={0.125}
           value={Math.log2(speed)}
-          onChange={(e) => onSpeed(Math.round(2 ** Number(e.currentTarget.value) * 100) / 100)}
+          // (the slider's last notch, a step short of log2(10) on its 1/8 grid, is 10×)
+          onChange={(e) => {
+            const v = Number(e.currentTarget.value)
+            onSpeed(v > Math.log2(10) - 0.125 ? 10 : Math.round(2 ** v * 100) / 100)
+          }}
           onPointerUp={letGo}
           onKeyUp={letGoKey}
           aria-label="Gardener speed"
