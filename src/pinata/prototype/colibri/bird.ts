@@ -1,11 +1,10 @@
 // PROTOTYPE — the piñata colibrí (hummingbird), built procedurally once, in a rest pose, then posed by bones.
 //   body    — ONE smooth implicit surface (../paper/sdf.ts): plump teardrop torso, big round head, throat,
 //             beak root, fanned tail feathers and tiny tucked feet, blended with smooth-min; eye sockets carved.
-//             The long needle beak continues the beak root in two mandibles (lofted half-rounds meeting along the
-//             gape), merged into the same mesh: the lower one rides a jaw bone, so the beak opens (the eat clip).
+//             The long needle beak is a lathe continuing the beak root, merged into the same mesh.
 //             Bird space: +x forward (beak), +y up, +z the bird's left. The body is built already tilted
 //             into a hover (head up, tail down). The mesher's even grid is then thinned (../paper/simplify.ts) to
-//             about a twelfth of its triangles; the beak's mandibles are lofted and stay as they are.
+//             about a twelfth of its triangles; the beak is a lathe and stays as it is.
 //   wings   — one continuous blade each: a scimitar outline (bowed leading edge sweeping back into a pointed
 //             tip) given a thickness with rounded edges; paper tabs hang off the trailing edge.
 //             Meshed on their own (thinned like the body) and hinged at the shoulders; built spread flat (rest),
@@ -13,8 +12,7 @@
 //   regions — a 3D grid of band regions painted per part (emerald, teal, dark back, magenta gorget, yellow
 //             collar and tail band, cream belly, violet tail tips); ../paper/tileMaterial.ts lays paper tiles
 //             over it, one region per tile, so band edges step like cut paper.
-//   skin    — body vertices are weighted to four bones: root, head (neck pivot), tail (rump pivot) and the jaw (the
-//             lower mandible, hinged at JAW_HINGE).
+//   skin    — body vertices are weighted to three bones: root, head (neck pivot) and tail (rump pivot).
 //   flaps   — tile-sized paper sheets that only exist at the silhouette (../paper/flaps.ts outline mode), and
 //             a row of paper tabs along each wing's trailing edge.
 import * as THREE from 'three'
@@ -339,56 +337,18 @@ function beakPart(): Part {
   return tube('beak', pts, radii, 0)
 }
 
-/** the beak's "up" across it (perpendicular to BEAK_DIR, in the bird's mid-plane) */
-const BEAK_UP = norm(cross([0, 0, 1], BEAK_DIR))
-/**
- * The two mandibles: each a half-round loft along the beak, an ellipse `ry` tall and `rz` wide (× the beak's radius
- * there) whose centre sits `off` above (upper) or below (lower) the beak's axis. Together they're the round needle
- * beak, overlapping a little across the axis (so shut, no gap shows between them); the lower one swings down from
- * JAW_HINGE, and the gape opens as a V from the root.
- */
-const MANDIBLE = { off: 0.42, ry: 0.6, rz: 0.96 }
-/** the jaw's hinge: on the beak's axis, where it leaves the face (the lower mandible behind it is buried in the head) */
-export const JAW_HINGE: V3 = add(BEAK_ROOT, BEAK_DIR, 0.12)
-/** the beak's direction's angle (rad, about z) */
-export const BEAK_ANGLE = Math.atan2(BEAK_DIR[1], BEAK_DIR[0])
-export { BEAK_LEN }
-
-function mandibleGeometry(side: 1 | -1): THREE.BufferGeometry {
-  const rings = 40
-  const seg = 18
-  const pos: number[] = []
-  const idx: number[] = []
-  for (let i = 0; i <= rings; i++) {
-    const u = i / rings
-    const r = lerpTable(BEAK_R, u)
-    const c = add(add(BEAK_ROOT, BEAK_DIR, u * BEAK_LEN), BEAK_UP, side * MANDIBLE.off * r)
-    for (let j = 0; j < seg; j++) {
-      const th = (j / seg) * Math.PI * 2
-      const p = add(add(c, BEAK_UP, Math.sin(th) * MANDIBLE.ry * r), [0, 0, 1], Math.cos(th) * MANDIBLE.rz * r)
-      pos.push(...p)
-    }
+function beakGeometry(): THREE.BufferGeometry {
+  const prof: THREE.Vector2[] = []
+  const n = 40
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    prof.push(new THREE.Vector2(lerpTable(BEAK_R, u), u * BEAK_LEN))
   }
-  // the tip's point and the root's cap (inside the head)
-  const tip = pos.length / 3
-  pos.push(...add(BEAK_ROOT, BEAK_DIR, BEAK_LEN * 1.004))
-  const root = pos.length / 3
-  pos.push(...add(BEAK_ROOT, BEAK_UP, side * MANDIBLE.off * BEAK_R[0]![1]))
-  for (let i = 0; i < rings; i++)
-    for (let j = 0; j < seg; j++) {
-      const a = i * seg + j
-      const b = i * seg + ((j + 1) % seg)
-      const c = a + seg
-      const d = b + seg
-      idx.push(a, b, d, a, d, c)
-    }
-  for (let j = 0; j < seg; j++) {
-    idx.push(rings * seg + j, rings * seg + ((j + 1) % seg), tip)
-    idx.push(root, (j + 1) % seg, j)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setIndex(idx)
+  prof.push(new THREE.Vector2(0, BEAK_LEN))
+  const g = new THREE.LatheGeometry(prof, 20)
+  g.deleteAttribute('uv')
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...BEAK_DIR)))
+  g.translate(...BEAK_ROOT)
   g.computeVertexNormals()
   return g
 }
@@ -511,7 +471,7 @@ export function regionAt(tiles: Tiles, p: V3): Region {
 }
 
 // ── skin ────────────────────────────────────────────────────────────────────
-/** [root, head, tail] weights for a rest-pose point (the jaw takes only the lower mandible, see addSkin). */
+/** [root, head, tail] weights for a rest-pose point. */
 export function skinWeights(p: V3): [number, number, number] {
   const up = norm(sub(HEAD_C, NECK))
   const h = smooth(-0.1, 0.08, dot(sub(p, NECK), up))
@@ -520,15 +480,14 @@ export function skinWeights(p: V3): [number, number, number] {
   return [Math.max(0, 1 - h - tail), h, tail]
 }
 
-/** Skins to [root, head, tail, jaw]: vertices from `jawFrom` on (the lower mandible) ride the jaw alone. */
-function addSkin(geo: THREE.BufferGeometry, jawFrom: number) {
+function addSkin(geo: THREE.BufferGeometry, force?: [number, number, number]) {
   const pos = geo.attributes.position as THREE.BufferAttribute
   const idx = new Uint16Array(pos.count * 4)
   const w = new Float32Array(pos.count * 4)
   for (let i = 0; i < pos.count; i++) {
-    const s = i >= jawFrom ? [0, 0, 0] : skinWeights([pos.getX(i), pos.getY(i), pos.getZ(i)])
-    idx.set([0, 1, 2, 3], i * 4)
-    w.set([s[0]!, s[1]!, s[2]!, i >= jawFrom ? 1 : 0], i * 4)
+    const s = force ?? skinWeights([pos.getX(i), pos.getY(i), pos.getZ(i)])
+    idx.set([0, 1, 2, 0], i * 4)
+    w.set([s[0], s[1], s[2], 0], i * 4)
   }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4))
@@ -632,7 +591,7 @@ function wingTabs(side: 1 | -1, tiles: Tiles): Flap[] {
 
 // ── assemble ────────────────────────────────────────────────────────────────
 export interface Bird {
-  /** head, throat, torso, tail, feet and beak: skinned to [root, head, tail, jaw] */
+  /** head, throat, torso, tail, feet and beak: skinned to [root, head, tail] */
   body: THREE.BufferGeometry
   /** rest-pose wings (left, right), hinged at ±SHOULDER */
   wings: [THREE.BufferGeometry, THREE.BufferGeometry]
@@ -680,10 +639,9 @@ export function buildBird(eyeScale: number, flapSettings: OutlineFlapSettings, s
   const { eyes, carve } = eyesOn(plain, eyeScale)
   const b = bounds(parts, 0.05)
   const mesh = surfaceNets(carve(plain), b.min, b.max, MESH_H)
-  const upper = mandibleGeometry(1)
-  const lower = mandibleGeometry(-1)
-  const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify) : mesh, upper, lower])
-  addSkin(body, body.attributes.position!.count - lower.attributes.position!.count)
+  const beak = beakGeometry()
+  const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify) : mesh, beak])
+  addSkin(body)
   const wl = wingPart(1)
   const wr = wingPart(-1)
   const wings = ([wl, wr] as const).map((w, i) => {
@@ -724,11 +682,8 @@ export interface BirdPose {
   sweep: number
   elev: number
   twist: number
-  /** the whole bird darting forward (model units, + = toward the beak), the beak's gape (rad, + = open) and the tongue
-   * (0 = hidden; 1 = its tip at the beak's tip, more = out past it by TONGUE_OUT per unit) */
+  /** the whole bird darting forward along its beak (model units, + = toward the tip) */
   reach?: number
-  jaw?: number
-  tongue?: number
 }
 
 /** A fixed, pleasing mid-stroke pose: wings raised and spread. */
@@ -815,21 +770,21 @@ export function perchPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'he
 }
 
 /** One visit to the flower (s): see eatPose. */
-export const SIP = 6.4
+export const SIP = 5.2
+/** the beak's direction's angle (rad, about z): the bird darts in and out along it */
+export const BEAK_ANGLE = Math.atan2(BEAK_DIR[1], BEAK_DIR[0])
 /** the flower's mouth, in the bird's rest space: the beak's tip is at it with `reach` = 0, and the sip pushes the beak
  * SIP_IN into it (the corolla is FLOWER_TUBE long) */
 export const FLOWER_MOUTH: V3 = add(BEAK_ROOT, BEAK_DIR, BEAK_LEN + 0.03)
 export const FLOWER_TUBE = 0.5
 const SIP_IN = 0.3
 const BACK_OFF = -0.32
-/** how far the tongue reaches past the beak's tip, per unit of `tongue` over 1 */
-export const TONGUE_OUT = 0.2
 
 /**
  * Feeding at a paper flower, hovering the whole time (the wings keep their figure eight): the bird hangs back off the
- * flower, darts in until the beak is deep in the corolla (0.9–1.35 s), sips there with little pumping pushes while the
- * gape parts a crack and the tongue laps inside (to 3.3 s), backs out, then opens the beak and licks it clean: three
- * quick flicks of the tongue out past the tip (3.9–5.5 s), and shuts it. The head stays on the flower (no darting).
+ * flower, darts in until the beak is deep in the corolla (0.9–1.35 s), sips there with little pumping pushes (to
+ * 3.3 s), backs out and hovers, glancing about, before the next visit. The beak never opens (the colibrí is the
+ * exception to the eat clip's open mouth: the user wants no gape and no tongue), and the head stays on the flower.
  */
 export function eatPose(t: number, a: HoverAmount = HOVER): BirdPose {
   const u = t % SIP
@@ -838,24 +793,16 @@ export function eatPose(t: number, a: HoverAmount = HOVER): BirdPose {
   // pumping while in: pushes of a few cm, three a second
   const sipping = smooth(1.35, 1.6, u) * (1 - smooth(3.1, 3.3, u))
   const pump = sipping * 0.035 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 3 * (u - 1.35)))
-  const reach = BACK_OFF + (SIP_IN - BACK_OFF) * inAt - pump
-  // the lick: the beak opens, then three flicks of the tongue
-  const open = smooth(3.8, 4.05, u) * (1 - smooth(5.45, 5.75, u))
-  const lick = (u - 4.05) / 1.35
-  const flick = lick > 0 && lick < 1 ? Math.sin(Math.PI * ((lick * 3) % 1)) : 0
-  // each flick draws the head back a touch, as if tasting
-  const nod = open * 0.04 * flick
+  // backed off, a quick glance aside and back
+  const glance = smooth(4.1, 4.2, u) * (1 - smooth(4.75, 4.85, u))
   return {
     ...hover,
     // settling level while it sips, so the beak goes straight in
     pitch: hover.pitch * (1 - inAt),
     bob: hover.bob * (1 - 0.8 * inAt),
-    headYaw: 0,
-    headPitch: 0.02 * open + nod,
-    reach,
-    jaw: 0.035 * sipping + 0.15 * open,
-    // lapping inside the flower (hidden in the corolla), then out past the tip on each flick
-    tongue: sipping * (1 + 0.3 * Math.max(0, Math.sin(2 * Math.PI * 6 * u))) + open * (0.5 + 1.2 * flick),
+    headYaw: 0.28 * glance,
+    headPitch: 0.04 * glance,
+    reach: BACK_OFF + (SIP_IN - BACK_OFF) * inAt - pump,
   }
 }
 

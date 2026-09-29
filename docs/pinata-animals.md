@@ -253,17 +253,17 @@ tassel, wing tabs.
   paper worm, strikes with a wide gape (0.65 rad) while the worm is sucked in head first like a noodle (each bead
   along its own share of the slurp, toward a point inside the mouth that rides the head), then swallows in three
   small gulps.
-  The colibrí hovers at a paper trumpet flower (`colibri/flower.ts`), darts in until the beak is deep in the corolla,
-  pumps while the gape parts a crack, backs out, then opens the beak (0.15 rad) and licks it with three tongue flicks
-  past the tip; its needle beak is two lofted half-round mandibles (`mandibleGeometry`) overlapping across the axis,
-  the lower one on a jaw bone, and the bird and flower slide back together while it eats so the side view frames both.
-  The conejo's mouth sits under its whisker pads: a slit over the chin (a lens, tapering toward the corners; cut as
-  tall right out to the sides, the corners gaped shut and tore into shards), the lips' rims smoothed after meshing
-  (the mesher's steps read as rows of teeth when open), the jaw hinged level with the slit's floor (hinged above it,
-  the shut turn swung the lower lip forward past the pads and showed its dark top), and the ink starting a little in
-  (inked from the rim, the shut mouth drew a second dark line under the ω). It chews sitting up with a grass blade
-  that slides into its mouth a little per chew; the blade is scaled along its length only (scaled whole, it was a
-  hairline).
+  **The colibrí is the exception** (the user): it eats without opening its beak or showing a tongue. It hovers at a
+  paper trumpet flower (`colibri/flower.ts`), darts in until the beak is deep in the corolla, pumps, backs out and
+  glances about; the bird and flower slide back together while it eats so the side view frames both. (A version that
+  opened the beak, split into two mandibles on a jaw, and licked it with tongue flicks was rejected.)
+  The conejo's mouth opens along the ω's lower edge with nothing carved: the jaw takes the head under that line in a hard
+  step, the vertices either side of it are snapped onto it (`snapLips`, so the lips part along the ω's own curve), and
+  the one stretched row is inked flat dark as the jaw opens (the `lip` attribute, the stage's `lipInk`), so shut the
+  face is exactly the approved one. What failed first: a slit cut under the whisker pads over the chin opened as **a
+  second mouth** under the shut ω (the user: "the bunny has 2 mouths"); a slit cut along the ω tore the muzzle's few
+  mesher cells into shards and stepped rims. It chews sitting up with a grass blade that slides into its mouth a little
+  per chew; the blade is scaled along its length only (scaled whole, it was a hairline).
 - **Birds flap** (required for every bird, flightless and ground birds included, easy to miss): a `flap` clip where
   the wings lift off the flanks, open, beat a few strokes (the body bobbing to them) and fold back; the walk, idle and
   eat should stir the wings a little too. A wing sculpted into the body can't do it, so the wings are rigid hinged

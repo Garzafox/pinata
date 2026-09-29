@@ -18,12 +18,9 @@ import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { paperFlower } from './flower'
 import {
   BEAK_ANGLE,
-  BEAK_LEN,
   BIRD_PAPER,
   FLOWER_MOUTH,
   FLOWER_TUBE,
-  JAW_HINGE,
-  TONGUE_OUT,
   type BirdPose,
   REGIONS,
   FROZEN,
@@ -217,19 +214,8 @@ const COLIBRI_ANIM: AnimSpec = {
 
 const CLIPS = { hover: hoverPose, fly: flyPose, perch: perchPose, eat: eatPose } as const
 
-/** the tongue: a thin tapered pink rod from the jaw's hinge along the beak (unit length, scaled to reach) */
-const TONGUE_RGB = '#f4a6bd'
-function tongueGeometry() {
-  // along +x from 0 to 1, fattest at its root, a hair of a forked tip
-  const g = new THREE.CylinderGeometry(0.0045, 0.0085, 1, 8, 1)
-  g.rotateZ(-Math.PI / 2)
-  g.translate(0.5, 0, 0)
-  return g
-}
 /** eating, the bird and its flower are drawn this far back (bird units), so the flower is in frame */
 const EAT_SHIFT = 0.25
-/** the tongue's length (from the hinge) with its tip at the beak's tip */
-const TONGUE_LEN = BEAK_LEN - 0.12
 
 /** Waits for the baked model (built once on the dev server, see ../paper/bake.ts), then shows it. */
 export type ColibriMesh = 'simple' | 'full'
@@ -305,19 +291,16 @@ function ColibriModel({
     const material = skin.material
     const fs = cfg.tileScale
     const bodyLook = scaled(OUTLINE, fs).look
-    // bones: root, head (at the neck), tail (at the rump), jaw (the lower mandible, hinged where the beak leaves the face)
+    // bones: root, head (at the neck), tail (at the rump)
     const root = new THREE.Bone()
     const head = new THREE.Bone()
     head.position.set(...NECK)
     const tail = new THREE.Bone()
     tail.position.set(...TAIL_PIVOT)
     root.add(head, tail)
-    const jaw = new THREE.Bone()
-    jaw.position.set(JAW_HINGE[0] - NECK[0], JAW_HINGE[1] - NECK[1], JAW_HINGE[2] - NECK[2])
-    head.add(jaw)
     const body = new THREE.SkinnedMesh(bird.body, material)
     body.add(root)
-    const skeleton = new THREE.Skeleton([root, head, tail, jaw])
+    const skeleton = new THREE.Skeleton([root, head, tail])
     body.bind(skeleton)
     body.frustumCulled = false
     // the shells ride the same skeleton
@@ -336,15 +319,6 @@ function ColibriModel({
     }
     const headAttach = attach(head, NECK)
     const tailAttach = attach(tail, TAIL_PIVOT)
-    // the tongue rides the head, from the hinge along the middle of the gape (half the jaw's turn), hidden until used
-    const tongueMaterial = new THREE.MeshStandardMaterial({ color: TONGUE_RGB, roughness: 0.55 })
-    const tongueGeo = tongueGeometry()
-    const tongue = new THREE.Group()
-    tongue.position.set(...JAW_HINGE)
-    const tongueMesh = new THREE.Mesh(tongueGeo, tongueMaterial)
-    tongue.add(tongueMesh)
-    tongue.visible = false
-    headAttach.add(tongue)
     const tabLook: FlapLook = { ...TAB_LOOK, width: TAB_LOOK.width * fs, length: TAB_LOOK.length * fs }
     // the body's, head's and tail's flaps in one mesh, each riding its part
     const flapMeshes = flaps ? riggedFlaps([root, headAttach, tailAttach].map((parent, i) => ({ flaps: bird.flaps[i]!, look: bodyLook, parent }))) : []
@@ -364,14 +338,12 @@ function ColibriModel({
     group.add(body, ...shells, ...wings.map((w) => w.pivot), ...flapMeshes)
     const dispose = () => {
       skin.dispose()
-      tongueMaterial.dispose()
-      tongueGeo.dispose()
       for (const m of flapMeshes) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, head, tail, jaw, tongue, tongueMesh, wings, headAttach, dispose }
+    return { group, head, tail, wings, headAttach, dispose }
   }, [bird, cfg, paper, flaps, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -452,13 +424,6 @@ function ColibriModel({
     rig.group.rotation.x = pose.roll ?? 0
     rig.head.quaternion.setFromEuler(headEuler(pose))
     rig.tail.rotation.set(0, 0, pose.tail)
-    const gape = pose.jaw ?? 0
-    rig.jaw.rotation.set(0, 0, -gape)
-    const tg = pose.tongue ?? 0
-    rig.tongue.visible = tg > 0.02
-    rig.tongue.rotation.set(0, 0, BEAK_ANGLE - gape / 2)
-    // retracted it lies inside the beak; at 1 its tip is at the beak's, past 1 it reaches out beyond it
-    rig.tongueMesh.scale.set(Math.max(0.05, TONGUE_LEN * Math.min(1, tg) + TONGUE_OUT * Math.max(0, tg - 1)), 1, 1)
     for (const w of rig.wings) wingQuaternion(pose, w.side, w.pivot.quaternion)
     if (shadow.current) {
       // the shadow tightens and darkens a touch as the bird dips

@@ -39,8 +39,10 @@ changing anything; this file is the short version.
    | snakes (cascabel) | slither instead of walk, and a coil |
 
    Two of them are easy to miss, and failing either fails the step:
-   - **Eat: the mouth visibly opens.** A jaw bone weighted to the lower lip and chin and a dark interior behind the
+   - **Eat: the mouth visibly opens** (except the colibrí: it sips with its beak shut, no tongue). A jaw bone weighted to the lower lip and chin and a dark interior behind the
      lips; the camera sees through the gap where the real animal has no cheeks, and teeth never poke through the lips.
+     The opening is the drawn mouth itself: never a second opening beside a mouth line painted on the face (the
+     conejo's ω).
    - **Flap: the wings leave the body.** They lift off the flanks, open, beat and fold back, so plan them at step 2 as
      rigid hinged pieces (the gallo's `wingPieces`, `wingRig`, `flapPose`); a wing sculpted into the body can't move.
 

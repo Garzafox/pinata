@@ -19,7 +19,6 @@ import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailSta
 import {
   BARE_REGIONS,
   BLADE_DIR,
-  BLADE_ROOT,
   BONE_PARENT,
   BONE_PIVOT,
   BONES,
@@ -126,26 +125,42 @@ function shadowTexture() {
   return t
 }
 
+/** the open mouth: its dark and the plum rim round it */
+const LIP_DARK = '#0c0407'
+const LIP_RIM = '#5a243c'
 /**
- * The deepest band of MOUTH_INK (the back of the open mouth) drawn flat, after the lights (the burro's): opened, the
- * slit's walls stretch into sheets across the mouth, and any shading on them reads as a shape in there.
+ * The open mouth, drawn flat after the lights: where the body's `lip` attribute (0 on the row of triangles the jaw
+ * stretches open, else the distance to the mouth's line) is under a threshold that rises with `open` (0 … 1), near
+ * black, with a thin plum rim. At 0 nothing shows, so the shut face is the carved face with its ω alone.
  */
-function flatMouth(material: THREE.Material) {
-  const deepest = MOUTH_INK.length - 1
+function lipInk(material: THREE.Material) {
+  const open = { value: 0 }
   const compile = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `#include <opaque_fragment>
-      {
-        float aa = fwidth(vInk) * 0.75 + 1e-5;
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${deepest}] - aa, uInkBelow[${deepest}] + aa, vInk));
+    shader.uniforms.uLipOpen = open
+    shader.uniforms.uLipDark = { value: new THREE.Color(LIP_DARK) }
+    shader.uniforms.uLipRim = { value: new THREE.Color(LIP_RIM) }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n        attribute float lip;\n        varying float vLip;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vLip = lip;`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n        varying float vLip;\n        uniform float uLipOpen;\n        uniform vec3 uLipDark;\n        uniform vec3 uLipRim;`)
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+      if (uLipOpen > 0.0) {
+        float aa = fwidth(vLip) * 0.75 + 1e-5;
+        float core = uLipOpen * 0.004;
+        float rim = core + uLipOpen * 0.003;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uLipRim, 1.0 - smoothstep(rim - aa, rim + aa, vLip));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uLipDark, 1.0 - smoothstep(core - aa, core + aa, vLip));
       }`,
-    )
+      )
   }
   const key = material.customProgramCacheKey.bind(material)
-  material.customProgramCacheKey = () => `${key()}-flatmouth`
+  material.customProgramCacheKey = () => `${key()}-lip`
+  return open
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
@@ -153,11 +168,12 @@ function conejoSkin(conejo: Conejo, paper: PaperMode, strips: StripLook, tiles: 
   if (paper === 'strips') {
     const keepOff = conejo.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
     const p = stripPaper(conejo.tiles, strips, CONEJO_PAPER(), { keepOff, bare: BARE })
-    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+    return { lipOpen: { value: 0 }, material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
   const { material, texture } = tileMaterial(conejo.tiles, tiles, CONEJO_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true })
-  flatMouth(material)
+  const lipOpen = lipInk(material)
   return {
+    lipOpen,
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
     dispose: () => {
@@ -308,7 +324,7 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
         ;(m.material as THREE.Material).dispose()
       }
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, blade, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, blade, lipOpen: skin.lipOpen, dispose }
   }, [conejo, paper, flaps, wire, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -359,9 +375,11 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
     tuft.mesh.visible = !freeze && clip === 'eat'
     const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at ?? anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
+    // the open mouth's dark, in as the jaw drops
+    rig.lipOpen.value = Math.min(1, Math.max(0, (pose.jaw ?? 0) / 0.05))
     const out = pose.blade ?? 0
     rig.blade.visible = out > 0.01
-    rig.blade.position.set(...BLADE_ROOT).addScaledVector(_dir.set(...BLADE_DIR), -BLADE.len * (1 - out))
+    rig.blade.position.set(...conejo.bladeRoot).addScaledVector(_dir.set(...BLADE_DIR), -BLADE.len * (1 - out))
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     if (shadow.current) {
