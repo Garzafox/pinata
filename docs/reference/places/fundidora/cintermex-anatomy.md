@@ -53,6 +53,28 @@ All in `docs/reference/places/fundidora/images/cintermex/`.
 | `brochure-view-sw-holiday-inn-red-frame.jpg` | From the Holiday Inn looking south-west: the hotel's red-banded tower at left, the **red portal** at right, Torre Ciudadana across the avenue. |
 | `brochure-park-render-plan.jpg` | The park's master-plan render: Cintermex's blocks and the Arcada between them. |
 
+### Web (gathered 2026-09-29; files named by what they show)
+
+| File | Source, licence | Viewpoint | What it adds |
+|---|---|---|---|
+| `convention-south-facade-red-portal-from-sw-2013.jpg` | Fermín Téllez's blog, 2013, © | high, south-west, looking north-east | The 1991 look whole: the south face's red space-frame "table", its black glass grid, the red lettering; the west face's grey panels, yellow slatted panel and blue-glass stair tower; the banded vault and its red-framed west gable. |
+| `convention-south-facade-red-portal-elevated-from-south-2013.jpg` | Wikimedia, CC BY-SA 3.0 | high, south, looking north | The portal; the plaza's trees, planters and bins. |
+| `red-portal-leg-and-holiday-inn-looking-south-2012.jpg` | Wikimedia, CC BY-SA 3.0 | by the steps, looking south | The portal's triangulated lattice close; the Holiday Inn beyond. |
+| `south-plaza-palms-ladle-fountain-red-portal-dusk.jpg`, `ladle-fountain-and-red-portal-closeup.jpg`, `ladle-fountain-hotel-wings-behind-2006.jpg` | travelreport.mx ©; Pinterest; Wikimedia CC BY-SA 3.0 | the south plaza | The plaza's dark grid, the palm planters, the ladle (gear wheels, a yoke) pouring into a stepped basin. |
+| `arcada-west-end-glazed-gable-from-old-parking-looking-east.jpg`, `arcada-west-end-gable-closeup-2009.jpg` | telediario.mx ©; Flickr CC BY-NC-SA | the old west lot, looking east | The Arcada's west gable: a round-topped panelled wall as tall as the vault, a strip of blue glass in red mullions almost to the crown, a red entrance; the convention centre's two yellow slatted canopies over red-railed terraces. |
+| `arcada-interior-vault-red-frames-2013.jpg` | Wikimedia, CC BY-SA 3.0 | inside | Red arch ribs over a silver skin, a clerestory band (not modelled). |
+| `sala-a1-west-facade-red-triangle-sign-av-fundidora.jpg`, `sala-a1-entrance-porch-v-columns-official.jpg`, `render-milenio-2017-sala-a-new-facade.jpg` | negociosyconvenciones.com ©; cintermex.com ©; Milenio © | Av. Fundidora | The 2019 **Sala A1/A2 front**, north of the Arcada: black mirror glass and silver slats, the square screen with the red triangle, the porch on beige V-columns, "A1" on the glass. |
+| `east-facade-gh-annex-arcada-end-halls-drone.jpg`, `gh-annex-park-entrance-cantilever-roof.jpg`, `gh-annex-park-entrance-night.jpg`, `render-elias-estudio-gh-annex-2013.jpg` | Cintermex video ©; travelreport.mx ©; reservas.events ©; PGI © | the park, looking west | The 2015 G/H front: green glass under a thin two-tier white roof, the dark grey block with CINTERMEX, a stepped dark-stone base and a **white ramp**; the Arcada's **smooth rounded east end** behind; the halls' silver east wall with its small red square. |
+| `holiday-inn-oval-tower-red-bands.jpg`, `holiday-inn-from-sw-red-truss-bridge-cintermex-left.jpg`, `holiday-inn-skybridge-to-cintermex.jpg` | hotel sites © | south-west; under the bridge | The hotel: an **elliptical west end and a rectangular slab east**, crimson spandrels over ribbon glass, the pale **sign pylon** between them, a yellow podium band; the **enclosed skybridge** to Cintermex (a concrete box beam, a glazed arched tube with a red edge, tan piers flaring at their heads). |
+| `halls-wall-prow-red-box-yellow-red-bands-2007.jpg` | Flickr, CC BY-SA 2.0 | a corner, place [?] | A panelled prow wall pierced by a red box; red and yellow bands. |
+| `plan-parking-zones.png` | cintermex.com © | plan, north up | Parking E1 along Av. Fundidora, E2/E3 underground, **E5 the 7-level tower south-centre**, E4 under the south-east. |
+
+Facts from the web:
+- Designed by the artist-architect **Eduardo Terrazas** with **Antonio Elosúa**; opened 25 Apr 1991 ([es.wikipedia](https://es.wikipedia.org/wiki/Cintermex)).
+- Expansions ([factormeetings](https://factormeetings.com/cintermex-desarrollo-e-inversion-de-impacto-en-mexico/)): 2003 halls D–F; 2009 Vestíbulo 2; 2015 **halls G/H** (Elias Estudio, [PGI](https://www.pgiengineering.com/proyectos/ampliacion-centro-de-exposiciones-cintermex)) and **parking tower E5** ([reportacero](https://reportacero.com/abre-cintermex-nuevo-estacionamiento/)); 2019 **Sala A1/A2** re-fronted toward Av. Fundidora ([Milenio 2017](https://www.milenio.com/negocios/anuncian-una-nueva-expansion-de-cintermex)).
+- The Holiday Inn: built 1994, 8 floors, 246 rooms. The link to Cintermex is an **elevated skybridge**, OSM way 1262980994, not a tunnel.
+- The Metro Línea 6 viaduct (under construction, OSM 1261979290) runs north–south just east of the building at u ≈ 180; it belongs to the city, not to this landmark.
+
 ### The satellite
 
 - `satellite-esri-z18.jpg`: Esri World Imagery, zoom 18, 0.54 m/px, north up, top-left 25.681137 N, 100.294189 W.
@@ -107,15 +129,15 @@ The garden is at **(u 360, v 366)**: north-east, 513 m off.
 - A **barrel vault** 19 m wide (v −23 … −4.5), running from the west gable at u −76 to the east end at u ≈ 155 (brochure: 244.45 m long, 22 m clear) [SRC, SAT]. Its walls rise to about **16 m**, where the vault springs; its crown is about **26 m** [PHOTO, ?].
 - **The shell:** white metal in **stripes across it**, white and pale grey-blue alternating, about **36 stripes** over its length (a band ≈ 6.5 m) [SAT, photo 1].
 - **The west gable** (photos 5, 14): a flat white tile end wall with a **semicircular top**, standing just proud of the barrel; up its middle a **band of glass in red frames** about 8 m wide, from the ground to about 20 m; a glass entrance at its foot.
-- **The west lobby:** a flat-roofed white block, u −106 … −76, v −30 … −5, about **12 m** tall [SAT, ?], in front of the gable.
-- **The east end** stands behind the east entrance block (C4), its vault showing over it (photo 10).
+- **The west porch and lobby:** the satellite's flat white roof at u −106 … −76, v −31 … −5 is the **porch on beige V-columns** (the Sala A1 photos), about 8 m up, three V's along its west edge; under it, a low **glass lobby** against the gable's foot with "CINTERMEX" on its front [SAT, PHOTO, ?].
+- **The east end** is an **apse**: a half-round wall to the spring under a quarter dome, smooth white, closing the barrel at u 153 behind the granite block (C4), its dome showing over it (photo 10, the drone photo).
 
 ### C3 · The convention centre (Centro de Convenciones)
 
 - **The block:** u −80 … 36.5, v −134.8 … −23, about **21 m** tall (four levels; the Magno Salón's 8 m on the second) [SRC, PHOTO, ?]; white-grey **tile cladding** on a fine grid (photos 2, 5). On its roof, a **penthouse** over the Magno Salón, u −34 … −15, v −97 … −69, about 5 m [SAT].
 - **The west face** (photos 5, 14, 15): **two long balconies**, about 3 m deep, at ≈ 5 and ≈ 10 m, with **yellow soffits and red rails**, running about 60 m; a **dark glass stair drum** (≈ 6 m across, to the roof) and a **yellow grille square** (≈ 7 × 7 m) near the south-west corner.
 - **The south front** (photos 2–4): the main entrance, at its west end.
-  - **The red portal:** a space-frame inverted U, about 22 m wide and 16 m tall; each leg a lattice about 4 m wide and 3 m deep; the head a lattice about 4 m deep, stepping forward at its top; it stands about 3 m out from the wall.
+  - **The red portal:** a space-frame inverted U, about **26 m wide and 16.5 m tall** (photo 2: 0.78 of the façade's height, 1.66 times as wide as tall); each leg a lattice about 4.5 m wide and 3 m deep; the head a lattice about 4.5 m deep; it stands about 3 m out from the wall.
   - Inside it, a **glass wall on a red grid** about 14 × 8 m, over a white band lettered **"Centro Internacional de Negocios"** in red, over **red-framed glass doors**.
   - A **wide flight of about 6 steps** up from the plaza to a terrace about 1 m high along the front.
   - **Two flagpoles** west of the portal.
@@ -125,18 +147,22 @@ The garden is at **(u 360, v 366)**: north-east, 513 m off.
 - **The granite block** (photos 9–12): dark charcoal granite, u 149 … 163, v −26 … −3, about **17 m** tall [?], "CINTERMEX" in steel letters high on its east face.
 - **The roof plane:** a thin white slab (≈ 0.6 m) over the block and the lobby, cantilevered east about 8 m and **tapering to a point** at its north-east corner (the wedge), at about 17–18 m over the block and about 13 m over the lobby.
 - **The east lobby:** the glass strip u 149 … 160, v −107 … −26, **two storeys** of glass (pale green below, a dark band above) to about 12 m, under the lower roof plane.
-- **The terrace and stairs:** a granite podium about 3 m high in front of the block, a flight of stairs up from the park, and a **shallow fountain trough** along its foot with small jets, rimmed in corten (photo 11).
+- **The terrace, stairs and ramp:** a stepped dark-stone podium about 3 m high in front of the block, a flight of stairs up from the park, a **white ramp** down along the lobby's front (1:12, 36 m), and a **shallow fountain trough** along the podium's foot with small jets, rimmed in corten (photo 11; the drone photo).
 
-### C5 · Halls G/H and the service yard
+### C5 · Halls G/H, parking tower E5 and the service yard
 
 - **Halls G and H:** u 69 … 149, v −96 … −29.5 (the brochure's 88.8 × 68.4 m), about **13 m** tall (10 m clear), white-grey tile; their **dock** on the south, v −113 … −96, with a flat canopy [SRC, OSM, ?].
-- **The service yard** between the convention centre and G/H, u 36.5 … 69, v −134 … −29.5: **chillers and plant** on the ground (about eight boxes, 3–4 m tall) behind a **white perforated block screen** [SAT].
+- **Parking tower E5** (2015, seven levels), between the convention centre and G/H in the south, u 36.5 … 69, v −134 … −68, about **20 m** [SRC, SAT, ?].
+- **The service yard** north of it, u 36.5 … 69, v −68 … −30: **chillers and plant**, four boxes 3–4 m tall [SAT].
+- **The Arcada's south aisle**, u 36 … 149, v −30 … −23, about 10 m, joins them to the Arcada [OSM, ?].
 
 ### C6 · The Holiday Inn Parque Fundidora
 
 - **The tower:** OSM's oval (≈ 72 × 44 m, rounded), about **9 floors, 32 m** [OSM, PHOTO, ?]. Its faces are **thick maroon bands** (the floor slabs' spandrels, standing proud) alternating with **glass bands**; a small antenna frame on its roof.
-- **The core:** a grey concrete slab at its east end, about 8 × 20 m, rising about 8 m over the tower, **"Holiday Inn" in green** near its top.
-- **The stone wedge:** a sloping wall of rubble stone, about 15 m tall, falling south-east from the core (photo 7; the satellite's pink slope at u 0 … 10, v −265 … −235).
+- **The tower's plan:** an elliptical west end and a rectangular slab east, in OSM's one rounded outline.
+- **The sign pylon:** a pale concrete slab across the tower where the round end meets the slab, u −34 … −26, v −249 … −194, rising about 8 m over it, **"Holiday Inn" in green** near its top on both faces (the web photo from the south-west; the satellite's grey strip across the roof, leant 20 m east).
+- **The stone wedge:** a sloping wall of rubble stone, about 15 m tall, falling south from the tower's south face near u −14 (photo 7).
+- **The skybridge:** from the tower's north face (u −12, v −199) to the convention centre's south front (u −29.5, v −135), 66 m, a concrete box beam about 1.6 m deep with its deck at about 7.8 m, a glazed arched tube on it, two tan piers (OSM way 1262980994; the web photo under it).
 - **The low wing:** OSM's u −81 … 11.5, v −277 … −235, about **9 m**, **teal walls** under **terracotta hipped roofs** [OSM, PHOTO, SAT].
 
 ### C7 · The ground
@@ -158,5 +184,5 @@ the **far version** from the garden (near is within ~250 m).
 ## Open questions for the user
 
 1. **Which era?** The halls' west face and north face were re-clad (the Dec 2019 brochure; photo 8, 2024: silver and dark patterned panels, black glass, the triangle sign, the V-column porch). Your photos 2–5 and 14 show the south front and the west face before that. I plan to build **today's look where it's known** (the halls' west and north faces) and the photos' look elsewhere.
-2. **The footbridge over Av. Fundidora** at v ≈ −110 lands in the city. It's left out unless you want it with its city landing.
-3. **The Holiday Inn's core slab:** photo 7 puts it at the tower's east end. The satellite is ambiguous.
+2. **The footbridge over Av. Fundidora** at v ≈ −110 lands in the city. It's left out unless you want it with its city landing. The red A-frame truss footbridge south-west of the hotel (OSM 115482418) is the park's access, also left out.
+3. **Trees and palms:** the plazas' trees, the lot's palms and the tree rows are plants (the pinata-flora skill). The landmark builds their planters only.
