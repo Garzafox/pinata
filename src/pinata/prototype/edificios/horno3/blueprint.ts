@@ -80,11 +80,19 @@ export interface TrussDoor { face: '+w' | '-w' | '+d' | '-d'; y0: number; height
 export interface Truss extends Base<'truss'> { from: V3; to: V3; width: number; depth: number; yaw?: number; doors?: TrussDoor[] }
 /** a solid member from → to: a strut, a leg, the elevator's glass shaft */
 export interface Beam extends Base<'beam'> { from: V3; to: V3; width: number; depth: number; yaw?: number }
-/** a flat slab whose top is at y: platforms, walkways, the plaza; rails per edge (edge i = outline[i] → outline[i+1]) */
-export interface Deck extends Base<'deck'> { y: number; outline: V2[]; thick: number; rails: boolean | boolean[]; railRole?: Role }
+/** a flat slab whose top is at y: platforms, walkways, the plaza; rails per edge (edge i = outline[i] → outline[i+1]).
+ *  A railing is posts (one at every corner and end, more between), a top rail and a mid-rail; `sharedPosts` (set by
+ *  joinRails) are the outline's corners whose post another railing draws (a walkway's end on a deck's opening) */
+export interface Deck extends Base<'deck'> { y: number; outline: V2[]; thick: number; rails: boolean | boolean[]; railRole?: Role; sharedPosts?: number[] }
+/** a flight's handrail up one side (joinRails): the floor points under its two ends (it stands RAIL_TOP over them), at
+ *  the edges where the flight leaves its decks (on the ground, its own ends); the floor point of the post it stands at
+ *  each end, or null where a deck's opening post (or the next flight's) carries it; and a short level return to a
+ *  deck's post standing a little off its line along the edge */
+export interface Handrail { foot: V3; head: V3; posts: [V3 | null, V3 | null]; returns: [V3 | null, V3 | null] }
 /** one straight flight, from the lower end to the upper end; `rails` (default true): a handrail up each side, posts with
- *  a top rail and a mid-rail, from the flight's foot to its head (the decks' railings open where it arrives) */
-export interface Stair extends Base<'stair'> { from: V3; to: V3; width: number; rails?: boolean }
+ *  a top rail and a mid-rail, from post to post: the decks' railings open where it arrives (exactly its width) and
+ *  its handrails end in their opening's posts (`handrails`, set by joinRails) */
+export interface Stair extends Base<'stair'> { from: V3; to: V3; width: number; rails?: boolean; handrails?: [Handrail, Handrail] }
 /** a block standing on at (the centre of its base) */
 export interface Box extends Base<'box'> { at: V3; size: V3; yaw?: number }
 /** a doorway in a hall's wall: its side in the hall's frame ('+x'/'-x' the long walls, '+z'/'-z' the gable ends),
@@ -370,6 +378,9 @@ const ARM_Y = 30
 const ARM_W = 2.6
 const ARM_DEPTH = 2.2
 const HEAD = { a: TOWER_A + TOWER_W / 2 + 7 + 2.5, half: 2.5, base: ARM_Y, eaves: 4.2 }
+/** the head house's mouth for the conveyor (width, height from its floor): the ride's cabin (2.2 × 2.6 with its roof)
+ *  passes through it */
+const CONVEYOR_MOUTH: [number, number] = [3, 3]
 /** the stair tower's doorways: how tall the gap in its bracing is */
 const TOWER_DOOR = 2.4
 
@@ -487,8 +498,10 @@ function stacks(): Part[] {
     // the head house at its end, on a trestle of its own down to the plaza
     parts.push({ kind: 'truss', id: 'conveyor-trestle', group: g, role: 'rust', from: R(HEAD.a, 0, 0), to: R(HEAD.a, HEAD.base - 0.3, 0), width: 4, depth: 4, yaw: ROW_YAW })
     parts.push({ kind: 'deck', id: 'conveyor-head-floor', group: g, role: 'rust', y: HEAD.base, thick: 0.3, rails: false, outline: rectR(HEAD.a - HEAD.half - 0.1, -HEAD.half - 0.1, HEAD.a + HEAD.half + 0.1, HEAD.half + 0.1) })
+    // (its doorway onto the gallery in the west gable; in the north wall the conveyor's mouth, where the truss comes in
+    // and the cabin rides through it to the floor, as wide and tall as the cabin with a hand to spare)
     parts.push({ kind: 'hall', id: 'conveyor-head', group: g, role: 'rust', at: Rxz(HEAD.a, 0), base: HEAD.base, yaw: ROW_YAW + Math.PI / 2, length: 2 * HEAD.half, width: 2 * HEAD.half, eaves: HEAD.eaves, ridge: HEAD.eaves + 1.6,
-      doors: [{ side: '-z', width: 1.6, height: 2.4 }] })
+      doors: [{ side: '-z', width: 1.6, height: 2.4 }, { side: '+x', width: CONVEYOR_MOUTH[0], height: CONVEYOR_MOUTH[1] }] })
   }
   // flights inside the tower, zig-zagging on landings every 7.5 m (each starting 5 cm short of the flight's head, so
   // the steep flight's last treads don't run under its slab); at the gallery's level (30) the landing runs round
@@ -508,13 +521,10 @@ function stacks(): Part[] {
         : y === ARM_Y
           ? [[-2.65, -2.65], [-1.75, -2.65], [-1.75, 1.8], [1.6, 1.8], [1.6, -2.65], [2.65, -2.65], [2.65, 2.65], [-2.65, 2.65]]
           : [[1.75 * s, -2.65], [2.65 * s, -2.65], [2.65 * s, 2.65], [1.75 * s, 2.65]]
-    // railed along the stairwell (its inner edges; openRails opens them where the flights arrive and leave), not along
-    // the tower's braced faces
-    const inner = land.map(([a0, b0], k) => {
-      const [a1, b1] = land[(k + 1) % land.length]!
-      return !((Math.abs(a0) > 2.6 && Math.abs(a1) > 2.6 && a0 === a1) || (Math.abs(b0) > 2.6 && Math.abs(b1) > 2.6 && b0 === b1))
-    })
-    parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: inner, railRole: 'accent', outline: land.map(([a, bb]) => T(a, bb)) })
+    // railed all round: along the stairwell (openRails opens it where the flights arrive and leave) and along the
+    // tower's faces too, a hand inside the bracing (the lattice is open between its members, and walkable through at the
+    // foot; openRails opens the face railing at the doorways, where the walkways come in)
+    parts.push({ kind: 'deck', id: `stair-tower-landing-${i + 1}`, group: g, role: 'rust', y, thick: 0.3, rails: true, railRole: 'accent', outline: land.map(([a, bb]) => T(a, bb)) })
   }
   return parts
 }
@@ -689,17 +699,33 @@ function joinWalkways(parts: Part[]): Part[] {
   })
 }
 
-/**
- * Where a stair or a walkway comes onto a railed deck, the deck's railing is cut open: the edge it crosses is split
- * and the piece across the opening loses its rail (a flight crossing the edge at rail height, or a walkway at the
- * deck's level). So no railing ever runs across a stair head or a bridge's mouth. The opening is as wide as the flight
- * or the walkway, so the deck's railing ends where the flight's handrails or the walkway's rails begin.
- */
+/** where the (endless) line a → b crosses the line through p → q: the fraction along p → q (NaN when parallel) */
+function lineAt(p: V2, q: V2, a: V2, b: V2) {
+  const r: V2 = [b[0] - a[0], b[1] - a[1]]
+  const e: V2 = [q[0] - p[0], q[1] - p[1]]
+  const den = r[0] * e[1] - r[1] * e[0]
+  if (Math.abs(den) < 1e-9) return NaN
+  return ((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / den
+}
+
+/** a flight's plan: its direction, the square to it, its half-width, and its two side lines (the stringers', where the
+ *  handrails stand) run on `ext` m past each end */
+function flightPlan(st: Stair, ext = 0) {
+  const d2: V2 = [st.to[0] - st.from[0], st.to[2] - st.from[2]]
+  const l = Math.hypot(...d2)
+  const u: V2 = [d2[0] / l, d2[1] / l]
+  const side: V2 = [-u[1], u[0]]
+  const hw = st.width / 2
+  const line = (s: number, t: number): V2 => [st.from[0] + u[0] * t + side[0] * s * hw, st.from[2] + u[1] * t + side[1] * s * hw]
+  return { u, side, hw, l, sides: [-1, 1].map((s) => [line(s, -ext), line(s, l + ext)] as [V2, V2]) }
+}
 
 /**
  * Where a stair or a walkway comes onto a railed deck, the deck's railing is cut open: the edge it crosses is split
  * and the piece across the opening loses its rail (a flight crossing the edge at rail height, or a walkway at the
- * deck's level). So no railing ever runs across a stair head or a bridge's mouth.
+ * deck's level). So no railing ever runs across a stair head or a bridge's mouth. A flight's opening runs exactly from
+ * where one of its side lines crosses the edge to where the other does, so the deck's railing ends in a post right
+ * where the flight's handrail meets it (joinRails); a walkway's is as wide as the walkway.
  */
 function openRails(parts: Part[]): Part[] {
   const walkways = parts.filter((w): w is Deck => w.kind === 'deck' && WALKWAY.test(w.id) && Array.isArray(w.rails))
@@ -708,7 +734,7 @@ function openRails(parts: Part[]): Part[] {
     const n = d.outline.length
     const flags = d.outline.map((_, i) => (Array.isArray(d.rails) ? !!d.rails[i] : true))
     const cuts: { edge: number; u0: number; u1: number }[] = []
-    const cut = (a: V2, b: V2, half: number, yAt?: (s: number) => number) => {
+    const cut = (a: V2, b: V2, half: number, yAt?: (s: number) => number, sides?: [V2, V2][]) => {
       for (let i = 0; i < n; i++) {
         if (!flags[i]) continue
         const p = d.outline[i]!
@@ -720,7 +746,11 @@ function openRails(parts: Part[]): Part[] {
           if (y < d.y - 0.3 || y > d.y + 1.2) continue
         }
         const du = Math.min(3 * half, half / Math.max(hit.sin, 0.2)) / Math.hypot(q[0] - p[0], q[1] - p[1])
-        cuts.push({ edge: i, u0: Math.max(0, hit.u - du), u1: Math.min(1, hit.u + du) })
+        let [u0, u1] = [hit.u - du, hit.u + du]
+        // (a flight: from one side line's crossing to the other's)
+        const us = (sides ?? []).map(([sa, sb]) => lineAt(p, q, sa, sb))
+        if (us.length && us.every(Number.isFinite)) [u0, u1] = [Math.min(...us), Math.max(...us)]
+        cuts.push({ edge: i, u0: Math.max(0, u0), u1: Math.min(1, u1) })
       }
     }
     for (const st of parts) {
@@ -731,7 +761,7 @@ function openRails(parts: Part[]): Part[] {
       const ext = 0.5 / l
       const a: V2 = [st.from[0] - d2[0] * ext, st.from[2] - d2[1] * ext]
       const b: V2 = [st.to[0] + d2[0] * ext, st.to[2] + d2[1] * ext]
-      cut(a, b, st.width / 2, (s) => st.from[1] + (st.to[1] - st.from[1]) * (s * (1 + 2 * ext) - ext))
+      cut(a, b, st.width / 2, (s) => st.from[1] + (st.to[1] - st.from[1]) * (s * (1 + 2 * ext) - ext), flightPlan(st, 0.5).sides)
     }
     for (const w of walkways) {
       if (w === d || Math.abs(w.y - d.y) > 0.3) continue
@@ -806,7 +836,126 @@ function openRails(parts: Part[]): Part[] {
   })
 }
 
-export const PARTS: Part[] = openRails(joinWalkways([...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()]))
+/** the height of a railing's top rail and its mid-rail over its floor (decks and flights alike) */
+export const RAIL_TOP = 1.1
+export const RAIL_MID = 0.55
+/** how close a handrail's end must come to a deck's post to end in it (m), and how far a short level return reaches */
+const POST_JOIN = 0.03
+const RETURN_REACH = 0.3
+
+/** the railed edges a railing is drawn along (a railed piece shorter than 0.3 m is left out) */
+export function railedEdge(d: Deck, i: number) {
+  if (d.rails === false || (Array.isArray(d.rails) && !d.rails[i])) return false
+  const p = d.outline[i]!
+  const q = d.outline[(i + 1) % d.outline.length]!
+  return Math.hypot(q[0] - p[0], q[1] - p[1]) >= 0.3
+}
+/** a deck railing's posts at its corners and ends: the outline's points that end a drawn railed edge (once each, where
+ *  the outline comes back to a point: a keyhole's slit) */
+export function cornerPosts(d: Deck): number[] {
+  const n = d.outline.length
+  const out: number[] = []
+  for (let i = 0; i < n; i++) {
+    if (!railedEdge(d, i) && !railedEdge(d, (i + n - 1) % n)) continue
+    const [x, z] = d.outline[i]!
+    if (!out.some((j) => Math.hypot(d.outline[j]![0] - x, d.outline[j]![1] - z) < 1e-3)) out.push(i)
+  }
+  return out
+}
+
+/**
+ * The railings join up. A flight's handrails run from post to post: where the flight leaves the deck at its foot to
+ * where it reaches the deck at its head, each side ending in the post the deck's railing opening (openRails) stands
+ * there, at the same height over the same floor; on the ground (or a deck without railings) the flight stands its own
+ * end posts; where a deck's post stands a few cm off the handrail's line along the edge (a stairwell a hand wider than
+ * its flight), a short level return carries the handrail to it. And where two railings end on the same spot (a walkway's
+ * side rail at a deck's opening, a landing's railing running on from a bridge's), one post serves both: the walkway's
+ * (or the later part's) is left out.
+ */
+function joinRails(parts: Part[]): Part[] {
+  const railed = parts.filter((d): d is Deck => d.kind === 'deck' && d.rails !== false)
+  const posts = new Map(railed.map((d) => [d, cornerPosts(d).map((i) => d.outline[i]!)]))
+  const out = parts.map((p): Part => {
+    if (p.kind !== 'stair' || p.rails === false) return p
+    const { u, side, hw, l } = flightPlan(p)
+    const ends = ([p.from, p.to] as const).map((end, k) => {
+      const dir = k === 0 ? 1 : -1
+      const deck = railed.find((d) => Math.abs(d.y - end[1]) < 0.05 && polyDist(d.outline, end[0], end[2]) <= 0.05)
+      const own = (s: number) => ({ at: [end[0] + side[0] * s * hw, end[1], end[2] + side[1] * s * hw] as V3, post: true, ret: null as V3 | null })
+      if (!deck) return [own(-1), own(1)]
+      // the edge the flight leaves the deck by: its middle line's crossing nearest the end, toward the other end
+      const a: V2 = [end[0] - u[0] * dir * 0.5, end[2] - u[1] * dir * 0.5]
+      const b: V2 = [end[0] + u[0] * dir * l, end[2] + u[1] * dir * l]
+      const n = deck.outline.length
+      let best: { i: number; s: number } | null = null
+      for (let i = 0; i < n; i++) {
+        const hit = cross2(a, b, deck.outline[i]!, deck.outline[(i + 1) % n]!)
+        if (hit && (!best || Math.abs(hit.s * (l + 0.5) - 0.5) < Math.abs(best.s * (l + 0.5) - 0.5))) best = { i, s: hit.s }
+      }
+      if (!best) return [own(-1), own(1)]
+      const P = deck.outline[best.i]!
+      const Q = deck.outline[(best.i + 1) % n]!
+      return [-1, 1].map((s) => {
+        const o: V2 = [end[0] + side[0] * s * hw, end[2] + side[1] * s * hw]
+        const t = lineAt(P, Q, o, [o[0] + u[0], o[1] + u[1]])
+        if (!Number.isFinite(t)) return own(s)
+        const at: V3 = [P[0] + (Q[0] - P[0]) * t, deck.y, P[1] + (Q[1] - P[1]) * t]
+        // the deck's posts: one right there carries it; one a little off along the edge takes a return
+        let near: V2 | null = null
+        let dn = Infinity
+        for (const q of posts.get(deck)!) {
+          const dq = Math.hypot(q[0] - at[0], q[1] - at[2])
+          if (dq < dn) [near, dn] = [q, dq]
+        }
+        if (near && dn <= POST_JOIN) return { at, post: false, ret: null }
+        // (a return runs along the edge's line)
+        const onEdge = !!near && Math.abs((near[0] - P[0]) * (Q[1] - P[1]) - (near[1] - P[1]) * (Q[0] - P[0])) / Math.hypot(Q[0] - P[0], Q[1] - P[1]) < POST_JOIN
+        if (near && dn <= RETURN_REACH && onEdge) return { at, post: false, ret: [near[0], deck.y, near[1]] as V3 }
+        return { at, post: true, ret: null }
+      })
+    })
+    const hand = (k: 0 | 1): Handrail => {
+      const [f, h] = [ends[0]![k]!, ends[1]![k]!]
+      return { foot: f.at, head: h.at, posts: [f.post ? f.at : null, h.post ? h.at : null], returns: [f.ret, h.ret] }
+    }
+    return { ...p, handrails: [hand(0), hand(1)] }
+  })
+  // two flights side by side (a switchback's) end their inner handrails a hand apart on the same landing edge: one post
+  // between them carries both
+  const own = out.flatMap((p) => (p.kind === 'stair' && p.handrails ? p.handrails.flatMap((h) => [0, 1].map((e) => ({ h, e }))) : [])).filter(({ h, e }) => h.posts[e])
+  own.forEach(({ h, e }, i) => {
+    const q = h.posts[e]
+    if (!q) return
+    for (const o of own.slice(i + 1)) {
+      const r = o.h.posts[o.e]
+      if (r && o.h !== h && Math.abs(r[1] - q[1]) < 0.02 && Math.hypot(r[0] - q[0], r[2] - q[2]) < 0.2) {
+        h.posts[e] = [(q[0] + r[0]) / 2, q[1], (q[2] + r[2]) / 2]
+        o.h.posts[o.e] = null
+        break
+      }
+    }
+  })
+  // one post where two railings end together
+  const shared = new Map<Deck, Set<number>>()
+  railed.forEach((d, i) => {
+    for (const e of railed.slice(i + 1)) {
+      if (Math.abs(d.y - e.y) > 0.05) continue
+      // (the walkway gives its post up to the deck; else the later part)
+      const [keep, give] = WALKWAY.test(e.id) && !WALKWAY.test(d.id) ? [d, e] : WALKWAY.test(d.id) && !WALKWAY.test(e.id) ? [e, d] : [d, e]
+      for (const gi of cornerPosts(give)) {
+        const g = give.outline[gi]!
+        if (cornerPosts(keep).some((ki) => Math.hypot(keep.outline[ki]![0] - g[0], keep.outline[ki]![1] - g[1]) <= POST_JOIN)) {
+          const set = shared.get(give) ?? new Set<number>()
+          set.add(gi)
+          shared.set(give, set)
+        }
+      }
+    }
+  })
+  return out.map((p) => (p.kind === 'deck' && shared.has(p) ? { ...p, sharedPosts: [...shared.get(p)!].sort((x, y) => x - y) } : p))
+}
+
+export const PARTS: Part[] = joinRails(openRails(joinWalkways([...furnace(), ...skipBridge(), ...gasCleaning(), ...stoves(), ...stacks(), ...hall(), ...garden(), ...ground(), ...standalone()])))
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
 //
@@ -823,6 +972,9 @@ export const PARTS: Part[] = openRails(joinWalkways([...furnace(), ...skipBridge
 //   clipping  a pipe, stair, truss or beam that runs through a solid (or a pipe through a lattice's chords) away from
 //             its own ends, unless the pair is on the short list of intended crossings (CROSSINGS)
 //   stair-rail a railed flight's handrails clear of every other part along the flight (stairRailProblems)
+//   rail-join the railings are one system (railJoinProblems): every handrail ends at a post; where a flight meets a railed
+//             deck its handrail ends on the deck's edge, in the post of the railing's opening, at the same height; a
+//             walkway's side rails end in the posts of the deck they run onto
 //   headroom  every flight (and 0.6 m onto its landings), walkway and landing clear to 2.1 m over its floor (below)
 
 const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
@@ -901,7 +1053,7 @@ function obbPoints(b: OBB): V3[] {
 }
 
 /** a closed polygon's signed distance (negative inside) */
-function polyDist(poly: V2[], x: number, z: number) {
+export function polyDist(poly: V2[], x: number, z: number) {
   let d = Infinity
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -1547,6 +1699,70 @@ function stairRailProblems(parts: Part[], bounds: Box3[]): string[] {
   return out
 }
 
+/**
+ * The rail-join problems. Every railed flight's handrail (both sides, both ends) ends at a post: its own, or a deck's.
+ * Where it ends on a railed deck (at the deck's level, on or in its outline) it ends on the deck's edge (not short of
+ * it, not out over the deck), and the deck's nearest post (its railing's corner or end) stands where the handrail ends
+ * (or its level return does) within POST_JOIN, over the same floor, so the top rails meet at the same height; a deck
+ * with no post within a metre there has no railing to meet. A walkway's side rails end in the posts of the decks at its
+ * open ends the same way.
+ */
+function railJoinProblems(parts: Part[]): string[] {
+  const out: string[] = []
+  const railed = parts.filter((d): d is Deck => d.kind === 'deck' && d.rails !== false)
+  const postsOf = (d: Deck) => cornerPosts(d).map((i) => d.outline[i]!)
+  /** the deck railing at q's level whose outline q lies on or in, and how far its nearest post is */
+  const meet = (q: V3, self?: Deck) => {
+    for (const d of railed) {
+      if (d === self || Math.abs(d.y - q[1]) > 0.03) continue
+      const edge = polyDist(d.outline, q[0], q[2])
+      if (edge > 0.05) continue
+      const post = Math.min(...postsOf(d).map((c) => Math.hypot(c[0] - q[0], c[1] - q[2])))
+      return { d, edge, post }
+    }
+    return null
+  }
+  // (the posts the flights stand themselves: one may carry the handrail ends of two flights side by side)
+  const own = parts.flatMap((p) => (p.kind === 'stair' ? (p.handrails ?? []).flatMap((h) => h.posts.filter((q): q is V3 => !!q)) : []))
+  const carried = (q: V3) => own.some((o) => Math.abs(o[1] - q[1]) < 0.02 && Math.hypot(o[0] - q[0], o[2] - q[2]) <= 0.06)
+  for (const p of parts) {
+    if (p.kind !== 'stair' || p.rails === false) continue
+    if (!p.handrails) {
+      out.push(`rail-join: ${p.id} has no handrails worked out`)
+      continue
+    }
+    p.handrails.forEach((h, k) => {
+      ;(['foot', 'head'] as const).forEach((end, e) => {
+        const at = h[end]
+        const ret = h.returns[e]
+        const m = meet(at)
+        if (!m) {
+          if (!h.posts[e] && !carried(at)) out.push(`rail-join: ${p.id}'s handrail ${k + 1} ends at its ${end} ${fmt(at)} on no post`)
+          return
+        }
+        if (Math.abs(m.edge) > POST_JOIN) out.push(`rail-join: ${p.id}'s handrail ${k + 1} ends ${Math.abs(m.edge).toFixed(2)} m ${m.edge < 0 ? 'in over' : 'short of'} ${m.d.id}'s edge at its ${end} ${fmt(at)}`)
+        const to = ret ?? at
+        const post = Math.min(...postsOf(m.d).map((c) => Math.hypot(c[0] - to[0], c[1] - to[2])))
+        if (post <= 1 && post > POST_JOIN) out.push(`rail-join: ${p.id}'s handrail ${k + 1} misses ${m.d.id}'s post by ${post.toFixed(2)} m at its ${end} ${fmt(to)}`)
+        if (post > 1 && !h.posts[e] && !ret && !carried(at)) out.push(`rail-join: ${p.id}'s handrail ${k + 1} ends at its ${end} ${fmt(at)} on no post`)
+        if (ret && Math.hypot(ret[0] - at[0], ret[2] - at[2]) > RETURN_REACH + 1e-6) out.push(`rail-join: ${p.id}'s handrail ${k + 1} returns ${Math.hypot(ret[0] - at[0], ret[2] - at[2]).toFixed(2)} m at its ${end}`)
+      })
+    })
+  }
+  for (const w of railed) {
+    if (!WALKWAY.test(w.id) || !Array.isArray(w.rails)) continue
+    const n = w.outline.length
+    for (let i = 0; i < n; i++) {
+      if (w.rails[i]) continue
+      for (const q of [w.outline[i]!, w.outline[(i + 1) % n]!]) {
+        const m = meet([q[0], w.y, q[1]], w)
+        if (m && m.post <= 1 && m.post > POST_JOIN) out.push(`rail-join: ${w.id}'s side rail misses ${m.d.id}'s post by ${m.post.toFixed(2)} m at ${fmt([q[0], w.y, q[1]])}`)
+      }
+    }
+  }
+  return out
+}
+
 /** the solid kinds that must rest on something reaching lower */
 const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
 /** what a truss's or a beam's end may meet */
@@ -1760,6 +1976,8 @@ export function checkBlueprint(parts: Part[]): string[] {
   })
   // stair-rail: a flight's handrails (both sides, top rail and mid-rail) clear of every other part along the flight
   out.push(...stairRailProblems(parts, bounds))
+  // rail-join: the railings meet post to post
+  out.push(...railJoinProblems(parts))
   // headroom: every flight, walkway and landing clear from its floor to HEADROOM
   out.push(...headroomProblems(parts, bounds))
   cache = { parts, out }

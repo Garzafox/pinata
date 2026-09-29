@@ -11,19 +11,23 @@
 // slope                   a solid berm: its plan in triangles, each a prism from under the ground to its planted plane
 //                         (so nothing gets under or into it, and nothing is ever found inside it)
 // stair                   a smooth ramp (a plank under its treads' line) and, when it has handrails, a rail fence up
-//                         each side from its treads to RAIL_H over them (more on a steep flight); the flights are listed too (STAIRS), for the
-//                         walker's stair assist
-// truss, beam             a solid cuboid along the member; an inclined lattice's ends are cut square to the plumb
-//                         line, so its lower corners don't poke into what it climbs into (the conveyor's head house).
-//                         A vertical lattice with flights inside (a stair tower) is solid only at its four legs, its
-//                         faces fences but where its doors open them
+//                         each side from its treads to RAIL_H over them (more on a steep flight), as long as the drawn
+//                         handrails (post to post); the flights are listed too (STAIRS), for the walker's stair assist
+// truss                   a lattice a body fits through (its bays OPEN_LATTICE or more across) collides as its members,
+//                         the maquette's own (massing trussMembers: chords, ties, braces, less the doorways), each a thin
+//                         cuboid; only those within reach of somewhere a body can stand
+//                         (REACH_UP over the ground, a deck, a flight or a low block top, a metre out round it), less
+//                         the sills on the ground it steps over (SILL). A narrow
+//                         one (a leg, a girder, an arm) is a solid cuboid, as a beam is
+// beam                    a solid cuboid along the member; an inclined one's ends are cut square to the plumb line, so
+//                         its lower corners don't poke into what it climbs into
 // pipe                    a capsule per run
 // canopy                  its sheet's hull (thickened), and its posts
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
-import { type Part, type V2, type V3, hallWalls, memberAxes, planeY } from '../horno3/blueprint'
-import { piecesOf } from '../horno3/massing'
+import { type Part, type V2, type V3, hallWalls, memberAxes, planeY, polyDist } from '../horno3/blueprint'
+import { piecesOf, trussMembers } from '../horno3/massing'
 
 /** what the colliders' rails stand to over their floor (m): over the drawn railing (1.1), under the body's height */
 export const RAIL_H = 1.3
@@ -33,6 +37,18 @@ export const REACH = 170
 const RAMP_THICK = 0.35
 const RAIL_THICK = 0.12
 const FENCE_THICK = 0.12
+/** a lattice whose faces are this wide or more (m) has bays a body fits through: it collides as its members */
+const OPEN_LATTICE = 2.5
+/** a lattice's card strips (its ties and braces) as boxes this thick */
+const CARD_THICK = 0.1
+/** how high over a floor a body reaches (m): the gardener (1.7) jumping (1.05), and a hand */
+const REACH_UP = 3
+/** a block top low enough to jump onto (m) */
+const LOW_TOP = 2
+/** a lattice's member lying level on a floor (the ground, or a deck: a doorway's sill tie) no higher than this over it
+ *  (m) is a sill the body steps over: not a collider (a thin box underfoot snags the capsule's round foot, and the
+ *  controller won't step up onto one too thin to stand on) */
+const SILL = 0.35
 
 export type ColliderShape =
   | { k: 'cuboid'; half: V3 }
@@ -248,34 +264,58 @@ function member(p: Extract<Part, { kind: 'truss' | 'beam' }>, out: ColliderSpec[
   out.push(box(p.id, 'solid', c, [a, n, w], [len / 2 - trim, hd, p.width / 2]))
 }
 
-/** a stair tower: its four legs, and its braced faces as fences but where its doors open them */
-function stairTower(p: Extract<Part, { kind: 'truss' }>, out: ColliderSpec[]) {
-  const { w } = memberAxes(p.from, p.to, p.yaw)
-  const cx = (p.from[0] + p.to[0]) / 2
-  const cz = (p.from[2] + p.to[2]) / 2
-  const y0 = Math.min(p.from[1], p.to[1])
-  const y1 = Math.max(p.from[1], p.to[1])
-  const [ux, uz] = [w[0], w[2]]
-  const at = (u: number, v: number): V2 => [cx + ux * u - uz * v, cz + uz * u + ux * v]
-  const hw = p.width / 2
-  const hd = p.depth / 2
-  const leg = Math.min(0.45, Math.max(0.12, Math.min(p.width, p.depth) * 0.1))
-  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-    const [lx, lz] = at(i * hw, j * hd)
-    out.push(box(p.id, 'solid', [lx, (y0 + y1) / 2, lz], yawAxes(Math.atan2(-uz, ux)), [leg / 2, (y1 - y0) / 2, leg / 2]))
+/** whether a body could come within reach of a point (with r of slack): over the ground, a deck, a flight or a low
+ *  block top (a metre out round it), up to REACH_UP */
+function reachOf(parts: readonly Part[]) {
+  const band = (y: number, r: number, floor: number) => y + r >= floor - 0.25 && y - r <= floor + REACH_UP
+  const decks = parts.filter((p): p is Extract<Part, { kind: 'deck' }> => p.kind === 'deck')
+  const stairs = parts.filter((p): p is Extract<Part, { kind: 'stair' }> => p.kind === 'stair')
+  const tops = parts.filter((p): p is Extract<Part, { kind: 'box' }> => p.kind === 'box' && p.at[1] + p.size[1] <= LOW_TOP)
+  return (q: V3, r: number) => {
+    if (q[1] - r <= REACH_UP) return true
+    for (const d of decks) if (band(q[1], r, d.y) && polyDist(d.outline, q[0], q[2]) <= 1 + r) return true
+    for (const s of stairs) {
+      const dx = s.to[0] - s.from[0]
+      const dz = s.to[2] - s.from[2]
+      const l2 = dx * dx + dz * dz
+      const t = Math.max(0, Math.min(1, ((q[0] - s.from[0]) * dx + (q[2] - s.from[2]) * dz) / l2))
+      const off = Math.hypot(q[0] - s.from[0] - dx * t, q[2] - s.from[2] - dz * t)
+      if (off <= s.width / 2 + 1 + r && band(q[1], r, s.from[1] + (s.to[1] - s.from[1]) * t)) return true
+    }
+    for (const b of tops) {
+      const [X, , Z] = yawAxes(b.yaw ?? 0)
+      const dx = q[0] - b.at[0]
+      const dz = q[2] - b.at[2]
+      const out = Math.hypot(Math.max(0, Math.abs(dx * X[0] + dz * X[2]) - b.size[0] / 2), Math.max(0, Math.abs(dx * Z[0] + dz * Z[2]) - b.size[2] / 2))
+      if (out <= 1 + r && band(q[1], r, b.at[1] + b.size[1])) return true
+    }
+    return false
   }
-  for (const face of ['+w', '-w', '+d', '-d'] as const) {
-    const k = face[0] === '+' ? 1 : -1
-    const [a, b] = face[1] === 'w' ? [at(k * hw, -hd), at(k * hw, hd)] : [at(-hw, k * hd), at(hw, k * hd)]
-    let spans: [number, number][] = [[y0, y1]]
-    for (const d of p.doors ?? []) {
-      if (d.face !== face) continue
-      spans = spans.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, y0 + d.y0)], [Math.max(s0, y0 + d.y0 + d.height), s1]]).filter(([s0, s1]) => s1 > s0 + 1e-6)
-    }
-    for (const [s0, s1] of spans) {
-      const f = fence(p.id, 'rail', a, b, s0, s1, FENCE_THICK)
-      if (f) out.push(f)
-    }
+}
+
+/**
+ * An open lattice as its members (the maquette's: trussMembers), each a thin cuboid (a card strip CARD_THICK thick),
+ * those within reach (none, when nothing of it is). Cuboids, not one trimesh of them all: a capsule pressed against a
+ * thin trimesh box can be pushed in through it, and then it's stuck inside; a cuboid always pushes it back out.
+ */
+function lattice(p: Extract<Part, { kind: 'truss' }>, out: ColliderSpec[], reach: (q: V3, r: number) => boolean, decks: Extract<Part, { kind: 'deck' }>[]) {
+  for (const m of trussMembers(p)) {
+    const sd = Math.max(m.sd, CARD_THICK)
+    const d: V3 = [m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]]
+    const len = Math.hypot(...d)
+    if (len < 0.05) continue
+    const r = Math.max(m.sw, sd) / 2
+    // (a sill: level, on the ground or on a deck it lies across)
+    const top = Math.max(m.a[1], m.b[1]) + r
+    const mid = add(m.a, d, 0.5)
+    const floors = [0, ...decks.filter((f) => Math.abs(mid[1] - f.y) < 0.4 && polyDist(f.outline, mid[0], mid[2]) <= 0.6).map((f) => f.y)]
+    if (Math.abs(d[1]) < 0.1 && floors.some((y) => top <= y + SILL && top > y - 0.5)) continue
+    const steps = Math.max(1, Math.ceil(len / 0.5))
+    let near = false
+    for (let k = 0; k <= steps && !near; k++) near = reach(add(m.a, d, k / steps), r)
+    if (!near) continue
+    const x: V3 = [d[0] / len, d[1] / len, d[2] / len]
+    out.push(box(p.id, 'solid', add(m.a, d, 0.5), [x, m.w, cross(x, m.w)], [len / 2, m.sw / 2, sd / 2]))
   }
 }
 
@@ -346,9 +386,12 @@ function stair(p: Extract<Part, { kind: 'stair' }>, out: ColliderSpec[], stairs:
   // (the body rides higher over a steep flight's treads, its round foot on the pitch: the fence stands that much taller,
   // so a jump from the treads never clears it)
   const h = RAIL_H + 0.35 * (Math.hypot(l, p.to[1] - p.from[1]) / l - 1) + 0.1
-  for (const s of [-1, 1]) {
+  // (as long as the drawn handrails: from the post where the flight leaves its foot's deck to the one at its head's)
+  for (const [k, s] of [[0, -1], [1, 1]] as const) {
+    const hr = p.handrails?.[k]
+    const ends: V3[] = hr ? [hr.foot, hr.head] : [add(p.from, side, s * hw), add(p.to, side, s * hw)]
     const f: V3[] = []
-    for (const e of [p.from, p.to]) for (const t of [-1, 1]) for (const y of [0, h]) f.push(add(add(e, side, s * hw + (t * RAIL_THICK) / 2), [0, y, 0]))
+    for (const e of ends) for (const t of [-1, 1]) for (const y of [0, h]) f.push(add(add(e, side, (t * RAIL_THICK) / 2), [0, y, 0]))
     out.push(hull(p.id, 'rail', f))
   }
 }
@@ -358,6 +401,8 @@ export function collidersFor(parts: readonly Part[]): WalkColliders {
   const out: ColliderSpec[] = []
   const stairs: StairSpan[] = []
   const rooms: Room[] = []
+  const reach = reachOf(parts)
+  const decks = parts.filter((d): d is Extract<Part, { kind: 'deck' }> => d.kind === 'deck')
   // the stage's ground, a slab under y 0 out past REACH, and a fence round its edge
   out.push(box('ground', 'floor', [0, -1, 0], yawAxes(0), [REACH + 5, 1, REACH + 5]))
   for (const [a, b] of [[[-REACH, -REACH], [REACH, -REACH]], [[REACH, -REACH], [REACH, REACH]], [[REACH, REACH], [-REACH, REACH]], [[-REACH, REACH], [-REACH, -REACH]]] as [V2, V2][]) {
@@ -415,12 +460,12 @@ export function collidersFor(parts: readonly Part[]): WalkColliders {
         stair(p, out, stairs, parts)
         break
       case 'truss':
-      case 'beam': {
-        const { a } = memberAxes(p.from, p.to, p.yaw)
-        if (p.kind === 'truss' && Math.abs(a[1]) > 0.985 && hasFlightsInside(p, parts)) stairTower(p, out)
+        if (Math.max(p.width, p.depth) >= OPEN_LATTICE) lattice(p, out, reach, decks)
         else member(p, out)
         break
-      }
+      case 'beam':
+        member(p, out)
+        break
       case 'pipe': {
         const pts = p.closed ? [...p.points, p.points[0]!] : p.points
         for (let i = 1; i < pts.length; i++) {
@@ -445,18 +490,4 @@ export function collidersFor(parts: readonly Part[]): WalkColliders {
     }
   }
   return { colliders: out, stairs, rooms }
-}
-
-/** a vertical lattice with a flight inside it (a stair tower) */
-function hasFlightsInside(p: Extract<Part, { kind: 'truss' }>, parts: readonly Part[]) {
-  const { w } = memberAxes(p.from, p.to, p.yaw)
-  const cx = (p.from[0] + p.to[0]) / 2
-  const cz = (p.from[2] + p.to[2]) / 2
-  const ylo = Math.min(p.from[1], p.to[1])
-  const yhi = Math.max(p.from[1], p.to[1])
-  return parts.some((o) => {
-    if (o.kind !== 'stair') return false
-    const m: V3 = [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2, (o.from[2] + o.to[2]) / 2]
-    return m[1] >= ylo - 0.1 && m[1] <= yhi + 0.5 && Math.abs((m[0] - cx) * w[0] + (m[2] - cz) * w[2]) < p.width / 2 && Math.abs(-(m[0] - cx) * w[2] + (m[2] - cz) * w[0]) < p.depth / 2
-  })
 }

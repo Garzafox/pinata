@@ -38,6 +38,9 @@ export interface RideHost {
 
 /** the cabin: half its width (across the incline), half its depth (along it, level), its height */
 export const CABIN = { hw: 1.1, hd: 0.85, h: 2.3 }
+/** how far the cabin's floor stops over the floor it serves (m): parked on the pit's or the foot's top, or at a landing,
+ *  its floor never lies in the same plane as theirs (those flickered, and striped the shadow) */
+const FLOOR_LIFT = 0.06
 /** a hop in or out (s at 1×) and its arc's rise over the straight line (m) */
 const HOP_S = 0.75
 const HOP_RISE = 1.7
@@ -96,8 +99,9 @@ function inclineRide(world: RideHost, o: { id: string; name: string; part: numbe
     for (let d = hd + 0.4; d < hd + 8; d += 0.1) {
       const x = from[0] + uphill[0] * d * dir
       const z = from[2] + uphill[1] * d * dir
+      // (the floor itself, within a step of the cabin's: not the top of something standing on it, a lattice's chord)
       const f = world.floorNear(x, z, y)
-      if (f === null || Math.abs(f - y) > 0.7 || !world.fits(x, z, f)) continue
+      if (f === null || Math.abs(f - y) > 0.25 || !world.fits(x, z, f)) continue
       // a step further, if that's clear too
       for (const more of [1.2, 0.8, 0.4, 0]) {
         const x2 = x + uphill[0] * more * dir
@@ -130,14 +134,14 @@ function horno3Rides(parts: readonly Part[], world: RideHost): RideDef[] {
   const pit = find('skip-pit', 'box')
   const top = find('top-deck', 'deck')
   if (shaft && bridge && pit && top) {
-    const r = inclineRide(world, { id: 'skip', name: 'the skip bridge', part: shaft.i, from: shaft.p.from, to: shaft.p.to, depth: bridge.p.depth, on: 'top', bottomY: pit.p.at[1] + pit.p.size[1], topY: top.p.y })
+    const r = inclineRide(world, { id: 'skip', name: 'the skip bridge', part: shaft.i, from: shaft.p.from, to: shaft.p.to, depth: bridge.p.depth, on: 'top', bottomY: pit.p.at[1] + pit.p.size[1] + FLOOR_LIFT, topY: top.p.y + FLOOR_LIFT })
     if (r) out.push(r)
   }
   const truss = find('lone-truss', 'truss')
   const foot = find('lone-foot', 'box')
   const head = find('conveyor-head-floor', 'deck')
   if (truss && foot && head) {
-    const r = inclineRide(world, { id: 'conveyor', name: 'the conveyor', part: truss.i, from: truss.p.from, to: truss.p.to, depth: truss.p.depth, on: 'inside', bottomY: foot.p.at[1] + foot.p.size[1], topY: head.p.y + 0.05 })
+    const r = inclineRide(world, { id: 'conveyor', name: 'the conveyor', part: truss.i, from: truss.p.from, to: truss.p.to, depth: truss.p.depth, on: 'inside', bottomY: foot.p.at[1] + foot.p.size[1] + FLOOR_LIFT, topY: head.p.y + FLOOR_LIFT })
     if (r) out.push(r)
   }
   return out

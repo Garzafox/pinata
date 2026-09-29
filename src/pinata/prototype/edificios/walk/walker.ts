@@ -84,6 +84,8 @@ export class Walker {
   /** the queries' ray and body shape (made once) */
   private ray: InstanceType<Rapier['Ray']> | null = null
   private shape: InstanceType<Rapier['Capsule']> | null = null
+  /** the body a hair smaller than the capsule (the controller's skin less): what "overlapping something" tests */
+  private core: InstanceType<Rapier['Capsule']> | null = null
   private body: RCollider | null = null
   private statics: RCollider[] = []
   private cabins: RCollider[] = []
@@ -171,6 +173,7 @@ export class Walker {
     this.names.clear()
     this.ray = null
     this.shape = null
+    this.core = null
     this.world = null
   }
 
@@ -213,6 +216,18 @@ export class Walker {
     if (!w || !r) return false
     this.shape ??= new r.Capsule(HALF - BODY_R, BODY_R)
     return !w.intersectionWithShape({ x, y: y + HALF + SKIN + 0.04, z }, { x: 0, y: 0, z: 0, w: 1 }, this.shape, undefined, undefined, undefined, undefined, this.notOwn)
+  }
+
+  /**
+   * Whether the body overlaps something where it stands now: the capsule less the controller's skin, in place (not
+   * lifted, as `fits` is: under a lattice's sloping brace, lifted, it would touch the brace it's only standing under)
+   */
+  overlapping() {
+    const w = this.world
+    const r = this.rapier
+    if (!w || !r) return false
+    this.core ??= new r.Capsule(HALF - BODY_R, BODY_R - SKIN)
+    return !!w.intersectionWithShape({ x: this.at.x, y: this.at.y + SKIN, z: this.at.z }, { x: 0, y: 0, z: 0, w: 1 }, this.core, undefined, undefined, undefined, undefined, this.notOwn)
   }
 
   /** (dev) the colliders holding a point */
@@ -350,7 +365,7 @@ export class Walker {
     // overlapping something (it shouldn't, but the controller lets it settle a few cm into a floor, more now and then at
     // speed, and a thin collider met at speed can let it in): up out of a floor it has sunk into, else back to where it
     // last stood clear, else up out of whatever it's in
-    const clear = () => this.fits(this.at.x, this.at.z, this.feet + 0.02)
+    const clear = () => !this.overlapping()
     if (!clear()) {
       const y0 = this.at.y
       for (let k = 0; k < 4 && !clear(); k++) this.at.y += 0.04

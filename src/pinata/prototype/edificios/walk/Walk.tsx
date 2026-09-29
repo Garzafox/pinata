@@ -198,7 +198,7 @@ export function WalkLayer({
         stair: walker.stair?.id ?? null,
         hits: [...new Set(walker.hits)],
         /** the body overlapping something (it never should) */
-        inside: !walker.fits(gardener.pos.x, gardener.pos.z, walker.feet + 0.02),
+        inside: walker.overlapping(),
         riding: rides.riding,
         hop: !!rides.hop,
         u: rides.u.slice(),

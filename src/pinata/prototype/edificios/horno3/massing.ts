@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
-import { type Kind, type Part, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, hallWalls, planeY } from './blueprint'
+import { type Handrail, type Kind, type Part, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, hallWalls, planeY, railedEdge } from './blueprint'
 
 /** a piece of geometry and the role it's painted in */
 export interface Piece {
@@ -94,51 +94,88 @@ function extrudeXZ(outline: [number, number][], depth: number, holes: { at: [num
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 }).rotateX(-Math.PI / 2)
 }
 
-/** the height of a railing's top rail and its mid-rail over its floor (decks and flights alike) */
-export const RAIL_TOP = 1.1
-const RAIL_MID = 0.55
+/** a railing's section: the top rail, the mid-rail, the posts (square, a little stouter than the top rail, and capping
+ *  it) and how far a rail runs on into the post it ends in (inside it, so rail ends and corners are hidden in posts) */
+const TOP_RAIL = 0.09
+const MID_RAIL = 0.05
+const POST = 0.1
+const INTO_POST = 0.04
 
-/** railings along a polyline's edges: a top rail, a mid-rail and card posts */
-function railings(t: number[], outline: [number, number][], y: number, flags: boolean | boolean[]) {
-  const n = outline.length
+/** a square post standing on `foot`, `h` tall, turned to `along` */
+function post(t: number[], foot: THREE.Vector3, h: number, along: THREE.Vector3) {
+  const a = along.clone().setY(0).normalize()
+  member(t, foot, foot.clone().setY(foot.y + h), a, new THREE.Vector3(a.z, 0, -a.x), POST, POST)
+}
+
+/** a rail from p to q (its centre line), `size` square, run on INTO_POST past both ends */
+function rail(t: number[], p: THREE.Vector3, q: THREE.Vector3, size: number) {
+  const along = q.clone().sub(p)
+  if (along.length() < 1e-4) return
+  along.normalize()
+  const side = new THREE.Vector3(-along.z, 0, along.x)
+  if (side.lengthSq() < 1e-8) side.set(1, 0, 0)
+  side.normalize()
+  const up = new THREE.Vector3().crossVectors(side, along).normalize()
+  member(t, p.clone().addScaledVector(along, -INTO_POST), q.clone().addScaledVector(along, INTO_POST), side, up, size, size)
+}
+
+/**
+ * A deck's railings: along each railed edge a top rail and a mid-rail, each ending inside a post; a post at every
+ * corner and end (once, however many edges meet there; none where another railing's post stands, `sharedPosts`) and
+ * about every 2.2 m between.
+ */
+function railings(t: number[], d: Extract<Part, { kind: 'deck' }>) {
+  const n = d.outline.length
+  const y = d.y
+  const at = (i: number) => new THREE.Vector3(d.outline[i % n]![0], y, d.outline[i % n]![1])
   for (let i = 0; i < n; i++) {
-    if (flags === false || (Array.isArray(flags) && !flags[i])) continue
-    const [x0, z0] = outline[i]!
-    const [x1, z1] = outline[(i + 1) % n]!
-    const p = new THREE.Vector3(x0, y, z0)
-    const q = new THREE.Vector3(x1, y, z1)
+    if (!railedEdge(d, i)) continue
+    const p = at(i)
+    const q = at(i + 1)
     const len = p.distanceTo(q)
-    if (len < 0.3) continue
-    const along = q.clone().sub(p).normalize()
-    const out = new THREE.Vector3(along.z, 0, -along.x)
-    member(t, p.clone().setY(y + RAIL_TOP), q.clone().setY(y + RAIL_TOP), out, UP, 0.09, 0.09)
-    member(t, p.clone().setY(y + RAIL_MID), q.clone().setY(y + RAIL_MID), out, UP, 0.05, 0.05)
+    rail(t, p.clone().setY(y + RAIL_TOP), q.clone().setY(y + RAIL_TOP), TOP_RAIL)
+    rail(t, p.clone().setY(y + RAIL_MID), q.clone().setY(y + RAIL_MID), MID_RAIL)
     const posts = Math.max(1, Math.round(len / 2.2))
-    for (let k = 0; k <= posts; k++) {
-      const b = p.clone().lerp(q, k / posts)
-      strip(t, b, b.clone().setY(y + RAIL_TOP), out, 0.1)
-    }
+    for (let k = 1; k < posts; k++) post(t, p.clone().lerp(q, k / posts), RAIL_TOP + POST / 2, q.clone().sub(p))
+  }
+  const shared = new Set(d.sharedPosts ?? [])
+  for (const i of cornerPosts(d)) {
+    if (shared.has(i)) continue
+    const j = railedEdge(d, i) ? i + 1 : i + n - 1
+    post(t, at(i), RAIL_TOP + POST / 2, at(j).sub(at(i)))
   }
 }
 
 /**
- * A flight's handrails: up each side, on its stringer's line, a top rail and a mid-rail at the decks' railing heights
- * over the treads' line, and card posts (as the decks' railings have) up to the top rail, one at each end of the flight (where it
- * meets the deck's railing, cut open to exactly the flight's width) and about every 1.6 m between.
+ * A flight's handrails (the blueprint's `handrails`: from the post where it leaves its foot's deck to the one where it
+ * reaches its head's), a top rail and a mid-rail at the decks' railing heights over those floors, a level return where
+ * a deck's post stands a little off the line, its own posts at the ends no deck's post carries, and posts about every
+ * 1.6 m between, standing on the treads' line.
  */
-function stairRails(lo: THREE.Vector3, hi: THREE.Vector3, side: THREE.Vector3, up: THREE.Vector3, width: number) {
+function stairRails(p: Extract<Part, { kind: 'stair' }>, hands: Handrail[]) {
   const t: number[] = []
-  const len = lo.distanceTo(hi)
-  const posts = Math.max(1, Math.round(len / 1.6))
-  for (const s of [-1, 1]) {
-    const o = side.clone().multiplyScalar((s * width) / 2)
-    const a = lo.clone().add(o)
-    const b = hi.clone().add(o)
-    member(t, a.clone().setY(a.y + RAIL_TOP), b.clone().setY(b.y + RAIL_TOP), side, up, 0.09, 0.09)
-    member(t, a.clone().setY(a.y + RAIL_MID), b.clone().setY(b.y + RAIL_MID), side, up, 0.05, 0.05)
-    for (let k = 0; k <= posts; k++) {
+  const lo = v(p.from)
+  const hi = v(p.to)
+  const run = hi.clone().sub(lo).setY(0)
+  const l = run.length()
+  const u = run.clone().divideScalar(l)
+  // the treads' line's height over a plan point
+  const tread = (q: THREE.Vector3) => lo.y + (hi.y - lo.y) * Math.min(1, Math.max(0, q.clone().sub(lo).dot(u) / l))
+  for (const h of hands) {
+    const a = v(h.foot)
+    const b = v(h.head)
+    const up = (q: THREE.Vector3, dy: number) => q.clone().setY(q.y + dy)
+    for (const [dy, size] of [[RAIL_TOP, TOP_RAIL], [RAIL_MID, MID_RAIL]] as const) {
+      rail(t, up(a, dy), up(b, dy), size)
+      for (const [e, r] of [[a, h.returns[0]], [b, h.returns[1]]] as const) if (r) rail(t, up(e, dy), up(v(r), dy), size)
+    }
+    for (const q of h.posts) if (q) post(t, v(q), RAIL_TOP + POST / 2, run)
+    const len = a.distanceTo(b)
+    const posts = Math.max(1, Math.round(len / 1.6))
+    for (let k = 1; k < posts; k++) {
       const q = a.clone().lerp(b, k / posts)
-      strip(t, q, q.clone().setY(q.y + RAIL_TOP), side, 0.1)
+      const y0 = tread(q)
+      post(t, q.clone().setY(y0), q.y + RAIL_TOP + POST / 2 - y0, run)
     }
   }
   return t
@@ -167,6 +204,59 @@ function pergola(p: Extract<Part, { kind: 'canopy' }>): Piece[] {
 
 /** a lattice's faces in the order the truss builder walks its corners ((-w,-d) → (+w,-d) → (+w,+d) → (-w,+d)) */
 const TRUSS_FACES: TrussDoor['face'][] = ['-d', '+w', '+d', '-w']
+
+/** one member of a lattice, a → b: a chord (a square bar, its section `sw` × `sd` along w and d) or a card strip (a tie
+ *  across a face or a brace, `sw` wide along w, lying in its face: d is the face's normal, sd 0) */
+export interface TrussMember {
+  a: V3
+  b: V3
+  w: V3
+  d: V3
+  sw: number
+  sd: number
+  kind: 'chord' | 'tie' | 'brace'
+}
+
+const arr = (q: THREE.Vector3): V3 => [q.x, q.y, q.z]
+
+/**
+ * A lattice's members, as the maquette draws them (and walk mode collides with them): its four chords, and on each face
+ * a tie across at every bay's end and a brace corner to corner through every bay, the bracing left out over the face's
+ * doorways (a tie across at their sill and head).
+ */
+export function trussMembers(p: Extract<Part, { kind: 'truss' }>): TrussMember[] {
+  const out: TrussMember[] = []
+  const from = v(p.from)
+  const to = v(p.to)
+  const { a, len, w, d } = frame(from, to, p.yaw)
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => w.clone().multiplyScalar((i! * p.width) / 2).add(d.clone().multiplyScalar((j! * p.depth) / 2)))
+  const chord = Math.min(0.45, Math.max(0.12, Math.min(p.width, p.depth) * 0.1))
+  for (const c of corners) out.push({ a: arr(from.clone().add(c)), b: arr(to.clone().add(c)), w: arr(w), d: arr(d), sw: chord, sd: chord, kind: 'chord' })
+  const bays = Math.max(1, Math.round(len / (Math.max(p.width, p.depth) * 1.15)))
+  const at = (s: number) => from.clone().addScaledVector(a, s)
+  const card = (q0: THREE.Vector3, q1: THREE.Vector3, n: THREE.Vector3, width: number, kind: TrussMember['kind']) => {
+    const s = new THREE.Vector3().crossVectors(n, q1.clone().sub(q0)).normalize()
+    out.push({ a: arr(q0), b: arr(q1), w: arr(s), d: arr(n), sw: width, sd: 0, kind })
+  }
+  for (let f = 0; f < 4; f++) {
+    const c0 = corners[f]!
+    const c1 = corners[(f + 1) % 4]!
+    const n = c0.clone().add(c1).normalize()
+    // this face's doorways: its bracing left out over them, a strip across at their sill and head
+    const doors = (p.doors ?? []).filter((dr) => dr.face === TRUSS_FACES[f]).map((dr): [number, number] => [dr.y0, dr.y0 + dr.height])
+    const inDoor = (s: number) => doors.some(([d0, d1]) => s > d0 + 1e-3 && s < d1 - 1e-3)
+    const across = [...Array.from({ length: bays + 1 }, (_, b) => (len * b) / bays), ...doors.flat().filter((s) => s > 1e-3 && s < len - 1e-3)]
+    for (const s of across) if (!inDoor(s)) card(at(s).add(c0), at(s).add(c1), n, chord * 0.8, 'tie')
+    for (let b = 0; b < bays; b++) {
+      // the bay, less its doorways; each piece braced corner to corner
+      let pieces: [number, number][] = [[(len * b) / bays, (len * (b + 1)) / bays]]
+      for (const [d0, d1] of doors) pieces = pieces.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, d0)], [Math.max(s0, d1), s1]]).filter(([s0, s1]) => s1 - s0 > 0.3)
+      const [p0, p1] = (b + f) % 2 ? [c0, c1] : [c1, c0]
+      for (const [s0, s1] of pieces) card(at(s0).add(p0), at(s1).add(p1), n, chord * 0.7, 'brace')
+    }
+  }
+  return out
+}
 
 /** one part → its pieces */
 type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>) => Piece[]
@@ -205,30 +295,9 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
 
   truss: (p) => {
     const t: number[] = []
-    const from = v(p.from)
-    const to = v(p.to)
-    const { a, len, w, d } = frame(from, to, p.yaw)
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => w.clone().multiplyScalar((i! * p.width) / 2).add(d.clone().multiplyScalar((j! * p.depth) / 2)))
-    const chord = Math.min(0.45, Math.max(0.12, Math.min(p.width, p.depth) * 0.1))
-    for (const c of corners) member(t, from.clone().add(c), to.clone().add(c), w, d, chord, chord)
-    const bays = Math.max(1, Math.round(len / (Math.max(p.width, p.depth) * 1.15)))
-    const at = (s: number) => from.clone().addScaledVector(a, s)
-    for (let f = 0; f < 4; f++) {
-      const c0 = corners[f]!
-      const c1 = corners[(f + 1) % 4]!
-      const n = c0.clone().add(c1).normalize()
-      // this face's doorways: its bracing left out over them, a strip across at their sill and head
-      const doors = (p.doors ?? []).filter((d) => d.face === TRUSS_FACES[f]).map((d): [number, number] => [d.y0, d.y0 + d.height])
-      const inDoor = (s: number) => doors.some(([d0, d1]) => s > d0 + 1e-3 && s < d1 - 1e-3)
-      const across = [...Array.from({ length: bays + 1 }, (_, b) => (len * b) / bays), ...doors.flat().filter((s) => s > 1e-3 && s < len - 1e-3)]
-      for (const s of across) if (!inDoor(s)) strip(t, at(s).add(c0), at(s).add(c1), n, chord * 0.8)
-      for (let b = 0; b < bays; b++) {
-        // the bay, less its doorways; each piece braced corner to corner
-        let pieces: [number, number][] = [[(len * b) / bays, (len * (b + 1)) / bays]]
-        for (const [d0, d1] of doors) pieces = pieces.flatMap(([s0, s1]): [number, number][] => [[s0, Math.min(s1, d0)], [Math.max(s0, d1), s1]]).filter(([s0, s1]) => s1 - s0 > 0.3)
-        const [p0, p1] = (b + f) % 2 ? [c0, c1] : [c1, c0]
-        for (const [s0, s1] of pieces) strip(t, at(s0).add(p0), at(s1).add(p1), n, chord * 0.7)
-      }
+    for (const m of trussMembers(p)) {
+      if (m.kind === 'chord') member(t, v(m.a), v(m.b), v(m.w), v(m.d), m.sw, m.sd)
+      else strip(t, v(m.a), v(m.b), v(m.d), m.sw)
     }
     return [{ role: p.role, geometry: fromTris(t) }]
   },
@@ -247,7 +316,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     const out: Piece[] = [{ role: p.role, geometry: slab }]
     if (p.rails !== false) {
       const t: number[] = []
-      railings(t, p.outline, p.y, p.rails)
+      railings(t, p)
       out.push({ role: p.railRole ?? p.role, geometry: fromTris(t) })
     }
     return out
@@ -276,7 +345,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     }
     const out: Piece[] = [{ role: p.role, geometry: fromTris(t) }]
     // the handrails, in the decks' rail colour (a piece of their own, 'accent')
-    if (p.rails !== false) out.push({ role: 'accent', geometry: fromTris(stairRails(lo, hi, side, up, p.width)) })
+    if (p.rails !== false && p.handrails) out.push({ role: 'accent', geometry: fromTris(stairRails(p, p.handrails)) })
     return out
   },
 
