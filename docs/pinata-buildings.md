@@ -52,7 +52,9 @@ These come from the user's real verdicts. Nothing else in this doc matters as mu
    Flicker is always coplanar faces:
    - A decal less than about 4 cm proud of its wall z-fights, so put it about 4 cm out and add a polygon offset.
    - A glass box whose floor or roof sits in the plane of a deck or canopy flickers, so stop it 6 cm short.
-   - See-through glass shimmers from afar, because its far wall's tiles slide across the near one. Keep it see-through up close and fade it to opaque tint between 45 and 110 m; the user liked it see-through near.
+   - See-through glass shimmers from afar, because its far wall's tiles slide across the near one. Keep it see-through up close and fade it to opaque tint between 45 and 110 m; the user liked it see-through near. That's for glass with a room behind it.
+   - **Mirror glass with nothing behind it** (the Arena's curtain walls) is `mosaicMaterial({ mirror: true })` from the kit: glossy, opaque at every distance, its panes on a straight grid. The mosaic's staggered brick rows made glass read as a stone wall.
+   - Ground layers flicker from high up: see §3.8.
    - A cabin parked flush on its stop flickers, so park it 6 cm above.
 7. **Style.** It is papercraft in the spirit of Viva Piñata: round, crafted, colourful, made of paper. **Voxel and blocky looks are rejected**, and a plain prism was "too blocky… are they placeholders?". The user mixes across variants ("A's rusty tower, E's greys, B's sign, H's flags"). Build a mix as asked; don't average it.
 8. **Playability.** The user *plays* buildings:
@@ -62,27 +64,33 @@ These come from the user's real verdicts. Nothing else in this doc matters as mu
    - jumps
    - squeezes through gaps in the lattices
 
-   Report on the level of "a stair I can't use" or "a gap I should fit through": they read as bugs, so test for them in §3.5.
+   Report on the level of "a stair I can't use" or "a gap I should fit through": they read as bugs, so test for them in §3.7. The walker climbs 45°, so anything sloping less steeply is walkable whether you meant it or not (§3.8).
 
 The user **reads screenshot markup literally**: a red circle is the exact spot, and a blue line is the exact member. Ask when a mark is ambiguous.
 
 ## 3. The landmark pipeline (tier L; tier N takes steps 1–4 and 7)
 
-### 3.1 The shared kit (do this first, once)
+### 3.1 The shared kit
 
-In the Horno 3 work, the generic code grew inside Horno 3's own files. The first new landmark **moves it out** into
-`src/pinata/prototype/edificios/kit/` and re-exports it from Horno 3, so Horno 3 still builds identically:
-- the part types and kinds, `checkBlueprint` and its helpers (`openRails`, `joinRails`, `joinWalkways`, `memberAxes`, `boundsOf`, `polyDist`, `planeY`, `hallWalls`), all from `horno3/blueprint.ts`
-- `piecesOf` and `trussMembers`, from `horno3/massing.ts`
+The generic code lives in `src/pinata/prototype/edificios/kit/`. It was moved out of Horno 3 for Nave Lewis and the Arena, and
+Horno 3 re-exports it and builds identically:
+- `parts.ts`: the kinds and roles, and the vector and member helpers
+- `geometry.ts`: each kind's solid as a distance, its bounds, the vault's arch helpers
+- `check.ts`: `checkBlueprint(parts, spec)` and its rules
+- `massing.ts`: the plain-card maquette (`KINDS`, `piecesOf`, `buildMassing`)
+- `passes.ts`: `openRails`, `joinRails` and `joinWalkways`
+- L's paper: `mosaic.ts` (`mosaicMaterial`, with the `glass` and `mirror` options), `sheet.ts` (`Sheet`), `sign.ts` (`signFace` and `signTexture`, for a board or for letters alone over glass) and `paint.ts` (the `Paint` type). L's own palette and per-kind stylers (`horno3/variants/l/paint.ts`, `kinds.ts`) stay Horno 3's.
 
-`far.ts`, `walk/colliders.ts`, `fx/` and `landmarks.ts` already take any PARTS list, so just point their imports at the kit.
-Some of `checkBlueprint` is still Horno 3's. Make it the building's input:
-- the `Group` literal P1–P9 and its required groups and ids (`REQUIRED`)
-- the ±80 m `site` limit (Nave Lewis is ~250 m long)
-- the stage's `GARDEN_VIEW` and `CAMERAS`, which `Edificios.tsx` imports from `horno3/info.ts`; they move to each building's `info.ts`
-A style's paper, such as L's `variants/l/mosaic.ts`, `sheet.ts` and `sign.ts`, moves to `kit/` as well if a second building
-reuses it. **Never import another building's variant internals, or another session's variant**: copy the code into the
-kit or extract it there. Round 1 once imported a tree variant's noise, which broke when that variant was deleted.
+`far.ts`, `walk/colliders.ts`, `fx/` and `landmarks.ts` take any PARTS list.
+
+**What each building brings:**
+- Its `BlueprintSpec` for `checkBlueprint`: groups, `REQUIRED`, `site` (Nave Lewis is ~250 m long, the Arena's lots reach ±180 m), its own `rules`, and `coplanar: true`.
+- An `info.ts` with its frame (the axis it turns by, and `N`/`P` from its frame to the world), `FOOTPRINT`, `CAMERAS` and `GARDEN_VIEW`. Take `FOOTPRINT` from `park.json`'s ring minus `parque/geo` `centroid` (the park centres a landmark on its hero's area centroid).
+
+**Registering a building:** `types.ts` (`BUILDINGS` and `BUILDING_NAMES`, the stage's heading), `views.ts`, `landmarks.ts`, `walk/world.ts`, `walk/rides.ts` and `fx/buildings.ts`.
+
+**Never import another building's variant internals, or another session's variant.** Copy the code, or move it into the
+kit. Round 1 once imported a tree variant's noise, which broke when that variant was deleted.
 
 ### 3.2 References, then an anatomy doc
 
@@ -93,6 +101,7 @@ kit or extract it there. Round 1 once imported a tree variant's noise, which bro
   - the parts by group (P1…), with sizes estimated from the photos
   - the silhouette **from the garden**: measure the building's own distance from the garden, `park.json`'s `origin`. Horno 3 is 570 m off; Nave Lewis is ~190 m, inside the near range, so its near version is always on screen from home. Budget it that way.
 - **Unclear placement:** ask, e.g. "is the dome part of Nave Lewis?".
+- **Photos pasted in chat aren't on disk.** Ask the user to save them into `images/<key>/`, and name each one in the anatomy doc (file name, viewpoint, what it shows) so the record holds even before they're saved.
 
 ### 3.3 The blueprint (shared data, no three.js)
 
@@ -119,11 +128,16 @@ kit or extract it there. Round 1 once imported a tree variant's noise, which bro
 
 - **Coordinates:** metres at real scale; the origin is the OSM footprint's centroid; ground at 0; north −z, east +x.
 - **Roles:** each part has a material role, e.g. `rust`, `steel`, `grey`, `glass`, `concrete`, `white`, `green` and `accent`.
-- **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis took a `hall` of its own section; the Arena took a new `vault` kind, since a hall's hull would fill the ground under its overhang. Every new kind gets:
-  - a massing piece
-  - a far piece
-  - a collider rule
-  - a `checkBlueprint` rule
+- **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis took a `hall` of its own section; the Arena took a new `vault` kind, since a hall's hull would fill the ground under its overhang. A new kind touches ten places:
+  - `kit/parts.ts`: its interface and the `Part` union
+  - `kit/geometry.ts`: `distanceTo` and `boundsOf`
+  - `kit/check.ts`: `pointsOf`, and the `RESTING`, `END_ON` and `SOLID` lists, and the kinds a sign may sit flush on
+  - `kit/massing.ts`: `KINDS`
+  - `far.ts`: its far piece
+  - `walk/colliders.ts`: its collider rule
+  - every style's exhaustive per-kind map (Horno 3 L's `STYLE`)
+
+  `tsc` finds the switches and maps, but not the check's lists: a kind missing from them is silently skipped by those rules.
 - **The header comment** states the orientation chosen and the evidence for it.
 
 `checkBlueprint` must report **zero problems**. Its rules, each born from a user report:
@@ -143,7 +157,10 @@ kit or extract it there. Round 1 once imported a tree variant's noise, which bro
 | `sign` / `flags` | flush on a wall |
 | `site` | everything within the site |
 
-Add a rule whenever the user finds a new class of bug, then fix what it finds. Seed a few deliberate breaks to prove the rule catches them.
+Add a rule whenever the user finds a new class of bug, then fix what it finds. **Prove every new rule with a seeded break**
+before trusting it: move or resize a part in a copy of PARTS and see the rule report it. A rule that reports 0 hasn't shown
+anything yet. The Arena's first "each drum stands against the glass" rule measured the vault instead of the drum and could
+never fire; only the seeded break showed it.
 
 ### 3.4 Massing, and the user's check on the layout
 
@@ -151,20 +168,30 @@ Add a rule whenever the user finds a new class of bug, then fix what it finds. S
 on the stage with the **drone view** (key 4), next to the top-down reference, and get the user's OK on layout and
 completeness before any styling. This is where "the hall should be longer" came in.
 
-### 3.5 Style variants, in parallel
+### 3.5 The style: L's mosaic by default, variants within it
 
-- **The stage:** `/prototype/edificios?b=<key>&variant=<L>`. Register the key in `types.ts` `BUILDINGS` and move `CAMERAS` and `GARDEN_VIEW` into the building's `info.ts`. Views: 1 base, 2 plaza, 3 garden at 570 m, 4 drone. Keys: ← / →.
+**The house style is Horno 3's L, "Mosaico oxidado"**: the kit's tile-mosaic paper in Horno 3's palette. The user has ended on it for every landmark:
+- **Horno 3:** picked L after two rounds.
+- **The Arena:** "I dont think we need many variants go with the one we selected for horno 3… texture". There was no round, and it was built straight in L.
+- **The chimneys:** "use the texture we chose for other buildings". Their round was three palettes on L's mosaic. The user picked the bright "Piñata" one, then switched to the one in Horno 3's rust palette because "piñata doesn't go as well".
+- **Nave Lewis:** picked A (L unchanged) over three other techniques. They kept one element from another variant (D's foil Domo).
+
+So:
+- **Start with one variant in L's paper and Horno 3's palette** (the kit's `mosaic`, `sheet`, `sign`), with papers named per building (`<key>/variants/l/paint.ts`) and per-kind stylers of its own.
+- **Offer a round only when the building needs something L doesn't settle,** and ask first. In a round, vary within L (palette, detail, one element's treatment), not the construction technique. Expect the user to cherry-pick single elements across variants ("D's sphere"). Carry them over as asked; don't average.
+
+**The stage:** `/prototype/edificios?b=<key>&variant=<L>`. Views: 1 base, 2 plaza, 3 garden, 4 drone. Keys: ← / →.
+
+**Screenshots:** `node scripts/edificios/shot.mjs views|cam|flicker <b> <variant> <out> …` (playwright-core, system Chrome with `--use-angle=metal`; `window.__jardin` holds the R3F state). `views` writes `-close/-mid/-far/-drone`, `cam` takes a placed camera, and `flicker` takes the 3-frame test.
+- Pass the camera's six numbers as literal arguments. In zsh a `$var` holding them all arrives as one argument, and the shot silently renders empty sky.
+
+**When a round does run:**
 - **The variants:** one file each, `variants/<letter>.ts`, plus helpers in `variants/<letter>/`, **all built on the shared PARTS**.
-- **The agents:** one background agent per variant, each writing only its own files, **never committing**; you commit all of them together.
-  - Brief them once in `.superpowers/sdd/<plan>/<key>-roundN-brief.md` with the user's verdicts verbatim, the budget and the §2 bar.
-  - Screenshots: `node scripts/edificios/shot.mjs views|cam|flicker <b> <variant> <out> …` (playwright-core, system Chrome with `--use-angle=metal`; `window.__jardin` holds the R3F state). `views` writes `-close/-mid/-far/-drone`; `cam` takes a placed camera; `flicker` takes the 3-frame test.
-- **Showing a round:**
-  - send a contact sheet (one row per variant at the base, plaza and garden views)
-  - give a table with each variant's name, idea and triangle count
-  - explain how to mix
-- **After the pick:** the pick ends the round. When the user says "delete all, keep X", delete the others, including the massing variant; the kit keeps `massing.ts`.
-- **Memory:** record the verdicts as a feedback memory, `pinata-<key>-feedback.md`, in the user's memory folder (`~/.claude/projects/-Users-gerardogalan-Code-portfolio/memory/`, indexed in its `MEMORY.md`). Model it on `pinata-horno3-feedback.md`.
-- **Themes:** in round 1 each variant is a different construction technique. Round 2 onward, each variant is a different *mix* of what the user praised.
+- **The agents:** one background agent per variant, each writing only its own files and **never committing**; you commit all of them together. Brief them once in `.superpowers/sdd/<plan>/<key>-roundN-brief.md`, with the user's verdicts verbatim, the budget and the §2 bar.
+- **Showing it:** a contact sheet (one row per variant, at the base, plaza and garden views), and a table with each variant's name, idea and triangle count.
+- **After the pick:** the pick ends the round. When the user says "delete all, keep X", delete the others, including the massing variant; the kit keeps `massing.ts`. Salvage the pieces they liked first.
+
+**Memory:** record the verdicts as a feedback memory, `pinata-<key>-feedback.md`, in the user's memory folder (`~/.claude/projects/-Users-gerardogalan-Code-portfolio/memory/`, indexed in its `MEMORY.md`). Model it on `pinata-horno3-feedback.md`.
 
 ### 3.6 Effects: rise, pop-up, night (landmarks, optionally notable)
 
@@ -248,10 +275,12 @@ Exterior only, unless the user asks for interiors.
 - `npx tsc --noEmit 2>&1 | grep -E "edificios|parque|cielo|jardin"` prints nothing, and the page logs no errors.
 - `checkBlueprint` reports 0 problems (tiers N and L).
 - Look at **every** screenshot yourself: the four views and matched reference angles; for tier L, also the joints up close and the night looks.
-- **Flicker test:** 3 frames from 250–300 m with small camera nudges, zoomed with a narrow FOV. They must match.
+- **Flicker test:** 3 frames from 250–300 m with small camera nudges, zoomed with a narrow FOV, **and 3 from 400 m straight down** once it's in the park (the ground layers, §3.8). They must match.
+- **Phones:** a phone-emulated park camera follows the gardener and can't be placed. Check the phone path through the landmark's logs (its impostor bake) and `window.__landmarks.<key>.show('far')` on desktop.
 - Triangles and draw calls are reported, within budget.
 - For anything walkable, the traversal and sprint tests (§3.7) pass.
-- Git: other sessions share the worktree **and stage their own files**, so a bare `git commit` sweeps up their staged work. Commit with `git commit -- <your paths>`, or check `git diff --cached --stat` first. Never stash or restore. The commit trailer is `Co-Authored-By`.
+- **Git:** other sessions share the worktree **and stage their own files**, so a bare `git commit` sweeps up their staged work. Commit with `git commit -- <your paths>` after checking each file's diff holds only your hunks. `git commit -- <dir>` skips untracked files, so `git add` new files first. Never stash or restore. The commit trailer is `Co-Authored-By`.
+- **Other building sessions:** they edit `kit/`, the registries and `parque/` at the same time. A session committing a kit file by path once took the Arena's uncommitted hunks with it. Before editing shared files, message the other sessions (`ListAgents`, then `SendMessage`) and name the files. Commit kit changes on their own and promptly, then tell them.
 
 ## Horno 3's history
 

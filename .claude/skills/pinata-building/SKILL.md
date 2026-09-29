@@ -62,8 +62,8 @@ Screenshot markup is literal: a red circle is the exact spot.
 
      `tsc` finds the switches but not the check's lists: a kind missing from those is silently skipped.
 3. **Massing:** variant I, compared with the top-down reference in the drone view (key 4). The user OKs the layout.
-4. **Style:** by default, build one variant in Horno 3 L's paper from the kit. The user picked it for Horno 3 and asked for it again on the Arena.
-   - Offer a round only if the building needs something L can't give, and ask first.
+4. **Style:** by default, build one variant in Horno 3 L's mosaic and palette, from the kit. The user has ended on L for every landmark: Horno 3, the Arena (no round), the chimneys (back to Horno 3's palette) and Nave Lewis (A, L unchanged).
+   - Offer a round only if the building needs something L can't give, and ask first. In a round, vary within L (palette, detail, one element), not the technique; the user cherry-picks single elements across variants.
    - **In a round:** one file per letter on the shared `PARTS`, one background agent each, and you commit them all. Show a contact sheet and a table of triangle counts.
    - Their pick ends the round; "delete all, keep X" means delete.
 5. **Fx:** tag `aPart` and `aRole` (`edificios/fx/tag.ts`), and add the building's night plan to `fx/buildings.ts`.
