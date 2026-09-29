@@ -34,40 +34,44 @@ The chunk re-merge on level changes is also a likely source of hitches.
 ## Goal
 
 Far ground, paths, avenues and water keep the character they have up close, all the way to the fog, the way far trees
-do now. The memory total for the ground drops to about 8 MB. This is judged by the user from the fly-over and from third
+do now. The memory total for the ground drops to 24 MB or less (from ~57 MB), and nothing is rebuilt as the camera moves. This is judged by the user from the fly-over and from third
 person. Three looks are offered to pick from.
 
 ## Design
 
-### 1. Edge and cover maps (replace the 1 m ground map)
+### 1. Line, area and height maps (replace the 1 m ground map)
 
-Built in the browser from `park.json` and the cover image, as `buildGroundMap` does now, then uploaded. The JS keeps only
-what the CPU needs.
+Built in the browser from `park.json`, the cover classes and the landmark pads, then uploaded. The JS keeps only what the
+CPU needs. All three are pure functions, so `check.mjs` can test them in Node.
 
-- **Edges map:** RGBA8 at 2 m per texel.
-  - **R:** signed distance to the nearest path or plaza edge (paths, `park.areas`)
-  - **G:** signed distance to the nearest avenue edge (`park.roads`)
-  - **B:** signed distance to the shore (water, with island holes)
-  - **A:** ground height
+- **Lines map:** RGBA8 at 2 m per texel over the map rectangle.
+  - **R:** distance to the nearest path centreline, 0–16 m
+  - **G:** that path's half-width, 0–8 m
+  - **B:** distance to the nearest avenue centreline, 0–16 m
+  - **A:** that avenue's half-width, 0–16 m
 
-  Distances are encoded over ±8 m, and height over the park's range (about −1.6 m to +1 m, 8-bit ≈ 1 cm steps). The
-  shader draws every edge with `fwidth` anti-aliasing, as the tree grout does, so edges stay one crisp line at any
-  distance instead of mip-blurring. Mips are generated. At the mip level a pixel falls on, the distance stays a distance,
-  and the edge softens by at most about a pixel.
-  - **Narrow paths:** if 2 m paths lose their shape (a path 2 m wide spans one texel), paths alone move to a 1 m R8 map,
-    about 3 MB. The implementer decides from screenshots and records the choice.
-- **Cover map:** RG8 at 2 m per texel (the satellite trace's own resolution). R holds dry grass, G holds tree shade.
-  These are soft by nature.
-- **Height in the map:** the height stored is the final ground: the gentle roll, the water basins, and the landmark pads
-  (`height.ts`: `heightFn(water, pads)`, from `faa5696`). The CPU samples the same texels bilinearly, so the GPU mesh and
-  everything that stands on the ground (the gardener, the trees, the grass, the buildings, `walkable`) agree to under
-  1 cm. Near the plot, the jardín's hills stay on the CPU and the collar, as now.
-- **CPU side:** `GroundMap` keeps its API (`sample(ch, x, z)`, `walkable`, `contains`), rebuilt on the new arrays.
-  - Channel 0 (paving) and channel 3 (water) become coverage computed from the distances, `smoothstep` over about 1 m.
-  - Channels 1 and 2 come from the cover map.
+  A path's edge is where the distance equals the half-width. Distance to a line interpolates exactly between texels, so
+  3 m paths stay whole at 2 m per texel, where a signed distance field would lose them.
+- **Areas map:** RGBA8 at 2 m.
+  - **R:** signed distance to plazas and parking, ±16 m
+  - **G:** signed distance to the shore, ±16 m, with islands as holes
+  - **B:** dry grass
+  - **A:** tree shade, the satellite trace's own soft classes
+- **Height map:** R16F at 2 m over everything drawn (`park.bounds`, the city ring too). It holds the final ground: the
+  gentle roll, the water basins (from the shore distance), and the landmark pads (`height.ts`: `heightFn(water, pads)`,
+  from `faa5696`).
+  - The CPU samples the same half-float values bilinearly, so the GPU mesh and everything standing on the ground (the
+    gardener, the trees, the grass, the buildings) agree to under 2 cm.
+  - Within 31 m of the plot's centre, the jardín's hills stay on the CPU (the plot, the collar), as now.
+- **Crisp edges at any distance:** the shader turns each distance into an edge with `fwidth` anti-aliasing, as the tree
+  grout does, so edges stay one crisp line near and far instead of mip-blurring. Mips are generated. At the mip level a
+  pixel falls on, a distance stays a distance, and the edge softens by at most about a pixel.
+- **Avenues:** now drawn by the ground shader. The flat grey strips in `edge.tsx` go.
+- **CPU side:** `GroundMap` keeps its API (`sample(ch, x, z)`, `walkable`, `contains`) and its channels.
+  - Channel 0 (paving) and channel 3 (water) are coverage computed from the distances.
+  - Channels 1 and 2 come from the areas map.
   - The walk grid is packed to 1 bit per metre (about 0.4 MB).
-  - The typed arrays are released from `THREE.DataTexture.image` after upload (`onUpdate`), while the small CPU copies
-    stay.
+  - Nothing else stays in JS.
 
 ### 2. Far swatches: the impostor trick for the ground
 
@@ -150,7 +154,10 @@ their far version changes, in part 2.
 
 ### 6. Budgets and invariants
 
-- **Memory for the ground, water and maps** (GPU plus retained JS): 8 MB or less, down from ~57 MB. Measured and reported
+- **Memory for the ground, water and maps** (GPU plus retained JS): 24 MB or less, down from ~57 MB. (Revised when planning:
+  a signed distance at 2 m can't hold a 3 m path, so paths and avenues are stored as the distance to their centreline plus
+  their half-width (four channels), and the height needs its own half-float map over the whole drawn area (the city ring
+  too), about 3 MB, so the GPU and CPU agree exactly; the first estimate of 8 MB assumed three channels at 2 m.) Measured and reported
   (`renderer.info.memory` plus sizes).
 - **Ground triangles:** the user's perf panel showed the ground at 72k triangles (45% of the frame) in that top-down view.
   The clipmap draws 45k or fewer in any view.
@@ -179,7 +186,8 @@ Each step lands as its own commit, with before and after shots (near, fly-over a
 ## Files
 
 - **New** under `src/pinata/prototype/parque/`:
-  - `edgeMaps.ts`: the build, the SDFs and the CPU sampler
+  - `fields.ts` (the pure distance, SDF, encoding and height builders)
+  - `groundMaps.ts` (the maps, their textures and the CPU sampler)
   - `clipmap.tsx`
   - `groundFar.ts`: the swatch bake
   - `looks/{a,b,c}.ts`
