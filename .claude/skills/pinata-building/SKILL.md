@@ -1,6 +1,6 @@
 ---
 name: pinata-building
-description: Use when making or revising anything built for the piñata world (a landmark or hero building like Horno 3, Nave Lewis, Arena Monterrey or the chimneys; a named building; the park's ordinary OSM buildings; or props such as rocks, barrels, crates, benches and lamps), or when the user reports parts that don't connect, rails that miss, stairs that can't be climbed, gaps the player should fit through, flicker from a distance, or buildings that look blocky. Not for trees (arboles), animals (pinata-animal) or humans (pinata-human).
+description: Use when making or revising anything built for the piñata world (a landmark or hero building like Horno 3, Nave Lewis, Arena Monterrey or the chimneys; a named building; the park's ordinary OSM buildings; or props such as rocks, barrels, crates, benches and lamps), or when the user reports parts that don't connect, rails that miss, stairs that can't be climbed, gaps the player should fit through, flicker from a distance, or buildings that look blocky. Not for trees or other plants (pinata-flora), animals (pinata-animal) or humans (pinata-human).
 ---
 
 # Buildings and objects for the piñata world
@@ -19,6 +19,8 @@ is the short version.
 
 - **Unsure what the player does there?** Ask: climb it, go in, or only walk round it. That sets how much of step 6 applies.
 - **Named park buildings** (Cineteca, Casa Rosa) stay C until the user promotes them.
+- **Many copies of one prop far away:** show the full prop near and impostors beyond, reusing the trees' `parque/impostors.ts` and `impostorTrees.tsx` (pinata-flora §4). Never a simplified mid mesh.
+- **Plants go to pinata-flora.**
 
 ## 2. The user's bar, in the order they judge
 

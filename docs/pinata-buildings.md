@@ -230,6 +230,7 @@ Exterior only, unless the user asks for interiors.
 - **Where they live:** builders in `src/pinata/prototype/utileria/<prop>.ts`, with their own stage at `src/routes/prototype.utileria.tsx` and `/prototype/utileria?prop=<key>&variant=<L>`. Model the stage on the arboles stage and its `?pieces=1` preview (`arboles/pieces/Preview.tsx`), with the gardener for scale and the same ← / → keys.
 - **Showing them:** 2–3 looks per prop on that stage. Ask the setting questions up front, e.g. "steel drums or wooden barrels? This is a steelworks".
 - **Drawing:** instanced, one draw call per kind.
+- **Hundreds of one prop seen from afar** (park benches, lamps, rocks along the paths): don't make a simplified mid mesh. Draw the full prop near, and an octahedral impostor beyond, reusing the park trees' code (`parque/impostors.ts`, `impostorTrees.tsx`, the swap fade included). See `docs/pinata-flora.md` §4.
 - **Placement:** seeded, clear of water, avenues and landmark zones. Draw near the gardener only.
 - **Collision** is circles and boxes, widened by the 0.3 m body radius. A lamp blocks at its post only.
   - **In the park:** add them to `world.walkable` (`parque/Park.tsx`) and to the plot's `blocked` (`parque/plot.tsx`).
