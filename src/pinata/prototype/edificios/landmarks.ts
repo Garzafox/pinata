@@ -1,0 +1,110 @@
+// PROTOTYPE — the finished landmarks as a page places them in the world (the park, ../parque): per building, its chosen
+// style (the near version), its blueprint (for the far version, ./far.ts, its footprint and its walk colliders), its
+// far colours and its effects source (./fx/buildings.ts). Everything loads when asked for, so a page pays for a
+// landmark only once it's coming into view. Also the landmark's footprint on the ground (`footprintOf`), where the
+// page's grass and trees shouldn't grow, and the LOD's distances.
+import type { Part, Role } from './horno3/blueprint'
+import type { FxSource } from './fx/plan'
+import { FX_SOURCES } from './fx/buildings'
+import { boundsOf, polyDist } from './horno3/blueprint'
+import type { BuildingKey, BuildingVariant } from './types'
+import { BLUEPRINTS } from './walk/world'
+
+export interface LandmarkDef {
+  key: BuildingKey
+  /** the chosen style's name, for the HUD */
+  name: string
+  variant: () => Promise<BuildingVariant>
+  parts: () => Promise<readonly Part[]>
+  fx: () => Promise<FxSource>
+  roles: () => Promise<readonly Role[]>
+  /** the far version's colour for a part's piece */
+  farColor: () => Promise<(p: Part, role: Role) => string>
+}
+
+export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
+  horno3: {
+    key: 'horno3',
+    name: 'Horno 3 · L Mosaico oxidado',
+    variant: () => import('./horno3/variants/l').then((m) => m.default),
+    parts: BLUEPRINTS.horno3,
+    fx: FX_SOURCES.horno3,
+    roles: () => import('./horno3/blueprint').then((m) => m.ROLES),
+    farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
+  },
+}
+
+/** the LOD: the near version within NEAR m of the camera (back to far past NEAR + LOD_HYST), built once the camera
+ *  comes within PREFETCH, dropped again past DROP; the hand-over's dither takes LOD_FADE s */
+export const LOD = { NEAR: 250, HYST: 25, PREFETCH: 420, DROP: 760, FADE: 0.45 }
+
+/** a landmark's footprint on the ground, in its own frame: a mask at `cell` m over its parts' plan bounds */
+export interface Footprint {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  /** the farthest any part reaches from the centre, in plan (m) */
+  radius: number
+  /** whether (x, z) (the landmark's frame) is on or within `grow` m of a part standing on the ground */
+  covers: (x: number, z: number) => boolean
+}
+
+/**
+ * Where the landmark stands on the ground: every part that comes down to it (lower than 1.5 m), as its plan outline
+ * (a deck's or slope's own outline, a vessel's circle, anything else its plan bounds), grown by `grow` m. Rasterised
+ * once into a grid of `cell` m, so a lookup is one read.
+ */
+export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footprint {
+  let x0 = Infinity
+  let z0 = Infinity
+  let x1 = -Infinity
+  let z1 = -Infinity
+  let radius = 0
+  const shapes: ((x: number, z: number) => boolean)[] = []
+  for (const p of parts) {
+    const b = boundsOf(p)
+    x0 = Math.min(x0, b.min[0])
+    z0 = Math.min(z0, b.min[2])
+    x1 = Math.max(x1, b.max[0])
+    z1 = Math.max(z1, b.max[2])
+    for (const x of [b.min[0], b.max[0]]) for (const z of [b.min[2], b.max[2]]) radius = Math.max(radius, Math.hypot(x, z))
+    if (b.min[1] > 1.5) continue
+    if (p.kind === 'deck' || p.kind === 'slope') {
+      const poly = p.outline
+      shapes.push((x, z) => polyDist(poly, x, z) <= grow)
+    } else if (p.kind === 'vessel') {
+      const r = Math.max(...p.profile.map(([q]) => q)) + grow
+      shapes.push((x, z) => Math.hypot(x - p.at[0], z - p.at[2]) <= r)
+    } else {
+      const [ax, , az] = b.min
+      const [bx, , bz] = b.max
+      shapes.push((x, z) => x >= ax - grow && x <= bx + grow && z >= az - grow && z <= bz + grow)
+    }
+  }
+  x0 -= grow
+  z0 -= grow
+  x1 += grow
+  z1 += grow
+  const w = Math.ceil((x1 - x0) / cell)
+  const h = Math.ceil((z1 - z0) / cell)
+  const mask = new Uint8Array(w * h)
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const x = x0 + (i + 0.5) * cell
+      const z = z0 + (j + 0.5) * cell
+      if (shapes.some((s) => s(x, z))) mask[j * w + i] = 1
+    }
+  return {
+    x0,
+    z0,
+    x1,
+    z1,
+    radius,
+    covers: (x, z) => {
+      const i = Math.floor((x - x0) / cell)
+      const j = Math.floor((z - z0) / cell)
+      return i >= 0 && j >= 0 && i < w && j < h && mask[j * w + i] === 1
+    },
+  }
+}

@@ -5,6 +5,9 @@
 // Space boards in a cabin's boarding zone, and jumps anywhere else. In a room (the conveyor's head house) the orbit is
 // held close, so the camera stays inside with the gardener. The page's Walk button waits for `onReady` (the physics'
 // WASM and the colliders), and the page stays usable meanwhile.
+// Position-independent: the physics, the rides and `gardener` work in the building's own frame; a page that puts the
+// building elsewhere (the park, ../zone.ts) passes that frame's `origin` (the room camera moves the world camera by it,
+// and the page draws this layer in a group there), and may bring its own ground (`colliders`).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useAfterPhysicsStep, useBeforePhysicsStep, useRapier } from '@react-three/rapier'
@@ -14,12 +17,17 @@ import { BODIES, type Outfit, strideOf } from '../../vestidor/outfit'
 import type { Intro } from '../fx/intro'
 import type { BuildingKey } from '../types'
 import { type CabinMaterials, cabinGeometry } from './cabin'
-import { collidersFor } from './colliders'
+import { type WalkColliders, collidersFor } from './colliders'
+import type { Part, V3 } from '../horno3/blueprint'
 import { RIDES, type RideDef, type Rides } from './rides'
-import { WALK, type Walker } from './walker'
+import { RUN, WALK, type Walker } from './walker'
 import { BLUEPRINTS } from './world'
 
 type Controls = { minDistance: number; maxDistance: number; target: THREE.Vector3; update: () => void }
+const AT_ORIGIN: V3 = [0, 0, 0]
+/** the walker's longest move in one step (m), and the most steps a frame */
+const MAX_STEP = 0.25
+const MAX_SUBSTEPS = 20
 
 export function WalkLayer({
   building,
@@ -34,6 +42,9 @@ export function WalkLayer({
   outfit,
   onPrompt,
   onReady,
+  colliders = collidersFor,
+  origin = AT_ORIGIN,
+  isActive,
 }: {
   building: BuildingKey
   gardener: GardenerState
@@ -48,6 +59,12 @@ export function WalkLayer({
   outfit: Outfit
   onPrompt: (text: string) => void
   onReady: (ready: boolean) => void
+  /** the colliders from the blueprint's parts (the stage's by default: the parts on its flat ground) */
+  colliders?: (parts: readonly Part[]) => WalkColliders
+  /** where the building's frame sits in the world (the stage's: the world's own) */
+  origin?: V3
+  /** walk mode read each frame (a page that switches it inside a frame: the park's zone hand-over), over `active` */
+  isActive?: () => boolean
 }) {
   const { world, rapier } = useRapier()
   const [defs, setDefs] = useState<RideDef[]>([])
@@ -57,7 +74,7 @@ export function WalkLayer({
       .then((parts) => {
         if (!live) return
         const t0 = performance.now()
-        const cols = collidersFor(parts)
+        const cols = colliders(parts)
         const t1 = performance.now()
         walker.build(world, rapier, cols)
         walker.place(gardener.pos.x, gardener.pos.y, gardener.pos.z)
@@ -73,7 +90,7 @@ export function WalkLayer({
       onReady(false)
       walker.dispose()
     }
-  }, [building, world, rapier, walker, rides, gardener, onReady])
+  }, [building, world, rapier, walker, rides, gardener, onReady, colliders])
   const geos = useMemo(() => defs.map(cabinGeometry), [defs])
   useEffect(
     () => () => {
@@ -127,7 +144,13 @@ export function WalkLayer({
     const dt = Math.min(raw, 0.1)
     rides.update(dt, speed)
     if (rides.hop || rides.riding >= 0) walker.carry(gardener.pos)
-    else walker.update(dt, speed, active, camera, gardener, stride)
+    else {
+      // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
+      // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
+      const on = isActive ? isActive() : active
+      const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * dt) / MAX_STEP)))
+      for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride)
+    }
     cabins.current.forEach((g, i) => {
       const d = rides.defs[i]
       if (!g || !d) return
@@ -141,15 +164,17 @@ export function WalkLayer({
   const said = useRef('')
   const room = useRef(false)
   useFrame(() => {
-    const text = active ? rides.prompt : ''
+    const on = isActive ? isActive() : active
+    const text = on ? rides.prompt : ''
     if (text !== said.current) onPrompt((said.current = text))
     const c = controls.current as Controls | null
     const p = gardener.pos
-    const r = active && rides.riding < 0 && !rides.hop ? walker.rooms.find((q) => {
+    const r = on && rides.riding < 0 && !rides.hop ? walker.rooms.find((q) => {
       const dx = p.x - q.cx
       const dz = p.z - q.cz
       return Math.abs(p.y - q.base) < 0.5 && Math.abs(dx * q.ux + dz * q.uz) < q.hu && Math.abs(-dx * q.uz + dz * q.ux) < q.hv
     }) : undefined
+    const [ox, oy, oz] = origin
     if (c && !!r !== room.current) {
       room.current = !!r
       c.minDistance = r ? 0.6 : 2.5
@@ -160,17 +185,17 @@ export function WalkLayer({
         let dz = r.cz - p.z
         const l = Math.hypot(dx, dz)
         ;[dx, dz] = l > 0.3 ? [dx / l, dz / l] : [r.ux, r.uz]
-        camera.position.set(p.x + dx * 1.8, r.eaves - 0.35, p.z + dz * 1.8)
-        c.target.set(p.x, r.base + 1, p.z)
+        camera.position.set(ox + p.x + dx * 1.8, oy + r.eaves - 0.35, oz + p.z + dz * 1.8)
+        c.target.set(ox + p.x, oy + r.base + 1, oz + p.z)
       }
     }
     if (c && r) {
       // the camera stays inside the room's walls
-      const dx = camera.position.x - r.cx
-      const dz = camera.position.z - r.cz
+      const dx = camera.position.x - ox - r.cx
+      const dz = camera.position.z - oz - r.cz
       const u = Math.max(-r.hu + 0.35, Math.min(r.hu - 0.35, dx * r.ux + dz * r.uz))
       const v = Math.max(-r.hv + 0.35, Math.min(r.hv - 0.35, -dx * r.uz + dz * r.ux))
-      camera.position.set(r.cx + r.ux * u - r.uz * v, Math.max(r.base + 0.8, Math.min(r.eaves - 0.3, camera.position.y)), r.cz + r.uz * u + r.ux * v)
+      camera.position.set(ox + r.cx + r.ux * u - r.uz * v, oy + Math.max(r.base + 0.8, Math.min(r.eaves - 0.3, camera.position.y - oy)), oz + r.cz + r.uz * u + r.ux * v)
       c.update()
     }
   })

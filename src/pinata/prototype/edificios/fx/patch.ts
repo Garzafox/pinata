@@ -29,6 +29,8 @@ export interface FxUniforms {
   uFxLamps: { value: THREE.DataTexture }
   uFxLampGrid: { value: THREE.Vector4 }
   uFxFront: { value: THREE.Vector2 }
+  /** where the building's own frame sits in the world (the stage's: the world's origin; the park moves it) */
+  uFxOrigin: { value: THREE.Vector3 }
 }
 
 export interface FxRig {
@@ -167,6 +169,7 @@ export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource
     uFxLamps: { value: lampSet.texture },
     uFxLampGrid: { value: lampSet.grid },
     uFxFront: { value: new THREE.Vector2(...(source.front ?? [0, 1])) },
+    uFxOrigin: { value: new THREE.Vector3() },
   }
   const plan = { cx: s.center.x, cz: s.center.y, side: 2 * (s.radius + 25) }
   const mapTex = mapTexture(geometries, (p) => stage(p) === 0, plan)

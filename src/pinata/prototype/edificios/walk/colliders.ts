@@ -396,17 +396,22 @@ function stair(p: Extract<Part, { kind: 'stair' }>, out: ColliderSpec[], stairs:
   }
 }
 
-/** the colliders for a blueprint's parts, the flights, the rooms */
-export function collidersFor(parts: readonly Part[]): WalkColliders {
+/**
+ * The colliders for a blueprint's parts, the flights, the rooms. `stage` (default true): the stage's own ground, a flat
+ * slab at y 0 fenced at REACH; a page that brings its own ground (the park's, ../zone.ts) passes false.
+ */
+export function collidersFor(parts: readonly Part[], { stage = true }: { stage?: boolean } = {}): WalkColliders {
   const out: ColliderSpec[] = []
   const stairs: StairSpan[] = []
   const rooms: Room[] = []
   const reach = reachOf(parts)
   const decks = parts.filter((d): d is Extract<Part, { kind: 'deck' }> => d.kind === 'deck')
   // the stage's ground, a slab under y 0 out past REACH, and a fence round its edge
-  out.push(box('ground', 'floor', [0, -1, 0], yawAxes(0), [REACH + 5, 1, REACH + 5]))
-  for (const [a, b] of [[[-REACH, -REACH], [REACH, -REACH]], [[REACH, -REACH], [REACH, REACH]], [[REACH, REACH], [-REACH, REACH]], [[-REACH, REACH], [-REACH, -REACH]]] as [V2, V2][]) {
-    out.push(fence('stage-edge', 'solid', a, b, 0, 4, 1)!)
+  if (stage) {
+    out.push(box('ground', 'floor', [0, -1, 0], yawAxes(0), [REACH + 5, 1, REACH + 5]))
+    for (const [a, b] of [[[-REACH, -REACH], [REACH, -REACH]], [[REACH, -REACH], [REACH, REACH]], [[REACH, REACH], [-REACH, REACH]], [[-REACH, REACH], [-REACH, -REACH]]] as [V2, V2][]) {
+      out.push(fence('stage-edge', 'solid', a, b, 0, 4, 1)!)
+    }
   }
   for (const p of parts) {
     switch (p.kind) {

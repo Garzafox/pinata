@@ -1,16 +1,17 @@
 // PROTOTYPE — the park's buildings as plain paper prisms from their real footprints and heights (placeholders: their
 // looks come in the look rounds): the park's own in card brown (one mesh), the four heroes in brick red (one mesh; Horno
 // 3, Nave Lewis, Arena Monterrey), the city round the park in pale grey (one mesh), the gate canopies as thin roofs, and
-// the seven chimneys as instanced cylinders.
+// the seven chimneys as instanced cylinders. A hero with a finished landmark (`placed`: Horno 3, ../edificios/Landmark.tsx)
+// has no prism.
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { ParkData } from './data/types'
+import type { HeroKey, ParkData } from './data/types'
 import type { Ring } from './geo'
 import type { Height } from './height'
 import { prism } from './shapes'
 
-export function Buildings({ park, height }: { park: ParkData; height: Height }) {
+export function Buildings({ park, height, placed = [] }: { park: ParkData; height: Height; placed?: readonly HeroKey[] }) {
   const { own, heroes, city, chimneys } = useMemo(() => {
     const base = (r: Ring) => Math.min(...r.map(([x, z]) => height(x, z))) - 0.5
     const merge = (gs: THREE.BufferGeometry[]) => (gs.length ? mergeGeometries(gs) : new THREE.BufferGeometry())
@@ -19,7 +20,7 @@ export function Buildings({ park, height }: { park: ParkData; height: Height }) 
         .filter((b) => !b.city && !b.hero)
         .map((b) => (b.kind === 'canopy' ? prism(b.ring, 0.5, base(b.ring) + 0.5 + 3.4) : prism(b.ring, b.height + 0.5, base(b.ring)))),
     )
-    const heroes = merge(park.buildings.filter((b) => b.hero).map((b) => prism(b.ring, b.height + 0.5, base(b.ring))))
+    const heroes = merge(park.buildings.filter((b) => b.hero && !placed.includes(b.hero)).map((b) => prism(b.ring, b.height + 0.5, base(b.ring))))
     const city = merge(park.buildings.filter((b) => b.city && !b.hero).map((b) => prism(b.ring, b.height + 0.5, base(b.ring))))
     const stacks = park.points.filter((p) => p.kind === 'chimney')
     const chimneys = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.5, 1, 14).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#8a4f43' }), stacks.length)
@@ -30,7 +31,7 @@ export function Buildings({ park, height }: { park: ParkData; height: Height }) 
     })
     chimneys.castShadow = true
     return { own, heroes, city, chimneys }
-  }, [park, height])
+  }, [park, height, placed])
   useEffect(
     () => () => {
       own.dispose()

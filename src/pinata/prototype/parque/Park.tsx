@@ -2,14 +2,22 @@
 // Loads the park's data, then shows it top-down (?map=1) or as the world the gardener walks: the ground in chunks at
 // three levels of detail, the sky and the mountains at their real bearings, and the perf panel (P). The sky and light are
 // the game's time of day (../cielo: the sun by day, the moon by night, the mountains shaded with it), set from the panel
-// bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always runs at noon.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always runs at noon. T runs dusk or dawn, N switches the
+// night look (photo / storybook).
+// The finished landmarks (Horno 3) stand on their heroes' footprints (load.ts), near and far versions swapped by distance
+// (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
+// walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Cielo } from '../cielo/Cielo'
 import { useDayClock } from '../cielo/clock'
-import { CIELO } from '../cielo/uniforms'
+import { CIELO, type NightLook } from '../cielo/uniforms'
+import { Landmark } from '../edificios/Landmark'
+import { ZoneDriver } from '../edificios/ZoneDriver'
+import type { FxRig } from '../edificios/fx/patch'
+import { LandmarkZone } from '../edificios/zone'
 import { DebugHandle, useHotkeys } from '../jardin/common'
 import { Follow, Gardener, newGardener, type World as GardenerWorld } from '../jardin/gardener'
 import type { FlatKey } from '../jardin/leafGround'
@@ -21,7 +29,7 @@ import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
 import { Buildings } from './buildings'
 import { type Chunk, chunksOver } from './chunks'
 import { DayPanel } from './dayPanel'
-import type { ParkData } from './data/types'
+import type { HeroKey, ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
 import { FlyCam } from './fly'
@@ -37,6 +45,9 @@ import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import { ParkWater } from './water'
 import s from './Park.module.css'
+
+/** a landmark zone's physics: Rapier and the walker, loaded when the gardener first comes near */
+const ZoneWalk = lazy(() => import('../edificios/walk/ZoneWalk'))
 
 export interface OrbitLike {
   target: THREE.Vector3
@@ -77,22 +88,32 @@ export function Park({
 }
 
 function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle; lod: TreeLod; time: number; speed: number }) {
-  const { park, ground } = loaded
-  const height = useMemo(() => heightFn((x, z) => ground.sample(3, x, z)), [ground])
+  const { park, ground, landmarks } = loaded
+  const height = useMemo(
+    () =>
+      heightFn(
+        (x, z) => ground.sample(3, x, z),
+        landmarks.map((l) => l.pad),
+      ),
+    [ground, landmarks],
+  )
+  const zones = useMemo(() => landmarks.map((l) => new LandmarkZone({ key: l.def.key, origin: l.origin, radius: l.radius, ground: height })), [landmarks, height])
   const normal = useMemo(() => normalFn(height), [height])
   const leaf = useMemo(() => parkGroundMaterial(flat, ground), [flat, ground])
   const chunks = useMemo(() => chunksOver(park.bounds), [park])
   const plot = usePresetPlot()
   const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
   const groundAt = (x: number, z: number) => (inField(x, z) ? plot.field.at(x, z) : height(x, z))
-  const world = useMemo<GardenerWorld>(() => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) }), [height, ground])
+  // (a landmark's zone is a wall until its walker is ready)
+  const world = useMemo<GardenerWorld>(() => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) }), [height, ground, zones])
   const bare = (x: number, z: number, chance: number) =>
     !ground.contains(x, z) ||
     ground.sample(0, x, z) > 0.4 ||
     ground.sample(3, x, z) > 0.1 ||
     (ground.sample(2, x, z) > 0.6 && chance < 0.6) ||
     (inPlot(x, z) && (plot.field.at(x, z) < WATER + 0.05 || plot.field.dugAt(x, z) > 0.04)) ||
-    plot.blocked(x, z)
+    plot.blocked(x, z) ||
+    landmarks.some((l) => l.covers(x, z))
   const gardener = useMemo(() => {
     const g = newGardener()
     // facing Horno 3 across the park (it faces +x at yaw 0)
@@ -102,6 +123,22 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
   const [outfit] = useState<Outfit>(loadOutfit)
   const clock = useDayClock(time)
   const [pace, setPace] = useState(speed)
+  const [look, setLook] = useState<NightLook>('photo')
+  // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const offs = zones.map((z) => z.on(() => redraw((n) => n + 1)))
+    return () => offs.forEach((off) => off())
+  }, [zones])
+  const [rigs, setRigs] = useState<Record<string, FxRig | null>>({})
+  const onRig = useMemo(() => Object.fromEntries(landmarks.map((l) => [l.def.key, (r: FxRig | null) => setRigs((m) => ({ ...m, [l.def.key]: r }))])), [landmarks])
+  const placed = useMemo(() => landmarks.map((l) => l.hero), [landmarks])
+  const [prompt, setPrompt] = useState('')
+  const onPrompt = useCallback((t: string) => setPrompt(t), [])
+  useHotkeys((k) => {
+    if (k === 't') void (clock.hours >= 6 && clock.hours < 17.5 ? clock.dusk() : clock.dawn())
+    if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
+  })
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   useHotkeys((k) => k === 'f' && setFly((f) => !f))
@@ -115,9 +152,22 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
-        <Cielo follow={gardener} time={clock} />
+        <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} trees={trees} lod={lod} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
+        {landmarks.map((l) => (
+          <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
+        ))}
+        {zones.map((z) => (
+          <ZoneDriver key={z.key} zone={z} gardener={gardener} />
+        ))}
+        {zones.map((z) =>
+          z.wake ? (
+            <Suspense key={z.key} fallback={null}>
+              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} onPrompt={onPrompt} />
+            </Suspense>
+          ) : null,
+        )}
         <PresetPlot plot={plot} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
@@ -139,6 +189,9 @@ function Scene({ loaded, flat, bench, trees, lod, time, speed }: { loaded: Loade
         <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
         <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
+        <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
+        {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space jumps (at a cabin: ride in)</p>}
+        {prompt && zones.some((z) => z.inside) && <p className={s.where}>{prompt}</p>}
         <p className={s.where} ref={where} />
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
@@ -170,6 +223,7 @@ function World({
   material,
   trees,
   lod,
+  placed,
   onTap,
 }: {
   park: ParkData
@@ -179,6 +233,7 @@ function World({
   material: THREE.Material
   trees: TreeStyle
   lod: TreeLod
+  placed: readonly HeroKey[]
   onTap: (p: THREE.Vector3) => void
 }) {
   const levels = useLevels(chunks)
@@ -186,7 +241,7 @@ function World({
     <>
       <ParkGround chunks={chunks} levels={levels} height={height} normal={normal} material={material} onTap={onTap} />
       <ParkWater park={park} />
-      <Buildings park={park} height={height} />
+      <Buildings park={park} height={height} placed={placed} />
       <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />
       <Edge park={park} height={height} />
     </>

@@ -8,8 +8,10 @@
 import { CIELO_GLSL } from '../../cielo/uniforms'
 import { GLASS, LIGHT } from './plan'
 
-/** vertex side: the varyings the night reads (the rest-pose world position, so patterns stay put) */
+/** vertex side: the varyings the night reads (the rest-pose position in the building's own frame, so patterns stay put
+ *  and the lamp grid lines up wherever the building stands: its world position less uFxOrigin, where its frame sits) */
 export const NIGHT_VERTEX_PARS = /* glsl */ `
+uniform vec3 uFxOrigin;
 varying vec3 vFxPos;
 varying vec4 vFxLight;
 varying vec4 vFxInfo;
@@ -18,7 +20,7 @@ varying float vFxGlass;
 
 /** before <project_vertex> (with `position` and aPart / aRole in scope) */
 export const NIGHT_VERTEX = /* glsl */ `
-vFxPos = (modelMatrix * vec4(position, 1.0)).xyz;
+vFxPos = (modelMatrix * vec4(position, 1.0)).xyz - uFxOrigin;
 if (aPart < -0.5) {
   vFxLight = vec4(0.0);
   vFxInfo = vec4(0.0, 1.0, -1.0, -1.0);
@@ -42,6 +44,7 @@ ${CIELO_GLSL}
 uniform sampler2D uFxLamps;
 uniform vec4 uFxLampGrid;
 uniform vec2 uFxFront;
+uniform vec3 uFxOrigin;
 varying vec3 vFxPos;
 varying vec4 vFxLight;
 varying vec4 vFxInfo;
@@ -89,7 +92,7 @@ vec3 fxNight(vec3 albedo, vec3 nW) {
     e = gold * min(g, 1.35) * str * tex;
   } else if (light > ${f(LIGHT.HOT - 0.5)} && light < ${f(LIGHT.HOT + 0.5)}) {
     // red-hot on the side it's seen from, orange at its foot, blue round its edges (the gaps between the stoves)
-    vec3 toEye = cameraPosition - vFxPos;
+    vec3 toEye = cameraPosition - uFxOrigin - vFxPos;
     float face = dot(nW.xz, normalize(toEye.xz + uFxFront * 0.001));
     vec3 hot = mix(vec3(1.0, 0.42, 0.1), vec3(0.95, 0.07, 0.05), smoothstep(0.05, 0.85, h));
     float g = (0.55 + 0.45 * smoothstep(-0.3, 0.8, face)) * (0.85 + 0.3 * (1.0 - h));
