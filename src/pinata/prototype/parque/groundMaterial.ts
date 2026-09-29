@@ -8,6 +8,12 @@
 // morph. Outside the map, the city's ground is plain grey card. The
 // far colour (what everything fades to with distance) follows the same edges: once the far swatches are baked
 // (swatches.ts: this same shader in bake mode, photographing each surface), it is those swatches, mixed by the maps.
+// Depth from the sky: the trees' painted shadows, everywhere, following the sun (a march toward it through the crown
+// map, groundMap.ts), giving way to the real shadows inside the sun's shadow patch; and paper-layer edges, the lawn a
+// sheet lying over the paths, plazas, avenues and water (a thin drop shadow on the lower side away from the sun, a light
+// rim on the lawn's cut edge toward it; a look can turn the layers over, tune or drop them). Both are the key light's:
+// the lights' loop takes them with the real shadow, the darker of the two, to one cool shade, so neither doubles nor
+// seams where the other begins (sun.tsx sets the sun's uniforms each frame).
 // The terrain's copy (terrain.tsx) builds its own vertices: each is a place on a quadtree node's grid (cdlod.ts), slid
 // toward the coarser grids by distance and lifted to the height map, and each pixel takes its normal from that map.
 import * as THREE from 'three'
@@ -16,7 +22,7 @@ import { type FlatKey, leafMaterial } from '../jardin/leafGround'
 import { SPAN } from '../jardin/terrain'
 import { EYE_HEIGHT, HOLE, LEAF, MORPH, PATCH, RANGE, ROOT, SKIRT } from './cdlod'
 import { AREA_RANGE, LINE_RANGE } from './fields'
-import { BEACH, type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
+import { BEACH, CROWN_HALF, CROWN_MID, CROWN_STEP, type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
 import type { Look } from './looks/types'
 import { SURFACES as LAYERS, SWATCH_M } from './swatches'
 
@@ -38,6 +44,20 @@ export interface ParkGroundUniforms {
   uClock: { value: number }
   uNight: { value: number }
   uShade: { value: THREE.Color }
+  /** the trees' painted shadows: the crown map and its rectangle (world x0, z0, w, h), the casters' mask and its */
+  uCrowns: { value: THREE.Texture }
+  uCrownRect: { value: THREE.Vector4 }
+  uCasters: { value: THREE.Texture }
+  uCastRect: { value: THREE.Vector4 }
+  /** the key light (sun.tsx, each frame): toward it (world), its shadow matrix (world → the shadow map's 0–1), its
+   * patch's half-size (m), whether its real shadows are drawn (0/1), and how strong the painted shadows and the paper
+   * edges are (0–1: by its height and the night) */
+  uSunDir: { value: THREE.Vector3 }
+  uSunShadow: { value: THREE.Matrix4 }
+  uSunPatch: { value: number }
+  uSunReal: { value: number }
+  uPaint: { value: number }
+  uEdgeSun: { value: number }
   [k: string]: { value: unknown }
 }
 
@@ -119,6 +139,93 @@ const DECODE = /* glsl */ `
   // and the sky's reflection
   float parkWet = 0.0;
   vec3 parkWaterN = vec3(0.0, 1.0, 0.0);
+  // the trees' painted shadows (groundMap.ts' crown map and casters' mask) and the key light (sun.tsx)
+  uniform sampler2D uCrowns;
+  uniform vec4 uCrownRect;
+  uniform sampler2D uCasters;
+  uniform vec4 uCastRect;
+  uniform vec3 uSunDir;
+  uniform mat4 uSunShadow;
+  uniform float uSunPatch;
+  uniform float uSunReal;
+  uniform float uPaint;
+  uniform float uEdgeSun;
+  // how much of the key light's direct light reaches the pixel past the painted shadows and the paper edges' drop
+  // shadows (the lights' loop takes it with the real shadow's), and how much the lawn's cut edge lifts its colour
+  float parkSun = 1.0;
+  float parkRim = 0.0;
+  // the crowns over Q: their cover (0–1, a dome a crown) and height (m); none past the map (its margin, clamped)
+  vec2 parkCrown(vec2 Q) { return textureLod(uCrowns, (Q - uCrownRect.xy) / uCrownRect.zw, 0.0).rg * vec2(1.0, ${(255 * CROWN_STEP).toFixed(1)}); }
+  // 1 under the crown of a tree casting a real shadow (the casters' mask), 0 elsewhere
+  float parkCaster(vec2 Q) {
+    vec2 uv = (Q - uCastRect.xy) / uCastRect.zw;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+    return textureLod(uCasters, uv, 0.0).r;
+  }
+  // how much the painted shadows give way to the real ones at W: none outside the real shadow patch (in the light's
+  // frame, as the shadow map is drawn), all 8 m inside its edge, over a band from 2 m
+  float parkHand(vec3 W) {
+    vec4 s = uSunShadow * vec4(W, 1.0);
+    vec3 uv = s.xyz / s.w;
+    float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) * 2.0 * uSunPatch;
+    return uSunReal * smoothstep(2.0, 8.0, e) * step(0.0, uv.z) * step(uv.z, 1.0);
+  }
+  // the painted shadow at W (0–1): the ray from it toward the sun marched at 12 heights from 0.8 m to the tallest crowns'
+  // (at most 45 m out), in a crown where its height there is within the crown's mass (an ellipsoid: CROWN_MID of its
+  // height, CROWN_HALF of it either side at its foot, none at its rim), softened over half a step; a crown whose tree
+  // casts a real shadow gives way inside the real shadow's patch
+  float parkTreeShadow(vec3 W) {
+    float hl = length(uSunDir.xz);
+    float tanE = uSunDir.y / max(hl, 1e-3);
+    vec2 d = uSunDir.xz / max(hl, 1e-4);
+    // (12 steps: 8 bead a long low sun's shadows, whose steps then outgrow the crowns)
+    float h0 = 0.8;
+    float dh = (clamp(45.0 * tanE, 2.0, 21.0) - h0) / 12.0;
+    float soft = 0.5 * dh + 0.15;
+    float hand = parkHand(W);
+    float occ = 0.0;
+    for (int k = 0; k < 12; k++) {
+      float h = h0 + (float(k) + 0.5) * dh;
+      vec2 Q = W.xz + d * (h / tanE);
+      vec2 cr = parkCrown(Q);
+      float hw = ${CROWN_HALF.toFixed(2)} * cr.y * cr.x;
+      float o = (1.0 - smoothstep(hw - soft, hw + soft, abs(h - ${CROWN_MID.toFixed(2)} * cr.y))) * smoothstep(0.0, 0.1, cr.x);
+      if (hand > 0.0) o *= 1.0 - hand * parkCaster(Q);
+      occ = max(occ, o);
+      if (occ > 0.99) break;
+    }
+    return occ;
+  }
+  // the fields the paper edges lie along, at Q (explicit LOD: read in a branch): the paving's (paths, plazas, avenues:
+  // the nearest) or the shore's, each + on the lawn's (the land's) side
+  float parkEdgeField(vec2 Q, bool shore) {
+    vec2 uv = parkUv(Q);
+    vec4 A = textureLod(uAreas, uv, 0.0);
+    if (shore) return (A.g * 255.0 - 128.0) / 127.0 * ${AREA_RANGE.toFixed(1)};
+    vec4 L = textureLod(uLines, uv, 0.0);
+    float path = L.r * ${LINE_RANGE.toFixed(1)} - L.g * ${PATH_HALF.toFixed(1)};
+    float road = L.b * ${LINE_RANGE.toFixed(1)} - L.a * ${ROAD_HALF.toFixed(1)};
+    return min(min(path, road), (A.r * 255.0 - 128.0) / 127.0 * ${AREA_RANGE.toFixed(1)});
+  }
+`
+
+/** the paper edges' tuning, unless the look gives its own (looks/types.ts) */
+const EDGE_DEFAULTS = /* glsl */ `
+  #ifndef LOOK_EDGE_SHADOW
+  #define LOOK_EDGE_SHADOW 0.75
+  #endif
+  #ifndef LOOK_EDGE_SHADOW_W
+  #define LOOK_EDGE_SHADOW_W 0.05
+  #endif
+  #ifndef LOOK_EDGE_SHADOW_SOFT
+  #define LOOK_EDGE_SHADOW_SOFT 0.3
+  #endif
+  #ifndef LOOK_EDGE_RIM
+  #define LOOK_EDGE_RIM 0.8
+  #endif
+  #ifndef LOOK_EDGE_RIM_W
+  #define LOOK_EDGE_RIM_W 0.04
+  #endif
 `
 
 const SURFACES = /* glsl */ `
@@ -167,6 +274,9 @@ const SURFACES = /* glsl */ `
     #define SW(k) mix(textureGrad(uSwatches, vec3(ua, k), uadx, uady).rgb, textureGrad(uSwatches, vec3(ub, k), ubdx, ubdy).rgb, 0.35)
     // a little jitter so a paper edge isn't ruler-straight up close
     float jit = (lnoise(P * 1.3) - 0.5) * 0.2 * (1.0 - fade);
+    // the trees' painted shadow (its march has no derivatives; its edge's footprint is taken here, before any branch)
+    float treeOcc = uPaint > 0.0 ? parkTreeShadow(vWPos) : 0.0;
+    float treeAA = fwidth(treeOcc);
     if (!s.inMap) {
       leafCol = vec3(0.78, 0.75, 0.72) * (0.92 + 0.08 * lnoise(P * 0.2));
       leafN = N;
@@ -249,6 +359,54 @@ const SURFACES = /* glsl */ `
         vec2 g = g1 * 0.06 * k1 + g2 * 0.03 * k2;
         parkWaterN = normalize(vec3(-g.x, 1.0, -g.y));
       }
+      // the trees' painted shadows: a cut paper edge (at half the march's cover, a pixel wide), eased back to the plain
+      // cover once a pixel spans a map texel (a threshold of a 2 m map would crawl there), gone once it spans a few (the
+      // crowns are then under a pixel or two)
+      if (uPaint > 0.0) {
+        float pxM = max(length(dPx), length(dPy));
+        float aa = clamp(treeAA, 0.02, 0.5);
+        float sh = mix(smoothstep(0.5 - aa, 0.5 + aa, treeOcc), treeOcc, smoothstep(0.5, 2.0, pxM)) * (1.0 - smoothstep(2.5, 6.0, pxM));
+        parkSun *= 1.0 - uPaint * sh;
+      }
+      #ifndef LOOK_PAPER_EDGE_OFF
+      // the paper edges: at the nearest of the paving's edge and the shore, the upper sheet's side + (the lawn over the
+      // paving, or the paving over the lawn for a look that lays its paving on it: LOOK_PAVE_UP; the land over the water
+      // always), the edge's direction from the field's slope (read either side of the pixel); a drop shadow on the
+      // lower side where the sun is over the upper one, a rim on the upper sheet's cut edge where the sun faces it. At
+      // least 1.8 and 1.5 pixels wide, so they read from the sky; gone once the paving's under a pixel
+      if (uEdgeSun > 0.0) {
+        float dPave = min(min(s.path, s.area), s.road);
+        float wPave = s.road < min(s.path, s.area) ? wLine.y : s.path < s.area ? wLine.x : wArea;
+        #ifdef LOOK_PAVE_UP
+        float ePave = -(dPave + jit);
+        #else
+        float ePave = dPave + jit;
+        #endif
+        bool shore = abs(s.water) < abs(ePave);
+        float e = shore ? s.water : ePave;
+        float pxE = shore ? wWater : wPave;
+        float hl = length(uSunDir.xz);
+        float tanE = uSunDir.y / max(hl, 1e-3);
+        float ws = max(LOOK_EDGE_SHADOW_W * clamp(0.7 / tanE, 0.7, 3.0), 1.8 * pxE);
+        float wr = max(LOOK_EDGE_RIM_W, 1.5 * pxE);
+        float farK = 1.0 - smoothstep(0.6, 1.5, pxE);
+        if (e > -ws - pxE && e < wr + pxE && farK > 0.0 && hl > 1e-3) {
+          float gs = 0.75;
+          vec2 n = vec2(parkEdgeField(P + vec2(gs, 0.0), shore) - parkEdgeField(P - vec2(gs, 0.0), shore), parkEdgeField(P + vec2(0.0, gs), shore) - parkEdgeField(P - vec2(0.0, gs), shore));
+          #ifdef LOOK_PAVE_UP
+          if (!shore) n = -n;
+          #endif
+          float c = dot(n / max(length(n), 1e-4), uSunDir.xz / hl);
+          // (a paving edge under the water isn't drawn)
+          float k = uEdgeSun * farK * (shore ? 1.0 : 1.0 - parkWet);
+          float x = -e;
+          float sk = smoothstep(-0.5 * pxE, 0.5 * pxE, x) * (1.0 - smoothstep(ws - max(LOOK_EDGE_SHADOW_SOFT * ws, 0.5 * pxE), ws + 0.5 * pxE, x));
+          parkSun *= 1.0 - LOOK_EDGE_SHADOW * k * sk * smoothstep(0.0, 0.35, c);
+          float rk = smoothstep(-0.5 * pxE, 0.5 * pxE, e) * (1.0 - smoothstep(wr - 0.5 * pxE, wr + 0.5 * pxE, e));
+          parkRim = LOOK_EDGE_RIM * k * rk * smoothstep(0.0, 0.35, -c);
+        }
+      }
+      #endif
     }
     #undef SW
   }
@@ -326,6 +484,16 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     uClock: CIELO.uniforms.uClock,
     uNight: CIELO.uniforms.uNight,
     uShade: CIELO.uniforms.uShade,
+    uCrowns: { value: tex.crowns },
+    uCrownRect: { value: new THREE.Vector4(map.crowns.grid.x0, map.crowns.grid.z0, map.crowns.grid.w * map.crowns.grid.cell, map.crowns.grid.h * map.crowns.grid.cell) },
+    uCasters: { value: tex.casters },
+    uCastRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunShadow: { value: new THREE.Matrix4() },
+    uSunPatch: { value: 30 },
+    uSunReal: { value: 0 },
+    uPaint: { value: 0 },
+    uEdgeSun: { value: 0 },
   }
   const make = (kind: 'ground' | 'bake' | 'terrain') => {
     const m = leafMaterial(flat).material
@@ -384,14 +552,16 @@ const FAR_DEFAULTS = /* glsl */ `
 function patch(f: string, look: Look) {
   // at file scope, just before main(): leafGround's helpers (lh, lnoise, soilAt, stoneAt, the flat pattern) are all
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
-  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\nvoid main() {`)
+  f = swap(f, 'void main() {', `${DECODE}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\n${EDGE_DEFAULTS}\n${KEY}\nvoid main() {`)
   // leafGround's sand and pond earth by height: the garden's plot only (the park's are by the shore map, below)
   for (const y of ['0.16', '0.02']) f = swap(f, `if (vWPos.y < uWater + ${y})`, `if (parkJardin(vWPos.xz) && vWPos.y < uWater + ${y})`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'
   // (in bake mode the near look is what's photographed, however far the bake's camera)
   f = swap(f, FADE, `${FADE}\n#ifdef PARK_BAKE\nfade = 0.0;\n#endif\nparkFade = fade;`)
   const MIX = 'diffuseColor.rgb = mix(leafCol, far, fade);'
-  f = swap(f, MIX, `${SURFACES}\n${MIX}`)
+  // (the lawn's rim on the colour drawn, near or far)
+  f = swap(f, MIX, `${SURFACES}\n${MIX}\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.03, parkRim);`)
+  f = swap(f, '#include <lights_fragment_begin>', keyLight())
   // bake mode's output is the albedo, unlit (the scene's lights and the time of day light the swatches where they're drawn)
   const OUT = '#include <opaque_fragment>'
   f = swap(f, OUT, `#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);\n#else\n${OUT}\n#endif`)
@@ -403,6 +573,43 @@ function patch(f: string, look: Look) {
   const FOG = '#include <fog_fragment>'
   return swap(f, FOG, `${SKY}\n${FOG}`)
 }
+
+/**
+ * three's lights' loop with the key light's shade: each directional light's real shadow is kept aside (parkReal), and
+ * the key light's (the one toward uSunDir: the sun, the moon) direct light takes the darker of it and the painted
+ * shadows (parkSun), to a cool shade rather than none, so real and painted shadows on the ground are one tone and
+ * where the painted give way to the real (and the real end at their patch's edge) nothing doubles or seams; any other
+ * directional light takes its real shadow as three does. Anchored on three 0.186's chunk: if it changes, this throws.
+ */
+function keyLight() {
+  let c = THREE.ShaderChunk.lights_fragment_begin
+  const at = c.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )')
+  if (at < 0) throw new Error('parkGroundMaterial: the directional lights\' block not found in lights_fragment_begin')
+  let dir = c.slice(at)
+  const info = 'getDirectionalLightInfo( directionalLight, directLight );'
+  const shadow =
+    'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;'
+  const re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
+  for (const a of [info, shadow, re]) if (!dir.includes(a)) throw new Error(`parkGroundMaterial: anchor ${JSON.stringify(a)} not found in lights_fragment_begin's directional lights`)
+  dir = dir
+    .replace(info, `${info}\n\t\tparkReal = 1.0;`)
+    .replace(shadow, shadow.replace('directLight.color *=', 'parkReal ='))
+    .replace(re, `parkKey( directLight, directionalLight.direction, parkReal );\n\t\t${re}`)
+  c = c.slice(0, at) + dir
+  return /* glsl */ `
+  float parkReal = 1.0;
+  ${c}`
+}
+
+/** the key light's shade on the ground (the share of its direct light left in shadow: a cool one), and parkKey */
+const KEY = /* glsl */ `
+  const vec3 PARK_SHADE = vec3(0.02, 0.035, 0.08);
+  void parkKey(inout IncidentLight l, vec3 dir, float real) {
+    vec3 key = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+    if (dot(dir, key) > 0.999) l.color *= mix(PARK_SHADE, vec3(1.0), min(real, parkSun));
+    else l.color *= real;
+  }
+`
 
 /**
  * the sky the water reflects, by Fresnel on its rippled normal (near, ripples catch it on their slopes; far, where

@@ -176,7 +176,10 @@ function scales(park: ParkData) {
   })
 }
 
-export function ImpostorTrees({ park, height, style }: { park: ParkData; height: Height; style: TreeStyle }) {
+export function ImpostorTrees({ park, height, style, onCasters }: { park: ParkData; height: Height; style: TreeStyle; onCasters?: (trees: number[]) => void }) {
+  // (the trees casting real shadows, to the ground's painted shadows: groundMap.ts setCasters)
+  const casters = useRef(onCasters)
+  casters.current = onCasters
   const gl = useThree((st) => st.gl)
   const camera = useThree((st) => st.camera)
   const scene = useThree((st) => st.scene)
@@ -293,10 +296,16 @@ export function ImpostorTrees({ park, height, style }: { park: ParkData; height:
       j.at.copy(camera.position)
       j.dir.copy(tmp.dir)
       j.rig = r
-      if (judgeTrees(r, j.sun, j.clock, first)) gl.shadowMap.needsUpdate = true
+      if (judgeTrees(r, j.sun, j.clock, first)) castersChanged(r)
     }
-    if (r.swapping.size && fadeTrees(r, j.clock) && drawTrees(r, j.clock)) gl.shadowMap.needsUpdate = true
+    if (r.swapping.size && fadeTrees(r, j.clock) && drawTrees(r, j.clock)) castersChanged(r)
   })
+
+  /** the casting trees changed: the shadow map wants redrawing, and the ground's painted shadows the new list */
+  function castersChanged(r: Rig) {
+    gl.shadowMap.needsUpdate = true
+    casters.current?.(r.full.flatMap((fs) => Array.from(fs[0]!.drawn)))
+  }
 
   /** how far a tree's swap has gone (0–1) */
   const progress = (r: Rig, t: number, now: number) => r.debug.freeze ?? Math.min(1, (now - r.since[t]!) / FADE)

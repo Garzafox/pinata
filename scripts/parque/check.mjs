@@ -414,6 +414,14 @@ try {
     park.bake.onBeforeCompile(bk, {})
     assert.ok(bk.fragmentShader.includes('#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);'))
     assert.ok(park.bake.customProgramCacheKey() !== park.ground.customProgramCacheKey())
+    // the painted shadows and the paper edges: the march before main(), its footprint taken before the first branch;
+    // three's lights' loop taken in with the key light's direct light shaded by the darker of the real and the painted
+    for (const s of ['float parkTreeShadow(vec3 W)', 'float parkEdgeField(vec2 Q, bool shore)', 'float treeAA = fwidth(treeOcc);', 'parkReal = ( directLight.visible && receiveShadow ) ? getShadow(', 'parkKey( directLight, directionalLight.direction, parkReal );', 'l.color *= mix(PARK_SHADE, vec3(1.0), min(real, parkSun));', 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.03, parkRim);'])
+      assert.ok(f.includes(s), s)
+    assert.ok(f.indexOf('float parkTreeShadow(') < f.indexOf('void main() {') && f.indexOf('float treeAA = fwidth(treeOcc);') < f.indexOf('if (!s.inMap)'))
+    assert.ok(!f.includes('#include <lights_fragment_begin>') && !f.includes('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'), "the directional lights' shadow is the key light's")
+    assert.ok(f.indexOf('parkKey( directLight') > f.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), 'in the directional block')
+    assert.ok(sh.uniforms.uCrowns.value === map.textures.crowns && sh.uniforms.uCasters.value === map.textures.casters && sh.uniforms.uSunShadow)
     park.setSwatches(new THREE.DataArrayTexture(new Uint8Array(4 * 6), 1, 1, 6))
     assert.equal(park.uniforms.uSwatchOn.value, 1)
     park.setSwatches(null)
@@ -1043,6 +1051,82 @@ try {
       const trees = Array.from({ length: nT }, (_, t) => [park.trees[t * 4], park.trees[t * 4 + 1]]).filter(([x, z]) => Geo.inside([x, z], h)).length
       assert.ok(m.sample(2, ix, iz) < 0.1, `shade ${m.sample(2, ix, iz).toFixed(2)} on an island with ${trees} trees`)
     }
+  })
+  await check('ground map: a tree taken away takes its shade and its crown with it, and puts them back exactly', () => {
+    const m = real
+    const T = park0.trees
+    const n = T.length / 4
+    // a tree standing alone (none within 9 m), and the nearest other one
+    let t = -1
+    let other = -1
+    for (let u = 0; u < n && t < 0; u += 7) {
+      let best = Infinity
+      let bu = -1
+      for (let v = 0; v < n; v++) {
+        if (v === u) continue
+        const d = Math.hypot(T[v * 4] - T[u * 4], T[v * 4 + 1] - T[u * 4 + 1])
+        if (d < best) [best, bu] = [d, v]
+      }
+      if (best >= 9 && best < 20) [t, other] = [u, bu]
+    }
+    assert.ok(t >= 0, 'a lone tree')
+    const [x, z] = [T[t * 4], T[t * 4 + 1]]
+    const [ox, oz] = [T[other * 4], T[other * 4 + 1]]
+    const areas0 = m.areas.slice()
+    const shade0 = m.sample(2, x, z)
+    const crown0 = m.crownAt(x, z)
+    const otherShade = m.sample(2, ox, oz)
+    const otherCrown = m.crownAt(ox, oz)
+    assert.ok(shade0 > 0.5 && crown0.cover > 0.9 && crown0.height > 3, `under it before: shade ${shade0.toFixed(2)}, crown ${JSON.stringify(crown0)}`)
+    m.setTree(t, false)
+    const shade1 = m.sample(2, x, z)
+    const crown1 = m.crownAt(x, z)
+    assert.ok(shade1 < 0.1, `shade ${shade1.toFixed(2)} where it stood`)
+    assert.ok(crown1.cover === 0 && crown1.height === 0, `crown ${JSON.stringify(crown1)} where it stood`)
+    // the patch uploaded is empty at its foot, and it covers its crown
+    const p = m.lastPatch
+    const g = m.crowns.grid
+    const [i, j] = [Math.floor((x - g.x0) / g.cell), Math.floor((z - g.z0) / g.cell)]
+    assert.ok(i >= p.i0 && j >= p.j0 && i < p.i0 + p.w && j < p.j0 + p.h, 'the patch holds its foot')
+    const k = (j - p.j0) * p.w + (i - p.i0)
+    assert.ok(p.out[k * 2] === 0 && p.out[k * 2 + 1] === 0, 'the patch is empty at its foot')
+    // its neighbour keeps its own
+    near(m.sample(2, ox, oz), otherShade, 1e-6, "the neighbour's shade")
+    assert.deepEqual(m.crownAt(ox, oz), otherCrown, "the neighbour's crown")
+    // only the shade's texels round it changed
+    let changed = 0
+    for (let q = 3; q < areas0.length; q += 4) if (areas0[q] !== m.areas[q]) changed++
+    assert.ok(changed > 0 && changed < 400, `${changed} shade texels changed`)
+    m.setTree(t, true)
+    near(m.sample(2, x, z), shade0, 1e-6, 'the shade back')
+    assert.deepEqual(m.crownAt(x, z), crown0, 'the crown back')
+    assert.ok(m.areas.every((v, q) => v === areas0[q]), 'the areas map as it was, byte for byte')
+    // the patch put back is the whole map's own bytes there
+    const all = m.crowns.all()
+    const b = m.lastPatch
+    for (let r = 0; r < b.h; r++)
+      for (let c = 0; c < b.w; c++)
+        for (let ch = 0; ch < 2; ch++) assert.equal(b.out[(r * b.w + c) * 2 + ch], all[((b.j0 + r) * g.w + b.i0 + c) * 2 + ch], `patch texel ${c},${r}`)
+    console.log(`     tree ${t} (${x.toFixed(0)}, ${z.toFixed(0)}): shade ${shade0.toFixed(2)} → ${shade1.toFixed(2)} → back; crown ${crown0.cover.toFixed(2)} / ${crown0.height.toFixed(1)} m → 0 → back; ${changed} shade texels, a ${b.w}×${b.h} crown patch`)
+  })
+  await check("ground map: the casters' mask is under the casting trees' crowns, round the sun's patch, and nowhere else", () => {
+    const m = real
+    const T = park0.trees
+    const t = 100
+    const [x, z] = [T[t * 4], T[t * 4 + 1]]
+    m.moveCasters(x + 10, z)
+    m.setCasters([t])
+    assert.ok(m.flushCasters() && !m.flushCasters(), 'drawn once')
+    const k = m.casters
+    const at = (px, pz) => k.data[Math.floor((pz - k.z0) / m.castGrid.cell) * m.castGrid.n + Math.floor((px - k.x0) / m.castGrid.cell)]
+    assert.equal(at(x, z), 255, 'under the caster')
+    let any = 0
+    for (let v = 0; v < k.data.length; v++) if (k.data[v]) any++
+    const r = Gm.crownOf(T, t).r + 1.5
+    assert.ok(any > 0 && any * m.castGrid.cell ** 2 < Math.PI * (r + 1) ** 2, `${any} texels`)
+    m.setCasters([])
+    m.flushCasters()
+    assert.ok(k.data.every((v) => v === 0), 'none once it stops casting')
   })
 } finally {
   await server.close()

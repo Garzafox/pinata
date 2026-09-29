@@ -1,6 +1,6 @@
 // PROTOTYPE — look B, "cut paper" (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §5): paths and plazas
-// are pale card laid on the lawn, a thin darker kerb along each edge, the card's soft shadow on the lawn beside it and,
-// up close, its edge lifting a touch; avenues are darker card with a dashed centre line; the water is paper cut in
+// are pale card laid on the lawn, a thin darker kerb along each edge, the card's soft shadow on the lawn beside it (on
+// the side away from the sun: the paper edges, LOOK_PAVE_UP) and, up close, its edge lifting a touch; avenues are darker card with a dashed centre line; the water is paper cut in
 // bands, paler at the shore and darker toward the middle (steps at 1, 4 and 10 m, each with a thin darker line, each
 // narrowing to an end where a channel hasn't room for it), with short drawn ripple strokes along the breeze.
 import { AREA_RANGE, LINE_RANGE } from '../fields'
@@ -13,6 +13,15 @@ export const B: Look = {
   name: 'Papel recortado',
   ground: /* glsl */ `
     #define LOOK_EDGE
+    // the paper edges (groundMaterial.ts): here the card lies over the lawn, so its drop shadow falls on the lawn on the
+    // side away from the sun (as wide and soft as the card's own shadow was: 25 cm, its outer half fading) and the light
+    // rim is on the card's cut edge toward it (faint: the card is pale already); the card's own shadow on every side
+    // (lookEdge) stays only as a faint contact line, so the two don't double
+    #define LOOK_PAVE_UP
+    #define LOOK_EDGE_SHADOW 0.6
+    #define LOOK_EDGE_SHADOW_W 0.25
+    #define LOOK_EDGE_SHADOW_SOFT 0.6
+    #define LOOK_EDGE_RIM 0.3
     // pale card #e8ddc6, its kerb #a08f78; the avenues' darker blue-grey card #5c636e with a cream dash, linear
     const vec3 B_CARD = vec3(0.807, 0.723, 0.565);
     const vec3 B_KERB = vec3(0.352, 0.275, 0.184);
@@ -73,10 +82,11 @@ export const B: Look = {
       }
       return c;
     }
-    // the card's soft shadow step on the lawn: a flat shade for 30 cm, gone by 50 cm; faded as it shrinks under a pixel
+    // the card's contact line on the lawn all round: a faint shade for 6 cm, gone by 14 cm (its sun-cast shadow is the
+    // paper edge's, above); faded as it shrinks under a pixel
     float lookEdge(vec2 P, float d, float px) {
-      float sh = 1.0 - 0.42 * (1.0 - smoothstep(0.28, 0.48, d));
-      return mix(1.0, sh, 1.0 - smoothstep(0.12, 0.4, px));
+      float sh = 1.0 - 0.18 * (1.0 - smoothstep(0.06, 0.14, d));
+      return mix(1.0, sh, 1.0 - smoothstep(0.06, 0.2, px));
     }`,
   water: /* glsl */ `
     // four flat paper tones by the shore distance, steps at 1, 4 and 10 m: #a6d8de, #6cb2cc, #3d86b0, #235d8a, linear

@@ -4,13 +4,15 @@
 //   lake     Lago Aceración from ~80 m up, oblique, from its west end (the islands)
 //   canal    Canal Santa Lucía's east end (its fork and the pond-like arm with its island), from ~60 m
 //   lakefar  the lake from ~150 m, far and oblique
+//   grove    the treest 60 m square within 250 m of the lake's west tip (the user's corner) from ~70 m, oblique (the
+//            trees' painted shadows)
 // each with a motion: fly (the fly camera's 100 m/s, forward), drift (10 m/s, forward) or orbit (6°/s round the target).
 // Frames are 0.25 s apart on the camera's path (the page runs freely in between, so the ripples move as they would).
 // Writes OUT/<view>-<motion>-<look>-<time>/NN.png (and track.json), a contact sheet OUT/<view>-<motion>-<look>-<time>.png
 // and its tracked crops (…-track.png: a few shore points followed frame to frame, a row each, at 2×; needs python3 with
 // Pillow for the sheets).
 // usage: OUT=dir node scripts/parque/motion.mjs [http://localhost:3003] [--look=A] [--time=12]
-//        [--views=lake,canal,lakefar] [--motions=fly,drift,orbit] [--frames=12] [--dt=0.25]
+//        [--views=lake,canal,lakefar,grove] [--motions=fly,drift,orbit] [--frames=12] [--dt=0.25] [--aa=0]
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -21,6 +23,7 @@ const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
 const look = arg('look', 'A')
 const time = arg('time', '12')
+const aa = arg('aa', '')
 const views = arg('views', 'lake,canal,lakefar').split(',').filter(Boolean)
 const motions = arg('motions', 'fly,drift,orbit').split(',').filter(Boolean)
 const frames = Number(arg('frames', '12'))
@@ -34,7 +37,7 @@ page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text
 page.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 2000)))
 // the page, flying, panels hidden, marked (another session's edit can reload it under us: the mark says it didn't)
 async function ready() {
-  await page.goto(`${base}/prototype/parque?${new URLSearchParams({ time, look })}`)
+  await page.goto(`${base}/prototype/parque?${new URLSearchParams({ time, look, ...(aa ? { aa } : {}) })}`)
   await page.waitForFunction(() => window.__park && window.__gardener && window.__jardin, null, { timeout: 120000 })
   await page.waitForTimeout(9000)
   await page.keyboard.press('p') // fold the perf panel
@@ -68,7 +71,27 @@ const setups = await page.evaluate(() => {
   const canalW = p.water.find((w) => w.name === 'Canal Santa Lucía')
   const nearest = (rings, x, z) => rings.flat().reduce((a, q) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? q : a))
   const at = ([x, z]) => [x, -0.3, z]
+  // grove: the user's corner's treest 60 m square (their painted shadows), from ~70 m up, oblique from the south-west
+  const cells = new Map()
+  for (let t = 0; t < p.trees.length; t += 4) {
+    const k = `${Math.floor(p.trees[t] / 60)},${Math.floor(p.trees[t + 1] / 60)}`
+    cells.set(k, (cells.get(k) ?? 0) + 1)
+  }
+  // (the user's corner of the park: the square within 250 m of the lake's west tip with the most trees)
+  const near250 = ([k]) => {
+    const [i, j] = k.split(',').map(Number)
+    return Math.hypot((i + 0.5) * 60 - tip[0], (j + 0.5) * 60 - tip[1]) < 250
+  }
+  const [gk] = [...cells.entries()].filter(near250).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+  const [gi, gj] = gk.split(',').map(Number)
+  const [gx, gz] = [(gi + 0.5) * 60, (gj + 0.5) * 60]
+  const treeNear = (x, z) => {
+    let b = null
+    for (let t = 0; t < p.trees.length; t += 4) if (!b || Math.hypot(p.trees[t] - x, p.trees[t + 1] - z) < Math.hypot(b[0] - x, b[1] - z)) b = [p.trees[t], p.trees[t + 1]]
+    return b
+  }
   return {
+    grove: { cam: [gx - 60, 70, gz + 60], target: [gx, 0, gz], fwd: [0.7, -0.7], track: [at(treeNear(gx, gz)), at(treeNear(gx + 30, gz - 20))] },
     // from the south-west of the islands, looking north-east up the lake
     lake: {
       cam: [tip[0] - 40, 80, tip[1] + 90],
@@ -156,7 +179,7 @@ for (const view of views) {
   const s = setups[view]
   if (!s) throw new Error(`no view ${view}`)
   for (const motion of motions) {
-    const name = `${view}-${motion}-${look}-${time.replace('.', '_')}`
+    const name = `${view}-${motion}-${look}-${time.replace('.', '_')}${aa ? `-aa${aa}` : ''}`
     const dir = path.join(out, name)
     fs.mkdirSync(dir, { recursive: true })
     let track

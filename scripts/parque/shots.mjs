@@ -1,12 +1,12 @@
 // PROTOTYPE tooling — fixed views of the park for before/after (docs/superpowers/plans/2026-09-29-park-far-ground.md):
-// near (third person on the round plaza's ring by Lago Aceración's west end), shore (the lake up close, just off its south
+// third (third person on a path by a grove, the gardener stood there, so the real shadows are in view), near (on the round plaza's ring by Lago Aceración's west end), shore (the lake up close, just off its south
 // shore), edge (the gardener's eye on the bank of that shore, looking out over the water's edge), fly (a grazing look
 // over the lake), top (straight down from 240 m, east up, over the lake's west end and the round plaza west of it: the
 // user's own view) and road (the avenue north of the lake, from 25 m up), at each ?time, for a ?look; prints the ground
 // map's bytes, the far swatches' atlas and their total, the renderer's memory, and the ground's and edge's triangles
 // (the perf panel's rows). For the ground in motion, motion.mjs.
 // usage: OUT=dir node scripts/parque/shots.mjs [http://localhost:3003] [--look=A] [--times=12,18.5] [--aa=0]
-//        [--views=near,shore,edge,fly,top,road]
+//        [--views=third,near,shore,edge,fly,top,road]
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -86,7 +86,31 @@ for (const t of times) {
     let ez = sc[1]
     while (window.__groundMap && window.__groundMap.shore(sc[0], ez) < 4) ez += 0.5
     const ey = window.__groundMap?.heightAt(sc[0], ez) ?? 0
+    // third: third person on a path in a clearing among trees (the path vertex with the most trees within 40 m, at most
+    // two within 12 m and none within 12 m of the camera),
+    // the gardener stood there (the sun's shadow patch follows it), the camera 18 m behind (south) and 16 m up, looking
+    // north past it, so the hand-over from the real shadows to the painted ones (20–30 m out) is in view
+    const T = p.trees
+    let best = null
+    for (const q of p.paths) {
+      if (q.width < 2) continue
+      for (const [x, z] of q.line) {
+        let n = 0
+        let close = 0
+        let clear = true
+        for (let t = 0; t < T.length; t += 4) {
+          const d = Math.hypot(T[t] - x, T[t + 1] - z)
+          if (Math.hypot(T[t] - x + 5, T[t + 1] - z - 18) < 12) clear = false
+          if (d < 12) close++
+          if (d < 40) n++
+        }
+        if (close > 2) clear = false
+        if (clear && (!best || n > best.n)) best = { n, x, z }
+      }
+    }
+    const gy = window.__groundMap?.heightAt(best.x, best.z) ?? 0
     return [
+      { name: 'third', cam: [best.x - 5, gy + 16, best.z + 18], target: [best.x, gy, best.z - 8], gardener: [best.x, gy, best.z] },
       { name: 'near', cam: [south[0], y + 2.4, south[1]], target: [south[0] + 14, y, south[1] - 12] },
       { name: 'shore', cam: [sc[0], sy + 3, sc[1]], target: [sc[0], sy - 1, sc[1] - 30] },
       { name: 'edge', cam: [sc[0] - 3, ey + 1.6, ez], target: [sc[0] + 6, ey - 0.6, ez - 14] },
@@ -100,13 +124,17 @@ for (const t of times) {
     if (only.length && !only.includes(v.name)) continue
     await page.evaluate((v) => {
       const { camera, controls } = window.__jardin
+      // (a view that stands the gardener somewhere: the sun's shadow patch goes with it)
+      if (v.gardener) window.__gardener.pos.set(...v.gardener)
       // the near view looks along the ground, lower than the orbit's usual limit
       controls.maxPolarAngle = v.name === 'near' || v.name === 'shore' || v.name === 'edge' ? 1.56 : 1.45
       camera.position.set(...v.cam)
       controls.target.set(...v.target)
       controls.update()
     }, v)
-    await page.waitForTimeout(4000) // the near trees stream in round the camera
+    // the near trees stream in round the camera (and, where the gardener's been stood somewhere, the casting trees and
+    // the shadow map with them)
+    await page.waitForTimeout(v.gardener ? 8000 : 4000)
     const file = path.join(out, `${v.name}-${look || 'default'}-${String(t).replace('.', '_')}.png`)
     await page.screenshot({ path: file })
     console.log('shot', file)

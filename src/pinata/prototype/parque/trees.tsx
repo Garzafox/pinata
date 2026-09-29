@@ -141,11 +141,33 @@ function levelFor(d: number, prev: number) {
 export type TreeLod = 'impostors' | 'meshes'
 
 /** ?lod=impostors (the default): the full trees and impostors (impostorTrees.tsx); ?lod=meshes: the four mesh levels */
-export function Trees({ park, levels, height, style, lod = 'impostors' }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle; lod?: TreeLod }) {
-  return lod === 'meshes' ? <MeshTrees park={park} levels={levels} height={height} style={style} /> : <ImpostorTrees park={park} height={height} style={style} />
+export function Trees({
+  park,
+  levels,
+  height,
+  style,
+  lod = 'impostors',
+  onCasters,
+}: {
+  park: ParkData
+  levels: Levels
+  height: Height
+  style: TreeStyle
+  lod?: TreeLod
+  /** the trees casting real shadows (their indices), whenever they change: the ground's painted shadows give way to
+   * theirs (groundMap.ts setCasters) */
+  onCasters?: (trees: number[]) => void
+}) {
+  return lod === 'meshes' ? (
+    <MeshTrees park={park} levels={levels} height={height} style={style} onCasters={onCasters} />
+  ) : (
+    <ImpostorTrees park={park} height={height} style={style} onCasters={onCasters} />
+  )
 }
 
-function MeshTrees({ park, levels, height, style }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle }) {
+function MeshTrees({ park, levels, height, style, onCasters }: { park: ParkData; levels: Levels; height: Height; style: TreeStyle; onCasters?: (trees: number[]) => void }) {
+  const casters = useRef(onCasters)
+  casters.current = onCasters
   const [set, setSet] = useState<TreeSet | null>(null)
   useEffect(() => {
     let alive = true
@@ -222,7 +244,11 @@ function MeshTrees({ park, levels, height, style }: { park: ParkData; levels: Le
       j.dir.copy(tmp.dir)
       j.version = levels.version
       j.rig = r
-      if (judgeTrees(r, j.clock)) gl.shadowMap.needsUpdate = true
+      if (judgeTrees(r, j.clock)) {
+        gl.shadowMap.needsUpdate = true
+        // the near trees (all of them casting)
+        casters.current?.(r.buffers.flatMap((kl) => Array.from(kl[0]!.drawn)))
+      }
     }
     if (r.swapping.size) fadeTrees(r, j)
   })

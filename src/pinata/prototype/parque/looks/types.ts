@@ -17,6 +17,15 @@ export interface Look {
    *    LOOK_EDGE: float lookEdge(vec2 P, float d, float px) — a factor on the lawn just outside any path, plaza or avenue
    *      (d > 0: the distance out from the edge, under 1 m), e.g. a shadow step
    *    LOOK_FAR_PATH / LOOK_FAR_ROAD: the paving's average colours (vec3), the far colour until the swatches are baked.
+   *    The paper edges (groundMaterial.ts: the lawn a sheet over the paving and the land over the water, a thin drop
+   *    shadow on the lower side away from the sun and a light rim on the upper sheet's cut edge toward it), tuned by:
+   *      LOOK_PAPER_EDGE_OFF      none at all
+   *      LOOK_PAVE_UP             the paving lies over the lawn instead (its shadow on the lawn, the rim on the paving)
+   *      LOOK_EDGE_SHADOW         how much of the sun the drop shadow takes (0.75)
+   *      LOOK_EDGE_SHADOW_W       its width up close (m, 0.05; longer as the sun sinks, and never under 1.8 pixels)
+   *      LOOK_EDGE_SHADOW_SOFT    the share of it that fades out (0.3)
+   *      LOOK_EDGE_RIM            how much the rim lifts the colour (0.8)
+   *      LOOK_EDGE_RIM_W          its width up close (m, 0.04; never under 1.5 pixels)
    *  These functions run in non-uniform control flow (they're called only where their cover > 0): no dFdx, dFdy or
    *  fwidth, and no implicit-LOD texture lookups inside a look (textureLod only); anything like that is passed in, as
    *  px is. */

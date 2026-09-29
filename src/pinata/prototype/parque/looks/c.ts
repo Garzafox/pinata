@@ -12,6 +12,10 @@ export const C: Look = {
     const vec3 C_KRAFT = vec3(0.59, 0.376, 0.184);
     const vec3 C_ROAD = vec3(0.27, 0.138, 0.056);
     const vec3 C_INK = vec3(0.018, 0.014, 0.012);
+    // the paper edges (groundMaterial.ts): the lawn over the kraft as in A, its drop shadow reaching past the pen's line
+    // (10 cm up close, so it isn't lost under the ink) and a little lighter (the ink already darkens that edge)
+    #define LOOK_EDGE_SHADOW 0.6
+    #define LOOK_EDGE_SHADOW_W 0.1
     #define LOOK_FAR_PATH vec3(0.57, 0.36, 0.178)
     #define LOOK_FAR_ROAD vec3(0.26, 0.133, 0.055)
     // kraft: a slow mottle, and up close its fibre and the odd dark fleck (both faded as they shrink under a pixel)

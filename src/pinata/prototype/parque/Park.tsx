@@ -46,6 +46,7 @@ import { B } from './looks/b'
 import { C } from './looks/c'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
+import { ParkSun } from './sun'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
 import type { TreeStyle } from './treeLevels'
@@ -211,6 +212,7 @@ function Scene({
           ) : null,
         )}
         <SwatchBake leaf={leaf} />
+        <ParkSun uniforms={leaf.uniforms} map={ground} />
         <PresetPlot plot={plot} material={leaf.ground} onTap={onTap} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
@@ -321,7 +323,7 @@ function World({
       <Collar height={height} normal={normal} material={material} onTap={onTap} />
       <Terrain map={map} material={terrain} uniforms={uniforms} bounds={park.bounds} onTap={onTap} />
       <Buildings park={park} height={height} placed={placed} />
-      <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />
+      <Trees park={park} levels={levels} height={height} style={trees} lod={lod} onCasters={(l) => map.setCasters(l)} />
       <Edge park={park} height={height} />
     </>
   )
