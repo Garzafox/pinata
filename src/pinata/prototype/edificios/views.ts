@@ -2,6 +2,7 @@
 // 4 a drone overhead), each building's own, from its info.ts: the stage reads them here, by key, and never imports a
 // building's folder itself.
 import { CAMERAS as ARENA } from './arena/info'
+import { CAMERAS as AUDITORIO } from './auditorio/info'
 import { CAMERAS as CHIMENEAS } from './chimeneas/info'
 import { CAMERAS as CINTERMEX } from './cintermex/info'
 import { CAMERAS as HORNO3 } from './horno3/info'
@@ -14,4 +15,5 @@ export const STAGE_VIEWS: Record<BuildingKey, StageViews> = {
   arena: ARENA,
   chimeneas: CHIMENEAS,
   cintermex: CINTERMEX,
+  auditorio: AUDITORIO,
 }

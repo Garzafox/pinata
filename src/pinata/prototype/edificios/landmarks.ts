@@ -90,6 +90,16 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
   },
+  // (the massing until its style is made; not placed in the park yet)
+  auditorio: {
+    key: 'auditorio',
+    name: 'Auditorio Banamex · I Maqueta',
+    variant: () => import('./auditorio/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.auditorio,
+    fx: FX_SOURCES.auditorio,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
