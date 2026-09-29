@@ -53,6 +53,17 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
   },
+  // (registered on its massing until a style is picked; not placed in the park yet: its sites span 420 × 480 m, so the
+  // park will place it per chimney)
+  chimeneas: {
+    key: 'chimeneas',
+    name: 'Las chimeneas · I Maqueta',
+    variant: () => import('./chimeneas/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.chimeneas,
+    fx: FX_SOURCES.chimeneas,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
