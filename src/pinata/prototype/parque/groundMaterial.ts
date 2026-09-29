@@ -109,7 +109,8 @@ const SURFACES = /* glsl */ `
     vec2 gy = max(abs(parkLineC(P + dPy) - c), abs(c - parkLineC(P - dPy)));
     vec2 wLine = sqrt(gx * gx + gy * gy) + 1e-4;
     float wArea = length(vec2(dFdx(s.area), dFdy(s.area))) + 1e-4;
-    float wWater = length(vec2(dFdx(s.water), dFdy(s.water))) + 1e-4;
+    // the shore's sand is the near's own (leafGround: below the water line + 16 cm), by the pixel's footprint in height
+    float wSand = length(vec2(dFdx(vWPos.y), dFdy(vWPos.y))) + 1e-4;
     // the far swatches' coordinates, at two scales, the second turned and offset so the repeat never lines up, with
     // their footprints (the lookups sit in branches, so they take their gradients from here). v runs to −z, as the
     // bake's camera saw it, so the swatch isn't a mirror image of the near paper.
@@ -164,7 +165,7 @@ const SURFACES = /* glsl */ `
         vec3 fFar = SW(0.0);
         if (dryF > 0.0) fFar = mix(fFar, SW(1.0), dryF);
         if (shadeF > 0.0) fFar = mix(fFar, SW(2.0), shadeF);
-        float sand = parkCover(s.water - 1.0, wWater) * (1.0 - parkCover(s.water + 1.5, wWater));
+        float sand = parkCover(vWPos.y - (uWater + 0.16), wSand);
         if (sand > 0.0) fFar = mix(fFar, SW(5.0), sand);
         if (pave > 0.0) fFar = mix(fFar, SW(3.0), pave);
         if (road > 0.0) fFar = mix(fFar, SW(4.0), road);

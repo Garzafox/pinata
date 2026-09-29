@@ -1,11 +1,13 @@
 // PROTOTYPE — the park's ground maps (docs/superpowers/specs/2026-09-29-park-far-ground-design.md §1), built from the
 // park's data with the pure fields (fields.ts):
 //   lines   RGBA8, 2 m over the map: the nearest path centreline's distance and half-width, the nearest avenue's
-//   areas   RGBA8, 2 m over the map: signed distance to plazas and parking, to the shore; dry grass; tree shade
+//   areas   RGBA8, 2 m over the map: signed distance to plazas and parking, to the shore; dry grass; tree shade (under
+//           the trees actually placed, each crown a soft disk, so shade and bare ground are only where a tree stands)
 //   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the basins, the pads)
 // and a walk grid a bit a metre. The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
 // (`sample`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it.
 import * as THREE from 'three'
+import { HEIGHT, KINDS, type TreeKind } from '../arboles/types'
 import type { ParkData } from './data/types'
 import {
   AREA_RANGE,
@@ -26,11 +28,45 @@ import {
 } from './fields'
 import { type Rect, inside } from './geo'
 import { type Pad, heightFn } from './height'
+import { girthOf } from './treePlace'
 
 const CELL = 2
 /** max half-widths the bytes hold: paths, avenues (m) */
 export const PATH_HALF = 8
 export const ROAD_HALF = 16
+
+/** each kind's shade radius at the garden's height (m): 0.6 of its impostor's widest half (impostors.ts' fit, read
+ * from the live park: sabino 3.71, encino 4.18, anacahuita 2.63, palo verde 3.99; that half is the widest of every
+ * view, fringes and all), so from above the soil stays under the crown instead of ringing it */
+const CROWN: Record<TreeKind, number> = { sabino: 2.2, encino: 2.5, anacahuita: 1.6, paloVerde: 2.4 }
+/** the shade's soft edge, inside the crown's radius (m) */
+const CROWN_EDGE = 1.5
+
+/** the shade under the placed trees (four numbers a tree: x, z, kind, height), 0–1 a cell: each crown a disk of its
+ * radius (the kind's, scaled with the tree as treePlace.ts scales it) fading over its last CROWN_EDGE, the nearest
+ * crowns max-combined */
+export function crownShade(g: Grid, trees: readonly number[]) {
+  const out = new Float32Array(g.w * g.h)
+  for (let t = 0; t < trees.length; t += 4) {
+    const x = trees[t]!
+    const z = trees[t + 1]!
+    const kind = KINDS[trees[t + 2]!]!
+    const r = CROWN[kind] * girthOf(kind, trees[t + 3]! / HEIGHT[kind])
+    const i0 = Math.max(0, Math.floor((x - r - g.x0) / g.cell))
+    const i1 = Math.min(g.w - 1, Math.floor((x + r - g.x0) / g.cell))
+    const j0 = Math.max(0, Math.floor((z - r - g.z0) / g.cell))
+    const j1 = Math.min(g.h - 1, Math.floor((z + r - g.z0) / g.cell))
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(g.x0 + (i + 0.5) * g.cell - x, g.z0 + (j + 0.5) * g.cell - z)
+        const e = Math.min(1, Math.max(0, (r - d) / CROWN_EDGE))
+        const v = e * e * (3 - 2 * e)
+        const k = j * g.w + i
+        if (v > out[k]!) out[k] = v
+      }
+  }
+  return out
+}
 /** coverage from a signed distance: 1 inside, 0 outside, over a metre */
 const cover = (d: number) => Math.max(0, Math.min(1, 0.5 - d))
 
@@ -139,7 +175,8 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   const roads = lineField(g, park.roads.filter((r) => r.line.length > 1).map((r) => ({ line: r.line, half: r.width / 2 })), LINE_RANGE)
   const areas = polygonSdf(g, park.areas.map((a) => a.ring), AREA_RANGE)
   const water = polygonSdf(g, park.water.flatMap((w) => [w.ring, ...w.holes]), AREA_RANGE)
-  // the cover's 2 m classes, smoothed a cell (a 3 × 3 box), as dry and shade fractions
+  const shadeOf = crownShade(g, park.trees)
+  // the cover's 2 m classes, smoothed a cell (a 3 × 3 box), as the dry fraction
   const cls = (i: number, j: number, c: number) => {
     const ci = Math.min(cov.w - 1, Math.max(0, Math.floor((g.x0 + (i + 0.5) * CELL - park.map.x0) / park.map.cover)))
     const cj = Math.min(cov.h - 1, Math.max(0, Math.floor((g.z0 + (j + 0.5) * CELL - park.map.z0) / park.map.cover)))
@@ -157,14 +194,9 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
       area[k * 4] = encodeSigned(areas[k]!, AREA_RANGE)
       area[k * 4 + 1] = encodeSigned(water[k]!, AREA_RANGE)
       let dry = 0
-      let shade = 0
-      for (let dj = -1; dj <= 1; dj++)
-        for (let di = -1; di <= 1; di++) {
-          dry += cls(i + di, j + dj, 1)
-          shade += cls(i + di, j + dj, 2)
-        }
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) dry += cls(i + di, j + dj, 1)
       area[k * 4 + 2] = Math.round((dry / 9) * 255)
-      area[k * 4 + 3] = Math.round((shade / 9) * 255)
+      area[k * 4 + 3] = Math.round(shadeOf[k]! * 255)
     }
   // the height over everything drawn, from the exact function on these very bytes' water
   const waterAt = (x: number, z: number) =>

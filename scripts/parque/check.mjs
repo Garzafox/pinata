@@ -627,6 +627,22 @@ try {
     assert.ok(b.gpu + b.cpu < 24e6, `${((b.gpu + b.cpu) / 1e6).toFixed(1)} MB`)
     // the walk grid: a path is walkable, the lake is not
     assert.ok(m.walkable(p[0], p[1]) && !m.walkable(lx, lz))
+    // tree shade is under the placed trees' crowns, not the satellite canopy: under trees yes, on the lake's
+    // (treeless) islands no
+    const Geo = await load('/src/pinata/prototype/parque/geo.ts')
+    let under = 0
+    const nT = park.trees.length / 4
+    for (let t = 0; t < nT; t += 97) under += m.sample(2, park.trees[t * 4], park.trees[t * 4 + 1]) > 0.5 ? 1 : 0
+    const tried = Math.ceil(nT / 97)
+    assert.ok(under >= tried * 0.98, `shade > 0.5 under ${under} of ${tried} placed trees`)
+    const holes = park.water.find((w) => w.name === 'Lago Aceración' && w.holes.length)?.holes ?? []
+    assert.ok(holes.length >= 2, `${holes.length} islands`)
+    for (const h of holes) {
+      const [ix, iz] = Geo.centroid(h)
+      assert.ok(Geo.inside([ix, iz], h), 'the island centroid is on the island')
+      const trees = Array.from({ length: nT }, (_, t) => [park.trees[t * 4], park.trees[t * 4 + 1]]).filter(([x, z]) => Geo.inside([x, z], h)).length
+      assert.ok(m.sample(2, ix, iz) < 0.1, `shade ${m.sample(2, ix, iz).toFixed(2)} on an island with ${trees} trees`)
+    }
   })
 } finally {
   await server.close()

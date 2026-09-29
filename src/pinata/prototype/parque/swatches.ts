@@ -85,12 +85,16 @@ function shrink(src: Uint8Array, n: number, f: number) {
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
 
-/** what each frame of the bake cost on the main thread (ms), for the dev tools and the shots */
+/** what each frame of the last bake cost on the main thread (ms), for the dev tools and the shots (dev only) */
 export const bakeLog: { surface: Surface | 'compile'; ms: number; at: number }[] = []
+const log = (e: (typeof bakeLog)[number]) => void (import.meta.env.DEV && bakeLog.push(e))
 
 /** renders each surface (one a frame, read back without waiting on the GPU, so the page never stalls long), makes it
  * seamless and packs the array texture; null if the page moved on first */
 export async function bakeSwatches(gl: THREE.WebGLRenderer, bakeMaterial: THREE.Material, setSurface: (k: number) => void, alive: () => boolean) {
+  // (the page may have moved on, its material disposed, between the caller's frames and this one)
+  if (!alive()) return null
+  bakeLog.length = 0
   const n = SWATCH + MARGIN
   const N = n * SUPER
   const metres = (SWATCH_M * n) / SWATCH
@@ -119,8 +123,9 @@ export async function bakeSwatches(gl: THREE.WebGLRenderer, bakeMaterial: THREE.
     gl.setRenderTarget(target)
     const compiled = gl.compileAsync(scene, cam)
     gl.setRenderTarget(was)
-    bakeLog.push({ surface: 'compile', ms: performance.now() - t0, at: t0 })
+    log({ surface: 'compile', ms: performance.now() - t0, at: t0 })
     await compiled
+    if (!alive()) return null
     for (let k = 0; k < SURFACES.length; k++) {
       await nextFrame()
       if (!alive()) return null
@@ -136,7 +141,7 @@ export async function bakeSwatches(gl: THREE.WebGLRenderer, bakeMaterial: THREE.
       t0 = performance.now()
       data.set(seamless(shrink(px, n, SUPER), SWATCH, MARGIN), k * SWATCH * SWATCH * 4)
       ms += performance.now() - t0
-      bakeLog.push({ surface: SURFACES[k]!, ms, at: t0 })
+      log({ surface: SURFACES[k]!, ms, at: t0 })
     }
   } finally {
     target.dispose()
