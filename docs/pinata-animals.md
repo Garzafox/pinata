@@ -546,6 +546,15 @@ The notes below describe the old builder/verifier loop and are kept as history.
   toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
   (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
   of loop.
+  Pavorreal (an Indian peafowl, a bird, with a fifth `display` view of the fan) in 2 passes: variants A Pavo real (the
+  real build, crest top ~1.8, a 34-feather train in 3 rows opening to a ~205° fan), B Pavito (a toy: a 1.5× head, a
+  short neck and legs, 17 broad paddle feathers), C Pavo de fiesta (A with a longer neck, a train of 39 crepe
+  streamers with papel-picado rosettes; alebrije colours) → the user kept A's shape in all three palettes as permanent
+  variants (`?variant=real|dulce|fiesta`, the panel's Variant menu), every one on A's train → final pass. The train is
+  one skinned mesh of flat cards, two bones per feather (root, mid), its ocelli per-fragment ink in each feather's own
+  coordinates (`trainPaper.ts`); the display fans it about the rump with a basis quaternion per feather, then rattles
+  it. Clips walk (head-bob), idle, eat (pecks grain, the bill split along its gape), flap and display. Scene ~22–24k
+  triangles, 9–15 draw calls. About 0.68 M tokens, ~69 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -867,6 +876,12 @@ Birds (the gallo)
 - Bare legs in plain colour beside a tiled body read as "too smooth" (the avestruz): paper bare skin too, in its own
   colour, and give it anatomy (a drumstick into a knobbly hock, scute rows as tile rows down the shank); only nails
   and bills stay plain.
+- A peacock's train (the pavorreal): flat feather cards, two bones each (root, mid), so the closed train droops to the
+  ground and the open fan stands straight; the ocelli as per-fragment ink in the feather's own coordinates (tile rings
+  crumble); every other feather 0.9 as long, so the eye-spots fall on rings in the open fan; the side feathers rolled
+  outward (up to ~1 rad), so the closed train's eye-spots show from the side. Left open at the user's pick: the display
+  wings swing out as a plate instead of hanging fanned and drooped at the sides, and from behind the fan reads as an
+  olive disc (the real bird shows pale shafts).
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.

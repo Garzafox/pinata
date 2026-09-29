@@ -43,6 +43,7 @@ export const PINATAS = [
   { key: 'xolo', label: 'Xolo', to: '/prototype/xolo' },
   { key: 'pato', label: 'Pato', to: '/prototype/pato' },
   { key: 'garza', label: 'Garza', to: '/prototype/garza' },
+  { key: 'pavorreal', label: 'Pavorreal', to: '/prototype/pavorreal' },
   { key: 'rana', label: 'Rana', to: '/prototype/rana' },
   { key: 'elefante', label: 'Elefante', to: '/prototype/elefante' },
   { key: 'canguro', label: 'Canguro', to: '/prototype/canguro' },
