@@ -142,7 +142,9 @@ A look is a set of path, avenue and water treatments on the same maps. It is a s
   - paths and avenues: kraft paper with hand-inked outlines
   - water: layered tissue with inked ripple lines, like the medusa's tissue mode
 
-Each look is shown near (third person on a path by the lake) and far (the fly-over) at 12:00 and 18:30. The user picks
+Each look is shown near (third person on a path by the lake), far (the fly-over at a grazing angle) and **top-down**
+(straight down from about 150 m over Lago Aceración and the round plaza south of it, the user's own view on 2026-09-29, where
+the ground, paths and water read as flat colour beside the detailed trees), at 12:00 and 18:30. The user picks
 or mixes, and the default switches to the pick. Lawn, dry grass and shade stay as they are (Briznas or Flecos). Only
 their far version changes, in part 2.
 
@@ -150,6 +152,8 @@ their far version changes, in part 2.
 
 - **Memory for the ground, water and maps** (GPU plus retained JS): 8 MB or less, down from ~57 MB. Measured and reported
   (`renderer.info.memory` plus sizes).
+- **Ground triangles:** the user's perf panel showed the ground at 72k triangles (45% of the frame) in that top-down view.
+  The clipmap draws 45k or fewer in any view.
 - **Phone budget unchanged:** ≤ 300k triangles, ≤ 120 draw calls. Desktop 60 fps on `node scripts/parque/walk.mjs --bench`,
   with p95 no worse than today's 18 ms. The ground's draw calls go from 4 to 6 or fewer.
 - **No hitches from the ground** while walking or flying. The bench's worst frames are reported, before and after.
@@ -170,7 +174,7 @@ their far version changes, in part 2.
 4. **Clipmap:** the ground as one reused grid, and taps by ray-march. This is the memory and hitch win.
 5. **Looks B and C:** the variant round, which ends with the user's pick.
 
-Each step lands as its own commit, with before and after shots (near and fly-over) and the bench.
+Each step lands as its own commit, with before and after shots (near, fly-over and top-down) and the bench.
 
 ## Files
 
