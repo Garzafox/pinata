@@ -115,10 +115,11 @@ kit or extract it there. Round 1 once imported a tree variant's noise, which bro
 | `sign` | legible boards |
 | `flags` | banners |
 | `rock` | boulders |
+| `vault` | barrel vaults springing from the ground, their end arches leaning out over set-back glass ends, ribs (the Arena's roof) |
 
 - **Coordinates:** metres at real scale; the origin is the OSM footprint's centroid; ground at 0; north −z, east +x.
 - **Roles:** each part has a material role, e.g. `rust`, `steel`, `grey`, `glass`, `concrete`, `white`, `green` and `accent`.
-- **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis will likely want a `hall` with brick walls (a role) and roof trusses (`truss`); the Arena, a `vessel`-like oval or a new `shell` kind. Every new kind gets:
+- **Vocabulary:** add a kind only when no existing kind fits. Nave Lewis took a `hall` of its own section; the Arena took a new `vault` kind, since a hall's hull would fill the ground under its overhang. Every new kind gets:
   - a massing piece
   - a far piece
   - a collider rule

@@ -7,4 +7,5 @@ import type { BuildingKey } from '../types'
 export const BLUEPRINTS: Record<BuildingKey, () => Promise<readonly Part[]>> = {
   horno3: () => import('../horno3/blueprint').then((m) => m.PARTS),
   naveLewis: () => import('../naveLewis/blueprint').then((m) => m.PARTS),
+  arena: () => import('../arena/blueprint').then((m) => m.PARTS),
 }

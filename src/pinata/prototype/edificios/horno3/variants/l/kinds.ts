@@ -461,6 +461,8 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   sign: (p, sheet, s) => sign(sheet, s, p),
   flags: (p, sheet) => flags(sheet, p),
   rock: (p, sheet, s) => massing(sheet, s, p, ['rock']),
+  // (Horno 3 has none: the Arena's roof, laid on the kit's massing)
+  vault: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role), 'white', 'glass', roleKey(p.role)]),
 }
 
 /** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */

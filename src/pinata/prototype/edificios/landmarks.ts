@@ -43,6 +43,16 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
   },
+  // (registered on its massing until a style is picked; not placed in the park yet: parque/load.ts PLACED)
+  arena: {
+    key: 'arena',
+    name: 'Arena Monterrey · I Maqueta',
+    variant: () => import('./arena/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.arena,
+    fx: FX_SOURCES.arena,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (_p: Part, role: Role) => m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes

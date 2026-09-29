@@ -35,7 +35,7 @@ import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import type { FxSource } from './fx/plan'
 import { Clockwork, soundEvents } from './fx/sound'
 import { hasFx } from './fx/tag'
-import { type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, type StageViews, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
+import { BUILDING_NAMES, type BuildingBuilt, type BuildingKey, type BuildingVariant, type FxVariantOptions, type StageViews, VARIANTS, type VariantKey, VIEWS, type ViewKey } from './types'
 import { STAGE_VIEWS } from './views'
 import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
@@ -357,7 +357,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       </Canvas>
       <div className={s.hud}>
         <strong>
-          Edificios · Horno 3 · {variant}
+          Edificios · {BUILDING_NAMES[building]} · {variant}
           {v ? ` · ${v.name}` : ''}
         </strong>
         <p>{error ?? (built && v ? v.blurb : 'Building…')}</p>

@@ -15,7 +15,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from './fx/tag'
 import { boundsOf, planeY, vesselAxes } from './kit/geometry'
-import { piecesOf, trussMembers } from './kit/massing'
+import { piecesOf, trussMembers, vaultPieces } from './kit/massing'
 import type { Part, Role, V3 } from './kit/parts'
 
 export interface FarOptions {
@@ -143,6 +143,8 @@ function farPieces(p: Part, o: Required<Pick<FarOptions, 'minSize' | 'minPipe'>>
     case 'sign':
     case 'hall':
       return piecesOf(p)
+    case 'vault':
+      return vaultPieces(p, 16, false)
     case 'disc': {
       const [x, top, z] = p.at
       const rim = new THREE.CylinderGeometry(p.r + 0.4, p.r + 0.4, top, 16, 1, true).translate(x, top / 2, z)

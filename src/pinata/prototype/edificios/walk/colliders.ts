@@ -28,7 +28,7 @@
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
-import { hallWalls, outOfVessel, planeY, polyDist } from '../kit/geometry'
+import { hallWalls, outOfVessel, planeY, polyDist, vaultArc, vaultEnd, vaultGlass, vaultW } from '../kit/geometry'
 import { piecesOf, trussMembers } from '../kit/massing'
 import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
 
@@ -359,6 +359,29 @@ function hall(p: Extract<Part, { kind: 'hall' }>, out: ColliderSpec[], rooms: Ro
 }
 
 /**
+ * A barrel vault: the hall inside it, glass wall to glass wall, one hull of its arch's segment; past the glass, the shell
+ * over the ground the walker reaches under the arch, a hull per piece of it (VAULT_PIECES across), out to its leaning
+ * ends, so the ground under the overhang stays walkable up to the glass.
+ */
+const VAULT_PIECES = 16
+function vault(p: Extract<Part, { kind: 'vault' }>, out: ColliderSpec[]) {
+  const zg = vaultGlass(p)
+  const arc: V2[] = Array.from({ length: VAULT_PIECES + 1 }, (_, k) => vaultArc(p, k / VAULT_PIECES))
+  out.push(hull(p.id, 'solid', arc.flatMap(([x, y]) => [vaultW(p, x, y, -zg), vaultW(p, x, y, zg)])))
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < VAULT_PIECES; k++) {
+      const pts: V3[] = []
+      for (const f of [k / VAULT_PIECES, (k + 1) / VAULT_PIECES])
+        for (const inner of [false, true]) {
+          const [x, y] = vaultArc(p, f, inner)
+          pts.push(vaultW(p, x, y, s * (zg - 0.1)), vaultW(p, x, y, s * vaultEnd(p, y)))
+        }
+      out.push(hull(p.id, 'solid', pts))
+    }
+  }
+}
+
+/**
  * A flight: its ramp, its handrails' fences. A flight runs a few cm onto the decks at its ends (its treads' line meets
  * their tops at its ends, inside their edges), which would leave a lip where the ramp passes under a deck's edge; so
  * the ramp runs from where the flight leaves its foot's deck to where it reaches its head's deck, at their levels.
@@ -451,6 +474,9 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
         break
       case 'hall':
         hall(p, out, rooms)
+        break
+      case 'vault':
+        vault(p, out)
         break
       case 'deck': {
         const outline = clean(p.outline)

@@ -54,4 +54,13 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: false,
       front: [0.3, -0.95],
     })),
+  // (registered with the default lighting until its night plan is made: the glass glows warm, the arch reads white)
+  arena: () =>
+    import('../arena/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [-0.99, -0.12],
+    })),
 }
