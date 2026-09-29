@@ -58,6 +58,9 @@ export interface ParkGroundUniforms {
   uSunReal: { value: number }
   uPaint: { value: number }
   uEdgeSun: { value: number }
+  /** not in the GLSL: the key light itself (sun.tsx sets it), whose shadow matrix the ground's materials copy just
+   * before they're drawn, after the frame's shadow pass (onBeforeRender), so the hand-over is never a frame behind */
+  uSunLight: { value: THREE.DirectionalLight | null }
   [k: string]: { value: unknown }
 }
 
@@ -494,6 +497,12 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     uSunReal: { value: 0 },
     uPaint: { value: 0 },
     uEdgeSun: { value: 0 },
+    uSunLight: { value: null },
+  }
+  // the key light's shadow matrix as the shadow map was just drawn (three writes it in the shadow pass, after useFrame)
+  const sunMatrix = () => {
+    const l = uniforms.uSunLight.value
+    if (l) uniforms.uSunShadow.value.copy(l.shadow.matrix)
   }
   const make = (kind: 'ground' | 'bake' | 'terrain') => {
     const m = leafMaterial(flat).material
@@ -509,6 +518,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     if (kind === 'bake') m.defines = { PARK_BAKE: '' }
     if (kind === 'terrain') m.defines = { PARK_TERRAIN: '' }
     m.customProgramCacheKey = () => `parque-ground-${kind}-${flat}-${look.name}`
+    if (kind !== 'bake') m.onBeforeRender = sunMatrix
     return m
   }
   const ground = make('ground')
@@ -576,9 +586,10 @@ function patch(f: string, look: Look) {
 
 /**
  * three's lights' loop with the key light's shade: each directional light's real shadow is kept aside (parkReal), and
- * the key light's (the one toward uSunDir: the sun, the moon) direct light takes the darker of it and the painted
- * shadows (parkSun), to a cool shade rather than none, so real and painted shadows on the ground are one tone and
- * where the painted give way to the real (and the real end at their patch's edge) nothing doubles or seams; any other
+ * the key light's (the one toward uSunDir: the sun, the moon) direct light takes the darker of it (exactly as three
+ * draws it) and the painted shadows (parkSun, down to a cool shade a few % of the light), so real and painted shadows
+ * on the ground are one tone and where the painted give way to the real (and the real end at their patch's edge)
+ * nothing doubles or seams; any other
  * directional light takes its real shadow as three does. Anchored on three 0.186's chunk: if it changes, this throws.
  */
 function keyLight() {
@@ -601,12 +612,15 @@ function keyLight() {
   ${c}`
 }
 
-/** the key light's shade on the ground (the share of its direct light left in shadow: a cool one), and parkKey */
+/** the painted shadows' shade on the ground (the share of the key light's direct light left in them: a cool one), and
+ * parkKey: the key light takes the darker of its real shadow (as three draws it) and the painted */
 const KEY = /* glsl */ `
   const vec3 PARK_SHADE = vec3(0.02, 0.035, 0.08);
   void parkKey(inout IncidentLight l, vec3 dir, float real) {
     vec3 key = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-    if (dot(dir, key) > 0.999) l.color *= mix(PARK_SHADE, vec3(1.0), min(real, parkSun));
+    // (the real shadow exactly as three draws it; the painted ones to the cool shade, a few % of the light, so the two
+    // are the same tone within a shade)
+    if (dot(dir, key) > 0.999) l.color *= min(vec3(real), mix(PARK_SHADE, vec3(1.0), parkSun));
     else l.color *= real;
   }
 `

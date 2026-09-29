@@ -416,12 +416,18 @@ try {
     assert.ok(park.bake.customProgramCacheKey() !== park.ground.customProgramCacheKey())
     // the painted shadows and the paper edges: the march before main(), its footprint taken before the first branch;
     // three's lights' loop taken in with the key light's direct light shaded by the darker of the real and the painted
-    for (const s of ['float parkTreeShadow(vec3 W)', 'float parkEdgeField(vec2 Q, bool shore)', 'float treeAA = fwidth(treeOcc);', 'parkReal = ( directLight.visible && receiveShadow ) ? getShadow(', 'parkKey( directLight, directionalLight.direction, parkReal );', 'l.color *= mix(PARK_SHADE, vec3(1.0), min(real, parkSun));', 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.03, parkRim);'])
+    for (const s of ['float parkTreeShadow(vec3 W)', 'float parkEdgeField(vec2 Q, bool shore)', 'float treeAA = fwidth(treeOcc);', 'parkReal = ( directLight.visible && receiveShadow ) ? getShadow(', 'parkKey( directLight, directionalLight.direction, parkReal );', 'l.color *= min(vec3(real), mix(PARK_SHADE, vec3(1.0), parkSun));', 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.03, parkRim);'])
       assert.ok(f.includes(s), s)
     assert.ok(f.indexOf('float parkTreeShadow(') < f.indexOf('void main() {') && f.indexOf('float treeAA = fwidth(treeOcc);') < f.indexOf('if (!s.inMap)'))
     assert.ok(!f.includes('#include <lights_fragment_begin>') && !f.includes('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'), "the directional lights' shadow is the key light's")
     assert.ok(f.indexOf('parkKey( directLight') > f.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), 'in the directional block')
     assert.ok(sh.uniforms.uCrowns.value === map.textures.crowns && sh.uniforms.uCasters.value === map.textures.casters && sh.uniforms.uSunShadow)
+    // the key light's shadow matrix is copied as the ground is drawn (after the shadow pass), not in a useFrame
+    const light = new THREE.DirectionalLight()
+    light.shadow.matrix.makeTranslation(1, 2, 3)
+    park.uniforms.uSunLight.value = light
+    park.ground.onBeforeRender()
+    assert.ok(park.uniforms.uSunShadow.value.equals(light.shadow.matrix) && park.terrain.onBeforeRender === park.ground.onBeforeRender, 'the shadow matrix copied before the draw')
     park.setSwatches(new THREE.DataArrayTexture(new Uint8Array(4 * 6), 1, 1, 6))
     assert.equal(park.uniforms.uSwatchOn.value, 1)
     park.setSwatches(null)
@@ -1107,6 +1113,12 @@ try {
     for (let r = 0; r < b.h; r++)
       for (let c = 0; c < b.w; c++)
         for (let ch = 0; ch < 2; ch++) assert.equal(b.out[(r * b.w + c) * 2 + ch], all[((b.j0 + r) * g.w + b.i0 + c) * 2 + ch], `patch texel ${c},${r}`)
+    // a lost WebGL context that comes back: the crown map is made again, as it stands, and let go again once uploaded
+    const tx = m.textures.crowns
+    tx.image.data = null
+    const v0 = tx.version
+    m.restoreCrowns()
+    assert.ok(tx.version > v0 && tx.image.data.every((v, q) => v === all[q]) && typeof tx.onUpdate === 'function', 'the crown map remade on restore')
     console.log(`     tree ${t} (${x.toFixed(0)}, ${z.toFixed(0)}): shade ${shade0.toFixed(2)} → ${shade1.toFixed(2)} → back; crown ${crown0.cover.toFixed(2)} / ${crown0.height.toFixed(1)} m → 0 → back; ${changed} shade texels, a ${b.w}×${b.h} crown patch`)
   })
   await check("ground map: the casters' mask is under the casting trees' crowns, round the sun's patch, and nowhere else", () => {

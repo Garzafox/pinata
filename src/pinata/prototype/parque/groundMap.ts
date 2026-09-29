@@ -484,15 +484,29 @@ export class GroundMap {
         crowns: rgba(this.crowns.all(), THREE.RGFormat, cg.w, cg.h),
         casters: rgba(this.casters.data, THREE.RedFormat, CAST_N, CAST_N),
       }
-      // the crown map's bytes go once uploaded (patches are uploaded straight into it after: flushCrowns)
-      const crowns = this.tex.crowns
-      crowns.onUpdate = () => {
-        ;(crowns.image as { data: Uint8Array | null }).data = null
-        crowns.onUpdate = null
-      }
-      this.pending.length = 0
+      this.letGoOfCrowns()
     }
     return this.tex
+  }
+
+  /** the crown map's bytes go once uploaded (patches are uploaded straight into it after: flushCrowns) */
+  private letGoOfCrowns() {
+    const crowns = this.tex!.crowns
+    crowns.onUpdate = () => {
+      ;(crowns.image as { data: Uint8Array | null }).data = null
+      crowns.onUpdate = null
+    }
+    this.pending.length = 0
+  }
+
+  /** after a lost WebGL context comes back (sun.tsx listens): the crown map is made again from the trees standing and
+   * uploaded, then let go again (the other maps keep their bytes, so three uploads them itself) */
+  restoreCrowns() {
+    if (!this.tex) return
+    const crowns = this.tex.crowns
+    ;(crowns.image as { data: Uint8Array | null }).data = this.crowns.all()
+    crowns.needsUpdate = true
+    this.letGoOfCrowns()
   }
 
   get bytes() {
