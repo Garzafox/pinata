@@ -84,12 +84,9 @@ function hall(s: Sheets, p: Extract<Part, { kind: 'hall' }>) {
   const f = frame(p.yaw)
   const [piece] = piecesOf(p)
   const g = piece!.geometry
-  if (p.id.startsWith('fin-'))
-    // the leaning outer edge (it faces in over the rim and down): louvres; the rest pale concrete panels, the tiles
-    // squared to the fin's own face
-    return routed(s, g, p.role, ({ n }) => [dot(n, f.x) < -0.5 ? PAINT.louvre : PAINT.concrete, p.yaw])
-  if (p.id.startsWith('side-'))
-    // the prow's end leaning out over the arch (it faces out along the side and down): louvres
+  if (p.id.startsWith('fin-') || p.id.startsWith('side-'))
+    // the leaning ends, the fin's and the side block's (they face out along the side and down): louvres; the rest pale
+    // concrete panels, the tiles squared to the side
     return routed(s, g, p.role, ({ n }) => [dot(n, f.x) > 0.4 && n[1] < -0.3 ? PAINT.louvre : PAINT.concrete, p.yaw])
   if (p.id === 'entrance-canopy')
     // the fascia's front and top in the entrance's panels, its underside the white soffit, its leaning sides louvred

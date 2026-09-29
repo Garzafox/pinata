@@ -101,18 +101,21 @@ a photo; **[SAT]** read off the satellite crop; **[?]** a guess.
 - **The fan's flat sides** stand full height along the wings (u08): a side wall from the drum out into the fin, 17.4 m.
 - **The fan's section:** the outer wall 7 m at 96.3 m; the skirt to 11 m at the drum (86 m); the drum 17 m; the donut's
   ring to 19 m at 72 m; the inner field 19.8 m. It's the kit's `vessel` with `sweep`.
-- **Two leaning wedges per side** (u02; the user, 2026-09-29: "the triangles in each side" weren't placed right):
-  - **the fin**, across each side at 95.5–98.5 m from the centre: 9.5 m wide at the foot, leaning to 19.5 m at the top;
-    its upright edge as high as the wing's crown (14.4 m), the arch springing from its corner, its tip 16.5 m; 3 m thick.
-  - **the side wall's end**, higher and behind it: the wall (18.5 m) stops over the wing's crown, its louvred end leaning
-    out from 91 m (at the crown) to 96 m (at its top).
+- **Two leaning wedges per side,** both with their broad faces toward the wing's outside (u08 sees both from Horno 3;
+  the user, 2026-09-29, twice: the triangles weren't placed right, then "rotating the triangles"):
+  - **the fin**, in the plane of the wing's side past the arch's end (95.5 m out along the side), 3.8 m thick: 8 m along
+    at its foot, its louvred outer edge leaning 8 m further out; its upright edge by the arch 14.4 m (the arch springs
+    from it), its tip 16.5 m; the logo on its outer face.
+  - **the side block's end**, higher and behind it: the side block (the tall grey wall over the wing, u08) is 8.3 m thick
+    and bonded into the fan the wing's whole length at 20.3 m; it ends just inside the rim's wall (95.9 m), its louvred
+    end leaning out over the arch from 91 m (at the wing's crown) to its top.
 - **The yard blocks:** a 1.8 m grey block fills each wing's south arch, where the stage house cuts across the fan's side
   at 53° and made a pocket the walker wedged in (u09: the south ends open on the fenced service yard).
 - **The entrance** runs 84 → 102.7 m (the glass) → 105.8 m (the canopy's fascia): 30 → 35.5 m wide, 14 m tall, the
   canopy from 6.5 m.
 - **The stage house** is 44 × 30 × 27 m, its back 3.6 m behind the centre, with a frieze 2.9 m deep standing 0.4 m proud.
-- **The plaza:** the ring out to 145 m between bearings −42° and 24°; the approach, 20 m wide, to 175 m; bands at 114 m
-  and 130 m; beds and three sails each side.
+- **The plaza:** the ring out to 145 m between bearings −42° and 24°; the approach, 20 m wide, to 175 m; bands at 105.5 m
+  and 140.5 m, clear of the beds (an inlay under a bed drew through it); beds and three sails each side.
 
 ### Still [?], for the user's check
 
