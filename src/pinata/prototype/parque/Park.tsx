@@ -28,6 +28,7 @@ import { useLevels } from './levels'
 import { ParkLights } from './lights'
 import { type Loaded, useLoaded } from './load'
 import { Skyline } from './skyline'
+import type { TreeStyle } from './treeLevels'
 import { Trees } from './trees'
 import { ParkWater } from './water'
 import s from './Park.module.css'
@@ -45,14 +46,14 @@ function smoothEdges() {
   return aa === '1' ? true : aa === '0' ? false : !isPhone()
 }
 
-export function Park({ flat, map, bench }: { flat: FlatKey; map: boolean; bench: boolean }) {
+export function Park({ flat, map, bench, trees = 'A' }: { flat: FlatKey; map: boolean; bench: boolean; trees?: TreeStyle }) {
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} />
 }
 
-function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: boolean }) {
+function Scene({ loaded, flat, bench, trees }: { loaded: Loaded; flat: FlatKey; bench: boolean; trees: TreeStyle }) {
   const { park, ground } = loaded
   const height = useMemo(() => heightFn((x, z) => ground.sample(3, x, z)), [ground])
   const normal = useMemo(() => normalFn(height), [height])
@@ -91,7 +92,7 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <ParkLights follow={gardener} />
         <Skyline />
-        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.material} trees={trees} onTap={(p) => void (gardener.goal = p)} />
         <PresetPlot plot={plot} material={leaf.material} onTap={(p) => void (gardener.goal = p)} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
         <group userData={{ perf: 'piñatas' }}>
@@ -110,6 +111,7 @@ function Scene({ loaded, flat, bench }: { loaded: Loaded; flat: FlatKey; bench: 
       <div className={s.hud}>
         <strong>Parque Fundidora · escala real</strong>
         <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift runs) · F: fly over the park · P: perf'}</p>
+        <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.where} ref={where} />
       </div>
       <PerfPanel perf={perf} />
@@ -138,6 +140,7 @@ function World({
   height,
   normal,
   material,
+  trees,
   onTap,
 }: {
   park: ParkData
@@ -145,6 +148,7 @@ function World({
   height: Height
   normal: Normal
   material: THREE.Material
+  trees: TreeStyle
   onTap: (p: THREE.Vector3) => void
 }) {
   const levels = useLevels(chunks)
@@ -153,7 +157,7 @@ function World({
       <ParkGround chunks={chunks} levels={levels} height={height} normal={normal} material={material} onTap={onTap} />
       <ParkWater park={park} />
       <Buildings park={park} height={height} />
-      <Trees park={park} levels={levels} height={height} />
+      <Trees park={park} levels={levels} height={height} style={trees} />
       <Edge park={park} height={height} />
     </>
   )
