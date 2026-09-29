@@ -20,10 +20,11 @@ export const A: Look = {
     }`,
   water: /* glsl */ `
     vec3 lookWater(vec2 P, float d, float px, float depth) {
-      vec3 shallow = vec3(0.36, 0.72, 0.86);
-      vec3 deep = vec3(0.1, 0.38, 0.62);
+      // #5cb8db shallows, #1a619e deep, #e6f2f5 at the band, in the shader's linear colour
+      vec3 shallow = vec3(0.107, 0.477, 0.711);
+      vec3 deep = vec3(0.01, 0.119, 0.342);
       vec3 c = mix(shallow, deep, smoothstep(0.0, 12.0, -d));
       float band = 1.0 - smoothstep(0.6, 0.6 + px, -d);
-      return mix(c, vec3(0.9, 0.95, 0.96), band);
+      return mix(c, vec3(0.787, 0.89, 0.911), band);
     }`,
 }

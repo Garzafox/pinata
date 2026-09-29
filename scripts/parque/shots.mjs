@@ -1,9 +1,11 @@
 // PROTOTYPE tooling — fixed views of the park for before/after (docs/superpowers/plans/2026-09-29-park-far-ground.md):
-// near (third person on the round plaza's ring by Lago Aceración's west end), fly (a grazing look over the lake), top
-// (straight down from 240 m, east up, over the lake's west end and the round plaza west of it: the user's own view) and
-// road (the avenue north of the lake, from 25 m up), at each ?time, for a ?look; prints the ground map's bytes and the
-// renderer's memory, and the ground's and edge's triangles (the perf panel's rows).
+// near (third person on the round plaza's ring by Lago Aceración's west end), shore (the lake up close, just off its south
+// shore), fly (a grazing look over the lake), top (straight down from 240 m, east up, over the lake's west end and the
+// round plaza west of it: the user's own view) and road (the avenue north of the lake, from 25 m up), at each ?time, for
+// a ?look; prints the ground map's bytes and the renderer's memory, and the ground's and edge's triangles (the perf
+// panel's rows).
 // usage: OUT=dir node scripts/parque/shots.mjs [http://localhost:3003] [--look=A] [--times=12,18.5] [--aa=0]
+//        [--views=near,shore,fly,top,road]
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -14,6 +16,7 @@ const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('
 const look = arg('look', '')
 const times = arg('times', '12,18.5').split(',').map(Number)
 const aa = arg('aa', '')
+const only = arg('views', '').split(',').filter(Boolean)
 const out = process.env.OUT ?? path.join(os.tmpdir(), 'parque-shots')
 fs.mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
@@ -47,8 +50,39 @@ for (const t of times) {
     // road: the park's north avenue (Calzada Madero) from 25 m up, 60 m south of its vertex nearest the lake
     const madero = p.roads.filter((r) => r.name === 'Calzada Francisco I. Madero').flatMap((r) => r.line)
     const av = madero.reduce((a, q) => (Math.hypot(q[0] - lx, q[1] - lz) < Math.hypot(a[0] - lx, a[1] - lz) ? q : a))
+    // shore: the water up close, 3 m over it: over the southernmost open water (15 m or more from any shore or island),
+    // looking north across the lake
+    const lakeW = p.water.find((w) => w.ring === lake)
+    const inRing = (r, x, z) => {
+      let c = false
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+        if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c
+      return c
+    }
+    const edgeD = (r, x, z) => {
+      let d = Infinity
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [ax, az] = r[j], [bx, bz] = r[i]
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)))
+        d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)))
+      }
+      return d
+    }
+    let sc = [lx, lz]
+    for (let z = Math.max(...lake.map((q) => q[1])); z > lz; z -= 2) {
+      const xs = lake.map((q) => q[0])
+      const hit = []
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += 2)
+        if (inRing(lake, x, z) && !lakeW.holes.some((h) => inRing(h, x, z)) && Math.min(edgeD(lake, x, z), ...lakeW.holes.map((h) => edgeD(h, x, z))) >= 15) hit.push(x)
+      if (hit.length) {
+        sc = [hit[hit.length >> 1], z]
+        break
+      }
+    }
+    const sy = window.__groundMap?.heightAt(sc[0], sc[1]) ?? 0
     return [
       { name: 'near', cam: [south[0], y + 2.4, south[1]], target: [south[0] + 14, y, south[1] - 12] },
+      { name: 'shore', cam: [sc[0], sy + 3, sc[1]], target: [sc[0], sy - 1, sc[1] - 30] },
       { name: 'fly', cam: [lx - 80, 40, lz - 80], target: [lx, 0, lz] },
       // the user's own view: straight down, east up (the lake's west end top, the round plaza below it), ~200 × 320 m
       { name: 'top', cam: [tip[0] - 20.1, 240, tip[1] - 10], target: [tip[0] - 20, 0, tip[1] - 10] },
@@ -56,10 +90,11 @@ for (const t of times) {
     ]
   })
   for (const v of views) {
+    if (only.length && !only.includes(v.name)) continue
     await page.evaluate((v) => {
       const { camera, controls } = window.__jardin
       // the near view looks along the ground, lower than the orbit's usual limit
-      controls.maxPolarAngle = v.name === 'near' ? 1.56 : 1.45
+      controls.maxPolarAngle = v.name === 'near' || v.name === 'shore' ? 1.56 : 1.45
       camera.position.set(...v.cam)
       controls.target.set(...v.target)
       controls.update()

@@ -36,7 +36,7 @@ import { FlyCam } from './fly'
 import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
 import { ParkGround } from './ground'
-import { parkGroundMaterial } from './groundMaterial'
+import { type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
@@ -174,7 +174,7 @@ function Scene({
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.ground} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.ground} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
         {landmarks.map((l) => (
           <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
         ))}
@@ -244,6 +244,8 @@ function World({
   height,
   normal,
   material,
+  waterUniforms,
+  look,
   trees,
   lod,
   placed,
@@ -254,6 +256,8 @@ function World({
   height: Height
   normal: Normal
   material: THREE.Material
+  waterUniforms: ParkGroundUniforms
+  look: Look
   trees: TreeStyle
   lod: TreeLod
   placed: readonly HeroKey[]
@@ -263,7 +267,7 @@ function World({
   return (
     <>
       <ParkGround chunks={chunks} levels={levels} height={height} normal={normal} material={material} onTap={onTap} />
-      <ParkWater park={park} />
+      <ParkWater park={park} uniforms={waterUniforms} look={look} />
       <Buildings park={park} height={height} placed={placed} />
       <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />
       <Edge park={park} height={height} />
