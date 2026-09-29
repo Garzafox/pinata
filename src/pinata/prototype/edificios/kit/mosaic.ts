@@ -115,8 +115,10 @@ diffuseColor.rgb *= mix(1.0, 0.74, gFar); // as dark as the see-through glass lo
  * and turning solid with distance (GLASS_NEAR → GLASS_FAR m): see-through from afar, the far walls' tiles and the floor
  * behind slid across each other and shimmered. Glass draws its front faces only and writes depth, so a glass box never
  * layers its back wall over its front one. `mirror` is glossy paper, opaque at every distance, its tiles on a straight
- * grid (a curtain wall's panes, their gaps the mullions): mirror glass with nothing to see behind it (the Arena's) */
-export function mosaicMaterial({ glass = false, mirror = false } = {}) {
+ * grid (a curtain wall's panes, their gaps the mullions): mirror glass with nothing to see behind it (the Arena's). `grid`
+ * is the matte paper on that straight grid: cladding and panel walls (the Auditorio's ribbed metal and panelled
+ * fascia), which the staggered rows made read as stone */
+export function mosaicMaterial({ glass = false, mirror = false, grid = false } = {}) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: glass ? 0.35 : mirror ? 0.3 : 0.95,
@@ -132,7 +134,7 @@ export function mosaicMaterial({ glass = false, mirror = false } = {}) {
       // turn it, instead of reshuffling while it swings
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMosaic = mosaic; vAlt = alt; vMPos = position; vMN = normal; vFrame = tileFrame;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${mirror ? '#define MOSAIC_GRID\n' : ''}${FRAG}`)
+      .replace('#include <common>', `#include <common>\n${mirror || grid ? '#define MOSAIC_GRID\n' : ''}${FRAG}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR}${glass ? GLASS : ''}`)
       .replace(
         '#include <normal_fragment_maps>',
@@ -143,6 +145,6 @@ normal = normalize(normal + (vec3(mh(mTile + 1.3), mh(mTile + 17.1), mh(mTile + 
       // the tiles too: lit windows and floodlit steel read as laid paper squares with their gaps, not flat slabs
       .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance *= mShade;\n#include <lights_physical_fragment>')
   }
-  m.customProgramCacheKey = () => `edificios-kit-mosaic${glass ? '-glass' : ''}${mirror ? '-mirror' : ''}`
+  m.customProgramCacheKey = () => `edificios-kit-mosaic${glass ? '-glass' : ''}${mirror ? '-mirror' : ''}${grid ? '-grid' : ''}`
   return m
 }
