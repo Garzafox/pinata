@@ -246,7 +246,7 @@ Exterior only, unless the user asks for interiors.
 - **Flicker test:** 3 frames from 250–300 m with small camera nudges, zoomed with a narrow FOV. They must match.
 - Triangles and draw calls are reported, within budget.
 - For anything walkable, the traversal and sprint tests (§3.7) pass.
-- Git: stage by explicit path only (other sessions share the worktree), and never stash or restore. The commit trailer is `Co-Authored-By`.
+- Git: other sessions share the worktree **and stage their own files**, so a bare `git commit` sweeps up their staged work. Commit with `git commit -- <your paths>`, or check `git diff --cached --stat` first. Never stash or restore. The commit trailer is `Co-Authored-By`.
 
 ## Horno 3's history
 
