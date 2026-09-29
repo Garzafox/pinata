@@ -2,7 +2,7 @@
 // each kind's solid as a distance (distanceTo: a lathe (upright or laid over), capsules, oriented boxes, slab prisms, a hall's extruded section,
 // a lattice as a hollow box), its bounds, a polygon's signed distance, a slope's plane and a hall's walls less its doors.
 // The check (./check.ts), the passes (./passes.ts), the far version, the walk colliders and a landmark's footprint use it.
-import { type Box, type Hall, type HallDoor, type Part, SIGN_DEPTH, type Sign, type Stair, type V2, type V3, type Vessel, type Wall, add, clamp, cross3, dot3, lerp3, memberAxes, norm3, sub3 } from './parts'
+import { type Box, type Hall, type HallDoor, type Part, SIGN_DEPTH, type Sign, type Stair, type V2, type V3, type Vault, type Vessel, type Wall, add, clamp, cross3, dot3, lerp3, memberAxes, norm3, sub3 } from './parts'
 
 export type Box3 = { min: V3; max: V3 }
 
@@ -148,6 +148,51 @@ export const hallW = (p: Hall, x: number, y: number, z: number): V3 => {
   return [p.at[0] + x * c + z * s, (p.base ?? 0) + y, p.at[1] - x * s + z * c]
 }
 
+/** a vault's arch (./parts.ts Vault): the outer radius R and its centre's height c (under the ground), the half-span s at
+ *  the ground and its half-angle t0; the inner (the soffit's) radius Ri, half-span si and half-angle ti */
+export function vaultArch(p: Vault) {
+  const s = p.span / 2
+  const R = (s * s + p.rise * p.rise) / (2 * p.rise)
+  const c = p.rise - R
+  const Ri = R - p.thick
+  const si = Math.sqrt(Math.max(0, Ri * Ri - c * c))
+  return { R, c, s, t0: Math.asin(s / R), Ri, si, ti: Math.asin(si / Ri) }
+}
+/** a point on a vault's outer (inner = false) or inner arc, `f` from 0 (its −x foot) to 1 (its +x foot): [x, y] */
+export function vaultArc(p: Vault, f: number, inner = false): V2 {
+  const a = vaultArch(p)
+  const r = inner ? a.Ri : a.R
+  const t = (inner ? a.ti : a.t0) * (2 * f - 1)
+  return [r * Math.sin(t), a.c + r * Math.cos(t)]
+}
+/** how far a vault's end reaches along its length at height y (the crown leans out by `lean`) */
+export const vaultEnd = (p: Vault, y: number) => p.length / 2 - p.lean * (1 - clamp(y / p.rise, 0, 1))
+/** where a vault's glazed end walls stand along its length (±) */
+export const vaultGlass = (p: Vault) => p.length / 2 - p.lean - p.setback
+/** a vault's frame → the world, like a hall's: x across, y up, z along */
+export const vaultW = (p: Vault, x: number, y: number, z: number): V3 => {
+  const c = Math.cos(p.yaw)
+  const s = Math.sin(p.yaw)
+  return [p.at[0] + x * c + z * s, y, p.at[1] - x * s + z * c]
+}
+/** the world → a vault's frame */
+export const intoVault = (p: Vault, q: V3): V3 => {
+  const c = Math.cos(p.yaw)
+  const s = Math.sin(p.yaw)
+  const dx = q[0] - p.at[0]
+  const dz = q[2] - p.at[1]
+  return [dx * c - dz * s, q[1], dx * s + dz * c]
+}
+/** a vault's solid: the arch's segment from glass to glass, and the shell out to its leaning ends */
+function vaultDist(p: Vault, q: V3) {
+  const [x, y, z] = intoVault(p, q)
+  const a = vaultArch(p)
+  const r = Math.hypot(x, y - a.c)
+  const core = prism(Math.max(r - a.R, -y), z, -vaultGlass(p), vaultGlass(p))
+  const shell = prism(Math.max(r - a.R, a.Ri - r, -y), Math.abs(z), 0, vaultEnd(p, y))
+  return Math.min(core, shell)
+}
+
 /** how far a point is from a part's solid (0 inside it; a lattice is hollow) */
 export function distanceTo(p: Part, q: V3): number {
   switch (p.kind) {
@@ -215,6 +260,8 @@ export function distanceTo(p: Part, q: V3): number {
       const e = Math.hypot(q[0] - p.at[0], (q[1] - p.at[1] - p.r * 0.45) / 0.7, q[2] - p.at[2])
       return Math.max(0, (e - p.r) * 0.7)
     }
+    case 'vault':
+      return vaultDist(p, q)
   }
 }
 
@@ -284,6 +331,12 @@ export function boundsOf(p: Part): Box3 {
     case 'rock':
       pts.push([p.at[0] - p.r, p.at[1], p.at[2] - p.r], [p.at[0] + p.r, p.at[1] + p.r * 1.2, p.at[2] + p.r])
       break
+    case 'vault': {
+      const s = p.span / 2
+      const L = p.length / 2
+      for (const x of [-s, s]) for (const y of [0, p.rise]) for (const z of [-L, L]) pts.push(vaultW(p, x, y, z))
+      break
+    }
   }
   const min: V3 = [Infinity, Infinity, Infinity]
   const max: V3 = [-Infinity, -Infinity, -Infinity]

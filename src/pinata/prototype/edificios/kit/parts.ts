@@ -25,12 +25,23 @@ interface Base<K extends string> {
   id: string
   group: Group
   role: Role
+  /** a finer tint than its role, for the massing (a CSS colour): terracotta roof sheets and brick walls both 'rust', dark
+   *  curtain glass and water both 'glass'. Only the pieces drawn in the part's own role take it; a style may ignore it,
+   *  and the landmark effects still read the role */
+  paint?: string
+  /** polished (0…1, with a paint): mirror steel. The massing draws it glossy, a white glint of this strength on each
+   *  facet the sun catches and its shade lifted by as much, so a mirror never reads murky in card */
+  shine?: number
 }
 
 /** a round (or polygonal) body of revolution: shell, stoves, dust catcher, silos, stacks, cups; profile = [radius, y] from `at`, bands = heights from `at`.
  *  `axis` (a unit vector, default straight up) lays it over: the profile's y then runs along it from `at` (a tube lying
  *  on the ground, a stone disc standing on its edge); `yaw` still turns its sides about that axis */
-export interface Vessel extends Base<'vessel'> { at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[]; axis?: V3 }
+export interface Vessel extends Base<'vessel'> {
+  at: V3; profile: [number, number][]; sides?: number; yaw?: number; bands?: number[]; axis?: V3
+  /** every other course turned half a side, so its faces are triangles: a geodesic sphere's facets (the massing) */
+  stagger?: boolean
+}
 /** a round pipe along a polyline (joints at the corners); `closed` makes a ring */
 export interface Pipe extends Base<'pipe'> { points: V3[]; r: number; closed?: boolean }
 /** a doorway through one face of a lattice, its bracing left out between the legs: the face ('+w'/'-w' across, '+d'/'-d'
@@ -88,8 +99,15 @@ export interface Sign extends Base<'sign'> { text: string; at: V3; yaw: number; 
 export interface Flags extends Base<'flags'> { from: V3; to: V3; count: number; size: [number, number] }
 /** a boulder */
 export interface Rock extends Base<'rock'> { at: V3; r: number; seed: number }
+/** a barrel vault springing from the ground (the Arena's roof): its axis runs along its yaw's z, like a hall's length
+ *  (yaw as a hall's, at the centre of its plan), its section a circular arch `span` wide at the ground rising to `rise`
+ *  (the shell's outer crown), the shell `thick` thick. Each end's arch leans out by `lean` at the crown, its crown at
+ *  ±length/2 and its feet at ±(length/2 − lean); the glazed end walls stand `setback` in from the feet, under the arch.
+ *  `ribs` arches stand proud across it, evenly spaced between the feet. The shell's outside and ribs are drawn in its
+ *  role, the ends' fascia and the soffit over the glass 'white', the end walls 'glass' */
+export interface Vault extends Base<'vault'> { at: V2; yaw: number; length: number; span: number; rise: number; thick: number; lean: number; setback: number; ribs: number }
 
-export type Part = Vessel | Pipe | Truss | Beam | Deck | Stair | Box | Hall | Disc | Slope | Wall | Canopy | Sign | Flags | Rock
+export type Part = Vessel | Pipe | Truss | Beam | Deck | Stair | Box | Hall | Disc | Slope | Wall | Canopy | Sign | Flags | Rock | Vault
 export type Kind = Part['kind']
 
 /** the height of a railing's top rail and its mid-rail over its floor (decks and flights alike) */

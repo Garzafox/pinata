@@ -2,7 +2,7 @@
 // it to the eye (docs/pinata-buildings.md §3.3, the rules table). It must report 0 problems before anything is shown;
 // add a rule whenever the user finds a new class of bug. What is a building's own (its groups, the parts it can't do
 // without, its site, its intended crossings) comes in its BlueprintSpec, declared next to its PARTS.
-import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, intoVessel, memberBox, obbDist, obbLocal, obbPoints, outOfVessel, planeY, polyDist, segDist, signOBB, stairOBB, vesselR, wallOBB } from './geometry'
+import { type Box3, type OBB, boundsOf, boxGap, boxOBB, distanceTo, hallSection, hallW, hallWalls, intoVessel, memberBox, obbDist, obbLocal, obbPoints, outOfVessel, planeY, polyDist, segDist, signOBB, stairOBB, vaultArc, vaultEnd, vaultGlass, vaultW, vesselR, wallOBB } from './geometry'
 import { type Group, type Kind, type Part, type Truss, type V2, type V3, type Vessel, type Deck, type Hall, add, clamp, cornerPosts, dot3, lerp3, memberAxes, sub3 } from './parts'
 import { POST_JOIN, RETURN_REACH, WALKWAY } from './passes'
 
@@ -30,6 +30,9 @@ export interface BlueprintSpec {
 /** a pool's water: a deck whose id says water, its surface WATER_DROP or more under the rim round every edge */
 export const WATER = /^water/
 export const WATER_DROP = 0.06
+/** a paved ramp: a slope whose id says ramp, its foot as low as RAMP_FOOT (onto 10 cm paving, 6 cm proud of it) */
+export const RAMP = /ramp/
+export const RAMP_FOOT = 0.15
 /** two floors closer than this in height where they overlap in plan z-fight (docs/pinata-buildings.md §2.6) */
 const COPLANAR = 0.06
 
@@ -171,6 +174,19 @@ function pointsOf(p: Part): V3[] {
     case 'rock': {
       const c: V3 = [p.at[0], p.at[1] + p.r * 0.45, p.at[2]]
       return [[p.at[0], p.at[1], p.at[2]], add(c, [0, p.r * 0.7, 0]), add(c, [p.r, 0, 0]), add(c, [-p.r, 0, 0]), add(c, [0, 0, p.r]), add(c, [0, 0, -p.r])]
+    }
+    case 'vault': {
+      // its outer arch across it at the ends, the glass walls and between; the glass walls' inner arch
+      const out: V3[] = []
+      const zg = vaultGlass(p)
+      for (let k = 0; k <= 16; k++) {
+        const [x, y] = vaultArc(p, k / 16)
+        const e = vaultEnd(p, y)
+        for (const z of [-e, -zg, -zg / 2, 0, zg / 2, zg, e]) out.push(vaultW(p, x, y, z))
+        const [xi, yi] = vaultArc(p, k / 16, true)
+        for (const z of [-zg, zg]) out.push(vaultW(p, xi, yi, z))
+      }
+      return out
     }
     default:
       return []
@@ -530,9 +546,9 @@ function railJoinProblems(parts: Part[]): string[] {
 }
 
 /** the solid kinds that must rest on something reaching lower */
-const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock']
+const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slope', 'wall', 'rock', 'vault']
 /** what a truss's or a beam's end may meet (a column's head may carry a roof sheet) */
-const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall', 'canopy']
+const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall', 'canopy', 'vault']
 
 let cache: { parts: Part[]; spec: BlueprintSpec; out: string[] } | undefined
 
@@ -652,7 +668,7 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
     if (p.kind === 'sign') {
       const b = signOBB(p)
       const back = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([i, j]) => add(add(p.at, b.ax[0], i! * b.h[0]), b.ax[1], j! * b.h[1]))
-      const worst = Math.max(...back.map((q) => nearest(add(q, b.ax[2], -0.02), ['box', 'hall', 'vessel', 'wall'], p).d))
+      const worst = Math.max(...back.map((q) => nearest(add(q, b.ax[2], -0.02), ['box', 'hall', 'vessel', 'wall', 'vault'], p).d))
       if (worst > 0.03) out.push(`sign: ${p.id}'s back stands ${worst.toFixed(2)} m off the wall`)
     }
     // the banners' rod within bracket reach of a wall
@@ -675,11 +691,12 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
     }
   }
 
-  // a planted slope stays above the ground to its edge, and each hole is filled by the round thing it's cut for
+  // a planted slope stays above the ground to its edge (a paved ramp, a slope whose id says ramp, comes down to RAMP_FOOT:
+  // 6 cm over the paving it runs onto, never flush with it), and each hole is filled by the round thing it's cut for
   for (const p of parts) {
     if (p.kind !== 'slope') continue
     const low = Math.min(...p.outline.map(([x, z]) => planeY(p.plane, x, z)))
-    if (low < 0.25) out.push(`slope: ${p.id}'s plane dips to ${low.toFixed(2)} m at its edge`)
+    if (low < (RAMP.test(p.id) ? RAMP_FOOT : 0.25)) out.push(`slope: ${p.id}'s plane dips to ${low.toFixed(2)} m at its edge`)
     for (const h of p.holes) {
       const ring = Array.from({ length: 16 }, (_, k): V3 => {
         const [x, z] = [h.at[0] + h.r * Math.cos((k / 16) * Math.PI * 2), h.at[1] + h.r * Math.sin((k / 16) * Math.PI * 2)]
@@ -737,7 +754,7 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
   for (const rule of spec.rules ?? []) out.push(...rule(parts))
 
   // clipping: a linear part running through a solid (or a pipe through a lattice's chords) away from its own ends
-  const SOLID: Kind[] = ['vessel', 'box', 'hall', 'deck', 'wall', 'disc', 'sign']
+  const SOLID: Kind[] = ['vessel', 'box', 'hall', 'deck', 'wall', 'disc', 'sign', 'vault']
   const crossing = (a: Part, b: Part) => spec.crossings.some(([x, y]) => (x.test(a.id) && y.test(b.id)) || (x.test(b.id) && y.test(a.id)))
   parts.forEach((p, i) => {
     // the linear pieces, each with the two points it's meant to land at (kept clear of by a metre or two)

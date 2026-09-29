@@ -10,8 +10,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from '../fx/tag'
 import type { BuildingBuilt } from '../types'
-import { hallSection, hallWalls, planeY, vesselAxes } from './geometry'
-import { type Handrail, type Kind, type Part, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, railedEdge } from './parts'
+import { hallSection, hallWalls, planeY, vaultArc, vaultEnd, vaultGlass, vaultW, vesselAxes } from './geometry'
+import { type Handrail, type Kind, type Part, type Vault, RAIL_MID, RAIL_TOP, type Role, ROLES, SIGN_DEPTH, type TrussDoor, type V3, cornerPosts, railedEdge } from './parts'
 
 /** a piece of geometry and the role it's painted in */
 export interface Piece {
@@ -89,6 +89,49 @@ function radiusAt(profile: [number, number][], y: number) {
 
 function lathe(profile: [number, number][], sides: number) {
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), sides)
+}
+
+/**
+ * A lathe whose every other course is turned half a side, so each band is a row of triangles pointing up and down (a
+ * geodesic sphere's facets, each lit on its own; its points nudged in or out by up to 1.2%, the same for every
+ * triangle sharing them, so neighbouring panels catch the light differently, as a mirror's do). Each triangle is wound
+ * outward, away from the axis's middle.
+ */
+function staggeredLathe(profile: [number, number][], sides: number) {
+  const t: number[] = []
+  const ys = profile.map(([, y]) => y)
+  const mid = new THREE.Vector3(0, (Math.min(...ys) + Math.max(...ys)) / 2, 0)
+  const nudge = (i: number, j: number) => {
+    const h = Math.sin(i * 12.9898 + (((j % sides) + sides) % sides) * 78.233) * 43758.5453
+    return 1 + 0.012 * (2 * (h - Math.floor(h)) - 1)
+  }
+  const at = (i: number, j: number) => {
+    const [r0, y] = profile[i]!
+    const r = r0 * nudge(i, j)
+    const a = ((j + (i % 2) * 0.5) / sides) * Math.PI * 2
+    return new THREE.Vector3(r * Math.sin(a), y, r * Math.cos(a))
+  }
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    const n = b.clone().sub(a).cross(c.clone().sub(a))
+    if (n.lengthSq() < 1e-10) return
+    const out = a.clone().add(b).add(c).divideScalar(3).sub(mid)
+    if (n.dot(out) < 0) [b, c] = [c, b]
+    t.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
+  }
+  for (let i = 0; i + 1 < profile.length; i++) {
+    for (let j = 0; j < sides; j++) {
+      if (i % 2 === 0) {
+        // this course's points at j, the next one's at j + ½
+        tri(at(i, j), at(i, j + 1), at(i + 1, j))
+        tri(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j))
+      } else {
+        // this course's at j + ½, the next one's at j
+        tri(at(i, j), at(i + 1, j + 1), at(i + 1, j))
+        tri(at(i, j), at(i, j + 1), at(i + 1, j + 1))
+      }
+    }
+  }
+  return fromTris(t)
 }
 
 function extrudeXZ(outline: [number, number][], depth: number, holes: { at: [number, number]; r: number }[] = []) {
@@ -261,13 +304,102 @@ export function trussMembers(p: Extract<Part, { kind: 'truss' }>): TrussMember[]
   return out
 }
 
+/**
+ * A barrel vault (./parts.ts Vault), `n` segments across: the shell's outside from end to leaning end (in its role),
+ * each end's arch fascia and the soffit from it back to the glass ('white'), the glazed end walls ('glass'), and with
+ * `ribs` its ribs, 0.35 m proud and 0.8 m wide, foot to foot (in its role). The far version takes it with fewer
+ * segments and no ribs. Every face is wound outward.
+ */
+export function vaultPieces(p: Vault, n = 40, ribs = true): Piece[] {
+  const W = (x: number, y: number, z: number) => v(vaultW(p, x, y, z))
+  const out = (k: number, inner = false) => vaultArc(p, k / n, inner)
+  const zg = vaultGlass(p)
+  // a quad wound so its normal points along `dir`
+  const quad = (t: number[], a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, dir: THREE.Vector3) => {
+    const nrm = b.clone().sub(a).cross(d.clone().sub(a))
+    if (nrm.dot(dir) < 0) pushQuad(t, a, d, c, b)
+    else pushQuad(t, a, b, c, d)
+  }
+  // the arch's centre, under the ground on its middle line
+  const c = p.rise - radiusOf(p)
+  const shell: number[] = []
+  const trim: number[] = []
+  for (let k = 0; k < n; k++) {
+    const [x0, y0] = out(k)
+    const [x1, y1] = out(k + 1)
+    const e0 = vaultEnd(p, y0)
+    const e1 = vaultEnd(p, y1)
+    const a = W(x0, y0, -e0)
+    const b = W(x1, y1, -e1)
+    // outward: away from the arch's centre line
+    const radial = W((x0 + x1) / 2, (y0 + y1) / 2, 0).sub(W(0, c, 0))
+    quad(shell, a, b, W(x1, y1, e1), W(x0, y0, e0), radial)
+    const [u0, w0] = out(k, true)
+    const [u1, w1] = out(k + 1, true)
+    const f0 = vaultEnd(p, w0)
+    const f1 = vaultEnd(p, w1)
+    for (const s of [-1, 1]) {
+      const along = new THREE.Vector3(...vaultW(p, 0, 0, s)).sub(new THREE.Vector3(...vaultW(p, 0, 0, 0)))
+      // the fascia: the end's face between the outer and the inner arch
+      quad(trim, W(x0, y0, s * e0), W(x1, y1, s * e1), W(u1, w1, s * f1), W(u0, w0, s * f0), along)
+      // the soffit: under the shell from the end back to the glass, facing in and down
+      quad(trim, W(u0, w0, s * f0), W(u1, w1, s * f1), W(u1, w1, s * zg), W(u0, w0, s * zg), radial.clone().negate())
+    }
+  }
+  // the glazed ends: the inner arch's segment, a fan from its middle on the ground
+  const glass: number[] = []
+  for (const s of [-1, 1]) {
+    const along = new THREE.Vector3(...vaultW(p, 0, 0, s)).sub(new THREE.Vector3(...vaultW(p, 0, 0, 0)))
+    const o = W(0, 0, s * zg)
+    for (let k = 0; k < n; k++) {
+      const [x0, y0] = out(k, true)
+      const [x1, y1] = out(k + 1, true)
+      const a = W(x0, y0, s * zg)
+      const b = W(x1, y1, s * zg)
+      const nrm = a.clone().sub(o).cross(b.clone().sub(o))
+      const [q, r] = nrm.dot(along) < 0 ? [b, a] : [a, b]
+      glass.push(o.x, o.y, o.z, q.x, q.y, q.z, r.x, r.y, r.z)
+    }
+  }
+  const pieces: Piece[] = [
+    { role: p.role, geometry: fromTris(shell) },
+    { role: 'white', geometry: fromTris(trim) },
+    { role: 'glass', geometry: fromTris(glass) },
+  ]
+  if (ribs && p.ribs > 0) {
+    const t: number[] = []
+    const feet = p.length / 2 - p.lean
+    const m = Math.max(8, Math.round(n / 2))
+    const R = radiusOf(p)
+    for (let j = 1; j <= p.ribs; j++) {
+      const z = -feet + (2 * feet * j) / (p.ribs + 1)
+      const along = new THREE.Vector3(...vaultW(p, 0, 0, 1)).sub(new THREE.Vector3(...vaultW(p, 0, 0, 0)))
+      for (let k = 0; k < m; k++) {
+        // the rib's middle line, 0.175 m out from the shell, so its underside sits on it
+        const at = (f: number) => {
+          const [x, y] = vaultArc(p, f)
+          const k2 = (R + 0.175) / R
+          return W(x * k2, c + (y - c) * k2, z)
+        }
+        const a = at(k / m)
+        const b = at((k + 1) / m)
+        const rad = a.clone().add(b).multiplyScalar(0.5).sub(W(0, c, z)).normalize()
+        member(t, a, b, along, rad, 0.8, 0.35)
+      }
+    }
+    pieces.push({ role: p.role, geometry: fromTris(t) })
+  }
+  return pieces
+}
+const radiusOf = (p: Vault) => ((p.span / 2) ** 2 + p.rise ** 2) / (2 * p.rise)
+
 /** one part → its pieces */
 type Builder<K extends Kind> = (p: Extract<Part, { kind: K }>) => Piece[]
 
 export const KINDS: { [K in Kind]: Builder<K> } = {
   vessel: (p) => {
     const sides = p.sides ?? 16
-    const g = lathe(p.profile, sides)
+    const g = p.stagger ? staggeredLathe(p.profile, sides) : lathe(p.profile, sides)
     // the bands: a proud hoop at each height (from `at`, like the profile), hugging the profile's radius there
     const hoops = (p.bands ?? []).map((y) => {
       const r = radiusAt(p.profile, y) + 0.12
@@ -522,6 +654,8 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     }
     return [{ role: p.role, geometry: g.translate(p.at[0], p.at[1] + p.r * 0.45, p.at[2]) }]
   },
+
+  vault: (p) => vaultPieces(p),
 }
 
 /** the pieces of one part */
@@ -536,29 +670,49 @@ export interface MassingOptions {
   only?: (p: Part) => boolean
 }
 
-/** the blueprint as plain geometry: one flat-tinted Lambert mesh per role */
+/** the blueprint as plain geometry: one flat-tinted Lambert mesh per role, and one more per paint a role's parts ask for
+ *  (their `paint`: only the pieces drawn in the part's own role take it) */
 export function buildMassing(parts: Part[], opts: MassingOptions = {}): BuildingBuilt {
   const byRole = new Map<Role, THREE.BufferGeometry[]>()
+  // (keyed by paint and shine)
+  const painted = new Map<Role, Map<string, THREE.BufferGeometry[]>>()
   parts.forEach((p, index) => {
     if (opts.only && !opts.only(p)) return
     for (const piece of piecesOf(p)) {
-      const list = byRole.get(piece.role) ?? []
       // the landmark effects' tags (../fx/tag.ts): which part, which role
-      list.push(tagPart(soup(piece.geometry), index, ROLES.indexOf(piece.role)))
+      const g = tagPart(soup(piece.geometry), index, ROLES.indexOf(piece.role))
+      if (p.paint && piece.role === p.role) {
+        const tints = painted.get(piece.role) ?? new Map<string, THREE.BufferGeometry[]>()
+        const key = p.shine ? `${p.paint}|${p.shine}` : p.paint
+        tints.set(key, [...(tints.get(key) ?? []), g])
+        painted.set(piece.role, tints)
+        continue
+      }
+      const list = byRole.get(piece.role) ?? []
+      list.push(g)
       byRole.set(piece.role, list)
     }
   })
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
-  for (const role of ROLES) {
-    const list = byRole.get(role)
-    if (!list?.length) continue
+  const mesh = (list: THREE.BufferGeometry[], color: string, shine = 0) => {
     const geometry = mergeGeometries(list)
     for (const g of list) g.dispose()
     geometry.computeVertexNormals()
     triangles += geometry.attributes.position!.count / 3
-    const color = opts.colors?.[role] ?? CARD[role]
-    meshes.push({ geometry, material: new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide }) })
+    const common = { flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide } as const
+    const material = shine
+      ? new THREE.MeshPhongMaterial({ ...common, color: new THREE.Color(color).multiplyScalar(1 + 0.3 * shine), specular: new THREE.Color(shine, shine, shine), shininess: 24 })
+      : new THREE.MeshLambertMaterial({ ...common, color })
+    meshes.push({ geometry, material })
+  }
+  for (const role of ROLES) {
+    const list = byRole.get(role)
+    if (list?.length) mesh(list, opts.colors?.[role] ?? CARD[role])
+    for (const [key, tinted] of painted.get(role) ?? []) {
+      const [paint, shine] = key.split('|')
+      mesh(tinted, paint!, Number(shine ?? 0))
+    }
   }
   return { meshes, triangles }
 }

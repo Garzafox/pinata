@@ -11,34 +11,46 @@
 //   the OSM fountain (the globe's pool) at (−33, −24) in front of it; the photos of the globe and the glass box look
 //   north-east at it. The NORTH side faces the garden (193 m off, straight across the Domo): OSM's Domo circle (centre
 //   (−8.5, 44.1), 22.8 m across) and its link (u −18.4…−0.6), the site plan's IMAX on a lobe bulging north.
-// - The section is lopsided (east-gable-einstein.webp: a short steep rake on the left, which is south, a long shallow one
-//   on the right broken by a raised overhang over a glazed band): a 10.5 m south eave over 7 m of glass and a pale band
-//   (the entrance photos), the ridge 7 m in at 17.8 m, the upper roof falling north to 15.6 m over the north-facing
-//   clerestory band, then the long lower roof (the aisle) from 12.4 m down to a 5.5 m eave on slender columns, the glass
-//   wall set back 3.5 m under it (domo-tubes-fountain.webp).
-// - The upper north roof is 12 separate bay panels (counted off aerial-from-west-close.webp and -cerro.png: a sawtooth
-//   along the ridge, ~20 m each), each tilted along the nave, its WEST end raised 1 m on a dark riser (the risers face
-//   the drone that looks east from the west end, so each panel stands proud of the one west of it). The steep south
-//   slope is one plain sheet a bay; where the raised panels leave it at the ridge, a pale fascia closes the step (the
-//   aerial's "pale fascia" along the ridge).
+// - The section is a symmetric gable, not lopsided (the user: "the roof is an isosceles triangle"; the site plan's
+//   orange roof band, 23.6 m of the 39 m, a dark north half against a light south half; the west gable's pale triangle
+//   in aerial-from-west-close.webp, its apex over the middle of the band): the high shed from the south wall to the
+//   clerestory's face, its eaves 11 m both sides and its ridge 17.2 m on its centre line. North of it the aisle is a
+//   lean-to (the aerials' long dark plain slope): from 9.2 m against the high shed's north wall, under a clerestory
+//   band of glass (the aerials' pale line), down to a 5.5 m eave on slender columns, the glass wall set back 3.5 m
+//   under it (domo-tubes-fountain.webp).
+// - Along the length the high roof alternates (the user: "the roofs alternate through the length"): 16 segments of
+//   15.2 m, counted off aerial-from-west-close.webp and -cerro.png, where every other panel stands proud of its
+//   neighbours with a dark riser at each end and casts a wedge of shadow on the next (the site plan's 8 bays are the
+//   pairs). The low ones (the first at the west gable) have the 11 m eaves; the raised ones are the same gable lifted
+//   1.2 m, their sheets lapping 0.4 m over their neighbours, the step between glazed (east-gable-einstein.webp: the
+//   raised end over glass at the east gable). A white cap runs along the ridge and a white fascia along the eaves.
 // - The three entrance boxes of 2007 are glass under a W-braced bronze mesh crown and a low rust roof: the main one at
 //   the south middle (not in OSM's outline), the west one on OSM's bump on the west gable's south half, the east one on
 //   OSM's south-east block, flush with the east gable (east-gable-einstein.webp: at the gable's south corner).
-// - The Domo: 21 m across and 18 m high (El Norte), on a 3 m rust stone plinth; two silver tubes, stacked, run from a
-//   rust-gabled landing block on the north wall into its south side (domo-and-tubes-storm.png, domo-tubes-fountain.webp);
-//   the block's face is set 9 m short of the sphere, as the fountain photo shows the tubes.
+// - The Domo: 21 m across and 18 m high (El Norte), its mirror-steel geodesic sphere meeting the ground directly (the
+//   user: no plinth); two silver tubes, stacked, run from a rust-gabled landing block on the north wall into its south
+//   side (domo-and-tubes-storm.png, domo-tubes-fountain.webp); the block's face is set 9 m short of the sphere.
 // - The NW annex is OSM's 25 × 19 m block (brick, a rust roof whose ridge runs north–south, two ochre doors on its west
 //   face: the aerials). Pabellón 2 is OSM's south block in the east half; the Lewis chimney (OSM node 3521729088) stands
 //   in the walled yard at its east end, where OSM's outline wraps it, with its ladder down to its foot.
-// - The ground: the south plaza with the globe in its pool, bollards, the "1" totem and topiary pots; the north lobe round
-//   the Domo with the reflecting pool and its weir and the rust stone disc to the east of the Domo; the north-west plaza;
-//   the paths (the main approach up from the south on u ≈ −10, an east–west walk, the Maestranza path along the east
-//   gable); the round Foro al aire libre to the south-east (site plan).
+// - The ground: the south plaza with the globe in its pool, bollards, the "1" totem, topiary pots and the red-brown
+//   paving in front of the main box; the north lobe round the Domo, the Domo on a ring of lawn, and east of it the
+//   fountain: a raised concrete platform (the user's rectangle, 0.95 m, a little over the water) wrapped on its west,
+//   south and north by a U-shaped channel, the wide south arm spilling over its weir into a lower basin, and a ramp
+//   down to the plaza on its east, the granite benches along it (domo-tubes-fountain.webp); the rust stone disc to its
+//   north-west; the north-west plaza; lawn strips along the north porch, hedge beds at the west entrance and the east
+//   gable, the lawn west of the globe (its trees are the park's); round slatted corten bins; the paths (the main
+//   approach up from the south on u ≈ −10, an east–west walk, the Maestranza path along the east gable); the round
+//   Foro al aire libre to the south-east (site plan).
+// - The massing's tints (each part's `paint`, finer than its role): the terracotta roof sheets against their white
+//   fascia, the pale grey wall panels against the dark curtain glass, brick on the annex, corten on the globe, the
+//   bollards, the totem and the bins, the bronze mesh crowns, the silver Domo, concrete paving against the red-brown
+//   paving and the grass.
 //
 // CONNECTION: every part reaches the ground through parts it touches, and the kit's checkBlueprint (../kit/check.ts,
-// with this building's SPEC, at the end) proves it, with Nave Lewis's own rules: the bays tile the ridge, both tubes land
-// in the block and the Domo, the clerestory glass stops 6 cm short of the roofs round it; the pools' water sits 6 cm under
-// its rims and no two floors overlap flush.
+// with this building's SPEC, at the end) proves it, with Nave Lewis's own rules: the high shed's segments tile it gable to
+// gable, symmetric and alternating, both tubes land in the block and the Domo, the clerestory glass stops 6 cm short of
+// the roofs round it; the pools' water sits 6 cm under its rims and no two floors overlap flush.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { boundsOf, distanceTo } from '../kit/geometry'
 import type { Box, Canopy, Deck, Group, Hall, Part, Role, V2, V3, Vessel, Wall } from '../kit/parts'
@@ -47,49 +59,83 @@ import { HALL_U, HALL_V, N, P, UV, YAW_U } from './info'
 /** Nave Lewis's groups (the anatomy's parts, as the brief groups them) */
 export type NLGroup = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'P6' | 'P7' | 'P8'
 export const GROUPS: Record<NLGroup, string> = {
-  P1: "the nave's shell, its lower roof and porch, its glazing",
-  P2: 'the stepped roof bays and the clerestory band',
+  P1: "the nave's high shed in segments, its lean-to aisle and porch, its glazing",
+  P2: "the high shed's alternating roof, its risers, ridge cap, fascia and the clerestory band",
   P3: 'the three entrance boxes, their mesh crowns, the sign and the banners',
   P4: 'Pabellón 2, the NW annex, the glass box, the Lewis chimney',
-  P5: 'the Domo, its plinth, its two tubes and their landing block',
-  P6: 'the globe and its pool, the reflecting pool and its weir, the stone disc',
-  P7: 'the plazas, the paths and the Foro al aire libre',
-  P8: 'the street furniture: bollards and chains, the totem, pots, flagpoles, benches',
+  P5: 'the Domo, its two tubes and their landing block',
+  P6: 'the globe and its pool, the fountain round its raised platform and ramp, its weir, the stone disc',
+  P7: 'the plazas, the red paving, the lawns and hedge beds, the paths and the Foro al aire libre',
+  P8: 'the street furniture: bollards and chains, the totem, pots, bins, bushes, flagpoles, benches',
 }
 
 // ── the nave's dimensions (the nave frame, ./info.ts) ─────────────────────────────────────────────────────────────
 
-/** the gables (u) and the long walls (v): the south wall, the clerestory's face, the north glass wall, the porch's eave */
+/** the gables (u) and the long walls (v): the south wall, the high shed's north wall (the clerestory's face), the north
+ *  glass wall, the porch's eave */
 export const UW = -124.7
 export const UE = 119.2
 export const VS = -17.6
-const VC = 1.0
+const VM = 6.0
 const VG = 17.5
 const VE = 21.0
-/** the section's heights: the south eave, the ridge (at V_RIDGE), the upper roof's north edge over the clerestory */
-const EAVE_S = 10.5
-const RIDGE = 17.8
-const V_RIDGE = -10.6
-const TOP_N = 15.6
-/** the aisle's roof: 12.4 m against the clerestory's face down to the 5.5 m porch eave */
-const AISLE_HI = 12.4
+/** the high shed's symmetric gable: its eaves (both sides) and its ridge, on its centre line */
+const EAVE = 11.0
+const RIDGE = 17.2
+const V_RIDGE = (VS + VM) / 2
+/** the lean-to aisle's roof: 9.2 m against the high shed's north wall down to the 5.5 m porch eave */
+const AISLE_HI = 9.2
 const AISLE_LO = 5.5
-/** the bay panels: how many, how far each one's west end stands proud, their thickness, and how far north they overhang */
-export const BAYS = 12
-const RISE = 1.0
-const PANEL = 0.25
-const OVER_N = 4.5
+/** the high roof's segments: how many, how much the raised ones stand over the low ones, how far a raised one's sheets
+ *  lap over its neighbours (and every end sheet over its gable), how far the sheets run past the eaves */
+export const SEGS = 16
+const RISE = 1.2
+const LAP = 0.4
+const OVER = 0.6
 /** a sheet sits this far over the roof under it (never flush: ../../../../docs/pinata-buildings.md §2.6) */
 const GAP = 0.06
-/** the aisle's roof sheets' thickness */
+/** the roof sheets' thickness; the ridge cap's */
 const SHEET = 0.2
+const CAP = 0.12
 
-const BAY = (UE - UW) / BAYS
-/** the upper roof's heights: the south slope and the north slope (at v) */
-const ySouth = (v: number) => EAVE_S + ((RIDGE - EAVE_S) * (v - VS)) / (V_RIDGE - VS)
-const yNorth = (v: number) => RIDGE - ((RIDGE - TOP_N) * (v - V_RIDGE)) / (VC - V_RIDGE)
+const SEG = (UE - UW) / SEGS
+/** segment k (0 from the west gable) stands raised: every other one, the first low */
+export const raised = (k: number) => k % 2 === 1
+const lift = (k: number) => (raised(k) ? RISE : 0)
+/** the high shed's roof line at v (on past its eaves), lifted by r */
+const yRoof = (v: number, r: number) => r + RIDGE - ((RIDGE - EAVE) * Math.abs(v - V_RIDGE)) / (V_RIDGE - VS)
 /** the aisle's roof at v */
-const yAisle = (v: number) => AISLE_HI - ((AISLE_HI - AISLE_LO) * (v - VC)) / (VE - VC)
+const yAisle = (v: number) => AISLE_HI - ((AISLE_HI - AISLE_LO) * (v - VM)) / (VE - VM)
+
+/** the massing's finer tints (a part's `paint`): what the photos show each part made of */
+const PAINT = {
+  /** the corrugated roof sheets, terracotta in the sun */
+  terracotta: '#c56b3e',
+  /** the nave's pale grey wall panels */
+  pale: '#dcdfe1',
+  /** the curtain walls' and the clerestory's dark glass */
+  dark: '#35424c',
+  /** the pools' water */
+  water: '#7eaac0',
+  /** the NW annex's brick */
+  brick: '#98503a',
+  /** corten: the globe, the bollards, the totem, the bins, the disc */
+  corten: '#7b4429',
+  /** the entrance crowns' perforated bronze mesh */
+  bronze: '#6e5339',
+  /** the Domo and its tubes: bright mirror steel */
+  silver: '#f1f4f7',
+  /** the entrance plazas' red-brown paving */
+  redPave: '#a85c4b',
+  grass: '#7aa653',
+  hedge: '#4c7b3b',
+  /** the granite benches */
+  granite: '#b8b1a6',
+} as const
+/** how polished the Domo's mirror steel is (the massing's glint) */
+const SHINE = 0.8
+/** a part with a massing tint */
+const paint = <T extends Part>(p: T, c: string): T => ({ ...p, paint: c })
 
 // ── builders in the nave frame ────────────────────────────────────────────────────────────────────────────────────
 
@@ -119,6 +165,8 @@ const rectUV = (u0: number, v0: number, u1: number, v1: number): V2[] => [[u0, v
 const sheet = (id: string, group: Group, role: Role, corners: [V3, V3, V3, V3], thick: number): Canopy => ({
   kind: 'canopy', id, group, role, corners, thick, posts: false,
 })
+/** a point lifted by dy */
+const add3 = (q: V3, dy: number): V3 => [q[0], q[1] + dy, q[2]]
 /** a lathe standing (or laid on `axis`) at `at` */
 const lathe = (id: string, group: Group, role: Role, at: V3, profile: [number, number][], sides: number, extra: Partial<Vessel> = {}): Vessel => ({
   kind: 'vessel', id, group, role, at, profile, sides, ...extra,
@@ -143,11 +191,11 @@ function roofOn(h: Hall, id: string, role: Role, over: number, thick: number): C
   const L = h.length / 2 + over
   const lift = GAP + thick
   return [1, -1].map((k) =>
-    sheet(`${id}-${k > 0 ? 'a' : 'b'}`, h.group, role, [W(k * (half + over), h.eaves - m * over + lift, -L), W(k * (half + over), h.eaves - m * over + lift, L), W(0, h.ridge + lift, L), W(0, h.ridge + lift, -L)], thick),
+    paint(sheet(`${id}-${k > 0 ? 'a' : 'b'}`, h.group, role, [W(k * (half + over), h.eaves - m * over + lift, -L), W(k * (half + over), h.eaves - m * over + lift, L), W(0, h.ridge + lift, L), W(0, h.ridge + lift, -L)], thick), PAINT.terracotta),
   )
 }
 
-// ── P1 · the nave's shell, its lower roof and porch, its glazing ─────────────────────────────────────────────────
+// ── P1 · the nave's high shed, its lean-to aisle and porch, its glazing ─────────────────────────────────────────
 
 /** the porch's runs along the north side (u), where no block stands against the wall */
 const PORCH: [number, number][] = [
@@ -158,31 +206,30 @@ const PORCH: [number, number][] = [
 
 function shell(): Part[] {
   const g = 'P1'
-  const vh = (VS + VC) / 2
-  const va = (VC + VG) / 2
-  const parts: Part[] = [
-    // the high body: the south wall to its eave, the short steep slope to the ridge, the upper roof falling north to the
-    // clerestory's face (the bays sit on its roof)
-    hall('nave-high', g, 'grey', [UW, VS, UE, VC], 'u', EAVE_S, RIDGE, [[VS - vh, 0], [VC - vh, 0], [VC - vh, TOP_N], [V_RIDGE - vh, RIDGE], [VS - vh, EAVE_S]]),
-    // the aisle: from 12 m against the clerestory's face down to the glass wall set back under the porch
-    hall('nave-aisle', g, 'grey', [UW, VC, UE, VG], 'u', yAisle(VG), AISLE_HI, [[VC - va, 0], [VG - va, 0], [VG - va, yAisle(VG)], [VC - va, AISLE_HI]]),
-  ]
-  // the aisle's rust roof, GAP over it, one sheet a bay; the porch's sheets carry on down to the eave where no block
-  // stands, on slender columns
-  for (let k = 0; k < BAYS; k++) {
-    const [u0, u1] = [UW + k * BAY, UW + (k + 1) * BAY]
-    const y = (v: number) => yAisle(v) + GAP + SHEET
-    parts.push(sheet(`aisle-roof-${k + 1}`, g, 'rust', [N(u0, y(VC), VC), N(u1, y(VC), VC), N(u1, y(VG), VG), N(u0, y(VG), VG)], SHEET))
+  const va = (VM + VG) / 2
+  const parts: Part[] = []
+  // the high shed: a symmetric gable from the south wall to the clerestory's face, in segments, every other one raised
+  for (let k = 0; k < SEGS; k++) {
+    const [u0, u1] = [UW + k * SEG, UW + (k + 1) * SEG]
+    parts.push(paint(hall(`nave-${k + 1}`, g, 'grey', [u0, VS, u1, VM], 'u', EAVE + lift(k), RIDGE + lift(k)), PAINT.pale))
+  }
+  // the lean-to aisle: from 9.2 m against the high shed's north wall down to the glass wall set back under the porch
+  parts.push(paint(hall('nave-aisle', g, 'grey', [UW, VM, UE, VG], 'u', yAisle(VG), AISLE_HI, [[VM - va, 0], [VG - va, 0], [VG - va, yAisle(VG)], [VM - va, AISLE_HI]]), PAINT.pale))
+  // the aisle's rust roof, GAP over it, one sheet to two segments; the porch's sheets carry on down to the eave where
+  // no block stands, on slender columns
+  const y = (v: number) => yAisle(v) + GAP + SHEET
+  for (let k = 0; k < SEGS / 2; k++) {
+    const [u0, u1] = [UW + 2 * k * SEG, UW + 2 * (k + 1) * SEG]
+    parts.push(paint(sheet(`aisle-roof-${k + 1}`, g, 'rust', [N(u0, y(VM), VM), N(u1, y(VM), VM), N(u1, y(VG), VG), N(u0, y(VG), VG)], SHEET), PAINT.terracotta))
   }
   let n = 0
   let col = 0
-  const y = (v: number) => yAisle(v) + GAP + SHEET
   const VCOL = VE - 0.4
   for (const [a, b] of PORCH) {
     const pieces = Math.max(1, Math.round((b - a) / 20))
     for (let k = 0; k < pieces; k++) {
       const [u0, u1] = [a + ((b - a) * k) / pieces, a + ((b - a) * (k + 1)) / pieces]
-      parts.push(sheet(`porch-roof-${++n}`, g, 'rust', [N(u0, y(VG), VG), N(u1, y(VG), VG), N(u1, y(VE), VE), N(u0, y(VE), VE)], SHEET))
+      parts.push(paint(sheet(`porch-roof-${++n}`, g, 'rust', [N(u0, y(VG), VG), N(u1, y(VG), VG), N(u1, y(VE), VE), N(u0, y(VE), VE)], SHEET), PAINT.terracotta))
     }
     // columns about every 6.5 m, under the eave, a little in from the run's ends
     const cols = Math.max(1, Math.round((b - a) / 6.5))
@@ -193,7 +240,7 @@ function shell(): Part[] {
   }
   // the glazing: the south wall's glass band (7 m) either side of the entrance box and in the notch, the north glass
   // wall under the porch, both gables' bands (the west one either side of its entrance box); each 0.3 m proud
-  const glass = (id: string, r: R4, h: number) => parts.push(box(id, g, 'glass', r, 0, h))
+  const glass = (id: string, r: R4, h: number) => parts.push(paint(box(id, g, 'glass', r, 0, h), PAINT.dark))
   glass('glass-s-1', [UW, VS - 0.3, -26, VS], 7)
   glass('glass-s-2', [-4, VS - 0.3, 29.6, VS], 7)
   glass('glass-s-3', [87.8, VS - 0.3, 97.6, VS], 7)
@@ -206,40 +253,61 @@ function shell(): Part[] {
   return parts
 }
 
-// ── P2 · the stepped roof bays and the clerestory band ───────────────────────────────────────────────────────────
+// ── P2 · the high shed's alternating roof, its risers, ridge cap and fascia, and the clerestory band ─────────────
 
 /**
- * The upper roof: the south slope's plain sheets (one a bay, GAP over the high body), and the north slope's 12 bay
- * panels, each tilted along the nave: its east end's underside level with the south sheets' top at the ridge, its west
- * end RISE higher, overhanging the clerestory to OVER_N. At each panel's west end a dark riser (glazed) closes the step
- * down to the panel west of it (at the west gable, down to the gable's top); along the ridge a pale fascia closes the
- * step from the south sheet up to the raised panel.
+ * The high roof, segment by segment: two terracotta sheets (south and north), GAP over the segment's gable and OVER past
+ * its eaves. A raised one's sheets lap LAP over its low neighbours (their sheets run on 0.3 m into its body, so no sheet
+ * ends flush on its face); the end ones lap over the gables. Where a raised segment stands over a low one, its end is
+ * glazed: a dark pane 6 cm off its face, from the low sheets' top up to the raised gable (the aerials' dark risers). A
+ * white cap runs along each ridge, and a white fascia board hangs 4 cm off each eave.
  */
-function bays(): Part[] {
+function roof(): Part[] {
   const g = 'P2'
   const parts: Part[] = []
-  const flat = GAP + PANEL
-  const lo = flat + PANEL
-  const hi = lo + RISE
-  const s = (u: number, v: number, d: number) => N(u, ySouth(v) + d, v)
-  const nn = (u: number, v: number, d: number) => N(u, yNorth(v) + d, v)
-  for (let k = 0; k < BAYS; k++) {
-    const [u0, u1] = [UW + k * BAY, UW + (k + 1) * BAY]
-    parts.push(sheet(`roof-s-${k + 1}`, g, 'rust', [s(u0, VS, flat), s(u1, VS, flat), s(u1, V_RIDGE, flat), s(u0, V_RIDGE, flat)], PANEL))
-    parts.push(sheet(`bay-${k + 1}`, g, 'rust', [nn(u0, V_RIDGE, hi), nn(u1, V_RIDGE, lo), nn(u1, OVER_N, lo), nn(u0, OVER_N, hi)], PANEL))
-    // the riser under this panel's raised west end: from the top of the panel west of it (or the gable's top) up to
-    // this one's underside, in the plane of their ends (it abuts them, never overlaps)
-    const a = k === 0 ? 0 : lo
-    parts.push(sheet(`riser-${k + 1}`, g, 'glass', [nn(u0, V_RIDGE, a), nn(u0, OVER_N, a), nn(u0, OVER_N, hi - PANEL), nn(u0, V_RIDGE, hi - PANEL)], 0))
-    // the ridge's fascia: from the south sheet's top up to the panel's underside, a sliver of a triangle to its east end
-    parts.push(sheet(`fascia-${k + 1}`, g, 'white', [N(u0, RIDGE + flat, V_RIDGE), N(u1, RIDGE + flat, V_RIDGE), N(u0, RIDGE + hi - PANEL, V_RIDGE), N(u0, RIDGE + hi - PANEL, V_RIDGE)], 0))
+  const top = (u: number, v: number, r: number) => N(u, yRoof(v, r) + GAP + SHEET, v)
+  for (let k = 0; k < SEGS; k++) {
+    const [u0, u1] = [UW + k * SEG, UW + (k + 1) * SEG]
+    const r = lift(k)
+    // how far the sheets run past each end: over a gable or a low neighbour when raised, into a raised neighbour when low
+    const past = (end: 0 | 1) => {
+      const next = end ? k + 1 : k - 1
+      if (next < 0 || next >= SEGS) return LAP
+      return raised(k) ? LAP : 0.3
+    }
+    const [a, b] = [u0 - past(0), u1 + past(1)]
+    const vs = VS - OVER
+    const vn = VM + OVER
+    parts.push(paint(sheet(`roof-${k + 1}-s`, g, 'rust', [top(a, vs, r), top(b, vs, r), top(b, V_RIDGE, r), top(a, V_RIDGE, r)], SHEET), PAINT.terracotta))
+    parts.push(paint(sheet(`roof-${k + 1}-n`, g, 'rust', [top(a, V_RIDGE, r), top(b, V_RIDGE, r), top(b, vn, r), top(a, vn, r)], SHEET), PAINT.terracotta))
+    // the ridge's white cap, GAP over the sheets, 0.6 m down each side
+    const cap = (v: number) => add3(top(0, v, r), GAP + CAP)
+    for (const [side, v] of [['s', V_RIDGE - 0.6], ['n', V_RIDGE + 0.6]] as const) {
+      const [c0, c1] = [cap(v), cap(V_RIDGE)]
+      parts.push(sheet(`ridge-${k + 1}-${side}`, g, 'white', [N(a, c0[1], v), N(b, c0[1], v), N(b, c1[1], V_RIDGE), N(a, c1[1], V_RIDGE)], CAP))
+    }
+    // the white fascia boards, 4 cm off the sheets' eave edges, fixed to them: from 0.1 m under their top to a lip
+    // 0.25 m over it (the aerials' white eave lines)
+    for (const [side, v, out] of [['s', vs, -0.04], ['n', vn, 0.04]] as const) {
+      const yt = top(0, v, r)[1]
+      parts.push(sheet(`fascia-${k + 1}-${side}`, g, 'white', [N(a, yt + 0.25, v + out), N(b, yt + 0.25, v + out), N(b, yt - 0.1, v + out), N(a, yt - 0.1, v + out)], 0))
+    }
+    // the clerestory: the north-facing glass band on the high shed's face, over the aisle's sheets (GAP clear) and
+    // under the high sheets' overhang (GAP clear)
+    const bottom = yAisle(VM) + GAP + SHEET + GAP
+    // (its top edge 3 cm under the roof line there: GAP square to the sloping sheet)
+    parts.push(paint(box(`clerestory-${k + 1}`, g, 'glass', [u0, VM, u1, VM + 0.3], bottom, yRoof(VM + 0.3, r) - 0.03 - bottom), PAINT.dark))
   }
-  // the clerestory: the north-facing glass band on the high body's face, under the bays' overhang, GAP clear of the
-  // aisle's roof sheets below; its top at the body's roof
-  const v1 = VC + 0.3
-  const bottom = yAisle(VC) + GAP + SHEET + GAP
-  const top = yNorth(v1)
-  parts.push(box('clerestory', g, 'glass', [UW, VC, UE, v1], bottom, top - bottom))
+  // the risers: at each step, on the low segment's side, 6 cm off the raised one's gable, from the low sheets' top up to
+  // the raised gable (under the raised sheets' lap, GAP clear)
+  for (let k = 0; k + 1 < SEGS; k++) {
+    const u = UW + (k + 1) * SEG + (raised(k) ? 0.06 : -0.06)
+    for (const [side, v0, v1] of [['s', VS, V_RIDGE], ['n', V_RIDGE, VM]] as const) {
+      const lo = (v: number) => N(u, yRoof(v, 0) + GAP + SHEET, v)
+      const hi = (v: number) => N(u, yRoof(v, RISE), v)
+      parts.push(paint(sheet(`riser-${k + 1}-${side}`, g, 'glass', [lo(v0), lo(v1), hi(v1), hi(v0)], 0), PAINT.dark))
+    }
+  }
   return parts
 }
 
@@ -257,7 +325,7 @@ const CROWN_OFF = 0.3
  */
 function entrance(key: string, [u0, v0, u1, v1]: R4, faces: ('s' | 'n' | 'w' | 'e')[]): Part[] {
   const g = 'P3'
-  const parts: Part[] = [box(`entrance-${key}`, g, 'glass', [u0, v0, u1, v1], 0, BOX_H)]
+  const parts: Part[] = [paint(box(`entrance-${key}`, g, 'glass', [u0, v0, u1, v1], 0, BOX_H), PAINT.dark)]
   const yc = BOX_H - CROWN / 2
   const [a0, a1, b0, b1] = [u0 - CROWN_OFF, u1 + CROWN_OFF, v0 - CROWN_OFF, v1 + CROWN_OFF]
   const run: Record<string, [V3, V3]> = {
@@ -266,8 +334,8 @@ function entrance(key: string, [u0, v0, u1, v1]: R4, faces: ('s' | 'n' | 'w' | '
     w: [N(a0, yc, faces.includes('s') ? b0 : v0), N(a0, yc, faces.includes('n') ? b1 : v1)],
     e: [N(a1, yc, faces.includes('s') ? b0 : v0), N(a1, yc, faces.includes('n') ? b1 : v1)],
   }
-  for (const f of faces) parts.push({ kind: 'truss', id: `crown-${key}-${f}`, group: g, role: 'steel', from: run[f]![0], to: run[f]![1], width: 0.4, depth: CROWN })
-  parts.push(box(`entrance-${key}-roof`, g, 'rust', [a0 - 0.1, faces.includes('s') ? b0 - 0.1 : v0, a1 + 0.1, faces.includes('n') ? b1 + 0.1 : v1], BOX_H, 0.5))
+  for (const f of faces) parts.push({ kind: 'truss', id: `crown-${key}-${f}`, group: g, role: 'steel', paint: PAINT.bronze, from: run[f]![0], to: run[f]![1], width: 0.4, depth: CROWN })
+  parts.push(paint(box(`entrance-${key}-roof`, g, 'rust', [a0 - 0.1, faces.includes('s') ? b0 - 0.1 : v0, a1 + 0.1, faces.includes('n') ? b1 + 0.1 : v1], BOX_H, 0.5), PAINT.terracotta))
   return parts
 }
 
@@ -296,18 +364,18 @@ function entrances(): Part[] {
 
 function annexes(): Part[] {
   const g = 'P4'
-  const pab = hall('pabellon-2', g, 'grey', [29.6, -31.6, 72.5, VS], 'u', 7, 9.5)
-  const annex = hall('annex', g, 'rust', [-116.6, VG, -91.2, 40.9], 'v', 5.5, 8.5)
+  const pab = paint(hall('pabellon-2', g, 'grey', [29.6, -31.6, 72.5, VS], 'u', 7, 9.5), PAINT.pale)
+  const annex = paint(hall('annex', g, 'rust', [-116.6, VG, -91.2, 40.9], 'v', 5.5, 8.5), PAINT.brick)
   const parts: Part[] = [pab, ...roofOn(pab, 'pabellon-2-roof', 'rust', 0.4, 0.2), annex, ...roofOn(annex, 'annex-roof', 'rust', 0.4, 0.2)]
   // Pabellón 2's two small gabled porches on its south face (the site plan's bumps)
   for (const [k, u] of [[1, 41], [2, 61]] as const) {
-    const p = hall(`pabellon-2-porch-${k}`, g, 'grey', [u - 3, -35, u + 3, -31.6], 'v', 4, 5.5)
+    const p = paint(hall(`pabellon-2-porch-${k}`, g, 'grey', [u - 3, -35, u + 3, -31.6], 'v', 4, 5.5), PAINT.pale)
     parts.push(p, ...roofOn(p, `pabellon-2-porch-${k}-roof`, 'rust', 0.3, 0.15))
   }
   // the annex's two tall ochre doors on its west face, 0.15 m proud
   for (const [k, v] of [[1, 24.6], [2, 33.8]] as const) parts.push(box(`annex-door-${k}`, g, 'accent', [-116.75, v - 1.7, -116.6, v + 1.7], 0, 4.8))
   // the flat-roofed dark glass box beside the tubes' landing block
-  parts.push(box('glass-box', g, 'glass', [-0.6, VG, 9.4, 24], 0, 9.2), box('glass-box-roof', g, 'rust', [-0.6, VG, 9.7, 24.3], 9.2, 0.4))
+  parts.push(paint(box('glass-box', g, 'glass', [-0.6, VG, 9.4, 24], 0, 9.2), PAINT.dark), paint(box('glass-box-roof', g, 'rust', [-0.6, VG, 9.7, 24.3], 9.2, 0.4), PAINT.terracotta))
   // the Lewis chimney in its walled yard at Pabellón 2's east end (where OSM's outline wraps it): a tapering concrete
   // stack with bands, a lip, and a ladder on brackets 0.25 m off it from its foot to the lip
   parts.push(wall('chimney-yard-s', g, 'grey', 72.5, -31.6, 87.8, -31.6, 3, 0.4), wall('chimney-yard-e', g, 'grey', 87.8, -31.6, 87.8, VS, 3, 0.4))
@@ -318,14 +386,15 @@ function annexes(): Part[] {
   return parts
 }
 
-// ── P5 · the Domo, its plinth, its tubes and their landing block ─────────────────────────────────────────────────
+// ── P5 · the Domo, its tubes and their landing block ─────────────────────────────────────────────────────────────
 
-/** the Domo's centre (u, v), its sphere's radius and its centre's height (18 m to the top), the plinth's radius and height */
+/** the Domo's centre (u, v), its sphere's radius and its centre's height (18 m to the top; cut by the ground) */
 export const DOMO: V2 = [-8.5, 44.1]
 const R_DOMO = 10.8
 const Y_DOMO = 7.2
-const R_PLINTH = 10.3
-const H_PLINTH = 3
+/** the sphere's facets: its sides, and its courses from the ground to the top (~1.9 m triangles, as the photos') */
+const DOMO_SIDES = 36
+const DOMO_COURSES = 14
 /** the tubes' radius, the lower one's axis height, the gap between them, where they start (in the block) and their u */
 const R_TUBE = 1.65
 const TUBE_U = -8.5
@@ -334,27 +403,27 @@ const TUBE_V0 = 24
 function domo(): Part[] {
   const g = 'P5'
   const at = N(DOMO[0], 0, DOMO[1])
-  // the sphere, cut where it sits on its plinth: a faceted lathe
-  const sphere: [number, number][] = [[0, H_PLINTH]]
-  const a0 = Math.asin((H_PLINTH - Y_DOMO) / R_DOMO)
-  for (let k = 0; k <= 10; k++) {
-    const a = a0 + ((Math.PI / 2 - a0) * k) / 10
+  // the sphere, cut where it meets the ground: a lathe whose every other course is turned half a facet, so it reads
+  // as the geodesic's triangles, in bright silver
+  const sphere: [number, number][] = [[0, 0]]
+  const a0 = Math.asin(-Y_DOMO / R_DOMO)
+  for (let k = 0; k <= DOMO_COURSES; k++) {
+    const a = a0 + ((Math.PI / 2 - a0) * k) / DOMO_COURSES
     sphere.push([Math.max(0, R_DOMO * Math.cos(a)), Y_DOMO + R_DOMO * Math.sin(a)])
   }
   const block = hall('landing-block', g, 'glass', [-18.4, VG, -0.6, 25], 'v', 6.5, 9)
-  // the tubes: laid along v, capsule-ended, from 1 m inside the block's north face into the plinth (the lower) and the
-  // sphere (the upper, resting on the lower)
+  // the tubes: laid along v, capsule-ended, from 1 m inside the block's north face into the sphere (the lower on the
+  // ground, the upper resting on it)
   const capsule = (L: number): [number, number][] => [[0, 0], [1.1, 0.15], [1.5, 0.6], [R_TUBE, 1.3], [R_TUBE, L - 1.3], [1.5, L - 0.6], [1.1, L - 0.15], [0, L]]
   const axis = N(0, 0, 1)
   const yUp = 2 * R_TUBE + 0.1 + R_TUBE
   const vIn = (y: number, r: number) => DOMO[1] - Math.sqrt(r * r - y * y)
   return [
-    lathe('domo-plinth', g, 'rust', at, [[R_PLINTH, 0], [R_PLINTH, H_PLINTH], [0, H_PLINTH]], 24),
-    lathe('domo', g, 'bluegrey', at, sphere, 24),
-    block,
+    lathe('domo', g, 'bluegrey', at, sphere, DOMO_SIDES, { stagger: true, paint: PAINT.silver, shine: SHINE }),
+    paint(block, PAINT.dark),
     ...roofOn(block, 'landing-roof', 'rust', 0.3, 0.2),
-    lathe('tube-lower', g, 'bluegrey', N(TUBE_U, R_TUBE, TUBE_V0), capsule(vIn(0, R_PLINTH) + 1.2 - TUBE_V0), 16, { axis }),
-    lathe('tube-upper', g, 'bluegrey', N(TUBE_U, yUp, TUBE_V0), capsule(vIn(yUp - Y_DOMO, R_DOMO) + 1.3 - TUBE_V0), 16, { axis }),
+    lathe('tube-lower', g, 'bluegrey', N(TUBE_U, R_TUBE, TUBE_V0), capsule(vIn(R_TUBE - Y_DOMO, R_DOMO) + 1.8 - TUBE_V0), 16, { axis, paint: PAINT.silver, shine: SHINE }),
+    lathe('tube-upper', g, 'bluegrey', N(TUBE_U, yUp, TUBE_V0), capsule(vIn(yUp - Y_DOMO, R_DOMO) + 1.3 - TUBE_V0), 16, { axis, paint: PAINT.silver, shine: SHINE }),
   ]
 }
 
@@ -367,7 +436,7 @@ function basin(id: string, group: Group, [u0, v0, u1, v1]: R4, h: number, skip: 
   const sides: Record<string, [number, number, number, number]> = { s: [u0, v0, u1, v0], e: [u1, v0, u1, v1], n: [u1, v1, u0, v1], w: [u0, v1, u0, v0] }
   const parts: Part[] = []
   for (const [k, [a, b, c, d]] of Object.entries(sides)) if (!skip.includes(k as never)) parts.push(wall(`${id}-rim-${k}`, group, 'concrete', a, b, c, d, h, t))
-  parts.push(floor(`water-${id}`, group, 'glass', rectUV(u0 + t / 2, v0 + t / 2, u1 - t / 2, v1 - t / 2), h - 0.06))
+  parts.push(paint(floor(`water-${id}`, group, 'glass', rectUV(u0 + t / 2, v0 + t / 2, u1 - t / 2, v1 - t / 2), h - 0.06), PAINT.water))
   return parts
 }
 
@@ -377,6 +446,52 @@ const R_GLOBE = 3.6
 const R_RING = 0.15
 const BASE: [number, number] = [0.8, 0.6]
 
+/** the fountain east of the Domo (domo-tubes-fountain.webp, and the user's rectangle): its raised platform (u, v, top),
+ *  the channel's outer walls' lines (west, south, north), where the channel and the platform end in the east, the
+ *  channel's rim and walls' thickness, the ramp's run east */
+const FOUNT = { u0: 7.0, u1: 22.5, v0: 47.0, v1: 55.0, top: 0.95 }
+const CH = { w: 3.8, s: 37.0, n: 58.0 }
+const RIM = 0.8
+const T = 0.3
+const RAMP = 7.0
+
+/**
+ * The fountain: a raised concrete platform a little over the water, wrapped on its west, south and north by a U-shaped
+ * channel (the south arm the wide reflecting pool, spilling over its weir, the east wall, into a lower basin), and a
+ * ramp down to the plaza on its east. The channel's outer walls stand on its lines; the platform's kerbs stand in the
+ * water against its sides (their tops 15 cm under its top); the walls meet end to face, never overlapping flush.
+ */
+function fountain(): Part[] {
+  const g = 'P6'
+  const h = T / 2
+  const { u0, u1, v0, v1, top } = FOUNT
+  const w = (id: string, a: number, b: number, c: number, d: number, ht = RIM) => wall(`fountain-${id}`, g, 'concrete', a, b, c, d, ht, T)
+  const parts: Part[] = [
+    floor('fountain-platform', g, 'concrete', rectUV(u0, v0, u1, v1), top),
+    // the channel's outer walls, and its east ends: the weir (the south arm's) and the north arm's end
+    w('rim-w', CH.w, CH.s - h, CH.w, CH.n + h),
+    w('rim-s', CH.w + h, CH.s, u1 - h, CH.s),
+    w('rim-n', CH.w + h, CH.n, u1 - h, CH.n),
+    w('weir', u1, CH.s - h, u1, v0 - T),
+    w('rim-e', u1, v1 + T, u1, CH.n + h),
+    // the platform's kerbs, in the water against its west, south and north sides
+    w('kerb-w', u0 - h, v0 - T, u0 - h, v1 + T),
+    w('kerb-s', u0, v0 - h, u1 + h, v0 - h),
+    w('kerb-n', u0, v1 + h, u1 + h, v1 + h),
+    // the water: the U between the walls' inner faces and the kerbs, 6 cm under the rims
+    paint(floor('water-fountain', g, 'glass', [[CH.w + h, CH.s + h], [u1 - h, CH.s + h], [u1 - h, v0 - T], [u0 - T, v0 - T], [u0 - T, v1 + T], [u1 - h, v1 + T], [u1 - h, CH.n - h], [CH.w + h, CH.n - h]], RIM - 0.06), PAINT.water),
+    // the lower basin the south arm spills into, east of the weir (its west side is the weir)
+    ...basin('fountain-low', g, [u1, CH.s, u1 + 3.8, v0 - h], 0.35, ['w']),
+    // the ramp down to the plaza, east of the platform: 0.95 m over 7 m (6.4°), its foot 6 cm over the paving
+    {
+      kind: 'slope', id: 'fountain-ramp', group: g, role: 'concrete', holes: [],
+      outline: [P(u1, v0), P(u1 + RAMP, v0), P(u1 + RAMP, v1), P(u1, v1)],
+      plane: [N(u1, top, v0), N(u1 + RAMP, PAVE + 0.06, v0), N(u1, top, v1)],
+    },
+  ]
+  return parts
+}
+
 function water(): Part[] {
   const g = 'P6'
   // the globe's shallow pool (OSM's fountain), long, from west of the globe to in front of the main box's west half
@@ -384,30 +499,33 @@ function water(): Part[] {
   const parts: Part[] = [...basin('globe', g, [-47, -35, -14, -26], 0.45)]
   // the globe: a drum in the pool, five open meridian rings meeting at the poles, the lowest point resting on the drum,
   // and three cut continents spanning between rings
-  parts.push(lathe('globe-base', g, 'rust', N(GLOBE[0], 0, GLOBE[1]), [[BASE[0], 0], [BASE[0], BASE[1]], [0, BASE[1]]], 16))
+  parts.push(lathe('globe-base', g, 'rust', N(GLOBE[0], 0, GLOBE[1]), [[BASE[0], 0], [BASE[0], BASE[1]], [0, BASE[1]]], 16, { paint: PAINT.corten }))
   const yc = BASE[1] + R_GLOBE + R_RING - 0.05
   const on = (th: number, ph: number): V3 => N(GLOBE[0] + R_GLOBE * Math.cos(ph) * Math.cos(th), yc + R_GLOBE * Math.sin(ph), GLOBE[1] + R_GLOBE * Math.cos(ph) * Math.sin(th))
   const RINGS = 5
   const th = (i: number) => (i * Math.PI) / RINGS + 0.3
   for (let i = 0; i < RINGS; i++) {
-    parts.push({ kind: 'pipe', id: `globe-ring-${i + 1}`, group: g, role: 'rust', r: R_RING, closed: true, points: Array.from({ length: 16 }, (_, j) => on(th(i), (j / 16) * Math.PI * 2)) })
+    parts.push({ kind: 'pipe', id: `globe-ring-${i + 1}`, group: g, role: 'rust', paint: PAINT.corten, r: R_RING, closed: true, points: Array.from({ length: 16 }, (_, j) => on(th(i), (j / 16) * Math.PI * 2)) })
   }
   const deg = Math.PI / 180
   for (const [k, i, a, b] of [[1, 0, -10, 45], [2, 2, -35, 25], [3, 3, 10, 55]] as const) {
-    parts.push(sheet(`globe-continent-${k}`, g, 'bluegrey', [on(th(i), a * deg), on(th(i + 1), a * deg), on(th(i + 1), b * deg), on(th(i), b * deg)], 0.04))
+    parts.push(paint(sheet(`globe-continent-${k}`, g, 'bluegrey', [on(th(i), a * deg), on(th(i + 1), a * deg), on(th(i + 1), b * deg), on(th(i), b * deg)], 0.04), PAINT.silver))
   }
-  // the reflecting pool east of the Domo, its long axis pointing at it (domo-tubes-fountain.webp): an upper basin
-  // spilling over its weir into a shallow lower one at its east end, 3 m clear of the plinth
-  parts.push(...basin('fountain', g, [5, 37, 19, 44], 0.8), ...basin('fountain-weir', g, [19, 37, 22.5, 44], 0.35, ['w']))
-  // the big rust stone disc standing on its edge, facing east, north-east of the Domo beyond the benches
-  parts.push(lathe('stone-disc', g, 'rust', N(-0.35, 2.3, 59), [[0, 0], [2.3, 0], [2.3, 0.7], [0, 0.7]], 20, { axis: N(1, 0, 0) }))
+  parts.push(...fountain())
+  // the big rust stone disc standing on its edge, facing east, north-west of the fountain
+  parts.push(lathe('stone-disc', g, 'rust', N(-0.35, 2.3, 59), [[0, 0], [2.3, 0], [2.3, 0.7], [0, 0.7]], 20, { axis: N(1, 0, 0), paint: PAINT.corten }))
   return parts
 }
 
 // ── P7 · the plazas, the paths and the Foro al aire libre ────────────────────────────────────────────────────────
 
-/** paving's top (m): every floor's, the forum's terraces above it */
+/** paving's top (m): every floor's, the forum's terraces above it; the red paving and the lawns lie on it, each 6 cm or
+ *  more over it (never flush) */
 const PAVE = 0.1
+const RED = PAVE + 0.06
+const LAWN = PAVE + 0.07
+/** a hedge's height and width */
+const HEDGE: [number, number] = [0.8, 0.5]
 /** the forum's centre (u, v), its floor's radius */
 const FORUM: V2 = [52, -85]
 
@@ -439,10 +557,43 @@ function ground(): Part[] {
     const [a0, a1] = [Math.PI + 0.25, 2 * Math.PI - 0.25]
     parts.push(floor(`forum-terrace-${k}`, g, 'concrete', [...arc(FORUM[0], FORUM[1], r1, r1, a0, a1, 14), ...arc(FORUM[0], FORUM[1], r0, r0, a1, a0, 14)], PAVE + 0.4 * k))
   }
+  // the red-brown paving: in front of the main box east of the globe's pool (entrance-globe-glass-box.webp), and the
+  // approach to the west box between its hedge beds (aerial-from-west-close.webp)
+  parts.push(paint(floor('paving-red-s', g, 'concrete', rectUV(-13.4, -34, 2.5, -25.1), RED), PAINT.redPave))
+  parts.push(paint(floor('paving-red-w', g, 'concrete', rectUV(-158, -11.6, -130.8, 4.1), RED), PAINT.redPave))
+  // the lawns: a ring round the Domo's foot (open where the tubes come in), strips along the north porch, the bed west of
+  // the globe's pool (its trees are the park's), the hedge beds either side of the west entrance and along the east gable
+  const lawn = (id: string, outline: V2[]) => parts.push(paint(floor(`lawn-${id}`, g, 'green', outline, LAWN), PAINT.grass))
+  const gapA = -Math.PI / 2
+  lawn('domo', [...arc(DOMO[0], DOMO[1], 11.8, 11.8, gapA + 0.32, gapA + 2 * Math.PI - 0.32, 40), ...arc(DOMO[0], DOMO[1], 8.4, 8.4, gapA + 2 * Math.PI - 0.32, gapA + 0.32, 40)])
+  lawn('n-1', rectUV(-88, 22.3, -22, 26))
+  lawn('n-2', rectUV(12, 22.3, 60, 26))
+  lawn('s-w', rectUV(-69, -46, -52, -22))
+  lawn('w-1', rectUV(-152, -27, -136, -15))
+  lawn('w-2', rectUV(-152, 7.5, -136, 19.5))
+  lawn('e', rectUV(127.5, -44, 135.5, -6))
+  // the low hedges round the west beds (all four sides, inside their edge) and along the east bed's path side
+  const hedge = (id: string, u0: number, v0: number, u1: number, v1: number) => parts.push(paint(box(`hedge-${id}`, g, 'green', [u0, v0, u1, v1], LAWN, HEDGE[0]), PAINT.hedge))
+  const [hw] = [HEDGE[1]]
+  for (const [k, [u0, v0, u1, v1]] of [[1, [-152, -27, -136, -15]], [2, [-152, 7.5, -136, 19.5]]] as const) {
+    hedge(`w${k}-s`, u0, v0, u1, v0 + hw)
+    hedge(`w${k}-n`, u0, v1 - hw, u1, v1)
+    hedge(`w${k}-w`, u0, v0 + hw, u0 + hw, v1 - hw)
+    hedge(`w${k}-e`, u1 - hw, v0 + hw, u1, v1 - hw)
+  }
+  hedge('e', 127.5, -44, 127.5 + hw, -6)
   return parts
 }
 
 // ── P8 · the street furniture ─────────────────────────────────────────────────────────────────────────────────────
+
+/** a round slatted corten bin (entrance-globe-glass-box.webp): its profile, 0.95 m, a flared rim and a domed lid */
+const BIN: [number, number][] = [[0, 0], [0.24, 0], [0.27, 0.78], [0.32, 0.84], [0.32, 0.9], [0.2, 0.97], [0, 0.99]]
+/** a topiary ball, 1 m across */
+const BALL: [number, number][] = Array.from({ length: 7 }, (_, j) => {
+  const a = -Math.PI / 2 + (j * Math.PI) / 6
+  return [Math.max(0, 0.5 * Math.cos(a)), 0.5 + 0.5 * Math.sin(a)]
+})
 
 function furniture(): Part[] {
   const g = 'P8'
@@ -452,56 +603,92 @@ function furniture(): Part[] {
   const post = (k: number): V2 => [-47.6 + (33.2 * k) / n, -35.9]
   for (let k = 0; k <= n; k++) {
     const [u, v] = post(k)
-    parts.push(lathe(`bollard-${k + 1}`, g, 'rust', N(u, 0, v), [[0.17, 0], [0.1, 0.95], [0, 0.95]], 4, { yaw: YAW_U + Math.PI / 4 }))
+    parts.push(lathe(`bollard-${k + 1}`, g, 'rust', N(u, 0, v), [[0.17, 0], [0.1, 0.95], [0, 0.95]], 4, { yaw: YAW_U + Math.PI / 4, paint: PAINT.corten }))
     if (k) {
       const [a, b] = [post(k - 1), post(k)]
       parts.push({ kind: 'pipe', id: `chain-${k}`, group: g, role: 'steel', r: 0.03, points: [N(a[0], 0.6, a[1]), N(b[0], 0.6, b[1])] })
     }
   }
-  // the corten "1" totem in front of the main box, east of the pool
-  parts.push(box('totem-1', g, 'rust', [-8.35, -28.7, -7.65, -28.35], 0, 3))
-  // topiary balls in white pots: a row between the pool and the nave's wall west of the box, three by the box
-  const pots: V2[] = [...Array.from({ length: 8 }, (_, k): V2 => [-46 + k * 2.5, -22]), [-3.2, -28.2], [-1.8, -29.6], [-0.4, -28.2]]
-  pots.forEach(([u, v], k) => {
-    parts.push(lathe(`pot-${k + 1}`, g, 'white', N(u, 0, v), [[0, 0], [0.26, 0], [0.38, 0.55], [0.42, 0.62], [0, 0.62]], 12))
-    const ball: [number, number][] = Array.from({ length: 7 }, (_, j) => {
-      const a = -Math.PI / 2 + (j * Math.PI) / 6
-      return [Math.max(0, 0.5 * Math.cos(a)), 0.5 + 0.5 * Math.sin(a)]
-    })
-    parts.push(lathe(`topiary-${k + 1}`, g, 'green', N(u, 0.5, v), ball, 10))
+  // the corten "1" totem in front of the main box, east of the pool, on the red paving
+  parts.push(paint(box('totem-1', g, 'rust', [-8.35, -28.7, -7.65, -28.35], RED, 3), PAINT.corten))
+  // topiary balls in white pots, on the paving: a row between the pool and the nave's wall west of the box, three by the
+  // box on the red paving, a pair either side of the west box's doors and of the east box's
+  const pots: [number, number, number][] = [
+    ...Array.from({ length: 8 }, (_, k): [number, number, number] => [-46 + k * 2.5, -22, PAVE]),
+    [-3.2, -28.2, RED], [-1.8, -29.6, RED], [-0.4, -28.2, RED],
+    [-132.4, -10.2, RED], [-132.4, 2.7, RED],
+    [123.5, -34.5, PAVE], [123.5, -19.5, PAVE],
+  ]
+  pots.forEach(([u, v, y], k) => {
+    parts.push(lathe(`pot-${k + 1}`, g, 'white', N(u, y, v), [[0, 0], [0.26, 0], [0.38, 0.55], [0.42, 0.62], [0, 0.62]], 12))
+    parts.push(lathe(`topiary-${k + 1}`, g, 'green', N(u, y + 0.5, v), BALL, 10, { paint: PAINT.hedge }))
   })
+  // round slatted corten bins on the paving: by the globe's pool, on the red paving, at the west box, by the ramp's
+  // foot, under the north porch, by the landing block, at the east box
+  const bins: [number, number, number][] = [
+    [-12.2, -36.6, PAVE], [1.6, -26.6, RED], [-49, -37.2, PAVE], [-140.5, -9.8, RED],
+    [31, 45.6, PAVE], [13.5, 19.6, PAVE], [-24, 27.5, PAVE], [123.5, -42, PAVE],
+  ]
+  bins.forEach(([u, v, y], k) => parts.push(lathe(`bin-${k + 1}`, g, 'rust', N(u, y, v), BIN, 10, { paint: PAINT.corten })))
+  // bushes in the beds: in the west hedge beds, the east bed, the lawn west of the globe's pool, round the Domo
+  const bushes: [number, number, number][] = [
+    [-148, -21, 1.0], [-141, -19.5, 0.8], [-147, 13.5, 1.0], [-140, 15, 0.8],
+    [130.5, -38, 0.9], [131.5, -26, 1.1], [130.5, -14, 0.9],
+    [-66, -26, 1.0], [-55.5, -29, 0.8],
+    [2.1, 44.1, 0.8], [-3.2, 53.3, 0.9], [-19.1, 44.1, 1.0],
+  ]
+  bushes.forEach(([u, v, r], k) => parts.push({ kind: 'rock', id: `bush-${k + 1}`, group: g, role: 'green', paint: PAINT.hedge, at: N(u, LAWN, v), r, seed: k + 3 }))
   // the row of tall flagpoles along the south-east walk (aerial-from-west-close)
   for (let k = 0; k < 15; k++) parts.push(lathe(`flagpole-${k + 1}`, g, 'white', N(20 + k * 6.4, 0, -45), [[0.12, 0], [0.07, 13], [0, 13]], 6))
-  // granite block benches in a row along the reflecting pool's north side
-  for (let k = 0; k < 4; k++) parts.push(box(`bench-${k + 1}`, g, 'concrete', [5.5 + k * 4, 46.4, 7.9 + k * 4, 47], 0, 0.45))
+  // granite block benches on the fountain's platform, along its north side (domo-tubes-fountain.webp)
+  for (let k = 0; k < 4; k++) parts.push(paint(box(`bench-${k + 1}`, g, 'concrete', [10.5 + k * 3, 53.4, 12.7 + k * 3, 54], FOUNT.top, 0.45), PAINT.granite))
   return parts
 }
 
 // ── the parts ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const PARTS: Part[] = [...shell(), ...bays(), ...entrances(), ...annexes(), ...domo(), ...water(), ...ground(), ...furniture()]
+export const PARTS: Part[] = [...shell(), ...roof(), ...entrances(), ...annexes(), ...domo(), ...water(), ...ground(), ...furniture()]
 
 // ── Nave Lewis's own rules ────────────────────────────────────────────────────────────────────────────────────────
 
 const byId = (parts: Part[], id: string) => parts.find((p) => p.id === id)
 const fmt = (q: V3) => `(${q.map((c) => c.toFixed(1)).join(', ')})`
 
-/** the bays tile the ridge, gable to gable, BAYS of them, without gaps or overlaps */
-function baysTile(parts: Part[]): string[] {
-  const spans = parts
-    .filter((p): p is Canopy => p.kind === 'canopy' && /^bay-\d+$/.test(p.id))
+/**
+ * The high shed's segments: SEGS gabled halls tiling it gable to gable without gaps or overlaps, each a symmetric
+ * (isosceles) gable (no section of its own: its ridge on its centre line, the same eaves both sides), alternating low
+ * and raised by RISE, each with its two roof sheets GAP over it (the user: "the roof is an isosceles triangle… the roofs
+ * alternate through the length").
+ */
+function segmentsAlternate(parts: Part[]): string[] {
+  const segs = parts
+    .filter((p): p is Hall => p.kind === 'hall' && /^nave-\d+$/.test(p.id))
     .map((p) => {
-      const us = p.corners.map((c) => UV(c[0], c[2])[0])
-      return [Math.min(...us), Math.max(...us), p.id] as const
+      const u = UV(p.at[0], p.at[1])[0]
+      return { p, u0: u - p.length / 2, u1: u + p.length / 2 }
     })
-    .sort((a, b) => a[0] - b[0])
+    .sort((a, b) => a.u0 - b.u0)
   const out: string[] = []
-  if (spans.length !== BAYS) out.push(`bays: ${spans.length} bay panels, not ${BAYS}`)
-  if (spans.length && (Math.abs(spans[0]![0] - UW) > 0.01 || Math.abs(spans[spans.length - 1]![1] - UE) > 0.01)) out.push(`bays: the panels run ${spans[0]![0].toFixed(2)}…${spans[spans.length - 1]![1].toFixed(2)}, not gable to gable`)
-  for (let k = 1; k < spans.length; k++) {
-    const gap = spans[k]![0] - spans[k - 1]![1]
-    if (Math.abs(gap) > 0.01) out.push(`bays: ${spans[k - 1]![2]} and ${spans[k]![2]} ${gap > 0 ? 'leave a gap of' : 'overlap by'} ${Math.abs(gap).toFixed(2)} m`)
-  }
+  if (segs.length !== SEGS) out.push(`roof: ${segs.length} segments, not ${SEGS}`)
+  if (segs.length && (Math.abs(segs[0]!.u0 - UW) > 0.01 || Math.abs(segs[segs.length - 1]!.u1 - UE) > 0.01)) out.push(`roof: the segments run ${segs[0]!.u0.toFixed(2)}…${segs[segs.length - 1]!.u1.toFixed(2)}, not gable to gable`)
+  segs.forEach(({ p, u0 }, k) => {
+    if (p.section || p.clerestory) out.push(`roof: ${p.id} isn't a plain symmetric gable`)
+    if (Math.abs(p.ridge - p.eaves - (RIDGE - EAVE)) > 0.01) out.push(`roof: ${p.id}'s pitch differs from the others'`)
+    if (k) {
+      const prev = segs[k - 1]!
+      const gap = u0 - prev.u1
+      if (Math.abs(gap) > 0.01) out.push(`roof: ${prev.p.id} and ${p.id} ${gap > 0 ? 'leave a gap of' : 'overlap by'} ${Math.abs(gap).toFixed(2)} m`)
+      if (Math.abs(Math.abs(p.ridge - prev.p.ridge) - RISE) > 0.01) out.push(`roof: ${prev.p.id} and ${p.id} don't alternate (ridges ${prev.p.ridge} and ${p.ridge})`)
+    }
+    for (const side of ['s', 'n']) {
+      const sh = byId(parts, `roof-${p.id.slice(5)}-${side}`)
+      if (sh?.kind !== 'canopy') out.push(`roof: ${p.id} has no ${side} sheet`)
+      else {
+        const ridge = sh.corners.map((c) => c[1]).reduce((a, b) => Math.max(a, b))
+        if (Math.abs(ridge - (p.ridge + GAP + SHEET)) > 0.01) out.push(`roof: ${sh.id} doesn't sit ${GAP} m over ${p.id}'s ridge`)
+      }
+    }
+  })
   return out
 }
 
@@ -509,7 +696,7 @@ function baysTile(parts: Part[]): string[] {
 function tubesLand(parts: Part[]): string[] {
   const out: string[] = []
   const block = byId(parts, 'landing-block')
-  const domes = ['domo', 'domo-plinth'].map((id) => byId(parts, id)).filter((p): p is Part => !!p)
+  const domes = ['domo'].map((id) => byId(parts, id)).filter((p): p is Part => !!p)
   for (const id of ['tube-lower', 'tube-upper']) {
     const t = byId(parts, id)
     if (t?.kind !== 'vessel' || !t.axis || !block) {
@@ -526,26 +713,23 @@ function tubesLand(parts: Part[]): string[] {
   return out
 }
 
-/** the clerestory's glass stops GAP short of the aisle's roof sheets under it and the bays' overhang over it */
+/** each segment's clerestory glass stops GAP short of the aisle's roof sheets under it and the high sheets over it */
 function clerestoryClear(parts: Part[]): string[] {
-  const glass = byId(parts, 'clerestory')
-  if (!glass) return []
-  const b = boundsOf(glass)
   const out: string[] = []
-  const sheets = parts.filter((p): p is Canopy => p.kind === 'canopy' && /^(aisle-roof|bay)-/.test(p.id))
-  // over its whole face: its bottom edge over the aisle's sheets, its top edge under the bays
-  for (let k = 0; k <= 40; k++) {
-    const u = UW + ((UE - UW) * k) / 40
-    for (const v of [VC + 0.01, VC + 0.29]) {
-      const [x, z] = P(u, v)
-      const low = b.min[1]
-      const high = b.max[1]
-      for (const s of sheets) {
-        const d0 = distanceTo(s, [x, low, z])
-        const d1 = distanceTo(s, [x, high, z])
-        if (Math.min(d0, d1) < GAP - 0.005) {
-          out.push(`clerestory: the glass comes ${Math.min(d0, d1).toFixed(3)} m from ${s.id} at u ${u.toFixed(1)} (it must stop ${GAP} m short)`)
-          return out
+  const sheets = parts.filter((p): p is Canopy => p.kind === 'canopy' && /^(aisle-roof-\d+|roof-\d+-n)$/.test(p.id))
+  for (const glass of parts) {
+    if (glass.kind !== 'box' || !/^clerestory-\d+$/.test(glass.id)) continue
+    const b = boundsOf(glass)
+    const [ua, ub] = [UV(b.min[0], b.min[2])[0], UV(b.max[0], b.max[2])[0]].sort((x, y) => x - y)
+    for (let k = 0; k <= 6; k++) {
+      for (const v of [VM + 0.01, VM + 0.29]) {
+        const [x, z] = P(ua! + 0.2 + ((ub! - ua! - 0.4) * k) / 6, v)
+        for (const s of sheets) {
+          const d = Math.min(distanceTo(s, [x, b.min[1], z]), distanceTo(s, [x, b.max[1], z]))
+          if (d < GAP - 0.005) {
+            out.push(`clerestory: ${glass.id} comes ${d.toFixed(3)} m from ${s.id} (it must stop ${GAP} m short)`)
+            return out
+          }
         }
       }
     }
@@ -555,13 +739,14 @@ function clerestoryClear(parts: Part[]): string[] {
 
 /** the parts the silhouette can't do without */
 const REQUIRED = [
-  'nave-high', 'nave-aisle', 'aisle-roof-1', 'porch-roof-1', 'roof-s-1', 'bay-1', 'bay-12', 'riser-2', 'fascia-1', 'clerestory',
+  'nave-1', 'nave-2', `nave-${SEGS}`, 'nave-aisle', 'aisle-roof-1', 'porch-roof-1', 'roof-1-s', 'roof-1-n', 'roof-2-s', 'riser-1-s', 'riser-1-n',
+  'ridge-1-s', 'fascia-1-s', 'fascia-1-n', 'clerestory-1',
   'entrance-s', 'entrance-w', 'entrance-e', 'crown-s-s', 'crown-w-w', 'crown-e-e', 'sign', 'banners-s', 'banners-e',
   'pabellon-2', 'annex', 'glass-box', 'chimney', 'chimney-ladder',
-  'domo', 'domo-plinth', 'tube-lower', 'tube-upper', 'landing-block',
-  'globe-base', 'globe-ring-1', 'water-globe', 'water-fountain', 'water-fountain-weir', 'stone-disc',
-  'plaza-north', 'plaza-south', 'plaza-nw', 'forum-floor', 'forum-terrace-1',
-  'bollard-1', 'chain-1', 'totem-1', 'pot-1', 'topiary-1',
+  'domo', 'tube-lower', 'tube-upper', 'landing-block',
+  'globe-base', 'globe-ring-1', 'water-globe', 'water-fountain', 'fountain-platform', 'fountain-ramp', 'fountain-weir', 'water-fountain-low', 'stone-disc',
+  'plaza-north', 'plaza-south', 'plaza-nw', 'forum-floor', 'forum-terrace-1', 'paving-red-s', 'lawn-domo', 'lawn-w-1', 'hedge-w1-s',
+  'bollard-1', 'chain-1', 'totem-1', 'pot-1', 'topiary-1', 'bin-1', 'bush-1', 'bench-1',
 ]
 
 /** Nave Lewis's spec for the kit's checkBlueprint: all eight groups, its site (the nave is 250 m long, its plazas reach
@@ -571,7 +756,7 @@ export const SPEC: BlueprintSpec = {
   required: REQUIRED,
   site: { x: [-170, 150], z: [-125, 130] },
   crossings: [],
-  rules: [baysTile, tubesLand, clerestoryClear],
+  rules: [segmentsAlternate, tubesLand, clerestoryClear],
   coplanar: true,
 }
 
