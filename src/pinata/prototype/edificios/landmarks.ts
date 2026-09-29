@@ -95,15 +95,15 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     roles: async () => ROLES,
     farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style; not placed in the park yet)
   auditorio: {
     key: 'auditorio',
-    name: 'Auditorio Banamex · I Maqueta',
-    variant: () => import('./auditorio/variants/i').then((m) => m.default),
+    name: 'Auditorio Banamex · L Mosaico',
+    variant: () => import('./auditorio/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.auditorio,
     fx: FX_SOURCES.auditorio,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./auditorio/variants/l/far').then((m) => m.farColor),
   },
 }
 

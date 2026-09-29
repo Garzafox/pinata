@@ -18,9 +18,10 @@
 //   drum (86 m radius, 17 m), then the donut's ring rising to 19 m and a flat inner field (the satellite's two dark
 //   lines are the drum's and the ring's steps). Its flat sides stand full height along the wings (u08: a tall grey wall
 //   over the shell, the whole wing's length).
-// - A FIN at each end of the rim (u02, u04, u08, u10): a tall concrete slab across the fan's side at the rim, its outer
-//   edge leaning over the rim and louvred, its face toward the rim's end carrying the "Auditorio Banamex" logo; the
-//   wing's open arch starts at its side.
+// - Two leaning wedges on each side (u02, the user's markup of 2026-09-29): the FIN, a concrete slab across the fan's
+//   side at the rim's end, its upright edge as high as the wing's crown (the arch springs from its corner), its outer
+//   edge leaning over the rim and louvred, its face carrying the "Auditorio Banamex" logo; and behind it, higher, the
+//   end of the fan's tall SIDE WALL over the wing, its louvred end leaning out over the arch.
 // - The ENTRANCE (u03, u06): a block on the axis from the drum out past the rim, trapezoidal (its louvred sides lean out),
 //   its full-height glass wall under a deep canopy whose fascia reaches OSM's notch.
 // - The STAGE HOUSE (u08, u09): the tall beige box at the fan's centre, its back on OSM's south edge (3.6 m behind the
@@ -35,14 +36,14 @@
 // the fan, its side wall, the stage house or its fin all along (a half vault draws no face there).
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { distanceTo } from '../kit/geometry'
-import type { Box, Canopy, Deck, Group, Hall, Part, Role, Sign, V2, V3, Vault, Vessel, Wall } from '../kit/parts'
+import type { Box, Canopy, Deck, Group, Hall, Part, Role, Sign, V2, V3, Vault, Vessel } from '../kit/parts'
 import { AXIS, CENTRE, FACE_E, FACE_W, HEIGHT, RIM, dirOf, latheAngle, polar, polar3, yawX, yawZ } from './info'
 
 /** the auditorio's groups (the anatomy's parts) */
 export type AuditorioGroup = 'B1' | 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7'
 export const GROUPS: Record<AuditorioGroup, string> = {
   B1: 'the fan: the rim wall and its skirt roof, the drum, the donut roof',
-  B2: 'the wings: a quarter-barrel shell along each flat side, and the side walls they lean on',
+  B2: 'the wings: a quarter-barrel shell along each flat side, the side walls they lean on, the yard blocks under their south arches',
   B3: 'the fins at the rim\'s two ends',
   B4: 'the signs: the logo on each fin, L1 and L2 under the wings\' arches',
   B5: 'the entrance: its block, its glass wall and its canopy',
@@ -74,12 +75,20 @@ const FIN_T = 3
 const WING_TO = FIN_A + 1
 const LEAN = 0.5
 const SETBACK = 4
+/** the yard's block under each wing's south arch: its height, and its reach from the wing's crown (the soffit is 1.9 m
+ *  up there, over its top) */
+const YARD_H = 1.8
+const YARD_REACH = 21.9
 /** the side walls: from inside the drum out into the fin, 6 cm shy of the fan's side (the drum's face stands proud of
- *  them, not flush), a parapet 0.4 m over the drum */
+ *  them, not flush), SIDE_H tall; each ends in the second wedge of u02: over the wing's crown (6 cm over it, so the
+ *  crown's side stays covered) its end leans out from PROW_FOOT to PROW_TIP along the side, louvred */
 const SIDE_FROM = 84
 const SIDE_T = 1.24
 const SIDE_GAP = 0.06
-const SIDE_H = DRUM_TOP + 0.4
+const SIDE_H = 18.5
+const PROW_Y = WING_RISE + 0.06
+const PROW_FOOT = 91
+const PROW_TIP = 96
 
 /** the entrance: from inside the drum to its glass, then the canopy out to OSM's notch */
 const ENT_BACK = 84
@@ -113,6 +122,8 @@ const PAINT = {
   /** the fins' and the entrance's pale concrete panels */
   concrete: '#cbc9c2',
   entrance: '#d9d4c8',
+  /** the yard blocks' grey grilles */
+  yard: '#8f9394',
   /** the dark green fritted glass */
   glass: '#3f6a66',
   /** the stage house's beige and its white frieze */
@@ -155,9 +166,9 @@ function sector(r0: number, r1: number, b0: number, b1: number, step = 2): V2[] 
 function fan(): Part[] {
   return [
     // the outer wall and the skirt rising to the drum (its top under the drum is hidden)
-    paint(fanPart('rim', 'B1', 'grey', [[0, 0], [RIM, 0], [RIM, WALL_H], [DRUM_R, SKIRT_TOP], [0, SKIRT_TOP]], 24), PAINT.metal),
-    paint(fanPart('drum', 'B1', 'grey', [[0, SKIRT_TOP], [DRUM_R, SKIRT_TOP], [DRUM_R, DRUM_TOP], [0, DRUM_TOP]], 24), PAINT.drum),
-    paint(fanPart('roof', 'B1', 'bluegrey', [[0, DRUM_TOP], [DRUM_R, DRUM_TOP], [RING_R, RING_TOP], [RING_R, FIELD_TOP], [0, FIELD_TOP]], 24), PAINT.roof),
+    paint(fanPart('rim', 'B1', 'grey', [[0, 0], [RIM, 0], [RIM, WALL_H], [DRUM_R, SKIRT_TOP], [0, SKIRT_TOP]], 40), PAINT.metal),
+    paint(fanPart('drum', 'B1', 'grey', [[0, SKIRT_TOP], [DRUM_R, SKIRT_TOP], [DRUM_R, DRUM_TOP], [0, DRUM_TOP]], 40), PAINT.drum),
+    paint(fanPart('roof', 'B1', 'bluegrey', [[0, DRUM_TOP], [DRUM_R, DRUM_TOP], [RING_R, RING_TOP], [RING_R, FIELD_TOP], [0, FIELD_TOP]], 40), PAINT.roof),
   ]
 }
 
@@ -172,18 +183,33 @@ function wings(): Part[] {
       kind: 'vault', id: `wing-${w.side}`, group: 'B2', role: 'white', at: f.at(mid, -INSET), yaw: yawX(f.n),
       length: WING_TO - w.from, span: 2 * (w.width + INSET), rise: WING_RISE, thick: 0.6, lean: LEAN, setback: SETBACK, ribs: 0, half: true,
     }
-    const x = -SIDE_GAP - SIDE_T / 2
-    const side: Wall = { kind: 'wall', id: `side-${w.side}`, group: 'B2', role: 'grey', from: f.at(SIDE_FROM, x), to: f.at(WING_TO, x), height: SIDE_H, thick: SIDE_T, rail: 0 }
-    out.push(paint(shell, PAINT.shell), paint(side, PAINT.drum))
+    // the side wall's elevation along the side (x: along it from its middle), extruded across its thickness
+    const m = (SIDE_FROM + WING_TO) / 2
+    const section: V2[] = [[SIDE_FROM - m, 0], [WING_TO - m, 0], [WING_TO - m, PROW_Y], [PROW_FOOT - m, PROW_Y], [PROW_TIP - m, SIDE_H], [SIDE_FROM - m, SIDE_H]]
+    const side: Hall = {
+      kind: 'hall', id: `side-${w.side}`, group: 'B2', role: 'grey', at: f.at(m, -SIDE_GAP - SIDE_T / 2), yaw: yawX(f.d),
+      length: SIDE_T, width: WING_TO - SIDE_FROM, eaves: PROW_Y, ridge: SIDE_H, section,
+    }
+    // the south arch's alcove, a pocket where the stage house's side cuts across the fan's at 53° (the walker wedged in
+    // it): the service yard's block fills it (u09: the wings' south ends open on the fenced yard), 1.8 m tall (over a
+    // step or a jump), its top under the soffit to within YARD_REACH of the foot, set 6 cm inside the leaning arch
+    const a0 = w.from + LEAN + 0.06
+    const a1 = w.from + LEAN + SETBACK
+    const [yx, yz] = f.at((a0 + a1) / 2, (YARD_REACH - INSET) / 2)
+    const yard: Box = { kind: 'box', id: `yard-${w.side}`, group: 'B2', role: 'grey', at: [yx, 0, yz], size: [YARD_REACH + INSET, YARD_H, a1 - a0], yaw: yawX(f.n) }
+    out.push(paint(shell, PAINT.shell), paint(side, PAINT.drum), paint(yard, PAINT.yard))
   }
   return out
 }
 
 // ── B3 · the fins ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** a fin's section across the fan's side (x outward, y up): 10 m at its foot, its outer edge leaning 10 m further over
- *  the rim, its top rising from the crown's side to the tip; it reaches 1 m past the side, over the wing's crown */
-const FIN: V2[] = [[-9, 0], [1, 0], [1, 18.2], [-19, 20.5]]
+/** a fin's section across the fan's side (x outward, y up): 9.5 m at its foot, its outer edge leaning 10 m further over
+ *  the rim; its upright edge (0.5 m past the side, over the wing's crown) stands as high as the crown, where the arch
+ *  springs from its corner (u02), and its top rises from there to the leaning tip */
+const FIN_TOP = WING_RISE + 0.4
+const FIN_TIP = 16.5
+const FIN: V2[] = [[-9, 0], [0.5, 0], [0.5, FIN_TOP], [-19, FIN_TIP]]
 
 function fins(): Part[] {
   return WINGS.map((w) => {
@@ -191,7 +217,7 @@ function fins(): Part[] {
     // the section's x runs away from the fan: across the side, outward
     const fin: Hall = {
       kind: 'hall', id: `fin-${w.side}`, group: 'B3', role: 'concrete', at: f.at(FIN_A + FIN_T / 2, 0), yaw: yawX(f.n),
-      length: FIN_T, width: 38, eaves: 18.2, ridge: 20.5, section: FIN,
+      length: FIN_T, width: 38, eaves: FIN_TOP, ridge: FIN_TIP, section: FIN,
     }
     return paint(fin, PAINT.concrete)
   })
@@ -205,7 +231,7 @@ function signs(): Part[] {
     const f = sideFrame(w.face, w.out)
     const up = (p: V2, y: number): V3 => [p[0], y, p[1]]
     // the logo on the fin's face toward the rim's end, over its broad part
-    const logo: Sign = { kind: 'sign', id: `logo-${w.side}`, group: 'B4', role: 'white', text: 'Auditorio Banamex', at: up(f.at(FIN_A + FIN_T, -7), 11.5), yaw: yawZ(f.d), size: [11, 5] }
+    const logo: Sign = { kind: 'sign', id: `logo-${w.side}`, group: 'B4', role: 'white', text: 'Auditorio Banamex', at: up(f.at(FIN_A + FIN_T, -7), 10), yaw: yawZ(f.d), size: [11, 5] }
     // L1 / L2 on the glazed wall under the wing's arch, beside its door
     const glass = WING_TO - LEAN - SETBACK
     const bay: Sign = { kind: 'sign', id: `bay-${w.side}`, group: 'B4', role: 'white', text: w.sign, at: up(f.at(glass, 9 - INSET), 4.8), yaw: yawZ(f.d), size: [4.2, 3.4] }
@@ -223,11 +249,12 @@ function entrance(): Part[] {
   // the block's section across the axis: its sides lean out, 30 m at the ground to 35.5 m at the top
   const section: V2[] = [[-ENT_HALF0, 0], [ENT_HALF0, 0], [ENT_HALF1, ENT_H], [-ENT_HALF1, ENT_H]]
   const block: Hall = { kind: 'hall', id: 'entrance', group: 'B5', role: 'concrete', at: along((ENT_BACK + ENT_GLASS) / 2), yaw, length: ENT_GLASS - ENT_BACK, width: 2 * ENT_HALF1, eaves: ENT_H, ridge: ENT_H, section }
-  // the canopy: the block's top from CANOPY_BASE up, out over the glass to OSM's notch (it laps 0.2 m onto the block)
+  // the canopy: the block's top from CANOPY_BASE up, out over the glass to OSM's notch, butting the block's face (a lap
+  // would put its leaning sides and its top in the block's planes: they'd flicker)
   const h0 = ENT_HALF0 + ((ENT_HALF1 - ENT_HALF0) * CANOPY_BASE) / ENT_H
   const canopy: Hall = {
-    kind: 'hall', id: 'entrance-canopy', group: 'B5', role: 'concrete', at: along((ENT_GLASS - 0.2 + ENT_FRONT) / 2), base: CANOPY_BASE, yaw,
-    length: ENT_FRONT - ENT_GLASS + 0.2, width: 2 * ENT_HALF1, eaves: ENT_H - CANOPY_BASE, ridge: ENT_H - CANOPY_BASE,
+    kind: 'hall', id: 'entrance-canopy', group: 'B5', role: 'concrete', at: along((ENT_GLASS + ENT_FRONT) / 2), base: CANOPY_BASE, yaw,
+    length: ENT_FRONT - ENT_GLASS, width: 2 * ENT_HALF1, eaves: ENT_H - CANOPY_BASE, ridge: ENT_H - CANOPY_BASE,
     section: [[-h0, 0], [h0, 0], [ENT_HALF1, ENT_H - CANOPY_BASE], [-ENT_HALF1, ENT_H - CANOPY_BASE]],
   }
   // the glass wall: 6 cm proud of the block's face, 6 cm under the canopy
@@ -329,7 +356,7 @@ function wingsSetIn(parts: Part[]): string[] {
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'rim', 'drum', 'roof',
-  'wing-w', 'wing-e', 'side-w', 'side-e',
+  'wing-w', 'wing-e', 'side-w', 'side-e', 'yard-w', 'yard-e',
   'fin-w', 'fin-e',
   'logo-w', 'logo-e', 'bay-w', 'bay-e',
   'entrance', 'entrance-canopy', 'entrance-glass',

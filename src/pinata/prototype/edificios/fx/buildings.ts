@@ -80,6 +80,26 @@ function naveLewisLight(p: FxPartInfo): LightSpec {
   return { light: LIGHT.NONE, glass: GLASS.OFF }
 }
 
+/** the Auditorio Banamex at night, after the user's night photos (u10: the whole fan washed blue, the canopy lit warm
+ *  white; u04: the fins washed magenta, their logos lit) and the user's ask for more colours than one wash (2026-09-29):
+ *  the outer wall and skirt blue, the drum's band bright aqua over them, the fins magenta, the side walls' leaning ends
+ *  pink, the wings' cream shells a soft aqua; the entrance's canopy white over its warm glass; the logos and L1 / L2
+ *  glowing; the roof, the stage house and the sails dark (the frieze a faint white); lamplight on the plaza */
+function auditorioLight(p: FxPartInfo): LightSpec {
+  const id = p.id
+  if (p.kind === 'sign') return { light: LIGHT.SIGN }
+  if (id === 'rim') return tinted({ light: LIGHT.UPLIGHT, strength: 1.0 }, TINT.BLUE)
+  if (id === 'drum') return tinted({ light: LIGHT.UPLIGHT, strength: 1.2 }, TINT.AQUA)
+  if (id.startsWith('fin-')) return tinted({ light: LIGHT.UPLIGHT, strength: 1.25 }, TINT.MAGENTA)
+  if (id.startsWith('side-')) return tinted({ light: LIGHT.UPLIGHT, strength: 0.9 }, TINT.PINK)
+  if (id.startsWith('wing-')) return { ...tinted({ light: LIGHT.UPLIGHT, strength: 0.5 }, TINT.AQUA), glass: GLASS.OFF }
+  if (id === 'entrance' || id === 'entrance-canopy') return tinted({ light: LIGHT.UPLIGHT, strength: 1.1 }, TINT.WHITE)
+  if (id === 'entrance-glass') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.9 }
+  if (id === 'stage-frieze') return tinted({ light: LIGHT.UPLIGHT, strength: 0.3 }, TINT.WHITE)
+  if (id === 'plaza' || id.startsWith('band-')) return { light: LIGHT.GROUND }
+  return { light: LIGHT.NONE, glass: GLASS.OFF }
+}
+
 export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
   horno3: () =>
     import('../horno3/blueprint').then(({ PARTS }) => ({
@@ -124,13 +144,13 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: false,
       front: [-0.11, 0.99],
     })),
-  // (registered with the default lighting until its night plan is made; its front, the entrance, faces north up its axis)
+  // (its front, the entrance, faces north up its axis)
   auditorio: () =>
     import('../auditorio/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: auditorioLight,
+      lamps: true,
       front: [-0.15, -0.99],
     })),
 }

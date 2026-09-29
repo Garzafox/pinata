@@ -101,8 +101,13 @@ a photo; **[SAT]** read off the satellite crop; **[?]** a guess.
 - **The fan's flat sides** stand full height along the wings (u08): a side wall from the drum out into the fin, 17.4 m.
 - **The fan's section:** the outer wall 7 m at 96.3 m; the skirt to 11 m at the drum (86 m); the drum 17 m; the donut's
   ring to 19 m at 72 m; the inner field 19.8 m. It's the kit's `vessel` with `sweep`.
-- **The fins** stand across each side at 95.5–98.5 m from the centre: 10 m wide at the foot, leaning to 20 m at the top
-  (18.2–20.5 m tall), 3 m thick.
+- **Two leaning wedges per side** (u02; the user, 2026-09-29: "the triangles in each side" weren't placed right):
+  - **the fin**, across each side at 95.5–98.5 m from the centre: 9.5 m wide at the foot, leaning to 19.5 m at the top;
+    its upright edge as high as the wing's crown (14.4 m), the arch springing from its corner, its tip 16.5 m; 3 m thick.
+  - **the side wall's end**, higher and behind it: the wall (18.5 m) stops over the wing's crown, its louvred end leaning
+    out from 91 m (at the crown) to 96 m (at its top).
+- **The yard blocks:** a 1.8 m grey block fills each wing's south arch, where the stage house cuts across the fan's side
+  at 53° and made a pocket the walker wedged in (u09: the south ends open on the fenced service yard).
 - **The entrance** runs 84 → 102.7 m (the glass) → 105.8 m (the canopy's fascia): 30 → 35.5 m wide, 14 m tall, the
   canopy from 6.5 m.
 - **The stage house** is 44 × 30 × 27 m, its back 3.6 m behind the centre, with a frieze 2.9 m deep standing 0.4 m proud.
