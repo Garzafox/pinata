@@ -45,9 +45,16 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
   },
 }
 
-/** the LOD: the near version within NEAR m of the camera (back to far past NEAR + LOD_HYST), built once the camera
- *  comes within PREFETCH, dropped again past DROP; the hand-over's dither takes LOD_FADE s */
-export const LOD = { NEAR: 250, HYST: 25, PREFETCH: 420, DROP: 760, FADE: 0.45 }
+/** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
+ *  within PREFETCH, dropped again past DROP; the hand-over's dither takes FADE s. With the baked impostor (./impostor.ts)
+ *  the near version's range is NEAR_IMPOSTOR (the impostor stands in beyond it out to the fog); without it (while it
+ *  bakes, on a phone short of memory, ?impostor=0) the geometric far version, from NEAR. The near version is also built
+ *  once, IDLE ms after the page settles, to bake the impostor from, and dropped again if the camera is past PREFETCH;
+ *  the far version hands over to the impostor in SWAP s. */
+export const LOD = { NEAR: 250, NEAR_IMPOSTOR: 250, HYST: 25, PREFETCH: 420, DROP: 760, FADE: 0.45, IDLE: 300, SWAP: 0.8 }
+
+/** the page may bake impostors (?impostor=0: the geometric far version only) */
+export const impostorsWanted = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('impostor') !== '0'
 
 /** a landmark's footprint on the ground, in its own frame: a mask at `cell` m over its parts' plan bounds */
 export interface Footprint {
