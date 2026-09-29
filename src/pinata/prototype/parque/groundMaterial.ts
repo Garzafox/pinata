@@ -5,8 +5,11 @@
 // straw colours, the ground under trees darkens toward soil. Outside the map, the city's ground is plain grey card. The
 // far colour (what everything fades to with distance) follows the same edges: once the far swatches are baked
 // (swatches.ts: this same shader in bake mode, photographing each surface), it is those swatches, mixed by the maps.
+// The terrain's copy (terrain.tsx) builds its own vertices: each is a place on a quadtree node's grid (cdlod.ts), slid
+// toward the coarser grids by distance and lifted to the height map, and each pixel takes its normal from that map.
 import * as THREE from 'three'
 import { type FlatKey, leafMaterial } from '../jardin/leafGround'
+import { EYE_HEIGHT, HOLE, LEAF, MORPH, PATCH, RANGE, ROOT, SKIRT } from './cdlod'
 import { AREA_RANGE, LINE_RANGE } from './fields'
 import { type GroundMap, PATH_HALF, ROAD_HALF } from './groundMap'
 import type { Look } from './looks/types'
@@ -27,6 +30,8 @@ export interface ParkGroundUniforms {
 
 export interface ParkGround {
   ground: THREE.MeshStandardMaterial
+  /** the same paper on the terrain's patches (terrain.tsx): the vertices placed on the GPU (PARK_TERRAIN) */
+  terrain: THREE.MeshStandardMaterial
   uniforms: ParkGroundUniforms
   /** the same shader in bake mode: albedo only, no fade, one surface forced (by setSurface, an index of SURFACES) */
   bake: THREE.MeshStandardMaterial
@@ -179,6 +184,53 @@ const SURFACES = /* glsl */ `
   #endif
 `
 
+const f1 = (v: number) => v.toFixed(1)
+
+/** the terrain's vertex header: the node each instance draws, the height map, and cdlod.ts' `morph` */
+const TERRAIN_HEAD = /* glsl */ `
+  attribute vec4 aNode; // x0, z0, size, level
+  uniform sampler2D uHeight;
+  uniform vec4 uHRect;
+  uniform float uRange[${RANGE.length}];
+  float parkH(vec2 xz) { return textureLod(uHeight, (xz - uHRect.xy) / uHRect.zw, 0.0).r; }
+  // cdlod.ts' morph, line for line: from the node's own level up to three more, the distance from where the vertex has
+  // got to sets how far that level's odd vertices slide onto their even neighbours; once all the way, on to the next
+  // level's grid. The origin chunk's edge (the collar's vertices) never slides. Returns the place and the grid's
+  // spacing there.
+  vec3 parkMorph(vec2 p, float level) {
+    vec2 q = p;
+    float c = ${f1(LEAF / PATCH)} * exp2(level);
+    float cEff = c;
+    if (abs(max(abs(p.x), abs(p.y)) - ${f1(HOLE)}) < 0.01) return vec3(q, cEff);
+    int l0 = int(level + 0.5);
+    int top = min(l0 + 3, ${RANGE.length - 1});
+    for (int l = l0; l <= top; l++) {
+      float r = uRange[l];
+      float d = length(vec3(q.x - cameraPosition.x, cameraPosition.y * ${EYE_HEIGHT.toFixed(2)}, q.y - cameraPosition.z));
+      float m = clamp((d - ${MORPH.toFixed(2)} * r) / (${(1 - MORPH).toFixed(2)} * r), 0.0, 1.0);
+      cEff = c * (1.0 + m);
+      if (m <= 0.0) break;
+      q -= mod(floor((q - vec2(${f1(ROOT.x0)}, ${f1(ROOT.z0)})) / c + 0.5), 2.0) * m * c;
+      if (m < 1.0) break;
+      c *= 2.0;
+    }
+    return vec3(q, cEff);
+  }
+`
+
+/** in place of three's normal and position: the vertex's place, slid and lifted (the skirt row hung below) */
+const TERRAIN_BODY = /* glsl */ `
+  float parkCell = aNode.z / ${f1(PATCH)};
+  vec3 parkM = parkMorph(aNode.xy + position.xz * parkCell, aNode.w);
+  vec2 parkXZ = parkM.xy;
+  float parkE = max(parkM.z, 2.0);
+  vec3 objectNormal = normalize(vec3(parkH(parkXZ - vec2(parkE, 0.0)) - parkH(parkXZ + vec2(parkE, 0.0)), 2.0 * parkE, parkH(parkXZ - vec2(0.0, parkE)) - parkH(parkXZ + vec2(0.0, parkE))));
+  vec3 parkPos = vec3(parkXZ.x, parkH(parkXZ) - position.y * ${f1(SKIRT)}, parkXZ.y);
+  #ifdef USE_TANGENT
+  vec3 objectTangent = vec3(1.0, 0.0, 0.0);
+  #endif
+`
+
 /** a stand-in for the swatches until the bake lands (never shown: uSwatchOn is 0 till then), one texel a layer */
 function placeholder() {
   const t = new THREE.DataArrayTexture(new Uint8Array(4 * LAYERS.length).fill(128), 1, 1, LAYERS.length)
@@ -199,22 +251,30 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     uSwatchOn: { value: 0 },
     uSurface: { value: 0 },
   }
-  const make = (bake: boolean) => {
+  const range = { value: [...RANGE] }
+  const make = (kind: 'ground' | 'bake' | 'terrain') => {
     const m = leafMaterial(flat).material
     const base = m.onBeforeCompile
     m.onBeforeCompile = (shader, renderer) => {
       base.call(m, shader, renderer)
       Object.assign(shader.uniforms, uniforms)
       shader.fragmentShader = patch(shader.fragmentShader, look)
+      if (kind !== 'terrain') return
+      shader.uniforms.uRange = range
+      shader.vertexShader = terrainVertex(shader.vertexShader)
+      shader.fragmentShader = terrainFragment(shader.fragmentShader)
     }
-    if (bake) m.defines = { PARK_BAKE: '' }
-    m.customProgramCacheKey = () => `parque-ground-${bake ? 'bake-' : ''}${flat}-${look.name}`
+    if (kind === 'bake') m.defines = { PARK_BAKE: '' }
+    if (kind === 'terrain') m.defines = { PARK_TERRAIN: '' }
+    m.customProgramCacheKey = () => `parque-ground-${kind}-${flat}-${look.name}`
     return m
   }
-  const ground = make(false)
-  const bake = make(true)
+  const ground = make('ground')
+  const bake = make('bake')
+  const terrain = make('terrain')
   return {
     ground,
+    terrain,
     uniforms,
     bake,
     setSurface: (k) => void (uniforms.uSurface.value = k),
@@ -224,6 +284,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     },
     dispose: () => {
       ground.dispose()
+      terrain.dispose()
       bake.dispose()
       blank.dispose()
     },
@@ -248,4 +309,28 @@ function patch(f: string, look: Look) {
   // bake mode's output is the albedo, unlit (the scene's lights and the time of day light the swatches where they're drawn)
   const OUT = '#include <opaque_fragment>'
   return swap(f, OUT, `#ifdef PARK_BAKE\ngl_FragColor = vec4(diffuseColor.rgb, 1.0);\n#else\n${OUT}\n#endif`)
+}
+
+/** the terrain's vertices (leafGround's vertex shader, after its own patch): three's object normal and position become
+ * the node's slid and lifted vertex; leafGround's lines after '#include <begin_vertex>' (vWPos, vWN) stay after it */
+function terrainVertex(v: string) {
+  const need = (a: string) => {
+    if (!v.includes(a)) throw new Error(`parkGroundMaterial: anchor ${JSON.stringify(a)} not found in the terrain's vertex shader`)
+  }
+  for (const a of ['#include <common>', '#include <beginnormal_vertex>', '#include <begin_vertex>']) need(a)
+  return v
+    .replace('#include <common>', `#include <common>\n${TERRAIN_HEAD}`)
+    .replace('#include <beginnormal_vertex>', TERRAIN_BODY)
+    .replace('#include <begin_vertex>', 'vec3 transformed = parkPos;')
+}
+
+/** the terrain's pixels take their normal from the height map (±2 m, its own cell), so the far ground is shaded by its
+ * real shape rather than by the coarse grid it's drawn on */
+function terrainFragment(f: string) {
+  f = swap(f, 'void main() {', `uniform sampler2D uHeight;\nuniform vec4 uHRect;\nfloat parkH(vec2 xz) { return texture2D(uHeight, (xz - uHRect.xy) / uHRect.zw).r; }\nvoid main() {`)
+  return swap(
+    f,
+    'vec3 N = vWN;',
+    'vec3 N = normalize(vec3(parkH(vWPos.xz - vec2(2.0, 0.0)) - parkH(vWPos.xz + vec2(2.0, 0.0)), 4.0, parkH(vWPos.xz - vec2(0.0, 2.0)) - parkH(vWPos.xz + vec2(0.0, 2.0))));',
+  )
 }

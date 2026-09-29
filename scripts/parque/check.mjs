@@ -508,6 +508,192 @@ try {
     assert.equal(inner, 88 * 4)
     assert.equal(outer, 32 * 4)
   })
+  // ── cdlod.ts ────────────────────────────────────────────────────────────────────────────────────────────────────
+  const Cd = await load('/src/pinata/prototype/parque/cdlod.ts')
+  const park0 = JSON.parse(fs.readFileSync('src/pinata/prototype/parque/data/park.json', 'utf8'))
+  const all = () => true
+  await check('cdlod: the root covers the drawn area, and the origin chunk is a union of leaves', () => {
+    const b = park0.bounds
+    assert.ok(Cd.ROOT.x0 <= b.x0 && Cd.ROOT.z0 <= b.z0 && Cd.ROOT.x0 + Cd.ROOT.size >= b.x1 && Cd.ROOT.z0 + Cd.ROOT.size >= b.z1)
+    assert.equal((-Cd.HOLE - Cd.ROOT.x0) % Cd.LEAF, 0)
+    assert.equal((-Cd.HOLE - Cd.ROOT.z0) % Cd.LEAF, 0)
+  })
+  await check('cdlod: nodes tile the drawn area without overlap, skip the origin chunk, finest near the camera', () => {
+    const nodes = Cd.select({ x: 300, y: 2, z: 400 }, park0.bounds, all, [])
+    for (const n of nodes) assert.ok(!(n.x0 >= -Cd.HOLE && n.x0 + n.size <= Cd.HOLE && n.z0 >= -Cd.HOLE && n.z0 + n.size <= Cd.HOLE), 'a node in the hole')
+    const near = nodes.find((n) => 300 >= n.x0 && 300 < n.x0 + n.size && 400 >= n.z0 && 400 < n.z0 + n.size)
+    assert.equal(near.size, Cd.LEAF)
+    // every point of the bounds (outside the hole) is in exactly one node
+    for (let k = 0; k < 300; k++) {
+      const x = park0.bounds.x0 + ((k * 131) % (park0.bounds.x1 - park0.bounds.x0))
+      const z = park0.bounds.z0 + ((k * 71) % (park0.bounds.z1 - park0.bounds.z0))
+      if (Math.max(Math.abs(x), Math.abs(z)) < Cd.HOLE) continue
+      assert.equal(nodes.filter((n) => x >= n.x0 && x < n.x0 + n.size && z >= n.z0 && z < n.z0 + n.size).length, 1, `${x},${z}`)
+    }
+    // round the origin chunk, the 12 rim leaves, from anywhere
+    for (const cam of [{ x: 300, y: 2, z: 400 }, { x: 0, y: 2, z: 0 }, { x: -300, y: 700, z: 900 }]) {
+      const rim = Cd.select(cam, park0.bounds, all, []).filter(Cd.rimmed)
+      assert.equal(rim.length, 12, JSON.stringify(cam))
+      assert.ok(rim.every((n) => n.size === Cd.LEAF))
+    }
+  })
+  // the page's camera (45° tall, 16:9 at most, 4 km deep) at many places, heights, headings and pitches
+  const views = (() => {
+    const cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 4000)
+    cam.rotation.order = 'YXZ'
+    const box = new THREE.Box3()
+    const out = []
+    for (let x = -1800; x <= 1100; x += 150)
+      for (let z = -550; z <= 1500; z += 150)
+        for (const y of [1.7, 4, 40, 240, 700])
+          for (let a = 0; a < 12; a++)
+            for (const pitch of [0.1, -0.05, -0.4, -1.2]) {
+              cam.position.set(x, y, z)
+              cam.rotation.set(pitch, (a / 12) * Math.PI * 2, 0)
+              cam.updateMatrixWorld()
+              const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+              // the park's heights, with a margin
+              const visible = (n) => fr.intersectsBox(box.set(new THREE.Vector3(n.x0, -2.5 - Cd.SKIRT, n.z0), new THREE.Vector3(n.x0 + n.size, 1.5, n.z0 + n.size)))
+              out.push({ cam: { x, y, z }, yaw: a * 30, pitch, visible })
+            }
+    return out
+  })()
+  await check('cdlod: the triangle budget holds in every view (ground, rim skirt and collar: 45k or fewer)', async () => {
+    const Co = await load('/src/pinata/prototype/parque/collar.ts')
+    const collar = Co.collarGeometry(dry, Hh.normalFn(dry)).index.count / 3
+    let worst = 0
+    let at = null
+    for (const v of views) {
+      const nodes = Cd.select(v.cam, park0.bounds, v.visible, [])
+      const tris = (nodes.length * Cd.GRID_INDEX + nodes.filter(Cd.rimmed).length * Cd.SKIRT_INDEX) / 3 + collar
+      if (tris > worst) [worst, at] = [tris, v]
+    }
+    console.log(`     worst ${worst} triangles over ${views.length} views, at ${JSON.stringify(at.cam)} heading ${at.yaw}° pitch ${at.pitch}`)
+    assert.ok(worst <= 45000, `${worst} at ${JSON.stringify(at.cam)}`)
+  })
+  // every vertex of a node, slid as the shader slides it: [original x, z, slid x, z, the grid's spacing there]
+  const slid = (n, cam) => {
+    const out = []
+    const c = n.size / Cd.PATCH
+    const q = { x: 0, z: 0, c: 0 }
+    for (let j = 0; j <= Cd.PATCH; j++)
+      for (let i = 0; i <= Cd.PATCH; i++) {
+        Cd.morph(n.x0 + i * c, n.z0 + j * c, n.level, cam, q)
+        out.push([n.x0 + i * c, n.z0 + j * c, q.x, q.z, q.c])
+      }
+    return out
+  }
+  // the same set of places (and spacings, which sink the ground by the water: the same height too), within tol
+  const samePlaces = (a, b, tol, what) => {
+    for (const [p, q, from] of [[a, b, 'a'], [b, a, 'b']])
+      for (const u of p) assert.ok(q.some((w) => Math.abs(u[0] - w[0]) <= tol && Math.abs(u[1] - w[1]) <= tol && Math.abs(u[2] - w[2]) <= tol * 10), `${what}: ${from}'s (${u[0].toFixed(3)}, ${u[1].toFixed(3)}, spacing ${u[2].toFixed(3)}) has no match`)
+  }
+  const flyCams = [{ x: 300, y: 2, z: 400 }, { x: -600, y: 40, z: 500 }, { x: -1000, y: 1.7, z: 300 }, { x: 0, y: 3, z: 40 }, { x: 70, y: 1.7, z: -20 }, { x: -300, y: 700, z: 900 }]
+  await check('cdlod: levels meet exactly — along every shared edge both sides slide to the same places (no cracks)', () => {
+    let edges = 0
+    for (const cam of flyCams) {
+      const nodes = Cd.select(cam, park0.bounds, all, [])
+      const verts = nodes.map((n) => slid(n, cam))
+      for (let a = 0; a < nodes.length; a++)
+        for (let b = 0; b < nodes.length; b++) {
+          const A = nodes[a]
+          const B = nodes[b]
+          if (Cd.rimmed(A) || Cd.rimmed(B)) continue
+          // B east of A (x) or north of A (z): the shared stretch of the line between them
+          for (const [ax, bx] of [['x0', 'z0'], ['z0', 'x0']]) {
+            if (A[ax] + A.size !== B[ax]) continue
+            const lo = Math.max(A[bx], B[bx])
+            const hi = Math.min(A[bx] + A.size, B[bx] + B.size)
+            if (hi <= lo) continue
+            const k = ax === 'x0' ? 0 : 1
+            const on = (vs) => vs.filter((v) => v[k] === A[ax] + A.size && v[1 - k] >= lo && v[1 - k] <= hi).map((v) => [v[2], v[3], v[4]])
+            samePlaces(on(verts[a]), on(verts[b]), 1e-6, `${JSON.stringify(cam)} ${JSON.stringify(A)} | ${JSON.stringify(B)}`)
+            edges++
+          }
+        }
+    }
+    assert.ok(edges > 500, `${edges} edges`)
+  })
+  await check('cdlod: nothing pops — when a node splits or merges, its new vertices slide onto the old ones', () => {
+    const key = (ns) => ns.map((n) => `${n.x0},${n.z0},${n.size}`).sort().join(' ')
+    // a walk across the park at eye height, a low flight, and a descent from high over the lake
+    const paths = [
+      [{ x: 200, y: 1.7, z: 380 }, { x: 520, y: 1.7, z: 470 }],
+      [{ x: -900, y: 40, z: 700 }, { x: -500, y: 40, z: 500 }],
+      [{ x: -200, y: 600, z: 400 }, { x: -200, y: 5, z: 420 }],
+    ]
+    let events = 0
+    for (const [p0, p1] of paths) {
+      const at = (t) => ({ x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t, z: p0.z + (p1.z - p0.z) * t })
+      const sel = (t) => Cd.select(at(t), park0.bounds, all, [])
+      const steps = 400
+      for (let s = 0; s < steps; s++) {
+        let t0 = s / steps
+        let t1 = (s + 1) / steps
+        if (key(sel(t0)) === key(sel(t1))) continue
+        const k0 = key(sel(t0))
+        for (let it = 0; it < 40; it++) {
+          const tm = (t0 + t1) / 2
+          if (key(sel(tm)) === k0) t0 = tm
+          else t1 = tm
+        }
+        const [before, after] = [sel(t0), sel(t1)]
+        const kb = new Set(before.map((n) => `${n.x0},${n.z0},${n.size}`))
+        const ka = new Set(after.map((n) => `${n.x0},${n.z0},${n.size}`))
+        const gone = before.filter((n) => !ka.has(`${n.x0},${n.z0},${n.size}`))
+        const come = after.filter((n) => !kb.has(`${n.x0},${n.z0},${n.size}`))
+        // compare over the squares that changed
+        const inside = (v, ns) => ns.some((n) => v[0] >= n.x0 && v[0] <= n.x0 + n.size && v[1] >= n.z0 && v[1] <= n.z0 + n.size)
+        const places = (ns, t, over) => ns.flatMap((n) => slid(n, at(t))).filter((v) => inside(v, over)).map((v) => [v[2], v[3], v[4]])
+        samePlaces(places(gone, t0, come), places(come, t1, gone), 1e-3, `split at ${JSON.stringify(at(t1))}`)
+        events++
+      }
+    }
+    console.log(`     ${events} splits and merges`)
+    assert.ok(events > 10, `${events} splits and merges`)
+  })
+  await check('cdlod: a node\'s vertices stay in its square and out of the origin chunk; the rim\'s edge on it is the collar\'s', () => {
+    for (const cam of flyCams)
+      for (const n of Cd.select(cam, park0.bounds, all, [])) {
+        for (const [px, pz, x, z] of slid(n, cam)) {
+          assert.ok(x >= n.x0 - 1e-9 && x <= n.x0 + n.size + 1e-9 && z >= n.z0 - 1e-9 && z <= n.z0 + n.size + 1e-9, `${JSON.stringify(n)} ${x},${z}`)
+          assert.ok(Math.max(Math.abs(x), Math.abs(z)) >= Cd.HOLE - 1e-9, `in the hole: ${x},${z}`)
+          // on the collar's square, a vertex stays put, and those are every 2 m (the collar's outer loop)
+          if (Math.abs(Math.max(Math.abs(px), Math.abs(pz)) - Cd.HOLE) < 1e-9) {
+            assert.deepEqual([x, z], [px, pz])
+            assert.equal(((px % 2) + 2) % 2, 0)
+            assert.equal(((pz % 2) + 2) % 2, 0)
+          }
+        }
+      }
+  })
+  await check('cdlod: the patch faces up, its skirt faces out; the height range reads the halfs', () => {
+    const g = Cd.patchGeometry()
+    const p = g.attributes.position
+    const idx = g.index.array
+    assert.equal(idx.length, Cd.GRID_INDEX + Cd.SKIRT_INDEX)
+    const v = (k) => new THREE.Vector3(p.getX(k), -p.getY(k), p.getZ(k)) // the skirt row lowered
+    const mid = new THREE.Vector3(Cd.PATCH / 2, 0, Cd.PATCH / 2)
+    for (let t = 0; t < idx.length; t += 3) {
+      const [a, b, c] = [v(idx[t]), v(idx[t + 1]), v(idx[t + 2])]
+      const n = b.clone().sub(a).cross(c.clone().sub(a))
+      if (t < Cd.GRID_INDEX) assert.ok(n.y > 0, `grid triangle ${t / 3} faces down`)
+      else {
+        const out = a.clone().add(b).add(c).divideScalar(3).sub(mid).setY(0)
+        assert.ok(n.dot(out) > 0, `skirt triangle ${t / 3} faces in`)
+      }
+    }
+    const h = Uint16Array.from([0.4, -1.3, 0.65, 0, -0.2].map(THREE.DataUtils.toHalfFloat))
+    const r = Cd.heightRange(h)
+    near(r.min, -1.3, 1e-3, 'min')
+    near(r.max, 0.65, 1e-3, 'max')
+  })
+  await check('cdlod: ray-march finds the ground under a ray', () => {
+    const flat = (x, z) => 0.5 + 0.01 * x
+    const p = Cd.rayMarch(new THREE.Vector3(0, 20, 0), new THREE.Vector3(1, -1, 0).normalize(), flat, 500)
+    near(p.y, flat(p.x, p.z), 0.01, 'on the ground')
+    assert.equal(Cd.rayMarch(new THREE.Vector3(0, 20, 0), new THREE.Vector3(0, 1, 0), flat, 500), null)
+  })
   // ── shapes ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const E = await load('/src/pinata/prototype/parque/shapes.ts')
   await check('shapes: a strip is as wide as asked, a ribbon as tall', () => {

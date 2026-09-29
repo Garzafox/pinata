@@ -1,9 +1,9 @@
 // PROTOTYPE — Parque Fundidora, the real park at real scale (docs/superpowers/specs/2026-09-26-fundidora-park-design.md).
-// Loads the park's data, then shows it top-down (?map=1) or as the world the gardener walks: the ground in chunks at
-// three levels of detail, the sky and the mountains at their real bearings, and the perf panel (P). The sky and light are
-// the game's time of day (../cielo: the sun by day, the moon by night, the mountains shaded with it), set from the panel
-// bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always runs at noon. T runs dusk or dawn, N switches the
-// night look (photo / storybook).
+// Loads the park's data, then shows it top-down (?map=1) or as the world the gardener walks: the ground as one patch
+// drawn at every quadtree node round the camera (terrain.tsx), the sky and the mountains at their real bearings, and
+// the perf panel (P). The sky and light are the game's time of day (../cielo: the sun by day, the moon by night, the
+// mountains shaded with it), set from the panel bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always
+// runs at noon. T runs dusk or dawn, N switches the night look (photo / storybook).
 // The finished landmarks (Horno 3) stand on their heroes' footprints (load.ts), near and far versions swapped by distance
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
@@ -35,14 +35,15 @@ import { Edge } from './edge'
 import { FlyCam } from './fly'
 import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
-import { ParkGround } from './ground'
 import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
+import type { GroundMap } from './groundMap'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { A } from './looks/a'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
+import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
@@ -175,7 +176,7 @@ function Scene({
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} height={height} normal={normal} material={leaf.ground} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
+        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} waterUniforms={leaf.uniforms} look={looks[groundLook]} trees={trees} lod={lod} placed={placed} onTap={(p) => void (gardener.goal = p)} />
         {landmarks.map((l) => (
           <Landmark key={l.def.key} def={l.def} origin={l.origin} onRig={onRig[l.def.key]} />
         ))}
@@ -270,9 +271,11 @@ function Where({ gardener, park, out }: { gardener: { pos: THREE.Vector3 }; park
 function World({
   park,
   chunks,
+  map,
   height,
   normal,
   material,
+  terrain,
   waterUniforms,
   look,
   trees,
@@ -282,9 +285,11 @@ function World({
 }: {
   park: ParkData
   chunks: Chunk[]
+  map: GroundMap
   height: Height
   normal: Normal
   material: THREE.Material
+  terrain: THREE.Material
   waterUniforms: ParkGroundUniforms
   look: Look
   trees: TreeStyle
@@ -295,7 +300,8 @@ function World({
   const levels = useLevels(chunks)
   return (
     <>
-      <ParkGround chunks={chunks} levels={levels} height={height} normal={normal} material={material} onTap={onTap} />
+      <Collar height={height} normal={normal} material={material} onTap={onTap} />
+      <Terrain map={map} material={terrain} bounds={park.bounds} onTap={onTap} />
       <ParkWater park={park} uniforms={waterUniforms} look={look} />
       <Buildings park={park} height={height} placed={placed} />
       <Trees park={park} levels={levels} height={height} style={trees} lod={lod} />
