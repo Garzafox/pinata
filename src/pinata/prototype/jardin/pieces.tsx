@@ -28,7 +28,7 @@ export const growthOf = (p: Placed, now: number) => THREE.MathUtils.clamp((now -
 const baseY = (field: Heightfield, p: Placed) => field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03
 
 /** a piece's place and turn */
-function pieceMatrix(field: Heightfield, p: Placed, out: THREE.Matrix4) {
+export function pieceMatrix(field: Heightfield, p: Placed, out: THREE.Matrix4) {
   return out.compose(
     new THREE.Vector3(tileCentre(p.tx), baseY(field, p), tileCentre(p.tz)),
     new THREE.Quaternion().setFromAxisAngle(UP, (-p.rot * Math.PI) / 2),
@@ -163,7 +163,7 @@ function Flowers({ pots, field, clock }: { pots: Placed[]; field: Heightfield; c
   )
 }
 
-const KINDS: PropKey[] = ['maceta', 'arbol', 'nopal', 'comedero']
+const KINDS: PropKey[] = ['maceta', 'arbol', 'nopal', 'nopalLiso', 'comedero']
 
 /** All the placed pieces, each kind instanced, and the pots' flowers. */
 export function Pieces({ pieces, field, clock, onPick }: { pieces: Placed[]; field: Heightfield; clock: React.RefObject<number>; onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void }) {

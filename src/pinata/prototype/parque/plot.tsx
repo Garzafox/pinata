@@ -1,11 +1,13 @@
 // PROTOTYPE — the garden in the park, fixed for now (editing it stays on /prototype/jardin until the two pages merge):
-// the jardín's sculptable heightfield with a pond dug in it, three cempasúchil in bloom, a tree and a nopal, on the
-// jardín's 1 m grid, in the park's ground paper, with the jardín's water plane.
+// the jardín's sculptable heightfield with a pond dug in it, three cempasúchil in bloom, a tree, a nopal and a comedero,
+// on the jardín's 1 m grid, in the park's ground paper, with the jardín's water plane. The nopal is bare: its tunas hang
+// on it as pickups (`spots.tunas`, back each dawn), and the comedero's maíz is the wild piñatas' game's (`spots.comedero`).
 import { useMemo, useRef } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { GROW_S, Pieces, type Placed } from '../jardin/pieces'
-import type { PropKey } from '../jardin/props'
+import { GROW_S, Pieces, type Placed, pieceMatrix } from '../jardin/pieces'
+import { NOPAL_TUNAS, type PropKey } from '../jardin/props'
+import type { Pickup } from '../mundo/pickups'
 import { Heightfield, PLOT, WATER } from '../jardin/terrain'
 
 export function usePresetPlot() {
@@ -18,7 +20,8 @@ export function usePresetPlot() {
       ['maceta', 2, -5],
       ['maceta', 1, -4],
       ['arbol', -6, 4],
-      ['nopal', -2, 5],
+      ['nopalLiso', -2, 5],
+      ['comedero', -3, 2],
     ]
     const occ = new Int32Array(PLOT * PLOT).fill(-1)
     const pieces: Placed[] = layout.map(([key, x, z], k) => {
@@ -32,7 +35,21 @@ export function usePresetPlot() {
       const tz = Math.floor(z + PLOT / 2)
       return tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1
     }
-    return { field, pieces, blocked }
+    // the tunas on the nopal's pads, and the comedero's middle, in the park's frame
+    const m = new THREE.Matrix4()
+    const v = new THREE.Vector3()
+    const tunas: Pickup[] = pieces
+      .filter((p) => p.key === 'nopalLiso')
+      .flatMap((p) => {
+        pieceMatrix(field, p, m)
+        return NOPAL_TUNAS.map((c, i) => {
+          v.set(...c).applyMatrix4(m)
+          return { id: `tuna:${p.id}:${i}`, item: 'tuna' as const, x: v.x, y: v.y - field.at(v.x, v.z), z: v.z }
+        })
+      })
+    const feeder = pieces.find((p) => p.key === 'comedero')
+    const comedero = feeder ? (v.set(0, 0, 0).applyMatrix4(pieceMatrix(field, feeder, m)), { x: v.x, z: v.z }) : null
+    return { field, pieces, blocked, spots: { tunas, comedero } }
   }, [])
 }
 
