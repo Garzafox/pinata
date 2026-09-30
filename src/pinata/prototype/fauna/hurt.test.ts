@@ -161,6 +161,22 @@ test('bursting many thins a kind out of an area', () => {
   assert.ok(full.wilds.length > 10)
 })
 
+test('a piñata still under its daze line is dazed again by the next hit', () => {
+  const s = sim()
+  const w = s.population.add(KINDS.conejo, { x: 0, z: 0 })
+  w.fresh = false
+  // daze it
+  while (s.hit(w.id, WOOD, { from: G })!.kind !== 'dazed');
+  const dazedHp = w.hp
+  // let it wake
+  for (let t = 0; t < KINDS.conejo.catching.dazeSeconds + 0.1; t += 0.1) s.tick(0.1, 0, 0)
+  assert.equal(w.dazed, 0)
+  // it's still weak; a light touch should daze it, not burst it
+  const result = s.hit(w.id, 0.5, { from: G })
+  assert.equal(result!.kind, 'dazed')
+  assert.ok(w.hp > 0)
+})
+
 test('a thrown card meets the nearest piñata on its line, within its range', () => {
   const s = sim()
   const a = s.population.add(KINDS.gallo, { x: 3, z: 0.2 })

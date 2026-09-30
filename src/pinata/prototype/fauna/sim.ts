@@ -392,16 +392,15 @@ export class FaunaSim {
 
   /**
    * The gardener's bat meets piñata `id` with `power` (a smash knocks it back from `from` and staggers it): its health
-   * drops by the damage (hurt.ts), and it's charged a hit's trust, seen by its kind. Crossing its kind's daze line it's
-   * dazed; at zero it bursts: gone, never remembered, and those of its kind that saw it, and its area, think far worse
-   * of the gardener. Null if it isn't there (or already burst).
+   * drops by the damage (hurt.ts), and it's charged a hit's trust, seen by its kind. At or under its kind's daze line
+   * (and not dazed already) it's dazed; at zero it bursts: gone, never remembered, and those of its kind that saw it,
+   * and its area, think far worse of the gardener. Null if it isn't there (or already burst).
    */
   hit(id: number, power: number, o: { smash?: boolean; from: Point }): HitResult | null {
     const w = this.population.wilds.find((x) => x.id === id)
     if (!w || w.hp <= 0) return null
     const kind = KINDS[w.kind]
     const line = w.genes.body.health * kind.catching.dazeAt
-    const was = w.hp
     w.hp = Math.max(0, w.hp - damageOf(power, w.genes.body.toughness))
     w.frozen = HIT_STOP
     w.sinceHurt = 0
@@ -420,7 +419,7 @@ export class FaunaSim {
       this.knock(w, o.from, KNOCK)
       w.stagger = STAGGER
     }
-    if (was > line && w.hp <= line) {
+    if (w.dazed <= 0 && w.hp <= line) {
       w.dazed = kind.catching.dazeSeconds
       w.state = 'dazed'
       return res('dazed')
