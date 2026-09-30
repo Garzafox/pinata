@@ -1,0 +1,99 @@
+// PROTOTYPE — the game being played (docs/pinata-logic-and-behaviour.md, decisions 36–45): the gardener's bag, the deck
+// of caught piñatas, what each area thinks of them, the remembered piñatas, the day, and today's pickups — loaded from
+// the Store when the park opens and handed to the Saver as they change. A new day fades the areas, puts the pickups
+// back and clears the food left on the ground.
+import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
+import { KINDS } from '../fauna/kinds.ts'
+import type { FaunaSim } from '../fauna/sim.ts'
+import type { Remembered } from '../fauna/wild.ts'
+import { Areas } from './areas.ts'
+import { type Bag, newBag, normalizeBag } from './items.ts'
+import type { Pickups } from './pickups.ts'
+import type { Saver, Store } from './store.ts'
+
+/** bumped when the save's shape changes; an older save starts a new game */
+export const SAVE_VERSION = 1
+export const KEYS = ['meta', 'bag', 'deck', 'areas', 'pickups', 'remembered'] as const
+
+export interface Meta {
+  version: number
+  day: number
+  hours: number
+}
+
+/** the hour a new game starts at */
+export const START_HOURS = 8
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+export function normalizeRemembered(raw: unknown): Remembered[] {
+  if (!Array.isArray(raw)) return []
+  const out: Remembered[] = []
+  for (const m of raw) {
+    if (!m || typeof m !== 'object' || !(m.kind in KINDS) || (m.sex !== 'macho' && m.sex !== 'hembra') || !num(m.id) || !num(m.trust)) continue
+    if (!m.home || !num(m.home.x) || !num(m.home.z)) continue
+    const genes = normalizeGenes(m.genes)
+    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, genes, trust: Math.max(0, Math.min(100, m.trust)), home: { x: m.home.x, z: m.home.z } })
+  }
+  return out
+}
+
+export class Partida {
+  bag: Bag = newBag()
+  deck: Card[] = []
+  readonly areas = new Areas()
+  day = 0
+  hours = START_HOURS
+  /** loaded for the simulation's population to take */
+  remembered: Remembered[] = []
+  /** loaded for the pickups to take (today's taken and shaken) */
+  pickups: unknown = null
+
+  /** reads the save; a missing or older one leaves a new game */
+  async load(store: Store) {
+    const meta = (await store.get('meta')) as Partial<Meta> | undefined
+    if (!meta || meta.version !== SAVE_VERSION) return
+    this.day = num(meta.day) ? Math.max(0, Math.floor(meta.day)) : 0
+    this.hours = num(meta.hours) ? ((meta.hours % 24) + 24) % 24 : START_HOURS
+    this.bag = normalizeBag(await store.get('bag'))
+    this.deck = normalizeDeck(await store.get('deck'))
+    this.areas.load(await store.get('areas'))
+    this.remembered = normalizeRemembered(await store.get('remembered'))
+    this.pickups = (await store.get('pickups')) ?? null
+  }
+
+  /** hands every part to the saver (written with its next batch) */
+  save(saver: Saver, now: { hours: number; pickups: Pickups; sim: FaunaSim | null }) {
+    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours } satisfies Meta)
+    saver.put('bag', this.bag)
+    saver.put('deck', this.deck)
+    saver.put('areas', this.areas.toJSON())
+    saver.put('pickups', now.pickups.toJSON())
+    if (now.sim) {
+      // the ones in sight are remembered as they are now, with those already out of sight
+      const seen = now.sim.wilds.filter((w) => w.touched).map((w) => ({ id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, trust: w.trust, home: w.home }))
+      saver.put('remembered', [...now.sim.population.memory.values(), ...seen])
+    }
+  }
+
+  /** the clock passed into `day`: areas fade by the days gone, pickups come back, food on the ground goes */
+  newDay(day: number, pickups: Pickups, sim: FaunaSim | null) {
+    if (day <= this.day) return
+    this.areas.fadeDay(day - this.day)
+    this.day = day
+    pickups.newDay(day)
+    sim?.clearGround()
+  }
+
+  /** a new game: the save emptied and everything back to the start */
+  async reset(store: Store) {
+    await store.clear()
+    this.bag = newBag()
+    this.deck = []
+    this.areas.load(null)
+    this.day = 0
+    this.hours = START_HOURS
+    this.remembered = []
+    this.pickups = null
+  }
+}

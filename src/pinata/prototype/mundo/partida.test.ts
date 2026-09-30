@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { KINDS } from '../fauna/kinds.ts'
+import type { Ground } from '../fauna/population.ts'
+import { allRound } from '../fauna/senses.ts'
+import { FaunaSim } from '../fauna/sim.ts'
+import { utilityBrain } from '../fauna/utility.ts'
+import { AREA } from './areas.ts'
+import { addItem, newBag } from './items.ts'
+import { KEYS, Partida, SAVE_VERSION, START_HOURS } from './partida.ts'
+import { Pickups } from './pickups.ts'
+import { Saver, memoryStore } from './store.ts'
+
+const meadow: Ground = { walkable: () => true, habitat: () => null }
+const pickups = (day = 0) => new Pickups({ trees: [10, 10, 1, 6], bounds: { x0: 0, z0: 0, x1: AREA, z1: AREA }, lawn: () => false, open: () => true }, day)
+
+test('a new game: starting bag, empty deck, day 0 in the morning', async () => {
+  const p = new Partida()
+  await p.load(memoryStore())
+  assert.deepEqual(p.bag, newBag())
+  assert.deepEqual(p.deck, [])
+  assert.equal(p.day, 0)
+  assert.equal(p.hours, START_HOURS)
+})
+
+test('everything saved comes back', async () => {
+  const store = memoryStore()
+  const p = new Partida()
+  addItem(p.bag, 'bellota', 3)
+  p.areas.add('conejo', 5, 5, 40)
+  p.day = 3
+  const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
+  const w = sim.population.add(KINDS.conejo, { x: 30, z: 0 })
+  sim.tick(1 / 60, 0, 0)
+  w.touched = true
+  w.trust = 22
+  const pk = pickups(3)
+  pk.shake(0)
+  const saver = new Saver(store)
+  p.save(saver, { hours: 14.5, pickups: pk, sim })
+  await saver.flush()
+  assert.deepEqual([...store.data.keys()].sort(), [...KEYS].sort())
+  const q = new Partida()
+  await q.load(store)
+  assert.equal(q.bag.bellota, 3)
+  assert.equal(q.day, 3)
+  assert.equal(q.hours, 14.5)
+  assert.equal(q.areas.get('conejo', 5, 5), 40)
+  assert.equal(q.remembered.length, 1)
+  assert.equal(q.remembered[0]!.trust, 22)
+  const again = pickups(3)
+  again.restore(q.pickups)
+  assert.deepEqual(again.shake(0), [])
+})
+
+test('an older save starts a new game', async () => {
+  const store = memoryStore()
+  await store.set('meta', { version: SAVE_VERSION - 1, day: 9, hours: 3 })
+  await store.set('bag', { bellota: 9 })
+  const p = new Partida()
+  await p.load(store)
+  assert.equal(p.day, 0)
+  assert.equal(p.bag.bellota, 0)
+})
+
+test('a new day fades the areas, puts the pickups back and clears the food on the ground', () => {
+  const p = new Partida()
+  p.areas.add('gallo', 1, 1, 50)
+  const pk = pickups(0)
+  const f = pk.near(10, 10, 5)[0]
+  if (f) pk.take(f.id)
+  const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
+  sim.throwFood('maiz', 0, 0)
+  p.newDay(2, pk, sim)
+  assert.equal(p.day, 2)
+  assert.ok(Math.abs(p.areas.get('gallo', 1, 1) - 50 * 0.8 * 0.8) < 1e-9)
+  assert.equal(pk.day, 2)
+  if (f) assert.ok(pk.near(10, 10, 5).some((q) => q.id === f.id))
+  assert.equal(sim.groundFood.length, 0)
+  p.newDay(1, pk, sim)
+  assert.equal(p.day, 2)
+})
+
+test('reset empties the save and starts again', async () => {
+  const store = memoryStore()
+  const p = new Partida()
+  addItem(p.bag, 'tuna', 2)
+  await store.set('bag', p.bag)
+  await p.reset(store)
+  assert.equal(store.data.size, 0)
+  assert.deepEqual(p.bag, newBag())
+})
