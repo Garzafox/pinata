@@ -1,0 +1,140 @@
+/* PROTOTYPE — the wild piñatas' debug panel, top right (the perf panel is bottom right), and their labels. */
+.panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 11;
+  display: grid;
+  gap: 6px;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - 230px);
+  overflow: auto;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.86);
+  backdrop-filter: blur(6px);
+  color: #f4efe8;
+  font: 500 11px/1.35 ui-monospace, monospace;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 12px system-ui, sans-serif;
+}
+
+.head button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.controls select {
+  font: inherit;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list button {
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list button:hover,
+.on {
+  background: rgb(255 255 255 / 0.12) !important;
+}
+
+.details {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+}
+
+.details h3,
+.details h4 {
+  margin: 4px 0 0;
+  font: 600 12px system-ui, sans-serif;
+}
+
+.details h4 {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.details p {
+  margin: 0;
+}
+
+.details button {
+  justify-self: start;
+  font: inherit;
+}
+
+.bar,
+.barBest {
+  display: grid;
+  grid-template-columns: 96px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.barBest {
+  color: #ffd27a;
+  font-weight: 700;
+}
+
+.bar meter,
+.barBest meter {
+  width: 100%;
+}
+
+.mono {
+  font-family: ui-monospace, monospace;
+}
+
+.log {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.tag,
+.tagOn {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(20 16 14 / 0.7);
+  color: #f4efe8;
+  font: 600 11px system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tagOn {
+  background: #ffd27a;
+  color: #20160e;
+}
