@@ -117,9 +117,10 @@ test('R holds out nothing that is not a food, and an emptied stack stops the off
   assert.equal(f.game.gardener.act, undefined)
 })
 
-test('E with a blank card in hand throws it at a tame piñata: caught at the release, its card handed on', () => {
+test('E with a blank card in hand throws it at a tame piñata: caught at the release, its card handed on, experience earned', () => {
   let caught = ''
-  const { f, partida, sim } = game({ onCatch: (c) => void (caught = c.name) })
+  const earned: string[] = []
+  const { f, partida, sim } = game({ onCatch: (c) => void (caught = c.name), xp: (w) => void earned.push(w) })
   const w = sim.population.add(KINDS.venado, { x: 2, z: 0 })
   run(f, 0.1)
   w.trust = TAME
@@ -131,6 +132,7 @@ test('E with a blank card in hand throws it at a tame piñata: caught at the rel
   assert.equal(partida.deck.length, 1)
   assert.equal(partida.bag.carta, 4)
   assert.ok(caught === 'El Venado' || caught === 'La Cierva')
+  assert.deepEqual(earned, ['catch'])
 })
 
 test('E at the comedero takes its maíz; the gallos peck it down meanwhile', () => {
@@ -258,8 +260,10 @@ test('E with seeds in hand kneels and sows the tile ahead at the planting, spend
   assert.equal(partida.bag.semillaZanahoria, 4)
 })
 
-test('E by a ripe crop harvests it at the grab: its food and seeds in the bag, the tile free again', () => {
+test('E by a ripe crop harvests it at the grab: its food and seeds in the bag, the tile free again, experience earned', () => {
   const { f, partida, plot, clock } = withGarden()
+  const earned: string[] = []
+  f.game.xp = (w) => void earned.push(w)
   const c = plot.sow('maiz', 11, 10, 8)!
   f.game.gardener.pos.x = 0.5
   f.pressE()
@@ -273,6 +277,7 @@ test('E by a ripe crop harvests it at the grab: its food and seeds in the bag, t
   assert.ok(partida.bag.semillaMaiz - before >= 1)
   assert.equal(plot.cropAt(c.tx, c.tz), null)
   assert.ok(f.flights.some((x) => x.item === 'maiz'))
+  assert.deepEqual(earned, ['harvest'])
 })
 
 test('a cempasúchil in bloom gives only its seeds, and without a garden E never sows', () => {

@@ -57,11 +57,11 @@ test('happy with everything; fine on the first day without; unhappy, warned, the
   assert.equal(g.mood(r, true), 'feliz')
   assert.equal(g.mood(r, false), 'bien')
   const a = g.dawn(1, ctx({ met: () => false }))
-  assert.deepEqual([a.left.length, a.warned.map((x) => x.id)], [0, [1]])
+  assert.deepEqual([a.left.length, a.warned.map((x) => x.id), a.happy.length], [0, [1], 0])
   assert.equal(g.mood(r, false), 'triste')
   assert.equal(g.daysLeft(r), LEAVE_DAYS - 1)
-  // a happy dawn clears it
-  g.dawn(2, ctx())
+  // a happy dawn clears it, and counts it happy
+  assert.deepEqual(g.dawn(2, ctx()).happy.map((x) => x.id), [1])
   assert.equal(r.unhappy, 0)
   g.dawn(3, ctx({ met: () => false }))
   const b = g.dawn(4, ctx({ met: () => false }))

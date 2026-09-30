@@ -119,6 +119,8 @@ export interface DawnResult {
   /** those that left, and those that will leave at the next dawn unless things change */
   left: Resident[]
   warned: Resident[]
+  /** those that had everything they wanted (experience for each, decision 84) */
+  happy: Resident[]
   /** today's visitor, if one is coming */
   visit: Visit | null
 }
@@ -178,11 +180,12 @@ export class GardenLife {
   /** a new day: each resident eats and is counted happy or not, those unhappy too long leave, and the day's visitor
    * is chosen (none while one is still here; one whose time ran out, unseen, is gone) */
   dawn(day: number, ctx: DawnCtx): DawnResult {
-    const none: DawnResult = { left: [], warned: [], visit: null }
+    const none: DawnResult = { left: [], warned: [], happy: [], visit: null }
     if (day <= this.day) return none
     this.day = day
     for (const r of this.residents) r.fed = feed(r.kind, ctx.pantry)
     for (const r of this.residents) r.unhappy = ctx.met(r) && r.fed && !this.rival(r) ? 0 : r.unhappy + 1
+    const happy = this.residents.filter((r) => r.unhappy === 0)
     const left = this.residents.filter((r) => r.unhappy >= LEAVE_DAYS)
     this.residents = this.residents.filter((r) => r.unhappy < LEAVE_DAYS)
     const warned = this.residents.filter((r) => r.unhappy === LEAVE_DAYS - 1)
@@ -191,7 +194,7 @@ export class GardenLife {
       const kind = ATTRACTS.find((k, i) => (ctx.unlocked?.(k) ?? true) && ctx.notices(k) && !this.residents.some((r) => r.kind === k) && hash2(day, i + 1) < VISIT_CHANCE)
       if (kind) this.visit = { kind, at: day * 24 + ARRIVES, until: day * 24 + ARRIVES + VISIT_HOURS }
     }
-    return { left, warned, visit: this.visit }
+    return { left, warned, happy, visit: this.visit }
   }
 
   /** whether the visitor is in the garden now */

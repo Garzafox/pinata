@@ -1,13 +1,14 @@
 // PROTOTYPE — the game being played (docs/pinata-logic-and-behaviour.md, decisions 36–45): the gardener's bag, the deck
 // of caught piñatas, what each area thinks of them, the remembered piñatas, the day, today's pickups and the garden
 // (decision 56: kept raw here, checked and laid down by the page, which knows its ground) — loaded from the Store when
-// the park opens and handed to the Saver as they change. A new day fades the areas, puts the pickups back and clears
-// the food left on the ground.
+// the park opens and handed to the Saver as they change; the gardener's experience rides in the meta. A new day fades
+// the areas, puts the pickups back and clears the food left on the ground.
 import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
 import { KINDS } from '../fauna/kinds.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import type { Remembered } from '../fauna/wild.ts'
 import type { GardenSave } from './garden.ts'
+import { Progress } from './levels.ts'
 import { Areas } from './areas.ts'
 import { type Bag, newBag, normalizeBag } from './items.ts'
 import type { Pickups } from './pickups.ts'
@@ -32,6 +33,8 @@ export interface Meta {
   hours: number
   /** the next piñata id: past every one dealt with, caught or remembered, so ids never repeat across saves */
   nextId?: number
+  /** the gardener's experience (levels.ts) */
+  xp?: number
 }
 
 /** the hour a new game starts at */
@@ -67,6 +70,8 @@ export class Partida {
   nextId = 1
   /** the garden as saved, for the page to check and lay down (normalizeGarden); null: none yet, the preset goes down */
   garden: unknown = null
+  /** the gardener's experience and level */
+  readonly progress = new Progress()
 
   /** reads the save; a missing or older one leaves a new game */
   async load(store: Store) {
@@ -74,6 +79,7 @@ export class Partida {
     if (!meta || meta.version !== SAVE_VERSION) return
     this.day = num(meta.day) ? Math.max(0, Math.floor(meta.day)) : 0
     this.hours = num(meta.hours) ? ((meta.hours % 24) + 24) % 24 : START_HOURS
+    this.progress.xp = num(meta.xp) ? Math.max(0, Math.floor(meta.xp)) : 0
     this.bag = normalizeBag(await store.get('bag'))
     this.deck = normalizeDeck(await store.get('deck'))
     this.areas.load(await store.get('areas'))
@@ -89,7 +95,7 @@ export class Partida {
 
   /** hands every part to the saver (written with its next batch) */
   save(saver: Saver, now: { hours: number; pickups: Pickups; sim: FaunaSim | null; garden?: GardenSave }) {
-    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1) } satisfies Meta)
+    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1), xp: this.progress.xp } satisfies Meta)
     saver.put('bag', this.bag)
     saver.put('deck', this.deck)
     saver.put('areas', this.areas.toJSON())
@@ -126,5 +132,6 @@ export class Partida {
     this.comedero = { day: 0, left: COMEDERO }
     this.nextId = 1
     this.garden = null
+    this.progress.xp = 0
   }
 }

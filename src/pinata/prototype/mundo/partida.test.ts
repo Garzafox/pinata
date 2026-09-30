@@ -29,6 +29,7 @@ test('everything saved comes back', async () => {
   addItem(p.bag, 'bellota', 3)
   p.areas.add('conejo', 5, 5, 40)
   p.day = 3
+  p.progress.xp = 235
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
   const w = sim.population.add(KINDS.conejo, { x: 30, z: 0 })
   sim.tick(1 / 60, 0, 0)
@@ -46,6 +47,8 @@ test('everything saved comes back', async () => {
   assert.equal(q.bag.bellota, 3)
   assert.equal(q.day, 3)
   assert.equal(q.hours, 14.5)
+  assert.equal(q.progress.xp, 235)
+  assert.equal(q.progress.level, 2)
   assert.equal(q.areas.get('conejo', 5, 5), 40)
   assert.equal(q.remembered.length, 1)
   assert.equal(q.remembered[0]!.trust, 22)
@@ -88,11 +91,13 @@ test('reset empties the save and starts again', async () => {
   const p = new Partida()
   addItem(p.bag, 'tuna', 2)
   p.garden = { nextId: 9 }
+  p.progress.xp = 50
   await store.set('bag', p.bag)
   await p.reset(store)
   assert.equal(store.data.size, 0)
   assert.deepEqual(p.bag, newBag())
   assert.equal(p.garden, null)
+  assert.equal(p.progress.xp, 0)
 })
 
 test('ids never repeat across saves: the next id is past every card and remembered piñata', async () => {

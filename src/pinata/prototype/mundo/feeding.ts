@@ -15,6 +15,7 @@ import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
 import { ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
+import type { XpWhy } from './levels.ts'
 import { tileCentre, tileOf } from '../jardin/grid.ts'
 import { type Flight, type P3, fall, hop, step, toss } from './motion.ts'
 import type { Partida } from './partida.ts'
@@ -48,6 +49,8 @@ export interface FeedingGame {
   garden?: { plot: GardenPlot; now: () => number } | null
   /** the piñatas living in the garden and where they are, and folding one back into its card (returns true if folded, false if it went off; none: nothing to fold) */
   residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => boolean } | null
+  /** experience earned by the hands: a harvest, a catch (levels.ts) */
+  xp?: (why: XpWhy) => void
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -163,6 +166,7 @@ export class Feeding {
       this.act('throw', timings.throw.end, timings.throw.release, () => {
         const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
         if (r.ok) {
+          this.game.xp?.('catch')
           this.say(`Caught: ${r.card.name}`)
           this.game.onCatch?.(r.card, { x: w.x, y: this.game.ground(w.x, w.z), z: w.z })
         } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
@@ -204,6 +208,7 @@ export class Feeding {
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
         const h = garden!.plot.harvest(a.id, garden!.now())
         if (!h) return this.say('Not ripe yet')
+        this.game.xp?.('harvest')
         const got = h.food ? addItem(partida.bag, h.food, h.n) : 0
         const seeds = addItem(partida.bag, h.seed, h.seeds)
         const full = got < h.n || seeds < h.seeds ? ' (the bag is full)' : ''
