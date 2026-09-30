@@ -178,4 +178,31 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [-0.15, -0.99],
     })),
+  // (registered with the default lighting until its night plan is made)
+  artes: () =>
+    import('../artes/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  papalote: () =>
+    import('../papalote/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  prieto: () =>
+    import('../prieto/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
 }

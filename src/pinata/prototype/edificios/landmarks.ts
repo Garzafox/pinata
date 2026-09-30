@@ -119,6 +119,36 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: AUDITORIO_BUILDINGS,
   },
+  // (the massing until its style is made; not placed in the park yet)
+  artes: {
+    key: 'artes',
+    name: 'Centro de las Artes · I Maqueta',
+    variant: () => import('./artes/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.artes,
+    fx: FX_SOURCES.artes,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  papalote: {
+    key: 'papalote',
+    name: 'Papalote Museo del Niño · I Maqueta',
+    variant: () => import('./papalote/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.papalote,
+    fx: FX_SOURCES.papalote,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  prieto: {
+    key: 'prieto',
+    name: 'Carlos y Adolfo Prieto · I Maqueta',
+    variant: () => import('./prieto/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.prieto,
+    fx: FX_SOURCES.prieto,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
