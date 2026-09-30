@@ -512,6 +512,137 @@ export function jumpPose(t: number, a: Amounts): Pose {
   return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
 }
 
+// ── the gardener's hands at work: picking up, shaking a tree, holding food out, throwing ───────────────────────────
+/**
+ * The pick-up's timeline (s): it bends down on planted feet with the right hand reaching to the ground by `reach`,
+ * the fingers close on it at `grab` (the thing is taken there), and it stands again by `end`. Played once.
+ */
+export const PICK = { reach: 0.38, grab: 0.48, end: 0.95 } as const
+/** The throw's timeline (s): the arm swings back by `wind`, forward and up to let go at `release` (the thing leaves the
+ * hand there), follows through, and it stands again by `end`. Played once, underarm. */
+export const THROW = { wind: 0.3, release: 0.46, end: 0.9 } as const
+/** The shake: both hands on the trunk, three shoves in `dur` (s); the fruit drops when it ends. */
+export const SHAKE = { dur: 0.9, shoves: 3 } as const
+
+/** a keyed one-shot: from STAND through `keys` and back, clamped (not looped) to `end`, each bone scaled by its group */
+function keyed(keys: JumpKey[], ease: ((x: number) => number)[], t: number, a: Amounts): Pose {
+  const ph = Math.min(Math.max(0, t * a.rate), keys[keys.length - 1]!.at)
+  let i = 0
+  while (i < keys.length - 2 && ph >= keys[i + 1]!.at) i++
+  const k0 = keys[i]!
+  const k1 = keys[i + 1]!
+  const e = k1.at > k0.at ? ease[i]!(Math.min(1, Math.max(0, (ph - k0.at) / (k1.at - k0.at)))) : 1
+  const names = new Set(keys.flatMap((k) => Object.keys(k.rot)))
+  const rot: Record<string, Euler3> = {}
+  for (const n of names) {
+    const g = JUMP_GROUP.find(([re]) => re.test(n))![1]
+    const s = STAND.rot[n] ?? ZERO
+    const r0 = k0.rot[n] ?? s
+    const r1 = k1.rot[n] ?? s
+    rot[n] = [0, 1, 2].map((j) => s[j]! + (r0[j]! + (r1[j]! - r0[j]!) * e - s[j]!) * a[g]) as Euler3
+  }
+  const c = (k0.curl + (k1.curl - k0.curl) * e) * a.hands
+  return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
+}
+
+// the pick-up: down on bent knees, the back bowed over, the right arm reaching down and forward, the head kept up
+const PICK_DOWN: JumpKey = (() => {
+  const rot: Record<string, Euler3> = {
+    spine: [0, 0, -0.45],
+    chest: [0, 0, -0.25],
+    neck: [0, 0, 0.3],
+    head: [0, 0, 0.35],
+    upperarmR: [0.12, 0, 0.85],
+    forearmR: [0, 0, 0.25],
+    handR: [0, 0, -0.2],
+    upperarmL: [-0.3, 0, 0.3],
+    forearmL: [0, 0, 0.5],
+  }
+  return { at: PICK.reach, rot, curl: 0.05, y: squat(rot, 0.85, 0.35, 0.1) }
+})()
+const PICK_GRAB: JumpKey = { ...PICK_DOWN, at: PICK.grab, curl: 0.8 }
+const PICK_KEYS: JumpKey[] = [STAND, PICK_DOWN, PICK_GRAB, { ...STAND, at: PICK.end, curl: 0.6 }]
+const PICK_EASE = [easeInOut, easeInOut, easeInOut]
+
+/** Bending down to pick something up and standing with it in the right hand (PICK's timeline, played once). */
+export function pickPose(t: number, a: Amounts): Pose {
+  return keyed(PICK_KEYS, PICK_EASE, t, a)
+}
+
+// the throw: weight back, the right arm swung behind; then forward and up past the hip, the hand opening; a follow-through
+const THROW_WIND: JumpKey = (() => {
+  const rot: Record<string, Euler3> = {
+    spine: [0, -0.12, -0.05],
+    chest: [0, -0.18, 0],
+    upperarmR: [0.25, 0, -0.95],
+    forearmR: [0, 0, 0.35],
+    handR: [0, 0, -0.3],
+    upperarmL: [-0.35, 0, 0.45],
+    forearmL: [0, 0, 0.4],
+  }
+  return { at: THROW.wind, rot, curl: 0.6, y: squat(rot, 0.25, 0.05, 0.08) }
+})()
+const THROW_LET: JumpKey = {
+  at: THROW.release,
+  rot: {
+    spine: [0, 0.08, 0],
+    chest: [0, 0.12, 0.04],
+    upperarmR: [0.12, 0, 1.25],
+    forearmR: [0, 0, 0.15],
+    handR: [0, 0, 0.25],
+    upperarmL: [-0.3, 0, -0.2],
+    forearmL: [0, 0, 0.3],
+  },
+  curl: 0.05,
+  y: 0,
+}
+const THROW_FOLLOW: JumpKey = { ...THROW_LET, at: THROW.release + 0.14, rot: { ...THROW_LET.rot, upperarmR: [0.1, 0, 1.6], chest: [0, 0.16, 0.06] } }
+const THROW_KEYS: JumpKey[] = [STAND, THROW_WIND, THROW_LET, THROW_FOLLOW, { ...STAND, at: THROW.end }]
+const THROW_EASE = [easeInOut, (x: number) => x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
+
+/** An underarm throw with the right hand (THROW's timeline, played once). */
+export function throwPose(t: number, a: Amounts): Pose {
+  return keyed(THROW_KEYS, THROW_EASE, t, a)
+}
+
+/** Shaking a tree: both hands on the trunk at chest height, knees a little bent, shoving SHAKE.shoves times in
+ * SHAKE.dur and looping, the body rocking with it. */
+export function shakePose(t: number, a: Amounts): Pose {
+  const w = Math.sin((t * a.rate * TAU * SHAKE.shoves) / SHAKE.dur)
+  const rot: Record<string, Euler3> = {
+    spine: [0, 0, (-0.12 - 0.06 * w) * a.body],
+    chest: [0, 0, (-0.06 - 0.04 * w) * a.body],
+    neck: [0, 0, 0.12 * a.head],
+    head: [0, 0, 0.1 * a.head],
+    upperarmR: [0.18 * a.arms, 0, (1.35 + 0.12 * w) * a.arms],
+    upperarmL: [-0.18 * a.arms, 0, (1.35 + 0.12 * w) * a.arms],
+    forearmR: [0, 0, (0.55 - 0.3 * w) * a.arms],
+    forearmL: [0, 0, (0.55 - 0.3 * w) * a.arms],
+    handR: [0, 0, -0.9 * a.hands],
+    handL: [0, 0, -0.9 * a.hands],
+  }
+  const y = squat(rot, 0.22 * a.legs, 0.08, 0.08)
+  return { rot, curl: { R: 0.7 * a.hands, L: 0.7 * a.hands }, lift: [0, y * a.legs, 0] }
+}
+
+/** Holding food out in the right hand at arm's length, the palm up, standing still and breathing, the rest idle. */
+export function offerPose(t: number, a: Amounts): Pose {
+  const idle = idlePose(t, a)
+  const b = Math.sin(t * TAU * 0.25)
+  return {
+    rot: {
+      ...idle.rot,
+      upperarmR: [0.14 * a.arms, 0, (1.2 + 0.02 * b) * a.arms],
+      forearmR: [0, 0, (0.3 + 0.03 * b) * a.arms],
+      handR: [0, -1.3 * a.hands, -0.1 * a.hands],
+      chest: [0, 0, -0.04 * a.body],
+      head: [0, 0, -0.12 * a.head],
+    },
+    curl: { R: 0.3 * a.hands, L: idle.curl.L },
+    lift: idle.lift,
+  }
+}
+
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -535,9 +666,21 @@ export function eyesAt(t: number, amount: number): { look: [number, number]; bli
   return { look, blink: blink * Math.min(1, amount * 2) }
 }
 
-export const CLIPS = { walk: walkPose, idle: idlePose, wave: wavePose, hands: handsPose, chop: chopPose, jump: jumpPose } as const
-/** the clips the stages' ?clip= offers; the jump plays wherever CLIPS is looked up (Dressed), driven by a walker */
-export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump'>
+export const CLIPS = {
+  walk: walkPose,
+  idle: idlePose,
+  wave: wavePose,
+  hands: handsPose,
+  chop: chopPose,
+  jump: jumpPose,
+  pick: pickPose,
+  throw: throwPose,
+  shake: shakePose,
+  offer: offerPose,
+} as const
+/** the clips the stages' ?clip= offers; the jump and the gardener's hand clips play wherever CLIPS is looked up
+ * (Dressed), driven by a walker */
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer'>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()
