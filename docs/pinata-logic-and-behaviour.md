@@ -1,7 +1,7 @@
 # Piñata logic and behaviour
 
-How the piñatas out in the park think and act, and how the player catches them. It covers step 4 of the build order in
-[`game-vision.md`](game-vision.md) §4, card catching, and whatever it needs from step 3, companions. Nothing here is
+How the piñatas out in the park think and act, and how the player catches them. It covers step 3 of the build order in
+[`game-vision.md`](game-vision.md) §4, card catching, and whatever it needs from step 4, companions. Nothing here is
 final. This first version records the user's thoughts as given (2026-09-29). The design is settled in the grilling
 rounds, and each decision is added below as it's made.
 
