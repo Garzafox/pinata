@@ -50,12 +50,12 @@ own. Sources to credit are listed in [`credits.md`](credits.md).
 - **The home garden** (Viva Piñata, Stardew Valley). A plot on park land with no attractions. You shape the ground,
   plant and build, and some piñatas come to you when you meet their needs: they visit, say what they want, and move in.
 - **Search and catch** (Pokémon, Palworld). Other piñatas won't come to the garden; they live out in the park and have to
-  be found and caught. Catching uses **cards** instead of Pokéballs: tarot, or Lotería (open, §7).
+  be found and caught, by feeding them or fighting them, and a Lotería **card** seals the catch ([`pinata-logic-and-behaviour.md`](pinata-logic-and-behaviour.md)).
 - **Companions** (Palworld). Your piñatas help you, fight alongside you and work the garden. Fights are real time, not
   turn-based.
 - **The card arena** (Hearthstone). Once you have enough cards, they become a deck for PvP in an arena. Arena Monterrey
   sits right next to Fundidora.
-- **Night** (Call of Duty Zombies). Sour, evil piñatas come out at night, and corrupted areas around the map are there to
+- **Night** (Call of Duty Zombies). Piñatas turned bad by spicy candy come out at night, and corrupted areas around the map are there to
   be explored.
 
 ## 4. Build order
@@ -69,7 +69,7 @@ their own: each gets built when a step needs it (flora and building pieces in st
 | 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5): five piñatas; next: saving, a day |
 | 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
 | 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
-| 5 | **Night**: sour piñatas and corrupted zones | not started |
+| 5 | **Night**: piñatas turned bad by spicy candy, and corrupted zones | not started |
 | 6 | **The card arena**: PvP with the cards you've collected (needs online multiplayer, a project of its own) | not started |
 
 The stack stays what the piñatas are built in: the browser, React Three Fiber, the procedural paper pipeline.
@@ -155,8 +155,9 @@ sculpting) and ends on results to copy.
 
 ## 7. Open questions
 
-- **Tarot or Lotería** for the catching cards, or a deck of its own mixing both. Many of the piñatas are already Lotería
-  cards (el gallo, el venado, el pescado, la calavera…).
+- ~~Tarot or Lotería~~: **Lotería**, decided 2026-09-29 (it may become a deck of our own in Lotería's look if the arena
+  needs more structure). Food from the garden is one link between the loops. See
+  [`pinata-logic-and-behaviour.md`](pinata-logic-and-behaviour.md).
 - **Where the home plot is**: Zona Oriente, the north-west meadow, or the south woodland (§2).
 - **How the loops connect**: what the garden gives you for going out, what catching needs from the garden, what the
   night threatens.
