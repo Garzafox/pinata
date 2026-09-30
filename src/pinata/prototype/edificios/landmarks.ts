@@ -4,9 +4,12 @@
 // landmark only once it's coming into view. Also the landmark's footprint on the ground (`footprintOf`), where the
 // page's grass and trees shouldn't grow, and the LOD's distances.
 import type { Group, Part, Role, V2 } from './kit/parts'
+import { BUILDINGS as ARTES_BUILDINGS, ORIGIN as ARTES_AT } from './artes/info'
 import { BUILDINGS as AUDITORIO_BUILDINGS, ORIGIN as AUDITORIO_AT } from './auditorio/info'
 import { ORIGIN as CHIMENEAS_AT } from './chimeneas/info'
 import { ORIGIN as CINTERMEX_AT, REPLACES as CINTERMEX_BUILDINGS } from './cintermex/info'
+import { BUILDINGS as PAPALOTE_BUILDINGS, ORIGIN as PAPALOTE_AT } from './papalote/info'
+import { BUILDINGS as PRIETO_BUILDINGS, ORIGIN as PRIETO_AT } from './prieto/info'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
 import { boundsOf, polyDist } from './kit/geometry'
@@ -119,7 +122,8 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: AUDITORIO_BUILDINGS,
   },
-  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; placed at its origin in the park, in place of
+  // its two naves' prisms; its zone following its footprint)
   artes: {
     key: 'artes',
     name: 'Centro de las Artes · L Mosaico',
@@ -128,8 +132,13 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.artes,
     roles: async () => ROLES,
     farColor: () => import('./artes/variants/l/far').then((m) => m.farColor),
+
+    at: ARTES_AT,
+    zone: 'footprint',
+    buildings: ARTES_BUILDINGS,
   },
-  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; placed at its origin in the park, in place of
+  // its two naves' prisms (Niños CONARTE and the Muscera stay, its plaza meets them); its zone following its footprint)
   papalote: {
     key: 'papalote',
     name: 'Papalote Museo del Niño · L Mosaico',
@@ -138,8 +147,13 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.papalote,
     roles: async () => ROLES,
     farColor: () => import('./papalote/variants/l/far').then((m) => m.farColor),
+
+    at: PAPALOTE_AT,
+    zone: 'footprint',
+    buildings: PAPALOTE_BUILDINGS,
   },
-  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; placed at its origin in the park, in place of
+  // the auditorio's and the school's prisms (gate A4's canopy stays); its zone following its footprint)
   prieto: {
     key: 'prieto',
     name: 'Carlos y Adolfo Prieto · L Mosaico',
@@ -148,6 +162,10 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.prieto,
     roles: async () => ROLES,
     farColor: () => import('./prieto/variants/l/far').then((m) => m.farColor),
+
+    at: PRIETO_AT,
+    zone: 'footprint',
+    buildings: PRIETO_BUILDINGS,
   },
 }
 
