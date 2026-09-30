@@ -68,7 +68,7 @@ their own: each gets built when a step needs it (flora and building pieces in st
 | 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | the real park walkable at 1:1 (/prototype/parque: the NW meadow plot, OSM paths, water, buildings, satellite trees, placeholders for looks); next: the look rounds, then riding the caballo |
 | 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5): five piñatas; next: saving, a day |
 | 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
-| 4 | **Card catching**: rarer piñatas out in the park, caught with cards | prototyping: wild conejos, gallos and venados that sense and decide ([pinata-logic-and-behaviour.md](pinata-logic-and-behaviour.md)); next: feeding and the card catch |
+| 4 | **Card catching**: rarer piñatas out in the park, caught with cards | prototyping: wild conejos, gallos and venados that sense and decide, can be fed, tamed and caught into a Lotería deck ([pinata-logic-and-behaviour.md](pinata-logic-and-behaviour.md)); next: the gardener's feeding controls and the deck screen (part 2a-2) |
 | 5 | **Night**: piñatas turned bad by spicy candy, and corrupted zones | not started |
 | 6 | **The card arena**: PvP with the cards you've collected (needs online multiplayer, a project of its own) | not started |
 

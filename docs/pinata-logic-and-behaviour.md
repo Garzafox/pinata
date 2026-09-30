@@ -224,6 +224,22 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
 54. **The comedero** fills with maíz at dawn; E beside it takes 3 maíz until it's empty for the day; gallos come to
     peck at it on their own.
 
+**Built (part 2a-1):** trust, feeding, pickups, the tame state and the card catch in the simulation, the save
+(IndexedDB, `pinata-partida`), the running day and solid trunks, driven from the debug panel on
+`/prototype/parque?fauna=1` until part 2a-2's controls; plan `superpowers/plans/2026-09-29-wild-pinatas-feeding-core.md`.
+
+**Seen in the browser (2026-09-30):** shaking six palo verdes and picking up gave 15 seed pods; held out by the gallos,
+they were all eaten within 12 s and one gallo went tame (several gallos bite, and each takes a witness's share of the
+others' bites — fast, to tune); the tame gallo kept 2–3.5 m behind through a 14 m walk, and the card caught it as El
+Gallo (56); a reload kept the bag, the deck and the hour; a trunk stops the gardener walking straight at it (it slides
+past at an angle); a tree shakes once a day, again after Next day; Reset save starts a new game. 75 fps, 326k
+triangles and 82 draw calls with 30 markers showing; `?bench=1` still finishes at 72–75 fps in every phase.
+
+**Known limits, for later:** gossip passed on at a later meeting (only witnesses lose trust); the sociable crowding in
+round food is only the food's pull; food on the ground isn't saved; one tab at a time (two tabs overwrite each other's
+save); a tame piñata can't be scared (it never flees), so only a hit closes its window; the gardener stops dead walking
+straight into a trunk rather than sliding round it.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets
