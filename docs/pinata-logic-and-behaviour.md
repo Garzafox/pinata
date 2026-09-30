@@ -150,6 +150,80 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
 
 **The user's first feel (2026-09-29):** no clear difference between the utility brain and the state machine yet. Hard to judge while the gardener can't be hurt and has no food to gather; the comparison waits for feeding (plan 2) and fighting (plan 3).
 
+### Part 2: feeding, trust and the card catch
+
+**Round 1 (2026-09-29).**
+
+31. **Food comes from the park and from your own garden.** You gather it in the park: fruit and seeds under the
+    trees, greens on the lawns. And the jardín's editing (sculpting, planting, placing pieces) comes into the park's
+    plot, so you grow food there too.
+32. **Each kind's foods.** The conejo: trébol and greens from the lawns (favourite), zanahoria later from the garden.
+    The gallo: maíz from the plot's comedero (favourite; the preset plot gains one), semillas from the palo verde's
+    pods. The venado: bellotas under the encinos (favourite), tunas from the nopales (the nopal gets separate, pickable
+    tunas). Each kind has one favourite (trust twice as fast), one or two it will eat, and foods it ignores. The foods
+    are papercraft, reusing the árboles page's fruit (acorn, pod, anacahuita berries, sabino cone).
+33. **Picking up:** pickups lie on the ground and you pick them with a tap or key, and you can shake a tree or bush to
+    drop more (the árboles page's falling, rolling and pick-up motion). The gardener gains the animations this needs.
+34. **A full inventory screen** holds your foods and cards (no hotbar).
+35. **Trust runs 0–100 and 100 is catchable.** Each bite adds its kind's base amount scaled by appetite, twice as much
+    for its favourite, twice again from your hand than from the ground. Boldness decides how close it dares come: a
+    timid piñata eats only thrown food at first, and from your hand once trust passes about 50. Scaring it costs
+    trust; hitting it (part 3) costs a lot. The numbers are tuned in the panel, which gains a trust bar.
+36. **Cards before candy:** you start with 5 blank cards and find more now and then in the park. Candy and buying
+    come later.
+37. **A caught piñata** folds into its Lotería card in your deck, and also comes to live in your plot.
+38. **Saving is in the browser.**
+
+**Round 2 (2026-09-29).**
+
+39. **The save is in IndexedDB**, through a small wrapper of our own (no dependency): one store, each part of the save
+    (bag, deck, remembered piñatas, areas, later the garden) under its own key, written in batches every few seconds,
+    loaded before the piñatas appear. The outfit stays in local storage.
+40. **Part 2 is split.** 2a: feeding, trust and the catch, with food gathered in the park and a comedero added to the
+    preset plot; a caught piñata goes to your deck. 2b: the garden in the park (planting, harvesting), and caught
+    piñatas come to live in your plot.
+41. **The park's day runs on its own:** 24 real minutes a game day, a day count in the save; the slider and the
+    dusk/dawn buttons still jump it.
+42. **What's in your hand:** a small chip on screen shows it and how many; tapping it (or I) opens the inventory to
+    choose; a key or a swipe on the chip cycles through the foods you carry.
+43. **Offering and throwing:** new gardener clips (pick up, shake a tree, offer, throw). E picks up or shakes what
+    you're next to, holding R offers (the arm stays out while held, the food in the right hand), G throws 3–5 m ahead;
+    on a phone the three are buttons by the chip.
+44. **Remembered piñatas:** any you've fed, scared or hit, up to about 60, saved with their genes, trust and home, and
+    put back in their area before new ones appear.
+45. **Areas are 128 m squares** (about 60 over the park), each with a reputation per kind (−100 to +100) that only
+    witnesses and gossip change; new piñatas there start at half of it; it fades 20% toward 0 each game day. Named
+    zones can be layered on later.
+46. **Pickups:** 0–3 fruit under each tree of the right kind, placed the same way every time, back at dawn; shaking a
+    tree drops up to 3 more once a day; trébol in patches on the lawns; about one blank card per area per day, on
+    open ground. All instanced.
+47. **Collisions:** trees get trunks the gardener and the piñatas can't walk through (and a hit box, for shaking now
+    and the bat later); piñatas can't walk through each other or the gardener.
+
+**Round 3 (2026-09-29).**
+
+48. **Trunks are solid, piñatas soft:** the gardener slides round trunks; the gardener and piñatas nudge each other
+    aside, piñatas give way to each other, and a big one shoves a small one more than the reverse. Knockback from a
+    charge comes with fighting (part 3).
+49. **At 100 trust a piñata is tame:** hearts over it, it follows you at about 2 m and no longer flees. With a blank
+    card in your hand, E next to it (a button on a phone) throws the card: it folds into its Lotería card, which flies
+    back to your deck. The window lasts while its trust holds; scaring it closes it; walked away from, it follows until
+    it loses sight of you.
+50. **The Lotería card:** a number per kind (fixed, like real Lotería, clear of the traditional deck's numbers), its
+    name in Spanish (*El Conejo*, *La Cierva*) and a portrait of that individual, rendered from its own model so its
+    colours and future mutations show. The deck is a tab of the inventory: a grid of cards; tapping one shows its genes
+    and when and where it was caught.
+51. **Eating:** from your hand it comes to 1.2 m and takes a bite every ~1.5 s, each bite one food from your hand; a
+    thrown food stays where it lands until the nearest interested piñata eats it whole, or the day ends; others of its
+    kind nearby notice, and the sociable ones crowd in.
+52. **Witnesses when you feed:** a piñata that sees you feed one of its kind gains 25% of that trust, one that sees you
+    scare one loses 25%, the area's reputation moves the same way, and one that fled tells the others it meets, by its
+    sociability.
+53. **Trust in the world:** a small heart meter under a piñata's label while you hold food nearby or it's selected;
+    exact numbers in the panel.
+54. **The comedero** fills with maíz at dawn; E beside it takes 3 maíz until it's empty for the day; gallos come to
+    peck at it on their own.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets
