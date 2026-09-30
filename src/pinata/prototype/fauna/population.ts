@@ -3,7 +3,7 @@
 import type { MoveWorld, Point } from './body.ts'
 import type { Habitat, Kind } from './kinds.ts'
 import { type Rng, between } from './rng.ts'
-import { type Wild, newWild } from './wild.ts'
+import { type Remembered, type Wild, newWild, rememberOf, revive } from './wild.ts'
 
 export interface Ground extends MoveWorld {
   /** the habitat at a point, or null where nothing lives (paths, plazas) */
@@ -21,6 +21,8 @@ export interface PopulationOptions {
 }
 
 export const RING = { near: 25, far: 70, gone: 110 }
+/** the most piñatas remembered (the oldest forgotten first) */
+export const MEMORY = 60
 
 function pickKind(kinds: Kind[], h: Habitat, r: Rng): Kind | null {
   const total = kinds.reduce((a, k) => a + (k.habitats[h] ?? 0), 0)
@@ -35,6 +37,8 @@ function pickKind(kinds: Kind[], h: Habitat, r: Rng): Kind | null {
 
 export class Population {
   readonly wilds: Wild[] = []
+  /** the ones the gardener has dealt with that went out of sight, by id, oldest first */
+  readonly memory = new Map<number, Remembered>()
   readonly opts: PopulationOptions
   readonly r: Rng
   nextId = 1
@@ -50,16 +54,43 @@ export class Population {
     return w
   }
 
-  /** drops the ones too far off, then tries once to place a group in the ring round (cx, cz); whether anything changed */
+  /** keeps a piñata that's going, if the gardener has dealt with it */
+  remember(w: Wild) {
+    if (!w.touched) return
+    this.memory.delete(w.id)
+    this.memory.set(w.id, rememberOf(w))
+    while (this.memory.size > MEMORY) this.memory.delete(this.memory.keys().next().value!)
+  }
+
+  /** remembered piñatas from a save; new ones get ids past theirs */
+  restoreMemory(list: readonly Remembered[]) {
+    for (const m of list) {
+      this.memory.set(m.id, m)
+      this.nextId = Math.max(this.nextId, m.id + 1)
+    }
+  }
+
+  /** drops the ones too far off (remembering those dealt with), puts remembered ones whose home is in the ring back,
+   * then tries once to place a new group there; whether anything changed */
   update(cx: number, cz: number, g: Ground): boolean {
     const { cap, near, far, gone, kinds } = this.opts
     let changed = false
     for (let i = this.wilds.length - 1; i >= 0; i--) {
       const w = this.wilds[i]!
       if (Math.hypot(w.x - cx, w.z - cz) > gone) {
+        this.remember(w)
         this.wilds.splice(i, 1)
         changed = true
       }
+    }
+    for (const m of [...this.memory.values()]) {
+      if (this.wilds.length >= cap) break
+      const d = Math.hypot(m.home.x - cx, m.home.z - cz)
+      const kind = kinds.find((k) => k.key === m.kind)
+      if (d < near || d > far || !kind || !g.walkable(m.home.x, m.home.z)) continue
+      this.memory.delete(m.id)
+      this.wilds.push(revive(m, kind, this.r))
+      changed = true
     }
     const room = cap - this.wilds.length
     if (room <= 0) return changed

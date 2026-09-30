@@ -53,6 +53,30 @@ export const LOG = 30
 /** s between thoughts */
 export const THINK = 0.2
 
+/** what's kept of a piñata the gardener has dealt with, once it's out of sight (decision 44) */
+export interface Remembered {
+  id: number
+  kind: KindKey
+  sex: Sex
+  genes: Genes
+  trust: number
+  home: Point
+}
+
+export const rememberOf = (w: Wild): Remembered => ({ id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, trust: w.trust, home: w.home })
+
+/** a remembered piñata back at its home: the same individual, trust and all */
+export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
+  const w = newWild(m.id, kind, m.home, m.home, r)
+  w.sex = m.sex
+  w.genes = m.genes
+  w.hp = m.genes.body.health
+  w.trust = m.trust
+  w.touched = true
+  w.fresh = false
+  return w
+}
+
 export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng): Wild {
   const sex = kind.sexes[Math.floor(r() * kind.sexes.length)] ?? 'macho'
   const shift = kind.bySex?.[sex] ?? {}
