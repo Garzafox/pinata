@@ -236,3 +236,15 @@ test("today's hits are saved with the residents", () => {
   again.load(JSON.parse(JSON.stringify(life.toJSON())))
   assert.equal(again.residents[0]!.hits, 1)
 })
+
+test('a happy dawn does not clear the unhappy days of a resident beaten that day', () => {
+  const life = new GardenLife()
+  life.settle(card(1))
+  life.beat(1)
+  assert.equal(life.residents[0]!.unhappy, 1)
+  life.dawn(1, ctx())
+  assert.equal(life.residents[0]!.unhappy, 1)
+  assert.equal(life.residents[0]!.hits, 0)
+  life.dawn(2, ctx())
+  assert.equal(life.residents[0]!.unhappy, 0)
+})

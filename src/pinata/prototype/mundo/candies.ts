@@ -36,6 +36,7 @@ export class Candies {
 
   /** the gardener at (x, z): the candies in reach are picked up (how many), and those past their time are gone */
   pickUp(x: number, z: number, now: number): number {
+    if (this.list.length === 0) return 0
     this.list = this.list.filter((c) => c.until > now)
     const left = this.list.filter((c) => Math.hypot(c.x - x, c.z - z) > PICK_R)
     const got = this.list.length - left.length

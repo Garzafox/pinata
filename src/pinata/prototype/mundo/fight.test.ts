@@ -116,3 +116,18 @@ test('the wooden bat taps at WOOD, a smash at twice it', () => {
   fight.bat.release()
   assert.equal(fight.bat.power(), WOOD)
 })
+
+test('a strike on a resident that is not drawn returns null and changes nothing', () => {
+  const { fight, partida, life } = setup({ where: () => null })
+  partida.day = 1
+  const card = newCard(7, 'gallo', 'hembra', structuredClone(KINDS.gallo.base), 1, 0, 0)
+  partida.deck.push(card)
+  life.settle(card)
+  const before = { unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }
+  fight.bat.press()
+  fight.bat.release()
+  const r = fight.strike({ kind: 'resident', id: 7 })
+  assert.equal(r, null)
+  assert.deepEqual({ unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }, before)
+  assert.equal(fight.stop, 0)
+})

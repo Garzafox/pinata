@@ -208,16 +208,24 @@ export class GardenLife {
   }
 
   /** a new day: each resident eats and is counted happy or not, those unhappy too long leave, and the day's visitor
-   * is chosen (none while one is still here; one whose time ran out, unseen, is gone) */
+   * is chosen (none while one is still here; one whose time ran out, unseen, is gone); a beating yesterday sticks */
   dawn(day: number, ctx: DawnCtx): DawnResult {
     const none: DawnResult = { left: [], warned: [], happy: [], visit: null }
     if (day <= this.day) return none
     this.day = day
     for (const r of this.residents) {
       r.fed = feed(r.kind, ctx.pantry)
+    }
+    for (const r of this.residents) {
+      if (ctx.met(r) && r.fed && !this.rival(r)) {
+        // garden is happy: clear unhappy only if not beaten today
+        if (r.hits === 0) r.unhappy = 0
+      } else {
+        // garden not happy: increment unhappy
+        r.unhappy = r.unhappy + 1
+      }
       r.hits = 0
     }
-    for (const r of this.residents) r.unhappy = ctx.met(r) && r.fed && !this.rival(r) ? 0 : r.unhappy + 1
     const happy = this.residents.filter((r) => r.unhappy === 0)
     const left = this.residents.filter((r) => r.unhappy >= LEAVE_DAYS)
     this.residents = this.residents.filter((r) => r.unhappy < LEAVE_DAYS)

@@ -57,16 +57,16 @@ export class Fight {
     const g = this.game
     const key = t.kind === 'visitor' ? 'v' : `${t.kind[0]}:${t.id}`
     if (this.bat.hit.has(key)) return null
-    this.bat.hit.add(key)
-    this.stop = HIT_STOP
     if (t.kind === 'wild') {
       const r = g.sim.hit(t.id, this.bat.power(), { smash: this.bat.kind === 'smash', from: g.at() })
       if (!r) return null
+      this.bat.hit.add(key)
+      this.stop = HIT_STOP
       const name = PINATAS[r.wild].name
       if (r.kind === 'burst') {
         const n = candyOf(r.wild, r.level, g.r)
         this.candies.spill(r.x, r.z, n, g.sim.now, g.r, g.walkable)
-        g.say(`¡${name} reventó! ${n} dulces`)
+        g.say(`¡${name} reventó! ${n} dulce${n === 1 ? '' : 's'}`)
         g.xp('fightWin')
       } else if (r.kind === 'dazed') g.say(`${name} is dazed: a card catches it now (R throws one, E up close)`)
       return { what: r.kind, kind: r.wild, x: r.x, z: r.z }
@@ -75,13 +75,18 @@ export class Fight {
       const v = g.life.visit
       const at = g.where(null)
       if (!v || !at) return null
+      this.bat.hit.add(key)
+      this.stop = HIT_STOP
       g.shoo()
       g.say(`${PINATAS[v.kind].name} fled the garden`)
       return { what: 'fled', kind: v.kind, ...at }
     }
     const at = g.where(t.id)
+    if (!at || !g.life.has(t.id)) return null
+    this.bat.hit.add(key)
+    this.stop = HIT_STOP
     const b = g.life.beat(t.id)
-    if (!b || !at) return null
+    if (!b) return null
     const card = g.partida.deck.find((c) => c.id === t.id)
     if (card) beaten(card)
     const name = card?.name ?? PINATAS[b.resident.kind].name
