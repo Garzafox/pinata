@@ -2,20 +2,29 @@
 // at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in the
 // bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
 // throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, and the inventory: the
-// bag, and the deck of Lotería cards with each caught piñata's portrait and details. Reads the game four times a second.
+// bag (and an empty hand), and the deck of Lotería cards with each piñata's portrait and details, where a card can be
+// sent to live in the garden (at the garden, with room). And a resident's details when one is picked (decision 79): how
+// it is, what it wants and lacks, the days left if it's unhappy, its genes, and folding it back into its card. Reads
+// the game four times a second.
 import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
 import { PINATAS } from '../fauna/pinatas'
+import { DWELLERS, allMet, met } from '../jardin/species'
+import { CAP, type Mood } from '../mundo/dwellers'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
 import { ITEMS, ITEM_INFO, type ItemKey } from '../mundo/items'
 import type { FaunaGame } from './faunaGame'
+import { atGarden } from './plot'
 import s from './Hands.module.css'
 
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
 const SWIPE = 30
 const SAID_S = 2.5
 
-export function Hands({ game }: { game: FaunaGame }) {
+const MOOD: Record<Mood, string> = { feliz: '😊 happy', bien: '🙂 fine', triste: '😢 unhappy' }
+
+export function Hands({ game, resident, onResident }: { game: FaunaGame; resident: number | null; onResident: (id: number | null) => void }) {
   const [, redraw] = useState(0)
   const [open, setOpen] = useState(false)
   const [said, setSaid] = useState('')
@@ -112,6 +121,7 @@ export function Hands({ game }: { game: FaunaGame }) {
         </div>
       </div>
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
+      {resident !== null && game.life.has(resident) && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
     </>
   )
 }
@@ -121,7 +131,7 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
   const [card, setCard] = useState<Card | null>(null)
   const bag = game.partida.bag
   const deck = game.partida.deck
-  const pick = (k: ItemKey) => {
+  const pick = (k: ItemKey | null) => {
     game.feeding.choose(k)
     onClose()
   }
@@ -141,6 +151,10 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
         </header>
         {tab === 'bolsa' ? (
           <div className={s.grid}>
+            <button type="button" className={s.item} aria-pressed={game.feeding.hand === null} onClick={() => pick(null)}>
+              <span className={s.icon}>✋</span>
+              <span>Nada (manos libres)</span>
+            </button>
             {ITEMS.map((k) => (
               <button key={k} type="button" className={s.item} disabled={!bag[k]} aria-pressed={game.feeding.hand === k} onClick={() => pick(k)}>
                 <span className={s.icon}>{ITEM_INFO[k].icon}</span>
@@ -150,7 +164,7 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
             ))}
           </div>
         ) : card ? (
-          <CardDetails card={card} onBack={() => setCard(null)} />
+          <CardDetails game={game} card={card} onBack={() => setCard(null)} />
         ) : (
           <div className={s.deck}>
             {deck.length ? deck.map((c) => <LoteriaCard key={c.id} card={c} onClick={() => setCard(c)} />) : <p>No piñatas yet: feed one until it's tame, then throw a blank card at it (E).</p>}
@@ -172,7 +186,31 @@ function LoteriaCard({ card, onClick }: { card: Card; onClick?: () => void }) {
   )
 }
 
-function CardDetails({ card, onBack }: { card: Card; onBack: () => void }) {
+function Genes({ card }: { card: Card }) {
+  return (
+    <>
+      {TEMPERAMENT.map((k) => (
+        <p key={k} className={s.gene}>
+          <span>{k}</span>
+          <meter min={0} max={1} value={card.genes.temperament[k]} />
+        </p>
+      ))}
+    </>
+  )
+}
+
+function CardDetails({ game, card, onBack }: { game: FaunaGame; card: Card; onBack: () => void }) {
+  const { life, feeding } = game
+  const g = feeding.game.gardener.pos
+  const here = life.has(card.id)
+  const near = atGarden(g.x, g.z)
+  // it steps out of its card at the gardener's feet
+  const send = () => {
+    if (!life.settle(card)) return
+    game.spawn.set(card.id, new THREE.Vector3(g.x, g.y, g.z))
+    feeding.say(`${card.name} lives in the garden now`)
+    onBack()
+  }
   return (
     <div className={s.details}>
       <LoteriaCard card={card} />
@@ -180,16 +218,66 @@ function CardDetails({ card, onBack }: { card: Card; onBack: () => void }) {
         <p>
           <b>{card.name}</b> · {PINATAS[card.kind].type} · caught on day {card.caught.day}
         </p>
-        {TEMPERAMENT.map((k) => (
-          <p key={k} className={s.gene}>
-            <span>{k}</span>
-            <meter min={0} max={1} value={card.genes.temperament[k]} />
-          </p>
-        ))}
+        <Genes card={card} />
+        <button type="button" disabled={here || !near || !life.room} onClick={send}>
+          {here ? 'In the garden' : !life.room ? `The garden is full (${CAP})` : !near ? 'Walk to your garden to send it there' : 'Soltar en el jardín'}
+        </button>
         <button type="button" onClick={onBack}>
           Back to the deck
         </button>
       </div>
+    </div>
+  )
+}
+
+/** a resident's details: its card, how it is, what it wants (✓ had, ○ lacking; its food today; no rival), the days
+ * left if it's unhappy, its genes, and folding it back into its card */
+function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; onClose: () => void }) {
+  const { life, partida } = game
+  const r = life.residents.find((x) => x.id === id)!
+  const card = partida.deck.find((c) => c.id === id)
+  const f = game.facts.current
+  const sp = DWELLERS[r.kind]
+  const layout = f ? allMet(sp, f) : true
+  const mood = life.mood(r, layout)
+  const fold = () => {
+    life.fold(id)
+    game.feeding.say(`${card?.name ?? PINATAS[r.kind].name} is back in the deck`)
+    onClose()
+  }
+  return (
+    <div className={s.shade} onClick={onClose}>
+      <section className={s.inventory} onClick={(e) => e.stopPropagation()} aria-label="A piñata in the garden">
+        <header className={s.tabs}>
+          <b>{card?.name ?? PINATAS[r.kind].name}</b>
+          <button type="button" className={s.close} onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </header>
+        <div className={s.details}>
+          {card && <LoteriaCard card={card} />}
+          <div>
+            <p>
+              {MOOD[mood]}
+              {mood !== 'feliz' && ` · leaves in ${life.daysLeft(r)} day${life.daysLeft(r) === 1 ? '' : 's'} unless it gets what it wants`}
+            </p>
+            <ul className={s.wants}>
+              {f &&
+                sp.wants.map((w) => (
+                  <li key={w.label} data-met={met(w, f)}>
+                    {met(w, f) ? '✓' : '○'} {w.icon} {w.label}
+                  </li>
+                ))}
+              <li data-met={r.fed}>{r.fed ? '✓' : '○'} 🍽️ ate this morning</li>
+              <li data-met={!life.rival(r)}>{life.rival(r) ? '○' : '✓'} 🤝 no rival living here</li>
+            </ul>
+            {card && <Genes card={card} />}
+            <button type="button" onClick={fold}>
+              Guardar en baraja
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

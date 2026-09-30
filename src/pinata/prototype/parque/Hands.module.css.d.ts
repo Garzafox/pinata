@@ -19,5 +19,6 @@ declare const classes: {
   readonly "said": string
   readonly "shade": string
   readonly "tabs": string
+  readonly "wants": string
 }
 export default classes

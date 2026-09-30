@@ -408,6 +408,35 @@ worst frame 37 ms). Left for later: on a phone the Piñatas panel covers the gar
 as on an 800 px window; the maíz's ear is hard to see at walking distance; picking up a seed pouch says "Picked up
 semillaZanahoria" (the item key, not its name).
 
+**Built (part 2b-2):** the registry of every piñata with a card (58–61: the monarca, cerdo, ajolote and tortuga beside the
+wild three), the garden's life (up to 8 residents, each eating one of its foods each new day, a mood of happy, fine or
+unhappy from its wants, its meal and its rivals, leaving after two unhappy days with a warning the day before, and one
+visitor a day that moves in, with a card of its own, once the garden has what it wants), E with an empty hand and the
+deck to fold a resident back into its card or send one out, a resident's details (mood, wants, food, rivals, days left,
+genes), the shared way of getting about (`jardin/wander.ts`, for the jardín's visitors and the park's residents alike)
+and this plan's path from the registry to the park.
+
+**Seen in the browser (2026-09-30, the Browser pane at 778×874 and at 375×812, `?fauna=1`, a fresh save):** after a few
+passed days the visitor (a gallo, a monarca, a cerdo) walked in over the plot's edge with its wants over it, the ones it
+lacked unmarked; a monarca with the preset's blooms, pond and tree moved in as soon as it was there ("¡La Monarca se
+mudó a tu jardín!", card 58 in the deck with its portrait), and a gallo moved in once a second nopal was placed. A resident
+went about the plot with 😊 over it, and showed 💤 at 21:00 (all three again 😊 at 8:00). Tapping its chip opened the
+details (mood, its wants ✓, "ate this morning", "no rival living here", genes) without the gardener walking off
+(`__gardener.goal` stayed null); "Guardar en baraja" folded it back ("La Monarca is back in the deck"), the bag's
+"Nada (manos libres)" then E beside it folded it too, and the deck's card "Soltar en el jardín" made it step out at the
+gardener's feet (away from the garden the button said "Walk to your garden to send it there" and was off). After the
+tree was taken out the monarca was warned ("Monarca will leave tomorrow unless it gets what it wants") and left the
+next dawn, its card gone from the deck and a blank card back in the bag; with the comedero gone a cerdo and a gallo did
+the same, and the gallo was wild again at trust 50 (the cerdo has no wild life to go back to). The three residents
+(and their cards and portraits) came back after a reload, in the middle of the plot (the known gap). On a 375 px phone
+the details fit the screen. Perf: 75 fps throughout; with three residents in view the park was 357–369k triangles and
+81–91 draw calls (the piñatas row 23 meshes and 64k triangles, against 12 and 28k with none); `?bench=1` finished
+(meadow 75 fps, 230k triangles, 75 calls; to Nave Lewis 75 fps, 330k, 111; to the lake 75 fps, 287k, 91; fly-over 75
+fps, 177k, 87; the worst frame 36 ms). Found on the way: drawing residents in the same render that starts the game gave
+three console errors on every load whose save had a resident (drei's `<Html>` unmounting a root during React's render);
+they are drawn a frame later now, and none remain. Left for later: a visitor still on its way out when the next day's
+comes (only when days are skipped) shares the visitor's place in `where`, so the newcomer starts where the leaver is.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

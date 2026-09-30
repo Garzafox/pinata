@@ -9,7 +9,8 @@
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
 // The garden at the park's origin (plot.tsx): with the game on (?fauna=1) it's the save's, and B near it edits it with
-// the jardín's tools (the camera over the plot, the hands' keys off); its pots and crops grow on the game's days.
+// the jardín's tools (the camera over the plot, the hands' keys off); its pots and crops grow on the game's days, and
+// the piñatas living there (and the day's visitor) go about it (GardenLife.tsx); tapping one shows its details.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -43,11 +44,12 @@ import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
 import { CardFlights } from './CardFlight'
 import { FaunaGameLoop, useFaunaGame } from './faunaGame'
+import { GardenDwellers } from './GardenLife'
 import { FlyCam } from './fly'
 import { Hands } from './Hands'
 import { ParkGrass } from './parkGrass'
 import { PickupsView } from './PickupsView'
-import { PARK_TOOLS, PlotView, useParkPlot } from './plot'
+import { PARK_TOOLS, PlotView, atGarden, useParkPlot } from './plot'
 import { Portraits } from './Portraits'
 import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
 import { BEACH, type GroundMap } from './groundMap'
@@ -179,6 +181,8 @@ function Scene({
     [height, ground, zones, trunks],
   )
   const [picked, setPicked] = useState<number | null>(null)
+  // the piñata living in the garden whose details are open
+  const [resident, setResident] = useState<number | null>(null)
   const [labels, setLabels] = useState(true)
   const bare = (x: number, z: number, chance: number) =>
     !ground.contains(x, z) ||
@@ -228,7 +232,7 @@ function Scene({
   const toggleEdit = () => {
     if (!game || bench) return
     if (edit) return setEdit(false)
-    if (Math.max(Math.abs(gardener.pos.x), Math.abs(gardener.pos.z)) < PLOT / 2 + NEAR_PLOT) {
+    if (atGarden(gardener.pos.x, gardener.pos.z)) {
       setFly(false)
       // a tap's goal from before would set off again on leaving the garden
       gardener.goal = null
@@ -283,6 +287,7 @@ function Scene({
         </group>
         {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
+        {game && <GardenDwellers game={game} pp={pp} gardener={gardener} clock={clock} ground={height} selected={resident} onSelect={setResident} />}
         {game && <PickupsView game={game} gardener={gardener} ground={groundAt} />}
         {game && <CardFlights game={game} gardener={gardener} />}
         {game && <Portraits deck={game.partida.deck} />}
@@ -313,7 +318,7 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
-      {game && !bench && !edit && <Hands game={game} />}
+      {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} />}
       {game && !bench && (
         <div className={js.bar} role="toolbar" aria-label="Garden">
           <button type="button" className={js.slot} data-mode onClick={toggleEdit}>
@@ -329,9 +334,6 @@ function Scene({
     </div>
   )
 }
-
-/** how near the plot's edge the gardener must be for B to edit it (m) */
-const NEAR_PLOT = 5
 
 /** the garden's clock kept up with the day's: game hours since the first day */
 function GardenClock({ clock, out }: { clock: { day: number; hours: number }; out: React.RefObject<number> }) {

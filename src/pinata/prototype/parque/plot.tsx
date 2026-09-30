@@ -22,6 +22,10 @@ export const PARK_PIECES: readonly PropKey[] = ['maceta', 'arbol', 'nopalLiso', 
 export const PARK_TOOLS: ToolDef[] = editTools('nopalLiso')
 /** a pot of cempasúchil blooms in a game day (the garden clock is in game hours) */
 export const POT_GROW_H = 24
+/** how near the plot's edge the gardener must be to edit it or send a card to it (m) */
+export const NEAR_PLOT = 5
+/** whether the gardener is at the garden (on the plot or within NEAR_PLOT of it) */
+export const atGarden = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < PLOT / 2 + NEAR_PLOT
 
 const PRESET: [PropKey, number, number][] = [
   ['maceta', 1, -5],

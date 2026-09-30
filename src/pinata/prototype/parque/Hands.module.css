@@ -202,3 +202,15 @@
   align-items: center;
   gap: 6px;
 }
+
+/* a resident's wants: ✓ had, ○ lacking */
+.wants {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.wants li[data-met='false'] {
+  color: #b8322a;
+}

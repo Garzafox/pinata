@@ -2,22 +2,31 @@
 // from IndexedDB before the piñatas appear, the simulation (sim.ts) built on the park's ground with the save's areas and
 // remembered piñatas, the garden laid down from the save (or left as the preset), the pickups lying about the park (and
 // the nopales' tunas), the comedero's maíz, the day clock running, and the gardener's hands (../mundo/feeding.ts), which
-// sow and harvest in the garden. The tunas and the comedero follow the garden as it's edited. <FaunaGameLoop> moves the
-// hands on, hands the game (the garden with it) to the Saver every frame (written every few seconds) and starts a new
-// day when the clock passes midnight, refilling the comedero.
-import { useEffect, useState } from 'react'
+// sow and harvest in the garden, and the piñatas living there (../mundo/dwellers.ts: residents, and the visitor a day).
+// The tunas and the comedero follow the garden as it's edited. <FaunaGameLoop> moves the hands on, reads the garden's
+// facts twice a second, lets the visitor move in once it has what it wants, hands the game (the garden and its life with
+// it) to the Saver every frame (written every few seconds) and starts a new day when the clock passes midnight: the
+// residents eat from what the garden holds and are counted happy or not (those unhappy too long leave), a visitor may
+// be on its way, and the comedero is refilled.
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
 import type { DayClock } from '../cielo/clock'
 import type { Card } from '../fauna/deck'
 import { type BrainKey } from '../fauna/brain'
 import { BRAINS } from '../fauna/brains'
 import { type Habitat, KINDS } from '../fauna/kinds'
 import { allRound } from '../fauna/senses'
+import { PINATAS, type PinataKey } from '../fauna/pinatas'
+import { rng } from '../fauna/rng'
 import { FaunaSim } from '../fauna/sim'
 import { PICK, SHAKE, SOW, THROW } from '../humano/pose'
+import { type Facts, readGarden } from '../jardin/facts'
 import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
+import { DWELLERS, allMet } from '../jardin/species'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
+import { GardenLife, gardenPantry, moveInCard, sendAway } from '../mundo/dwellers'
 import { Feeding } from '../mundo/feeding'
 import { takeItem } from '../mundo/items'
 import type { P3 } from '../mundo/motion'
@@ -26,7 +35,7 @@ import { Pickups } from '../mundo/pickups'
 import { Saver, type Store, browserStore } from '../mundo/store'
 import type { ParkData } from './data/types'
 import type { GroundMap } from './groundMap'
-import { type ParkPlot, comederoOf, gardenSave, restoreGarden, tunasOf } from './plot'
+import { POT_GROW_H, type ParkPlot, comederoOf, gardenSave, restoreGarden, tunasOf } from './plot'
 
 /** the save's IndexedDB database */
 export const SAVE_DB = 'pinata-partida'
@@ -41,7 +50,22 @@ export interface FaunaGame {
   feeding: Feeding
   /** piñatas just caught, waiting for their card to fly (CardFlight takes them) */
   caught: { card: Card; at: P3 }[]
+  /** the piñatas living in the garden, and the day's visitor */
+  life: GardenLife
+  /** what the garden is like, read twice a second (null until first read) */
+  facts: { current: Facts | null }
+  /** where each piñata in the garden is (by its card's id; the visitor as VISITOR), kept by the views */
+  where: Map<number, THREE.Vector3>
+  /** where a card just sent to the garden steps out (the gardener's feet), by its id */
+  spawn: Map<number, THREE.Vector3>
+  /** a visitor on its way out (its time up, or no room for it), until it's gone over the edge */
+  leaving: { kind: PinataKey } | null
 }
+
+/** the visitor's id in `where` */
+export const VISITOR = -1
+/** the burro the jardín's tortuga wants far from the water; the park has none, so it's always far */
+const NO_BURRO = { x: 1e6, z: 1e6 }
 
 /** the comedero's maíz on the ground, where the gallos find it (the game takes it back off the ground with E) */
 const fillComedero = (sim: FaunaSim, at: { x: number; z: number } | null, bites: number) => {
@@ -86,6 +110,9 @@ export function useFaunaGame(o: {
     void partida.load(store).then(() => {
       if (!alive) return
       restoreGarden(pp, partida.garden)
+      const life = new GardenLife()
+      life.load((partida.garden as { life?: unknown } | null)?.life)
+      const where = new Map<number, THREE.Vector3>()
       const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas })
       sim.population.restoreMemory(partida.remembered)
       sim.population.nextId = Math.max(sim.population.nextId, partida.nextId)
@@ -113,6 +140,13 @@ export function useFaunaGame(o: {
         comedero: comederoOf(pp),
         timings: { pick: PICK, throw: THROW, shake: SHAKE, sow: SOW },
         garden: { plot: pp.plot, now: () => gardenClock.current },
+        residents: {
+          near: () => life.residents.flatMap((r) => {
+            const p = where.get(r.id)
+            return p ? [{ id: r.id, x: p.x, z: p.z }] : []
+          }),
+          fold: (id) => !!life.fold(id),
+        },
         onCatch: (card, at) => caught.push({ card, at }),
       })
       // an edited garden: the tunas follow the nopales, and the comedero's maíz (what's left of it) its comedero
@@ -130,7 +164,10 @@ export function useFaunaGame(o: {
         clock.day = partida.day
         clock.run()
       }
-      setGame({ sim, partida, pickups, saver, store, feeding, caught })
+      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null }
+      // a handle for checking the game from the console (dev only)
+      if (import.meta.env.DEV) Object.assign(window, { __game: made })
+      setGame(made)
     }).catch((e) => console.error('the wild piñatas failed to load', e))
     const flush = () => void saver.flush().catch((e) => console.warn('save failed', e))
     addEventListener('pagehide', flush)
@@ -146,17 +183,57 @@ export function useFaunaGame(o: {
   return game
 }
 
-/** every frame: the hands moved on, the game (and the garden) handed to the saver, and a new day (the comedero
- * refilled) when the clock has passed midnight */
+/** the garden's facts now (the park's pots bloom in a game day; its crops count; who lives there) */
+export function readParkGarden(game: FaunaGame, pp: ParkPlot, now: number): Facts {
+  return readGarden(pp.field, pp.plot.pieces, now, NO_BURRO, new Set(game.life.residents.map((r) => r.kind)), { grow: POT_GROW_H, crops: pp.plot.crops })
+}
+
+/**
+ * Every frame: the hands moved on; twice a second the garden's facts read and the visitor given its chance to move in
+ * (a new card, rolled for it); the game (and the garden and its life) handed to the saver; and when the clock has
+ * passed midnight, a new day: the residents eat and are counted (the leavers' cards come back blank, the caught ones
+ * wild again), the day's visitor chosen, then the day turned over (the comedero refilled). What happens is said on the
+ * hands' chip.
+ */
 export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: DayClock; pp: ParkPlot }) {
+  const since = useRef(1)
   useFrame((_, dt) => {
-    const { partida, pickups, sim, saver, feeding } = game
+    const { partida, pickups, sim, saver, feeding, life, facts } = game
+    const now = clock.day * 24 + clock.hours
+    since.current += dt
+    if (since.current > 0.5 || !facts.current) {
+      since.current = 0
+      const f = (facts.current = readParkGarden(game, pp, now))
+      const v = life.visit
+      const moving = v ? life.tick(now, allMet(DWELLERS[v.kind], f)) : null
+      if (v && moving === 'moveIn') {
+        const at = game.where.get(VISITOR) ?? new THREE.Vector3()
+        const card = moveInCard(v.kind, sim.population.nextId++, rng(now * 7919), clock.day, at)
+        if (life.moveIn(card)) {
+          partida.deck.push(card)
+          game.spawn.set(card.id, at.clone())
+          feeding.say(`¡${card.name} se mudó a tu jardín!`)
+        } else {
+          game.leaving = { kind: v.kind }
+          feeding.say(`${PINATAS[v.kind].name}: no room in the garden`)
+        }
+      } else if (v && moving === 'leave') game.leaving = { kind: v.kind }
+    }
     if (clock.day > partida.day) {
+      const f = facts.current ?? readParkGarden(game, pp, now)
+      const r = life.dawn(clock.day, {
+        pantry: gardenPantry({ sim, plot: pp.plot, now, inPlot, blooms: f.blooms, pond: f.pond }),
+        met: (x) => allMet(DWELLERS[x.kind], f),
+        notices: (k) => DWELLERS[k].notices(f),
+      })
+      for (const x of r.left) sendAway(x, { deck: partida.deck, bag: partida.bag, remember: (m) => sim.population.memory.set(m.id, m) })
+      if (r.left.length) feeding.say(`${r.left.map((x) => PINATAS[x.kind].name).join(', ')} left the garden`)
+      else if (r.warned.length) feeding.say(`${r.warned.map((x) => PINATAS[x.kind].name).join(', ')} will leave tomorrow unless it gets what it wants`)
       partida.newDay(clock.day, pickups, sim)
       fillComedero(sim, feeding.game.comedero, COMEDERO)
     }
     feeding.tick(Math.min(dt, 0.1))
-    partida.save(saver, { hours: clock.hours, pickups, sim, garden: gardenSave(pp) })
+    partida.save(saver, { hours: clock.hours, pickups, sim, garden: { ...gardenSave(pp), life: life.toJSON() } })
     void saver.tick(Math.min(dt, 0.1))?.catch((e) => console.warn('save failed', e))
   })
   return null
