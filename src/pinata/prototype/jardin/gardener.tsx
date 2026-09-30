@@ -8,6 +8,9 @@
 // GardenerState.wantJump. From the ground, it crouches, springs up about JUMP_RISE and comes down under gravity, steered
 // in the air as on the ground; it lands on whatever floor the world's `air` gives under it (a ledge it has cleared, or
 // a lower one off an edge), playing the humans' jump clip (../humano/pose.ts JUMP) as it goes. No double jumps.
+// HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
+// (pick, throw, shake, offer) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
+// in GardenerState.hold is carried in the right hand (the rig's handR bone).
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -59,6 +62,11 @@ export interface GardenerState {
   wantJump?: boolean
   /** the jump under way, if any (the `jump` prop) */
   air?: Jumping
+  /** a hand action under way: it stands still and plays `clip` on the action's clock `t` (s); a one-shot ends at `dur`
+   *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it */
+  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer'; t: number; dur: number | null }
+  /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
+  hold?: THREE.Object3D | null
 }
 export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
 
@@ -111,6 +119,8 @@ export function Gardener({
   const camera = useThree((st) => st.camera)
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: 0, clip: 'idle', values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [])
   const keys = useRef(new Set<string>())
+  /** what's in the hand bone now */
+  const held = useRef<THREE.Object3D | null>(null)
   useEffect(() => {
     const typing = () => document.activeElement instanceof HTMLInputElement
     const down = (e: KeyboardEvent) => void (!typing() && keys.current.add(e.key.toLowerCase()))
@@ -156,10 +166,18 @@ export function Gardener({
       g.rotation.y = s.yaw
       return
     }
-    // keys walk relative to where the camera looks; a tap's goal otherwise
+    // what the page put in the hand goes to the hand bone (the rig's bones exist once Dressed has mounted)
+    const hand = g.getObjectByName('handR')
+    if (hand && held.current !== (s.hold ?? null)) {
+      held.current?.removeFromParent()
+      if (s.hold) hand.add(s.hold)
+      held.current = s.hold ?? null
+    }
+    // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands)
+    if (s.act) s.goal = null
     let mx = 0
     let mz = 0
-    if (active) {
+    if (active && !s.act) {
       const f = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
       const r = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0)
       if (f || r) {
@@ -240,6 +258,14 @@ export function Gardener({
         // the clip's timeline, a period in (the clip loops on it; this keeps the eyes off their first blink)
         anim.time = JUMP.period + (a.phase === 'crouch' ? Math.min(a.t, JUMP.takeoff) : a.phase === 'air' ? Math.min(JUMP.takeoff + a.t, JUMP.air) : JUMP.land + a.t)
       }
+    }
+    // a hand action: its clip on its own clock, over the walk or idle just set
+    if (s.act) {
+      anim.clip = s.act.clip
+      anim.speed = 0
+      anim.time = s.act.t
+      s.act.t += dt
+      if (s.act.dur !== null && s.act.t >= s.act.dur) s.act = undefined
     }
     // on the ground (not in a jump's flight), it eases onto the floor under it
     if (a?.phase !== 'air') s.pos.y += (groundY(s.pos.x, s.pos.z) - s.pos.y) * Math.min(1, dt * 12)
