@@ -6,23 +6,15 @@ import { useEffect, useMemo, useRef } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
+import { PLOT, type Placed, tileCentre } from './grid'
 import { POT_TOP, type PropKey, prop } from './props'
-import { type Heightfield, PLOT } from './terrain'
+import type { Heightfield } from './terrain'
+
+export { type Placed, tileCentre }
 
 export const GROW_S = 40
 /** how many of one kind of piece the garden can hold (a 20 × 20 plot of 1 m tiles) */
 const CAP = PLOT * PLOT
-
-export interface Placed {
-  id: number
-  key: PropKey
-  tx: number
-  tz: number
-  rot: number
-  /** game time it went in (the cempasúchil grows from then) */
-  at: number
-}
-export const tileCentre = (t: number) => t - PLOT / 2 + 0.5
 export const growthOf = (p: Placed, now: number) => THREE.MathUtils.clamp((now - p.at) / GROW_S, 0, 1)
 /** a placed piece's ground height (a little sunk in, so it sits in the paper rather than on it) */
 const baseY = (field: Heightfield, p: Placed) => field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03

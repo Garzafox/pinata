@@ -37,7 +37,8 @@ test('everything saved comes back', async () => {
   const pk = pickups(3)
   pk.shake(0)
   const saver = new Saver(store)
-  p.save(saver, { hours: 14.5, pickups: pk, sim })
+  const garden = { h: new Float32Array(4).fill(0.25), wall: new Float32Array(4), pieces: [{ id: 1, key: 'arbol' as const, tx: 2, tz: 3, rot: 0, at: 0 }], crops: [], nextId: 2 }
+  p.save(saver, { hours: 14.5, pickups: pk, sim, garden })
   await saver.flush()
   assert.deepEqual([...store.data.keys()].sort(), [...KEYS].sort())
   const q = new Partida()
@@ -51,6 +52,7 @@ test('everything saved comes back', async () => {
   const again = pickups(3)
   again.restore(q.pickups)
   assert.deepEqual(again.shake(0), [])
+  assert.deepEqual(q.garden, garden)
 })
 
 test('an older save starts a new game', async () => {
@@ -85,10 +87,12 @@ test('reset empties the save and starts again', async () => {
   const store = memoryStore()
   const p = new Partida()
   addItem(p.bag, 'tuna', 2)
+  p.garden = { nextId: 9 }
   await store.set('bag', p.bag)
   await p.reset(store)
   assert.equal(store.data.size, 0)
   assert.deepEqual(p.bag, newBag())
+  assert.equal(p.garden, null)
 })
 
 test('ids never repeat across saves: the next id is past every card and remembered piñata', async () => {

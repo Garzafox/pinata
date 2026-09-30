@@ -4,14 +4,17 @@
 // than steps. Each vertex also carries how far it's been dug below where it began (`dug`), so dug ground can show soil,
 // and what its walls are faced with (`wall`: 0 soil, the default, 1 cantera), painted with the Tierra / Cantera brushes.
 import * as THREE from 'three'
+import { PLOT } from './grid.ts'
 
+export { PLOT }
 export const SPAN = 22
-export const PLOT = 20
 export const RES = 0.25
 export const WATER = -0.3
 const N = SPAN / RES // cells a side
 const V = N + 1 // vertices a side
 const HALF = SPAN / 2
+/** how many heights (and wall paints) a Heightfield holds: what a saved garden's ground must match */
+export const CELLS = V * V
 
 export type Brush = 'raise' | 'dig' | 'flatten' | 'smooth' | 'cantera' | 'tierra'
 
@@ -153,6 +156,18 @@ export class Heightfield {
       }
     const d = this.dirty
     this.dirty = d ? { i0: Math.min(d.i0, i0), i1: Math.max(d.i1, i1), j0: Math.min(d.j0, j0), j1: Math.max(d.j1, j1) } : { i0, i1, j0, j1 }
+  }
+
+  /** lays saved ground down in place of this (heights and wall paint, `CELLS` of each) and sends all of it to the
+   * mesh; false (and nothing changed) if they aren't the right length */
+  restore(h: ArrayLike<number>, wall: ArrayLike<number>) {
+    if (h.length !== CELLS || wall.length !== CELLS) return false
+    this.h.set(h)
+    this.wall.set(wall)
+    this.dirty = { i0: 0, i1: N, j0: 0, j1: N }
+    this.painted = true
+    this.flush()
+    return true
   }
 
   /** whether there are sculpted changes the mesh hasn't caught up with */
