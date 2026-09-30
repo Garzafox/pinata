@@ -19,6 +19,13 @@ import { Landmark } from '../edificios/Landmark'
 import { ZoneDriver } from '../edificios/ZoneDriver'
 import type { FxRig } from '../edificios/fx/patch'
 import { LandmarkZone } from '../edificios/zone'
+import type { BrainKey } from '../fauna/brain'
+import { BRAINS } from '../fauna/brains'
+import { Fauna } from '../fauna/Fauna'
+import { FaunaPanel } from '../fauna/FaunaPanel'
+import { type Habitat, KINDS } from '../fauna/kinds'
+import { allRound } from '../fauna/senses'
+import { FaunaSim } from '../fauna/sim'
 import { DebugHandle, useHotkeys } from '../jardin/common'
 import { Follow, Gardener, newGardener, type World as GardenerWorld } from '../jardin/gardener'
 import type { FlatKey } from '../jardin/leafGround'
@@ -83,6 +90,8 @@ export function Park({
   time = 12,
   speed = 1,
   look = 'A',
+  fauna = false,
+  brain = 'utility',
 }: {
   flat: FlatKey
   map: boolean
@@ -95,11 +104,15 @@ export function Park({
   speed?: number
   /** the ground's look (paths, plazas, avenues, water) */
   look?: LookKey
+  /** the wild piñatas and their debug panel */
+  fauna?: boolean
+  /** how they decide */
+  brain?: BrainKey
 }) {
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} fauna={fauna} brain={brain} />
 }
 
 function Scene({
@@ -111,6 +124,8 @@ function Scene({
   time,
   speed,
   groundLook,
+  fauna,
+  brain,
 }: {
   loaded: Loaded
   flat: FlatKey
@@ -120,6 +135,8 @@ function Scene({
   time: number
   speed: number
   groundLook: LookKey
+  fauna: boolean
+  brain: BrainKey
 }) {
   const { park, ground, landmarks } = loaded
   const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.flatMap((l) => l.pads))), [ground, landmarks])
@@ -149,6 +166,21 @@ function Scene({
   const groundAt = (x: number, z: number) => (inField(x, z) ? plot.field.at(x, z) : height(x, z))
   // (a landmark's zone is a wall until its walker is ready)
   const world = useMemo<GardenerWorld>(() => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) }), [height, ground, zones])
+  // the wild piñatas: they walk where the gardener walks, off the plot's pieces and out of its pond, and appear by habitat
+  // (water, woods under the tree shade, meadow elsewhere; nothing on paths or in the plot)
+  const sim = useMemo(() => {
+    if (!fauna) return null
+    const habitat = (x: number, z: number): Habitat | null => {
+      if (!ground.contains(x, z) || inField(x, z)) return null
+      if (ground.sample(3, x, z) > 0.5) return 'agua'
+      if (ground.sample(0, x, z) > 0.5) return null
+      return ground.sample(2, x, z) > 0.5 ? 'bosque' : 'pradera'
+    }
+    const walkable = (x: number, z: number) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.05)
+    return new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound })
+  }, [fauna, brain, ground, world, plot])
+  const [picked, setPicked] = useState<number | null>(null)
+  const [labels, setLabels] = useState(true)
   const bare = (x: number, z: number, chance: number) =>
     !ground.contains(x, z) ||
     ground.sample(0, x, z) > 0.4 ||
@@ -222,6 +254,7 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
         </group>
+        {sim && <Fauna sim={sim} gardener={gardener} ground={groundAt} selected={picked} onSelect={setPicked} labels={labels} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
@@ -248,6 +281,7 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
+      {sim && !bench && <FaunaPanel sim={sim} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )
