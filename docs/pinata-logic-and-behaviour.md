@@ -385,6 +385,28 @@ an attracted gallo is 56 like a caught one. An attracted piñata's genes are rol
 in, the way a wild one's are, so its card shows real stats. The `'garden'` save holds the ground's height changes, the
 pieces, the crops, the residents, the visitors' state, and the level and experience.
 
+**Built (part 2b-1):** the jardín's editing in the park's plot (B near it, the tools across the top, the camera over the
+plot); the garden in the save, with Reset giving the preset back; zanahoria, maíz and cempasúchil sown and harvested by
+hand with the kneel-and-sow clip; seeds to start with and a pouch of seeds an area a day; the jardín sandbox on the same
+code (the editor, the pieces and the crops are shared); and this plan's path from the garden model to the park.
+
+**Seen in the browser (2026-09-30, headless Chrome on the GPU, 1280×800, `?fauna=1`):** the bag started at 5 zanahoria,
+5 maíz and 3 cempasúchil seeds; B 40 m from the plot said "Walk to your garden to edit it", and near it showed the
+tools and the plot camera and hid the hands; T and F only chose the Tierra and Aplanar tools (the clock ran on, no dusk,
+no flying). A tree placed casts its shadow at once, Q held and dragged dug a second pond, a nopal placed had tunas that
+E picked, and the comedero moved with its maíz. The tree, the dug soil, the moved pieces and the crops came back after
+a reload, and Reset save gave the preset (six pieces, no crops). Sowing knelt and made a mound ("Sowed zanahoria", the
+seeds 5 to 4); after Next day three times at 13:00 the cempasúchil bloomed, the maíz stood with its stalk and the
+zanahoria showed a small orange shoulder in its tuft (it is small and green against the grass); E harvested 3
+zanahorias with a seed, 4 maíz with 2 seeds and the cempasúchil's 2 seeds. A seed pouch lay 143 m out on the lawn and E
+picked it. On a 375 px phone the bar's button entered editing, the tools scrolled sideways, a tap on a tile placed a
+tree, and the bag of ten kinds fit in two columns without scrolling. Perf: 60 fps throughout; the plot in view at
+the start 368k triangles and 113 draw calls with the perf panel open; `?bench=1` finished (meadow 60 fps, 269k
+triangles, 85 calls; to Nave Lewis 60 fps, 366k, 119; to the lake 60 fps, 329k, 103; fly-over 60 fps, 202k, 104; the
+worst frame 37 ms). Left for later: on a phone the Piñatas panel covers the garden bar (only the button's edge shows),
+as on an 800 px window; the maíz's ear is hard to see at walking distance; picking up a seed pouch says "Picked up
+semillaZanahoria" (the item key, not its name).
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

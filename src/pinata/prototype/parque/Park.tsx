@@ -8,6 +8,8 @@
 // The finished landmarks (Horno 3) stand on their heroes' footprints (load.ts), near and far versions swapped by distance
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
+// The garden at the park's origin (plot.tsx): with the game on (?fauna=1) it's the save's, and B near it edits it with
+// the jardín's tools (the camera over the plot, the hands' keys off); its pots and crops grow on the game's days.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -23,10 +25,13 @@ import type { BrainKey } from '../fauna/brain'
 import { Fauna } from '../fauna/Fauna'
 import { FaunaPanel } from '../fauna/FaunaPanel'
 import { DebugHandle, useHotkeys } from '../jardin/common'
+import { ToolButtons, usePlotEditor } from '../jardin/editor'
+import js from '../jardin/Jardin.module.css'
 import { Follow, Gardener, newGardener, type World as GardenerWorld } from '../jardin/gardener'
 import type { FlatKey } from '../jardin/leafGround'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { BlobShadows, ShadowMap, Resolution, defaultQuality, isPhone } from '../jardin/quality'
+import { tileOf } from '../jardin/grid'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
 import { type Outfit, loadOutfit } from '../vestidor/outfit'
 import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
@@ -42,7 +47,7 @@ import { FlyCam } from './fly'
 import { Hands } from './Hands'
 import { ParkGrass } from './parkGrass'
 import { PickupsView } from './PickupsView'
-import { PresetPlot, usePresetPlot } from './plot'
+import { PARK_TOOLS, PlotView, useParkPlot } from './plot'
 import { Portraits } from './Portraits'
 import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
 import { BEACH, type GroundMap } from './groundMap'
@@ -71,6 +76,7 @@ const looks: Record<LookKey, Look> = { A, B, C }
 const ZoneWalk = lazy(() => import('../edificios/walk/ZoneWalk'))
 
 export interface OrbitLike {
+  enabled: boolean
   target: THREE.Vector3
   update: () => void
   minDistance: number
@@ -163,9 +169,9 @@ function Scene({
   const leaf = useMemo(() => parkGroundMaterial(flat, ground, looks[groundLook]), [flat, ground, groundLook])
   useEffect(() => () => leaf.dispose(), [leaf])
   const chunks = useMemo(() => chunksOver(park.bounds), [park])
-  const plot = usePresetPlot()
+  const pp = useParkPlot()
   const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
-  const groundAt = (x: number, z: number) => (inField(x, z) ? plot.field.at(x, z) : height(x, z))
+  const groundAt = (x: number, z: number) => (inField(x, z) ? pp.field.at(x, z) : height(x, z))
   // (a landmark's zone is a wall until its walker is ready; the trees' trunks are solid)
   const trunks = useMemo(() => trunksOf(park), [park])
   const world = useMemo<GardenerWorld>(
@@ -179,8 +185,8 @@ function Scene({
     ground.sample(0, x, z) > 0.4 ||
     ground.shore(x, z) < BEACH ||
     (ground.sample(2, x, z) > 0.6 && chance < 0.6) ||
-    (inPlot(x, z) && (plot.field.at(x, z) < WATER + 0.05 || plot.field.dugAt(x, z) > 0.04)) ||
-    plot.blocked(x, z) ||
+    (inPlot(x, z) && (pp.field.at(x, z) < WATER + 0.05 || pp.field.dugAt(x, z) > 0.04 || !!pp.plot.cropAt(tileOf(x), tileOf(z)))) ||
+    pp.plot.blocked(x, z) ||
     landmarks.some((l) => l.covers(x, z))
   const gardener = useMemo(() => {
     const g = newGardener()
@@ -190,8 +196,12 @@ function Scene({
   }, [park])
   const [outfit] = useState<Outfit>(loadOutfit)
   const clock = useDayClock(time)
-  // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the running day
-  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock, bench, gardener })
+  // the garden's clock: game hours since the first day (the pots and crops grow on it)
+  const gardenClock = useRef(time)
+  // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the garden, the running day
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener })
+  // editing the garden (B near it, with the game on)
+  const [edit, setEdit] = useState(false)
   const [pace, setPace] = useState(speed)
   const [look, setLook] = useState<NightLook>('photo')
   // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
@@ -205,18 +215,31 @@ function Scene({
   const placed = useMemo(() => landmarks.flatMap((l) => (l.hero ? [l.hero] : [])), [landmarks])
   const [prompt, setPrompt] = useState('')
   const onPrompt = useCallback((t: string) => setPrompt(t), [])
-  useHotkeys((k) => {
-    if (k === 't') void (clock.hours >= 6 && clock.hours < 17.5 ? clock.dusk() : clock.dawn())
-    if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
-  })
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
-  useHotkeys((k) => k === 'f' && setFly((f) => !f))
+  const controls = useRef<OrbitLike | null>(null)
+  const ed = usePlotEditor({ field: pp.field, plot: pp.plot, tools: PARK_TOOLS, active: edit, controls, now: () => gardenClock.current })
+  const toggleEdit = () => {
+    if (!game || bench) return
+    if (edit) return setEdit(false)
+    if (Math.max(Math.abs(gardener.pos.x), Math.abs(gardener.pos.z)) < PLOT / 2 + NEAR_PLOT) {
+      setFly(false)
+      setEdit(true)
+    } else game.feeding.say('Walk to your garden to edit it')
+  }
+  useHotkeys((k) => {
+    if (k === 'b') return toggleEdit()
+    // editing, the keys are the tools'
+    if (edit) return ed.key(k)
+    if (k === 't') void (clock.hours >= 6 && clock.hours < 17.5 ? clock.dusk() : clock.dawn())
+    if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
+    if (k === 'f') setFly((f) => !f)
+  })
   // a tap sends the gardener off, but not while flying (it would set off on landing, for a place tapped from the air)
-  const onTap = (p: THREE.Vector3) => void (fly || (gardener.goal = p))
+  // or editing
+  const onTap = (p: THREE.Vector3) => void (fly || edit || (gardener.goal = p))
   const perf = usePerf()
   const quality = useMemo(defaultQuality, [])
-  const controls = useRef<OrbitLike | null>(null)
   const where = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __park: park, __gardener: gardener, __groundMap: ground })
@@ -244,23 +267,25 @@ function Scene({
         <ParkSun uniforms={leaf.uniforms} map={ground} />
         <BuildingShadows />
         <NearPlane park={park} landmarks={landmarks} />
-        <PresetPlot plot={plot} material={leaf.ground} onTap={onTap} />
-        <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} />
+        <GardenClock clock={clock} out={gardenClock} />
+        <PlotView pp={pp} material={leaf.ground} clock={gardenClock} onTap={onTap} edit={edit ? ed : null} />
+        <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} version={() => pp.field.version + pp.plot.version * 1e6} />
         <group userData={{ perf: 'piñatas' }}>
-          <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
+          <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} />
         </group>
-        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
-        {game && <FaunaGameLoop game={game} clock={clock} comedero={plot.spots.comedero} />}
+        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
+        {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
         {game && <PickupsView game={game} gardener={gardener} ground={groundAt} />}
         {game && <CardFlights game={game} gardener={gardener} />}
         {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
-        {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
+        {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore={!edit} controls={controls as never} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
         <Where gardener={gardener} park={park} out={where} />
         <Resolution max={quality.dpr} />
-        <ShadowMap enabled stamp={() => []} live={() => false} />
-        <BlobShadows field={plot.field} ground={groundAt} />
+        {/* redrawn when the garden changes, and each game hour while its plants grow */}
+        <ShadowMap enabled stamp={() => [pp.plot.version, pp.field.version, Math.floor(gardenClock.current)]} live={() => false} />
+        <BlobShadows field={pp.field} ground={groundAt} />
         <PerfProbe perf={perf} />
         <DebugHandle />
       </Canvas>
@@ -280,11 +305,30 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
-      {game && !bench && <Hands game={game} />}
+      {game && !bench && !edit && <Hands game={game} />}
+      {game && !bench && (
+        <div className={js.bar} role="toolbar" aria-label="Garden">
+          <button type="button" className={js.slot} data-mode onClick={toggleEdit}>
+            <span className={js.swatch}>{edit ? '🚶' : '✎'}</span>
+            {edit ? 'Explorar' : 'Editar jardín'}
+            <span className={js.key}>B</span>
+          </button>
+          {edit && <ToolButtons ed={ed} />}
+        </div>
+      )}
       {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, store: game.store, saver: game.saver, clock }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )
+}
+
+/** how near the plot's edge the gardener must be for B to edit it (m) */
+const NEAR_PLOT = 5
+
+/** the garden's clock kept up with the day's: game hours since the first day */
+function GardenClock({ clock, out }: { clock: { day: number; hours: number }; out: React.RefObject<number> }) {
+  useFrame(() => void (out.current = clock.day * 24 + clock.hours))
+  return null
 }
 
 /** the ground's far swatches, photographed from the chosen look after the first paint (swatches.ts), a surface a frame */
