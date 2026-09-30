@@ -483,6 +483,123 @@ fps, 302k, 95; fly-over 60 fps, 201k, 103; the worst frame 42 ms); no console er
 was seen with one brought close; the far wild levels were seen by teleporting the gardener, not walking; the raided
 crop's food not being drawn lying about (PickupsView skips tagged food) is read from the code, not isolated on screen.
 
+### Part 3: fighting
+
+Part 1's rounds already settled the bones of it: dazed at low health and bursting at zero (9), the bat, knockback and
+fainting (18), moves with a wind-up, a hit and a recovery (21), hearts (22), when a piñata attacks (23), the dodge (24),
+each kind's first moves (26) and the gallo's call for help (29). These rounds settle the rest.
+
+**Round 1 (2026-09-30).**
+
+86. **Part 3 is built one kind at a time: the gallo, then the venado, then the conejo.** Each kind's slice is the
+    whole loop for it; the first one, the gallo's, also builds the shared pieces (decision 115 splits it in three).
+87. **The bat is one of the things in your hand**, cycled with Q like foods and cards, **plus a quick-swap key** that
+    jumps straight to it. Holding it is a threat piñatas see (decision 7), and you can't offer food and swing at once.
+88. **A swing hits only if the bat's hitbox meets the piñata's.** No auto-aim, no lock-on: you aim by where you face
+    and when you swing. On a phone you move with a virtual joystick and fight with action buttons (decision 97).
+89. **A win is a catch or a burst** (the 15 experience of decision 84). Only dazing it and letting it go isn't one.
+90. **Your hearts:** 3 at first, growing with your level (decision 100). They come back slowly on their own out of a
+    fight, and faster by eating garden crops. **Fainting** wakes you at the garden with full hearts, an hour later,
+    and you lose what you held (never the bat).
+91. **The clips:** the piñatas' hit reaction, dazed and moves come from the `pinata-animal` skill, one kind at a time,
+    picked from variants on the kind's own page before they go into the park. **The burst is one shared effect for
+    every kind:** the paper body breaks into flying pieces with confetti and candy.
+92. **Residents fight** (in part 3, the gallo's slice): rivals in the plot fight when they meet, and residents go for
+    the wild raiders at their crops.
+93. **The gardener grows stronger by better bats, bought with candy at the papelería;** your level only gives hearts.
+    A far level-8 venado is a gear check, not a grind.
+
+**Round 2 (2026-09-30).**
+
+94. **A resident beaten in a fight faints and folds back into its card,** blank for a day like a leaver (decision 62):
+    it's safe, card and all, but out for the day. **This replaces decision 65's bursting for residents.** Being beaten
+    also makes it likelier to leave the garden (decision 103).
+95. **The bat's moves: a tap swing and a hold-to-charge overhead smash.** The smash does more, knocks back and staggers,
+    but leaves you open, mirroring the piñatas' own wind-ups and openings.
+96. **Desktop controls while the bat is held:** left click swings (hold to charge) and click-to-walk is off; WASD
+    moves, a right-button drag orbits the camera, and **Space dodges**. The swing goes where the gardener faces: the
+    way you last moved or pressed. Without the bat, clicking the ground walks as now.
+97. **Phone controls:** a **joystick on the left**, and on the right **swing** (hold to charge), **dodge**, **E** and
+    the **bat/hand swap**; Q, R and G stay on the chip. Tap-to-walk goes on phones, and a second finger's drag orbits.
+98. **The gallo's work comes in three plans** (decision 115); the shared kit is built first, on the gallo with the clips
+    he already has, and his new clips land once they're picked. The papelería comes at the end of the gallo's work.
+99. **Candy from a burst** is the kind's base (conejo 3, gallo 5, venado 8) × its level, give or take a little. It
+    **scatters on the ground**: you walk over the candies to pick them up, and they vanish after a while.
+100. **Hearts in numbers:** 3 at level 1 and one more every 2 levels, up to 8. **C eats the crop in your hand**
+     (a new key, and a button on phones): a zanahoria heals ½ heart, a maíz 1, a cempasúchil 1½. Out of a fight a heart
+     comes back every game hour. **Fainting drops the stack you held** (never the bat) where you fell; it lies there
+     until the next day.
+101. **Experience and trust around a fight:** carding a dazed piñata gives the catch's 25 and the win's 15. A wild
+     piñata dazed but not carded wakes and flees, its trust at 0, and tells its kind in the area (decision 16).
+
+**Round 3 (2026-09-30).**
+
+102. **The bat hits your own piñatas too:** residents and tame followers, and every hit costs. Learning not to swing
+     in your garden, and being careful and prepared when raiders come, is part of the game (decision 113 says what a
+     hit costs each).
+103. **A beating counts as an unhappy day on the spot and lowers the resident's boldness for good** (a change in its
+     genes), and timid residents need more of their wants met to stay happy. One that's often beaten turns timid and
+     leaves sooner.
+104. **The fight's numbers** (all in the panel): a **tap swing** has a 0.15 s wind-up and a 0.35 s recovery; a
+     **charged smash** is held 0.6 s, does about two taps' worth, knocks back and staggers, and has a 0.7 s recovery.
+     A level-1 gallo is dazed by about 4 taps (or 2 smashes), and about 2 more hits past the daze line burst him.
+     **Fights last differently for different piñatas:** a buck is harder than a gallo, and a gorilla one day harder
+     than a buck (decision 112 gives the ladder).
+105. **Seeing a hit land:** a 60 ms hit-stop on contact, paper scraps and confetti flying from the spot, and a health
+     bar under the piñata's label while it's in a fight. The body tearing visibly as health drops comes later, with
+     the per-kind clips.
+106. **Dodging and being hit:** the dodge is a dash of about 3 m, invulnerable for 0.3 s, with a 0.8 s cooldown and no
+     stamina. Being hit knocks you back (by the move), drops what you held (never the bat), and gives 0.6 s when you
+     can't be hit again, so a peck flurry can't chain you.
+107. **The gardener's fight clips are picked from A/B/C variants** on `/prototype/humano`, like the pick, throw and
+     shake (decision 116 lists them).
+108. **Before his new clips, the gallo stands in with his own:** the peck flurry is his `eat` peck played quickly
+     towards you, the spur kick is his `flap` with a leap, a hit is a flash with scraps, and his daze is his idle
+     with stars circling. The picked clips replace them in the gallo's second plan.
+109. **Playing a card on a dazed piñata:** throw it with R (it flies straight and catches only if it hits the
+     piñata's hitbox while it's dazed), or press E within reach. Decision 119: a thrown card that misses is spent.
+110. **Rivals and raiders in the plot:** two resident roosters (decision 81) fight when they meet, with the same moves,
+     and the loser folds (94, 103). A resident gallo goes for a wild gallo raiding the maíz: if he wins, the wild one
+     **flees, beaten** (it never bursts unless you choose it), and if he loses, he folds. **Stepping between two
+     fighters stops the fight.**
+111. **The papelería** stands by the plot in the north-west meadow: a building-kit booth with papel picado and a
+     counter, a menu when you press E at it, and no vendor figure yet. It sells a **blank card for 10 candy**, a **seed
+     pouch for 5**, a **reinforced bat for 60** (+30% damage) and a **golden bat for 200** (+60% damage, a 20% faster
+     charge). A level-1 gallo's burst (about 5 candy) puts a card two fights away.
+
+**Round 4 (2026-09-30).**
+
+112. **How long each kind holds out:** taps of the wooden bat to daze a level-1 piñata: **conejo 2, gallo 4, doe 6,
+     buck 9** (a smash is about two taps; bursting takes about half as many again past the daze line). **The buck has
+     +30% health and toughness over the doe**, the first difference in body between the sexes, kept in the genes like
+     the rest. Later kinds follow the same ladder (the tortuga's shell about 10 taps; a gorilla above the buck), and
+     each level adds its 10% on top. The conejo mostly runs, so catching it is the hard part, not hitting it.
+113. **Hitting your own:** each hit on a resident counts as a beating (an unhappy day and its boldness down, 103), and
+     the third in a day folds it (94); **a resident never bursts from your hits.** A tame wild follower loses 30 trust
+     a hit as now, drops out of tame below 100, and can be dazed or burst like any wild piñata.
+114. **Bursting costs you:** others of its kind that see a burst lose a lot of trust (about 60), the area's news for
+     that kind drops hard, and **bursting many in an area makes fewer of that kind appear there** for a while. Bursting
+     pays in candy, so it has a cost you can read on the map, and it pushes you to walk further.
+115. **The gallo's three plans:** **Gallo 1, the kit** (you against him: the bat and its hitboxes with the picked swing
+     clips, hearts, the dodge, the new controls, his stand-in moves and daze, the card thrown or pressed, the burst and
+     its candy, the win's experience, eating to heal, fainting, and hitting your own); **Gallo 2, him for real** (his
+     picked clips: hit, dazed, peck flurry, spur kick and a real run; the crow for help; rivals and raiders fought in the
+     plot); **Gallo 3, the papelería** and the bats.
+116. **The gardener's clips to pick** on `/prototype/humano`: the tap swing, the charged smash, the dodge, the hit
+     stagger, the faint (a fall; she wakes at the garden) and eating (C), as A/B/C variants on one page.
+117. **What the screen shows in a fight:** your hearts in a row over the chip, above the level bar, with your candy
+     beside them (and in the bag's tab); a piñata's health bar under its label, only while it's in a fight, with a mark
+     at its daze line. On a phone the right-hand buttons stay clear of the chip.
+118. **A hurt piñata that got away heals over a game day,** and today's damage is remembered with its trust: come back
+     the same afternoon and it's still weak.
+
+**Round 5 (2026-09-30).**
+
+119. **A thrown card that misses is spent.** Cards are limited, so throwing is a gamble and pressing E up close is the
+     safe way.
+120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
+     sells the better ones.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets
@@ -532,6 +649,8 @@ Nothing is left open for the first version. These come later, each designed when
 - **Breeding, mutations and alebrijes** (§3).
 - **Sight cones and sneaking**, if hunting is too easy.
 - **Blocking with the bat, the slingshot, and making cards in the garden.**
+- **The venado's and the conejo's fight slices** (decision 86): their moves are set (26), their details at their turn.
+- **The body tearing visibly** as health drops (decision 105), with the per-kind clips.
 - **A fence or a guard against raiders**, and **time catching up** while you're away (decisions 71, 72).
 - **The garden kinds' own levels**, when attracted piñatas fight or become companions.
 - **Vertex-animation textures** for crowds, and impostors past 80 m.
