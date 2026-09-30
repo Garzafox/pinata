@@ -6,7 +6,8 @@
 import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
-import { type Order, stepBody } from './body.ts'
+import { trustScale } from '../mundo/levels.ts'
+import { type Order, type Point, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
 import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
@@ -28,6 +29,8 @@ export interface SimOptions {
   perception: Perception
   /** what each area thinks of the gardener (kept by the page, saved with the game) */
   areas?: Areas
+  /** the level of a piñata appearing with its home at a point (decision 80; none: 1) */
+  levelAt?: (home: Point, r: Rng) => number
 }
 
 /** what the gardener has in hand */
@@ -50,6 +53,7 @@ export interface Caught {
   id: number
   kind: KindKey
   sex: Sex
+  level: number
   genes: Genes
   x: number
   z: number
@@ -92,6 +96,8 @@ export class FaunaSim {
   /** food thrown to the ground, still uneaten */
   groundFood: GroundFood[] = []
   nextFood = 1
+  /** a piñata just became tame, by a bite (the page gives experience for it) */
+  onTame: (w: Wild) => void = () => {}
   /** takes one food from the gardener's bag for a bite from the hand; false if there's none left (the page sets it) */
   spend: (food: FoodKey) => boolean = () => true
   readonly gardener: Gardener = { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing' }
@@ -108,7 +114,7 @@ export class FaunaSim {
     this.brain = o.brain
     this.perception = o.perception
     this.areas = o.areas ?? new Areas()
-    this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING }, this.r)
+    this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING, levelAt: o.levelAt }, this.r)
   }
 
   get wilds(): readonly Wild[] {
@@ -212,12 +218,14 @@ export class FaunaSim {
     this.ate(w, hand, true)
   }
 
-  /** a bite eaten: its trust grows, and so does that of the others of its kind who saw, and its area's reputation, by the witnesses' share */
+  /** a bite eaten: its trust grows (less the higher its level), and so does that of the others of its kind who saw, and its area's reputation, by the witnesses' share */
   ate(w: Wild, food: FoodKey, fromHand: boolean) {
     const a = appeal(w.kind, food)
     if (!a) return
-    const gain = biteTrust(w.kind, w.genes.temperament, a, fromHand)
+    const gain = biteTrust(w.kind, w.genes.temperament, a, fromHand) * trustScale(w.level)
+    const was = w.trust
     w.trust = clampTrust(w.trust + gain)
+    if (was < TAME && w.trust >= TAME) this.onTame(w)
     w.touched = true
     w.eating = BITE
     this.witness(w, gain * WITNESS)
@@ -358,7 +366,7 @@ export class FaunaSim {
     if (!w || w.trust < TAME || Math.hypot(g.x - w.x, g.z - w.z) > CATCH_REACH) return null
     this.population.wilds.splice(this.population.wilds.indexOf(w), 1)
     this.version++
-    return { id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, x: w.x, z: w.z }
+    return { id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, x: w.x, z: w.z }
   }
 
   /** a different brain for every piñata, from their next thought (straight away) */

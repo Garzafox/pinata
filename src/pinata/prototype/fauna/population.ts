@@ -18,6 +18,8 @@ export interface PopulationOptions {
   far: number
   /** past this they go (m) */
   gone: number
+  /** the level of a piñata appearing with its home here (none: 1) */
+  levelAt?: (home: Point, r: Rng) => number
 }
 
 export const RING = { near: 25, far: 70, gone: 110 }
@@ -49,7 +51,7 @@ export class Population {
   }
 
   add(kind: Kind, at: Point, home: Point = at): Wild {
-    const w = newWild(this.nextId++, kind, at, home, this.r)
+    const w = newWild(this.nextId++, kind, at, home, this.r, this.opts.levelAt?.(home, this.r) ?? 1)
     this.wilds.push(w)
     return w
   }

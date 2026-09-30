@@ -49,7 +49,8 @@ export function normalizeRemembered(raw: unknown): Remembered[] {
     if (!m || typeof m !== 'object' || !(m.kind in KINDS) || (m.sex !== 'macho' && m.sex !== 'hembra') || !num(m.id) || !num(m.trust)) continue
     if (!m.home || !num(m.home.x) || !num(m.home.z)) continue
     const genes = normalizeGenes(m.genes)
-    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, genes, trust: Math.max(0, Math.min(100, m.trust)), home: { x: m.home.x, z: m.home.z } })
+    const level = num(m.level) && m.level >= 1 ? Math.floor(m.level) : 1
+    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, level, genes, trust: Math.max(0, Math.min(100, m.trust)), home: { x: m.home.x, z: m.home.z } })
   }
   return out
 }

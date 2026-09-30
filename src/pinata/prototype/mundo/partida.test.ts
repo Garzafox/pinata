@@ -7,7 +7,7 @@ import { FaunaSim } from '../fauna/sim.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
 import { addItem, newBag } from './items.ts'
-import { COMEDERO, KEYS, Partida, SAVE_VERSION, START_HOURS } from './partida.ts'
+import { COMEDERO, KEYS, Partida, SAVE_VERSION, START_HOURS, normalizeRemembered } from './partida.ts'
 import { Pickups } from './pickups.ts'
 import { Saver, memoryStore } from './store.ts'
 
@@ -105,7 +105,7 @@ test('ids never repeat across saves: the next id is past every card and remember
   const p = new Partida()
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
   sim.population.nextId = 12
-  p.deck.push({ id: 20, kind: 'gallo', sex: 'macho', genes: KINDS.gallo.base, number: 56, name: 'El Gallo', caught: { day: 0, x: 0, z: 0 } })
+  p.deck.push({ id: 20, kind: 'gallo', sex: 'macho', level: 1, genes: KINDS.gallo.base, number: 56, name: 'El Gallo', caught: { day: 0, x: 0, z: 0 } })
   const saver = new Saver(store)
   p.save(saver, { hours: 9, pickups: pickups(), sim })
   await saver.flush()
@@ -129,4 +129,13 @@ test('the comedero is full each dawn, and a same-day save keeps what was taken',
   assert.equal(q.comedero.left, 1)
   q.newDay(3, pickups(2), null)
   assert.deepEqual(q.comedero, { day: 3, left: COMEDERO })
+})
+
+test("a remembered piñata keeps its level; one saved before levels is level 1", () => {
+  const genes = KINDS.gallo.base
+  const [a, b] = normalizeRemembered([
+    { id: 1, kind: 'gallo', sex: 'macho', level: 4, genes, trust: 30, home: { x: 1, z: 2 } },
+    { id: 2, kind: 'gallo', sex: 'macho', genes, trust: 30, home: { x: 1, z: 2 } },
+  ])
+  assert.deepEqual([a!.level, b!.level], [4, 1])
 })

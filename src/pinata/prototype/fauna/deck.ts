@@ -1,7 +1,7 @@
 // PROTOTYPE — the Lotería deck (docs/pinata-logic-and-behaviour.md, decisions 11, 37, 50 and 60): a caught piñata, or
 // one that moved into the garden, becomes a card with its kind's number (clear of the traditional deck's 1–54), its
-// name in Spanish by sex, and that individual's genes and where and when it was caught (or moved in). Catching takes a
-// blank card from the bag.
+// name in Spanish by sex, and that individual's level, genes and where and when it was caught (or moved in). Catching
+// takes a blank card from the bag.
 import { type Bag, takeItem } from '../mundo/items.ts'
 import type { Sex } from './kinds.ts'
 import { PINATAS, type PinataKey, isPinata } from './pinatas.ts'
@@ -12,6 +12,8 @@ export interface Card {
   id: number
   kind: PinataKey
   sex: Sex
+  /** its level when caught (decision 74; a moved-in piñata, and a card from before levels, is 1) */
+  level: number
   genes: Genes
   number: number
   name: string
@@ -25,12 +27,12 @@ export const LOTERIA = Object.fromEntries(Object.values(PINATAS).map((p) => [p.k
 
 export const cardName = (kind: PinataKey, sex: Sex) => PINATAS[kind].names[sex]
 
-/** a card for piñata `id` of `kind`, caught (or moved in) on `day` at (x, z) */
-export function newCard(id: number, kind: PinataKey, sex: Sex, genes: Genes, day: number, x: number, z: number): Card {
-  return { id, kind, sex, genes, number: LOTERIA[kind], name: cardName(kind, sex), caught: { day, x, z } }
+/** a card for piñata `id` of `kind`, caught (or moved in) on `day` at (x, z), at `level` */
+export function newCard(id: number, kind: PinataKey, sex: Sex, genes: Genes, day: number, x: number, z: number, level = 1): Card {
+  return { id, kind, sex, level, genes, number: LOTERIA[kind], name: cardName(kind, sex), caught: { day, x, z } }
 }
 
-export const makeCard = (c: Caught, day: number): Card => newCard(c.id, c.kind, c.sex, c.genes, day, c.x, c.z)
+export const makeCard = (c: Caught, day: number): Card => newCard(c.id, c.kind, c.sex, c.genes, day, c.x, c.z, c.level)
 
 export type CatchResult = { ok: true; card: Card } | { ok: false; why: 'no-card' | 'not-ready' }
 
@@ -66,7 +68,8 @@ export function normalizeDeck(raw: unknown): Card[] {
     const caught = c.caught && num(c.caught.day) && num(c.caught.x) && num(c.caught.z) ? { day: c.caught.day, x: c.caught.x, z: c.caught.z } : { day: 0, x: 0, z: 0 }
     const portrait = typeof c.portrait === 'string' && c.portrait.startsWith('data:image/') ? c.portrait : undefined
     const kind = c.kind as PinataKey
-    out.push({ id: c.id, kind, sex: c.sex, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
+    const level = num(c.level) && c.level >= 1 ? Math.floor(c.level) : 1
+    out.push({ id: c.id, kind, sex: c.sex, level, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
   }
   return out
 }
