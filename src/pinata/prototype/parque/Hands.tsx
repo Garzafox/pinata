@@ -21,18 +21,23 @@ export function Hands({ game }: { game: FaunaGame }) {
   const [said, setSaid] = useState('')
   const f = game.feeding
   useEffect(() => {
-    let last = ''
-    let at = 0
+    // a message shows for SAID_S seconds once: each say() bumps the game's counter (the same words twice are two messages)
+    const m = { n: f.saidN, at: 0, on: false }
     const id = setInterval(() => {
-      if (f.said !== last) {
-        last = f.said
-        at = performance.now()
+      const now = performance.now()
+      if (f.saidN !== m.n) {
+        m.n = f.saidN
+        m.at = now
+        m.on = true
         setSaid(f.said)
-      } else if (said && performance.now() - at > SAID_S * 1000) setSaid('')
+      } else if (m.on && now - m.at > SAID_S * 1000) {
+        m.on = false
+        setSaid('')
+      }
       redraw((n) => n + 1)
     }, 250)
     return () => clearInterval(id)
-  }, [f, said])
+  }, [f])
   useEffect(() => {
     const typing = () => document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement
     const down = (e: KeyboardEvent) => {
@@ -47,11 +52,19 @@ export function Hands({ game }: { game: FaunaGame }) {
       redraw((n) => n + 1)
     }
     const up = (e: KeyboardEvent) => void (e.key.toLowerCase() === 'r' && f.holdR(false))
+    // losing the window with R down never sends its keyup: let go of the offer, or the gardener stays frozen in the pose
+    const release = () => f.holdR(false)
+    const hide = () => void (document.hidden && f.holdR(false))
     addEventListener('keydown', down)
     addEventListener('keyup', up)
+    addEventListener('blur', release)
+    document.addEventListener('visibilitychange', hide)
     return () => {
       removeEventListener('keydown', down)
       removeEventListener('keyup', up)
+      removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', hide)
+      f.holdR(false)
     }
   }, [f])
   const swipe = useRef<number | null>(null)
@@ -90,7 +103,7 @@ export function Hands({ game }: { game: FaunaGame }) {
             <span className={s.icon}>{hand ? ITEM_INFO[hand].icon : '✋'}</span>
             <span>{hand ? `${ITEM_INFO[hand].name} ×${bag[hand]}` : 'Nothing in hand'}</span>
           </button>
-          <button type="button" className={s.act} onPointerDown={() => f.holdR(true)} onPointerUp={() => f.holdR(false)} onPointerLeave={() => f.holdR(false)} aria-label="R: hold it out">
+          <button type="button" className={s.act} onPointerDown={() => f.holdR(true)} onPointerUp={() => f.holdR(false)} onPointerLeave={() => f.holdR(false)} onPointerCancel={() => f.holdR(false)} aria-label="R: hold it out">
             R
           </button>
           <button type="button" className={s.act} onClick={() => f.pressG()} aria-label="G: throw it">

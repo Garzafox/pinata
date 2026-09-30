@@ -158,6 +158,16 @@ test('Q cycles through what the bag holds; nothing within reach says so', () => 
   assert.equal(f.said, 'Nothing within reach')
 })
 
+test('saying the same words twice is two messages: the counter goes up each time', () => {
+  const { f } = game()
+  f.game.gardener.pos.x = 50
+  const n = f.saidN
+  f.pressE()
+  f.pressE()
+  assert.equal(f.said, 'Nothing within reach')
+  assert.equal(f.saidN, n + 2)
+})
+
 test('R held, then E or G, lowers the offer while the one-shot plays and re-raises it when done', () => {
   const { f, partida, sim } = game()
   addItem(partida.bag, 'bellota', 2)

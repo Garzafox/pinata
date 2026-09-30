@@ -4,12 +4,20 @@
   position: fixed;
   left: 50%;
   bottom: 14px;
-  z-index: 10;
+  /* above the day panel (10), the piñatas' panel (11) and the perf panel (12) */
+  z-index: 13;
   display: grid;
   justify-items: center;
   gap: 6px;
   transform: translateX(-50%);
   max-width: calc(100vw - 24px);
+}
+
+/* on a phone the day panel fills the bottom left, so the hands sit above it (it is about 130 px high) */
+@media (max-width: 700px) {
+  .hands {
+    bottom: 140px;
+  }
 }
 
 .row {

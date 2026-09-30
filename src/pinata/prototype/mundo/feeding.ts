@@ -64,6 +64,8 @@ export class Feeding {
   hiddenFood = new Set<number>()
   /** what the last button did, in a few words, for the chip */
   said = ''
+  /** how many things have been said: bumped on every say, so the same words twice in a row are two messages */
+  saidN = 0
   /** the effect waiting for its moment in the clip under way */
   pending: { left: number; run: () => void } | null = null
   nextFlight = 1
@@ -103,6 +105,12 @@ export class Feeding {
     this.pending = { left: at, run }
   }
 
+  /** says `text` on the chip (each call is a new message, even when the words are the same as last time) */
+  say(text: string) {
+    this.said = text
+    this.saidN++
+  }
+
   /** E: the most useful thing within reach */
   pressE(): void {
     if (this.busy) return
@@ -125,7 +133,7 @@ export class Feeding {
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
     })
     if (!a) {
-      this.said = 'Nothing within reach'
+      this.say('Nothing within reach')
       return
     }
     if (a.kind === 'catch') {
@@ -134,16 +142,16 @@ export class Feeding {
       this.act('throw', timings.throw.end, timings.throw.release, () => {
         const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
         if (r.ok) {
-          this.said = `Caught: ${r.card.name}`
+          this.say(`Caught: ${r.card.name}`)
           this.game.onCatch?.(r.card, { x: w.x, y: this.game.ground(w.x, w.z), z: w.z })
-        } else this.said = r.why === 'no-card' ? 'No blank card' : 'It slipped away'
+        } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
         this.hand = handOf(partida.bag, this.hand)
         this.sync()
       })
     } else if (a.kind === 'pick') {
       const p = pickups.near(at.x, at.z, 2).find((q) => q.id === a.id)!
       if (partida.bag[p.item] >= STACK) {
-        this.said = 'The bag is full of those'
+        this.say('The bag is full of those')
         return
       }
       this.face(p.x, p.z)
@@ -151,7 +159,7 @@ export class Feeding {
         const item = pickups.take(p.id)
         if (!item) return
         addItem(partida.bag, item)
-        this.said = `Picked up ${item}`
+        this.say(`Picked up ${item}`)
         const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
         this.fly(item, hop(from, this.handAt()))
       })
@@ -161,14 +169,14 @@ export class Feeding {
         const n = sim.takeTagged('comedero')
         partida.comedero.left = 0
         addItem(partida.bag, 'maiz', n)
-        this.said = n ? `Took ${n} maíz` : 'The comedero is empty'
+        this.say(n ? `Took ${n} maíz` : 'The comedero is empty')
       })
     } else {
       const t = a.tree
       this.face(T[t * 4]!, T[t * 4 + 1]!)
       this.act('shake', timings.shake.dur, timings.shake.dur, () => {
         const drops = pickups.shake(t)
-        this.said = drops.length ? `Shook down ${drops.length}` : 'Already shaken today'
+        this.say(drops.length ? `Shook down ${drops.length}` : 'Already shaken today')
         const crown = { x: T[t * 4]!, y: this.game.ground(T[t * 4]!, T[t * 4 + 1]!) + T[t * 4 + 3]! * CROWN, z: T[t * 4 + 1]! }
         for (const d of drops) {
           this.hidden.add(d.id)
@@ -184,18 +192,18 @@ export class Feeding {
     const { sim, partida, gardener: g, timings } = this.game
     const hand = this.hand
     if (!hand || !isFood(hand) || partida.bag[hand] < 1) {
-      this.said = 'Hold a food to throw'
+      this.say('Hold a food to throw')
       return
     }
     this.act('throw', timings.throw.end, timings.throw.release, () => {
       const to = { x: g.pos.x + Math.cos(g.yaw) * THROW_DIST, z: g.pos.z - Math.sin(g.yaw) * THROW_DIST }
       const id = sim.throwFood(hand, to.x, to.z)
       if (id === null) {
-        this.said = 'Nowhere for it to land'
+        this.say('Nowhere for it to land')
         return
       }
       takeItem(partida.bag, hand)
-      this.said = `Threw ${hand}`
+      this.say(`Threw ${hand}`)
       const f = sim.groundFood.find((x) => x.id === id)!
       this.hiddenFood.add(id)
       this.fly(hand, toss(this.handAt(), { x: f.x, y: this.game.ground(f.x, f.z), z: f.z }), () => this.hiddenFood.delete(id))
