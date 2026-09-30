@@ -187,7 +187,7 @@ function Scene({
   const [outfit] = useState<Outfit>(loadOutfit)
   const clock = useDayClock(time)
   // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the running day
-  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock })
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock, bench })
   const [pace, setPace] = useState(speed)
   const [look, setLook] = useState<NightLook>('photo')
   // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
@@ -245,7 +245,7 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
         </group>
-        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z)} pickups={game.pickups} selected={picked} onSelect={setPicked} labels={labels} />}
+        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.04)} pickups={game.pickups} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}

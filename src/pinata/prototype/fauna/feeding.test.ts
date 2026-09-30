@@ -198,3 +198,31 @@ test('a hit costs exactly HIT, though it sets the piñata fleeing', () => {
   assert.equal(w.intent, 'flee')
   assert.equal(w.trust, 60 - HIT)
 })
+
+test('a tame piñata keeps up with the gardener walking away', () => {
+  const f = sim()
+  const w = f.population.add(KINDS.conejo, { x: 2, z: 0 })
+  run(f, 0.1)
+  w.trust = TAME
+  run(f, 10, (t) => [-2.2 * t, 0])
+  assert.ok(Math.hypot(w.x - -22, w.z) < 4, `${Math.hypot(w.x + 22, w.z)} m behind`)
+})
+
+test('food thrown into water lands on the shore, and is eaten', () => {
+  const shore: Ground = { walkable: (x) => x < 45, habitat: () => 'pradera' }
+  const f = new FaunaSim({ ground: shore, kinds: Object.values(KINDS), cap: 0, seed: 5, brain: utilityBrain, perception: allRound })
+  const w = f.population.add(KINDS.conejo, { x: 40, z: 5 })
+  run(f, 0.1, () => [30, 0])
+  const id = f.throwFood('trebol', 47, 0)
+  assert.ok(id !== null)
+  assert.ok(f.groundFood[0]!.x < 45)
+  run(f, 10, () => [30, 0])
+  assert.equal(f.groundFood.length, 0)
+  assert.ok(w.trust > 0)
+})
+
+test('with nowhere walkable on the way, nothing is thrown', () => {
+  const f = new FaunaSim({ ground: { walkable: () => false, habitat: () => null }, kinds: Object.values(KINDS), cap: 0, seed: 5, brain: utilityBrain, perception: allRound })
+  assert.equal(f.throwFood('maiz', 3, 0), null)
+  assert.equal(f.groundFood.length, 0)
+})

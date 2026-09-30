@@ -57,8 +57,10 @@ export class DayClock {
     this.tween(17.5, 21.5, seconds)
   }
 
-  /** the sun rises: 4:30 → 8:30 */
+  /** the sun rises: 4:30 → 8:30 (the next day, when it's called in the evening) */
   dawn(seconds = 12) {
+    // from the evening, the night passes: it's the next day
+    if (this.hours >= 12) this.day += 1
     this.tween(4.5, 8.5, seconds)
   }
 

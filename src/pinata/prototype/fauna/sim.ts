@@ -269,7 +269,7 @@ export class FaunaSim {
       const { food, pull } = this.groundFor(w, w.senses?.range ?? 20)
       const hand = this.heldFor(w.kind) === 'food' && w.noticed ? clamp01(1 - Math.hypot(g.x - w.x, g.z - w.z) / (w.senses?.range ?? 20)) : 0
       if (food && pull >= hand && w.trust < TAME) return order(food, 0.3)
-      if (w.trust >= TAME) return order(g, KEEP.tame)
+      if (w.trust >= TAME) return { ...order(g, KEEP.tame), hurry: Math.hypot(g.x - w.x, g.z - w.z) > KEEP.tame + 1.5 }
       const takes = this.heldFor(w.kind) === 'food' && w.trust >= handTrust(w.genes.temperament)
       return order(g, takes ? KEEP.food : KEEP.look)
     }
@@ -278,11 +278,21 @@ export class FaunaSim {
     return order(from, w.intent === 'confront' ? KEEP.confront : KEEP.look)
   }
 
-  /** a food thrown to (x, z); its id */
-  throwFood(food: FoodKey, x: number, z: number): number {
-    const id = this.nextFood++
-    this.groundFood.push({ id, food, x, z })
-    return id
+  /** a food thrown toward (x, z): it lands at the last walkable point on the way from the gardener (checked every 0.25 m), or nowhere (null) if there's none */
+  throwFood(food: FoodKey, x: number, z: number): number | null {
+    const g = this.gardener
+    const dist = Math.hypot(g.x - x, g.z - z)
+    const steps = Math.ceil(dist / 0.25)
+    for (let i = 0; i <= steps; i++) {
+      const k = steps ? i / steps : 1
+      const px = x + (g.x - x) * k
+      const pz = z + (g.z - z) * k
+      if (!this.ground.walkable(px, pz)) continue
+      const id = this.nextFood++
+      this.groundFood.push({ id, food, x: px, z: pz })
+      return id
+    }
+    return null
   }
 
   /** the day's end: uneaten food on the ground is gone */

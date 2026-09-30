@@ -37,6 +37,8 @@ export interface Order {
   /** m/s */
   walk: number
   run: number
+  /** run to keep up (a tame piñata falling behind) */
+  hurry?: boolean
   /** how far it stops from what it approaches or confronts (m) */
   keep: number
   /** how far from `from` it runs before it stops to look back (m) */
@@ -124,9 +126,9 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
         face(m, o.from, dt)
         return
       }
-      const speed = o.intent === 'confront' ? o.run : o.walk
+      const speed = o.intent === 'confront' || o.hurry ? o.run : o.walk
       const moved = stepToward(m, o.from.x, o.from.z, Math.min(speed, (toFrom - o.keep) / Math.max(dt, 1e-3)), dt, w, AHEAD)
-      m.state = moved ? (o.intent === 'confront' ? 'run' : 'walk') : 'alert'
+      m.state = moved ? (o.intent === 'confront' || o.hurry ? 'run' : 'walk') : 'alert'
       return
     }
     case 'watch':

@@ -53,8 +53,6 @@ export function Fauna({
   labels: boolean
 }) {
   const [, setVersion] = useState(0)
-  const [marks, setMarks] = useState<{ id: string; icon: string; x: number; z: number }[]>([])
-  const since = useRef(0)
   useFrame((_, raw) => {
     const v = sim.version
     const dt = Math.min(raw, 0.1)
@@ -62,25 +60,38 @@ export function Fauna({
     const p = gardener.pos
     if ((sim.push.x || sim.push.z) && walkable(p.x + sim.push.x, p.z + sim.push.z)) p.set(p.x + sim.push.x, p.y, p.z + sim.push.z)
     if (sim.version !== v) setVersion(sim.version)
-    // the markers, four times a second
-    if ((since.current += dt) < 0.25) return
-    since.current = 0
-    const lying = pickups ? pickups.near(p.x, p.z, MARK).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MARKS) : []
-    // by id, so walking (which reorders them by distance) doesn't redraw the piñatas
-    const next = [...lying.map((q) => ({ id: q.id, icon: ITEM_INFO[q.item].icon, x: q.x, z: q.z })), ...sim.groundFood.map((f) => ({ id: `g${f.id}`, icon: ITEM_INFO[f.food].icon, x: f.x, z: f.z }))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    setMarks((m) => (m.length === next.length && m.every((q, i) => q.id === next[i]!.id) ? m : next))
   })
   return (
     <group userData={{ perf: 'fauna' }}>
       {sim.wilds.map((w) => (
         <WildView key={w.id} wild={w} sim={sim} ground={ground} selected={w.id === selected} onSelect={onSelect} label={labels} />
       ))}
+      <Marks sim={sim} pickups={pickups} gardener={gardener} ground={ground} />
+    </group>
+  )
+}
+
+/** the food on the ground and the pickups near the gardener, marked with their icons; refreshed four times a second, apart from the piñatas so they aren't redrawn with it */
+function Marks({ sim, pickups, gardener, ground }: { sim: FaunaSim; pickups: Pickups | null; gardener: { pos: THREE.Vector3 }; ground: (x: number, z: number) => number }) {
+  const [marks, setMarks] = useState<{ id: string; icon: string; x: number; z: number }[]>([])
+  const since = useRef(0)
+  useFrame((_, raw) => {
+    if ((since.current += Math.min(raw, 0.1)) < 0.25) return
+    since.current = 0
+    const p = gardener.pos
+    const lying = pickups ? pickups.near(p.x, p.z, MARK).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MARKS) : []
+    // by id, so walking (which reorders them by distance) doesn't redraw the piñatas
+    const next = [...lying.map((q) => ({ id: q.id, icon: ITEM_INFO[q.item].icon, x: q.x, z: q.z })), ...sim.groundFood.map((f) => ({ id: `g${f.id}`, icon: ITEM_INFO[f.food].icon, x: f.x, z: f.z }))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    setMarks((m) => (m.length === next.length && m.every((q, i) => q.id === next[i]!.id) ? m : next))
+  })
+  return (
+    <>
       {marks.map((m) => (
         <Html key={m.id} position={[m.x, ground(m.x, m.z) + 0.15, m.z]} center style={{ pointerEvents: 'none' }} zIndexRange={[4, 0]}>
           <span className={s.mark}>{m.icon}</span>
         </Html>
       ))}
-    </group>
+    </>
   )
 }
 

@@ -38,3 +38,13 @@ test('setting the hour keeps the day, and run(0) stops it', () => {
   c.update(1000)
   assert.equal(c.hours, 3)
 })
+
+test('dawn from the evening is the next day; from the small hours, the same one', () => {
+  const c = new DayClock(21, 3)
+  c.dawn(1)
+  c.update(1)
+  assert.equal(c.day, 4)
+  const d = new DayClock(2, 3)
+  d.dawn(1)
+  assert.equal(d.day, 3)
+})

@@ -35,8 +35,8 @@ export interface FaunaGame {
 const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
 
 /** loads the save and builds the game once `enabled`; null until then (and when off) */
-export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkData; ground: GroundMap; world: GardenerWorld; plot: ReturnType<typeof usePresetPlot>; clock: DayClock }): FaunaGame | null {
-  const { enabled, brain, park, ground, world, plot, clock } = o
+export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkData; ground: GroundMap; world: GardenerWorld; plot: ReturnType<typeof usePresetPlot>; clock: DayClock; bench: boolean }): FaunaGame | null {
+  const { enabled, brain, park, ground, world, plot, clock, bench } = o
   const [game, setGame] = useState<FaunaGame | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -64,11 +64,14 @@ export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkD
         partida.day,
       )
       pickups.restore(partida.pickups)
-      clock.set(partida.hours)
-      clock.day = partida.day
-      clock.run()
+      // the benchmark runs at noon
+      if (!bench) {
+        clock.set(partida.hours)
+        clock.day = partida.day
+        clock.run()
+      }
       setGame({ sim, partida, pickups, saver, store })
-    })
+    }).catch((e) => console.error('the wild piñatas failed to load', e))
     const flush = () => void saver.flush().catch((e) => console.warn('save failed', e))
     addEventListener('pagehide', flush)
     return () => {
@@ -78,7 +81,7 @@ export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkD
       flush()
       setGame(null)
     }
-  }, [enabled, brain, park, ground, world, plot, clock])
+  }, [enabled, brain, park, ground, world, plot, clock, bench])
   return game
 }
 

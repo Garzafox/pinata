@@ -53,8 +53,10 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
 
   const throwIt = () => {
     if (!hand || hand === 'bat') return say('Nothing to throw: hold a food')
-    if (!takeItem(bag, hand)) return say(`No ${ITEM_INFO[hand].name} left`)
-    sim.throwFood(hand, gardener.pos.x + Math.cos(gardener.yaw) * THROW, gardener.pos.z - Math.sin(gardener.yaw) * THROW)
+    if (bag[hand] < 1) return say(`No ${ITEM_INFO[hand].name} left`)
+    const id = sim.throwFood(hand, gardener.pos.x + Math.cos(gardener.yaw) * THROW, gardener.pos.z - Math.sin(gardener.yaw) * THROW)
+    if (id === null) return say('Nowhere for it to land')
+    takeItem(bag, hand)
     say(`Threw ${ITEM_INFO[hand].icon}`)
   }
   const pickUp = () => {
