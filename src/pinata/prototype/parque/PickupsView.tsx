@@ -54,7 +54,8 @@ export function PickupsView({ game, gardener, ground }: { game: FaunaGame; garde
     }
     const g = gardener.pos
     for (const q of pickups.near(g.x, g.z, SHOWN)) if (!feeding.hidden.has(q.id)) put(q.item, q.id, q.x, ground(q.x, q.z) + (q.y ?? 0), q.z)
-    for (const f of sim.groundFood) if (!feeding.hiddenFood.has(f.id) && f.tag !== 'comedero') put(f.food, `g${f.id}`, f.x, ground(f.x, f.z), f.z)
+    // untagged food only: the comedero's maíz is in its trough, a raided crop still growing where it is
+    for (const f of sim.groundFood) if (!feeding.hiddenFood.has(f.id) && !f.tag) put(f.food, `g${f.id}`, f.x, ground(f.x, f.z), f.z)
     for (const f of feeding.flights) {
       const w = at(f.flight)
       put(f.item, f.id, w.x, w.y, w.z)

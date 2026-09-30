@@ -1,10 +1,12 @@
 // PROTOTYPE — the wild piñatas' debug panel, top right (docs/pinata-logic-and-behaviour.md, decision 1 and part 2): the
 // brain in use (switched live); the bag, the deck and the day (with Next day and Reset save); the piñatas near you, and
-// for the one selected its genes, trust, what it senses, each intent's score, the log of its changes of mind, and two
-// shortcuts (startle it, catch it). The hands themselves are ../parque/Hands.tsx's. Redrawn four times a second.
+// for the one selected its level, genes, trust, what it senses, each intent's score, the log of its changes of mind, and
+// two shortcuts (startle it, catch it); the gardener's level and the wild level rule's tuning (decision 80), changed
+// live. The hands themselves are ../parque/Hands.tsx's. Redrawn four times a second.
 import { useEffect, useState } from 'react'
 import type { DayClock } from '../cielo/clock'
 import { ITEMS, ITEM_INFO } from '../mundo/items'
+import { WILD, levelOf } from '../mundo/levels'
 import type { Partida } from '../mundo/partida'
 import type { Saver, Store } from '../mundo/store'
 import { type BrainKey, INTENTS } from './brain.ts'
@@ -86,12 +88,20 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
             <button type="button" onClick={nextDay}>Next day</button>
             <button type="button" onClick={() => void reset()}>Reset save</button>
           </div>
+          <details>
+            <summary className={s.mono}>
+              Nivel {partida.progress.level} · {levelOf(partida.progress.xp).into}/{levelOf(partida.progress.xp).need} xp
+            </summary>
+            <Knob label="m per wild level" value={WILD.perDistance} min={100} max={800} step={50} onChange={(v) => { WILD.perDistance = v; again() }} />
+            <Knob label="your levels per wild level" value={WILD.perGardener} min={1} max={4} step={0.5} onChange={(v) => { WILD.perGardener = v; again() }} />
+            <Knob label="give or take" value={WILD.spread} min={0} max={5} step={1} onChange={(v) => { WILD.spread = v; again() }} />
+          </details>
           {said && <p className={s.mono}>{said}</p>}
           <ul className={s.list}>
             {sim.wilds.map((x) => (
               <li key={x.id}>
                 <button type="button" className={x.id === selected ? s.on : undefined} onClick={() => onSelect(x.id === selected ? null : x.id)}>
-                  {KINDS[x.kind].icon} #{x.id} {INTENT_ICON[x.intent]} {x.intent} · {Math.hypot(x.x - g.x, x.z - g.z).toFixed(0)} m{x.trust > 0 ? ` · ♥${Math.round(x.trust)}` : ''}
+                  {KINDS[x.kind].icon} #{x.id} Nv{x.level} {INTENT_ICON[x.intent]} {x.intent} · {Math.hypot(x.x - g.x, x.z - g.z).toFixed(0)} m{x.trust > 0 ? ` · ♥${Math.round(x.trust)}` : ''}
                 </button>
               </li>
             ))}
@@ -104,6 +114,17 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
         </>
       )}
     </aside>
+  )
+}
+
+/** a tuning slider: applies at once, to piñatas appearing from now on */
+function Knob({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  return (
+    <label className={s.bar}>
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <span>{value}</span>
+    </label>
   )
 }
 
@@ -125,7 +146,7 @@ function Details({ w, sim, onCatch }: { w: Wild; sim: FaunaSim; onCatch: () => v
   return (
     <section className={s.details}>
       <h3>
-        {kind.icon} {kind.name} #{w.id} · {w.sex} · {kind.type}
+        {kind.icon} {kind.name} #{w.id} · Nv {w.level} · {w.sex} · {kind.type}
       </h3>
       <p>
         {INTENT_ICON[w.intent]} <b>{w.intent}</b> for {w.since.toFixed(1)} s · body {w.state} · {w.decision?.reason}

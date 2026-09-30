@@ -7,7 +7,10 @@
 // facts twice a second, lets the visitor move in once it has what it wants, hands the game (the garden and its life with
 // it) to the Saver every frame (written every few seconds) and starts a new day when the clock passes midnight: the
 // residents eat from what the garden holds and are counted happy or not (those unhappy too long leave), a visitor may
-// be on its way, and the comedero is refilled.
+// be on its way, and the comedero is refilled. Levels (../mundo/levels.ts): the gardener earns experience by harvest,
+// taming, catching, a visitor moving in and each happy resident's day, and each level lets one more garden kind come;
+// a wild piñata's level comes from how far from the garden it lives and the gardener's level. By day a ripe crop lies out
+// for the wild piñatas that eat it (../mundo/raid.ts).
 import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -27,6 +30,8 @@ import { DWELLERS, allMet } from '../jardin/species'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
 import { GardenLife, gardenPantry, moveInCard, sendAway } from '../mundo/dwellers'
+import { type XpWhy, unlocked, wildLevel } from '../mundo/levels'
+import { RAIDERS, Raids } from '../mundo/raid'
 import { Feeding } from '../mundo/feeding'
 import { takeItem } from '../mundo/items'
 import type { P3 } from '../mundo/motion'
@@ -60,7 +65,14 @@ export interface FaunaGame {
   spawn: Map<number, THREE.Vector3>
   /** the visitor on its way out (its time up, or no room for it; `at` names its visit), until it's gone over the edge */
   leaving: { kind: PinataKey; at: number } | null
+  /** the ripe crop lying out for the wild piñatas */
+  raids: Raids
+  /** earns experience for a deed (said on the chip when a level is reached) */
+  xp: (why: XpWhy, times?: number) => void
 }
+
+/** what's said when a wild piñata eats a crop */
+const RAIDED: Partial<Record<string, string>> = { zanahoria: '¡Un conejo se come tus zanahorias!', maiz: '¡Un gallo se come tu maíz!' }
 
 /** the visitor's id in `where` */
 export const VISITOR = -1
@@ -115,7 +127,9 @@ export function useFaunaGame(o: {
       // a resident whose card isn't in the deck can't be folded back or sent away properly
       life.keepOnly(new Set(partida.deck.map((c) => c.id)))
       const where = new Map<number, THREE.Vector3>()
-      const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas })
+      // a wild piñata's level: by how far from the garden its home is, and the gardener's level (decision 80)
+      const levelAt = (home: { x: number; z: number }, r: () => number) => wildLevel(Math.hypot(home.x, home.z), partida.progress.level, r)
+      const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas, levelAt })
       sim.population.restoreMemory(partida.remembered)
       sim.population.nextId = Math.max(sim.population.nextId, partida.nextId)
       sim.spend = (food) => takeItem(partida.bag, food)
@@ -132,6 +146,13 @@ export function useFaunaGame(o: {
       pickups.restore(partida.pickups)
       fillComedero(sim, comederoOf(pp), partida.comedero.left)
       const caught: FaunaGame['caught'] = []
+      // experience: the level reached, and the garden kind it lets come, said on the chip
+      let say: (text: string) => void = () => {}
+      const xp = (why: XpWhy, times = 1) => {
+        const up = partida.progress.gain(why, times)
+        if (up) say(`Nivel ${up.level}${up.kind ? ` — ${PINATAS[up.kind].names.macho.toLowerCase()} puede visitar tu jardín` : ''}`)
+      }
+      sim.onTame = () => xp('tame')
       const feeding = new Feeding({
         sim,
         pickups,
@@ -150,7 +171,9 @@ export function useFaunaGame(o: {
           fold: (id) => !!life.fold(id),
         },
         onCatch: (card, at) => caught.push({ card, at }),
+        xp,
       })
+      say = (text) => feeding.say(text)
       // an edited garden: the tunas follow the nopales, and the comedero's maíz (what's left of it) its comedero
       off = pp.plot.on(() => {
         pickups.setExtra(tunasOf(pp))
@@ -166,7 +189,7 @@ export function useFaunaGame(o: {
         clock.day = partida.day
         clock.run()
       }
-      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null }
+      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp }
       // a handle for checking the game from the console (dev only)
       if (import.meta.env.DEV) Object.assign(window, { __game: made })
       setGame(made)
@@ -217,6 +240,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
           partida.deck.push(card)
           game.spawn.set(card.id, at.clone())
           feeding.say(`¡${card.name} se mudó a tu jardín!`)
+          game.xp('moveIn')
         } else {
           // on its way out if it was drawn; if not, it's just gone
           if (game.where.has(VISITOR)) game.leaving = { kind: v.kind, at: v.at }
@@ -230,14 +254,19 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
         pantry: gardenPantry({ sim, plot: pp.plot, now, inPlot, blooms: f.blooms, pond: f.pond }),
         met: (x) => allMet(DWELLERS[x.kind], f),
         notices: (k) => DWELLERS[k].notices(f),
+        unlocked: (k) => unlocked(partida.progress.level).includes(k),
       })
       for (const x of r.left) sendAway(x, { deck: partida.deck, bag: partida.bag, remember: (m) => sim.population.memory.set(m.id, m) })
       const named = (list: { kind: PinataKey }[]) => list.map((x) => PINATAS[x.kind].name).join(', ')
       const said = [r.left.length && `${named(r.left)} left the garden`, r.warned.length && `${named(r.warned)} will leave tomorrow unless it gets what it wants`].filter(Boolean)
       if (said.length) feeding.say(said.join('; '))
+      if (r.happy.length) game.xp('happyDay', r.happy.length)
       partida.newDay(clock.day, pickups, sim)
       fillComedero(sim, feeding.game.comedero, COMEDERO)
     }
+    // by day, a ripe crop out for the wild piñatas; one eaten is said
+    const eaten = game.raids.sync(sim, pp.plot, now, clock.hours)
+    if (eaten && RAIDERS[eaten.kind]) feeding.say(RAIDED[eaten.kind] ?? '')
     feeding.tick(Math.min(dt, 0.1))
     partida.save(saver, { hours: clock.hours, pickups, sim, garden: { ...gardenSave(pp), life: life.toJSON() } })
     void saver.tick(Math.min(dt, 0.1))?.catch((e) => console.warn('save failed', e))

@@ -12,6 +12,9 @@ declare const classes: {
   readonly "icon": string
   readonly "inventory": string
   readonly "item": string
+  readonly "level": string
+  readonly "levelBar": string
+  readonly "levelTag": string
   readonly "name": string
   readonly "noPortrait": string
   readonly "number": string

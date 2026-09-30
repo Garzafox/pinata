@@ -451,6 +451,35 @@ its places (nopal, feeder, tree base, never the middle); with 8 residents 60 fps
 (the piñatas row 42 meshes, 119k triangles), 4–6 chips showing near and none from 220 m away; at 21:20 every chip showed
 💤 and every resident played idle (the monarca's perch), none eat or crow; no console errors.
 
+**Built (part 2b-3):** the gardener's levels and experience (harvest 5, taming 10, a catch 25, a visitor moving in 40, each
+happy resident's day 5; level n needing 100 × n), saved with the game and shown as "Nv N" with a thin bar over the hands'
+chip, in the inventory's tabs and in the panel; the garden kinds unlocked one a level (the monarca, the gallo, the cerdo,
+the tortuga, the ajolote), so only an unlocked kind visits; wild levels (the rule: how far from the garden a piñata lives,
+the gardener's level, give or take 3), each level making its body 10% stronger and its trust 8% slower, on its label, in
+the panel's list and details and on its card; the rule's three knobs in the panel, changed live; the raiders (by day a
+ripe zanahoria or maíz lies out as food for the wild conejos and gallos within 60 m, one is eaten and the crop goes, said
+on the chip); the far areas' second pouch of seeds; and this plan's path from the rule to the park. The four choices made
+while planning (the user's to change): the level bar sits over the hands' chip rather than by the day panel (that file has
+another session's uncommitted work); "more pouches where the level is higher" is a second pouch in areas of level 3 and up
+(600 m or more from the garden); a wild piñata's level is baked into its genes when it appears, its body growing 10% a
+level, and the grown body is what a caught card keeps; an attracted piñata's card is level 1 (the garden kinds' own
+levels are an open question).
+
+**Seen in the browser (2026-09-30, headless Chrome on the GPU, 1280×800, 127.0.0.1, `?fauna=1`, a fresh save):** the
+labels read "Nv N"; with the gardener at level 1 the fifteen piñatas 17–70 m from the garden were level 1 to 4, and
+teleported to about 760 m out the real wild ones were level 1 to 6 (the rule, sampled 200 times at 1200 m, gave 2 to 8).
+The panel read "Nivel 1 · 0/100 xp" with its three knobs (300 m, 1, 3) under it, and "Nv 1" with its bar sat over the
+chip. `__game.xp('moveIn')` three times said "Nivel 2 — el gallo puede visitar tu jardín" and the bar and the panel
+("Nivel 2 · 20/200 xp") followed. Over eight days at level 1 only the monarca visited; at level 3 the cerdo came too.
+A zanahoria sown already ripe at 11:00 lay out as tagged food at its tile (the crop still in the garden), and a conejo
+put 25 m from it came and ate it: the chip said "¡Un conejo se come tus zanahorias!" and the crop was gone; at 22:00 the
+food was taken back (the crop stayed), and at 10:00 it lay out again. A caught gallo's card showed "Nv 2" (the wild one's
+level). `?bench=1` finished (meadow 60 fps, 153k triangles, 61 calls; to Nave Lewis 60 fps, 311k, 103; to the lake 60
+fps, 302k, 95; fly-over 60 fps, 201k, 103; the worst frame 42 ms); no console errors. Not seen: the natural conejos
+(55–74 m from the crop) stayed at the edge of the 60 m smell range and didn't come of themselves in a minute, so the raid
+was seen with one brought close; the far wild levels were seen by teleporting the gardener, not walking; the raided
+crop's food not being drawn lying about (PickupsView skips tagged food) is read from the code, not isolated on screen.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

@@ -1,9 +1,9 @@
 // PROTOTYPE — the park's wild piñatas drawn (docs/pinata-logic-and-behaviour.md): the simulation (sim.ts) runs in
 // useFrame on the gardener's position, and the gardener is moved by what the piñatas shove; each piñata is its kind's
 // model (models.tsx) set on the ground where its body is, playing its body state's clip. Tapping one selects it for the
-// debug panel (FaunaPanel.tsx); a label over each shows what it's doing, and under it a heart meter of its trust while
-// you hold food near it or it's selected (decision 53). The pickups and the food on the ground are ../parque/
-// PickupsView.tsx's.
+// debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
+// its trust while you hold food near it or it's selected (decision 53). The pickups and the food on the ground are
+// ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -95,7 +95,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     anim.clip = kind.clips[wild.state]
     anim.speed = wild.state === 'run' ? kind.runClipSpeed : 1
     // a tame one says so
-    const text = `${INTENT_ICON[wild.intent]} ${wild.intent}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
+    const text = `Nv ${wild.level} · ${INTENT_ICON[wild.intent]} ${wild.intent}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
     if (tag.current && (text !== shown.current || !tag.current.textContent)) {
       shown.current = text
       tag.current.textContent = text

@@ -1,16 +1,17 @@
-// PROTOTYPE — the gardener's hands on screen (docs/pinata-logic-and-behaviour.md, decisions 34, 42, 43 and 50): the chip
-// at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in the
-// bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
-// throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, and the inventory: the
-// bag (and an empty hand), and the deck of Lotería cards with each piñata's portrait and details, where a card can be
-// sent to live in the garden (at the garden, with room). And a resident's details when one is picked (decision 79): how
-// it is, what it wants and lacks, the days left if it's unhappy, its genes, and folding it back into its card. Reads
-// the game four times a second.
+// PROTOTYPE — the gardener's hands on screen (docs/pinata-logic-and-behaviour.md, decisions 34, 42, 43 and 50): the
+// chip at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in
+// the bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
+// throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, the gardener's level with
+// a thin bar of the way to the next (decision 84), and the inventory: the bag (and an empty hand), and the deck of
+// Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
+// with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
+// left if it's unhappy, its genes, and folding it back into its card. Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PINATAS } from '../fauna/pinatas'
 import { DWELLERS, allMet, met } from '../jardin/species'
 import { CAP, type Mood } from '../mundo/dwellers'
+import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
 import { ITEMS, ITEM_INFO, type ItemKey } from '../mundo/items'
@@ -21,6 +22,19 @@ import s from './Hands.module.css'
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
 const SWIPE = 30
 const SAID_S = 2.5
+
+/** the gardener's level and a thin bar of the way to the next (decision 84) */
+function Level({ xp }: { xp: number }) {
+  const { level, into, need } = levelOf(xp)
+  return (
+    <div className={s.level} title={`${into}/${need} xp to level ${level + 1}`}>
+      <span>Nv {level}</span>
+      <span className={s.levelBar}>
+        <span style={{ width: `${(100 * into) / need}%` }} />
+      </span>
+    </div>
+  )
+}
 
 const MOOD: Record<Mood, string> = { feliz: '😊 happy', bien: '🙂 fine', triste: '😢 unhappy' }
 
@@ -85,6 +99,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
+        <Level xp={game.partida.progress.xp} />
         <div className={s.row}>
           <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
             E
@@ -145,6 +160,7 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
           <button type="button" aria-pressed={tab === 'baraja'} onClick={() => setTab('baraja')}>
             Baraja · {deck.length}
           </button>
+          <span className={s.levelTag}>Nivel {game.partida.progress.level}</span>
           <button type="button" className={s.close} onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -216,7 +232,7 @@ function CardDetails({ game, card, onBack }: { game: FaunaGame; card: Card; onBa
       <LoteriaCard card={card} />
       <div>
         <p>
-          <b>{card.name}</b> · {PINATAS[card.kind].type} · caught on day {card.caught.day}
+          <b>{card.name}</b> · Nv {card.level} · {PINATAS[card.kind].type} · caught on day {card.caught.day}
         </p>
         <Genes card={card} />
         <button type="button" disabled={here || !near || !life.room} onClick={send}>
