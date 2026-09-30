@@ -4,7 +4,10 @@
 // floodlit orange-gold with white lamps along its rails, the stoves, stacks and uptakes red, the gas cleaning behind
 // them blue, the skip bridge white and cyan from inside, the glass and the entrance warm, the sunflower disc yellow, the
 // sign glowing, the plaza lamps on, the grey hall dark.
+import { light as artesLight } from '../artes/night'
 import { ROLES } from '../kit/parts'
+import { light as papaloteLight } from '../papalote/night'
+import { light as prietoLight } from '../prieto/night'
 import type { BuildingKey } from '../types'
 import { type FxPartInfo, type FxSource, GLASS, LIGHT, type LightSpec, TINT, defaultLight, tinted } from './plan'
 
@@ -178,30 +181,30 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [-0.15, -0.99],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   artes: () =>
     import('../artes/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
+      light: artesLight,
       lamps: false,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   papalote: () =>
     import('../papalote/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
+      light: papaloteLight,
       lamps: false,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   prieto: () =>
     import('../prieto/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
+      light: prietoLight,
       lamps: false,
       front: [0, 1],
     })),
