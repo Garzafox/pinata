@@ -1,0 +1,249 @@
+// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49 and 54):
+// what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
+// throws a blank card at a tame piñata, picks up what lies there, takes the comedero's maíz, or shakes a food tree;
+// G throws the food in hand ahead; R, held, holds it out; Q cycles what's in the hand. Each plays its hand clip on the
+// gardener (GardenerState.act) and takes effect at its moment in the clip — the grab, the release, the shake's end —
+// with the things flying meanwhile (motion.ts): picked-up food hopping to the hand, thrown food arcing out, shaken fruit
+// falling from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the gardener and
+// the ground in, and draws `flights` and what's `hidden`.
+import { type Card, tryCatch } from '../fauna/deck.ts'
+import type { FaunaSim } from '../fauna/sim.ts'
+import { TAME } from '../fauna/trust.ts'
+import { THROW_DIST, chooseE, cycleHand, handOf } from './controls.ts'
+import { type ItemKey, STACK, addItem, isFood, takeItem } from './items.ts'
+import { type Flight, type P3, fall, hop, step, toss } from './motion.ts'
+import type { Partida } from './partida.ts'
+import { type Pickups, TREE_FOOD, TREE_KINDS } from './pickups.ts'
+
+/** the hand clips' moments (s), from ../humano/pose.ts PICK, THROW and SHAKE */
+export interface HandTimings {
+  pick: { grab: number; end: number }
+  throw: { release: number; end: number }
+  shake: { dur: number }
+}
+
+/** the gardener as the hands see it (jardin/gardener.tsx GardenerState) */
+export interface Hands {
+  pos: P3
+  yaw: number
+  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer'; t: number; dur: number | null }
+}
+
+export interface FeedingGame {
+  sim: FaunaSim
+  pickups: Pickups
+  partida: Partida
+  gardener: Hands
+  ground: (x: number, z: number) => number
+  /** the plot's comedero, if the plot has one */
+  comedero: { x: number; z: number } | null
+  timings: HandTimings
+  /** a piñata was caught: its new card */
+  onCatch?: (card: Card, at: P3) => void
+}
+
+/** the hand's height when it holds something (m above the feet), and how high shaken fruit starts (share of the tree) */
+export const HAND_Y = 1
+export const CROWN = 0.75
+
+/** a thing in the air: what it is, its flight, what happens when it lands */
+export interface InFlight {
+  id: string
+  item: ItemKey
+  flight: Flight
+  land?: () => void
+}
+
+export class Feeding {
+  readonly game: FeedingGame
+  hand: ItemKey | null = null
+  offering = false
+  flights: InFlight[] = []
+  /** pickups still falling (not drawn lying yet), and thrown food still in the air (not drawn on the ground yet) */
+  hidden = new Set<string>()
+  hiddenFood = new Set<number>()
+  /** what the last button did, in a few words, for the chip */
+  said = ''
+  /** the effect waiting for its moment in the clip under way */
+  pending: { left: number; run: () => void } | null = null
+  nextFlight = 1
+
+  constructor(game: FeedingGame) {
+    this.game = game
+  }
+
+  get busy() {
+    return !!this.game.gardener.act && this.game.gardener.act.clip !== 'offer'
+  }
+
+  /** the next thing in the bag to hold (Q) */
+  cycle() {
+    this.hand = cycleHand(this.game.partida.bag, this.hand)
+    this.sync()
+  }
+
+  /** hold this (the inventory) */
+  choose(k: ItemKey | null) {
+    this.hand = k
+    this.sync()
+  }
+
+  /** turns the gardener to face (x, z) */
+  face(x: number, z: number) {
+    const g = this.game.gardener
+    g.yaw = Math.atan2(-(z - g.pos.z), x - g.pos.x)
+  }
+
+  act(clip: 'pick' | 'throw' | 'shake', dur: number, at: number, run: () => void) {
+    this.game.gardener.act = { clip, t: 0, dur }
+    this.pending = { left: at, run }
+  }
+
+  /** E: the most useful thing within reach */
+  pressE(): void {
+    if (this.busy) return
+    const { sim, pickups, partida, gardener: g, comedero, timings } = this.game
+    const at = { x: g.pos.x, z: g.pos.z }
+    const trees: { x: number; z: number; t: number }[] = []
+    const T = pickups.world.trees
+    for (let t = 0; t < T.length / 4; t++) {
+      if (!TREE_FOOD[TREE_KINDS[T[t * 4 + 2]!] ?? 'sabino']) continue
+      const x = T[t * 4]!
+      const z = T[t * 4 + 1]!
+      if (Math.abs(x - at.x) < 3 && Math.abs(z - at.z) < 3) trees.push({ x, z, t })
+    }
+    const a = chooseE({
+      at,
+      hand: this.hand,
+      pickups: pickups.near(at.x, at.z, 2).filter((p) => !this.hidden.has(p.id)),
+      tame: sim.wilds.filter((w) => w.trust >= TAME).map((w) => ({ id: w.id, x: w.x, z: w.z })),
+      trees,
+      comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
+    })
+    if (!a) {
+      this.said = 'Nothing within reach'
+      return
+    }
+    if (a.kind === 'catch') {
+      const w = sim.wilds.find((x) => x.id === a.id)!
+      this.face(w.x, w.z)
+      this.act('throw', timings.throw.end, timings.throw.release, () => {
+        const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
+        if (r.ok) {
+          this.said = `Caught: ${r.card.name}`
+          this.game.onCatch?.(r.card, { x: w.x, y: this.game.ground(w.x, w.z), z: w.z })
+        } else this.said = r.why === 'no-card' ? 'No blank card' : 'It slipped away'
+        this.hand = handOf(partida.bag, this.hand)
+        this.sync()
+      })
+    } else if (a.kind === 'pick') {
+      const p = pickups.near(at.x, at.z, 2).find((q) => q.id === a.id)!
+      if (partida.bag[p.item] >= STACK) {
+        this.said = 'The bag is full of those'
+        return
+      }
+      this.face(p.x, p.z)
+      this.act('pick', timings.pick.end, timings.pick.grab, () => {
+        const item = pickups.take(p.id)
+        if (!item) return
+        addItem(partida.bag, item)
+        this.said = `Picked up ${item}`
+        const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
+        this.fly(item, hop(from, this.handAt()))
+      })
+    } else if (a.kind === 'comedero') {
+      this.face(comedero!.x, comedero!.z)
+      this.act('pick', timings.pick.end, timings.pick.grab, () => {
+        const n = sim.takeTagged('comedero')
+        partida.comedero.left = 0
+        addItem(partida.bag, 'maiz', n)
+        this.said = n ? `Took ${n} maíz` : 'The comedero is empty'
+      })
+    } else {
+      const t = a.tree
+      this.face(T[t * 4]!, T[t * 4 + 1]!)
+      this.act('shake', timings.shake.dur, timings.shake.dur, () => {
+        const drops = pickups.shake(t)
+        this.said = drops.length ? `Shook down ${drops.length}` : 'Already shaken today'
+        const crown = { x: T[t * 4]!, y: this.game.ground(T[t * 4]!, T[t * 4 + 1]!) + T[t * 4 + 3]! * CROWN, z: T[t * 4 + 1]! }
+        for (const d of drops) {
+          this.hidden.add(d.id)
+          this.fly(d.item, fall(crown, { x: d.x, y: this.game.ground(d.x, d.z), z: d.z }), () => this.hidden.delete(d.id))
+        }
+      })
+    }
+  }
+
+  /** G: throws the food in hand ahead */
+  pressG(): void {
+    if (this.busy) return
+    const { sim, partida, gardener: g, timings } = this.game
+    const hand = this.hand
+    if (!hand || !isFood(hand) || partida.bag[hand] < 1) {
+      this.said = 'Hold a food to throw'
+      return
+    }
+    this.act('throw', timings.throw.end, timings.throw.release, () => {
+      const to = { x: g.pos.x + Math.cos(g.yaw) * THROW_DIST, z: g.pos.z - Math.sin(g.yaw) * THROW_DIST }
+      const id = sim.throwFood(hand, to.x, to.z)
+      if (id === null) {
+        this.said = 'Nowhere for it to land'
+        return
+      }
+      takeItem(partida.bag, hand)
+      this.said = `Threw ${hand}`
+      const f = sim.groundFood.find((x) => x.id === id)!
+      this.hiddenFood.add(id)
+      this.fly(hand, toss(this.handAt(), { x: f.x, y: this.game.ground(f.x, f.z), z: f.z }), () => this.hiddenFood.delete(id))
+      this.hand = handOf(partida.bag, hand)
+      this.sync()
+    })
+  }
+
+  /** R held (true) or let go (false): holding the food in hand out */
+  holdR(on: boolean): void {
+    const g = this.game.gardener
+    const can = on && !!this.hand && isFood(this.hand) && !this.busy
+    this.offering = can
+    if (can) g.act = { clip: 'offer', t: 0, dur: null }
+    else if (g.act?.clip === 'offer') g.act = undefined
+    this.sync()
+  }
+
+  /** where the hand is, near enough, for things flying to and from it */
+  handAt(): P3 {
+    const g = this.game.gardener
+    return { x: g.pos.x + Math.cos(g.yaw) * 0.25, y: g.pos.y + HAND_Y, z: g.pos.z - Math.sin(g.yaw) * 0.25 }
+  }
+
+  fly(item: ItemKey, flight: Flight, land?: () => void) {
+    this.flights.push({ id: `f${this.nextFlight++}`, item, flight, land })
+  }
+
+  /** the simulation holds what the hand does: food held out, or nothing */
+  sync() {
+    const { sim, partida } = this.game
+    this.hand = handOf(partida.bag, this.hand)
+    if (this.offering && !(this.hand && isFood(this.hand))) this.holdR(false)
+    sim.hand = this.hand && isFood(this.hand) ? this.hand : null
+    sim.offering = this.offering
+  }
+
+  /** once a frame: the effect waiting for its moment, the flights, the hand kept to what the bag has */
+  tick(dt: number) {
+    if (this.pending && (this.pending.left -= dt) <= 0) {
+      const run = this.pending.run
+      this.pending = null
+      run()
+    }
+    this.flights = this.flights.filter((f) => {
+      if (!step(f.flight, dt)) return true
+      f.land?.()
+      return false
+    })
+    // the comedero's maíz as the gallos have left it
+    const c = this.game.sim.tagged('comedero')
+    this.game.partida.comedero.left = c ? c.bites : 0
+    this.sync()
+  }
+}

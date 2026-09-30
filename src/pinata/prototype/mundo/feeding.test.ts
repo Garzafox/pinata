@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { KINDS } from '../fauna/kinds.ts'
+import type { Ground } from '../fauna/population.ts'
+import { allRound } from '../fauna/senses.ts'
+import { FaunaSim } from '../fauna/sim.ts'
+import { TAME } from '../fauna/trust.ts'
+import { utilityBrain } from '../fauna/utility.ts'
+import { AREA } from './areas.ts'
+import { Feeding, type FeedingGame, type HandTimings } from './feeding.ts'
+import { addItem } from './items.ts'
+import { COMEDERO, Partida } from './partida.ts'
+import { Pickups } from './pickups.ts'
+
+const TIMINGS: HandTimings = { pick: { grab: 0.48, end: 0.95 }, throw: { release: 0.46, end: 0.9 }, shake: { dur: 0.9 } }
+const meadow: Ground = { walkable: () => true, habitat: () => null }
+// an encino at (3, 0), 6 m tall
+const trees = [3, 0, 1, 6]
+
+function game(over: Partial<FeedingGame> = {}) {
+  const partida = new Partida()
+  const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: partida.areas })
+  const pickups = new Pickups({ trees, bounds: { x0: -AREA, z0: -AREA, x1: AREA, z1: AREA }, lawn: () => false, open: () => false, extra: [{ id: 'tuna:0', item: 'tuna', x: 1, y: 1.1, z: 0 }] }, 0)
+  const g: FeedingGame = { sim, pickups, partida, gardener: { pos: { x: 0, y: 0, z: 0 }, yaw: 0 }, ground: () => 0, comedero: null, timings: TIMINGS, ...over }
+  return { f: new Feeding(g), g, sim, pickups, partida }
+}
+/** runs `s` seconds of the hands (and the gardener's action clock, as the Gardener would) */
+function run(f: Feeding, s: number) {
+  const g = f.game.gardener
+  for (let t = 0; t < s; t += 1 / 60) {
+    f.tick(1 / 60)
+    if (g.act) {
+      g.act.t += 1 / 60
+      if (g.act.dur !== null && g.act.t >= g.act.dur) g.act = undefined
+    }
+    f.game.sim.tick(1 / 60, g.pos.x, g.pos.z)
+  }
+}
+
+test('E by a pickup bends down for it; it is in the bag at the grab, and hops to the hand', () => {
+  const { f, partida } = game()
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'pick')
+  run(f, TIMINGS.pick.grab - 0.05)
+  assert.equal(partida.bag.tuna, 0)
+  run(f, 0.1)
+  assert.equal(partida.bag.tuna, 1)
+  assert.equal(f.flights.length, 1)
+  run(f, 1)
+  assert.equal(f.flights.length, 0)
+  assert.equal(f.game.gardener.act, undefined)
+})
+
+test('E by a food tree with nothing lying near shakes it: the fruit falls, hidden where it lies until it lands', () => {
+  const { f, pickups } = game()
+  pickups.take('tuna:0')
+  for (const p of pickups.near(3, 0, 3)) pickups.take(p.id)
+  f.game.gardener.pos.x = 1.5
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'shake')
+  run(f, TIMINGS.shake.dur + 0.02)
+  assert.ok(f.hidden.size >= 1)
+  assert.equal(f.flights.length, f.hidden.size)
+  run(f, 3)
+  assert.equal(f.hidden.size, 0)
+  assert.ok(pickups.near(3, 0, 3).length >= 1)
+})
+
+test('G throws the food in hand ahead at the release; it lands where the simulation put it', () => {
+  const { f, partida, sim } = game()
+  addItem(partida.bag, 'maiz', 2)
+  f.choose('maiz')
+  f.pressG()
+  assert.equal(f.game.gardener.act?.clip, 'throw')
+  run(f, TIMINGS.throw.release + 0.02)
+  assert.equal(partida.bag.maiz, 1)
+  assert.equal(sim.groundFood.length, 1)
+  assert.ok(Math.abs(sim.groundFood[0]!.x - 4) < 1e-9)
+  assert.equal(f.hiddenFood.size, 1)
+  run(f, 1)
+  assert.equal(f.hiddenFood.size, 0)
+})
+
+test('G with no food in hand does nothing but say so', () => {
+  const { f } = game()
+  f.pressG()
+  assert.equal(f.game.gardener.act, undefined)
+  assert.ok(f.said.length > 0)
+})
+
+test('R held holds the food out (the simulation offers it), and letting go stops', () => {
+  const { f, partida, sim } = game()
+  addItem(partida.bag, 'bellota', 1)
+  f.choose('bellota')
+  f.holdR(true)
+  assert.equal(f.game.gardener.act?.clip, 'offer')
+  assert.equal(sim.offering, true)
+  assert.equal(sim.hand, 'bellota')
+  f.holdR(false)
+  assert.equal(f.game.gardener.act, undefined)
+  assert.equal(sim.offering, false)
+})
+
+test('R holds out nothing that is not a food, and an emptied stack stops the offer', () => {
+  const { f, partida, sim } = game()
+  f.choose('carta')
+  f.holdR(true)
+  assert.equal(sim.offering, false)
+  addItem(partida.bag, 'bellota', 1)
+  f.choose('bellota')
+  f.holdR(true)
+  partida.bag.bellota = 0
+  run(f, 0.05)
+  assert.equal(f.hand, null)
+  assert.equal(sim.offering, false)
+  assert.equal(f.game.gardener.act, undefined)
+})
+
+test('E with a blank card in hand throws it at a tame piñata: caught at the release, its card handed on', () => {
+  let caught = ''
+  const { f, partida, sim } = game({ onCatch: (c) => void (caught = c.name) })
+  const w = sim.population.add(KINDS.venado, { x: 2, z: 0 })
+  run(f, 0.1)
+  w.trust = TAME
+  f.game.pickups.take('tuna:0')
+  f.choose('carta')
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'throw')
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.equal(partida.deck.length, 1)
+  assert.equal(partida.bag.carta, 4)
+  assert.ok(caught === 'El Venado' || caught === 'La Cierva')
+})
+
+test('E at the comedero takes its maíz; the gallos peck it down meanwhile', () => {
+  const { f, partida, sim } = game({ comedero: { x: 1, z: 0 } })
+  f.game.pickups.take('tuna:0')
+  sim.place('maiz', 1, 0, COMEDERO, 'comedero')
+  run(f, 0.05)
+  assert.equal(partida.comedero.left, COMEDERO)
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.equal(partida.bag.maiz, COMEDERO)
+  assert.equal(partida.comedero.left, 0)
+  assert.equal(sim.tagged('comedero'), null)
+})
+
+test('Q cycles through what the bag holds; nothing within reach says so', () => {
+  const { f, partida } = game()
+  f.game.pickups.take('tuna:0')
+  addItem(partida.bag, 'trebol', 1)
+  f.cycle()
+  assert.equal(f.hand, 'trebol')
+  f.cycle()
+  assert.equal(f.hand, 'carta')
+  f.game.gardener.pos.x = 50
+  f.pressE()
+  assert.equal(f.said, 'Nothing within reach')
+})
