@@ -30,11 +30,14 @@ const done = <T>(req: IDBRequest<T>) =>
 export function idbStore(name: string): Store {
   let db: Promise<IDBDatabase> | null = null
   const open = () => {
-    db ??= new Promise((resolve, reject) => {
+    db ??= new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(name, 1)
       req.onupgradeneeded = () => req.result.createObjectStore(OBJECTS)
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
+    }).catch((e: unknown) => {
+      db = null
+      throw e
     })
     return db
   }
@@ -46,9 +49,25 @@ export function idbStore(name: string): Store {
   }
 }
 
-/** IndexedDB where the browser allows it, memory otherwise */
+/** IndexedDB where the browser allows it; memory where it has none, or refuses it (a private window, blocked storage):
+ * the first use tries IndexedDB and keeps to memory for the session if that fails */
 export function browserStore(name: string): Store {
-  return typeof indexedDB === 'undefined' ? memoryStore() : idbStore(name)
+  if (typeof indexedDB === 'undefined') return memoryStore()
+  const idb = idbStore(name)
+  let chosen: Promise<Store> | null = null
+  const pick = () =>
+    (chosen ??= idb.get('meta').then(
+      () => idb,
+      (e: unknown) => {
+        console.warn('IndexedDB refused; the game is kept in memory only', e)
+        return memoryStore()
+      },
+    ))
+  return {
+    get: async (key) => (await pick()).get(key),
+    set: async (key, value) => (await pick()).set(key, value),
+    clear: async () => (await pick()).clear(),
+  }
 }
 
 /** s between batched writes */
@@ -77,11 +96,20 @@ export class Saver {
     return this.flush()
   }
 
-  /** writes everything pending now */
+  /** writes everything pending now; a part that fails to write is kept for the next batch (unless a newer value has
+   * replaced it meanwhile), and the flush rejects so the caller can say so */
   async flush(): Promise<void> {
     this.since = 0
     const batch = [...this.pending]
     this.pending.clear()
-    await Promise.all(batch.map(([k, v]) => this.store.set(k, v)))
+    const results = await Promise.allSettled(batch.map(([k, v]) => this.store.set(k, v)))
+    let failed = 0
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') return
+      failed++
+      const [k, v] = batch[i]!
+      if (!this.pending.has(k)) this.pending.set(k, v)
+    })
+    if (failed) throw new Error(`${failed} part(s) of the save failed to write; kept for the next batch`)
   }
 }
