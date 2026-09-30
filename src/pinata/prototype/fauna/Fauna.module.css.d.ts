@@ -5,12 +5,13 @@ declare const classes: {
   readonly "controls": string
   readonly "details": string
   readonly "head": string
+  readonly "hearts": string
   readonly "list": string
   readonly "log": string
-  readonly "mark": string
   readonly "mono": string
   readonly "on": string
   readonly "panel": string
+  readonly "stack": string
   readonly "tag": string
   readonly "tagOn": string
 }

@@ -139,8 +139,24 @@
   color: #20160e;
 }
 
-.mark {
-  font-size: 16px;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+/* a label and, under it, the heart meter: a pink bar of the piñata's trust out of 100 */
+.stack {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
   pointer-events: none;
+}
+
+.hearts {
+  width: 46px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(20 16 14 / 0.55);
+  overflow: hidden;
+}
+
+.hearts > span {
+  display: block;
+  height: 100%;
+  background: #f06292;
 }

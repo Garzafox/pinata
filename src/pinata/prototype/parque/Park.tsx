@@ -36,10 +36,14 @@ import { DayPanel } from './dayPanel'
 import type { HeroKey, ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
+import { CardFlights } from './CardFlight'
 import { FaunaGameLoop, useFaunaGame } from './faunaGame'
 import { FlyCam } from './fly'
+import { Hands } from './Hands'
 import { ParkGrass } from './parkGrass'
+import { PickupsView } from './PickupsView'
 import { PresetPlot, usePresetPlot } from './plot'
+import { Portraits } from './Portraits'
 import { type ParkGround as ParkGroundMaterial, type ParkGroundUniforms, parkGroundMaterial } from './groundMaterial'
 import { BEACH, type GroundMap } from './groundMap'
 import { type Height, type Normal, heightFn, normalFn, parkHeight } from './height'
@@ -187,7 +191,7 @@ function Scene({
   const [outfit] = useState<Outfit>(loadOutfit)
   const clock = useDayClock(time)
   // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the running day
-  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock, bench })
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock, bench, gardener })
   const [pace, setPace] = useState(speed)
   const [look, setLook] = useState<NightLook>('photo')
   // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
@@ -245,8 +249,11 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
         </group>
-        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.04)} pickups={game.pickups} selected={picked} onSelect={setPicked} labels={labels} />}
-        {game && <FaunaGameLoop game={game} clock={clock} />}
+        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
+        {game && <FaunaGameLoop game={game} clock={clock} comedero={plot.spots.comedero} />}
+        {game && <PickupsView game={game} gardener={gardener} ground={groundAt} />}
+        {game && <CardFlights game={game} gardener={gardener} />}
+        {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
@@ -273,7 +280,8 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
-      {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, pickups: game.pickups, store: game.store, saver: game.saver, clock, gardener }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
+      {game && !bench && <Hands game={game} />}
+      {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, store: game.store, saver: game.saver, clock }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )

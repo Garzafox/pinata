@@ -1,20 +1,26 @@
 // PROTOTYPE — the wild piñatas' game in the park (?fauna=1; docs/pinata-logic-and-behaviour.md, part 2): the save loaded
 // from IndexedDB before the piñatas appear, the simulation (sim.ts) built on the park's ground with the save's areas and
-// remembered piñatas, the pickups lying about the park, and the day clock running. <FaunaGameLoop> hands the game to the
-// Saver every frame (written every few seconds) and starts a new day when the clock passes midnight.
+// remembered piñatas, the pickups lying about the park (and the plot's nopal's tunas), the comedero's maíz, the day clock
+// running, and the gardener's hands (../mundo/feeding.ts). <FaunaGameLoop> moves the hands on, hands the game to the
+// Saver every frame (written every few seconds) and starts a new day when the clock passes midnight, refilling the
+// comedero.
 import { useEffect, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { DayClock } from '../cielo/clock'
+import type { Card } from '../fauna/deck'
 import { type BrainKey } from '../fauna/brain'
 import { BRAINS } from '../fauna/brains'
 import { type Habitat, KINDS } from '../fauna/kinds'
 import { allRound } from '../fauna/senses'
 import { FaunaSim } from '../fauna/sim'
-import type { World as GardenerWorld } from '../jardin/gardener'
+import { PICK, SHAKE, THROW } from '../humano/pose'
+import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
+import { Feeding } from '../mundo/feeding'
 import { takeItem } from '../mundo/items'
-import { Partida } from '../mundo/partida'
+import type { P3 } from '../mundo/motion'
+import { COMEDERO, Partida } from '../mundo/partida'
 import { Pickups } from '../mundo/pickups'
 import { Saver, type Store, browserStore } from '../mundo/store'
 import type { ParkData } from './data/types'
@@ -30,13 +36,33 @@ export interface FaunaGame {
   pickups: Pickups
   saver: Saver
   store: Store
+  /** the gardener's hands: what's held, the buttons, the things flying */
+  feeding: Feeding
+  /** piñatas just caught, waiting for their card to fly (CardFlight takes them) */
+  caught: { card: Card; at: P3 }[]
+}
+
+/** the comedero's maíz on the ground, where the gallos find it (the game takes it back off the ground with E) */
+const fillComedero = (sim: FaunaSim, at: { x: number; z: number } | null, bites: number) => {
+  sim.takeTagged('comedero')
+  if (at && bites > 0) sim.place('maiz', at.x, at.z, bites, 'comedero')
 }
 
 const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
 
 /** loads the save and builds the game once `enabled`; null until then (and when off) */
-export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkData; ground: GroundMap; world: GardenerWorld; plot: ReturnType<typeof usePresetPlot>; clock: DayClock; bench: boolean }): FaunaGame | null {
-  const { enabled, brain, park, ground, world, plot, clock, bench } = o
+export function useFaunaGame(o: {
+  enabled: boolean
+  brain: BrainKey
+  park: ParkData
+  ground: GroundMap
+  world: GardenerWorld
+  plot: ReturnType<typeof usePresetPlot>
+  clock: DayClock
+  bench: boolean
+  gardener: GardenerState
+}): FaunaGame | null {
+  const { enabled, brain, park, ground, world, plot, clock, bench, gardener } = o
   const [game, setGame] = useState<FaunaGame | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -60,17 +86,36 @@ export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkD
       sim.population.nextId = Math.max(sim.population.nextId, partida.nextId)
       sim.spend = (food) => takeItem(partida.bag, food)
       const pickups = new Pickups(
-        { trees: park.trees, bounds: park.map, lawn: (x, z) => habitat(x, z) === 'pradera' && walkable(x, z), open: (x, z) => walkable(x, z) && !inField(x, z) && ground.sample(0, x, z) < 0.5 && ground.sample(3, x, z) < 0.5 },
+        {
+          trees: park.trees,
+          bounds: park.map,
+          lawn: (x, z) => habitat(x, z) === 'pradera' && walkable(x, z),
+          open: (x, z) => walkable(x, z) && !inField(x, z) && ground.sample(0, x, z) < 0.5 && ground.sample(3, x, z) < 0.5,
+          extra: plot.spots.tunas,
+        },
         partida.day,
       )
       pickups.restore(partida.pickups)
+      fillComedero(sim, plot.spots.comedero, partida.comedero.left)
+      const caught: FaunaGame['caught'] = []
+      const feeding = new Feeding({
+        sim,
+        pickups,
+        partida,
+        gardener,
+        // the plot's ground where it is, the park's elsewhere
+        ground: (x, z) => (inField(x, z) ? plot.field.at(x, z) : world.ground(x, z)),
+        comedero: plot.spots.comedero,
+        timings: { pick: PICK, throw: THROW, shake: SHAKE },
+        onCatch: (card, at) => caught.push({ card, at }),
+      })
       // the benchmark runs at noon
       if (!bench) {
         clock.set(partida.hours)
         clock.day = partida.day
         clock.run()
       }
-      setGame({ sim, partida, pickups, saver, store })
+      setGame({ sim, partida, pickups, saver, store, feeding, caught })
     }).catch((e) => console.error('the wild piñatas failed to load', e))
     const flush = () => void saver.flush().catch((e) => console.warn('save failed', e))
     addEventListener('pagehide', flush)
@@ -81,15 +126,20 @@ export function useFaunaGame(o: { enabled: boolean; brain: BrainKey; park: ParkD
       flush()
       setGame(null)
     }
-  }, [enabled, brain, park, ground, world, plot, clock, bench])
+  }, [enabled, brain, park, ground, world, plot, clock, bench, gardener])
   return game
 }
 
-/** every frame: the game handed to the saver, and a new day when the clock has passed midnight */
-export function FaunaGameLoop({ game, clock }: { game: FaunaGame; clock: DayClock }) {
+/** every frame: the hands moved on, the game handed to the saver, and a new day (the comedero refilled) when the clock
+ * has passed midnight */
+export function FaunaGameLoop({ game, clock, comedero }: { game: FaunaGame; clock: DayClock; comedero: { x: number; z: number } | null }) {
   useFrame((_, dt) => {
-    const { partida, pickups, sim, saver } = game
-    if (clock.day > partida.day) partida.newDay(clock.day, pickups, sim)
+    const { partida, pickups, sim, saver, feeding } = game
+    if (clock.day > partida.day) {
+      partida.newDay(clock.day, pickups, sim)
+      fillComedero(sim, comedero, COMEDERO)
+    }
+    feeding.tick(Math.min(dt, 0.1))
     partida.save(saver, { hours: clock.hours, pickups, sim })
     void saver.tick(Math.min(dt, 0.1))?.catch((e) => console.warn('save failed', e))
   })

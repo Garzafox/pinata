@@ -240,6 +240,33 @@ round food is only the food's pull; food on the ground isn't saved; one tab at a
 save); a tame piñata can't be scared (it never flees), so only a hit closes its window; the gardener stops dead walking
 straight into a trunk rather than sliding round it.
 
+**Built (part 2a-2):** the gardener's hands on screen. Her pick, shake, offer and throw clips (`humano/pose.ts`); E (the
+useful thing within reach), R held (hold the food out), G (throw it), Q (the next thing in the bag) and I (the
+inventory), with the chip at the bottom middle and E / R / G buttons beside it for a phone; the inventory, with the bag
+and the Lotería deck, each card with the caught piñata's portrait (rendered once from its own model, kept with the
+deck) and its temperament; pickups, food on the ground and everything in flight drawn as papercraft pieces, and the item
+in hand carried by the hand bone; the card fold (the caught piñata becomes a card that rises, turns and flies to the
+hand); the heart meter under a label while food is held near it or it's selected; the plot's comedero (3 maíz a day,
+put back each dawn) and the nopal's tunas; plan `superpowers/plans/2026-09-30-wild-pinatas-hands.md`.
+
+**Seen in the browser (2026-09-30, headless Chrome on the Mac's GPU at 1280×800, with one E press checked in the Browser
+pane):** E by the plot's nopal picked a tuna off the pads (the chip's count went up, the pieces hang on the pads and
+vanish as they're taken); Q put it in the hand and it sits at the right hand; E by the comedero took 3 maíz and Next
+day put them back; a gallo put 4 m from the comedero walked up and ate its three bites; E under the encino shook 1
+bellota down, the next E picked it up, and the next two said "Already shaken today"; R held near a gallo with maíz had
+it eat all three (trust 0 to 17); G threw the bellota to land exactly 4 m ahead; with the gallo's trust set to 100 by a
+dev handle (taming by hand takes days), Q to the blank card and E threw it: "Caught: El Gallo", the card rose and flew
+to the hand, and the deck showed it, portrait and all (within 6 s; the frames' longest gap over those 6 s was 33 ms, though
+the perf panel showed a 674 ms worst frame once, around a catch, while screenshots were also being taken), with its
+genes on tap. The panel has no stand-in buttons. No console errors or page errors in any run. A
+phone (375×812, touch): E, R, G and the chip tap, the bag fits (351 px wide) and the deck opens. 60 fps (the display's
+cap) in every case; the park at the plot with the pickups drawn was 360–395k triangles and 108–125 draw calls, after a
+catch 366–397k and 118–137, under the encino 350k and 93; `?bench=1` finishes in 2 minutes at 60 fps in every phase, at
+153–311k triangles and 61–104 calls, and with `&fauna=1` 267–371k and 85–120. **Found and fixed in it:** on a touch
+screen the chip's tap opened the bag and the same tap's click, aimed at the bag's backdrop, closed it; the bag now
+opens on the click. **Still to look at:** on a phone the day panel sits behind E and the chip, and the perf panel, until
+folded (P), covers the chip.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

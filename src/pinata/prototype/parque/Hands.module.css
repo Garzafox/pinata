@@ -1,0 +1,195 @@
+/* PROTOTYPE — the gardener's hands on screen: the chip and the E / R / G buttons at the bottom middle (the day panel is
+   bottom left, the perf panel bottom right), the message above them, and the inventory over a dimmed page. */
+.hands {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  z-index: 10;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.said {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.75);
+  color: #f4efe8;
+  font: 600 12px system-ui, sans-serif;
+}
+
+.chip,
+.act {
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 248 238 / 0.94);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  color: #2b2118;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 170px;
+  padding: 8px 14px;
+}
+
+.act {
+  width: 40px;
+  height: 40px;
+}
+
+.icon {
+  font-size: 20px;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(20 16 14 / 0.45);
+}
+
+.inventory {
+  display: grid;
+  gap: 10px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fbf4e8;
+  color: #2b2118;
+  font: 500 13px system-ui, sans-serif;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tabs button {
+  padding: 6px 12px;
+  border: 1px solid #d9c8ad;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed='true'] {
+  background: #b8322a;
+  border-color: #b8322a;
+  color: #fff;
+}
+
+.close {
+  margin-left: auto;
+  font-size: 18px !important;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.item {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid #e3d4bb;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.item[aria-pressed='true'] {
+  border-color: #b8322a;
+  box-shadow: 0 0 0 2px #b8322a;
+}
+
+.item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  aspect-ratio: 3 / 4;
+  padding: 6px;
+  border: 5px solid #b8322a;
+  border-radius: 6px;
+  background: #f6ecd8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.number {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font: 700 13px Georgia, serif;
+}
+
+.noPortrait {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+}
+
+.name {
+  padding: 2px 0;
+  border-top: 1px solid #b8322a;
+  font: 700 12px Georgia, serif;
+  text-align: center;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.details p {
+  margin: 0 0 6px;
+}
+
+.gene {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 6px;
+}

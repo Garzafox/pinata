@@ -1,14 +1,14 @@
 // PROTOTYPE — the park's wild piñatas drawn (docs/pinata-logic-and-behaviour.md): the simulation (sim.ts) runs in
 // useFrame on the gardener's position, and the gardener is moved by what the piñatas shove; each piñata is its kind's
 // model (models.tsx) set on the ground where its body is, playing its body state's clip. Tapping one selects it for the
-// debug panel (FaunaPanel.tsx); a label over each shows what it's doing, and its trust while you hold food or it's
-// selected. Food on the ground and the pickups near you are marked with their icons until they're drawn in paper.
+// debug panel (FaunaPanel.tsx); a label over each shows what it's doing, and under it a heart meter of its trust while
+// you hold food near it or it's selected (decision 53). The pickups and the food on the ground are ../parque/
+// PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { ITEM_INFO, isFood } from '../mundo/items'
-import type { Pickups } from '../mundo/pickups'
+import { isFood } from '../mundo/items'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
@@ -25,9 +25,8 @@ const m4 = new THREE.Matrix4()
 const ball = new THREE.Sphere()
 const at = new THREE.Vector3()
 
-/** the pickups marked round the gardener: within MARK m, at most MARKS of them */
-const MARK = 25
-const MARKS = 40
+/** within this many metres of the gardener, holding food shows a piñata's heart meter */
+const HEARTS_NEAR = 12
 
 export const INTENT_ICON: Record<Intent, string> = { wander: '🚶', graze: '🌿', watch: '👀', approach: '💗', flee: '💨', confront: '💢' }
 
@@ -36,7 +35,6 @@ export function Fauna({
   gardener,
   ground,
   walkable,
-  pickups,
   selected,
   onSelect,
   labels,
@@ -47,7 +45,6 @@ export function Fauna({
   ground: (x: number, z: number) => number
   /** where the gardener may be shoved to */
   walkable: (x: number, z: number) => boolean
-  pickups: Pickups | null
   selected: number | null
   onSelect: (id: number) => void
   labels: boolean
@@ -64,41 +61,18 @@ export function Fauna({
   return (
     <group userData={{ perf: 'fauna' }}>
       {sim.wilds.map((w) => (
-        <WildView key={w.id} wild={w} sim={sim} ground={ground} selected={w.id === selected} onSelect={onSelect} label={labels} />
+        <WildView key={w.id} wild={w} sim={sim} gardener={gardener} ground={ground} selected={w.id === selected} onSelect={onSelect} label={labels} />
       ))}
-      <Marks sim={sim} pickups={pickups} gardener={gardener} ground={ground} />
     </group>
   )
 }
 
-/** the food on the ground and the pickups near the gardener, marked with their icons; refreshed four times a second, apart from the piñatas so they aren't redrawn with it */
-function Marks({ sim, pickups, gardener, ground }: { sim: FaunaSim; pickups: Pickups | null; gardener: { pos: THREE.Vector3 }; ground: (x: number, z: number) => number }) {
-  const [marks, setMarks] = useState<{ id: string; icon: string; x: number; z: number }[]>([])
-  const since = useRef(0)
-  useFrame((_, raw) => {
-    if ((since.current += Math.min(raw, 0.1)) < 0.25) return
-    since.current = 0
-    const p = gardener.pos
-    const lying = pickups ? pickups.near(p.x, p.z, MARK).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MARKS) : []
-    // by id, so walking (which reorders them by distance) doesn't redraw the piñatas
-    const next = [...lying.map((q) => ({ id: q.id, icon: ITEM_INFO[q.item].icon, x: q.x, z: q.z })), ...sim.groundFood.map((f) => ({ id: `g${f.id}`, icon: ITEM_INFO[f.food].icon, x: f.x, z: f.z }))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    setMarks((m) => (m.length === next.length && m.every((q, i) => q.id === next[i]!.id) ? m : next))
-  })
-  return (
-    <>
-      {marks.map((m) => (
-        <Html key={m.id} position={[m.x, ground(m.x, m.z) + 0.15, m.z]} center style={{ pointerEvents: 'none' }} zIndexRange={[4, 0]}>
-          <span className={s.mark}>{m.icon}</span>
-        </Html>
-      ))}
-    </>
-  )
-}
-
-function WildView({ wild, sim, ground, selected, onSelect, label }: { wild: Wild; sim: FaunaSim; ground: (x: number, z: number) => number; selected: boolean; onSelect: (id: number) => void; label: boolean }) {
+function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { wild: Wild; sim: FaunaSim; gardener: { pos: THREE.Vector3 }; ground: (x: number, z: number) => number; selected: boolean; onSelect: (id: number) => void; label: boolean }) {
   const kind = KINDS[wild.kind]
   const group = useRef<THREE.Group>(null)
   const tag = useRef<HTMLSpanElement>(null)
+  const hearts = useRef<HTMLSpanElement>(null)
+  const fill = useRef<HTMLSpanElement>(null)
   const shown = useRef('')
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
   useFrame(({ camera }) => {
@@ -110,15 +84,18 @@ function WildView({ wild, sim, ground, selected, onSelect, label }: { wild: Wild
     ball.set(at.set(wild.x, g.position.y + kind.labelAt / 2, wild.z), kind.labelAt)
     const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball)
     g.visible = seen
-    if (tag.current) tag.current.style.display = seen ? '' : 'none'
+    if (tag.current) tag.current.style.display = seen && (label || selected) ? '' : 'none'
+    // the heart meter: its trust, while you hold food near it or it's selected
+    const hand = sim.hand
+    const holding = !!hand && hand !== 'bat' && isFood(hand) && Math.hypot(gardener.pos.x - wild.x, gardener.pos.z - wild.z) < HEARTS_NEAR
+    if (hearts.current) hearts.current.style.display = seen && wild.trust > 0 && (selected || holding) ? '' : 'none'
+    if (fill.current) fill.current.style.width = `${Math.min(100, wild.trust)}%`
     if (!seen) return
     g.rotation.y = wild.yaw
     anim.clip = kind.clips[wild.state]
     anim.speed = wild.state === 'run' ? kind.runClipSpeed : 1
-    // its trust shows while you hold food or it's selected; a tame one says so
-    const hand = sim.hand
-    const trust = wild.trust >= TAME ? ' · 💞 tame' : (selected || (hand && hand !== 'bat' && isFood(hand))) && wild.trust > 0 ? ` · ♥ ${Math.round(wild.trust)}` : ''
-    const text = `${INTENT_ICON[wild.intent]} ${wild.intent}${trust}`
+    // a tame one says so
+    const text = `${INTENT_ICON[wild.intent]} ${wild.intent}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
     if (tag.current && (text !== shown.current || !tag.current.textContent)) {
       shown.current = text
       tag.current.textContent = text
@@ -133,11 +110,14 @@ function WildView({ wild, sim, ground, selected, onSelect, label }: { wild: Wild
       <group scale={kind.scale}>
         <WildModel kind={wild.kind} sex={wild.sex} anim={anim} />
       </group>
-      {(label || selected) && (
-        <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
+      <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
+        <span className={s.stack}>
           <span ref={tag} className={selected ? s.tagOn : s.tag} />
-        </Html>
-      )}
+          <span ref={hearts} className={s.hearts} style={{ display: 'none' }}>
+            <span ref={fill} />
+          </span>
+        </span>
+      </Html>
     </group>
   )
 }
