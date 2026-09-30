@@ -294,7 +294,7 @@ test('a cempasúchil in bloom gives only its seeds, and without a garden E never
 
 test('E with nothing in hand by a resident plays the pick and folds it back into its card at the grab', () => {
   const folded: number[] = []
-  const { f } = game({ residents: { near: () => [{ id: 12, x: 1, z: 0 }], fold: (id) => folded.push(id) } })
+  const { f } = game({ residents: { near: () => [{ id: 12, x: 1, z: 0 }], fold: (id) => { folded.push(id); return true } } })
   f.game.pickups.take('tuna:0')
   f.choose(null)
   f.pressE()
@@ -304,4 +304,15 @@ test('E with nothing in hand by a resident plays the pick and folds it back into
   run(f, 0.1)
   assert.deepEqual(folded, [12])
   assert.equal(f.said, 'Back in the deck')
+})
+
+test('if a resident goes off while E is folding, the message is different', () => {
+  let called = false
+  const { f } = game({ residents: { near: () => [{ id: 15, x: 1, z: 0 }], fold: (id) => { called = true; return false } } })
+  f.game.pickups.take('tuna:0')
+  f.choose(null)
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.equal(called, true)
+  assert.equal(f.said, 'It went off')
 })

@@ -70,8 +70,16 @@ test('a ripe crop that gives food comes after pickups and before the comedero; a
 })
 
 test('with nothing in hand, E folds the nearest piñata living in the garden back into its card', () => {
-  const c = ctx({ residents: [{ id: 8, x: 1.2, z: 0 }, { id: 9, x: 0.6, z: 0 }], pickups: [{ id: 'p', x: 0.2, z: 0 }] })
+  // with a pickup in reach, E picks it up (fold comes after pickup)
+  let c = ctx({ residents: [{ id: 8, x: 1.2, z: 0 }, { id: 9, x: 0.6, z: 0 }], pickups: [{ id: 'p', x: 0.2, z: 0 }] })
+  assert.deepEqual(chooseE(c), { kind: 'pick', id: 'p' })
+  // with no pickup in reach, E folds the nearest resident
+  c = ctx({ residents: [{ id: 8, x: 1.2, z: 0 }, { id: 9, x: 0.6, z: 0 }] })
   assert.deepEqual(chooseE(c), { kind: 'fold', id: 9 })
-  assert.deepEqual(chooseE({ ...c, hand: 'maiz' }), { kind: 'pick', id: 'p' })
-  assert.deepEqual(chooseE({ ...c, residents: [{ id: 8, x: REACH.fold + 0.5, z: 0 }] }), { kind: 'pick', id: 'p' })
+  // with an item in hand, E never folds
+  c = ctx({ residents: [{ id: 8, x: 1.2, z: 0 }], hand: 'maiz' })
+  assert.deepEqual(chooseE(c), null)
+  // a resident beyond REACH.fold is not folded
+  c = ctx({ residents: [{ id: 8, x: REACH.fold + 0.5, z: 0 }] })
+  assert.deepEqual(chooseE(c), null)
 })

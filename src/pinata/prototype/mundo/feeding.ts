@@ -46,8 +46,8 @@ export interface FeedingGame {
   timings: HandTimings
   /** the garden to sow and harvest in, and the time on its clock (game hours); none: no sowing or harvesting */
   garden?: { plot: GardenPlot; now: () => number } | null
-  /** the piñatas living in the garden and where they are, and folding one back into its card (none: nothing to fold) */
-  residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => void } | null
+  /** the piñatas living in the garden and where they are, and folding one back into its card (returns true if folded, false if it went off; none: nothing to fold) */
+  residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => boolean } | null
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -173,8 +173,8 @@ export class Feeding {
       const r = this.game.residents!.near().find((x) => x.id === a.id)!
       this.face(r.x, r.z)
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
-        this.game.residents!.fold(a.id)
-        this.say('Back in the deck')
+        const folded = this.game.residents!.fold(a.id)
+        this.say(folded ? 'Back in the deck' : 'It went off')
       })
     } else if (a.kind === 'sow') {
       const seed = this.hand

@@ -1,7 +1,7 @@
 // PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 62 and
 // 69), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame
-// piñata, fold a piñata living in the garden back into its card with an empty hand, sow the seeds in hand on the free
-// tile ahead, pick up what's lying there, harvest a ripe crop, take the comedero's maíz, or shake a tree that bears
+// piñata, sow the seeds in hand on the free tile ahead, pick up what's lying there, harvest a ripe crop, take the
+// comedero's maíz, fold a piñata living in the garden back into its card with an empty hand, or shake a tree that bears
 // food); Q cycles what's in the hand through what the bag holds. R (hold out) and G (throw) need no choosing.
 import { type Bag, ITEMS, type ItemKey, isSeed } from './items.ts'
 
@@ -62,17 +62,13 @@ function nearest<T extends Near>(from: Near, list: readonly T[], reach: number):
 }
 
 /** what E does here, or null for nothing in reach: a card thrown at a tame piñata first (with a blank card in hand),
- * a resident folded back into its card (with nothing in hand), the seeds sown on the free tile ahead (with seeds in
- * hand), then the nearest pickup, the nearest ripe crop that gives food, the comedero's maíz, a cempasúchil in bloom
+ * the seeds sown on the free tile ahead (with seeds in hand), then the nearest pickup, the nearest ripe crop that gives
+ * food, the comedero's maíz, a resident folded back into its card (with nothing in hand), a cempasúchil in bloom
  * (last: harvesting it takes the flower), the nearest food tree */
 export function chooseE(c: ReachCtx): Action | null {
   if (c.hand === 'carta') {
     const w = nearest(c.at, c.tame, REACH.catch)
     if (w) return { kind: 'catch', id: w.id }
-  }
-  if (c.hand === null) {
-    const r = nearest(c.at, c.residents ?? [], REACH.fold)
-    if (r) return { kind: 'fold', id: r.id }
   }
   if (c.sow && c.hand && isSeed(c.hand)) return { kind: 'sow', tx: c.sow.tx, tz: c.sow.tz }
   const p = nearest(c.at, c.pickups, REACH.pick)
@@ -81,6 +77,10 @@ export function chooseE(c: ReachCtx): Action | null {
   const food = nearest(c.at, crops.filter((k) => k.food), REACH.harvest)
   if (food) return { kind: 'harvest', id: food.id }
   if (c.comedero && c.comedero.left > 0 && dist(c.at, c.comedero) <= REACH.comedero) return { kind: 'comedero' }
+  if (c.hand === null) {
+    const r = nearest(c.at, c.residents ?? [], REACH.fold)
+    if (r) return { kind: 'fold', id: r.id }
+  }
   const flower = nearest(c.at, crops, REACH.harvest)
   if (flower) return { kind: 'harvest', id: flower.id }
   const t = nearest(c.at, c.trees, REACH.shake)
