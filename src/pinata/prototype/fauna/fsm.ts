@@ -13,6 +13,7 @@ export const fsmBrain: Brain = {
       return t.aggression > 0.6 && s.health > 0.5 ? say('confront', 'rule: threatened and aggressive') : say('flee', 'rule: threatened')
     }
     if (current === 'flee' && threat > 0.1) return say('flee', 'rule: still wary')
+    if (s.ground > 0 && t.appetite > 0.4) return say('approach', 'rule: food on the ground')
     if (s.noticed && s.held === 'food' && t.appetite > 0.4) return say('approach', 'rule: food')
     if (s.noticed) return say('watch', 'rule: noticed')
     if ((current === 'graze' || current === 'wander') && inFor < 4 + 4 * (current === 'graze' ? t.appetite : t.curiosity)) return say(current, 'rule: keep going')

@@ -13,6 +13,7 @@ const self = (over: Partial<Self> = {}): Self => ({
   home: { x: 10, z: 0 },
   territory: 0,
   hp: KINDS.conejo.base.body.health,
+  trust: 0,
   ...over,
 })
 const still: Gardener = { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing' }

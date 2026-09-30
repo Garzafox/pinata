@@ -36,6 +36,16 @@ export interface Wild extends Mover {
   /** when it next thinks (s) */
   nextThink: number
   log: Transition[]
+  /** its trust in the gardener (0–100; 100 is tame, and catchable) */
+  trust: number
+  /** fed, scared or hit by the gardener: remembered when it goes (decision 44) */
+  touched: boolean
+  /** s left of the bite it's eating (it stands still, playing its eat clip) */
+  eating: number
+  /** s until it may take another bite from the hand */
+  biteIn: number
+  /** just placed: its starting trust comes from its area's reputation on the next tick */
+  fresh: boolean
 }
 
 /** transitions kept per piñata */
@@ -72,6 +82,11 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng):
     sinceHurt: Infinity,
     nextThink: r() * THINK,
     log: [],
+    trust: 0,
+    touched: false,
+    eating: 0,
+    biteIn: 0,
+    fresh: true,
   }
 }
 
@@ -85,10 +100,11 @@ export const selfOf = (w: Wild, territory: number): Self => ({
   home: w.home,
   territory,
   hp: w.hp,
+  trust: w.trust,
 })
 
 /** asks the brain; on a change of mind logs it and resets the body's errand; whether it changed */
-export function think(w: Wild, senses: Senses, brain: Brain, now: number): boolean {
+export function think(w: Wild, senses: Senses, brain: Pick<Brain, 'decide'>, now: number): boolean {
   w.senses = senses
   w.noticed = senses.noticed
   const d = brain.decide({ senses, temperament: w.genes.temperament, current: w.intent, inFor: w.since })

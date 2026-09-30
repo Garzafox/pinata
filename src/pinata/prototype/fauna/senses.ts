@@ -34,6 +34,10 @@ export interface Senses {
   intruding: boolean
   /** its health as a share of its full health (0–1) */
   health: number
+  /** how much it trusts the gardener (0–1: its trust out of 100) */
+  trust: number
+  /** food it likes lying on the ground: 1 at its feet, 0 at its range or none (the simulation fills it in) */
+  ground: number
 }
 
 /** the piñata's side of perceiving */
@@ -48,6 +52,8 @@ export interface Self {
   home: { x: number; z: number }
   territory: number
   hp: number
+  /** its trust in the gardener (0–100) */
+  trust: number
 }
 
 export interface Perception {
@@ -82,6 +88,8 @@ export const allRound: Perception = {
       sinceHurt: self.sinceHurt,
       intruding,
       health: clamp01(self.hp / self.genes.body.health),
+      trust: clamp01(self.trust / 100),
+      ground: 0,
     }
   },
 }

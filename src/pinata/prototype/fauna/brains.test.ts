@@ -9,7 +9,7 @@ import { DWELL, utilityBrain } from './utility.ts'
 /** a kind's base piñata at (x, 0), home where it stands, seen by the all-round sense */
 function input(kind: KindKey, x: number, g: Partial<Gardener>, over: Partial<BrainInput> = {}): BrainInput {
   const k = KINDS[kind]
-  const self: Self = { x, z: 0, genes: k.base, noticed: false, panic: 0, sinceHurt: Infinity, home: { x, z: 0 }, territory: k.territory, hp: k.base.body.health }
+  const self: Self = { x, z: 0, genes: k.base, noticed: false, panic: 0, sinceHurt: Infinity, home: { x, z: 0 }, territory: k.territory, hp: k.base.body.health, trust: 0 }
   const senses = allRound.sense(self, { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing', ...g })
   return { senses, temperament: k.base.temperament, current: 'graze', inFor: 10, ...over }
 }
@@ -57,3 +57,18 @@ test('utility: left alone, a piñata tires of grazing and wanders, then of wande
   assert.equal(utilityBrain.decide({ ...far, current: 'graze', inFor: 20 }).intent, 'wander')
   assert.equal(utilityBrain.decide({ ...far, current: 'wander', inFor: 20 }).intent, 'graze')
 })
+
+test('trust calms the threat of a gardener walking up', () => {
+  const wary = input('conejo', 6, { vx: 2.2 })
+  const trusting = { ...wary, senses: { ...wary.senses, trust: 0.8 } }
+  assert.ok(threatOf(trusting.senses) < threatOf(wary.senses))
+  assert.equal(utilityBrain.decide(wary).intent, 'flee')
+  assert.notEqual(utilityBrain.decide(trusting).intent, 'flee')
+})
+
+for (const brain of [utilityBrain, fsmBrain] as Brain[]) {
+  test(`${brain.key}: food on the ground draws it though it never saw the gardener`, () => {
+    const far = input('conejo', 200, {})
+    assert.equal(brain.decide({ ...far, senses: { ...far.senses, ground: 0.7 } }).intent, 'approach')
+  })
+}

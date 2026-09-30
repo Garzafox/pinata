@@ -45,6 +45,9 @@ export interface Kind {
   scale: number
   /** how high over it the debug label floats (m) */
   labelAt: number
+  /** its body's radius for bumping (m) and its mass (the heavier shoves the lighter aside) */
+  radius: number
+  mass: number
 }
 
 export const KINDS: Record<KindKey, Kind> = {
@@ -67,6 +70,8 @@ export const KINDS: Record<KindKey, Kind> = {
     runClipSpeed: 1,
     scale: 1,
     labelAt: 0.9,
+    radius: 0.25,
+    mass: 1,
   },
   gallo: {
     key: 'gallo',
@@ -87,6 +92,8 @@ export const KINDS: Record<KindKey, Kind> = {
     runClipSpeed: 2.2,
     scale: 1,
     labelAt: 1.4,
+    radius: 0.3,
+    mass: 1.5,
   },
   venado: {
     key: 'venado',
@@ -108,5 +115,7 @@ export const KINDS: Record<KindKey, Kind> = {
     runClipSpeed: 1,
     scale: 1,
     labelAt: 1.8,
+    radius: 0.5,
+    mass: 4,
   },
 }

@@ -23,7 +23,7 @@ export function score(s: Senses, t: Temperament): Scores {
   const threat = threatOf(s)
   const calm = 1 - threat
   const near = s.noticed ? clamp01(1 - s.dist / s.range) : 0
-  const food = s.held === 'food' ? near : 0
+  const food = Math.max(s.held === 'food' ? near : 0, s.ground)
   return {
     flee: threat * (1 - t.boldness) * (0.7 + 0.3 * (1 - s.health)) + s.panic * t.sociability * 0.5,
     confront: (threat * t.aggression * t.boldness + (s.intruding ? 0.6 * t.aggression : 0)) * s.health,
@@ -42,9 +42,10 @@ function reasonFor(i: Intent, s: Senses, t: Temperament): string {
     case 'confront':
       return s.intruding ? 'you are in its territory' : `threat ${threat}, aggression ${t.aggression.toFixed(2)}`
     case 'approach': {
-      const foodTerm = (s.held === 'food' && s.noticed ? clamp01(1 - s.dist / s.range) : 0) * t.appetite * 1.2
+      const foodTerm = Math.max(s.held === 'food' && s.noticed ? clamp01(1 - s.dist / s.range) : 0, s.ground) * t.appetite * 1.2
       const curiosityTerm = s.noticed ? 0.45 * t.curiosity : 0
-      return foodTerm >= curiosityTerm ? `food in your hand, appetite ${t.appetite.toFixed(2)}` : `curious (${t.curiosity.toFixed(2)})`
+      if (foodTerm < curiosityTerm) return `curious (${t.curiosity.toFixed(2)})`
+      return s.ground > (s.held === 'food' && s.noticed ? clamp01(1 - s.dist / s.range) : 0) ? `food on the ground, appetite ${t.appetite.toFixed(2)}` : `food in your hand, appetite ${t.appetite.toFixed(2)}`
     }
     case 'watch':
       return `noticed you at ${s.dist.toFixed(0)} m`

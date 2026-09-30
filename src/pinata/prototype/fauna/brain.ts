@@ -34,12 +34,12 @@ export interface Brain {
   decide(input: BrainInput): Decision
 }
 
-/** how threatening the moment feels (0–1), shared by every brain: the gardener near and coming at it, a bat in their
- *  hand, a recent hit, and its herd's alarm */
+/** how threatening the moment feels (0–1), shared by every brain: the gardener near and coming at it (less the more
+ *  it trusts them), a bat in their hand, a recent hit, and its herd's alarm */
 export function threatOf(s: Senses): number {
   const near = s.noticed ? clamp01(1 - s.dist / s.range) : 0
   const coming = clamp01(s.closing / 3)
   const hurt = s.sinceHurt < 10 ? 1 - s.sinceHurt / 10 : 0
   const bat = s.held === 'bat' ? 0.25 * near : 0
-  return clamp01(near * (0.35 + 0.65 * coming) + bat + hurt + s.panic * 0.8)
+  return clamp01(near * (0.35 + 0.65 * coming) * (1 - s.trust) + bat + hurt + s.panic * 0.8)
 }
