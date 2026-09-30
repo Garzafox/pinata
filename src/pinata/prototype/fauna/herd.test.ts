@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { FRESH, heed, prune, raise } from './herd.ts'
 import { KINDS } from './kinds.ts'
 
-const conejo = (x: number, panic = 0) => ({ x, z: 0, kind: 'conejo' as const, genes: KINDS.conejo.base, panic })
-const venado = (x: number) => ({ x, z: 0, kind: 'venado' as const, genes: KINDS.venado.base, panic: 0 })
+const conejo = (x: number, panic = 0) => ({ id: x, x, z: 0, kind: 'conejo' as const, genes: KINDS.conejo.base, panic })
+const venado = (x: number) => ({ id: 1000 + x, x, z: 0, kind: 'venado' as const, genes: KINDS.venado.base, panic: 0 })
 
 test('its own kind nearby panics, far away does not', () => {
   const a = raise(conejo(0), 0)
@@ -29,4 +29,11 @@ test('panic fades, and stale alarms are neither heard nor kept', () => {
 test('it knows where the alarm came from', () => {
   const a = raise(conejo(2), 0)
   assert.deepEqual(heed(conejo(4), [a], 0.1, 0.1).from, { x: 2, z: 0 })
+})
+
+test('a piñata never hears its own alarm', () => {
+  const me = conejo(0)
+  const heard = heed(me, [raise(me, 0)], 0.1, 0.1)
+  assert.equal(heard.panic, 0)
+  assert.equal(heard.from, null)
 })
