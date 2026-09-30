@@ -20,12 +20,8 @@ import { ZoneDriver } from '../edificios/ZoneDriver'
 import type { FxRig } from '../edificios/fx/patch'
 import { LandmarkZone } from '../edificios/zone'
 import type { BrainKey } from '../fauna/brain'
-import { BRAINS } from '../fauna/brains'
 import { Fauna } from '../fauna/Fauna'
 import { FaunaPanel } from '../fauna/FaunaPanel'
-import { type Habitat, KINDS } from '../fauna/kinds'
-import { allRound } from '../fauna/senses'
-import { FaunaSim } from '../fauna/sim'
 import { DebugHandle, useHotkeys } from '../jardin/common'
 import { Follow, Gardener, newGardener, type World as GardenerWorld } from '../jardin/gardener'
 import type { FlatKey } from '../jardin/leafGround'
@@ -40,6 +36,7 @@ import { DayPanel } from './dayPanel'
 import type { HeroKey, ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
+import { FaunaGameLoop, useFaunaGame } from './faunaGame'
 import { FlyCam } from './fly'
 import { ParkGrass } from './parkGrass'
 import { PresetPlot, usePresetPlot } from './plot'
@@ -58,6 +55,7 @@ import { ParkSun } from './sun'
 import { BuildingShadows } from './sunShadows'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
+import { GARDENER_R, trunksOf } from './trunks'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import s from './Park.module.css'
@@ -164,21 +162,12 @@ function Scene({
   const plot = usePresetPlot()
   const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
   const groundAt = (x: number, z: number) => (inField(x, z) ? plot.field.at(x, z) : height(x, z))
-  // (a landmark's zone is a wall until its walker is ready)
-  const world = useMemo<GardenerWorld>(() => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) }), [height, ground, zones])
-  // the wild piñatas: they walk where the gardener walks, off the plot's pieces and out of its pond, and appear by habitat
-  // (water, woods under the tree shade, meadow elsewhere; nothing on paths or in the plot)
-  const sim = useMemo(() => {
-    if (!fauna) return null
-    const habitat = (x: number, z: number): Habitat | null => {
-      if (!ground.contains(x, z) || inField(x, z)) return null
-      if (ground.sample(3, x, z) > 0.5) return 'agua'
-      if (ground.sample(0, x, z) > 0.5) return null
-      return ground.sample(2, x, z) > 0.5 ? 'bosque' : 'pradera'
-    }
-    const walkable = (x: number, z: number) => world.walkable(x, z) && !plot.blocked(x, z) && !(inPlot(x, z) && plot.field.at(x, z) < WATER + 0.05)
-    return new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound })
-  }, [fauna, brain, ground, world, plot])
+  // (a landmark's zone is a wall until its walker is ready; the trees' trunks are solid)
+  const trunks = useMemo(() => trunksOf(park), [park])
+  const world = useMemo<GardenerWorld>(
+    () => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) && !trunks.blocked(x, z, GARDENER_R) }),
+    [height, ground, zones, trunks],
+  )
   const [picked, setPicked] = useState<number | null>(null)
   const [labels, setLabels] = useState(true)
   const bare = (x: number, z: number, chance: number) =>
@@ -197,6 +186,8 @@ function Scene({
   }, [park])
   const [outfit] = useState<Outfit>(loadOutfit)
   const clock = useDayClock(time)
+  // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the running day
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, plot, clock })
   const [pace, setPace] = useState(speed)
   const [look, setLook] = useState<NightLook>('photo')
   // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
@@ -254,7 +245,8 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={plot.field} blocked={plot.blocked} active={!fly && !bench} outfit={outfit} world={world} speed={pace} />
         </group>
-        {sim && <Fauna sim={sim} gardener={gardener} ground={groundAt} selected={picked} onSelect={setPicked} labels={labels} />}
+        {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !plot.blocked(x, z)} pickups={game.pickups} selected={picked} onSelect={setPicked} labels={labels} />}
+        {game && <FaunaGameLoop game={game} clock={clock} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore controls={controls as never} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
@@ -281,7 +273,7 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
-      {sim && !bench && <FaunaPanel sim={sim} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
+      {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, pickups: game.pickups, store: game.store, clock, gardener }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )

@@ -7,6 +7,7 @@ declare const classes: {
   readonly "head": string
   readonly "list": string
   readonly "log": string
+  readonly "mark": string
   readonly "mono": string
   readonly "on": string
   readonly "panel": string
