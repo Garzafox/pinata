@@ -30,12 +30,14 @@ test('everything saved comes back', async () => {
   p.areas.add('conejo', 5, 5, 40)
   p.day = 3
   p.progress.xp = 235
+  p.candy = 17
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
   const w = sim.population.add(KINDS.conejo, { x: 30, z: 0 })
   sim.tick(1 / 60, 0, 0)
   w.touched = true
   w.trust = 22
   w.level = 3
+  w.hp = w.genes.body.health / 2
   const pk = pickups(3)
   pk.shake(0)
   const saver = new Saver(store)
@@ -50,10 +52,13 @@ test('everything saved comes back', async () => {
   assert.equal(q.hours, 14.5)
   assert.equal(q.progress.xp, 235)
   assert.equal(q.progress.level, 2)
+  assert.equal(q.candy, 17)
+  assert.equal(q.bag.bate, 1)
   assert.equal(q.areas.get('conejo', 5, 5), 40)
   assert.equal(q.remembered.length, 1)
   assert.equal(q.remembered[0]!.trust, 22)
   assert.equal(q.remembered[0]!.level, 3)
+  assert.equal(q.remembered[0]!.hp, w.genes.body.health / 2)
   const again = pickups(3)
   again.restore(q.pickups)
   assert.deepEqual(again.shake(0), [])
@@ -78,7 +83,12 @@ test('a new day fades the areas, puts the pickups back and clears the food on th
   if (f) pk.take(f.id)
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
   sim.throwFood('maiz', 0, 0)
+  const hurt = sim.population.add(KINDS.gallo, { x: 1, z: 1 })
+  hurt.touched = true
+  hurt.hp = 3
+  sim.population.remember(hurt)
   p.newDay(2, pk, sim)
+  assert.equal(sim.population.memory.get(hurt.id)!.hp, undefined)
   assert.equal(p.day, 2)
   assert.ok(Math.abs(p.areas.get('gallo', 1, 1) - 50 * 0.8 * 0.8) < 1e-9)
   assert.equal(pk.day, 2)
@@ -141,4 +151,18 @@ test("a remembered piñata keeps its level; one saved before levels is level 1",
   ])
   assert.deepEqual([a!.level, b!.level], [4, 1])
   assert.deepEqual([a!.tamed, b!.tamed], [true, false])
+})
+
+test('a save from before the bat and candy gets the wooden bat and no candy; a remembered piñata hurt past its health is whole', async () => {
+  const store = memoryStore()
+  store.data.set('meta', { version: SAVE_VERSION, day: 1, hours: 9 })
+  store.data.set('bag', { carta: 2, maiz: 4 })
+  const genes = KINDS.gallo.base
+  store.data.set('remembered', [{ id: 3, kind: 'gallo', sex: 'macho', genes, trust: 10, hp: 99, home: { x: 0, z: 0 } }, { id: 4, kind: 'gallo', sex: 'macho', genes, trust: 10, hp: 12, home: { x: 0, z: 0 } }])
+  const p = new Partida()
+  await p.load(store)
+  assert.equal(p.bag.bate, 1)
+  assert.equal(p.bag.maiz, 4)
+  assert.equal(p.candy, 0)
+  assert.deepEqual(p.remembered.map((m) => m.hp), [undefined, 12])
 })

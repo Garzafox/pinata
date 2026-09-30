@@ -6,8 +6,10 @@
 // leaves. At most one visitor comes a day: each garden kind that notices the garden, and doesn't live there, has a
 // chance, and the first to take it arrives at ARRIVES and stays VISIT_HOURS; given all its wants meanwhile, it moves in.
 // Times are game hours (DayClock.day × 24 + its hours). A resident that leaves goes back to being wild if it was caught
-// (remembered in its old area, at trust TRUST_LEFT) and its card turns back into a blank one. Pure: the page says
-// what's wanted and met, and provides the food.
+// (remembered in its old area, at trust TRUST_LEFT) and its card turns back into a blank one. The gardener's bat hits
+// residents too (decisions 102, 103 and 113): each hit is a beating, an unhappy day on the spot and its boldness down for
+// good, and the FOLD_HITS-th in a day folds it back into its card to rest until the next day. A timid resident (boldness
+// under TIMID) wants cover in the garden as well. Pure: the page says what's wanted and met, and provides the food.
 import { type Card, newCard } from '../fauna/deck.ts'
 import { KINDS, type Sex } from '../fauna/kinds.ts'
 import { ATTRACTS, PINATAS, type PinataKey, isPinata, rollPinata } from '../fauna/pinatas.ts'
@@ -30,6 +32,20 @@ export const VISIT_HOURS = 12
 export const NIGHT = { from: 20, to: 6 }
 /** the trust a caught piñata has when it leaves the garden and goes wild again (decision 64) */
 export const TRUST_LEFT = 50
+/** the gardener's hits in a day that fold a resident, the boldness each takes away, and the boldness below which a
+ * resident is timid (and wants cover: a tree or a nopal in the garden) */
+export const FOLD_HITS = 3
+export const BEATEN = 0.1
+export const TIMID = 0.3
+
+/** whether a resident's card makes it timid */
+export const timid = (card: { genes: { temperament: { boldness: number } } }) => card.genes.temperament.boldness < TIMID
+
+/** a beating lowers its boldness for good (its card's genes) */
+export function beaten(card: { genes: { temperament: { boldness: number } } }) {
+  const t = card.genes.temperament
+  t.boldness = Math.max(0, t.boldness - BEATEN)
+}
 
 /** whether the residents are asleep at this hour of the day */
 export const asleepAt = (hours: number) => hours >= NIGHT.from || hours < NIGHT.to
@@ -43,6 +59,8 @@ export interface Resident {
   unhappy: number
   /** whether it ate at the last dawn (a new resident starts fed) */
   fed: boolean
+  /** the gardener's hits on it today (a new dawn clears them) */
+  hits: number
 }
 
 export interface Visit {
@@ -142,7 +160,7 @@ export class GardenLife {
   /** a card sent to the garden: it lives there now (false if it already does, or there's no room) */
   settle(card: { id: number; kind: PinataKey; sex: Sex }) {
     if (this.has(card.id) || !this.room) return false
-    this.residents.push({ id: card.id, kind: card.kind, sex: card.sex, unhappy: 0, fed: true })
+    this.residents.push({ id: card.id, kind: card.kind, sex: card.sex, unhappy: 0, fed: true, hits: 0 })
     return true
   }
 
@@ -151,6 +169,18 @@ export class GardenLife {
     const r = this.residents.find((x) => x.id === id) ?? null
     if (r) this.residents = this.residents.filter((x) => x !== r)
     return r
+  }
+
+  /** the gardener's bat hit resident `id`: an unhappy day on the spot, and the FOLD_HITS-th hit today folds it back
+   * into its card (`folded`); null if it doesn't live here (the page lowers its card's boldness, `beaten`) */
+  beat(id: number): { resident: Resident; folded: boolean } | null {
+    const r = this.residents.find((x) => x.id === id)
+    if (!r) return null
+    r.unhappy++
+    r.hits++
+    const folded = r.hits >= FOLD_HITS
+    if (folded) this.fold(id)
+    return { resident: r, folded }
   }
 
   /** only the residents whose card is in `ids` live here (a save whose deck lost a card): those dropped */
@@ -183,7 +213,10 @@ export class GardenLife {
     const none: DawnResult = { left: [], warned: [], happy: [], visit: null }
     if (day <= this.day) return none
     this.day = day
-    for (const r of this.residents) r.fed = feed(r.kind, ctx.pantry)
+    for (const r of this.residents) {
+      r.fed = feed(r.kind, ctx.pantry)
+      r.hits = 0
+    }
     for (const r of this.residents) r.unhappy = ctx.met(r) && r.fed && !this.rival(r) ? 0 : r.unhappy + 1
     const happy = this.residents.filter((r) => r.unhappy === 0)
     const left = this.residents.filter((r) => r.unhappy >= LEAVE_DAYS)
@@ -231,7 +264,8 @@ export class GardenLife {
     this.residents = []
     for (const x of Array.isArray(r.residents) ? r.residents : []) {
       if (!x || !num(x.id) || !isPinata(x.kind) || (x.sex !== 'macho' && x.sex !== 'hembra') || this.has(x.id) || !this.room) continue
-      this.residents.push({ id: x.id, kind: x.kind, sex: x.sex, unhappy: num(x.unhappy) ? Math.max(0, Math.floor(x.unhappy)) : 0, fed: x.fed !== false })
+      const whole = (v: unknown) => (num(v) ? Math.max(0, Math.floor(v)) : 0)
+      this.residents.push({ id: x.id, kind: x.kind, sex: x.sex, unhappy: whole(x.unhappy), fed: x.fed !== false, hits: whole(x.hits) })
     }
     const v = r.visit as Partial<Visit> | null | undefined
     this.visit = v && isPinata(v.kind) && num(v.at) && num(v.until) ? { kind: v.kind, at: v.at, until: v.until } : null

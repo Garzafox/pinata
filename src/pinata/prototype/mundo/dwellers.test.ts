@@ -7,7 +7,7 @@ import { allRound } from '../fauna/senses.ts'
 import { FaunaSim } from '../fauna/sim.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import type { Remembered } from '../fauna/wild.ts'
-import { ARRIVES, CAP, type DawnCtx, GardenLife, LEAVE_DAYS, type Pantry, TRUST_LEFT, VISIT_HOURS, asleepAt, feed, gardenPantry, moveInCard, rivals, sendAway } from './dwellers.ts'
+import { ARRIVES, BEATEN, CAP, type DawnCtx, FOLD_HITS, GardenLife, LEAVE_DAYS, type Pantry, TIMID, TRUST_LEFT, VISIT_HOURS, asleepAt, beaten, feed, gardenPantry, moveInCard, rivals, sendAway, timid } from './dwellers.ts'
 import { GardenPlot } from './garden.ts'
 import { type FoodKey, newBag } from './items.ts'
 
@@ -186,11 +186,11 @@ test('a visitor moving in gets a card of its kind with rolled genes; a resident 
   const bag = newBag()
   const cards = bag.carta
   const remembered: Remembered[] = []
-  sendAway({ id: 40, kind: 'monarca', sex: card.sex, unhappy: 2, fed: false }, { deck, bag, remember: (m) => remembered.push(m) })
+  sendAway({ id: 40, kind: 'monarca', sex: card.sex, unhappy: 2, fed: false, hits: 0 }, { deck, bag, remember: (m) => remembered.push(m) })
   assert.deepEqual(deck.map((c) => c.id), [41])
   assert.equal(bag.carta, cards + 1)
   assert.equal(remembered.length, 0)
-  sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false }, { deck, bag, remember: (m) => remembered.push(m) })
+  sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false, hits: 0 }, { deck, bag, remember: (m) => remembered.push(m) })
   assert.deepEqual(remembered, [{ id: 41, kind: 'gallo', sex: gallo.sex, level: 1, genes: gallo.genes, trust: TRUST_LEFT, tamed: true, home: { x: 300, z: -20 } }])
   assert.equal(asleepAt(21), true)
   assert.equal(asleepAt(5.5), true)
@@ -200,7 +200,39 @@ test('a visitor moving in gets a card of its kind with rolled genes; a resident 
 test('a caught piñata that leaves the garden keeps its level, and it was tame', () => {
   const gallo = { ...moveInCard('gallo', 41, rng(4), 5, { x: 300, z: -20 }), level: 5 }
   const remembered: Remembered[] = []
-  sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false }, { deck: [gallo], bag: newBag(), remember: (m) => remembered.push(m) })
+  sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false, hits: 0 }, { deck: [gallo], bag: newBag(), remember: (m) => remembered.push(m) })
   assert.equal(remembered[0]?.level, 5)
   assert.equal(remembered[0]?.tamed, true)
+})
+
+test('each hit of the bat on a resident is an unhappy day on the spot, and the third in a day folds it', () => {
+  const life = new GardenLife()
+  life.settle(card(1))
+  assert.equal(life.beat(9), null)
+  assert.deepEqual([life.beat(1)!.folded, life.residents[0]!.unhappy], [false, 1])
+  life.dawn(1, ctx())
+  assert.equal(life.residents[0]!.hits, 0)
+  for (let i = 1; i < FOLD_HITS; i++) assert.equal(life.beat(1)!.folded, false)
+  assert.equal(life.beat(1)!.folded, true)
+  assert.equal(life.has(1), false)
+  assert.equal(new GardenLife().toJSON().residents.length, 0)
+})
+
+test("a beating lowers a resident's boldness for good; under TIMID it's timid", () => {
+  const c = { genes: { temperament: { boldness: TIMID + BEATEN / 2 } } }
+  assert.equal(timid(c), false)
+  beaten(c)
+  assert.ok(Math.abs(c.genes.temperament.boldness - (TIMID - BEATEN / 2)) < 1e-9)
+  assert.equal(timid(c), true)
+  for (let i = 0; i < 10; i++) beaten(c)
+  assert.equal(c.genes.temperament.boldness, 0)
+})
+
+test("today's hits are saved with the residents", () => {
+  const life = new GardenLife()
+  life.settle(card(1))
+  life.beat(1)
+  const again = new GardenLife()
+  again.load(JSON.parse(JSON.stringify(life.toJSON())))
+  assert.equal(again.residents[0]!.hits, 1)
 })

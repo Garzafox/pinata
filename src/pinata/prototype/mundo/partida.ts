@@ -1,8 +1,8 @@
 // PROTOTYPE — the game being played (docs/pinata-logic-and-behaviour.md, decisions 36–45): the gardener's bag, the deck
 // of caught piñatas, what each area thinks of them, the remembered piñatas, the day, today's pickups and the garden
 // (decision 56: kept raw here, checked and laid down by the page, which knows its ground) — loaded from the Store when
-// the park opens and handed to the Saver as they change; the gardener's experience rides in the meta. A new day fades
-// the areas, puts the pickups back and clears the food left on the ground.
+// the park opens and handed to the Saver as they change; the gardener's experience and candy ride in the meta. A new day
+// fades the areas, puts the pickups back, clears the food left on the ground and makes the remembered piñatas whole.
 import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
 import { KINDS } from '../fauna/kinds.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
@@ -35,6 +35,8 @@ export interface Meta {
   nextId?: number
   /** the gardener's experience (levels.ts) */
   xp?: number
+  /** the gardener's candy (from bursts, decision 99) */
+  candy?: number
 }
 
 /** the hour a new game starts at */
@@ -50,7 +52,9 @@ export function normalizeRemembered(raw: unknown): Remembered[] {
     if (!m.home || !num(m.home.x) || !num(m.home.z)) continue
     const genes = normalizeGenes(m.genes)
     const level = num(m.level) && m.level >= 1 ? Math.floor(m.level) : 1
-    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, level, genes, trust: Math.max(0, Math.min(100, m.trust)), tamed: m.tamed === true, home: { x: m.home.x, z: m.home.z } })
+    // hurt when it went: kept while it's some health and less than all of it
+    const hp = genes && num(m.hp) && m.hp > 0 && m.hp < genes.body.health ? { hp: m.hp } : {}
+    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, level, genes, trust: Math.max(0, Math.min(100, m.trust)), tamed: m.tamed === true, ...hp, home: { x: m.home.x, z: m.home.z } })
   }
   return out
 }
@@ -73,6 +77,8 @@ export class Partida {
   garden: unknown = null
   /** the gardener's experience and level */
   readonly progress = new Progress()
+  /** the gardener's candy */
+  candy = 0
 
   /** reads the save; a missing or older one leaves a new game */
   async load(store: Store) {
@@ -81,6 +87,7 @@ export class Partida {
     this.day = num(meta.day) ? Math.max(0, Math.floor(meta.day)) : 0
     this.hours = num(meta.hours) ? ((meta.hours % 24) + 24) % 24 : START_HOURS
     this.progress.xp = num(meta.xp) ? Math.max(0, Math.floor(meta.xp)) : 0
+    this.candy = num(meta.candy) ? Math.max(0, Math.floor(meta.candy)) : 0
     this.bag = normalizeBag(await store.get('bag'))
     this.deck = normalizeDeck(await store.get('deck'))
     this.areas.load(await store.get('areas'))
@@ -96,7 +103,7 @@ export class Partida {
 
   /** hands every part to the saver (written with its next batch) */
   save(saver: Saver, now: { hours: number; pickups: Pickups; sim: FaunaSim | null; garden?: GardenSave }) {
-    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1), xp: this.progress.xp } satisfies Meta)
+    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1), xp: this.progress.xp, candy: this.candy } satisfies Meta)
     saver.put('bag', this.bag)
     saver.put('deck', this.deck)
     saver.put('areas', this.areas.toJSON())
@@ -110,7 +117,8 @@ export class Partida {
     }
   }
 
-  /** the clock passed into `day`: areas fade by the days gone, pickups come back, food on the ground goes */
+  /** the clock passed into `day`: areas fade by the days gone, pickups come back, food on the ground goes, and the
+   * remembered piñatas are whole again */
   newDay(day: number, pickups: Pickups, sim: FaunaSim | null) {
     if (day <= this.day) return
     this.areas.fadeDay(day - this.day)
@@ -118,6 +126,7 @@ export class Partida {
     this.comedero = { day, left: COMEDERO }
     pickups.newDay(day)
     sim?.clearGround()
+    sim?.population.healMemory()
   }
 
   /** a new game: the save emptied and everything back to the start */
@@ -134,5 +143,6 @@ export class Partida {
     this.nextId = 1
     this.garden = null
     this.progress.xp = 0
+    this.candy = 0
   }
 }
