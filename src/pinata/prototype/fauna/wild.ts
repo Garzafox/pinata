@@ -1,0 +1,104 @@
+// PROTOTYPE — one wild piñata: its kind, sex and genes, its body (a Mover), what it's doing and why, and the log of its
+// changes of mind that the debug panel shows. It thinks a few times a second (THINK), not every frame.
+import type { Mover, Point } from './body.ts'
+import type { Brain, Decision, Intent } from './brain.ts'
+import type { Kind, KindKey, Sex } from './kinds.ts'
+import type { Rng } from './rng.ts'
+import type { Self, Senses } from './senses.ts'
+import { type Genes, TEMPERAMENT, clamp01, vary } from './stats.ts'
+
+export interface Transition {
+  /** when (s since the park's piñatas started) */
+  t: number
+  from: Intent
+  to: Intent
+  reason: string
+}
+
+export interface Wild extends Mover {
+  id: number
+  kind: KindKey
+  sex: Sex
+  genes: Genes
+  hp: number
+  /** where its group appeared */
+  home: Point
+  intent: Intent
+  /** s in the current intent */
+  since: number
+  decision: Decision | null
+  senses: Senses | null
+  noticed: boolean
+  panic: number
+  /** where the loudest alarm it heard came from */
+  scare: Point | null
+  sinceHurt: number
+  /** when it next thinks (s) */
+  nextThink: number
+  log: Transition[]
+}
+
+/** transitions kept per piñata */
+export const LOG = 30
+/** s between thoughts */
+export const THINK = 0.2
+
+export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng): Wild {
+  const sex = kind.sexes[Math.floor(r() * kind.sexes.length)] ?? 'macho'
+  const shift = kind.bySex?.[sex] ?? {}
+  const temperament = { ...kind.base.temperament }
+  for (const k of TEMPERAMENT) temperament[k] = clamp01(temperament[k] + (shift[k] ?? 0))
+  const genes = vary({ temperament, body: kind.base.body }, r)
+  return {
+    id,
+    kind: kind.key,
+    sex,
+    genes,
+    hp: genes.body.health,
+    home,
+    x: at.x,
+    z: at.z,
+    yaw: r() * Math.PI * 2,
+    state: 'idle',
+    goal: null,
+    pause: r() * 3,
+    intent: 'wander',
+    since: 0,
+    decision: null,
+    senses: null,
+    noticed: false,
+    panic: 0,
+    scare: null,
+    sinceHurt: Infinity,
+    nextThink: r() * THINK,
+    log: [],
+  }
+}
+
+export const selfOf = (w: Wild, territory: number): Self => ({
+  x: w.x,
+  z: w.z,
+  genes: w.genes,
+  noticed: w.noticed,
+  panic: w.panic,
+  sinceHurt: w.sinceHurt,
+  home: w.home,
+  territory,
+  hp: w.hp,
+})
+
+/** asks the brain; on a change of mind logs it and resets the body's errand; whether it changed */
+export function think(w: Wild, senses: Senses, brain: Brain, now: number): boolean {
+  w.senses = senses
+  w.noticed = senses.noticed
+  const d = brain.decide({ senses, temperament: w.genes.temperament, current: w.intent, inFor: w.since })
+  w.decision = d
+  if (d.intent === w.intent) return false
+  w.log.push({ t: now, from: w.intent, to: d.intent, reason: d.reason })
+  if (w.log.length > LOG) w.log.shift()
+  w.intent = d.intent
+  w.since = 0
+  w.goal = null
+  w.pause = 0
+  return true
+}
