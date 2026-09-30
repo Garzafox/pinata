@@ -1,9 +1,9 @@
 # Piñata logic and behaviour
 
-How the piñatas out in the park think and act, and how the player catches them. It covers step 3 of the build order in
-[`game-vision.md`](game-vision.md) §4, card catching, and whatever it needs from step 4, companions. Nothing here is
-final. This first version records the user's thoughts as given (2026-09-29). The design is settled in the grilling
-rounds, and each decision is added below as it's made.
+How the piñatas out in the park think and act, how the player catches them, and the garden they live in. It covers
+step 3 of the build order in [`game-vision.md`](game-vision.md) §4, card catching, and whatever it needs from steps 2
+and 4, the garden and companions. Nothing here is final. This first version records the user's thoughts as given
+(2026-09-29). The design is settled in the grilling rounds, and each decision is added below as it's made.
 
 1. [The user's thoughts](#1-the-users-thoughts)
 2. [Decisions](#2-decisions)
@@ -274,6 +274,117 @@ work there, and the held item follows the hand.
 isn't drawn (the trough always looks full); a card's details lack where it was caught; the portraits are saved inside
 the deck, to split out before decks grow.
 
+### Part 2b: the garden in the park
+
+**Round 1 (2026-09-30).**
+
+55. **What 2b covers.** The jardín's editing (sculpting, planting, placing the pieces that exist) comes into the park's
+    plot, with crops, harvesting and piñatas living there. Expanding the plot, new objects and the house wait for
+    step 2's growing the garden ([`game-vision.md`](game-vision.md) §4), which depends on where objects come from.
+56. **The preset plot is your starting layout.** The first time you play you get today's preset; after that the plot
+    comes from the save (the `'garden'` key decision 39 reserved), and Reset save gives the preset back.
+57. **Crops:** zanahoria (the conejo's garden food), maíz (more than the comedero's 3 a day) and cempasúchil (the
+    flower the attract loop runs on). Trébol stays a lawn pickup; tree and nopal fruit keep coming from placed pieces.
+    More crops come with growing the garden.
+58. **Seeds:** you start with some, each harvest gives seeds back, and seed pouches are found in the park. Buying them
+    can come with the NPC vendors (step 6).
+59. **Piñatas living in the plot have garden wants and a mood.** They are tame, wander the plot, and eat from it. One
+    whose wants go unmet turns unhappy and, if it stays unhappy long enough, leaves. Other piñatas can kill one that
+    lives in the plot. Keeping it as its card instead takes it out of the plot: to bring it along, or to keep it safe.
+60. **The jardín's attract loop comes to the park,** and a piñata that moves in by attraction gets its Lotería card too,
+    so the deck is the whole collection. **Levels** gate who is attracted and they must stay to count, and visitors no
+    longer all come at once (the jardín's is too easy).
+61. **The `/prototype/jardin` page stays as a sandbox** for trying pieces and ground looks, on the same garden code as
+    the park (no copies). The park is the game.
+
+**Round 2 (2026-09-30).**
+
+62. **Card or garden.** A new catch goes into the deck. From the deck screen, a card is sent to the garden while you're
+    in or near the plot (it steps out of its card into the plot); E with an empty hand next to a resident (a button on
+    a phone) folds it back into its card.
+63. **Wants of the wild kinds** in the garden: the **conejo** wants a zanahoria patch (2 or more planted), dug ground for
+    a burrow (1 m²) and cover (a tree or a nopal near it); the **venado** 2 trees, open flat ground (6 m²) and water (a
+    pond of 1 m² or more); the **gallo** keeps its visitor wants (a comedero, a tree, 2 nopales). All are checked by the
+    jardín's garden facts (`jardin/facts.ts`).
+64. **Mood and leaving.** A resident with unmet wants is unhappy (a sad face, in its panel); after 2 game days unhappy
+    it leaves: it walks out of the plot and is wild again, a remembered piñata back in its old area with trust 50, and
+    its card turns back into a blank card.
+65. **Rivals and killing.** Rivalries are recorded now: in 2b a rival in the plot only lowers mood (an unmet "no rival"
+    want). The attacks come with fighting (part 3) and the night's raids with step 7. A piñata killed while living in
+    the plot bursts into candy and is gone, card and all, which is why keeping it as a card keeps it safe; whether
+    companions faint instead is part 3's decision.
+66. **The gardener has levels.** Experience comes from harvesting, a visitor moving in, catching, taming, a resident's
+    wants met, and (part 3) defeating piñatas in fights. Each level lets one new kind be attracted. Wild catching is
+    open from the start; wild piñatas have **levels** of their own that raise their body stats, so the hard ones are
+    hard to tame and fight.
+67. **Visitors one at a time:** at most one visitor in the plot; each kind that has noticed the garden gets one chance a
+    game day.
+68. **Crop timing and yield** (no watering in 2b), tuned in the panel: zanahoria 2 game days, 3 zanahorias and 1–2
+    seeds; maíz 3 days, 4 maíz and 1–2 seeds; cempasúchil 1 day to bloom, then it stays in bloom, and harvesting it
+    gives seeds but takes the flower. A harvested tile is bare soil again.
+69. **Sowing and harvesting are done by hand in walk mode:** with seeds in the hand, E on a free tile of the plot sows
+    (a new kneel-and-sow clip); E beside a ripe crop harvests (the pick clip). Edit mode is for shaping the land and
+    placing pieces.
+70. **Edit mode in the park:** B switches between walking and editing while the gardener is in or near the plot; the
+    camera becomes the jardín's orbit camera over the plot; the jardín's keys (E raise, Q dig, F flatten, G smooth, T / C
+    walls, X remove, R rotate, 1–4 pieces) apply there, and the hands' keys are off, so the two never clash. Pieces are
+    free and unlimited in 2b; costs come with growing the garden.
+71. **Wild piñatas come for ripe crops:** it costs you crops, and it's also a way wild ones come to you to be fed and
+    tamed. A fence or a guard can come with growing the garden.
+72. **Game time only runs while you play.** The save keeps the day and hour, so crops and moods wait while you're away.
+    Catching up from the real clock can be decided later.
+
+**Round 3 (2026-09-30).**
+
+73. **Levels unlock garden kinds only,** one per level: 1 the monarca, 2 the gallo, 3 the cerdo, 4 the tortuga, 5 the
+    ajolote (it needs a monarca living there). Conejos and venados come to the plot only by being caught, or as wild
+    raiders after your crops. New garden and wild kinds are added over time, each on its side.
+74. **A wild piñata's level** comes from both its distance from your plot and your gardener level (decision 80 has the
+    rule). Each level adds about 10% to its body stats (attack, health, speed) and takes about 8% off the trust each bite
+    gives. It shows on its label ("Nv 3"), in the panel and on its card, and a caught piñata keeps it (companions
+    levelling up is step 4).
+75. **A visit lasts half a game day** (12 real minutes), with its wants in the want chip, then the visitor leaves and
+    may come back another day.
+76. **Residents eat from the garden:** each eats one of its foods a day from the plot (the comedero, a ripe crop, food
+    you throw down), and being fed is one of its wants. The garden kinds without a food list get simple ones: nectar
+    from blooms for the monarca, pond and bank food that's always there for the ajolote and the tortuga.
+77. **At most 8 piñatas live in the plot** (phones, and room); a bigger plot raises it. More than one of a kind is
+    allowed. Breeding (Viva Piñata's romance) comes later.
+78. **Seeds to start and to find:** 5 zanahoria, 5 maíz and 3 cempasúchil seeds in the starting bag; about one seed
+    pouch per area per day in the park, its seed chosen at random, more likely in higher-level areas.
+79. **How a resident shows:** a mood face by its label (happy, fine, unhappy) and, near it, the chip of its unmet
+    wants; its panel has the wants as a checklist, the days left before it leaves, its level and genes, and **Guardar en
+    baraja** (fold it back into its card); a toast warns a day before one leaves.
+
+**Round 4 (2026-09-30).**
+
+80. **The wild level rule:** level = 1 + (gardener level − 1) + ⌊distance from the plot ÷ 300 m⌋ + a random −3 to +3,
+    at least 1. Near home they match you; the park's far corners are about 4 above you, give or take 3. Both divisors
+    are in the panel.
+81. **Rivals:** gallo and gallo (two roosters), venado bucks (two does, or a doe and a buck, are fine), and cerdo and
+    conejo (it churns the ground the conejo burrows in). Everyone else gets along.
+82. **Raiders:** by day, while a crop it eats is ripe (zanahoria for the conejo, maíz for the gallo), a wild piñata of
+    that kind within about 60 m may come, one raider at a time. It walks in, eats one ripe crop and leaves, and while
+    it's there it's a wild piñata like any other (feed it, tame it, catch it). Residents don't react until fighting
+    (part 3). A toast: "¡Un conejo se come tus zanahorias!"
+83. **Residents sleep:** at dusk they go back to a home spot in the plot (a haunt of their kind) and sleep until dawn;
+    eating and mood are counted at dawn.
+84. **Levelling up:** a thin experience bar by the day panel, a toast at a new level ("Nivel 3 — el cerdo puede visitar
+    tu jardín"), and the level in the inventory. Experience (tuned in the panel): harvest 5, taming 10, a resident's
+    wants met for a day 5, a catch 25, a move-in 40, a win in a fight 15 (part 3). Level n needs 100 × n.
+85. **2b is split into three plans,** each playable on its own and ending with a browser check. **2b-1, the plot and
+    crops:** the jardín's editing in the park (B, the orbit camera, brushes and pieces), the garden saved and reset,
+    sowing, growing and harvesting, seeds and seed pouches. **2b-2, residents:** cards sent to the garden and folded
+    back, wants, mood, eating and leaving, rivals as mood, the cap, sleep, the panel and the chip, and the attract loop
+    with its visitor a day. **2b-3, levels and raiders:** the gardener's experience and levels, levels gating
+    attraction, wild levels with their stats and slower trust, and raiders.
+
+**Filled in when writing it up** (the user's to change): the garden kinds' Lotería numbers follow the wild ones (55
+El Conejo, 56 El Gallo, 57 El Venado / La Cierva): 58 La Monarca, 59 El Cerdo / La Cerda, 60 El Ajolote, 61 La Tortuga;
+an attracted gallo is 56 like a caught one. An attracted piñata's genes are rolled from its kind's base when it moves
+in, the way a wild one's are, so its card shows real stats. The `'garden'` save holds the ground's height changes, the
+pieces, the crops, the residents, the visitors' state, and the level and experience.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets
@@ -323,4 +434,6 @@ Nothing is left open for the first version. These come later, each designed when
 - **Breeding, mutations and alebrijes** (§3).
 - **Sight cones and sneaking**, if hunting is too easy.
 - **Blocking with the bat, the slingshot, and making cards in the garden.**
+- **A fence or a guard against raiders**, and **time catching up** while you're away (decisions 71, 72).
+- **The garden kinds' own levels**, when attracted piñatas fight or become companions.
 - **Vertex-animation textures** for crowds, and impostors past 80 m.
