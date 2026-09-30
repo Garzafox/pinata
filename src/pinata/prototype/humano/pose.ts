@@ -490,26 +490,31 @@ const JUMP_GROUP: [RegExp, keyof Amounts][] = [
 const JUMP_BONES = [...new Set(JUMP_KEYS.flatMap((k) => Object.keys(k.rot)))].map((n) => ({ n, g: JUMP_GROUP.find(([re]) => re.test(n))![1] }))
 const ZERO: Euler3 = [0, 0, 0]
 
+/** Interpolate between key poses at phase `u`, scaling each bone by its group amount in `a`. */
+function interpolatePose(keys: JumpKey[], ease: ((x: number) => number)[], u: number, a: Amounts): Pose {
+  let i = 0
+  while (i < keys.length - 2 && u >= keys[i + 1]!.at) i++
+  const k0 = keys[i]!
+  const k1 = keys[i + 1]!
+  const e = k1.at > k0.at ? ease[i]!(Math.min(1, Math.max(0, (u - k0.at) / (k1.at - k0.at)))) : 1
+  const names = new Set(keys.flatMap((k) => Object.keys(k.rot)))
+  const rot: Record<string, Euler3> = {}
+  for (const n of names) {
+    const g = JUMP_GROUP.find(([re]) => re.test(n))![1]
+    const s = STAND.rot[n] ?? ZERO
+    const r0 = k0.rot[n] ?? s
+    const r1 = k1.rot[n] ?? s
+    rot[n] = [0, 1, 2].map((j) => s[j]! + (r0[j]! + (r1[j]! - r0[j]!) * e - s[j]!) * a[g]) as Euler3
+  }
+  const c = (k0.curl + (k1.curl - k0.curl) * e) * a.hands
+  return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
+}
+
 /** A papercraft hop: a short crouch with the arms swept back, the spring with the arms flung up, the knees tucked in
  * the air, a squash on landing, and up again. Keyed on JUMP's timeline, looping every JUMP.period. */
 export function jumpPose(t: number, a: Amounts): Pose {
   const ph = (((t * a.rate) % JUMP.period) + JUMP.period) % JUMP.period
-  let i = 0
-  while (i < JUMP_KEYS.length - 2 && ph >= JUMP_KEYS[i + 1]!.at) i++
-  const k0 = JUMP_KEYS[i]!
-  const k1 = JUMP_KEYS[i + 1]!
-  // (the tuck and the squash share a time: nothing lies between them but the airborne hold)
-  const e = k1.at > k0.at ? JUMP_EASE[i]!(Math.min(1, Math.max(0, (ph - k0.at) / (k1.at - k0.at)))) : 1
-  const rot: Record<string, Euler3> = {}
-  for (const { n, g } of JUMP_BONES) {
-    const s = STAND.rot[n] ?? ZERO
-    const r0 = k0.rot[n] ?? s
-    const r1 = k1.rot[n] ?? s
-    const m = a[g]
-    rot[n] = [0, 1, 2].map((j) => s[j]! + (r0[j]! + (r1[j]! - r0[j]!) * e - s[j]!) * m) as Euler3
-  }
-  const c = (k0.curl + (k1.curl - k0.curl) * e) * a.hands
-  return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
+  return interpolatePose(JUMP_KEYS, JUMP_EASE, ph, a)
 }
 
 // ── the gardener's hands at work: picking up, shaking a tree, holding food out, throwing ───────────────────────────
@@ -527,22 +532,7 @@ export const SHAKE = { dur: 0.9, shoves: 3 } as const
 /** a keyed one-shot: from STAND through `keys` and back, clamped (not looped) to `end`, each bone scaled by its group */
 function keyed(keys: JumpKey[], ease: ((x: number) => number)[], t: number, a: Amounts): Pose {
   const ph = Math.min(Math.max(0, t * a.rate), keys[keys.length - 1]!.at)
-  let i = 0
-  while (i < keys.length - 2 && ph >= keys[i + 1]!.at) i++
-  const k0 = keys[i]!
-  const k1 = keys[i + 1]!
-  const e = k1.at > k0.at ? ease[i]!(Math.min(1, Math.max(0, (ph - k0.at) / (k1.at - k0.at)))) : 1
-  const names = new Set(keys.flatMap((k) => Object.keys(k.rot)))
-  const rot: Record<string, Euler3> = {}
-  for (const n of names) {
-    const g = JUMP_GROUP.find(([re]) => re.test(n))![1]
-    const s = STAND.rot[n] ?? ZERO
-    const r0 = k0.rot[n] ?? s
-    const r1 = k1.rot[n] ?? s
-    rot[n] = [0, 1, 2].map((j) => s[j]! + (r0[j]! + (r1[j]! - r0[j]!) * e - s[j]!) * a[g]) as Euler3
-  }
-  const c = (k0.curl + (k1.curl - k0.curl) * e) * a.hands
-  return { rot, curl: { R: c, L: c }, lift: [0, (k0.y + (k1.y - k0.y) * e) * a.legs, 0] }
+  return interpolatePose(keys, ease, ph, a)
 }
 
 // the pick-up: down on bent knees, the back bowed over, the right arm reaching down and forward, the head kept up
