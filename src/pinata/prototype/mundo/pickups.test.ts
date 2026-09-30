@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { AREA } from './areas.ts'
+import { type PickupWorld, Pickups, SHAKE } from './pickups.ts'
+
+// an encino, a sabino, a palo verde and 60 more encinos far off, over a 2 × 2 area square of lawn
+const trees = [10, 10, 1, 6, 30, 10, 0, 9, 50, 10, 3, 5]
+for (let i = 0; i < 60; i++) trees.push(20 + i * 3, 200, 1, 6)
+const world: PickupWorld = { trees, bounds: { x0: 0, z0: 0, x1: 2 * AREA, z1: 2 * AREA }, lawn: (x, z) => z > 100 && z < 150, open: (_x, z) => z > 100 }
+const all = (p: Pickups) => p.near(AREA, AREA, 400)
+
+test('fruit lies only under the trees that bear food, the same way every time', () => {
+  const a = new Pickups(world)
+  const b = new Pickups(world)
+  const fruit = all(a).filter((p) => p.tree !== undefined)
+  assert.ok(fruit.length > 20)
+  assert.ok(fruit.every((p) => p.tree !== 1))
+  assert.ok(fruit.every((p) => (p.tree === 2 ? p.item === 'semillas' : p.item === 'bellota')))
+  assert.deepEqual(all(a).map((p) => p.id), all(b).map((p) => p.id))
+  assert.ok(fruit.every((p) => Math.hypot(p.x - trees[p.tree! * 4]!, p.z - trees[p.tree! * 4 + 1]!) <= 2.4 + 1e-9))
+})
+
+test('trébol grows only on the lawn', () => {
+  const clover = all(new Pickups(world)).filter((p) => p.item === 'trebol')
+  assert.ok(clover.length > 0)
+  assert.ok(clover.every((p) => world.lawn(p.x, p.z)))
+})
+
+test('one card an area a day, on open ground, different spots on different days', () => {
+  const p = new Pickups(world, 3)
+  const cards = all(p).filter((q) => q.item === 'carta')
+  assert.ok(cards.length >= 1 && cards.length <= 4)
+  assert.ok(cards.every((c) => world.open(c.x, c.z)))
+  const areas = new Set(cards.map((c) => `${Math.floor(c.x / AREA)},${Math.floor(c.z / AREA)}`))
+  assert.equal(areas.size, cards.length)
+  p.newDay(4)
+  const next = all(p).filter((q) => q.item === 'carta')
+  assert.notDeepEqual(next.map((c) => [c.x, c.z]), cards.map((c) => [c.x, c.z]))
+})
+
+test('a pickup is taken once, and back at dawn', () => {
+  const p = new Pickups(world)
+  const first = all(p)[0]!
+  assert.equal(p.take(first.id), first.item)
+  assert.equal(p.take(first.id), null)
+  assert.ok(!all(p).some((q) => q.id === first.id))
+  p.newDay(1)
+  assert.ok(all(p).some((q) => q.id === first.id))
+  assert.equal(p.take('nothing'), null)
+})
+
+test('a food tree shakes once a day, a tree bearing nothing never', () => {
+  const p = new Pickups(world)
+  const drops = p.shake(0)
+  assert.ok(drops.length >= 1 && drops.length <= SHAKE)
+  assert.ok(drops.every((d) => d.item === 'bellota'))
+  assert.deepEqual(p.shake(0), [])
+  assert.deepEqual(p.shake(1), [])
+  assert.ok(p.near(10, 10, 3).some((q) => q.id === drops[0]!.id))
+  p.newDay(1)
+  assert.ok(p.shake(0).length >= 1)
+})
+
+test("today's taking and shaking survive a save on the same day only", () => {
+  const p = new Pickups(world, 2)
+  const f = all(p).find((q) => q.tree !== undefined)!
+  p.take(f.id)
+  p.shake(f.tree!)
+  const saved = JSON.parse(JSON.stringify(p))
+  const same = new Pickups(world, 2)
+  same.restore(saved)
+  assert.equal(same.take(f.id), null)
+  assert.deepEqual(same.shake(f.tree!), [])
+  const later = new Pickups(world, 3)
+  later.restore(saved)
+  assert.equal(later.take(f.id), f.item)
+})

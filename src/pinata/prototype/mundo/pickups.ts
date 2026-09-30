@@ -1,0 +1,165 @@
+// PROTOTYPE — what lies about the park to pick up (docs/pinata-logic-and-behaviour.md, decisions 33, 36 and 46): 0–3
+// fruit under each tree that bears food (bellotas under the encinos, the palo verde's seed pods), placed the same way
+// every time; trébol in patches on the open lawns; one blank card an area a day on open ground. What's taken stays
+// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
+import { AREA, areaOf } from './areas.ts'
+import type { ItemKey } from './items.ts'
+
+/** the park's tree kinds, in ParkData.trees' order (parque/data/types.ts TREE_KINDS) */
+export const TREE_KINDS = ['sabino', 'encino', 'anacahuita', 'paloVerde'] as const
+
+/** what each tree kind drops (none: it bears nothing a piñata here eats) */
+export const TREE_FOOD: Record<(typeof TREE_KINDS)[number], ItemKey | null> = {
+  sabino: null,
+  encino: 'bellota',
+  anacahuita: null,
+  paloVerde: 'semillas',
+}
+
+export interface Pickup {
+  id: string
+  item: ItemKey
+  x: number
+  z: number
+  /** the tree it fell from, if any */
+  tree?: number
+}
+
+/** the most fruit a shake drops */
+export const SHAKE = 3
+/** the lawn is scanned every LAWN m for trébol patches, a patch at PATCH_CHANCE of the lawn points */
+export const LAWN = 8
+export const PATCH_CHANCE = 0.12
+/** the pickups' grid square (m), for `near` */
+const CELL = 16
+
+export const hash2 = (a: number, b: number) => {
+  const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453
+  return h - Math.floor(h)
+}
+
+export interface PickupWorld {
+  /** four numbers a tree: x, z, kind (an index into TREE_KINDS), height (m) — ParkData.trees */
+  trees: readonly number[]
+  /** the rectangle to scan for lawns and cards */
+  bounds: { x0: number; z0: number; x1: number; z1: number }
+  /** open lawn, where trébol grows */
+  lawn: (x: number, z: number) => boolean
+  /** open, walkable ground, where a card may lie */
+  open: (x: number, z: number) => boolean
+}
+
+export class Pickups {
+  readonly world: PickupWorld
+  /** the ones that are always there (tree fruit, trébol), by grid square */
+  readonly cells = new Map<string, Pickup[]>()
+  /** today's: the cards and the shaken fruit */
+  today: Pickup[] = []
+  taken = new Set<string>()
+  shaken = new Set<number>()
+  day = -1
+
+  constructor(world: PickupWorld, day = 0) {
+    this.world = world
+    const { trees, bounds, lawn } = world
+    for (let t = 0; t < trees.length / 4; t++) {
+      const food = TREE_FOOD[TREE_KINDS[trees[t * 4 + 2]!] ?? 'sabino']
+      if (!food) continue
+      const n = Math.floor(hash2(t, 1) * 4)
+      for (let i = 0; i < n; i++) this.place({ id: `t${t}:${i}`, item: food, tree: t, ...this.round(t, i, 0.8, 2.4) })
+    }
+    for (let x = bounds.x0; x < bounds.x1; x += LAWN)
+      for (let z = bounds.z0; z < bounds.z1; z += LAWN) {
+        if (hash2(x, z) >= PATCH_CHANCE || !lawn(x, z)) continue
+        const n = 2 + Math.floor(hash2(z, x) * 3)
+        for (let i = 0; i < n; i++) {
+          const a = hash2(x + i, z) * Math.PI * 2
+          const d = 0.4 + hash2(x, z + i) * 1.4
+          const p = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d }
+          if (lawn(p.x, p.z)) this.place({ id: `l${x},${z}:${i}`, item: 'trebol', ...p })
+        }
+      }
+    this.newDay(day)
+  }
+
+  /** a spot `lo`–`hi` m round tree `t`, the same every time for the same `i` and `salt` */
+  round(t: number, i: number, lo: number, hi: number, salt = 0) {
+    const tx = this.world.trees[t * 4]!
+    const tz = this.world.trees[t * 4 + 1]!
+    const a = hash2(t + salt, i + 2) * Math.PI * 2
+    const d = lo + hash2(t + i + salt, 3) * (hi - lo)
+    return { x: tx + Math.cos(a) * d, z: tz + Math.sin(a) * d }
+  }
+
+  place(p: Pickup) {
+    const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`
+    const list = this.cells.get(k)
+    if (list) list.push(p)
+    else this.cells.set(k, [p])
+  }
+
+  /** dawn: everything back, one card an area on its open ground, the trees shakeable again */
+  newDay(day: number) {
+    if (day === this.day) return
+    this.day = day
+    this.taken.clear()
+    this.shaken.clear()
+    this.today = []
+    const { bounds, open } = this.world
+    for (let ax = Math.floor(bounds.x0 / AREA); ax * AREA < bounds.x1; ax++)
+      for (let az = Math.floor(bounds.z0 / AREA); az * AREA < bounds.z1; az++)
+        for (let tries = 0; tries < 8; tries++) {
+          const x = (ax + hash2(ax * 31 + day, az + tries)) * AREA
+          const z = (az + hash2(az * 17 + tries, ax + day)) * AREA
+          if (x < bounds.x0 || x >= bounds.x1 || z < bounds.z0 || z >= bounds.z1 || !open(x, z)) continue
+          this.today.push({ id: `c${areaOf(x, z)}:${day}`, item: 'carta', x, z })
+          break
+        }
+  }
+
+  /** the pickups still lying within `reach` m of (x, z) */
+  near(x: number, z: number, reach: number): Pickup[] {
+    const out: Pickup[] = []
+    const r = Math.ceil(reach / CELL)
+    const i0 = Math.floor(x / CELL)
+    const j0 = Math.floor(z / CELL)
+    const fits = (p: Pickup) => !this.taken.has(p.id) && Math.hypot(p.x - x, p.z - z) <= reach
+    for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) for (const p of this.cells.get(`${i},${j}`) ?? []) if (fits(p)) out.push(p)
+    for (const p of this.today) if (fits(p)) out.push(p)
+    return out
+  }
+
+  /** picks one up: its item, or null if it's gone or never was */
+  take(id: string): ItemKey | null {
+    if (this.taken.has(id)) return null
+    const p = this.today.find((q) => q.id === id) ?? [...this.cells.values()].flat().find((q) => q.id === id)
+    if (!p) return null
+    this.taken.add(id)
+    return p.item
+  }
+
+  /** shakes tree `t`: up to SHAKE of its fruit drop round it, once a day (none from a tree that bears no food) */
+  shake(t: number): Pickup[] {
+    const food = TREE_FOOD[TREE_KINDS[this.world.trees[t * 4 + 2]!] ?? 'sabino']
+    if (!food || this.shaken.has(t)) return []
+    this.shaken.add(t)
+    const n = 1 + Math.floor(hash2(t, this.day + 5) * SHAKE)
+    const drops: Pickup[] = []
+    for (let i = 0; i < n; i++) drops.push({ id: `s${t}:${this.day}:${i}`, item: food, tree: t, ...this.round(t, i, 0.6, 2, this.day + 7) })
+    this.today.push(...drops)
+    return drops
+  }
+
+  toJSON() {
+    return { day: this.day, taken: [...this.taken], shaken: [...this.shaken] }
+  }
+
+  /** today's state from a save: what was taken and shaken, if it's the same day (a new day starts fresh) */
+  restore(raw: unknown) {
+    if (!raw || typeof raw !== 'object') return
+    const r = raw as { day?: unknown; taken?: unknown; shaken?: unknown }
+    if (r.day !== this.day) return
+    if (Array.isArray(r.shaken)) for (const t of r.shaken) if (typeof t === 'number') this.shake(t)
+    if (Array.isArray(r.taken)) for (const id of r.taken) if (typeof id === 'string') this.taken.add(id)
+  }
+}
