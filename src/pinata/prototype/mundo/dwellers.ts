@@ -6,7 +6,7 @@
 // leaves. At most one visitor comes a day: each garden kind that notices the garden, and doesn't live there, has a
 // chance, and the first to take it arrives at ARRIVES and stays VISIT_HOURS; given all its wants meanwhile, it moves in.
 // Times are game hours (DayClock.day × 24 + its hours). A resident that leaves goes back to being wild if it was caught
-// (remembered in its old area, trust halved to TRUST_LEFT) and its card turns back into a blank one. Pure: the page says
+// (remembered in its old area, at trust TRUST_LEFT) and its card turns back into a blank one. Pure: the page says
 // what's wanted and met, and provides the food.
 import { type Card, newCard } from '../fauna/deck.ts'
 import { KINDS, type Sex } from '../fauna/kinds.ts'
@@ -151,6 +151,13 @@ export class GardenLife {
     return r
   }
 
+  /** only the residents whose card is in `ids` live here (a save whose deck lost a card): those dropped */
+  keepOnly(ids: ReadonlySet<number>): Resident[] {
+    const gone = this.residents.filter((r) => !ids.has(r.id))
+    if (gone.length) this.residents = this.residents.filter((r) => ids.has(r.id))
+    return gone
+  }
+
   /** whether a rival of this resident lives in the garden */
   rival(r: Resident) {
     return this.residents.some((o) => o !== r && rivals(r, o))
@@ -169,7 +176,7 @@ export class GardenLife {
   }
 
   /** a new day: each resident eats and is counted happy or not, those unhappy too long leave, and the day's visitor
-   * is chosen (none while one is still here) */
+   * is chosen (none while one is still here; one whose time ran out, unseen, is gone) */
   dawn(day: number, ctx: DawnCtx): DawnResult {
     const none: DawnResult = { left: [], warned: [], visit: null }
     if (day <= this.day) return none
@@ -179,6 +186,7 @@ export class GardenLife {
     const left = this.residents.filter((r) => r.unhappy >= LEAVE_DAYS)
     this.residents = this.residents.filter((r) => r.unhappy < LEAVE_DAYS)
     const warned = this.residents.filter((r) => r.unhappy === LEAVE_DAYS - 1)
+    if (this.visit && this.visit.until <= day * 24) this.visit = null
     if (!this.visit) {
       const kind = ATTRACTS.find((k, i) => (ctx.unlocked?.(k) ?? true) && ctx.notices(k) && !this.residents.some((r) => r.kind === k) && hash2(day, i + 1) < VISIT_CHANCE)
       if (kind) this.visit = { kind, at: day * 24 + ARRIVES, until: day * 24 + ARRIVES + VISIT_HOURS }

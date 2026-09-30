@@ -102,7 +102,7 @@ export const PINATAS: Record<PinataKey, PinataInfo> = {
   },
 }
 
-export const isPinata = (k: unknown): k is PinataKey => typeof k === 'string' && k in PINATAS
+export const isPinata = (k: unknown): k is PinataKey => typeof k === 'string' && Object.hasOwn(PINATAS, k)
 
 /** the garden kinds in the order levels unlock them (decision 73: the ajolote last, as it needs a monarca living there) */
 export const ATTRACTS: readonly PinataKey[] = ['monarca', 'gallo', 'cerdo', 'tortuga', 'ajolote']

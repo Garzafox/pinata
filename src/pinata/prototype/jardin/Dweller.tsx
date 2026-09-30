@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
+import { FAR } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import type { Mood } from '../mundo/dwellers'
@@ -21,6 +22,10 @@ import s from './Jardin.module.css'
 
 /** how near the gardener must be to see a resident's missing wants (m) */
 const NEAR = 3
+const frustum = new THREE.Frustum()
+const m4 = new THREE.Matrix4()
+const ball = new THREE.Sphere()
+const at = new THREE.Vector3()
 const FACE: Record<Mood, string> = { feliz: '😊', bien: '🙂', triste: '😢' }
 
 /**
@@ -74,7 +79,7 @@ export function Dweller({
   kind: PinataKey
   sex: Sex
   role: 'resident' | 'visitor'
-  /** where it appears (a visitor with none comes in over the edge; a resident with none, in the plot's middle) */
+  /** where it appears (a visitor with none comes in over the edge; a resident with none, at one of its places in the plot, or the middle) */
   from?: THREE.Vector3
   /** a visitor heading out */
   leaving?: boolean
@@ -99,7 +104,7 @@ export function Dweller({
   const world = useMemo(() => wanderWorld(species, field, blocked, facts, ground), [species, field, blocked, facts, ground])
   const m = useMemo(() => {
     const w = newWalker()
-    w.pos.copy(from ?? (role === 'visitor' ? edgeOf(species, world.groundY) : new THREE.Vector3()))
+    w.pos.copy(from ?? (role === 'visitor' ? edgeOf(species, world.groundY) : (world.haunt()?.p ?? new THREE.Vector3())))
     return w
     // where it starts is decided once
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,9 +112,10 @@ export function Dweller({
   const home = useRef<THREE.Vector3 | null>(null)
   const out = useRef<THREE.Vector3 | null>(null)
   const [near, setNear] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => () => void where.delete(id), [where, id])
 
-  useFrame((_, raw) => {
+  useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.1)
     const g = group.current
     if (!g) return
@@ -118,6 +124,7 @@ export function Dweller({
       if (!out.current) {
         out.current = edgeOf(species, world.groundY)
         m.target = out.current
+        m.clip = null
         m.wait = 0
       }
     } else if (asleep) {
@@ -125,6 +132,7 @@ export function Dweller({
       if (!home.current) {
         home.current = world.haunt()?.p ?? m.pos.clone()
         m.target = home.current
+        m.clip = null
         m.wait = 0
       }
     } else if (home.current) {
@@ -135,10 +143,19 @@ export function Dweller({
     const w = wander(m, dt, world, leaving)
     if (w.arrived && leaving) return onGone?.()
     if (w.arrived && asleep) m.wait = Infinity
-    anim.clip = w.clip
     g.position.set(m.pos.x, w.y, m.pos.z)
     g.rotation.y = m.yaw
     where.set(id, m.pos)
+    // off-screen or far: not drawn, chip included (drei's Html doesn't follow its parent's visibility), and not animated;
+    // it still goes about, so `where` (and E) stay right
+    frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    ball.set(at.set(m.pos.x, w.y + (species.chipAt * info.scale) / 2, m.pos.z), species.chipAt * info.scale)
+    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball)
+    g.visible = seen
+    if (box.current) box.current.style.display = seen ? '' : 'none'
+    anim.playing = seen
+    if (!seen) return
+    anim.clip = w.clip
     const close = Math.hypot(gardener.pos.x - m.pos.x, gardener.pos.z - m.pos.z) < NEAR
     if (close !== near) setNear(close)
   })
@@ -155,7 +172,7 @@ export function Dweller({
       <group scale={info.scale}>
         <species.Model anim={anim} sex={sex} />
       </group>
-      <Html position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>
+      <Html ref={box} position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>
         <button ref={chip} type="button" className={s.chip2} aria-label={`${info.name}: ${role === 'visitor' ? 'what it wants' : 'how it is'}`}>
           {role === 'visitor' ? (
             f &&

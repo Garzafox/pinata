@@ -58,8 +58,8 @@ export interface FaunaGame {
   where: Map<number, THREE.Vector3>
   /** where a card just sent to the garden steps out (the gardener's feet), by its id */
   spawn: Map<number, THREE.Vector3>
-  /** a visitor on its way out (its time up, or no room for it), until it's gone over the edge */
-  leaving: { kind: PinataKey } | null
+  /** the visitor on its way out (its time up, or no room for it; `at` names its visit), until it's gone over the edge */
+  leaving: { kind: PinataKey; at: number } | null
 }
 
 /** the visitor's id in `where` */
@@ -112,6 +112,8 @@ export function useFaunaGame(o: {
       restoreGarden(pp, partida.garden)
       const life = new GardenLife()
       life.load((partida.garden as { life?: unknown } | null)?.life)
+      // a resident whose card isn't in the deck can't be folded back or sent away properly
+      life.keepOnly(new Set(partida.deck.map((c) => c.id)))
       const where = new Map<number, THREE.Vector3>()
       const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas })
       sim.population.restoreMemory(partida.remembered)
@@ -205,6 +207,8 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
       since.current = 0
       const f = (facts.current = readParkGarden(game, pp, now))
       const v = life.visit
+      // a leaver from an earlier visit that's still walking out when another visit has come: it's gone
+      if (game.leaving && v && game.leaving.at !== v.at) game.leaving = null
       const moving = v ? life.tick(now, allMet(DWELLERS[v.kind], f)) : null
       if (v && moving === 'moveIn') {
         const at = game.where.get(VISITOR) ?? new THREE.Vector3()
@@ -214,10 +218,11 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
           game.spawn.set(card.id, at.clone())
           feeding.say(`¡${card.name} se mudó a tu jardín!`)
         } else {
-          game.leaving = { kind: v.kind }
+          // on its way out if it was drawn; if not, it's just gone
+          if (game.where.has(VISITOR)) game.leaving = { kind: v.kind, at: v.at }
           feeding.say(`${PINATAS[v.kind].name}: no room in the garden`)
         }
-      } else if (v && moving === 'leave') game.leaving = { kind: v.kind }
+      } else if (v && moving === 'leave' && game.where.has(VISITOR)) game.leaving = { kind: v.kind, at: v.at }
     }
     if (clock.day > partida.day) {
       const f = facts.current ?? readParkGarden(game, pp, now)
@@ -227,8 +232,9 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
         notices: (k) => DWELLERS[k].notices(f),
       })
       for (const x of r.left) sendAway(x, { deck: partida.deck, bag: partida.bag, remember: (m) => sim.population.memory.set(m.id, m) })
-      if (r.left.length) feeding.say(`${r.left.map((x) => PINATAS[x.kind].name).join(', ')} left the garden`)
-      else if (r.warned.length) feeding.say(`${r.warned.map((x) => PINATAS[x.kind].name).join(', ')} will leave tomorrow unless it gets what it wants`)
+      const named = (list: { kind: PinataKey }[]) => list.map((x) => PINATAS[x.kind].name).join(', ')
+      const said = [r.left.length && `${named(r.left)} left the garden`, r.warned.length && `${named(r.warned)} will leave tomorrow unless it gets what it wants`].filter(Boolean)
+      if (said.length) feeding.say(said.join('; '))
       partida.newDay(clock.day, pickups, sim)
       fillComedero(sim, feeding.game.comedero, COMEDERO)
     }

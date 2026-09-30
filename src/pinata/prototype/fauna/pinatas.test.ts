@@ -23,6 +23,8 @@ test('every kind has every stat, and the garden attracts its kinds and the gallo
   assert.equal(ATTRACTS.at(-1), 'ajolote')
   assert.equal(isPinata('tortuga'), true)
   assert.equal(isPinata('dragon'), false)
+  assert.equal(isPinata('constructor'), false)
+  assert.equal(isPinata('__proto__'), false)
 })
 
 test('an attracted piñata is rolled round its kind, the same for the same seed', () => {

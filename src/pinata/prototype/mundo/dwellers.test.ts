@@ -109,6 +109,32 @@ test('one visitor a day at most, of a kind that notices the garden and does not 
   assert.equal(h.visit, null)
 })
 
+test('a visit whose time ran out unseen (days skipped) is dropped at the next dawn, which may choose a new visitor', () => {
+  const g = new GardenLife()
+  g.visit = { kind: 'cerdo', at: 24 * 3 + ARRIVES, until: 24 * 3 + ARRIVES + VISIT_HOURS }
+  // still within its day: it stays (and no second visitor)
+  assert.equal(g.dawn(3, ctx({ notices: () => true })).visit?.kind, 'cerdo')
+  assert.equal(g.visit?.at, 24 * 3 + ARRIVES)
+  // two days on, it's long gone, and a dawn chooses afresh
+  let v = null
+  for (let d = 5; !v && d < 40; d++) v = g.dawn(d, ctx({ notices: () => true })).visit
+  assert.ok(v)
+  assert.ok(v!.at > 24 * 5)
+  // a visit that ends at midnight exactly is dropped too
+  const h = new GardenLife()
+  h.visit = { kind: 'cerdo', at: 1, until: 24 * 4 }
+  h.dawn(4, ctx())
+  assert.equal(h.visit, null)
+})
+
+test('keepOnly drops the residents whose card is gone and says who', () => {
+  const g = new GardenLife()
+  for (const i of [1, 2, 3]) g.settle(card(i))
+  assert.deepEqual(g.keepOnly(new Set([1, 3, 9])).map((r) => r.id), [2])
+  assert.deepEqual(g.residents.map((r) => r.id), [1, 3])
+  assert.deepEqual(g.keepOnly(new Set([1, 3])), [])
+})
+
 test('a kind not yet unlocked never visits', () => {
   const g = new GardenLife()
   for (let d = 1; d < 40; d++) assert.equal(g.dawn(d, ctx({ notices: () => true, unlocked: () => false })).visit, null)
