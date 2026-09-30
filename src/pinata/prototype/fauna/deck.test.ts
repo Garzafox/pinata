@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { newBag } from '../mundo/items.ts'
+import { type Card, LOTERIA, cardName, normalizeDeck, tryCatch } from './deck.ts'
+import { KINDS } from './kinds.ts'
+import type { Ground } from './population.ts'
+import { allRound } from './senses.ts'
+import { FaunaSim } from './sim.ts'
+import { TAME } from './trust.ts'
+import { utilityBrain } from './utility.ts'
+
+const meadow: Ground = { walkable: () => true, habitat: () => null }
+const sim = () => new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound })
+
+test('each kind has its Lotería number, clear of the traditional 1–54, and a name by sex', () => {
+  assert.ok(Object.values(LOTERIA).every((n) => n > 54))
+  assert.equal(new Set(Object.values(LOTERIA)).size, 3)
+  assert.equal(cardName('venado', 'hembra'), 'La Cierva')
+  assert.equal(cardName('conejo', 'macho'), 'El Conejo')
+})
+
+test('a tame piñata in reach becomes a card, taking a blank one from the bag', () => {
+  const f = sim()
+  const w = f.population.add(KINDS.venado, { x: 1, z: 0 })
+  f.tick(1 / 60, 0, 0)
+  w.trust = TAME
+  const bag = newBag()
+  const deck: Card[] = []
+  const r = tryCatch(f, bag, deck, w.id, 7)
+  assert.ok(r.ok)
+  assert.equal(bag.carta, 4)
+  assert.equal(deck.length, 1)
+  assert.equal(deck[0]!.number, LOTERIA.venado)
+  assert.equal(deck[0]!.caught.day, 7)
+  assert.equal(deck[0]!.genes, w.genes)
+})
+
+test('no card, or a piñata not ready, catches nothing and spends nothing', () => {
+  const f = sim()
+  const w = f.population.add(KINDS.conejo, { x: 1, z: 0 })
+  f.tick(1 / 60, 0, 0)
+  const bag = newBag()
+  const deck: Card[] = []
+  assert.deepEqual(tryCatch(f, bag, deck, w.id, 0), { ok: false, why: 'not-ready' })
+  assert.equal(bag.carta, 5)
+  w.trust = TAME
+  bag.carta = 0
+  assert.deepEqual(tryCatch(f, bag, deck, w.id, 0), { ok: false, why: 'no-card' })
+  assert.ok(f.wilds.includes(w))
+})
+
+test('a saved deck is cleaned: unknown kinds and broken genes dropped, numbers and names from the kind', () => {
+  const genes = KINDS.gallo.base
+  const deck = normalizeDeck([
+    { id: 3, kind: 'gallo', sex: 'macho', genes, number: 1, name: 'x', caught: { day: 2, x: 1, z: 2 } },
+    { id: 4, kind: 'dragon', sex: 'macho', genes },
+    { id: 5, kind: 'gallo', sex: 'macho', genes: { temperament: {}, body: {} } },
+  ])
+  assert.equal(deck.length, 1)
+  assert.equal(deck[0]!.number, LOTERIA.gallo)
+  assert.equal(deck[0]!.name, 'El Gallo')
+  assert.deepEqual(normalizeDeck('nope'), [])
+})
