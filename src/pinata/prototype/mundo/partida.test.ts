@@ -35,6 +35,7 @@ test('everything saved comes back', async () => {
   sim.tick(1 / 60, 0, 0)
   w.touched = true
   w.trust = 22
+  w.level = 3
   const pk = pickups(3)
   pk.shake(0)
   const saver = new Saver(store)
@@ -52,6 +53,7 @@ test('everything saved comes back', async () => {
   assert.equal(q.areas.get('conejo', 5, 5), 40)
   assert.equal(q.remembered.length, 1)
   assert.equal(q.remembered[0]!.trust, 22)
+  assert.equal(q.remembered[0]!.level, 3)
   const again = pickups(3)
   again.restore(q.pickups)
   assert.deepEqual(again.shake(0), [])

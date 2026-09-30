@@ -6,7 +6,7 @@
 import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
 import { KINDS } from '../fauna/kinds.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
-import type { Remembered } from '../fauna/wild.ts'
+import { rememberOf, type Remembered } from '../fauna/wild.ts'
 import type { GardenSave } from './garden.ts'
 import { Progress } from './levels.ts'
 import { Areas } from './areas.ts'
@@ -105,7 +105,7 @@ export class Partida {
     if (now.garden) saver.put('garden', now.garden)
     if (now.sim) {
       // the ones in sight are remembered as they are now, with those already out of sight
-      const seen = now.sim.wilds.filter((w) => w.touched).map((w) => ({ id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, trust: w.trust, home: w.home }))
+      const seen = now.sim.wilds.filter((w) => w.touched).map(rememberOf)
       saver.put('remembered', [...now.sim.population.memory.values(), ...seen])
     }
   }
