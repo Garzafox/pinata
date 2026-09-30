@@ -182,6 +182,11 @@ export class Feeding {
       })
     } else if (a.kind === 'harvest') {
       const c = garden!.plot.crops.find((q) => q.id === a.id)!
+      // a full stack of what it gives would lose the crop's yield: the crop stays for later
+      if (partida.bag[CROPS[c.kind].food ?? CROPS[c.kind].seed] >= STACK) {
+        this.say('The bag is full of those')
+        return
+      }
       const x = tileCentre(c.tx)
       const z = tileCentre(c.tz)
       this.face(x, z)
@@ -191,8 +196,11 @@ export class Feeding {
         const got = h.food ? addItem(partida.bag, h.food, h.n) : 0
         const seeds = addItem(partida.bag, h.seed, h.seeds)
         const full = got < h.n || seeds < h.seeds ? ' (the bag is full)' : ''
-        this.say(h.food ? `Harvested ${got} ${h.food}, ${seeds} ${ITEM_INFO[h.seed].name.toLowerCase()}${full}` : `${seeds} ${ITEM_INFO[h.seed].name.toLowerCase()}${full}`)
-        this.fly(h.food ?? h.seed, hop({ x, y: this.game.ground(x, z), z }, this.handAt()))
+        const seedName = ITEM_INFO[h.seed].name.toLowerCase()
+        this.say(h.food ? `Harvested ${got} ${ITEM_INFO[h.food].name.toLowerCase()}, ${seeds} ${seedName}${full}` : `${seeds} ${seedName}${full}`)
+        // only what went into the bag flies to the hand
+        const went = h.food && got > 0 ? h.food : seeds > 0 ? h.seed : null
+        if (went) this.fly(went, hop({ x, y: this.game.ground(x, z), z }, this.handAt()))
       })
     } else if (a.kind === 'pick') {
       const p = pickups.near(at.x, at.z, 2).find((q) => q.id === a.id)!
@@ -205,7 +213,7 @@ export class Feeding {
         const item = pickups.take(p.id)
         if (!item) return
         addItem(partida.bag, item)
-        this.say(`Picked up ${item}`)
+        this.say(`Picked up ${ITEM_INFO[item].name.toLowerCase()}`)
         const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
         this.fly(item, hop(from, this.handAt()))
       })
@@ -303,9 +311,12 @@ export class Feeding {
       f.land?.()
       return false
     })
-    // the comedero's maíz as the gallos have left it
-    const c = this.game.sim.tagged('comedero')
-    this.game.partida.comedero.left = c ? c.bites : 0
+    // the comedero's maíz as the gallos have left it; with the comedero taken off the plot, what is left is kept for when
+    // it is placed again
+    if (this.game.comedero) {
+      const c = this.game.sim.tagged('comedero')
+      this.game.partida.comedero.left = c ? c.bites : 0
+    }
     // re-raise the offer when the one-shot ends and R is still held
     if (this.rHeld && !this.busy && !!this.hand && isFood(this.hand) && !this.offering) {
       this.offering = true

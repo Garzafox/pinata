@@ -111,6 +111,14 @@ export function Sculptor({
       removeEventListener('pointerdown', move)
     }
   }, [])
+  // editing ended mid-stroke (the park unmounts this): the scene's pointer events go back on, and the last heights are sent
+  useEffect(
+    () => () => {
+      if (stroking.current) setEvents({ enabled: true })
+      if (field.pending) field.flush()
+    },
+    [field, setEvents],
+  )
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     const b = brush.current
@@ -215,7 +223,12 @@ export function usePlotEditor(o: {
   }, [controls])
   useEffect(() => {
     if (active) return
-    brush.current.on = false
+    // editing ended mid-stroke (B with the button held): the controls come back and the stroke ends
+    if (brush.current.on) {
+      brush.current.on = false
+      if (controls.current) controls.current.enabled = true
+      onStroke.current?.()
+    }
     brush.current.show = false
     setHover(null)
   }, [active])

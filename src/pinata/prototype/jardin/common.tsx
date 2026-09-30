@@ -215,6 +215,8 @@ export function useHotkeys(onKey: (key: string) => void) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
+      // B toggles editing: held down, its key repeat would toggle it on and off
+      if (e.repeat && e.key.toLowerCase() === 'b') return
       cb.current(e.key.toLowerCase())
     }
     addEventListener('keydown', h)

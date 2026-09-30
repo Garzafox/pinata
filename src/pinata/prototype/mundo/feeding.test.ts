@@ -9,7 +9,7 @@ import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
 import { GardenPlot } from './garden.ts'
 import { Feeding, type FeedingGame, type HandTimings } from './feeding.ts'
-import { SEEDS, addItem } from './items.ts'
+import { SEEDS, STACK, addItem } from './items.ts'
 import { COMEDERO, Partida } from './partida.ts'
 import { Pickups } from './pickups.ts'
 
@@ -144,6 +144,47 @@ test('E at the comedero takes its maíz; the gallos peck it down meanwhile', () 
   assert.equal(partida.bag.maiz, COMEDERO)
   assert.equal(partida.comedero.left, 0)
   assert.equal(sim.tagged('comedero'), null)
+})
+
+test('a comedero taken off the plot keeps what maíz was left in it for when it is placed again', () => {
+  const { f, partida, sim } = game({ comedero: { x: 1, z: 0 } })
+  f.game.pickups.take('tuna:0')
+  sim.place('maiz', 1, 0, COMEDERO, 'comedero')
+  run(f, 0.05)
+  sim.tagged('comedero')!.bites = 3
+  run(f, 0.05)
+  assert.equal(partida.comedero.left, 3)
+  // as the page does when the piece is removed: the plot has none, and its maíz comes off the ground
+  f.game.comedero = null
+  sim.takeTagged('comedero')
+  run(f, 0.2)
+  assert.equal(partida.comedero.left, 3)
+})
+
+test('a pickup says its name, not its key', () => {
+  const { f } = game()
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.equal(f.said, 'Picked up tuna')
+})
+
+test('a full stack of what a crop gives leaves the crop in the ground: nothing is harvested, nothing flies', () => {
+  const { f, partida, plot, clock } = withGarden()
+  const c = plot.sow('maiz', 11, 10, 8)!
+  f.game.gardener.pos.x = 0.5
+  clock.now = 8 + 72
+  partida.bag.maiz = STACK
+  f.pressE()
+  assert.equal(f.said, 'The bag is full of those')
+  assert.equal(f.game.gardener.act, undefined)
+  assert.ok(plot.cropAt(c.tx, c.tz))
+  // with room for one, only that one goes in and only it flies
+  partida.bag.maiz = STACK - 1
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.equal(partida.bag.maiz, STACK)
+  assert.match(f.said, /^Harvested 1 maíz, /)
+  assert.deepEqual(f.flights.map((x) => x.item), ['maiz'])
 })
 
 test('Q cycles through what the bag holds; nothing within reach says so', () => {

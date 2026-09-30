@@ -394,7 +394,8 @@ code (the editor, the pieces and the crops are shared); and this plan's path fro
 5 maíz and 3 cempasúchil seeds; B 40 m from the plot said "Walk to your garden to edit it", and near it showed the
 tools and the plot camera and hid the hands; T and F only chose the Tierra and Aplanar tools (the clock ran on, no dusk,
 no flying). A tree placed casts its shadow at once, Q held and dragged dug a second pond, a nopal placed had tunas that
-E picked, and the comedero moved with its maíz. The tree, the dug soil, the moved pieces and the crops came back after
+E picked, and the comedero moved with its maíz (what maíz is left in it is kept even when it is taken off the plot and
+placed again). The tree, the dug soil, the moved pieces and the crops came back after
 a reload, and Reset save gave the preset (six pieces, no crops). Sowing knelt and made a mound ("Sowed zanahoria", the
 seeds 5 to 4); after Next day three times at 13:00 the cempasúchil bloomed, the maíz stood with its stalk and the
 zanahoria showed a small orange shoulder in its tuft (it is small and green against the grass); E harvested 3

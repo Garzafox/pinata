@@ -4,6 +4,7 @@ declare const classes: {
   readonly "barBest": string
   readonly "controls": string
   readonly "details": string
+  readonly "folded": string
   readonly "head": string
   readonly "hearts": string
   readonly "list": string

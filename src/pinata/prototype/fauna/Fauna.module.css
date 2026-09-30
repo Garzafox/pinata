@@ -17,8 +17,14 @@
   font: 500 11px/1.35 ui-monospace, monospace;
 }
 
+/* folded: just its title bar, so it doesn't cover what is under it (the park's garden bar, on a phone) */
+.folded {
+  width: auto;
+}
+
 .head {
   display: flex;
+  gap: 14px;
   justify-content: space-between;
   align-items: center;
   font: 600 12px system-ui, sans-serif;

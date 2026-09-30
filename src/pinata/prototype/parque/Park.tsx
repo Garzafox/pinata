@@ -218,12 +218,20 @@ function Scene({
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   const controls = useRef<OrbitLike | null>(null)
-  const ed = usePlotEditor({ field: pp.field, plot: pp.plot, tools: PARK_TOOLS, active: edit, controls, now: () => gardenClock.current })
+  // sculpting strokes ended: the grass and the shadows follow the ground once a stroke is done, not at every flush during it
+  const strokes = useRef(0)
+  const onStroke = useCallback(() => {
+    if (pp.field.pending) pp.field.flush()
+    strokes.current++
+  }, [pp])
+  const ed = usePlotEditor({ field: pp.field, plot: pp.plot, tools: PARK_TOOLS, active: edit, controls, now: () => gardenClock.current, onStroke })
   const toggleEdit = () => {
     if (!game || bench) return
     if (edit) return setEdit(false)
     if (Math.max(Math.abs(gardener.pos.x), Math.abs(gardener.pos.z)) < PLOT / 2 + NEAR_PLOT) {
       setFly(false)
+      // a tap's goal from before would set off again on leaving the garden
+      gardener.goal = null
       setEdit(true)
     } else game.feeding.say('Walk to your garden to edit it')
   }
@@ -269,7 +277,7 @@ function Scene({
         <NearPlane park={park} landmarks={landmarks} />
         <GardenClock clock={clock} out={gardenClock} />
         <PlotView pp={pp} material={leaf.ground} clock={gardenClock} onTap={onTap} edit={edit ? ed : null} />
-        <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} version={() => pp.field.version + pp.plot.version * 1e6} />
+        <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} version={() => strokes.current + pp.plot.version * 1e6} />
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} />
         </group>
@@ -284,7 +292,7 @@ function Scene({
         <Where gardener={gardener} park={park} out={where} />
         <Resolution max={quality.dpr} />
         {/* redrawn when the garden changes, and each game hour while its plants grow */}
-        <ShadowMap enabled stamp={() => [pp.plot.version, pp.field.version, Math.floor(gardenClock.current)]} live={() => false} />
+        <ShadowMap enabled stamp={() => [pp.plot.version, strokes.current, Math.floor(gardenClock.current)]} live={() => false} />
         <BlobShadows field={pp.field} ground={groundAt} />
         <PerfProbe perf={perf} />
         <DebugHandle />

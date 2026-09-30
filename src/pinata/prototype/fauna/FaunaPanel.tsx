@@ -34,7 +34,8 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
     const id = setInterval(again, 250)
     return () => clearInterval(id)
   }, [])
-  const [open, setOpen] = useState(true)
+  // folded on a phone, where it would sit over the park's garden bar (as the jardín's panel)
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || (window.innerWidth > 700 && window.innerHeight > 520))
   const [said, say] = useState('')
   const { partida, clock } = game
   const bag = partida.bag
@@ -52,7 +53,7 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
   }
 
   return (
-    <aside className={s.panel}>
+    <aside className={open ? s.panel : `${s.panel} ${s.folded}`}>
       <header className={s.head}>
         <strong>Piñatas · {sim.wilds.length}</strong>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Collapse' : 'Expand'}>
