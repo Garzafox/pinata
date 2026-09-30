@@ -5,7 +5,7 @@
 import type { Intent } from './brain.ts'
 import type { Rng } from './rng.ts'
 
-export type BodyState = 'idle' | 'walk' | 'run' | 'eat' | 'alert'
+export type BodyState = 'idle' | 'walk' | 'run' | 'eat' | 'alert' | 'dazed'
 
 export interface MoveWorld {
   walkable(x: number, z: number): boolean

@@ -51,7 +51,7 @@ test('a higher level gives less trust a bite, and turning tame is told once', ()
 })
 
 test('a caught piñata keeps its level on its card; a card from before levels is level 1', () => {
-  const card = makeCard({ id: 3, kind: 'venado', sex: 'hembra', level: 5, genes: KINDS.venado.base, x: 0, z: 0 }, 2)
+  const card = makeCard({ id: 3, kind: 'venado', sex: 'hembra', level: 5, genes: KINDS.venado.base, x: 0, z: 0, fought: false }, 2)
   assert.equal(card.level, 5)
   const [a, b] = normalizeDeck([card, { ...card, id: 4, level: undefined }])
   assert.deepEqual([a!.level, b!.level], [5, 1])

@@ -1,7 +1,7 @@
 // PROTOTYPE — piñatas appear in a ring round the gardener, by each kind's habitats, and go once far behind
 // (docs/pinata-logic-and-behaviour.md, decision 13). At most `cap` at once: 10–15 near you on a phone.
 import type { MoveWorld, Point } from './body.ts'
-import type { Habitat, Kind } from './kinds.ts'
+import type { Habitat, Kind, KindKey } from './kinds.ts'
 import { type Rng, between } from './rng.ts'
 import { type Remembered, type Wild, newWild, rememberOf, revive } from './wild.ts'
 
@@ -20,6 +20,8 @@ export interface PopulationOptions {
   gone: number
   /** the level of a piñata appearing with its home here (none: 1) */
   levelAt?: (home: Point, r: Rng) => number
+  /** the chance a group of this kind isn't placed here (bursting thins a kind out of an area, decision 114; none: 0) */
+  thin?: (kind: KindKey, x: number, z: number) => number
 }
 
 export const RING = { near: 25, far: 70, gone: 110 }
@@ -64,6 +66,11 @@ export class Population {
     while (this.memory.size > MEMORY) this.memory.delete(this.memory.keys().next().value!)
   }
 
+  /** a new day: the remembered piñatas are whole again (decision 118) */
+  healMemory() {
+    for (const m of this.memory.values()) delete m.hp
+  }
+
   /** remembered piñatas from a save; new ones get ids past theirs */
   restoreMemory(list: readonly Remembered[]) {
     for (const m of list) {
@@ -103,6 +110,8 @@ export class Population {
     const h = g.habitat(spot.x, spot.z)
     const kind = h === null ? null : pickKind(kinds, h, this.r)
     if (!kind) return changed
+    const thin = this.opts.thin?.(kind.key, spot.x, spot.z) ?? 0
+    if (thin > 0 && this.r() < thin) return changed
     const n = Math.min(room, between(this.r, kind.group[0], kind.group[1]))
     for (let i = 0; i < n; i++) {
       for (let tries = 0; tries < 6; tries++) {

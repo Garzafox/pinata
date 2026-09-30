@@ -1,6 +1,7 @@
 // PROTOTYPE — one wild piñata: its kind, sex, level and genes, its body (a Mover), what it's doing and why, and the log
 // of its changes of mind that the debug panel shows. It thinks a few times a second (THINK), not every frame. Its level
-// (decision 74) grows its body a tenth a level, baked into its genes when it appears.
+// (decision 74) grows its body a tenth a level, baked into its genes when it appears. Hit (hurt.ts), it can be staggered,
+// held still a moment by the hit-stop, and dazed.
 import type { Mover, Point } from './body.ts'
 import type { Brain, Decision, Intent } from './brain.ts'
 import type { Kind, KindKey, Sex } from './kinds.ts'
@@ -24,7 +25,13 @@ export interface Wild extends Mover {
   /** its level (1 and up): harder to tame and to fight the higher it is */
   level: number
   genes: Genes
+  /** its health now (hurt.ts; it heals over a game day) */
   hp: number
+  /** s left dazed (0: not): it stands still, and a card catches it */
+  dazed: number
+  /** s left staggered by a smash (it doesn't move), and held still by a hit's hit-stop */
+  stagger: number
+  frozen: number
   /** where its group appeared */
   home: Point
   intent: Intent
@@ -70,10 +77,22 @@ export interface Remembered {
   trust: number
   /** it has turned tame before (a save from before this has none: false) */
   tamed?: boolean
+  /** its health when it went, if hurt (none: full; it's whole again at the next dawn, decision 118) */
+  hp?: number
   home: Point
 }
 
-export const rememberOf = (w: Wild): Remembered => ({ id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, trust: w.trust, tamed: w.tamed, home: w.home })
+export const rememberOf = (w: Wild): Remembered => ({
+  id: w.id,
+  kind: w.kind,
+  sex: w.sex,
+  level: w.level,
+  genes: w.genes,
+  trust: w.trust,
+  tamed: w.tamed,
+  ...(w.hp < w.genes.body.health ? { hp: w.hp } : {}),
+  home: w.home,
+})
 
 /** a remembered piñata back at its home: the same individual, trust and all */
 export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
@@ -81,7 +100,7 @@ export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
   w.sex = m.sex
   w.level = m.level ?? 1
   w.genes = m.genes
-  w.hp = m.genes.body.health
+  w.hp = Math.min(m.genes.body.health, m.hp ?? m.genes.body.health)
   w.trust = m.trust
   w.tamed = m.tamed ?? false
   w.touched = true
@@ -89,13 +108,15 @@ export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
   return w
 }
 
-/** a new wild piñata of `kind` at `level`: its sex and genes rolled, its body grown by its level */
+/** a new wild piñata of `kind` at `level`: its sex and genes rolled, its body its sex's and grown by its level */
 export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, level = 1): Wild {
   const sex = kind.sexes[Math.floor(r() * kind.sexes.length)] ?? 'macho'
   const shift = kind.bySex?.[sex] ?? {}
   const temperament = { ...kind.base.temperament }
   for (const k of TEMPERAMENT) temperament[k] = clamp01(temperament[k] + (shift[k] ?? 0))
-  const genes = vary({ temperament, body: kind.base.body }, r)
+  const body = { ...kind.base.body }
+  for (const [k, f] of Object.entries(kind.bodyBySex?.[sex] ?? {}) as [keyof Genes['body'], number][]) body[k] *= f
+  const genes = vary({ temperament, body }, r)
   for (const k of Object.keys(genes.body) as (keyof Genes['body'])[]) genes.body[k] *= bodyScale(level)
   return {
     id,
@@ -104,6 +125,9 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, 
     level,
     genes,
     hp: genes.body.health,
+    dazed: 0,
+    stagger: 0,
+    frozen: 0,
     home,
     x: at.x,
     z: at.z,

@@ -1,7 +1,7 @@
 // PROTOTYPE — the kinds of wild piñata in the first version (docs/pinata-logic-and-behaviour.md, decision 14): the
 // conejo, the gallo and the venado. Every kind has a value for every stat (stats.ts), its catching values, the
 // territory it defends, where it appears, its clips and its type. Values are first guesses, to tune in the debug panel.
-import type { Catching, Genes, Temperament } from './stats.ts'
+import type { Body, Catching, Genes, Temperament } from './stats.ts'
 
 export type KindKey = 'conejo' | 'gallo' | 'venado'
 export type Sex = 'macho' | 'hembra'
@@ -16,6 +16,8 @@ export interface Clips {
   run: string
   eat: string
   alert: string
+  /** dazed (decision 108: its idle until its own dazed clip is picked, with stars over it) */
+  dazed: string
 }
 
 export interface Kind {
@@ -29,6 +31,8 @@ export interface Kind {
   base: Genes
   /** added to the base temperament by sex (the buck is bolder than the doe) */
   bySex?: Partial<Record<Sex, Partial<Temperament>>>
+  /** its base body times these by sex (the buck is sturdier than the doe, decision 112) */
+  bodyBySex?: Partial<Record<Sex, Partial<Body>>>
   /** the sexes it comes in (the model differs only for the venado) */
   sexes: Sex[]
   catching: Catching
@@ -66,7 +70,7 @@ export const KINDS: Record<KindKey, Kind> = {
     territory: 0,
     group: [2, 4],
     walkShare: 0.2,
-    clips: { idle: 'idle', walk: 'walk', run: 'hop', eat: 'eat', alert: 'idle' },
+    clips: { idle: 'idle', walk: 'walk', run: 'hop', eat: 'eat', alert: 'idle', dazed: 'idle' },
     runClipSpeed: 1,
     scale: 1,
     labelAt: 0.9,
@@ -88,7 +92,7 @@ export const KINDS: Record<KindKey, Kind> = {
     territory: 7,
     group: [1, 3],
     walkShare: 0.3,
-    clips: { idle: 'idle', walk: 'walk', run: 'walk', eat: 'eat', alert: 'idle' },
+    clips: { idle: 'idle', walk: 'walk', run: 'walk', eat: 'eat', alert: 'idle', dazed: 'idle' },
     runClipSpeed: 2.2,
     scale: 1,
     labelAt: 1.4,
@@ -103,15 +107,16 @@ export const KINDS: Record<KindKey, Kind> = {
     habitats: { bosque: 2, pradera: 1 },
     base: {
       temperament: { boldness: 0.35, curiosity: 0.75, aggression: 0.3, sociability: 0.6, vigilance: 0.7, appetite: 0.55 },
-      body: { health: 45, speed: 6.2, strength: 1.4, toughness: 1.2 },
+      body: { health: 45, speed: 6.2, strength: 1.4, toughness: 0.95 },
     },
     bySex: { macho: { boldness: 0.2, aggression: 0.3 } },
+    bodyBySex: { macho: { health: 1.3, toughness: 1.3 } },
     sexes: ['macho', 'hembra'],
     catching: { dazeAt: 0.3, dazeSeconds: 3 },
     territory: 0,
     group: [1, 3],
     walkShare: 0.22,
-    clips: { idle: 'idle', walk: 'walk', run: 'bound', eat: 'eat', alert: 'idle' },
+    clips: { idle: 'idle', walk: 'walk', run: 'bound', eat: 'eat', alert: 'idle', dazed: 'idle' },
     runClipSpeed: 1,
     scale: 1,
     labelAt: 1.8,

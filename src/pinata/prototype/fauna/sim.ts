@@ -2,7 +2,10 @@
 // frame the gardener's position comes in, piñatas appear and go round them (the remembered ones back at their homes),
 // alarms spread, each piñata senses and thinks a few times a second (its Perception and Brain, both swappable; a tame
 // one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
-// apart where they bump. Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
+// apart where they bump. The gardener's bat hurts it (`hit`, by hurt.ts' rules): a hit-stop holds it a moment, a smash
+// knocks it back and staggers it, at its daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A
+// dazed one that wakes uncaught flees, trusting the gardener not at all, and its area hears of it. Hurt, it heals over
+// a game day (`heal`). Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
 import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
@@ -18,6 +21,7 @@ import { type Rng, rng } from './rng.ts'
 import type { Gardener, Held, Perception, Senses } from './senses.ts'
 import type { Genes } from './stats.ts'
 import { clamp01 } from './stats.ts'
+import { BURST, HITBOX, HIT_STOP, KNOCK, STAGGER, WAKE_AREA, damageOf, thinChance } from './hurt.ts'
 import { HIT, SCARE, TAME, WITNESS, biteTrust, clampTrust, handTrust } from './trust.ts'
 import { THINK, type Wild, selfOf, think } from './wild.ts'
 
@@ -56,6 +60,18 @@ export interface Caught {
   sex: Sex
   level: number
   genes: Genes
+  x: number
+  z: number
+  /** it was dazed in a fight when the card caught it (a win, decision 101) */
+  fought: boolean
+}
+
+/** what a hit did: hurt it, dazed it, or burst it (gone: the page spills its candy where it stood) */
+export interface HitResult {
+  kind: 'hit' | 'dazed' | 'burst'
+  id: number
+  wild: KindKey
+  level: number
   x: number
   z: number
 }
@@ -118,7 +134,8 @@ export class FaunaSim {
     this.brain = o.brain
     this.perception = o.perception
     this.areas = o.areas ?? new Areas()
-    this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING, levelAt: o.levelAt }, this.r)
+    const thin = (k: KindKey, x: number, z: number) => thinChance(this.areas.get(k, x, z))
+    this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING, levelAt: o.levelAt, thin }, this.r)
   }
 
   get wilds(): readonly Wild[] {
@@ -176,6 +193,21 @@ export class FaunaSim {
       w.since += dt
       w.sinceHurt += dt
       w.biteIn -= dt
+      // held still by a hit's hit-stop; dazed where it stands until it wakes; staggered by a smash
+      if (w.frozen > 0) {
+        w.frozen -= dt
+        continue
+      }
+      if (w.dazed > 0) {
+        w.state = 'dazed'
+        if ((w.dazed -= dt) <= 0) this.wake(w)
+        continue
+      }
+      if (w.stagger > 0) {
+        w.stagger -= dt
+        w.state = 'alert'
+        continue
+      }
       const heard = heed(w, this.alarms, this.now, dt)
       w.panic = heard.panic
       if (heard.from) w.scare = heard.from
@@ -358,7 +390,75 @@ export class FaunaSim {
     this.groundFood = []
   }
 
-  /** as if the gardener had just hit it (the panel's button, until fighting exists): it thinks at once */
+  /**
+   * The gardener's bat meets piñata `id` with `power` (a smash knocks it back from `from` and staggers it): its health
+   * drops by the damage (hurt.ts), and it's charged a hit's trust, seen by its kind. Crossing its kind's daze line it's
+   * dazed; at zero it bursts: gone, never remembered, and those of its kind that saw it, and its area, think far worse
+   * of the gardener. Null if it isn't there (or already burst).
+   */
+  hit(id: number, power: number, o: { smash?: boolean; from: Point }): HitResult | null {
+    const w = this.population.wilds.find((x) => x.id === id)
+    if (!w || w.hp <= 0) return null
+    const kind = KINDS[w.kind]
+    const line = w.genes.body.health * kind.catching.dazeAt
+    const was = w.hp
+    w.hp = Math.max(0, w.hp - damageOf(power, w.genes.body.toughness))
+    w.frozen = HIT_STOP
+    w.sinceHurt = 0
+    w.nextThink = this.now
+    this.scared(w, HIT)
+    const res = (k: HitResult['kind']): HitResult => ({ kind: k, id: w.id, wild: w.kind, level: w.level, x: w.x, z: w.z })
+    if (w.hp <= 0) {
+      this.population.wilds.splice(this.population.wilds.indexOf(w), 1)
+      this.population.memory.delete(w.id)
+      this.version++
+      this.witness(w, -BURST.seen)
+      this.areas.add(w.kind, w.home.x, w.home.z, -BURST.area)
+      return res('burst')
+    }
+    if (o.smash) {
+      this.knock(w, o.from, KNOCK)
+      w.stagger = STAGGER
+    }
+    if (was > line && w.hp <= line) {
+      w.dazed = kind.catching.dazeSeconds
+      w.state = 'dazed'
+      return res('dazed')
+    }
+    return res('hit')
+  }
+
+  /** shoved `dist` m straight away from `from`, as far as the ground lets it (checked every 0.2 m) */
+  knock(w: Wild, from: Point, dist: number) {
+    const d = Math.hypot(w.x - from.x, w.z - from.z)
+    const ux = d > 1e-6 ? (w.x - from.x) / d : 1
+    const uz = d > 1e-6 ? (w.z - from.z) / d : 0
+    for (let s = 0.2; s <= dist + 1e-9; s += 0.2) {
+      const x = w.x + ux * 0.2
+      const z = w.z + uz * 0.2
+      if (!this.ground.walkable(x, z)) break
+      w.x = x
+      w.z = z
+    }
+  }
+
+  /** a dazed piñata comes to, uncaught: it trusts the gardener not at all, flees, and its area hears of it */
+  wake(w: Wild) {
+    w.dazed = 0
+    w.trust = 0
+    w.sinceHurt = 0
+    w.nextThink = this.now
+    w.touched = true
+    this.areas.add(w.kind, w.home.x, w.home.z, -WAKE_AREA)
+    this.alarms.push(raise(w, this.now))
+  }
+
+  /** `share` of a game day has passed: each hurt piñata heals that share of its health */
+  heal(share: number) {
+    for (const w of this.population.wilds) if (w.hp > 0) w.hp = Math.min(w.genes.body.health, w.hp + w.genes.body.health * share)
+  }
+
+  /** as if the gardener had just hit it (the panel's button): it thinks at once */
   startle(id: number) {
     const w = this.population.wilds.find((x) => x.id === id)
     if (!w) return
@@ -367,15 +467,38 @@ export class FaunaSim {
     this.scared(w, HIT)
   }
 
-  /** throws a card at a tame piñata in reach: it's caught (gone from the park) and returned for its card; null if
-   * it isn't tame or is too far */
-  catch(id: number): Caught | null {
+  /** the first piñata a card thrown from `from` along `dir` (a unit vector) meets within `range` m: the nearest whose
+   * body (HITBOX, seen from above) the card's line passes through; null if it meets none */
+  cardAlong(from: Point, dir: Point, range: number): Wild | null {
+    let best: Wild | null = null
+    let near = range
+    for (const w of this.population.wilds) {
+      const dx = w.x - from.x
+      const dz = w.z - from.z
+      const along = dx * dir.x + dz * dir.z
+      if (along < 0 || along > near) continue
+      const off = Math.abs(dx * dir.z - dz * dir.x)
+      if (off > HITBOX[w.kind].r) continue
+      near = along
+      best = w
+    }
+    return best
+  }
+
+  /** whether a card catches it now: tame, or dazed in a fight */
+  catchable(w: Wild) {
+    return w.trust >= TAME || w.dazed > 0
+  }
+
+  /** a card meets piñata `id` within `reach` of the gardener (E: CATCH_REACH; a thrown card: however far it flew): it's
+   * caught (gone from the park) and returned for its card; null if it isn't tame or dazed, or is too far */
+  catch(id: number, reach = CATCH_REACH): Caught | null {
     const w = this.population.wilds.find((x) => x.id === id)
     const g = this.gardener
-    if (!w || w.trust < TAME || Math.hypot(g.x - w.x, g.z - w.z) > CATCH_REACH) return null
+    if (!w || !this.catchable(w) || Math.hypot(g.x - w.x, g.z - w.z) > reach) return null
     this.population.wilds.splice(this.population.wilds.indexOf(w), 1)
     this.version++
-    return { id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, x: w.x, z: w.z }
+    return { id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, x: w.x, z: w.z, fought: w.dazed > 0 }
   }
 
   /** a different brain for every piñata, from their next thought (straight away) */
