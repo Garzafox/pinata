@@ -273,7 +273,7 @@ function Scene({
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
       <PerfPanel perf={perf} />
-      {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, pickups: game.pickups, store: game.store, clock, gardener }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
+      {game && !bench && <FaunaPanel sim={game.sim} game={{ partida: game.partida, pickups: game.pickups, store: game.store, saver: game.saver, clock, gardener }} selected={picked} onSelect={setPicked} labels={labels} onLabels={setLabels} />}
       {rows && <ParkBenchResults rows={rows} />}
     </div>
   )

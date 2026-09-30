@@ -66,7 +66,8 @@ export function Fauna({
     if ((since.current += dt) < 0.25) return
     since.current = 0
     const lying = pickups ? pickups.near(p.x, p.z, MARK).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MARKS) : []
-    const next = [...lying.map((q) => ({ id: q.id, icon: ITEM_INFO[q.item].icon, x: q.x, z: q.z })), ...sim.groundFood.map((f) => ({ id: `g${f.id}`, icon: ITEM_INFO[f.food].icon, x: f.x, z: f.z }))]
+    // by id, so walking (which reorders them by distance) doesn't redraw the piñatas
+    const next = [...lying.map((q) => ({ id: q.id, icon: ITEM_INFO[q.item].icon, x: q.x, z: q.z })), ...sim.groundFood.map((f) => ({ id: `g${f.id}`, icon: ITEM_INFO[f.food].icon, x: f.x, z: f.z }))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     setMarks((m) => (m.length === next.length && m.every((q, i) => q.id === next[i]!.id) ? m : next))
   })
   return (

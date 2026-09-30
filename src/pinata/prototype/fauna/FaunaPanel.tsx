@@ -8,7 +8,7 @@ import type { DayClock } from '../cielo/clock'
 import { FOODS, ITEMS, ITEM_INFO, addItem, takeItem } from '../mundo/items'
 import type { Partida } from '../mundo/partida'
 import { type Pickups, TREE_FOOD, TREE_KINDS } from '../mundo/pickups'
-import type { Store } from '../mundo/store'
+import type { Saver, Store } from '../mundo/store'
 import { type BrainKey, INTENTS } from './brain.ts'
 import { BRAINS } from './brains.ts'
 import { tryCatch } from './deck.ts'
@@ -29,6 +29,7 @@ export interface PanelGame {
   partida: Partida
   pickups: Pickups
   store: Store
+  saver: Saver
   clock: DayClock
   gardener: { pos: { x: number; z: number }; yaw: number }
 }
@@ -86,6 +87,8 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
     clock.day += 1
   }
   const reset = async () => {
+    // stop saving first, or the pending save (and the reload's last flush) would write the old game back
+    game.saver.stop()
     await partida.reset(game.store)
     location.reload()
   }

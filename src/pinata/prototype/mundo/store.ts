@@ -78,19 +78,29 @@ export class Saver {
   readonly every: number
   pending = new Map<string, unknown>()
   since = 0
+  /** stopped (a reset is under way): nothing more is kept or written */
+  stopped = false
 
   constructor(store: Store, every = EVERY) {
     this.store = store
     this.every = every
   }
 
+  /** stops saving for good (the game is being reset): what's pending is dropped and later puts, ticks and flushes do nothing */
+  stop() {
+    this.stopped = true
+    this.pending.clear()
+  }
+
   /** a part of the save changed: it's written with the next batch (the latest value wins) */
   put(key: string, value: unknown) {
+    if (this.stopped) return
     this.pending.set(key, value)
   }
 
   /** once a frame: writes the batch when EVERY seconds have passed since the last */
   tick(dt: number): Promise<void> | null {
+    if (this.stopped) return null
     this.since += dt
     if (this.since < this.every || !this.pending.size) return null
     return this.flush()
@@ -99,6 +109,7 @@ export class Saver {
   /** writes everything pending now; a part that fails to write is kept for the next batch (unless a newer value has
    * replaced it meanwhile), and the flush rejects so the caller can say so */
   async flush(): Promise<void> {
+    if (this.stopped) return
     this.since = 0
     const batch = [...this.pending]
     this.pending.clear()

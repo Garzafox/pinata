@@ -84,3 +84,14 @@ test('a browser that refuses IndexedDB keeps the game in memory', async () => {
     g.indexedDB = had
   }
 })
+
+test('a stopped saver drops what is pending and writes nothing more', async () => {
+  const s = memoryStore()
+  const saver = new Saver(s, 3)
+  saver.put('bag', { bellota: 1 })
+  saver.stop()
+  saver.put('bag', { bellota: 2 })
+  assert.equal(saver.tick(10), null)
+  await saver.flush()
+  assert.equal(s.data.size, 0)
+})
