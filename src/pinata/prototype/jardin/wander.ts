@@ -28,7 +28,7 @@ export interface WanderWorld {
   groundY: (x: number, z: number) => number
   passable: (x: number, z: number) => boolean
   water: (x: number, z: number) => boolean
-  /** somewhere it likes, or null if the garden has none of its places */
+  /** somewhere it likes (a walker only picks dry spots), or null if the garden has none of its places */
   haunt: () => { p: THREE.Vector3; clip?: string } | null
 }
 
@@ -53,13 +53,14 @@ export function wanderWorld(species: Species, field: Heightfield, blocked: (x: n
     haunt: () => {
       const f = facts.current
       if (!f) return null
-      const open = species.haunts.filter((h) => f.spots[h.at].length)
-      const total = open.reduce((a, h) => a + h.weight, 0)
+      // a walker can't cross water, so it only picks spots on dry ground; a kind of place with none left counts as absent
+      const dry = (list: THREE.Vector3[]) => (species.move === 'walk' ? list.filter((p) => !water(p.x, p.z)) : list)
+      const spots = species.haunts.map((h) => ({ h, list: dry(f.spots[h.at]) })).filter((o) => o.list.length)
+      const total = spots.reduce((a, o) => a + o.h.weight, 0)
       let r = Math.random() * total
-      for (const h of open) {
+      for (const { h, list } of spots) {
         r -= h.weight
         if (r > 0) continue
-        const list = f.spots[h.at]
         const p = list[Math.floor(Math.random() * list.length)]!.clone()
         // a little scatter, so two visits don't stand on the same spot
         if (species.move !== 'fly') p.add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5))
