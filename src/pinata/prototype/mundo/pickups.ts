@@ -1,7 +1,8 @@
 // PROTOTYPE — what lies about the park to pick up (docs/pinata-logic-and-behaviour.md, decisions 33, 36 and 46): 0–3
 // fruit under each tree that bears food (bellotas under the encinos, the palo verde's seed pods), placed the same way
 // every time; trébol in patches on the open lawns; one blank card and one pouch of seeds (decision 78) an area a day on
-// open ground, and a second pouch in the far areas (level RICH and up: seeds are likelier where the piñatas are harder); and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
+// open ground, and a second pouch in the far areas (level RICH and up: seeds are likelier where the piñatas are harder);
+// and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
 // taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
 import { type ItemKey, SEEDS } from './items.ts'

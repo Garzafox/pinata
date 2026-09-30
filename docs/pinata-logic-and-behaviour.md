@@ -458,12 +458,15 @@ the tortuga, the ajolote), so only an unlocked kind visits; wild levels (the rul
 the gardener's level, give or take 3), each level making its body 10% stronger and its trust 8% slower, on its label, in
 the panel's list and details and on its card; the rule's three knobs in the panel, changed live; the raiders (by day a
 ripe zanahoria or maíz lies out as food for the wild conejos and gallos within 60 m, one is eaten and the crop goes, said
-on the chip); the far areas' second pouch of seeds; and this plan's path from the rule to the park. The four choices made
+on the chip); the far areas' second pouch of seeds; and this plan's path from the rule to the park. The five choices made
 while planning (the user's to change): the level bar sits over the hands' chip rather than by the day panel (that file has
 another session's uncommitted work); "more pouches where the level is higher" is a second pouch in areas of level 3 and up
 (600 m or more from the garden); a wild piñata's level is baked into its genes when it appears, its body growing 10% a
 level, and the grown body is what a caught card keeps; an attracted piñata's card is level 1 (the garden kinds' own
-levels are an open question).
+levels are an open question); experience's amounts are constants in `mundo/levels.ts`, not panel knobs (only the wild
+rule is tuned in the panel). Fixed after the whole-plan review: one raid a game day (a conejo no longer eats the whole
+bed), a leaver keeps its level, messages said together are joined on the chip (a catch and its level-up), taming gives
+experience once per piñata, and the resident's details show its level.
 
 **Seen in the browser (2026-09-30, headless Chrome on the GPU, 1280×800, 127.0.0.1, `?fauna=1`, a fresh save):** the
 labels read "Nv N"; with the gardener at level 1 the fifteen piñatas 17–70 m from the garden were level 1 to 4, and

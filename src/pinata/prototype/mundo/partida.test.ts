@@ -136,8 +136,9 @@ test('the comedero is full each dawn, and a same-day save keeps what was taken',
 test("a remembered piñata keeps its level; one saved before levels is level 1", () => {
   const genes = KINDS.gallo.base
   const [a, b] = normalizeRemembered([
-    { id: 1, kind: 'gallo', sex: 'macho', level: 4, genes, trust: 30, home: { x: 1, z: 2 } },
+    { id: 1, kind: 'gallo', sex: 'macho', level: 4, tamed: true, genes, trust: 30, home: { x: 1, z: 2 } },
     { id: 2, kind: 'gallo', sex: 'macho', genes, trust: 30, home: { x: 1, z: 2 } },
   ])
   assert.deepEqual([a!.level, b!.level], [4, 1])
+  assert.deepEqual([a!.tamed, b!.tamed], [true, false])
 })

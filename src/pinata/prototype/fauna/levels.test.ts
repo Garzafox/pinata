@@ -56,3 +56,22 @@ test('a caught piñata keeps its level on its card; a card from before levels is
   const [a, b] = normalizeDeck([card, { ...card, id: 4, level: undefined }])
   assert.deepEqual([a!.level, b!.level], [5, 1])
 })
+
+test('taming gives experience once per piñata: batted below TAME and fed back over, onTame is not told again', () => {
+  const sim = new FaunaSim({ ground: meadow, kinds: [KINDS.conejo], cap: 0, seed: 1, brain: utilityBrain, perception: allRound })
+  const tamed: number[] = []
+  sim.onTame = (w) => void tamed.push(w.id)
+  const w = sim.population.add(KINDS.conejo, { x: 0, z: 0 })
+  w.trust = TAME - 0.5
+  sim.ate(w, 'trebol', false)
+  assert.equal(w.tamed, true)
+  w.trust = TAME - 0.5
+  sim.ate(w, 'trebol', false)
+  assert.deepEqual(tamed, [w.id])
+  // and it's kept when it's remembered and comes back
+  const back = revive(rememberOf(w), KINDS.conejo, rng(1))
+  assert.equal(back.tamed, true)
+  back.trust = TAME - 0.5
+  sim.ate(back, 'trebol', false)
+  assert.deepEqual(tamed, [w.id])
+})

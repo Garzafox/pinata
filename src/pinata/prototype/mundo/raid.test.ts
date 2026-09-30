@@ -82,3 +82,39 @@ test('a new day clears the ground: the food is forgotten and the crop stays, not
   assert.equal(plot.crops.length, 1)
   assert.equal(raids.exposed, null)
 })
+
+test('one raid a game day: after a crop is eaten no other lies out until the next day', () => {
+  const { sim, plot, raids } = setup()
+  const a = plot.sow('zanahoria', 4, 4, 8)!
+  const b = plot.sow('zanahoria', 6, 6, 8)!
+  raids.sync(sim, plot, NOW, NOON)
+  assert.equal(sim.tagged(RAID_TAG)?.x, tileCentre(a.tx))
+  sim.groundFood = []
+  assert.equal(raids.sync(sim, plot, NOW, NOON)?.id, a.id)
+  // the same day: nothing new lies out, the second crop stays in the plot
+  assert.equal(raids.sync(sim, plot, NOW + 1, NOON + 1), null)
+  assert.equal(sim.groundFood.length, 0)
+  assert.deepEqual(plot.crops.map((c) => c.id), [b.id])
+  // the next day, by day, it does
+  raids.clear()
+  raids.sync(sim, plot, NOW + 24, NOON)
+  assert.equal(sim.tagged(RAID_TAG)?.x, tileCentre(b.tx))
+})
+
+test('a real conejo near two ripe zanahorias eats one, and one is said', () => {
+  const { sim, plot, raids } = setup()
+  const a = plot.sow('zanahoria', 10, 10, 8)!
+  plot.sow('zanahoria', 11, 10, 8)
+  const w = sim.population.add(KINDS.conejo, { x: tileCentre(a.tx) - 8, z: tileCentre(a.tz) })
+  w.trust = 10
+  const eaten: number[] = []
+  const DT = 1 / 60
+  for (let t = 0; t < 30; t += DT) {
+    sim.tick(DT, 0, 0)
+    const c = raids.sync(sim, plot, NOW + t / 3600, NOON)
+    if (c) eaten.push(c.id)
+  }
+  assert.equal(eaten.length, 1)
+  assert.equal(plot.crops.length, 1)
+  assert.equal(sim.groundFood.length, 0)
+})

@@ -231,7 +231,10 @@ export class FaunaSim {
     const gain = biteTrust(w.kind, w.genes.temperament, a, fromHand) * trustScale(w.level)
     const was = w.trust
     w.trust = clampTrust(w.trust + gain)
-    if (was < TAME && w.trust >= TAME) this.onTame(w)
+    if (was < TAME && w.trust >= TAME && !w.tamed) {
+      w.tamed = true
+      this.onTame(w)
+    }
     w.touched = true
     w.eating = BITE
     this.witness(w, gain * WITNESS)

@@ -23,7 +23,11 @@ function game(over: Partial<FeedingGame> = {}) {
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: partida.areas })
   const pickups = new Pickups({ trees, bounds: { x0: -AREA, z0: -AREA, x1: AREA, z1: AREA }, lawn: () => false, open: () => false, extra: [{ id: 'tuna:0', item: 'tuna', x: 1, y: 1.1, z: 0 }] }, 0)
   const g: FeedingGame = { sim, pickups, partida, gardener: { pos: { x: 0, y: 0, z: 0 }, yaw: 0 }, ground: () => 0, comedero: null, timings: TIMINGS, ...over }
-  return { f: new Feeding(g), g, sim, pickups, partida }
+  const f = new Feeding(g)
+  // each message a second after the last, so none is joined to the one before unless a test says so
+  let ms = 0
+  f.clock = () => (ms += 1000)
+  return { f, g, sim, pickups, partida }
 }
 /** runs `s` seconds of the hands (and the gardener's action clock, as the Gardener would) */
 function run(f: Feeding, s: number) {
@@ -133,6 +137,29 @@ test('E with a blank card in hand throws it at a tame piñata: caught at the rel
   assert.equal(partida.bag.carta, 4)
   assert.ok(caught === 'El Venado' || caught === 'La Cierva')
   assert.deepEqual(earned, ['catch'])
+})
+
+test('what the experience says in the same moment is joined with what the hands said, in order', () => {
+  const { f, sim } = game()
+  // the experience's words come in the same moment as the catch's
+  f.clock = () => 5000
+  f.game.xp = () => f.say('Nivel 2')
+  const w = sim.population.add(KINDS.venado, { x: 2, z: 0 })
+  run(f, 0.1)
+  w.trust = TAME
+  f.game.pickups.take('tuna:0')
+  f.choose('carta')
+  f.pressE()
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.match(f.said, /^Caught: .+ · Nivel 2$/)
+  // the same words twice, and words said a moment later, don't pile up
+  f.say('Nivel 2')
+  assert.match(f.said, /^Caught: .+ · Nivel 2$/)
+  const n = f.saidN
+  f.clock = () => 5080
+  f.say('Nothing within reach')
+  assert.equal(f.said, 'Nothing within reach')
+  assert.equal(f.saidN, n + 1)
 })
 
 test('E at the comedero takes its maíz; the gallos peck it down meanwhile', () => {
@@ -278,6 +305,18 @@ test('E by a ripe crop harvests it at the grab: its food and seeds in the bag, t
   assert.equal(plot.cropAt(c.tx, c.tz), null)
   assert.ok(f.flights.some((x) => x.item === 'maiz'))
   assert.deepEqual(earned, ['harvest'])
+})
+
+test('a harvest that levels up shows both: the harvest, then the level', () => {
+  const { f, plot, clock } = withGarden()
+  f.clock = () => 5000
+  f.game.xp = () => f.say('Nivel 2')
+  plot.sow('maiz', 11, 10, 8)
+  f.game.gardener.pos.x = 0.5
+  clock.now = 8 + 72
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.match(f.said, /^Harvested 4 maíz, \d .+ · Nivel 2$/)
 })
 
 test('a cempasúchil in bloom gives only its seeds, and without a garden E never sows', () => {

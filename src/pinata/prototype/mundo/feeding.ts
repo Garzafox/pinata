@@ -58,6 +58,9 @@ export interface FeedingGame {
 /** the hand's height when it holds something (m above the feet), and how high shaken fruit starts (share of the tree) */
 export const HAND_Y = 1
 export const CROWN = 0.75
+/** messages said within this many ms of each other are one chip, joined with JOIN */
+const JOIN_MS = 50
+const JOIN = ' · '
 
 /** a thing in the air: what it is, its flight, what happens when it lands */
 export interface InFlight {
@@ -79,6 +82,9 @@ export class Feeding {
   said = ''
   /** how many things have been said: bumped on every say, so the same words twice in a row are two messages */
   saidN = 0
+  /** when the last thing was said, and the clock that says when (ms; a test's own to be exact) */
+  private saidAt = 0
+  clock: () => number = () => performance.now()
   /** the effect waiting for its moment in the clip under way */
   pending: { left: number; run: () => void } | null = null
   nextFlight = 1
@@ -118,9 +124,14 @@ export class Feeding {
     this.pending = { left: at, run }
   }
 
-  /** says `text` on the chip (each call is a new message, even when the words are the same as last time) */
+  /** says `text` on the chip (each call is a new message, even when the words are the same as last time; what's said within JOIN_MS of the last is joined to it) */
   say(text: string) {
-    this.said = text
+    const at = this.clock()
+    // said in the same moment as the last (a catch and its level-up): joined, in the order said, not replaced
+    if (this.said && at - this.saidAt < JOIN_MS) {
+      if (!this.said.split(JOIN).includes(text)) this.said += JOIN + text
+    } else this.said = text
+    this.saidAt = at
     this.saidN++
   }
 
@@ -166,8 +177,8 @@ export class Feeding {
       this.act('throw', timings.throw.end, timings.throw.release, () => {
         const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
         if (r.ok) {
-          this.game.xp?.('catch')
           this.say(`Caught: ${r.card.name}`)
+          this.game.xp?.('catch')
           this.game.onCatch?.(r.card, { x: w.x, y: this.game.ground(w.x, w.z), z: w.z })
         } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
         this.hand = handOf(partida.bag, this.hand)
@@ -208,12 +219,12 @@ export class Feeding {
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
         const h = garden!.plot.harvest(a.id, garden!.now())
         if (!h) return this.say('Not ripe yet')
-        this.game.xp?.('harvest')
         const got = h.food ? addItem(partida.bag, h.food, h.n) : 0
         const seeds = addItem(partida.bag, h.seed, h.seeds)
         const full = got < h.n || seeds < h.seeds ? ' (the bag is full)' : ''
         const seedName = ITEM_INFO[h.seed].name.toLowerCase()
         this.say(h.food ? `Harvested ${got} ${ITEM_INFO[h.food].name.toLowerCase()}, ${seeds} ${seedName}${full}` : `${seeds} ${seedName}${full}`)
+        this.game.xp?.('harvest')
         // only what went into the bag flies to the hand
         const went = h.food && got > 0 ? h.food : seeds > 0 ? h.seed : null
         if (went) this.fly(went, hop({ x, y: this.game.ground(x, z), z }, this.handAt()))

@@ -191,8 +191,16 @@ test('a visitor moving in gets a card of its kind with rolled genes; a resident 
   assert.equal(bag.carta, cards + 1)
   assert.equal(remembered.length, 0)
   sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false }, { deck, bag, remember: (m) => remembered.push(m) })
-  assert.deepEqual(remembered, [{ id: 41, kind: 'gallo', sex: gallo.sex, genes: gallo.genes, trust: TRUST_LEFT, home: { x: 300, z: -20 } }])
+  assert.deepEqual(remembered, [{ id: 41, kind: 'gallo', sex: gallo.sex, level: 1, genes: gallo.genes, trust: TRUST_LEFT, tamed: true, home: { x: 300, z: -20 } }])
   assert.equal(asleepAt(21), true)
   assert.equal(asleepAt(5.5), true)
   assert.equal(asleepAt(12), false)
+})
+
+test('a caught piñata that leaves the garden keeps its level, and it was tame', () => {
+  const gallo = { ...moveInCard('gallo', 41, rng(4), 5, { x: 300, z: -20 }), level: 5 }
+  const remembered: Remembered[] = []
+  sendAway({ id: 41, kind: 'gallo', sex: gallo.sex, unhappy: 2, fed: false }, { deck: [gallo], bag: newBag(), remember: (m) => remembered.push(m) })
+  assert.equal(remembered[0]?.level, 5)
+  assert.equal(remembered[0]?.tamed, true)
 })

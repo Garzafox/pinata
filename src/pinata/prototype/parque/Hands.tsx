@@ -274,6 +274,7 @@ function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; o
           {card && <LoteriaCard card={card} />}
           <div>
             <p>
+              {card && `Nv ${card.level} · `}
               {MOOD[mood]}
               {mood !== 'feliz' && ` · leaves in ${life.daysLeft(r)} day${life.daysLeft(r) === 1 ? '' : 's'} unless it gets what it wants`}
             </p>

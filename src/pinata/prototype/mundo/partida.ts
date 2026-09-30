@@ -50,7 +50,7 @@ export function normalizeRemembered(raw: unknown): Remembered[] {
     if (!m.home || !num(m.home.x) || !num(m.home.z)) continue
     const genes = normalizeGenes(m.genes)
     const level = num(m.level) && m.level >= 1 ? Math.floor(m.level) : 1
-    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, level, genes, trust: Math.max(0, Math.min(100, m.trust)), home: { x: m.home.x, z: m.home.z } })
+    if (genes) out.push({ id: m.id, kind: m.kind, sex: m.sex, level, genes, trust: Math.max(0, Math.min(100, m.trust)), tamed: m.tamed === true, home: { x: m.home.x, z: m.home.z } })
   }
   return out
 }

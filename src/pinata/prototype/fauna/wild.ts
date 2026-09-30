@@ -42,6 +42,8 @@ export interface Wild extends Mover {
   log: Transition[]
   /** its trust in the gardener (0–100; 100 is tame, and catchable) */
   trust: number
+  /** it has turned tame once (the experience for it is given once, however often its trust falls and rises) */
+  tamed: boolean
   /** fed, scared or hit by the gardener: remembered when it goes (decision 44) */
   touched: boolean
   /** s left of the bite it's eating (it stands still, playing its eat clip) */
@@ -66,10 +68,12 @@ export interface Remembered {
   level?: number
   genes: Genes
   trust: number
+  /** it has turned tame before (a save from before this has none: false) */
+  tamed?: boolean
   home: Point
 }
 
-export const rememberOf = (w: Wild): Remembered => ({ id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, trust: w.trust, home: w.home })
+export const rememberOf = (w: Wild): Remembered => ({ id: w.id, kind: w.kind, sex: w.sex, level: w.level, genes: w.genes, trust: w.trust, tamed: w.tamed, home: w.home })
 
 /** a remembered piñata back at its home: the same individual, trust and all */
 export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
@@ -79,6 +83,7 @@ export function revive(m: Remembered, kind: Kind, r: Rng): Wild {
   w.genes = m.genes
   w.hp = m.genes.body.health
   w.trust = m.trust
+  w.tamed = m.tamed ?? false
   w.touched = true
   w.fresh = false
   return w
@@ -117,6 +122,7 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, 
     nextThink: r() * THINK,
     log: [],
     trust: 0,
+    tamed: false,
     touched: false,
     eating: 0,
     biteIn: 0,

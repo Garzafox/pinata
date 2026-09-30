@@ -102,7 +102,7 @@ export function sendAway(r: Resident, o: { deck: Card[]; bag: Bag; remember: (m:
   if (i < 0) return
   const [card] = o.deck.splice(i, 1)
   addItem(o.bag, 'carta')
-  if (card!.kind in KINDS) o.remember({ id: card!.id, kind: card!.kind as keyof typeof KINDS, sex: card!.sex, genes: card!.genes, trust: TRUST_LEFT, home: { x: card!.caught.x, z: card!.caught.z } })
+  if (card!.kind in KINDS) o.remember({ id: card!.id, kind: card!.kind as keyof typeof KINDS, sex: card!.sex, level: card!.level, genes: card!.genes, trust: TRUST_LEFT, tamed: true, home: { x: card!.caught.x, z: card!.caught.z } })
 }
 
 export interface DawnCtx {
