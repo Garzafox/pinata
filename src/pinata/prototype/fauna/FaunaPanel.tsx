@@ -7,13 +7,11 @@ import { type BrainKey, INTENTS } from './brain.ts'
 import { BRAINS } from './brains.ts'
 import { INTENT_ICON } from './Fauna'
 import { KINDS } from './kinds.ts'
-import type { Held } from './senses.ts'
-import type { FaunaSim } from './sim.ts'
+import type { FaunaSim, HandItem } from './sim.ts'
 import { BODY, TEMPERAMENT } from './stats.ts'
 import type { Wild } from './wild.ts'
 import s from './Fauna.module.css'
-
-const HELD: Held[] = ['nothing', 'food', 'bat']
+import { FOODS } from '../mundo/items'
 
 export function FaunaPanel({ sim, selected, onSelect, labels, onLabels }: { sim: FaunaSim; selected: number | null; onSelect: (id: number | null) => void; labels: boolean; onLabels: (on: boolean) => void }) {
   const [, redraw] = useState(0)
@@ -44,12 +42,17 @@ export function FaunaPanel({ sim, selected, onSelect, labels, onLabels }: { sim:
               </select>
             </label>
             <label>
-              Holding{' '}
-              <select value={sim.held} onChange={(e) => { sim.held = e.target.value as Held; redraw((n) => n + 1) }}>
-                {HELD.map((h) => (
-                  <option key={h}>{h}</option>
+              Hand{' '}
+              <select value={sim.hand ?? ''} onChange={(e) => { sim.hand = (e.target.value || null) as HandItem; redraw((n) => n + 1) }}>
+                <option value="">nothing</option>
+                {FOODS.map((f) => (
+                  <option key={f}>{f}</option>
                 ))}
+                <option value="bat">bat</option>
               </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={sim.offering} onChange={(e) => { sim.offering = e.target.checked; redraw((n) => n + 1) }} /> Hold out
             </label>
             <label>
               <input type="checkbox" checked={labels} onChange={(e) => onLabels(e.target.checked)} /> Labels

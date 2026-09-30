@@ -1,13 +1,22 @@
 // PROTOTYPE — the park's wild piñatas as one simulation, with no three.js or React in it (so node --test runs it): each
-// frame the gardener's position comes in, piñatas appear and go round them, alarms spread, each piñata senses and thinks
-// a few times a second (its Perception and Brain, both swappable), and its body moves every frame. Fauna.tsx draws it.
+// frame the gardener's position comes in, piñatas appear and go round them (the remembered ones back at their homes),
+// alarms spread, each piñata senses and thinks a few times a second (its Perception and Brain, both swappable; a tame
+// one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
+// apart where they bump. Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
+import { Areas } from '../mundo/areas.ts'
+import { type Soft, separate } from '../mundo/collide.ts'
+import type { FoodKey } from '../mundo/items.ts'
 import { type Order, stepBody } from './body.ts'
-import type { Brain } from './brain.ts'
+import type { Brain, Decision } from './brain.ts'
+import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
-import { KINDS, type Kind } from './kinds.ts'
+import { KINDS, type Kind, type KindKey, type Sex } from './kinds.ts'
 import { type Ground, Population, RING } from './population.ts'
 import { type Rng, rng } from './rng.ts'
-import type { Gardener, Held, Perception } from './senses.ts'
+import type { Gardener, Held, Perception, Senses } from './senses.ts'
+import type { Genes } from './stats.ts'
+import { clamp01 } from './stats.ts'
+import { HIT, SCARE, TAME, WITNESS, biteTrust, clampTrust, handTrust } from './trust.ts'
 import { THINK, type Wild, selfOf, think } from './wild.ts'
 
 export interface SimOptions {
@@ -17,25 +26,73 @@ export interface SimOptions {
   seed: number
   brain: Brain
   perception: Perception
+  /** what each area thinks of the gardener (kept by the page, saved with the game) */
+  areas?: Areas
+}
+
+/** what the gardener has in hand */
+export type HandItem = FoodKey | 'bat' | null
+
+/** a food thrown to the ground */
+export interface GroundFood {
+  id: number
+  food: FoodKey
+  x: number
+  z: number
+}
+
+/** a caught piñata, for its card */
+export interface Caught {
+  id: number
+  kind: KindKey
+  sex: Sex
+  genes: Genes
+  x: number
+  z: number
 }
 
 /** s between tries at placing a group */
 export const SPAWN_EVERY = 0.5
-/** how close it stops to the gardener: confronting, to food held out, and otherwise (m) */
-export const KEEP = { confront: 1.1, food: 1.2, look: 3 }
+/** how close it stops to the gardener: confronting, to food it'll take from the hand, tame, and otherwise (m) */
+export const KEEP = { confront: 1.1, food: 1.2, tame: 2, look: 3 }
+/** how close it must be to take a bite from the hand, and to eat a food on the ground (m) */
+export const BITE_REACH = 1.5
+export const EAT_REACH = 0.6
+/** s between bites from the hand, and how long a bite takes */
+export const BITE_EVERY = 1.5
+export const BITE = 1.2
+/** how close the gardener must be to throw a card at a tame piñata (m) */
+export const CATCH_REACH = 3
+/** the gardener's body, for bumping */
+export const GARDENER = { r: 0.3, mass: 3 }
+
+/** a tame piñata's mind: it follows the gardener while it can see them, and never flees them */
+const tameBrain: Pick<Brain, 'decide'> = {
+  decide: ({ senses }): Decision =>
+    senses.noticed ? { intent: 'approach', scores: null, reason: 'tame: follows you' } : { intent: 'wander', scores: null, reason: 'tame: lost sight of you' },
+}
 
 export class FaunaSim {
   readonly population: Population
   readonly ground: Ground
   readonly r: Rng
+  readonly areas: Areas
   brain: Brain
   perception: Perception
   alarms: Alarm[] = []
   /** s since it started */
   now = 0
-  /** what the gardener holds (set from the debug panel until feeding and fighting exist) */
-  held: Held = 'nothing'
+  /** what the gardener holds; `offering` while they hold it out (R) */
+  hand: HandItem = null
+  offering = false
+  /** food thrown to the ground, still uneaten */
+  groundFood: GroundFood[] = []
+  nextFood = 1
+  /** takes one food from the gardener's bag for a bite from the hand; false if there's none left (the page sets it) */
+  spend: (food: FoodKey) => boolean = () => true
   readonly gardener: Gardener = { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing' }
+  /** how far the piñatas shoved the gardener this frame (the page moves them by it) */
+  readonly push = { x: 0, z: 0 }
   /** bumps whenever piñatas appear or go, so the view knows to redraw its list */
   version = 0
   last: { x: number; z: number } | null = null
@@ -46,11 +103,33 @@ export class FaunaSim {
     this.r = rng(o.seed)
     this.brain = o.brain
     this.perception = o.perception
+    this.areas = o.areas ?? new Areas()
     this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING }, this.r)
   }
 
   get wilds(): readonly Wild[] {
     return this.population.wilds
+  }
+
+  /** what the piñata makes of the gardener's hand: food only if it's a food this kind eats */
+  heldFor(kind: KindKey): Held {
+    if (this.hand === 'bat') return 'bat'
+    return this.hand && appeal(kind, this.hand) > 0 ? 'food' : 'nothing'
+  }
+
+  /** the food on the ground it wants most: nearest within its range, and how strongly it draws it (0–1) */
+  groundFor(w: Wild, range: number): { food: GroundFood | null; pull: number } {
+    let best: GroundFood | null = null
+    let pull = 0
+    for (const f of this.groundFood) {
+      if (!appeal(w.kind, f.food)) continue
+      const p = clamp01(1 - Math.hypot(f.x - w.x, f.z - w.z) / range)
+      if (p > pull) {
+        pull = p
+        best = f
+      }
+    }
+    return { food: best, pull }
   }
 
   tick(dt: number, gx: number, gz: number) {
@@ -66,7 +145,6 @@ export class FaunaSim {
     this.last = { x: gx, z: gz }
     g.x = gx
     g.z = gz
-    g.held = this.held
     if ((this.sinceSpawn += dt) >= SPAWN_EVERY) {
       this.sinceSpawn = 0
       if (this.population.update(gx, gz, this.ground)) this.version++
@@ -74,27 +152,141 @@ export class FaunaSim {
     this.alarms = prune(this.alarms, this.now)
     for (const w of this.population.wilds) {
       const kind = KINDS[w.kind]
+      if (w.fresh) {
+        // a new piñata starts from half of what its area thinks of the gardener
+        w.trust = clampTrust(this.areas.get(w.kind, w.home.x, w.home.z) * 0.5)
+        w.fresh = false
+      }
       w.since += dt
       w.sinceHurt += dt
+      w.biteIn -= dt
       const heard = heed(w, this.alarms, this.now, dt)
       w.panic = heard.panic
       if (heard.from) w.scare = heard.from
       if (this.now >= w.nextThink) {
         w.nextThink = this.now + THINK
-        const senses = this.perception.sense(selfOf(w, kind.territory), g)
-        if (think(w, senses, this.brain, this.now) && w.intent === 'flee') this.alarms.push(raise(w, this.now))
+        g.held = this.heldFor(w.kind)
+        const senses: Senses = this.perception.sense(selfOf(w, kind.territory), g)
+        senses.ground = this.groundFor(w, senses.range).pull
+        const brain = w.trust >= TAME ? tameBrain : this.brain
+        if (think(w, senses, brain, this.now) && w.intent === 'flee') {
+          if (w.noticed) this.scared(w, SCARE)
+          this.alarms.push(raise(w, this.now))
+        }
+      }
+      if (w.eating > 0) {
+        w.eating -= dt
+        w.state = 'eat'
+        continue
       }
       stepBody(w, this.orderFor(w, kind), this.ground, dt, this.r)
+      this.feed(w)
     }
+    this.bump(dt)
+  }
+
+  /** eats what's in reach: the food on the ground it's after, or a bite from the gardener's hand */
+  feed(w: Wild) {
+    if (w.intent !== 'approach') return
+    const g = this.gardener
+    const { food } = this.groundFor(w, 1e9)
+    if (food && Math.hypot(food.x - w.x, food.z - w.z) < EAT_REACH) {
+      this.groundFood = this.groundFood.filter((f) => f !== food)
+      this.ate(w, food.food, false)
+      return
+    }
+    const hand = this.hand
+    if (!this.offering || !hand || hand === 'bat' || !appeal(w.kind, hand) || w.biteIn > 0) return
+    if (w.trust < handTrust(w.genes.temperament) || Math.hypot(g.x - w.x, g.z - w.z) > BITE_REACH) return
+    if (!this.spend(hand)) {
+      this.hand = null
+      return
+    }
+    w.biteIn = BITE_EVERY
+    this.ate(w, hand, true)
+  }
+
+  /** a bite eaten: its trust grows, and so does that of the others of its kind who saw, and its area's reputation */
+  ate(w: Wild, food: FoodKey, fromHand: boolean) {
+    const a = appeal(w.kind, food)
+    if (!a) return
+    const gain = biteTrust(w.kind, w.genes.temperament, a, fromHand)
+    w.trust = clampTrust(w.trust + gain)
+    w.touched = true
+    w.eating = BITE
+    this.witness(w, gain * WITNESS)
+    this.areas.add(w.kind, w.home.x, w.home.z, gain)
+  }
+
+  /** the gardener frightened or hurt it: it loses `cost` trust, its kind round it see it, its area remembers */
+  scared(w: Wild, cost: number) {
+    w.trust = clampTrust(w.trust - cost)
+    w.touched = true
+    this.witness(w, -cost * WITNESS)
+    this.areas.add(w.kind, w.home.x, w.home.z, -cost)
+  }
+
+  /** the others of its kind that can see it take `delta` */
+  witness(w: Wild, delta: number) {
+    for (const o of this.population.wilds) {
+      if (o === w || o.kind !== w.kind) continue
+      const sees = o.senses?.range ?? 0
+      if (Math.hypot(o.x - w.x, o.z - w.z) < sees) o.trust = clampTrust(o.trust + delta)
+    }
+  }
+
+  /** the gardener and the piñatas ease apart where they overlap; the gardener's share of it is left in `push` */
+  bump(dt: number) {
+    const g = this.gardener
+    const me: Soft = { x: g.x, z: g.z, ...GARDENER }
+    const bodies: (Soft & { w?: Wild })[] = [me]
+    for (const w of this.population.wilds) bodies.push({ x: w.x, z: w.z, r: KINDS[w.kind].radius, mass: KINDS[w.kind].mass, w })
+    separate(bodies, (x, z) => this.ground.walkable(x, z), dt)
+    for (const b of bodies) {
+      if (!b.w) continue
+      b.w.x = b.x
+      b.w.z = b.z
+    }
+    this.push.x = me.x - g.x
+    this.push.z = me.z - g.z
   }
 
   orderFor(w: Wild, kind: Kind): Order {
     const g = this.gardener
+    const run = w.genes.body.speed
+    const order = (from: { x: number; z: number }, keep: number): Order => ({
+      intent: w.intent,
+      from,
+      home: w.home,
+      walk: run * kind.walkShare,
+      run,
+      keep,
+      safe: (w.senses?.range ?? 20) * 1.3,
+    })
+    if (w.intent === 'approach') {
+      // after the food on the ground if that draws it more than the gardener's hand
+      const { food, pull } = this.groundFor(w, w.senses?.range ?? 20)
+      const hand = this.heldFor(w.kind) === 'food' && w.noticed ? clamp01(1 - Math.hypot(g.x - w.x, g.z - w.z) / (w.senses?.range ?? 20)) : 0
+      if (food && pull >= hand) return order(food, 0.3)
+      if (w.trust >= TAME) return order(g, KEEP.tame)
+      const takes = this.heldFor(w.kind) === 'food' && w.trust >= handTrust(w.genes.temperament)
+      return order(g, takes ? KEEP.food : KEEP.look)
+    }
     // it reacts to the gardener once it has noticed them or been hurt; to the alarm's source otherwise
     const from = w.noticed || w.sinceHurt < 10 || !w.scare ? { x: g.x, z: g.z } : w.scare
-    const run = w.genes.body.speed
-    const keep = w.intent === 'confront' ? KEEP.confront : this.held === 'food' ? KEEP.food : KEEP.look
-    return { intent: w.intent, from, home: w.home, walk: run * kind.walkShare, run, keep, safe: (w.senses?.range ?? 20) * 1.3 }
+    return order(from, w.intent === 'confront' ? KEEP.confront : KEEP.look)
+  }
+
+  /** a food thrown to (x, z); its id */
+  throwFood(food: FoodKey, x: number, z: number): number {
+    const id = this.nextFood++
+    this.groundFood.push({ id, food, x, z })
+    return id
+  }
+
+  /** the day's end: uneaten food on the ground is gone */
+  clearGround() {
+    this.groundFood = []
   }
 
   /** as if the gardener had just hit it (the panel's button, until fighting exists): it thinks at once */
@@ -103,6 +295,18 @@ export class FaunaSim {
     if (!w) return
     w.sinceHurt = 0
     w.nextThink = this.now
+    this.scared(w, HIT)
+  }
+
+  /** throws a card at a tame piñata in reach: it's caught (gone from the park) and returned for its card; null if
+   * it isn't tame or is too far */
+  catch(id: number): Caught | null {
+    const w = this.population.wilds.find((x) => x.id === id)
+    const g = this.gardener
+    if (!w || w.trust < TAME || Math.hypot(g.x - w.x, g.z - w.z) > CATCH_REACH) return null
+    this.population.wilds.splice(this.population.wilds.indexOf(w), 1)
+    this.version++
+    return { id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, x: w.x, z: w.z }
   }
 
   /** a different brain for every piñata, from their next thought (straight away) */
