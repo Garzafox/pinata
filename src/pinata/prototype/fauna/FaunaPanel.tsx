@@ -37,7 +37,7 @@ export function FaunaPanel({ sim, selected, onSelect, labels, onLabels }: { sim:
           <div className={s.controls}>
             <label>
               Brain{' '}
-              <select value={sim.brain.key} onChange={(e) => sim.setBrain(BRAINS[e.target.value as BrainKey])}>
+              <select value={sim.brain.key} onChange={(e) => { sim.setBrain(BRAINS[e.target.value as BrainKey]); redraw((n) => n + 1) }}>
                 {Object.keys(BRAINS).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
@@ -45,7 +45,7 @@ export function FaunaPanel({ sim, selected, onSelect, labels, onLabels }: { sim:
             </label>
             <label>
               Holding{' '}
-              <select value={sim.held} onChange={(e) => (sim.held = e.target.value as Held)}>
+              <select value={sim.held} onChange={(e) => { sim.held = e.target.value as Held; redraw((n) => n + 1) }}>
                 {HELD.map((h) => (
                   <option key={h}>{h}</option>
                 ))}
