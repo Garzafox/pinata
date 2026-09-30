@@ -61,7 +61,7 @@ test('a garden saved and loaded comes back as it was', () => {
   const g = plot()
   g.place('comedero', 1, 2, 3, 0)
   g.sow('cempasuchil', 6, 7, 30)
-  const saved = { ...g.toJSON(), h: new Float32Array(SMALL).fill(0.5), wall: new Float32Array(SMALL) }
+  const saved = { ...g.toJSON(), h: new Float32Array(SMALL).fill(0.5), wall: new Float32Array(SMALL), life: { residents: [{ id: 3 }] } }
   const back = normalizeGarden(structuredClone(saved), SMALL, ['comedero', 'maceta'])!
   const h = plot()
   h.load(back)
@@ -71,6 +71,7 @@ test('a garden saved and loaded comes back as it was', () => {
   assert.equal(h.cropAt(6, 7)?.kind, 'cempasuchil')
   assert.ok(h.nextId > Math.max(...g.pieces.map((p) => p.id), ...g.crops.map((c) => c.id)))
   assert.equal(back.h[0], 0.5)
+  assert.deepEqual(back.life, { residents: [{ id: 3 }] })
 })
 
 test('a saved garden is cleaned: odd pieces and crops dropped, a bad ground refused', () => {

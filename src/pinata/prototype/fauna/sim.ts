@@ -312,6 +312,22 @@ export class FaunaSim {
     return this.groundFood.find((f) => f.tag === tag) ?? null
   }
 
+  /** one bite off the food with `tag` (gone with its last); false if there's none */
+  biteTagged(tag: string): boolean {
+    const f = this.tagged(tag)
+    if (!f) return false
+    if (--f.bites <= 0) this.groundFood = this.groundFood.filter((g) => g !== f)
+    return true
+  }
+
+  /** eats one untagged `food` lying where `where` says (a resident's food thrown into the garden); false if none */
+  eatGround(food: FoodKey, where: (x: number, z: number) => boolean): boolean {
+    const f = this.groundFood.find((g) => g.food === food && !g.tag && where(g.x, g.z))
+    if (!f) return false
+    if (--f.bites <= 0) this.groundFood = this.groundFood.filter((g) => g !== f)
+    return true
+  }
+
   /** takes the food with `tag` off the ground; how many bites it had (0 if none) */
   takeTagged(tag: string): number {
     const f = this.tagged(tag)

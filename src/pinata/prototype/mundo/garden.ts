@@ -3,17 +3,20 @@
 // free to place or sow on. Shared by the jardín sandbox and the park (decision 61): each page keeps the ground's
 // heights (../jardin/terrain.ts) and says which tiles are dry; this keeps the rest, tells listeners when it changes
 // (a new `pieces` / `crops` array each time, for React), and reads and writes the save's `'garden'` part. Pure.
-import { CROP_KINDS, type Crop, type CropKey, harvestOf, ripe } from './crops.ts'
+import { CROPS, CROP_KINDS, type Crop, type CropKey, harvestOf, ripe } from './crops.ts'
+import type { FoodKey } from './items.ts'
 import { PLOT, type Placed, onPlot, tileOf } from '../jardin/grid.ts'
 import type { PropKey } from '../jardin/props.ts'
 
-/** the save's garden: the ground (the page's heightfield: its heights and wall paint), the pieces, the crops */
+/** the save's garden: the ground (the page's heightfield: its heights and wall paint), the pieces, the crops, and the
+ * piñatas living there and visiting (dwellers.ts' GardenLife, kept raw here: it reads its own) */
 export interface GardenSave {
   h: Float32Array
   wall: Float32Array
   pieces: Placed[]
   crops: Crop[]
   nextId: number
+  life?: unknown
 }
 
 export interface GardenOptions {
@@ -101,6 +104,16 @@ export class GardenPlot {
     return harvestOf(c)
   }
 
+  /** a resident eats a ripe crop that gives `food`: it leaves the ground, and nothing comes of it (false: none ripe) */
+  eatCrop(food: FoodKey, now: number): boolean {
+    const c = this.crops.find((q) => CROPS[q.kind].food === food && ripe(q, now))
+    if (!c) return false
+    this.sown.delete(c.tz * PLOT + c.tx)
+    this.crops = this.crops.filter((q) => q !== c)
+    this.changed()
+    return true
+  }
+
   /** everything cleared (before a preset or a save is laid down) */
   clear() {
     this.occ.fill(-1)
@@ -168,5 +181,5 @@ export function normalizeGarden(raw: unknown, cells: number, keys: readonly Prop
     ids.add(c.id)
     crops.push({ id: c.id, kind: c.kind, tx: c.tx, tz: c.tz, at: c.at })
   }
-  return { h, wall, pieces, crops, nextId: int(r.nextId) && r.nextId > 0 ? r.nextId : 1 }
+  return { h, wall, pieces, crops, nextId: int(r.nextId) && r.nextId > 0 ? r.nextId : 1, life: r.life }
 }

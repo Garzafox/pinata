@@ -1,0 +1,229 @@
+// PROTOTYPE — the piñatas that live in the garden, and the one that visits (docs/pinata-logic-and-behaviour.md, decisions
+// 59, 60, 62–65, 67, 75–77, 81 and 83). A resident is a card sent to the garden (or a visitor that moved in): at most
+// CAP live there, more than one of a kind allowed. Each dawn it eats one of its foods from the garden (the comedero's
+// maíz, a ripe crop, food thrown down; nectar while something blooms; pond food while there's water), and it's unhappy
+// if that failed, if the garden lacks one of its wants, or if a rival lives there; unhappy LEAVE_DAYS dawns running, it
+// leaves. At most one visitor comes a day: each garden kind that notices the garden, and doesn't live there, has a
+// chance, and the first to take it arrives at ARRIVES and stays VISIT_HOURS; given all its wants meanwhile, it moves in.
+// Times are game hours (DayClock.day × 24 + its hours). A resident that leaves goes back to being wild if it was caught
+// (remembered in its old area, trust halved to TRUST_LEFT) and its card turns back into a blank one. Pure: the page says
+// what's wanted and met, and provides the food.
+import { type Card, newCard } from '../fauna/deck.ts'
+import { KINDS, type Sex } from '../fauna/kinds.ts'
+import { ATTRACTS, PINATAS, type PinataKey, isPinata, rollPinata } from '../fauna/pinatas.ts'
+import type { Rng } from '../fauna/rng.ts'
+import type { FaunaSim } from '../fauna/sim.ts'
+import type { Remembered } from '../fauna/wild.ts'
+import type { GardenPlot } from './garden.ts'
+import { type Bag, type FoodKey, addItem } from './items.ts'
+import { hash2 } from './pickups.ts'
+
+/** the most piñatas living in the garden (decision 77) */
+export const CAP = 8
+/** dawns unhappy in a row before a resident leaves (decision 64) */
+export const LEAVE_DAYS = 2
+/** a visitor's chance each day, per kind that notices the garden; when it comes, and how long it stays (decision 75) */
+export const VISIT_CHANCE = 0.5
+export const ARRIVES = 9
+export const VISIT_HOURS = 12
+/** the hours the residents sleep (decision 83) */
+export const NIGHT = { from: 20, to: 6 }
+/** the trust a caught piñata has when it leaves the garden and goes wild again (decision 64) */
+export const TRUST_LEFT = 50
+
+/** whether the residents are asleep at this hour of the day */
+export const asleepAt = (hours: number) => hours >= NIGHT.from || hours < NIGHT.to
+
+export interface Resident {
+  /** its card's id */
+  id: number
+  kind: PinataKey
+  sex: Sex
+  /** dawns in a row it's been unhappy */
+  unhappy: number
+  /** whether it ate at the last dawn (a new resident starts fed) */
+  fed: boolean
+}
+
+export interface Visit {
+  kind: PinataKey
+  /** when it arrives and leaves (game hours) */
+  at: number
+  until: number
+}
+
+export type Mood = 'feliz' | 'bien' | 'triste'
+
+/** two piñatas that can't live together (decision 81): two roosters, two bucks, a cerdo and a conejo */
+export function rivals(a: Pick<Resident, 'kind' | 'sex'>, b: Pick<Resident, 'kind' | 'sex'>) {
+  if (a.kind === b.kind) return (a.kind === 'gallo' || a.kind === 'venado') && a.sex === 'macho' && b.sex === 'macho'
+  return (a.kind === 'cerdo' && b.kind === 'conejo') || (a.kind === 'conejo' && b.kind === 'cerdo')
+}
+
+/** where a resident's food comes from */
+export interface Pantry {
+  /** takes one of this food from the garden, if there is one */
+  take: (food: FoodKey) => boolean
+  /** cempasúchil in bloom (for nectar), and m² of pond (for pond food) */
+  blooms: number
+  pond: number
+}
+
+/** a resident's food for the day: the first of its foods the garden has (taken), or nectar, or pond food */
+export function feed(kind: PinataKey, pantry: Pantry): boolean {
+  const eats = PINATAS[kind].eats
+  if (eats === 'nectar') return pantry.blooms > 0
+  if (eats === 'pond') return pantry.pond > 0
+  return eats.some((f) => pantry.take(f))
+}
+
+/** the park's garden as a pantry: the comedero's maíz a bite at a time, a ripe crop of that food, food thrown into the
+ * plot (`inPlot`) */
+export function gardenPantry(o: { sim: FaunaSim; plot: GardenPlot; now: number; inPlot: (x: number, z: number) => boolean; blooms: number; pond: number }): Pantry {
+  return {
+    take: (food) => (food === 'maiz' && o.sim.biteTagged('comedero')) || o.plot.eatCrop(food, o.now) || o.sim.eatGround(food, o.inPlot),
+    blooms: o.blooms,
+    pond: o.pond,
+  }
+}
+
+/** a visitor moving in: its card, with its sex and genes rolled from its kind (`id` the next piñata id) */
+export function moveInCard(kind: PinataKey, id: number, r: Rng, day: number, at: { x: number; z: number }): Card {
+  const { sex, genes } = rollPinata(kind, r)
+  return newCard(id, kind, sex, genes, day, at.x, at.z)
+}
+
+/**
+ * A resident leaves the garden (unhappy too long): its card leaves the deck and a blank card comes back to the bag,
+ * and a wild kind is wild again, remembered at the spot it was caught with trust TRUST_LEFT (`remember`).
+ */
+export function sendAway(r: Resident, o: { deck: Card[]; bag: Bag; remember: (m: Remembered) => void }) {
+  const i = o.deck.findIndex((c) => c.id === r.id)
+  if (i < 0) return
+  const [card] = o.deck.splice(i, 1)
+  addItem(o.bag, 'carta')
+  if (card!.kind in KINDS) o.remember({ id: card!.id, kind: card!.kind as keyof typeof KINDS, sex: card!.sex, genes: card!.genes, trust: TRUST_LEFT, home: { x: card!.caught.x, z: card!.caught.z } })
+}
+
+export interface DawnCtx {
+  pantry: Pantry
+  /** whether the garden has everything this resident wants (its layout: pieces, water, ground…) */
+  met: (r: Resident) => boolean
+  /** whether a garden kind notices the garden (what draws it: a bloom, a comedero, dug soil…) */
+  notices: (kind: PinataKey) => boolean
+  /** whether a kind may be attracted yet (levels, from part 2b-3; all may until then) */
+  unlocked?: (kind: PinataKey) => boolean
+}
+
+export interface DawnResult {
+  /** those that left, and those that will leave at the next dawn unless things change */
+  left: Resident[]
+  warned: Resident[]
+  /** today's visitor, if one is coming */
+  visit: Visit | null
+}
+
+export class GardenLife {
+  residents: Resident[] = []
+  visit: Visit | null = null
+  /** the last dawn counted */
+  day = -1
+
+  has(id: number) {
+    return this.residents.some((r) => r.id === id)
+  }
+
+  get room() {
+    return this.residents.length < CAP
+  }
+
+  /** a card sent to the garden: it lives there now (false if it already does, or there's no room) */
+  settle(card: { id: number; kind: PinataKey; sex: Sex }) {
+    if (this.has(card.id) || !this.room) return false
+    this.residents.push({ id: card.id, kind: card.kind, sex: card.sex, unhappy: 0, fed: true })
+    return true
+  }
+
+  /** a resident folded back into its card (or leaving): it no longer lives there */
+  fold(id: number): Resident | null {
+    const r = this.residents.find((x) => x.id === id) ?? null
+    if (r) this.residents = this.residents.filter((x) => x !== r)
+    return r
+  }
+
+  /** whether a rival of this resident lives in the garden */
+  rival(r: Resident) {
+    return this.residents.some((o) => o !== r && rivals(r, o))
+  }
+
+  /** its mood now, given whether the garden has what it wants: happy with nothing missing; fine on its first day
+   * without; unhappy once a dawn has passed without */
+  mood(r: Resident, met: boolean): Mood {
+    if (met && r.fed && !this.rival(r)) return 'feliz'
+    return r.unhappy >= 1 ? 'triste' : 'bien'
+  }
+
+  /** dawns left before it leaves, while unhappy */
+  daysLeft(r: Resident) {
+    return LEAVE_DAYS - r.unhappy
+  }
+
+  /** a new day: each resident eats and is counted happy or not, those unhappy too long leave, and the day's visitor
+   * is chosen (none while one is still here) */
+  dawn(day: number, ctx: DawnCtx): DawnResult {
+    const none: DawnResult = { left: [], warned: [], visit: null }
+    if (day <= this.day) return none
+    this.day = day
+    for (const r of this.residents) r.fed = feed(r.kind, ctx.pantry)
+    for (const r of this.residents) r.unhappy = ctx.met(r) && r.fed && !this.rival(r) ? 0 : r.unhappy + 1
+    const left = this.residents.filter((r) => r.unhappy >= LEAVE_DAYS)
+    this.residents = this.residents.filter((r) => r.unhappy < LEAVE_DAYS)
+    const warned = this.residents.filter((r) => r.unhappy === LEAVE_DAYS - 1)
+    if (!this.visit) {
+      const kind = ATTRACTS.find((k, i) => (ctx.unlocked?.(k) ?? true) && ctx.notices(k) && !this.residents.some((r) => r.kind === k) && hash2(day, i + 1) < VISIT_CHANCE)
+      if (kind) this.visit = { kind, at: day * 24 + ARRIVES, until: day * 24 + ARRIVES + VISIT_HOURS }
+    }
+    return { left, warned, visit: this.visit }
+  }
+
+  /** whether the visitor is in the garden now */
+  visiting(now: number) {
+    return !!this.visit && now >= this.visit.at && now < this.visit.until
+  }
+
+  /** the visitor's hour: 'moveIn' when it's here and has all it wants (the page makes its card and calls moveIn),
+   * 'leave' when its time is up (it's gone), otherwise nothing */
+  tick(now: number, allMet: boolean): 'moveIn' | 'leave' | null {
+    const v = this.visit
+    if (!v || now < v.at) return null
+    if (now >= v.until) {
+      this.visit = null
+      return 'leave'
+    }
+    return allMet ? 'moveIn' : null
+  }
+
+  /** the visitor moves in as this card (false, and it leaves, if there's no room) */
+  moveIn(card: { id: number; kind: PinataKey; sex: Sex }) {
+    this.visit = null
+    return this.settle(card)
+  }
+
+  toJSON() {
+    return { residents: this.residents.map((r) => ({ ...r })), visit: this.visit && { ...this.visit }, day: this.day }
+  }
+
+  /** the garden's life from a save; what's odd is dropped */
+  load(raw: unknown) {
+    const r = (raw ?? {}) as { residents?: unknown; visit?: unknown; day?: unknown }
+    const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+    this.residents = []
+    for (const x of Array.isArray(r.residents) ? r.residents : []) {
+      if (!x || !num(x.id) || !isPinata(x.kind) || (x.sex !== 'macho' && x.sex !== 'hembra') || this.has(x.id) || !this.room) continue
+      this.residents.push({ id: x.id, kind: x.kind, sex: x.sex, unhappy: num(x.unhappy) ? Math.max(0, Math.floor(x.unhappy)) : 0, fed: x.fed !== false })
+    }
+    const v = r.visit as Partial<Visit> | null | undefined
+    this.visit = v && isPinata(v.kind) && num(v.at) && num(v.until) ? { kind: v.kind, at: v.at, until: v.until } : null
+    this.day = num(r.day) ? Math.floor(r.day) : -1
+  }
+}
