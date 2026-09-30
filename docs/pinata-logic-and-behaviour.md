@@ -264,8 +264,15 @@ cap) in every case; the park at the plot with the pickups drawn was 360–395k t
 catch 366–397k and 118–137, under the encino 350k and 93; `?bench=1` finishes in 2 minutes at 60 fps in every phase, at
 153–311k triangles and 61–104 calls, and with `&fauna=1` 267–371k and 85–120. **Found and fixed in it:** on a touch
 screen the chip's tap opened the bag and the same tap's click, aimed at the bag's backdrop, closed it; the bag now
-opens on the click. **Still to look at:** on a phone the day panel sits behind E and the chip, and the perf panel, until
-folded (P), covers the chip.
+opens on the click. **Found and fixed after review:** a message shows once and stays gone; R lets go when the window
+loses focus or the page is hidden (so the gardener can't stay frozen in the offer pose); the hands sit above the day
+panel on phones and tablets (up to 1024 px wide), where the panel's right edge and the row would otherwise overlap; and
+in a landmark zone, where the zone carries the gardener, a hand action's clock still runs, so a one-shot ends and E / G
+work there, and the held item follows the hand.
+
+**Known limits (2a-2):** inside a landmark zone the hand clips don't show (the actions still work); the comedero's maíz
+isn't drawn (the trough always looks full); a card's details lack where it was caught; the portraits are saved inside
+the deck, to split out before decks grow.
 
 ## 3. Later: alebrijes the player breeds
 

@@ -13,8 +13,9 @@
   max-width: calc(100vw - 24px);
 }
 
-/* on a phone the day panel fills the bottom left, so the hands sit above it (it is about 130 px high) */
-@media (max-width: 700px) {
+/* on a phone or a tablet the day panel reaches about 300 px in from the left and the row is 310-400 px wide, centred, so
+   below 1024 px they would overlap: the hands sit above the panel (it is about 130 px high) */
+@media (max-width: 1024px) {
   .hands {
     bottom: 140px;
   }

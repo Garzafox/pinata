@@ -113,7 +113,7 @@ export function readGarden(field: Heightfield, pieces: Placed[], now: number, bu
       }
     }
 
-  const count = { maceta: 0, arbol: 0, nopal: 0, comedero: 0 } as Record<PropKey, number>
+  const count: Record<PropKey, number> = { maceta: 0, arbol: 0, nopal: 0, nopalLiso: 0, comedero: 0 }
   const spots: Facts['spots'] = { flower: [], roost: [], feeder: [], nopal: [], treeBase: [], water: [], deep: [], sand: [], mud: [], open: [] }
   let blooms = 0
   let treesByWater = 0
@@ -137,7 +137,7 @@ export function readGarden(field: Heightfield, pieces: Placed[], now: number, bu
       if (near(v, 3)) treesByWater++
     }
     if (p.key === 'comedero') spots.feeder.push(beside(0.95))
-    if (p.key === 'nopal') spots.nopal.push(beside(0.8))
+    if (p.key === 'nopal' || p.key === 'nopalLiso') spots.nopal.push(beside(0.8))
   }
   spots.water = sample(cells.water, 24)
   spots.deep = sample(cells.deep, 16)

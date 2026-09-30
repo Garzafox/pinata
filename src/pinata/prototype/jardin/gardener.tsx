@@ -10,7 +10,9 @@
 // a lower one off an edge), playing the humans' jump clip (../humano/pose.ts JUMP) as it goes. No double jumps.
 // HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
 // (pick, throw, shake, offer) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
-// in GardenerState.hold is carried in the right hand (the rig's handR bone).
+// in GardenerState.hold is carried in the right hand (the rig's handR bone). While something carries the gardener (the
+// ride above) the action's clock still runs, so a one-shot still clears, but its clip doesn't show; the held item still
+// follows the hand.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -151,6 +153,13 @@ export function Gardener({
     const k = keys.current
     const ask = s.wantJump
     s.wantJump = false
+    // what the page put in the hand goes to the hand bone (the rig's bones exist once Dressed has mounted)
+    const hand = g.getObjectByName('handR')
+    if (hand && held.current !== (s.hold ?? null)) {
+      held.current?.removeFromParent()
+      if (s.hold) hand.add(s.hold)
+      held.current = s.hold ?? null
+    }
     if (s.ride) {
       if (s.air) {
         anim.time = s.air.base
@@ -162,16 +171,14 @@ export function Gardener({
         anim.time = s.ride.time
         anim.speed = 0
       }
+      // a hand action's clock still runs while carried (its clip doesn't show), so a one-shot clears and the feeding is free
+      if (s.act) {
+        s.act.t += dt
+        if (s.act.dur !== null && s.act.t >= s.act.dur) s.act = undefined
+      }
       g.position.copy(s.pos)
       g.rotation.y = s.yaw
       return
-    }
-    // what the page put in the hand goes to the hand bone (the rig's bones exist once Dressed has mounted)
-    const hand = g.getObjectByName('handR')
-    if (hand && held.current !== (s.hold ?? null)) {
-      held.current?.removeFromParent()
-      if (s.hold) hand.add(s.hold)
-      held.current = s.hold ?? null
     }
     // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands)
     if (s.act) s.goal = null
