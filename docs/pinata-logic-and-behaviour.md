@@ -142,6 +142,12 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
     radius, the group that owns it), kept like the news in decision 16. That way they can later grow, move or split
     once there's a population over time (days, breeding).
 
+**Built (part 1):** the brain, senses, body, herd alarms and population, with the debug panel, on
+`/prototype/parque?fauna=1` (`?brain=fsm` for the state machine); code in `src/pinata/prototype/fauna/`, tests with
+`pnpm test:fauna`. Plan: `superpowers/plans/2026-09-29-wild-pinatas-brain.md`.
+
+**Seen in the browser (2026-09-29):** conejos walked at watch from 11–13 m and flee once you're closer, running about 12 m before turning to watch; a gallo outside its territory only watches, even at 4 m, and startled it runs at you and stops at 1.1 m; a doe held food comes to 1.2 m; the state machine gives the same reactions by its rules. **Too heavy for now:** 15 piñatas are 634k of the park's ~718k triangles on a desktop, and 12 on a phone are 462k of 532k, against a budget of ~300k, so the lighter far piñatas (plan 4's level-of-detail half) come next, before feeding and fighting.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

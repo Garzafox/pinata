@@ -2269,5 +2269,5 @@ Each gets its own plan when it starts, built on this one's interfaces.
    `home` plus the kind's radius.
 4. **The new clips and cheaper piñatas** (decisions 17, 26): run, attack, hit reaction, dazed and burst for the
    three kinds with the `pinata-animal` skill, one kind at a time; bones posed less often at a distance, and simpler
-   meshes. This moves earlier if Task 9's perf numbers call for it.
+   meshes. This moves earlier if Task 9's perf numbers call for it. They did: 15 piñatas drew 634k triangles on a desktop and 12 drew 462k on a phone, so its level-of-detail half comes next.
 5. **The papelería stall and candy** (decision 19): the `pinata-building` and `pinata-human` skills.
