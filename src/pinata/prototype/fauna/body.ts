@@ -49,6 +49,8 @@ export const ROAM = 10
 const TRIES = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]
 /** how far ahead it checks the ground (m) */
 const PROBE = 0.6
+/** the widest detour (rad off its aim) fleeing, confronting and approaching take: any wider and it would step back */
+export const AHEAD = 1.3
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -56,8 +58,8 @@ function turnTo(m: Mover, heading: number, dt: number) {
   m.yaw += wrap(heading - m.yaw) * Math.min(1, dt * 6)
 }
 
-/** one step toward (tx, tz) at `speed`, round obstacles; false when boxed in or already there */
-function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number, w: MoveWorld): boolean {
+/** one step toward (tx, tz) at `speed`, round obstacles; false when boxed in or already there. skips detours wider than `maxTurn` (rad) */
+function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number, w: MoveWorld, maxTurn = Math.PI): boolean {
   const dx = tx - m.x
   const dz = tz - m.z
   const dist = Math.hypot(dx, dz)
@@ -65,6 +67,7 @@ function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number,
   const want = Math.atan2(-dz, dx)
   const step = Math.min(dist, speed * dt)
   for (const off of TRIES) {
+    if (Math.abs(off) > maxTurn) continue
     const a = want + off
     const cx = Math.cos(a)
     const sz = -Math.sin(a)
@@ -106,7 +109,7 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
       // away from the threat, a few metres ahead each step
       const ux = toFrom > 1e-3 ? (m.x - o.from.x) / toFrom : 1
       const uz = toFrom > 1e-3 ? (m.z - o.from.z) / toFrom : 0
-      m.state = stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w) ? 'run' : 'alert'
+      m.state = stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w, AHEAD) ? 'run' : 'alert'
       return
     }
     case 'confront':
@@ -117,7 +120,7 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
         return
       }
       const speed = o.intent === 'confront' ? o.run : o.walk
-      const moved = stepToward(m, o.from.x, o.from.z, Math.min(speed, (toFrom - o.keep) / Math.max(dt, 1e-3)), dt, w)
+      const moved = stepToward(m, o.from.x, o.from.z, Math.min(speed, (toFrom - o.keep) / Math.max(dt, 1e-3)), dt, w, AHEAD)
       m.state = moved ? (o.intent === 'confront' ? 'run' : 'walk') : 'alert'
       return
     }

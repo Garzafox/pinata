@@ -28,6 +28,18 @@ test('fleeing never steps off walkable ground, and slides along a wall', () => {
   assert.ok(Math.hypot(m.x, m.z) > 6, `only got ${Math.hypot(m.x, m.z)} m away`)
 })
 
+test('a cornered flight stops instead of stepping back toward the threat', () => {
+  const pen: MoveWorld = { walkable: (x, z) => x < 5 && Math.abs(z) < 1 }
+  const m = mover(4)
+  let d = Math.hypot(m.x, m.z)
+  run(m, order({ intent: 'flee' }), pen, 3, (p) => {
+    const now = Math.hypot(p.x, p.z)
+    assert.ok(now >= d - 1e-9, `stepped back to ${now} m`)
+    d = now
+  })
+  assert.equal(m.state, 'alert')
+})
+
 test('once safe it stops and looks back', () => {
   const m = mover(31)
   run(m, order({ intent: 'flee' }), open, 0.2)
