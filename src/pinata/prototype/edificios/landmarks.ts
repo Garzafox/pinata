@@ -119,35 +119,35 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: AUDITORIO_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
   artes: {
     key: 'artes',
-    name: 'Centro de las Artes · I Maqueta',
-    variant: () => import('./artes/variants/i').then((m) => m.default),
+    name: 'Centro de las Artes · L Mosaico',
+    variant: () => import('./artes/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.artes,
     fx: FX_SOURCES.artes,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./artes/variants/l/far').then((m) => m.farColor),
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
   papalote: {
     key: 'papalote',
-    name: 'Papalote Museo del Niño · I Maqueta',
-    variant: () => import('./papalote/variants/i').then((m) => m.default),
+    name: 'Papalote Museo del Niño · L Mosaico',
+    variant: () => import('./papalote/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.papalote,
     fx: FX_SOURCES.papalote,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./papalote/variants/l/far').then((m) => m.farColor),
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply texture to all of them"; not placed in the park yet)
   prieto: {
     key: 'prieto',
-    name: 'Carlos y Adolfo Prieto · I Maqueta',
-    variant: () => import('./prieto/variants/i').then((m) => m.default),
+    name: 'Carlos y Adolfo Prieto · L Mosaico',
+    variant: () => import('./prieto/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.prieto,
     fx: FX_SOURCES.prieto,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./prieto/variants/l/far').then((m) => m.farColor),
   },
 }
 

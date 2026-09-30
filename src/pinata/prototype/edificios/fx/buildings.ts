@@ -187,7 +187,7 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       parts: PARTS,
       roles: ROLES,
       light: artesLight,
-      lamps: false,
+      lamps: true,
       front: [0, 1],
     })),
   // (its night plan in its own night.ts)
@@ -196,7 +196,7 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       parts: PARTS,
       roles: ROLES,
       light: papaloteLight,
-      lamps: false,
+      lamps: true,
       front: [0, 1],
     })),
   // (its night plan in its own night.ts)
@@ -205,7 +205,7 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       parts: PARTS,
       roles: ROLES,
       light: prietoLight,
-      lamps: false,
+      lamps: true,
       front: [0, 1],
     })),
 }
