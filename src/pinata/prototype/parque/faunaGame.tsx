@@ -13,7 +13,7 @@ import { BRAINS } from '../fauna/brains'
 import { type Habitat, KINDS } from '../fauna/kinds'
 import { allRound } from '../fauna/senses'
 import { FaunaSim } from '../fauna/sim'
-import { PICK, SHAKE, THROW } from '../humano/pose'
+import { PICK, SHAKE, SOW, THROW } from '../humano/pose'
 import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
@@ -106,7 +106,7 @@ export function useFaunaGame(o: {
         // the plot's ground where it is, the park's elsewhere
         ground: (x, z) => (inField(x, z) ? plot.field.at(x, z) : world.ground(x, z)),
         comedero: plot.spots.comedero,
-        timings: { pick: PICK, throw: THROW, shake: SHAKE },
+        timings: { pick: PICK, throw: THROW, shake: SHAKE, sow: SOW },
         onCatch: (card, at) => caught.push({ card, at }),
       })
       // the benchmark runs at noon

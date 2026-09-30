@@ -528,6 +528,9 @@ export const PICK = { reach: 0.38, grab: 0.48, end: 0.95 } as const
 export const THROW = { wind: 0.3, release: 0.46, end: 0.9 } as const
 /** The shake: both hands on the trunk, three shoves in `dur` (s); the fruit drops when it ends. */
 export const SHAKE = { dur: 0.9, shoves: 3 } as const
+/** Sowing's timeline (s): down on bent knees by `kneel` with the seeds in the closed right hand, the hand pressed into
+ * the soil and opened at `plant` (the seeds go in there), and up again by `end`. Played once. */
+export const SOW = { kneel: 0.4, plant: 0.75, end: 1.25 } as const
 
 /** a keyed one-shot: from STAND through `keys` and back, clamped (not looped) to `end`, each bone scaled by its group */
 function keyed(keys: JumpKey[], ease: ((x: number) => number)[], t: number, a: Amounts): Pose {
@@ -615,6 +618,32 @@ export function shakePose(t: number, a: Amounts): Pose {
   return { rot, curl: { R: 0.7 * a.hands, L: 0.7 * a.hands }, lift: [0, y * a.legs, 0] }
 }
 
+// sowing: lower than a pick-up, knees wide, the back bowed and the head down to the tile, the right hand low and forward
+// in a fist; then pressed a little further in and opened; held there a moment before standing
+const SOW_DOWN: JumpKey = (() => {
+  const rot: Record<string, Euler3> = {
+    spine: [0, 0, -0.5],
+    chest: [0, 0, -0.3],
+    neck: [0, 0, 0.15],
+    head: [0, 0, 0.3],
+    upperarmR: [0.15, 0, 0.75],
+    forearmR: [0, 0, 0.45],
+    handR: [0, 0, -0.1],
+    upperarmL: [-0.45, 0, 0.35],
+    forearmL: [0, 0, 0.7],
+  }
+  return { at: SOW.kneel, rot, curl: 0.8, y: squat(rot, 1.1, 0.4, 0.2) }
+})()
+const SOW_PRESS: JumpKey = { ...SOW_DOWN, at: SOW.plant, rot: { ...SOW_DOWN.rot, upperarmR: [0.15, 0, 0.95], forearmR: [0, 0, 0.3] }, curl: 0.05 }
+const SOW_KEYS: JumpKey[] = [STAND, SOW_DOWN, SOW_PRESS, { ...SOW_PRESS, at: SOW.plant + 0.15 }, { ...STAND, at: SOW.end }]
+const SOW_EASE = [easeInOut, easeInOut, easeInOut, easeInOut]
+
+/** Kneeling to sow on the tile ahead: down with the seeds in the right fist, pressed in and let go, up again (SOW's
+ * timeline, played once). */
+export function sowPose(t: number, a: Amounts): Pose {
+  return keyed(SOW_KEYS, SOW_EASE, t, a)
+}
+
 /** Holding food out in the right hand at arm's length, the palm up, standing still and breathing, the rest idle. */
 export function offerPose(t: number, a: Amounts): Pose {
   const idle = idlePose(t, a)
@@ -667,10 +696,11 @@ export const CLIPS = {
   throw: throwPose,
   shake: shakePose,
   offer: offerPose,
+  sow: sowPose,
 } as const
 /** the clips the stages' ?clip= offers; the jump and the gardener's hand clips play wherever CLIPS is looked up
  * (Dressed), driven by a walker */
-export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer'>
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow'>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()

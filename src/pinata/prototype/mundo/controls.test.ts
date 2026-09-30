@@ -50,3 +50,21 @@ test('an emptied stack leaves the hand empty', () => {
   assert.equal(handOf(bag, 'carta'), 'carta')
   assert.equal(handOf(bag, null), null)
 })
+
+test('with seeds in hand, E sows the free tile ahead before picking anything up', () => {
+  const c = ctx({ hand: 'semillaMaiz', sow: { tx: 3, tz: 4, x: 0.9, z: 0 }, pickups: [{ id: 'p', x: 0.2, z: 0 }] })
+  assert.deepEqual(chooseE(c), { kind: 'sow', tx: 3, tz: 4 })
+  assert.deepEqual(chooseE({ ...c, hand: 'maiz' }), { kind: 'pick', id: 'p' })
+  assert.deepEqual(chooseE({ ...c, sow: null }), { kind: 'pick', id: 'p' })
+})
+
+test('a ripe crop that gives food comes after pickups and before the comedero; a flower in bloom after the comedero', () => {
+  const comedero = { x: 1, z: 0, left: 3 }
+  const carrot = { id: 5, x: 1.2, z: 0, food: true }
+  const flower = { id: 6, x: 0.4, z: 0, food: false }
+  assert.deepEqual(chooseE(ctx({ pickups: [{ id: 'p', x: 1, z: 0 }], crops: [carrot], comedero })), { kind: 'pick', id: 'p' })
+  assert.deepEqual(chooseE(ctx({ crops: [flower, carrot], comedero })), { kind: 'harvest', id: 5 })
+  assert.deepEqual(chooseE(ctx({ crops: [flower], comedero })), { kind: 'comedero' })
+  assert.deepEqual(chooseE(ctx({ crops: [flower], comedero: { ...comedero, left: 0 } })), { kind: 'harvest', id: 6 })
+  assert.equal(chooseE(ctx({ crops: [{ ...carrot, x: REACH.harvest + 0.5 }] })), null)
+})

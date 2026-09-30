@@ -7,12 +7,13 @@ import { FaunaSim } from '../fauna/sim.ts'
 import { TAME } from '../fauna/trust.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
+import { GardenPlot } from './garden.ts'
 import { Feeding, type FeedingGame, type HandTimings } from './feeding.ts'
 import { SEEDS, addItem } from './items.ts'
 import { COMEDERO, Partida } from './partida.ts'
 import { Pickups } from './pickups.ts'
 
-const TIMINGS: HandTimings = { pick: { grab: 0.48, end: 0.95 }, throw: { release: 0.46, end: 0.9 }, shake: { dur: 0.9 } }
+const TIMINGS: HandTimings = { pick: { grab: 0.48, end: 0.95 }, throw: { release: 0.46, end: 0.9 }, shake: { dur: 0.9 }, sow: { plant: 0.75, end: 1.25 } }
 const meadow: Ground = { walkable: () => true, habitat: () => null }
 // an encino at (3, 0), 6 m tall
 const trees = [3, 0, 1, 6]
@@ -187,4 +188,65 @@ test('R held, then E or G, lowers the offer while the one-shot plays and re-rais
   f.holdR(false)
   assert.equal(f.offering, false)
   assert.equal(sim.offering, false)
+})
+
+/** a garden on dry ground, its clock at `clock.now` game hours */
+function withGarden() {
+  const clock = { now: 8 }
+  const plot = new GardenPlot({ dry: () => true })
+  const t = game({ garden: { plot, now: () => clock.now } })
+  t.f.game.pickups.take('tuna:0')
+  return { ...t, plot, clock }
+}
+
+test('E with seeds in hand kneels and sows the tile ahead at the planting, spending one seed', () => {
+  const { f, partida, plot } = withGarden()
+  f.choose('semillaZanahoria')
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'sow')
+  run(f, TIMINGS.sow.plant - 0.05)
+  assert.equal(plot.crops.length, 0)
+  run(f, 0.1)
+  assert.deepEqual(plot.crops.map((c) => [c.kind, c.tx, c.tz, c.at]), [['zanahoria', 10, 10, 8]])
+  assert.equal(partida.bag.semillaZanahoria, 4)
+  assert.equal(f.said, 'Sowed zanahoria')
+  run(f, TIMINGS.sow.end)
+  // the tile ahead is taken now: E picks up nothing and sows nothing
+  f.pressE()
+  assert.equal(f.said, 'Nothing within reach')
+  assert.equal(partida.bag.semillaZanahoria, 4)
+})
+
+test('E by a ripe crop harvests it at the grab: its food and seeds in the bag, the tile free again', () => {
+  const { f, partida, plot, clock } = withGarden()
+  const c = plot.sow('maiz', 11, 10, 8)!
+  f.game.gardener.pos.x = 0.5
+  f.pressE()
+  assert.equal(f.said, 'Nothing within reach')
+  clock.now = 8 + 72
+  const before = partida.bag.semillaMaiz
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'pick')
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.equal(partida.bag.maiz, 4)
+  assert.ok(partida.bag.semillaMaiz - before >= 1)
+  assert.equal(plot.cropAt(c.tx, c.tz), null)
+  assert.ok(f.flights.some((x) => x.item === 'maiz'))
+})
+
+test('a cempasúchil in bloom gives only its seeds, and without a garden E never sows', () => {
+  const { f, partida, plot, clock } = withGarden()
+  plot.sow('cempasuchil', 11, 10, 8)
+  f.game.gardener.pos.x = 0.5
+  clock.now = 8 + 24
+  const before = partida.bag.semillaCempasuchil
+  f.pressE()
+  run(f, TIMINGS.pick.grab + 0.05)
+  assert.ok(partida.bag.semillaCempasuchil > before)
+  assert.equal(plot.crops.length, 0)
+  const plain = game()
+  plain.f.game.pickups.take('tuna:0')
+  plain.f.choose('semillaMaiz')
+  plain.f.pressE()
+  assert.equal(plain.f.said, 'Nothing within reach')
 })

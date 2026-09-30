@@ -1,5 +1,5 @@
 // PROTOTYPE tooling — Node checks for the humans' clips (humano/pose.ts): the gardener's hand clips (pick, throw,
-// shake, offer) start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN.
+// shake, offer, sow) start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN.
 // Loads the TypeScript through Vite, as scripts/vestidor/check.mjs does. usage: node scripts/humano/check.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -25,10 +25,10 @@ try {
   const standing = P.CLIPS.jump(0, A)
 
   await check('the hand clips are registered', () => {
-    for (const k of ['pick', 'throw', 'shake', 'offer']) assert.equal(typeof P.CLIPS[k], 'function', k)
+    for (const k of ['pick', 'throw', 'shake', 'offer', 'sow']) assert.equal(typeof P.CLIPS[k], 'function', k)
   })
-  await check('pick and throw start and end standing, and hold their last pose past the end', () => {
-    for (const [k, T] of [['pick', P.PICK], ['throw', P.THROW]]) {
+  await check('pick, throw and sow start and end standing, and hold their last pose past the end', () => {
+    for (const [k, T] of [['pick', P.PICK], ['throw', P.THROW], ['sow', P.SOW]]) {
       assert.ok(same(P.CLIPS[k](0, A), standing), `${k} at 0`)
       assert.ok(same(P.CLIPS[k](T.end, A), P.CLIPS[k](T.end + 5, A)), `${k} held`)
       assert.ok(Math.abs(P.CLIPS[k](T.end, A).lift[1]) < 1e-9, `${k} ends upright`)
@@ -52,11 +52,18 @@ try {
     assert.ok(same(a, b))
     assert.ok(a.rot.upperarmR[2] > 1.1 && a.rot.upperarmL[2] > 1.1)
   })
+  await check('sow kneels lower than a pick-up with the seeds in a fist, and opens the hand at the plant', () => {
+    const down = P.CLIPS.sow(P.SOW.kneel, A)
+    assert.ok(down.lift[1] < P.CLIPS.pick(P.PICK.reach, A).lift[1], `drop ${down.lift[1]}`)
+    assert.ok(down.curl.R > 0.7)
+    assert.ok(P.CLIPS.sow(P.SOW.plant, A).curl.R < 0.1)
+    assert.ok(P.SOW.kneel < P.SOW.plant && P.SOW.plant < P.SOW.end)
+  })
   await check('offer holds the right arm out forward', () => {
     for (const t of [0, 1.3, 7]) assert.ok(P.CLIPS.offer(t, A).rot.upperarmR[2] > 1)
   })
   await check('no knee bends backwards and nothing is NaN, all through every hand clip', () => {
-    for (const k of ['pick', 'throw', 'shake', 'offer'])
+    for (const k of ['pick', 'throw', 'shake', 'offer', 'sow'])
       for (let t = 0; t <= 2; t += 0.01) {
         const p = P.CLIPS[k](t, A)
         assert.ok(finite(p), `${k} at ${t}`)

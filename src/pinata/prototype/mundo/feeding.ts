@@ -1,32 +1,37 @@
-// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49 and 54):
+// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54 and 69):
 // what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
-// throws a blank card at a tame piñata, picks up what lies there, takes the comedero's maíz, or shakes a food tree;
-// G throws the food in hand ahead; R, held, holds it out; Q cycles what's in the hand. Each plays its hand clip on the
-// gardener (GardenerState.act) and takes effect at its moment in the clip — the grab, the release, the shake's end —
-// with the things flying meanwhile (motion.ts): picked-up food hopping to the hand, thrown food arcing out, shaken fruit
-// falling from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the gardener and
-// the ground in, and draws `flights` and what's `hidden`.
+// throws a blank card at a tame piñata, sows the seeds in hand on the garden's free tile ahead, picks up what lies
+// there, harvests a ripe crop, takes the comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R,
+// held, holds it out; Q cycles what's in the hand. Each plays its hand clip on the gardener (GardenerState.act) and takes
+// effect at its moment in the clip — the grab, the release, the planting, the shake's end — with the things flying
+// meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit falling
+// from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the gardener, the ground
+// and the garden in, and draws `flights` and what's `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import { TAME } from '../fauna/trust.ts'
-import { THROW_DIST, chooseE, cycleHand, handOf } from './controls.ts'
-import { type ItemKey, STACK, addItem, isFood, takeItem } from './items.ts'
+import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
+import { CROPS, CROP_OF, ripe } from './crops.ts'
+import type { GardenPlot } from './garden.ts'
+import { ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
+import { tileCentre, tileOf } from '../jardin/grid.ts'
 import { type Flight, type P3, fall, hop, step, toss } from './motion.ts'
 import type { Partida } from './partida.ts'
 import { type Pickups, TREE_FOOD, TREE_KINDS } from './pickups.ts'
 
-/** the hand clips' moments (s), from ../humano/pose.ts PICK, THROW and SHAKE */
+/** the hand clips' moments (s), from ../humano/pose.ts PICK, THROW, SHAKE and SOW */
 export interface HandTimings {
   pick: { grab: number; end: number }
   throw: { release: number; end: number }
   shake: { dur: number }
+  sow: { plant: number; end: number }
 }
 
 /** the gardener as the hands see it (jardin/gardener.tsx GardenerState) */
 export interface Hands {
   pos: P3
   yaw: number
-  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer'; t: number; dur: number | null }
+  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer' | 'sow'; t: number; dur: number | null }
 }
 
 export interface FeedingGame {
@@ -38,6 +43,8 @@ export interface FeedingGame {
   /** the plot's comedero, if the plot has one */
   comedero: { x: number; z: number } | null
   timings: HandTimings
+  /** the garden to sow and harvest in, and the time on its clock (game hours); none: no sowing or harvesting */
+  garden?: { plot: GardenPlot; now: () => number } | null
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -98,7 +105,7 @@ export class Feeding {
     g.yaw = Math.atan2(-(z - g.pos.z), x - g.pos.x)
   }
 
-  act(clip: 'pick' | 'throw' | 'shake', dur: number, at: number, run: () => void) {
+  act(clip: 'pick' | 'throw' | 'shake' | 'sow', dur: number, at: number, run: () => void) {
     this.offering = false
     this.sync()
     this.game.gardener.act = { clip, t: 0, dur }
@@ -124,6 +131,14 @@ export class Feeding {
       const z = T[t * 4 + 1]!
       if (Math.abs(x - at.x) < 3 && Math.abs(z - at.z) < 3) trees.push({ x, z, t })
     }
+    const garden = this.game.garden
+    const now = garden?.now() ?? 0
+    // the garden's ripe crops near, and the free tile ahead if seeds are in hand
+    const crops = (garden?.plot.crops ?? [])
+      .filter((c) => ripe(c, now) && Math.abs(tileCentre(c.tx) - at.x) < 3 && Math.abs(tileCentre(c.tz) - at.z) < 3)
+      .map((c) => ({ id: c.id, x: tileCentre(c.tx), z: tileCentre(c.tz), food: CROPS[c.kind].food !== null }))
+    const ahead = { tx: tileOf(at.x + Math.cos(g.yaw) * SOW_AHEAD), tz: tileOf(at.z - Math.sin(g.yaw) * SOW_AHEAD) }
+    const sow = garden && this.hand && isSeed(this.hand) && garden.plot.free(ahead.tx, ahead.tz) ? { ...ahead, x: tileCentre(ahead.tx), z: tileCentre(ahead.tz) } : null
     const a = chooseE({
       at,
       hand: this.hand,
@@ -131,6 +146,8 @@ export class Feeding {
       tame: sim.wilds.filter((w) => w.trust >= TAME).map((w) => ({ id: w.id, x: w.x, z: w.z })),
       trees,
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
+      crops,
+      sow,
     })
     if (!a) {
       this.say('Nothing within reach')
@@ -147,6 +164,35 @@ export class Feeding {
         } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
         this.hand = handOf(partida.bag, this.hand)
         this.sync()
+      })
+    } else if (a.kind === 'sow') {
+      const seed = this.hand
+      if (!garden || !seed || !isSeed(seed)) return
+      this.face(tileCentre(a.tx), tileCentre(a.tz))
+      this.act('sow', timings.sow.end, timings.sow.plant, () => {
+        // the seed is spent only if it goes in (the tile may have been taken meanwhile)
+        if (!takeItem(partida.bag, seed)) return this.say('No seeds left')
+        const c = garden.plot.sow(CROP_OF[seed], a.tx, a.tz, garden.now())
+        if (!c) {
+          addItem(partida.bag, seed)
+          this.say('Something is there already')
+        } else this.say(`Sowed ${CROPS[c.kind].name.toLowerCase()}`)
+        this.hand = handOf(partida.bag, seed)
+        this.sync()
+      })
+    } else if (a.kind === 'harvest') {
+      const c = garden!.plot.crops.find((q) => q.id === a.id)!
+      const x = tileCentre(c.tx)
+      const z = tileCentre(c.tz)
+      this.face(x, z)
+      this.act('pick', timings.pick.end, timings.pick.grab, () => {
+        const h = garden!.plot.harvest(a.id, garden!.now())
+        if (!h) return this.say('Not ripe yet')
+        const got = h.food ? addItem(partida.bag, h.food, h.n) : 0
+        const seeds = addItem(partida.bag, h.seed, h.seeds)
+        const full = got < h.n || seeds < h.seeds ? ' (the bag is full)' : ''
+        this.say(h.food ? `Harvested ${got} ${h.food}, ${seeds} ${ITEM_INFO[h.seed].name.toLowerCase()}${full}` : `${seeds} ${ITEM_INFO[h.seed].name.toLowerCase()}${full}`)
+        this.fly(h.food ?? h.seed, hop({ x, y: this.game.ground(x, z), z }, this.handAt()))
       })
     } else if (a.kind === 'pick') {
       const p = pickups.near(at.x, at.z, 2).find((q) => q.id === a.id)!

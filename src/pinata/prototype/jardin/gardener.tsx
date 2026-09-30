@@ -9,7 +9,7 @@
 // in the air as on the ground; it lands on whatever floor the world's `air` gives under it (a ledge it has cleared, or
 // a lower one off an edge), playing the humans' jump clip (../humano/pose.ts JUMP) as it goes. No double jumps.
 // HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
-// (pick, throw, shake, offer) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
+// (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). While something carries the gardener (the
 // ride above) the action's clock still runs, so a one-shot still clears, but its clip doesn't show; the held item still
 // follows the hand.
@@ -66,7 +66,7 @@ export interface GardenerState {
   air?: Jumping
   /** a hand action under way: it stands still and plays `clip` on the action's clock `t` (s); a one-shot ends at `dur`
    *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it */
-  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer'; t: number; dur: number | null }
+  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer' | 'sow'; t: number; dur: number | null }
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
   hold?: THREE.Object3D | null
 }
