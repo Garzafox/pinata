@@ -1,12 +1,12 @@
-// PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54 and 69),
-// as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame piñata,
-// sow the seeds in hand on the free tile ahead, pick up what's lying there, harvest a ripe crop, take the comedero's
-// maíz, or shake a tree that bears food); Q cycles what's in the hand through what the bag holds. R (hold out) and G
-// (throw) need no choosing.
+// PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 62 and
+// 69), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame
+// piñata, fold a piñata living in the garden back into its card with an empty hand, sow the seeds in hand on the free
+// tile ahead, pick up what's lying there, harvest a ripe crop, take the comedero's maíz, or shake a tree that bears
+// food); Q cycles what's in the hand through what the bag holds. R (hold out) and G (throw) need no choosing.
 import { type Bag, ITEMS, type ItemKey, isSeed } from './items.ts'
 
 /** how near things must be for E (m) */
-export const REACH = { pick: 1.5, harvest: 1.5, comedero: 1.5, shake: 2, catch: 3 }
+export const REACH = { pick: 1.5, harvest: 1.5, comedero: 1.5, shake: 2, catch: 3, fold: 1.5 }
 /** how far ahead a throw lands (m) */
 export const THROW_DIST = 4
 /** how far ahead of the gardener seeds go in (m): the tile under that point */
@@ -33,10 +33,13 @@ export interface ReachCtx {
   crops?: readonly (Near & { id: number; food: boolean })[]
   /** the free tile of the plot ahead of the gardener, if there is one */
   sow?: (Near & { tx: number; tz: number }) | null
+  /** the piñatas living in the garden, by their card's id */
+  residents?: readonly (Near & { id: number })[]
 }
 
 export type Action =
   | { kind: 'catch'; id: number }
+  | { kind: 'fold'; id: number }
   | { kind: 'sow'; tx: number; tz: number }
   | { kind: 'pick'; id: string }
   | { kind: 'harvest'; id: number }
@@ -59,12 +62,17 @@ function nearest<T extends Near>(from: Near, list: readonly T[], reach: number):
 }
 
 /** what E does here, or null for nothing in reach: a card thrown at a tame piñata first (with a blank card in hand),
- * the seeds sown on the free tile ahead (with seeds in hand), then the nearest pickup, the nearest ripe crop that gives
- * food, the comedero's maíz, a cempasúchil in bloom (last: harvesting it takes the flower), the nearest food tree */
+ * a resident folded back into its card (with nothing in hand), the seeds sown on the free tile ahead (with seeds in
+ * hand), then the nearest pickup, the nearest ripe crop that gives food, the comedero's maíz, a cempasúchil in bloom
+ * (last: harvesting it takes the flower), the nearest food tree */
 export function chooseE(c: ReachCtx): Action | null {
   if (c.hand === 'carta') {
     const w = nearest(c.at, c.tame, REACH.catch)
     if (w) return { kind: 'catch', id: w.id }
+  }
+  if (c.hand === null) {
+    const r = nearest(c.at, c.residents ?? [], REACH.fold)
+    if (r) return { kind: 'fold', id: r.id }
   }
   if (c.sow && c.hand && isSeed(c.hand)) return { kind: 'sow', tx: c.sow.tx, tz: c.sow.tz }
   const p = nearest(c.at, c.pickups, REACH.pick)

@@ -1,12 +1,13 @@
 // PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54 and 69):
 // what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
-// throws a blank card at a tame piñata, sows the seeds in hand on the garden's free tile ahead, picks up what lies
-// there, harvests a ripe crop, takes the comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R,
-// held, holds it out; Q cycles what's in the hand. Each plays its hand clip on the gardener (GardenerState.act) and takes
-// effect at its moment in the clip — the grab, the release, the planting, the shake's end — with the things flying
-// meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit falling
-// from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the gardener, the ground
-// and the garden in, and draws `flights` and what's `hidden`.
+// throws a blank card at a tame piñata, folds a piñata living in the garden back into its card (with nothing in hand),
+// sows the seeds in hand on the garden's free tile ahead, picks up what lies there, harvests a ripe crop, takes the
+// comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out; Q cycles what's in
+// the hand. Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment in the clip — the
+// grab, the release, the planting, the shake's end — with the things flying meanwhile (motion.ts): picked-up food and a
+// harvest hopping to the hand, thrown food arcing out, shaken fruit falling from the crown (hidden where it will lie until
+// it lands). Pure: the page passes the timings, the gardener, the ground and the garden in, and draws `flights` and what's
+// `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import { TAME } from '../fauna/trust.ts'
@@ -45,6 +46,8 @@ export interface FeedingGame {
   timings: HandTimings
   /** the garden to sow and harvest in, and the time on its clock (game hours); none: no sowing or harvesting */
   garden?: { plot: GardenPlot; now: () => number } | null
+  /** the piñatas living in the garden and where they are, and folding one back into its card (none: nothing to fold) */
+  residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => void } | null
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -148,6 +151,7 @@ export class Feeding {
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
       crops,
       sow,
+      residents: this.game.residents?.near() ?? [],
     })
     if (!a) {
       this.say('Nothing within reach')
@@ -164,6 +168,13 @@ export class Feeding {
         } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
         this.hand = handOf(partida.bag, this.hand)
         this.sync()
+      })
+    } else if (a.kind === 'fold') {
+      const r = this.game.residents!.near().find((x) => x.id === a.id)!
+      this.face(r.x, r.z)
+      this.act('pick', timings.pick.end, timings.pick.grab, () => {
+        this.game.residents!.fold(a.id)
+        this.say('Back in the deck')
       })
     } else if (a.kind === 'sow') {
       const seed = this.hand

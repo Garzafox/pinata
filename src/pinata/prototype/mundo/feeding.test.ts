@@ -291,3 +291,17 @@ test('a cempasúchil in bloom gives only its seeds, and without a garden E never
   plain.f.pressE()
   assert.equal(plain.f.said, 'Nothing within reach')
 })
+
+test('E with nothing in hand by a resident plays the pick and folds it back into its card at the grab', () => {
+  const folded: number[] = []
+  const { f } = game({ residents: { near: () => [{ id: 12, x: 1, z: 0 }], fold: (id) => folded.push(id) } })
+  f.game.pickups.take('tuna:0')
+  f.choose(null)
+  f.pressE()
+  assert.equal(f.game.gardener.act?.clip, 'pick')
+  run(f, TIMINGS.pick.grab - 0.05)
+  assert.deepEqual(folded, [])
+  run(f, 0.1)
+  assert.deepEqual(folded, [12])
+  assert.equal(f.said, 'Back in the deck')
+})

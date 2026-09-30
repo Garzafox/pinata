@@ -68,3 +68,10 @@ test('a ripe crop that gives food comes after pickups and before the comedero; a
   assert.deepEqual(chooseE(ctx({ crops: [flower], comedero: { ...comedero, left: 0 } })), { kind: 'harvest', id: 6 })
   assert.equal(chooseE(ctx({ crops: [{ ...carrot, x: REACH.harvest + 0.5 }] })), null)
 })
+
+test('with nothing in hand, E folds the nearest piñata living in the garden back into its card', () => {
+  const c = ctx({ residents: [{ id: 8, x: 1.2, z: 0 }, { id: 9, x: 0.6, z: 0 }], pickups: [{ id: 'p', x: 0.2, z: 0 }] })
+  assert.deepEqual(chooseE(c), { kind: 'fold', id: 9 })
+  assert.deepEqual(chooseE({ ...c, hand: 'maiz' }), { kind: 'pick', id: 'p' })
+  assert.deepEqual(chooseE({ ...c, residents: [{ id: 8, x: REACH.fold + 0.5, z: 0 }] }), { kind: 'pick', id: 'p' })
+})
