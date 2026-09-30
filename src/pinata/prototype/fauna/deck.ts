@@ -1,7 +1,7 @@
 // PROTOTYPE — the Lotería deck (docs/pinata-logic-and-behaviour.md, decisions 11, 37, 50 and 60): a caught piñata, or
 // one that moved into the garden, becomes a card with its kind's number (clear of the traditional deck's 1–54), its
 // name in Spanish by sex, and that individual's level, genes and where and when it was caught (or moved in). Catching
-// takes a blank card from the bag.
+// takes a blank card from the bag. A resident beaten out of the garden rests in its card until the next day (decision 94).
 import { type Bag, takeItem } from '../mundo/items.ts'
 import type { Sex } from './kinds.ts'
 import { PINATAS, type PinataKey, isPinata } from './pinatas.ts'
@@ -20,6 +20,8 @@ export interface Card {
   caught: { day: number; x: number; z: number }
   /** its portrait for the card (an image data URL, rendered from its own model when it was caught) */
   portrait?: string
+  /** beaten out of the garden, it rests until this game day: it can't be sent back to the garden before then */
+  rest?: number
 }
 
 /** each kind's Lotería number */
@@ -34,17 +36,18 @@ export function newCard(id: number, kind: PinataKey, sex: Sex, genes: Genes, day
 
 export const makeCard = (c: Caught, day: number): Card => newCard(c.id, c.kind, c.sex, c.genes, day, c.x, c.z, c.level)
 
-export type CatchResult = { ok: true; card: Card } | { ok: false; why: 'no-card' | 'not-ready' }
+export type CatchResult = { ok: true; card: Card; fought: boolean } | { ok: false; why: 'no-card' | 'not-ready' }
 
-/** throws a blank card at piñata `id`: caught if it's tame and in reach and the bag has a card */
-export function tryCatch(sim: FaunaSim, bag: Bag, deck: Card[], id: number, day: number): CatchResult {
+/** a blank card meets piñata `id`: caught if it's tame or dazed and within `reach` (E's by default) and the bag has a
+ * card; `fought`: it was dazed in a fight */
+export function tryCatch(sim: FaunaSim, bag: Bag, deck: Card[], id: number, day: number, reach?: number): CatchResult {
   if (bag.carta < 1) return { ok: false, why: 'no-card' }
-  const caught = sim.catch(id)
+  const caught = sim.catch(id, reach)
   if (!caught) return { ok: false, why: 'not-ready' }
   takeItem(bag, 'carta')
   const card = makeCard(caught, day)
   deck.push(card)
-  return { ok: true, card }
+  return { ok: true, card, fought: caught.fought }
 }
 
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
@@ -69,7 +72,8 @@ export function normalizeDeck(raw: unknown): Card[] {
     const portrait = typeof c.portrait === 'string' && c.portrait.startsWith('data:image/') ? c.portrait : undefined
     const kind = c.kind as PinataKey
     const level = num(c.level) && c.level >= 1 ? Math.floor(c.level) : 1
-    out.push({ id: c.id, kind, sex: c.sex, level, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
+    const rest = num(c.rest) ? { rest: Math.floor(c.rest) } : {}
+    out.push({ id: c.id, kind, sex: c.sex, level, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}), ...rest })
   }
   return out
 }

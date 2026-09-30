@@ -108,7 +108,7 @@ test('R held holds the food out (the simulation offers it), and letting go stops
 
 test('R holds out nothing that is not a food, and an emptied stack stops the offer', () => {
   const { f, partida, sim } = game()
-  f.choose('carta')
+  f.choose('semillaMaiz')
   f.holdR(true)
   assert.equal(sim.offering, false)
   addItem(partida.bag, 'bellota', 1)
@@ -221,6 +221,8 @@ test('Q cycles through what the bag holds; nothing within reach says so', () => 
   f.game.pickups.take('tuna:0')
   for (const k of SEEDS) partida.bag[k] = 0
   addItem(partida.bag, 'trebol', 1)
+  f.cycle()
+  assert.equal(f.hand, 'bate')
   f.cycle()
   assert.equal(f.hand, 'trebol')
   f.cycle()
@@ -359,4 +361,58 @@ test('if a resident goes off while E is folding, the message is different', () =
   run(f, TIMINGS.pick.grab + 0.05)
   assert.equal(called, true)
   assert.equal(f.said, 'It went off')
+})
+
+test('X swaps straight to the bat and back to what was held; the piñatas see the bat', () => {
+  const { f, sim } = game()
+  f.choose('carta')
+  f.swapBat()
+  assert.equal(f.hand, 'bate')
+  assert.equal(sim.hand, 'bat')
+  f.swapBat()
+  assert.equal(f.hand, 'carta')
+  assert.equal(sim.hand, null)
+})
+
+test('E with a card by a dazed piñata catches it: a catch and a win', () => {
+  const earned: string[] = []
+  const { f, partida, sim } = game({ xp: (w) => void earned.push(w) })
+  const w = sim.population.add(KINDS.gallo, { x: 2, z: 0 })
+  run(f, 0.1)
+  w.dazed = 2
+  f.game.pickups.take('tuna:0')
+  f.choose('carta')
+  f.pressE()
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.equal(partida.deck.length, 1)
+  assert.deepEqual(earned, ['catch', 'fightWin'])
+})
+
+test('R throws a card straight ahead: it catches the dazed piñata on its line, and a miss spends it', () => {
+  const { f, partida, sim } = game()
+  const w = sim.population.add(KINDS.gallo, { x: 6, z: 0 })
+  run(f, 0.1)
+  w.dazed = 5
+  f.choose('carta')
+  f.holdR(true)
+  assert.equal(f.game.gardener.act?.clip, 'throw')
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.equal(partida.deck.length, 1)
+  assert.equal(partida.bag.carta, 4)
+  assert.ok(f.flights.some((x) => x.item === 'carta'))
+  run(f, 1)
+  // nothing on its line now: the card flies and is spent
+  f.holdR(true)
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.equal(partida.bag.carta, 3)
+  assert.equal(partida.deck.length, 1)
+  assert.match(f.said, /spent/)
+  run(f, 1)
+  // a piñata on its line that is neither tame nor dazed shrugs it off: spent too
+  sim.population.add(KINDS.gallo, { x: 4, z: 0 })
+  run(f, 0.05)
+  f.holdR(true)
+  run(f, TIMINGS.throw.release + 0.05)
+  assert.equal(partida.bag.carta, 2)
+  assert.equal(partida.deck.length, 1)
 })

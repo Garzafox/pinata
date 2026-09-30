@@ -79,3 +79,13 @@ test("a garden kind's card is kept from a save, with its number and name", () =>
   assert.equal(c!.number, 61)
   assert.equal(c!.name, 'La Tortuga')
 })
+
+test('a card resting after a beating keeps its day of rest from a save', () => {
+  const genes = KINDS.gallo.base
+  const [c, d] = normalizeDeck([
+    { id: 1, kind: 'gallo', sex: 'macho', genes, caught: { day: 0, x: 0, z: 0 }, rest: 4 },
+    { id: 2, kind: 'gallo', sex: 'macho', genes, caught: { day: 0, x: 0, z: 0 }, rest: 'soon' },
+  ])
+  assert.equal(c!.rest, 4)
+  assert.equal(d!.rest, undefined)
+})

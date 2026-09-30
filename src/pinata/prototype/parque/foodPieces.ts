@@ -2,8 +2,8 @@
 // pinata-logic-and-behaviour.md, decisions 32, 33 and 36), each a geometry and a material to draw by the dozen
 // instanced, lying on the ground (base at y = 0): the encino's bellota and the palo verde's pod from the park's own
 // trees (../arboles/pieces/fruit.ts); a tuna, a sprig of trébol, an ear of maíz and a zanahoria in the same tile-mosaic
-// paper; a blank Lotería card; and a paper pouch of seeds for each crop, its picture on the front. Built once each, on
-// first use, and shown at SCALE of their built size.
+// paper; a blank Lotería card; a paper pouch of seeds for each crop, its picture on the front; and the gardener's wooden
+// bat. Built once each, on first use, and shown at SCALE of their built size.
 import * as THREE from 'three'
 import { cell, paperPiece } from '../arboles/pieces/kit'
 import { fruit } from '../arboles/pieces/fruit'
@@ -18,6 +18,7 @@ export interface FoodPiece {
 /** each piece's size in the park, as a factor of its built size: a pickup reads from where the gardener stands, and
  *  the bellota and pod (built at ×3 of life already) stay a little under the trees' falling fruit */
 export const SCALE: Record<ItemKey, number> = {
+  bate: 1,
   bellota: 1.8,
   semillas: 2,
   tuna: 2.2,
@@ -132,12 +133,38 @@ function sobre(plant: string, crop: string): FoodPiece {
   return { geometry, material: new THREE.MeshStandardMaterial({ map, roughness: 0.95 }) }
 }
 
+/** the wooden bat (decision 87): a knob at the butt, a slim handle wrapped in red paper where the fists hold it,
+ *  swelling to the barrel, a band of pink paper near its end. Its origin is the right fist's grip, the handle running up
+ *  +y, so it sits in the hand as the axe does (../arboles/axe.ts AXE_GRIP); BAT_TIP is how far up the barrel ends. */
+export const BAT_TIP = 0.74
+function bate(): FoodPiece {
+  const knob = ellipsoid('wrap', [0, -0.13, 0], [0.026, 0.014, 0.026], 0.006)
+  const body = tube('wood', [[0, -0.13, 0], [0, 0.2, 0], [0, BAT_TIP - 0.03, 0]], [0.016, 0.019, 0.037], 0.012)
+  const end = ellipsoid('wood', [0, BAT_TIP - 0.03, 0], [0.037, 0.03, 0.037], 0.01)
+  const m = paperPiece([knob, body, end], {
+    min: [-0.06, -0.17, -0.06],
+    max: [0.06, BAT_TIP + 0.03, 0.06],
+    h: 0.005,
+    budget: 420,
+    colors: { wood: '#d9a86a', grain: '#b98449', wrap: '#d7263d', wrap2: '#a81830', band: '#ff6fa8' },
+    vox: 0.004,
+    tile: [0.012, 0.016],
+    regionOf: (p) => {
+      if (p[1] < 0.08) return Math.floor((p[1] + Math.atan2(p[2], p[0]) * 0.01) / 0.012) % 2 ? 'wrap' : 'wrap2'
+      if (p[1] > 0.52 && p[1] < 0.57) return 'band'
+      return cell(Math.floor(p[0] / 0.01), Math.floor(p[1] / 0.05), Math.floor(p[2] / 0.01)) < 0.3 ? 'grain' : 'wood'
+    },
+  })
+  return { geometry: m.geometry, material: m.material }
+}
+
 const fromTree = (kind: 'encino' | 'paloVerde'): FoodPiece => {
   const m = fruit(kind).meshes[0]!
   return { geometry: m.geometry, material: m.material }
 }
 
 const BUILD: Record<ItemKey, () => FoodPiece> = {
+  bate,
   bellota: () => fromTree('encino'),
   semillas: () => fromTree('paloVerde'),
   tuna,

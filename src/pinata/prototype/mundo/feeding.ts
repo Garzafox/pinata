@@ -2,22 +2,23 @@
 // what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
 // throws a blank card at a tame piñata, folds a piñata living in the garden back into its card (with nothing in hand),
 // sows the seeds in hand on the garden's free tile ahead, picks up what lies there, harvests a ripe crop, takes the
-// comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out; Q cycles what's in
-// the hand. Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment in the clip — the
+// comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
+// R throws it straight ahead, decision 109, and it catches the first piñata it meets if that one is tame or dazed, or is
+// spent); Q cycles what's in the hand, and X swaps straight to the bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment in the clip — the
 // grab, the release, the planting, the shake's end — with the things flying meanwhile (motion.ts): picked-up food and a
 // harvest hopping to the hand, thrown food arcing out, shaken fruit falling from the crown (hidden where it will lie until
 // it lands). Pure: the page passes the timings, the gardener, the ground and the garden in, and draws `flights` and what's
 // `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
-import { TAME } from '../fauna/trust.ts'
+import type { FightClip } from './bat.ts'
 import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
 import { ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
 import type { XpWhy } from './levels.ts'
 import { tileCentre, tileOf } from '../jardin/grid.ts'
-import { type Flight, type P3, fall, hop, step, toss } from './motion.ts'
+import { type Arc, type Flight, type P3, fall, hop, step, toss } from './motion.ts'
 import type { Partida } from './partida.ts'
 import { type Pickups, TREE_FOOD, TREE_KINDS } from './pickups.ts'
 
@@ -29,11 +30,14 @@ export interface HandTimings {
   sow: { plant: number; end: number }
 }
 
+/** the clips a hand action plays (the bat's are ./bat.ts'): picking up, throwing, shaking, holding out, sowing, swinging */
+export type ActClip = 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip
+
 /** the gardener as the hands see it (jardin/gardener.tsx GardenerState) */
 export interface Hands {
   pos: P3
   yaw: number
-  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer' | 'sow'; t: number; dur: number | null }
+  act?: { clip: ActClip; t: number; dur: number | null }
 }
 
 export interface FeedingGame {
@@ -58,6 +62,9 @@ export interface FeedingGame {
 /** the hand's height when it holds something (m above the feet), and how high shaken fruit starts (share of the tree) */
 export const HAND_Y = 1
 export const CROWN = 0.75
+/** how far a thrown card flies (m), and how fast (m/s) */
+export const CARD_RANGE = 8
+export const CARD_SPEED = 14
 /** messages said within this many ms of each other are one chip, joined with JOIN */
 const JOIN_MS = 50
 const JOIN = ' · '
@@ -73,6 +80,8 @@ export interface InFlight {
 export class Feeding {
   readonly game: FeedingGame
   hand: ItemKey | null = null
+  /** what was held before X swapped to the bat (X swaps back to it) */
+  before: ItemKey | null = null
   offering = false
   flights: InFlight[] = []
   /** pickups still falling (not drawn lying yet), and thrown food still in the air (not drawn on the ground yet) */
@@ -160,7 +169,7 @@ export class Feeding {
       at,
       hand: this.hand,
       pickups: pickups.near(at.x, at.z, 2).filter((p) => !this.hidden.has(p.id)),
-      tame: sim.wilds.filter((w) => w.trust >= TAME).map((w) => ({ id: w.id, x: w.x, z: w.z })),
+      catchable: sim.wilds.filter((w) => sim.catchable(w)).map((w) => ({ id: w.id, x: w.x, z: w.z })),
       trees,
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
       crops,
@@ -176,11 +185,8 @@ export class Feeding {
       this.face(w.x, w.z)
       this.act('throw', timings.throw.end, timings.throw.release, () => {
         const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
-        if (r.ok) {
-          this.say(`Caught: ${r.card.name}`)
-          this.game.xp?.('catch')
-          this.game.onCatch?.(r.card, { x: w.x, y: this.game.ground(w.x, w.z), z: w.z })
-        } else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
+        if (r.ok) this.caught(r.card, r.fought, w)
+        else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
         this.hand = handOf(partida.bag, this.hand)
         this.sync()
       })
@@ -293,9 +299,60 @@ export class Feeding {
     })
   }
 
-  /** R held (true) or let go (false): holding the food in hand out */
+  /** a card caught a piñata: said, the experience (a catch, and a win if it was dazed in a fight: decision 101), and its
+   * card flies to the deck */
+  caught(card: Card, fought: boolean, at: { x: number; z: number }) {
+    this.say(`Caught: ${card.name}`)
+    this.game.xp?.('catch')
+    if (fought) this.game.xp?.('fightWin')
+    this.game.onCatch?.(card, { x: at.x, y: this.game.ground(at.x, at.z), z: at.z })
+  }
+
+  /** R with a blank card in hand: it's thrown straight ahead, flying up to CARD_RANGE; the first piñata on its line is
+   * caught if it's tame or dazed, and otherwise the card is spent (decision 119) */
+  throwCard(): void {
+    if (this.busy) return
+    const { sim, partida, gardener: g, timings } = this.game
+    if (partida.bag.carta < 1) {
+      this.say('No blank card')
+      return
+    }
+    this.act('throw', timings.throw.end, timings.throw.release, () => {
+      const dir = { x: Math.cos(g.yaw), z: -Math.sin(g.yaw) }
+      const w = sim.cardAlong({ x: g.pos.x, z: g.pos.z }, dir, CARD_RANGE)
+      const far = w ? Math.hypot(w.x - g.pos.x, w.z - g.pos.z) : CARD_RANGE
+      const to = { x: g.pos.x + dir.x * far, z: g.pos.z + dir.z * far }
+      const from = this.handAt()
+      const flight: Arc = { kind: 'arc', from, to: { x: to.x, y: this.game.ground(to.x, to.z) + (w ? 0.5 : 0), z: to.z }, t: 0, dur: Math.max(0.15, far / CARD_SPEED), rise: 0.25 }
+      const r = w && sim.catchable(w) ? tryCatch(sim, partida.bag, partida.deck, w.id, partida.day, far + 1) : null
+      if (r?.ok) {
+        this.fly('carta', flight)
+        this.caught(r.card, r.fought, w!)
+      } else {
+        takeItem(partida.bag, 'carta')
+        this.fly('carta', { ...flight, to: { ...flight.to, y: this.game.ground(to.x, to.z) } })
+        this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
+      }
+      this.hand = handOf(partida.bag, this.hand)
+      this.sync()
+    })
+  }
+
+  /** X: straight to the bat, or back to what was held before */
+  swapBat(): void {
+    if (this.busy) return
+    if (this.hand === 'bate') this.hand = this.before && this.game.partida.bag[this.before] > 0 ? this.before : null
+    else {
+      this.before = this.hand
+      this.hand = 'bate'
+    }
+    this.sync()
+  }
+
+  /** R held (true) or let go (false): holding the food in hand out; with a blank card in hand, pressing R throws it */
   holdR(on: boolean): void {
     const g = this.game.gardener
+    if (on && this.hand === 'carta') return this.throwCard()
     this.rHeld = on
     if (!on) {
       this.offering = false
@@ -317,12 +374,12 @@ export class Feeding {
     this.flights.push({ id: `f${this.nextFlight++}`, item, flight, land })
   }
 
-  /** the simulation holds what the hand does: food held out, or nothing */
+  /** the simulation holds what the hand does: food held out, the bat, or nothing */
   sync() {
     const { sim, partida } = this.game
     this.hand = handOf(partida.bag, this.hand)
     if (this.offering && !(this.hand && isFood(this.hand))) this.holdR(false)
-    sim.hand = this.hand && isFood(this.hand) ? this.hand : null
+    sim.hand = this.hand && isFood(this.hand) ? this.hand : this.hand === 'bate' ? 'bat' : null
     sim.offering = this.offering
   }
 

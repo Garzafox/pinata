@@ -1,6 +1,6 @@
 // PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 62 and
-// 69), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame
-// piñata, sow the seeds in hand on the free tile ahead, pick up what's lying there, harvest a ripe crop, take the
+// 69), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame or
+// dazed piñata, sow the seeds in hand on the free tile ahead, pick up what's lying there, harvest a ripe crop, take the
 // comedero's maíz, fold a piñata living in the garden back into its card with an empty hand, or shake a tree that bears
 // food); Q cycles what's in the hand through what the bag holds. R (hold out) and G (throw) need no choosing.
 import { type Bag, ITEMS, type ItemKey, isSeed } from './items.ts'
@@ -23,8 +23,8 @@ export interface ReachCtx {
   hand: ItemKey | null
   /** pickups still lying about, with their ids */
   pickups: readonly (Near & { id: string })[]
-  /** tame piñatas, with their ids */
-  tame: readonly (Near & { id: number })[]
+  /** the piñatas a card catches now (tame, or dazed in a fight), with their ids */
+  catchable: readonly (Near & { id: number })[]
   /** the trees that bear food, with their index */
   trees: readonly (Near & { t: number })[]
   /** the plot's comedero, and whether it has maíz left today */
@@ -61,13 +61,13 @@ function nearest<T extends Near>(from: Near, list: readonly T[], reach: number):
   return best
 }
 
-/** what E does here, or null for nothing in reach: a card thrown at a tame piñata first (with a blank card in hand),
+/** what E does here, or null for nothing in reach: a card thrown at a tame or dazed piñata first (with a blank card in hand),
  * the seeds sown on the free tile ahead (with seeds in hand), then the nearest pickup, the nearest ripe crop that gives
  * food, the comedero's maíz, a resident folded back into its card (with nothing in hand), a cempasúchil in bloom
  * (last: harvesting it takes the flower), the nearest food tree */
 export function chooseE(c: ReachCtx): Action | null {
   if (c.hand === 'carta') {
-    const w = nearest(c.at, c.tame, REACH.catch)
+    const w = nearest(c.at, c.catchable, REACH.catch)
     if (w) return { kind: 'catch', id: w.id }
   }
   if (c.sow && c.hand && isSeed(c.hand)) return { kind: 'sow', tx: c.sow.tx, tz: c.sow.tz }

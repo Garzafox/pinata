@@ -1,13 +1,15 @@
 // PROTOTYPE — what the gardener can carry (docs/pinata-logic-and-behaviour.md, decisions 32, 34, 36, 58 and 78): the
-// foods gathered in the park and grown in the garden, the seeds sown there, and the blank Lotería cards that seal a
-// catch. The bag holds up to STACK of each; a new game starts with STARTING_CARDS blank cards and STARTING_SEEDS.
+// foods gathered in the park and grown in the garden, the seeds sown there, the blank Lotería cards that seal a
+// catch, and the bat (decisions 87 and 120). The bag holds up to STACK of each; a new game starts with the wooden bat,
+// STARTING_CARDS blank cards and STARTING_SEEDS (and a save from before the bat gets one, as a bag read from a save
+// starts new).
 export const FOODS = ['trebol', 'zanahoria', 'maiz', 'semillas', 'bellota', 'tuna'] as const
 export type FoodKey = (typeof FOODS)[number]
 /** seeds for the garden's crops (crops.ts); `semillas` above is the palo verde's pods, a food */
 export const SEEDS = ['semillaZanahoria', 'semillaMaiz', 'semillaCempasuchil'] as const
 export type SeedKey = (typeof SEEDS)[number]
-export type ItemKey = FoodKey | SeedKey | 'carta'
-export const ITEMS: readonly ItemKey[] = [...FOODS, ...SEEDS, 'carta']
+export type ItemKey = 'bate' | FoodKey | SeedKey | 'carta'
+export const ITEMS: readonly ItemKey[] = ['bate', ...FOODS, ...SEEDS, 'carta']
 
 export interface ItemInfo {
   name: string
@@ -15,6 +17,7 @@ export interface ItemInfo {
 }
 
 export const ITEM_INFO: Record<ItemKey, ItemInfo> = {
+  bate: { name: 'Bate', icon: '🏏' },
   trebol: { name: 'Trébol', icon: '🍀' },
   zanahoria: { name: 'Zanahoria', icon: '🥕' },
   maiz: { name: 'Maíz', icon: '🌽' },
@@ -42,6 +45,7 @@ export const isSeed = (k: ItemKey): k is SeedKey => (SEEDS as readonly string[])
 export function newBag(): Bag {
   const bag = {} as Bag
   for (const k of ITEMS) bag[k] = 0
+  bag.bate = 1
   bag.carta = STARTING_CARDS
   for (const k of SEEDS) bag[k] = STARTING_SEEDS[k]
   return bag
