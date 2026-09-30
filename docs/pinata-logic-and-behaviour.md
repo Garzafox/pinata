@@ -146,7 +146,7 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
 `/prototype/parque?fauna=1` (`?brain=fsm` for the state machine); code in `src/pinata/prototype/fauna/`, tests with
 `pnpm test:fauna`. Plan: `superpowers/plans/2026-09-29-wild-pinatas-brain.md`.
 
-**Seen in the browser (2026-09-29):** conejos walked at watch from 11–13 m and flee once you're closer, running about 12 m before turning to watch; a gallo outside its territory only watches, even at 4 m, and startled it runs at you and stops at 1.1 m; a doe held food comes to 1.2 m; the state machine gives the same reactions by its rules. **Too heavy for now:** 15 piñatas are 634k of the park's ~718k triangles on a desktop, and 12 on a phone are 462k of 532k, against a budget of ~300k, so the lighter far piñatas (plan 4's level-of-detail half) come next, before feeding and fighting.
+**Seen in the browser (2026-09-29):** conejos walked at watch from 11–13 m and flee once you're closer, running about 12 m before turning to watch; a gallo outside its territory only watches, even at 4 m, and startled it runs at you and stops at 1.1 m; a doe held food comes to 1.2 m; the state machine gives the same reactions by its rules. **Too heavy for now (measured before culling):** with every piñata drawn, even behind the camera, 15 piñatas and the gardener were 634k of the park's ~718k triangles on a desktop with 121–124 draw calls, and 12 on a phone 462k of 532k, against a budget of ~300k triangles and ~120 calls. Piñatas more than 60 m off or off-screen are no longer drawn, under their own perf row (`fauna`); re-measure before the lighter far piñatas (plan 4's level-of-detail half), which may then need less.
 
 ## 3. Later: alebrijes the player breeds
 
