@@ -19,6 +19,8 @@ export interface Meta {
   version: number
   day: number
   hours: number
+  /** the next piñata id: past every one dealt with, caught or remembered, so ids never repeat across saves */
+  nextId?: number
 }
 
 /** the hour a new game starts at */
@@ -48,6 +50,8 @@ export class Partida {
   remembered: Remembered[] = []
   /** loaded for the pickups to take (today's taken and shaken) */
   pickups: unknown = null
+  /** the next piñata id for the simulation's population (see Meta.nextId) */
+  nextId = 1
 
   /** reads the save; a missing or older one leaves a new game */
   async load(store: Store) {
@@ -60,11 +64,13 @@ export class Partida {
     this.areas.load(await store.get('areas'))
     this.remembered = normalizeRemembered(await store.get('remembered'))
     this.pickups = (await store.get('pickups')) ?? null
+    const past = Math.max(0, ...this.deck.map((c) => c.id), ...this.remembered.map((m) => m.id))
+    this.nextId = Math.max(num(meta.nextId) ? Math.floor(meta.nextId) : 1, past + 1)
   }
 
   /** hands every part to the saver (written with its next batch) */
   save(saver: Saver, now: { hours: number; pickups: Pickups; sim: FaunaSim | null }) {
-    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours } satisfies Meta)
+    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1) } satisfies Meta)
     saver.put('bag', this.bag)
     saver.put('deck', this.deck)
     saver.put('areas', this.areas.toJSON())
@@ -95,5 +101,6 @@ export class Partida {
     this.hours = START_HOURS
     this.remembered = []
     this.pickups = null
+    this.nextId = 1
   }
 }

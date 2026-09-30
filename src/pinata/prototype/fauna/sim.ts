@@ -170,7 +170,8 @@ export class FaunaSim {
         senses.ground = this.groundFor(w, senses.range).pull
         const brain = w.trust >= TAME ? tameBrain : this.brain
         if (think(w, senses, brain, this.now) && w.intent === 'flee') {
-          if (w.noticed) this.scared(w, SCARE)
+          // fleeing the gardener it has noticed costs trust, unless a hit (already charged) set it off
+          if (w.noticed && w.sinceHurt >= 10) this.scared(w, SCARE)
           this.alarms.push(raise(w, this.now))
         }
       }
@@ -185,9 +186,9 @@ export class FaunaSim {
     this.bump(dt)
   }
 
-  /** eats what's in reach: the food on the ground it's after, or a bite from the gardener's hand */
+  /** eats what's in reach: the food on the ground it's after, or a bite from the gardener's hand (a tame piñata eats nothing: it follows) */
   feed(w: Wild) {
-    if (w.intent !== 'approach') return
+    if (w.intent !== 'approach' || w.trust >= TAME) return
     const g = this.gardener
     const { food } = this.groundFor(w, 1e9)
     if (food && Math.hypot(food.x - w.x, food.z - w.z) < EAT_REACH) {
@@ -206,7 +207,7 @@ export class FaunaSim {
     this.ate(w, hand, true)
   }
 
-  /** a bite eaten: its trust grows, and so does that of the others of its kind who saw, and its area's reputation */
+  /** a bite eaten: its trust grows, and so does that of the others of its kind who saw, and its area's reputation, by the witnesses' share */
   ate(w: Wild, food: FoodKey, fromHand: boolean) {
     const a = appeal(w.kind, food)
     if (!a) return
@@ -215,15 +216,15 @@ export class FaunaSim {
     w.touched = true
     w.eating = BITE
     this.witness(w, gain * WITNESS)
-    this.areas.add(w.kind, w.home.x, w.home.z, gain)
+    this.areas.add(w.kind, w.home.x, w.home.z, gain * WITNESS)
   }
 
-  /** the gardener frightened or hurt it: it loses `cost` trust, its kind round it see it, its area remembers */
+  /** the gardener frightened or hurt it: it loses `cost` trust, its kind round it see it, its area remembers by the witnesses' share */
   scared(w: Wild, cost: number) {
     w.trust = clampTrust(w.trust - cost)
     w.touched = true
     this.witness(w, -cost * WITNESS)
-    this.areas.add(w.kind, w.home.x, w.home.z, -cost)
+    this.areas.add(w.kind, w.home.x, w.home.z, -cost * WITNESS)
   }
 
   /** the others of its kind that can see it take `delta` */
@@ -267,7 +268,7 @@ export class FaunaSim {
       // after the food on the ground if that draws it more than the gardener's hand
       const { food, pull } = this.groundFor(w, w.senses?.range ?? 20)
       const hand = this.heldFor(w.kind) === 'food' && w.noticed ? clamp01(1 - Math.hypot(g.x - w.x, g.z - w.z) / (w.senses?.range ?? 20)) : 0
-      if (food && pull >= hand) return order(food, 0.3)
+      if (food && pull >= hand && w.trust < TAME) return order(food, 0.3)
       if (w.trust >= TAME) return order(g, KEEP.tame)
       const takes = this.heldFor(w.kind) === 'food' && w.trust >= handTrust(w.genes.temperament)
       return order(g, takes ? KEEP.food : KEEP.look)

@@ -90,3 +90,17 @@ test('reset empties the save and starts again', async () => {
   assert.equal(store.data.size, 0)
   assert.deepEqual(p.bag, newBag())
 })
+
+test('ids never repeat across saves: the next id is past every card and remembered piñata', async () => {
+  const store = memoryStore()
+  const p = new Partida()
+  const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
+  sim.population.nextId = 12
+  p.deck.push({ id: 20, kind: 'gallo', sex: 'macho', genes: KINDS.gallo.base, number: 56, name: 'El Gallo', caught: { day: 0, x: 0, z: 0 } })
+  const saver = new Saver(store)
+  p.save(saver, { hours: 9, pickups: pickups(), sim })
+  await saver.flush()
+  const q = new Partida()
+  await q.load(store)
+  assert.equal(q.nextId, 21)
+})

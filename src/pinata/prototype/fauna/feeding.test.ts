@@ -5,7 +5,7 @@ import { KINDS } from './kinds.ts'
 import type { Ground } from './population.ts'
 import { allRound } from './senses.ts'
 import { CATCH_REACH, FaunaSim, KEEP } from './sim.ts'
-import { HIT, SCARE, TAME, biteTrust } from './trust.ts'
+import { HIT, SCARE, TAME, WITNESS, biteTrust } from './trust.ts'
 import { utilityBrain } from './utility.ts'
 
 const meadow: Ground = { walkable: () => true, habitat: () => 'pradera' }
@@ -162,4 +162,39 @@ test('piñatas on top of each other ease apart, and a venado shoves the gardener
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0)
   assert.ok(f.push.x < 0, `${f.push.x}`)
   assert.ok(v.x > 0.2)
+})
+
+test('a tame piñata eats nothing: thrown food is left for the others, the hand stays full', () => {
+  const f = sim()
+  const spent = counting(f)
+  const w = f.population.add(KINDS.conejo, { x: 2, z: 0 })
+  run(f, 0.1)
+  w.trust = TAME
+  f.throwFood('trebol', 3, 0)
+  f.hand = 'trebol'
+  f.offering = true
+  run(f, 6)
+  assert.equal(f.groundFood.length, 1)
+  assert.equal(spent.length, 0)
+})
+
+test("an area moves by the witnesses' share of a bite", () => {
+  const areas = new Areas()
+  const f = sim(areas)
+  const w = f.population.add(KINDS.conejo, { x: 40, z: 0 })
+  f.throwFood('trebol', 41, 0)
+  run(f, 4)
+  const gain = biteTrust('conejo', w.genes.temperament, 2, false)
+  assert.ok(Math.abs(areas.get('conejo', 40, 0) - gain * WITNESS) < 1e-9)
+})
+
+test('a hit costs exactly HIT, though it sets the piñata fleeing', () => {
+  const f = sim()
+  const w = f.population.add(KINDS.conejo, { x: 5, z: 0 })
+  run(f, 0.5)
+  w.trust = 60
+  f.startle(w.id)
+  run(f, 1)
+  assert.equal(w.intent, 'flee')
+  assert.equal(w.trust, 60 - HIT)
 })
