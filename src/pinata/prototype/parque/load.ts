@@ -62,6 +62,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   let buildings = park.buildings
   let trees = park.trees
   let points = park.points
+  let water = park.water
   // every landmark's paving on the ground (its plazas and lots: concrete decks at ground level), in the world
   const paving: [number, number][][] = []
   const placements: { key: BuildingKey; hero: HeroKey | null; at: [number, number] }[] = []
@@ -101,6 +102,12 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
       const covered = named ? (k === 0 ? buildings.filter((o) => named.includes(o.id)) : []) : buildings.filter((o) => !o.city && !o.hero && inPlan(o.ring))
       if (import.meta.env.DEV && covered.length) console.info(`[parque] ${key} covers OSM buildings ${covered.map((o) => o.id).join(', ')}`)
       buildings = buildings.filter((o) => !covered.includes(o))
+      // the park's water mostly inside its plan: the landmark builds its own (the Prieto's fountains) or paves it over
+      // (the Papalote's round, mapped as a pool), so it isn't painted into the ground under the landmark's decks
+      const inside = (r: Ring) => r.filter(([x, z]) => footprint.covers(x - cx, z - cz)).length >= r.length / 2
+      const drowned = water.filter((w) => inside(w.ring))
+      if (import.meta.env.DEV && drowned.length) console.info(`[parque] ${key} covers ${drowned.length} of the park's water bodies`)
+      water = water.filter((w) => !drowned.includes(w))
       const kept: number[] = []
       let dropped = 0
       for (let t = 0; t < trees.length; t += 4) {
@@ -208,7 +215,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   // the paths and roads meet the landmarks' paving cleanly (./joins.ts)
   const { paths, roads, ends, slid } = joinPaving(park.paths, park.roads, paving)
   if (import.meta.env.DEV && ends + slid) console.info(`[parque] the ways meet the landmarks' paving: ${ends} dead ends carried on to it, ${slid} vertices slid under its edge`)
-  return { park: { ...park, buildings, trees, points, paths, roads }, landmarks }
+  return { park: { ...park, buildings, trees, points, water, paths, roads }, landmarks }
 }
 
 export function useLoaded(): Loaded | null {

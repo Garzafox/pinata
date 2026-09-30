@@ -30,6 +30,7 @@
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
 import * as THREE from 'three'
+import { WATER } from '../kit/check'
 import { hallWalls, outOfVessel, planeY, polyDist, vaultArc, vaultEnd, vaultGlass, vaultW, vesselAngles } from '../kit/geometry'
 import { piecesOf, trussMembers } from '../kit/massing'
 import { type Part, type V2, type V3, memberAxes } from '../kit/parts'
@@ -505,6 +506,13 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
       case 'deck': {
         const outline = clean(p.outline)
         if (outline.length < 3) break
+        // a pool's water is walked round, like the park's lake: a block from its bottom to a rail's height over its
+        // surface, not a floor (on a floor, a sprint at 8× stepped over a fountain's low rim from paving 16 cm up and
+        // stood on the water, then on the statue in it: the Prieto's)
+        if (WATER.test(p.id)) {
+          out.push({ id: p.id, role: 'solid', shape: prism(outline, [], p.y - p.thick, () => p.y + RAIL_H), at: [0, 0, 0], rot: NO_ROT })
+          break
+        }
         // (a deck deeper than DECK_TOP is a floor DECK_TOP deep on a solid block: the walker is lifted out of a floor it
         // has sunk into, and grazing a tall deck's side it would be lifted up it)
         const under = p.thick - DECK_TOP > 0.05 ? p.y - DECK_TOP : p.y - p.thick
