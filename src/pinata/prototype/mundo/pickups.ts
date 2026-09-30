@@ -1,7 +1,8 @@
 // PROTOTYPE — what lies about the park to pick up (docs/pinata-logic-and-behaviour.md, decisions 33, 36 and 46): 0–3
 // fruit under each tree that bears food (bellotas under the encinos, the palo verde's seed pods), placed the same way
-// every time; trébol in patches on the open lawns; one blank card an area a day on open ground. What's taken stays
-// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
+// every time; trébol in patches on the open lawns; one blank card an area a day on open ground; and any extra spots the
+// page adds (the plot's nopal's tunas, up on its pads). What's taken stays taken until dawn. Shaking a food tree drops
+// up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
 import type { ItemKey } from './items.ts'
 
@@ -21,6 +22,8 @@ export interface Pickup {
   item: ItemKey
   x: number
   z: number
+  /** how high it hangs (m above the ground; absent: on the ground) */
+  y?: number
   /** the tree it fell from, if any */
   tree?: number
 }
@@ -47,6 +50,8 @@ export interface PickupWorld {
   lawn: (x: number, z: number) => boolean
   /** open, walkable ground, where a card may lie */
   open: (x: number, z: number) => boolean
+  /** spots that are always there, back each dawn like the rest (the nopal's tunas) */
+  extra?: readonly Pickup[]
 }
 
 export class Pickups {
@@ -79,6 +84,7 @@ export class Pickups {
           if (lawn(p.x, p.z)) this.place({ id: `l${x},${z}:${i}`, item: 'trebol', ...p })
         }
       }
+    for (const p of world.extra ?? []) this.place(p)
     this.newDay(day)
   }
 

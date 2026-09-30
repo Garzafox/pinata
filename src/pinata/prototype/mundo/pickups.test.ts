@@ -75,3 +75,13 @@ test("today's taking and shaking survive a save on the same day only", () => {
   later.restore(saved)
   assert.equal(later.take(f.id), f.item)
 })
+
+test('extra spots (the nopal\'s tunas) hang where they are put, are taken once, and are back at dawn', () => {
+  const p = new Pickups({ ...world, extra: [{ id: 'tuna:0', item: 'tuna', x: 3, y: 1.1, z: 4 }] }, 0)
+  const t = p.near(3, 4, 1).find((q) => q.id === 'tuna:0')
+  assert.ok(t && t.y === 1.1 && t.item === 'tuna')
+  assert.equal(p.take('tuna:0'), 'tuna')
+  assert.ok(!p.near(3, 4, 1).some((q) => q.id === 'tuna:0'))
+  p.newDay(1)
+  assert.ok(p.near(3, 4, 1).some((q) => q.id === 'tuna:0'))
+})

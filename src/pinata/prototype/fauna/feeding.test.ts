@@ -226,3 +226,16 @@ test('with nowhere walkable on the way, nothing is thrown', () => {
   assert.equal(f.throwFood('maiz', 3, 0), null)
   assert.equal(f.groundFood.length, 0)
 })
+
+test('food set down with several bites is eaten a bite at a time, and taken back by its tag', () => {
+  const f = sim()
+  const w = f.population.add(KINDS.gallo, { x: 40, z: 0 })
+  f.place('maiz', 41, 0, 3, 'comedero')
+  run(f, 4)
+  const left = f.tagged('comedero')?.bites ?? 0
+  assert.ok(left < 3, `${left} bites left`)
+  assert.ok(w.trust > 0)
+  assert.equal(f.takeTagged('comedero'), left)
+  assert.equal(f.tagged('comedero'), null)
+  assert.equal(f.takeTagged('comedero'), 0)
+})

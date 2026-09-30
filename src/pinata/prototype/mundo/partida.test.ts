@@ -7,7 +7,7 @@ import { FaunaSim } from '../fauna/sim.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
 import { addItem, newBag } from './items.ts'
-import { KEYS, Partida, SAVE_VERSION, START_HOURS } from './partida.ts'
+import { COMEDERO, KEYS, Partida, SAVE_VERSION, START_HOURS } from './partida.ts'
 import { Pickups } from './pickups.ts'
 import { Saver, memoryStore } from './store.ts'
 
@@ -103,4 +103,21 @@ test('ids never repeat across saves: the next id is past every card and remember
   const q = new Partida()
   await q.load(store)
   assert.equal(q.nextId, 21)
+})
+
+test('the comedero is full each dawn, and a same-day save keeps what was taken', async () => {
+  const store = memoryStore()
+  const p = new Partida()
+  assert.equal(p.comedero.left, COMEDERO)
+  p.comedero.left = 1
+  p.day = 2
+  p.comedero.day = 2
+  const saver = new Saver(store)
+  p.save(saver, { hours: 10, pickups: pickups(2), sim: null })
+  await saver.flush()
+  const q = new Partida()
+  await q.load(store)
+  assert.equal(q.comedero.left, 1)
+  q.newDay(3, pickups(2), null)
+  assert.deepEqual(q.comedero, { day: 3, left: COMEDERO })
 })

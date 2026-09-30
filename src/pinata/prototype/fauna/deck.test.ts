@@ -61,3 +61,13 @@ test('a saved deck is cleaned: unknown kinds and broken genes dropped, numbers a
   assert.equal(deck[0]!.name, 'El Gallo')
   assert.deepEqual(normalizeDeck('nope'), [])
 })
+
+test('a saved card keeps its portrait, and anything that isn\'t an image is dropped', () => {
+  const genes = KINDS.conejo.base
+  const deck = normalizeDeck([
+    { id: 1, kind: 'conejo', sex: 'hembra', genes, portrait: 'data:image/png;base64,AAAA' },
+    { id: 2, kind: 'conejo', sex: 'hembra', genes, portrait: 'javascript:alert(1)' },
+  ])
+  assert.equal(deck[0]!.portrait, 'data:image/png;base64,AAAA')
+  assert.equal(deck[1]!.portrait, undefined)
+})

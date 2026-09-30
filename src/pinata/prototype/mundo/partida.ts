@@ -13,7 +13,16 @@ import type { Saver, Store } from './store.ts'
 
 /** bumped when the save's shape changes; an older save starts a new game */
 export const SAVE_VERSION = 1
-export const KEYS = ['meta', 'bag', 'deck', 'areas', 'pickups', 'remembered'] as const
+export const KEYS = ['meta', 'bag', 'deck', 'areas', 'pickups', 'remembered', 'comedero'] as const
+
+/** the maíz the comedero holds each dawn (bites: a gallo's peck is one, the gardener takes the rest with E) */
+export const COMEDERO = 3
+
+/** the comedero today: the day it was filled, and the bites left */
+export interface Comedero {
+  day: number
+  left: number
+}
 
 export interface Meta {
   version: number
@@ -50,6 +59,8 @@ export class Partida {
   remembered: Remembered[] = []
   /** loaded for the pickups to take (today's taken and shaken) */
   pickups: unknown = null
+  /** the comedero's maíz today */
+  comedero: Comedero = { day: 0, left: COMEDERO }
   /** the next piñata id for the simulation's population (see Meta.nextId) */
   nextId = 1
 
@@ -64,6 +75,9 @@ export class Partida {
     this.areas.load(await store.get('areas'))
     this.remembered = normalizeRemembered(await store.get('remembered'))
     this.pickups = (await store.get('pickups')) ?? null
+    const c = (await store.get('comedero')) as Partial<Comedero> | undefined
+    // a comedero from an earlier day is full again
+    this.comedero = c && c.day === this.day && num(c.left) ? { day: this.day, left: Math.max(0, Math.min(COMEDERO, Math.floor(c.left))) } : { day: this.day, left: COMEDERO }
     const past = Math.max(0, ...this.deck.map((c) => c.id), ...this.remembered.map((m) => m.id))
     this.nextId = Math.max(num(meta.nextId) ? Math.floor(meta.nextId) : 1, past + 1)
   }
@@ -75,6 +89,7 @@ export class Partida {
     saver.put('deck', this.deck)
     saver.put('areas', this.areas.toJSON())
     saver.put('pickups', now.pickups.toJSON())
+    saver.put('comedero', { ...this.comedero })
     if (now.sim) {
       // the ones in sight are remembered as they are now, with those already out of sight
       const seen = now.sim.wilds.filter((w) => w.touched).map((w) => ({ id: w.id, kind: w.kind, sex: w.sex, genes: w.genes, trust: w.trust, home: w.home }))
@@ -87,6 +102,7 @@ export class Partida {
     if (day <= this.day) return
     this.areas.fadeDay(day - this.day)
     this.day = day
+    this.comedero = { day, left: COMEDERO }
     pickups.newDay(day)
     sim?.clearGround()
   }
@@ -101,6 +117,7 @@ export class Partida {
     this.hours = START_HOURS
     this.remembered = []
     this.pickups = null
+    this.comedero = { day: 0, left: COMEDERO }
     this.nextId = 1
   }
 }

@@ -33,12 +33,16 @@ export interface SimOptions {
 /** what the gardener has in hand */
 export type HandItem = FoodKey | 'bat' | null
 
-/** a food thrown to the ground */
+/** a food on the ground: thrown there, or the comedero's grain */
 export interface GroundFood {
   id: number
   food: FoodKey
   x: number
   z: number
+  /** bites left: a thrown food is one, eaten whole; the comedero holds several */
+  bites: number
+  /** what it is, for the page to find it again ('comedero') */
+  tag?: string
 }
 
 /** a caught piñata, for its card */
@@ -192,7 +196,8 @@ export class FaunaSim {
     const g = this.gardener
     const { food } = this.groundFor(w, 1e9)
     if (food && Math.hypot(food.x - w.x, food.z - w.z) < EAT_REACH) {
-      this.groundFood = this.groundFood.filter((f) => f !== food)
+      // a bite of it: gone with its last one
+      if (--food.bites <= 0) this.groundFood = this.groundFood.filter((f) => f !== food)
       this.ate(w, food.food, false)
       return
     }
@@ -289,10 +294,30 @@ export class FaunaSim {
       const pz = z + (g.z - z) * k
       if (!this.ground.walkable(px, pz)) continue
       const id = this.nextFood++
-      this.groundFood.push({ id, food, x: px, z: pz })
+      this.groundFood.push({ id, food, x: px, z: pz, bites: 1 })
       return id
     }
     return null
+  }
+
+  /** food set down at (x, z) with `bites` bites and a `tag` (the comedero's grain); its id */
+  place(food: FoodKey, x: number, z: number, bites: number, tag?: string): number {
+    const id = this.nextFood++
+    this.groundFood.push({ id, food, x, z, bites, tag })
+    return id
+  }
+
+  /** the food with `tag` still on the ground (none: null) */
+  tagged(tag: string): GroundFood | null {
+    return this.groundFood.find((f) => f.tag === tag) ?? null
+  }
+
+  /** takes the food with `tag` off the ground; how many bites it had (0 if none) */
+  takeTagged(tag: string): number {
+    const f = this.tagged(tag)
+    if (!f) return 0
+    this.groundFood = this.groundFood.filter((g) => g !== f)
+    return f.bites
   }
 
   /** the day's end: uneaten food on the ground is gone */

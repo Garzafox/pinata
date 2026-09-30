@@ -14,6 +14,8 @@ export interface Card {
   number: number
   name: string
   caught: { day: number; x: number; z: number }
+  /** its portrait for the card (an image data URL, rendered from its own model when it was caught) */
+  portrait?: string
 }
 
 /** each kind's Lotería number */
@@ -63,7 +65,8 @@ export function normalizeDeck(raw: unknown): Card[] {
     const genes = normalizeGenes(c.genes)
     if (!genes) continue
     const caught = c.caught && num(c.caught.day) && num(c.caught.x) && num(c.caught.z) ? { day: c.caught.day, x: c.caught.x, z: c.caught.z } : { day: 0, x: 0, z: 0 }
-    out.push({ id: c.id, kind: c.kind, sex: c.sex, genes, number: LOTERIA[c.kind as KindKey], name: cardName(c.kind, c.sex), caught })
+    const portrait = typeof c.portrait === 'string' && c.portrait.startsWith('data:image/') ? c.portrait : undefined
+    out.push({ id: c.id, kind: c.kind, sex: c.sex, genes, number: LOTERIA[c.kind as KindKey], name: cardName(c.kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
   }
   return out
 }
