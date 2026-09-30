@@ -89,7 +89,7 @@ function WildView({ wild, ground, selected, onSelect, label }: { wild: Wild; gro
         <WildModel kind={wild.kind} sex={wild.sex} anim={anim} />
       </group>
       {(label || selected) && (
-        <Html position={[0, kind.labelAt, 0]} center pointerEvents="none" zIndexRange={[5, 0]}>
+        <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
           <span ref={tag} className={selected ? s.tagOn : s.tag} />
         </Html>
       )}
