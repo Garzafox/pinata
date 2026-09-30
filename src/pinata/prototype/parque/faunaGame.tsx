@@ -262,6 +262,8 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
       if (said.length) feeding.say(said.join('; '))
       if (r.happy.length) game.xp('happyDay', r.happy.length)
       partida.newDay(clock.day, pickups, sim)
+      // the day's clearing of the ground took the raid's food with it: that isn't a raid eating it
+      game.raids.clear()
       fillComedero(sim, feeding.game.comedero, COMEDERO)
     }
     // by day, a ripe crop out for the wild piñatas; one eaten is said

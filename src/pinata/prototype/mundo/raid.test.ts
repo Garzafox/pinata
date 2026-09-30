@@ -70,3 +70,15 @@ test('a crop lying out draws a wild piñata that eats it from RAID_RANGE, farthe
   w.x = 0
   assert.equal(sim.groundFor(w, 20).pull, 0)
 })
+
+test('a new day clears the ground: the food is forgotten and the crop stays, not counted as eaten', () => {
+  const { sim, plot, raids } = setup()
+  plot.sow('zanahoria', 4, 4, 8)
+  raids.sync(sim, plot, NOW, NOON)
+  assert.ok(sim.tagged(RAID_TAG))
+  sim.clearGround()
+  raids.clear()
+  assert.equal(raids.sync(sim, plot, NOW, 20), null)
+  assert.equal(plot.crops.length, 1)
+  assert.equal(raids.exposed, null)
+})

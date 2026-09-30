@@ -21,6 +21,11 @@ export class Raids {
   /** the crop lying out as food, and its food's id */
   exposed: { crop: number; food: number } | null = null
 
+  /** the ground was cleared (a new day): forget the food, the crop stays */
+  clear() {
+    this.exposed = null
+  }
+
   /**
    * Once a frame at `now` (game hours; `hours` the hour of the day): lays out a ripe crop by day, takes it back when it's
    * gone or at night, and returns the crop a wild piñata ate (it's gone from the garden then), if one did.
