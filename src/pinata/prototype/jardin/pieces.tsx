@@ -6,16 +6,19 @@ import { useEffect, useMemo, useRef } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { buildCards, crepeMaterial, pompomCards } from './crepe'
-import { PLOT, type Placed, tileCentre } from './grid'
 import { POT_TOP, type PropKey, prop } from './props'
+import { PLOT, type Placed, tileCentre } from './grid'
 import type { Heightfield } from './terrain'
 
 export { type Placed, tileCentre }
 
+/** how long a pot of cempasúchil takes to bloom, on the jardín's clock (s); a page on another clock passes its own */
 export const GROW_S = 40
 /** how many of one kind of piece the garden can hold (a 20 × 20 plot of 1 m tiles) */
 const CAP = PLOT * PLOT
-export const growthOf = (p: Placed, now: number) => THREE.MathUtils.clamp((now - p.at) / GROW_S, 0, 1)
+
+/** how far a pot has grown (0–1) at `now`, blooming `grow` after it went in (both on the page's garden clock) */
+export const growthOf = (p: Placed, now: number, grow = GROW_S) => THREE.MathUtils.clamp((now - p.at) / grow, 0, 1)
 /** a placed piece's ground height (a little sunk in, so it sits in the paper rather than on it) */
 const baseY = (field: Heightfield, p: Placed) => field.at(tileCentre(p.tx), tileCentre(p.tz)) - 0.03
 
@@ -81,7 +84,8 @@ export const FLOWERS: [number, number, number][] = [
   [-0.09, -0.12, 0.38],
 ]
 
-function flowerMeshes() {
+/** the cempasúchil's flower parts, instanced for `plants` plants of five flowers (the pots here, the park's crops) */
+export function flowerMeshes(plants = CAP) {
   const crepe = crepeMaterial().material
   const stemMat = new THREE.MeshStandardMaterial({ color: '#3a8a3c', roughness: 1 })
   const leaf = buildCards(
@@ -95,7 +99,7 @@ function flowerMeshes() {
       color: new THREE.Color('#3f9a45'),
     })),
   ).geometry
-  const n = CAP * FLOWERS.length
+  const n = plants * FLOWERS.length
   return {
     stems: instanced(new THREE.CylinderGeometry(0.012, 0.016, 1, 5).translate(0, 0.5, 0), stemMat, n),
     leaves: instanced(leaf, crepe, n),
@@ -104,43 +108,47 @@ function flowerMeshes() {
   }
 }
 
+export type FlowerMeshes = ReturnType<typeof flowerMeshes>
+
+const flowerTmp = { local: new THREE.Matrix4(), out: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3() }
+
+/** one plant's five flowers, grown to `g` (0–1), standing at height `y0` in `base`'s frame, into the meshes from slot
+ * `k` on; the next free slot */
+export function putFlowers(f: FlowerMeshes, base: THREE.Matrix4, g: number, y0: number, k: number) {
+  const { local, out, q, v, s } = flowerTmp
+  const put = (mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number) => {
+    local.compose(v.set(x, y, z), q.setFromAxisAngle(UP, turn), s.set(sx, sy, sz))
+    mesh.setMatrixAt(k, out.multiplyMatrices(base, local))
+  }
+  FLOWERS.forEach(([x, z, h], i) => {
+    const stemH = h * THREE.MathUtils.smoothstep(g, 0.05, 0.6)
+    const leafS = THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2 || 0.001
+    const budS = g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : 0.001
+    const headS = Math.max(0.001, THREE.MathUtils.smoothstep(g, 0.62, 1))
+    put(f.stems, x, y0, z, 0, 1, Math.max(stemH, 0.001), 1)
+    put(f.leaves, x, y0, z, 0, leafS, leafS, leafS)
+    put(f.buds, x, y0 + stemH, z, 0, budS, budS, budS)
+    put(f.heads, x, y0 + stemH + 0.04, z, i, headS, headS, headS)
+    k++
+  })
+  return k
+}
+
 /** Every pot's flowers, grown to where their pot's clock says: four instanced meshes for the lot. */
-function Flowers({ pots, field, clock }: { pots: Placed[]; field: Heightfield; clock: React.RefObject<number> }) {
-  const f = useMemo(flowerMeshes, [])
-  const seen = useRef({ pots: null as Placed[] | null, version: -1 })
+function Flowers({ pots, field, clock, grow }: { pots: Placed[]; field: Heightfield; clock: React.RefObject<number>; grow: number }) {
+  const f = useMemo(() => flowerMeshes(), [])
+  const seen = useRef({ pots: null as Placed[] | null, version: -1, growing: false })
   const pot = useMemo(() => new THREE.Matrix4(), [])
-  const local = useMemo(() => new THREE.Matrix4(), [])
-  const out = useMemo(() => new THREE.Matrix4(), [])
-  const q = useMemo(() => new THREE.Quaternion(), [])
-  const v = useMemo(() => new THREE.Vector3(), [])
-  const s = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
     const now = clock.current
-    const growing = pots.some((p) => growthOf(p, now) < 1)
-    // grown flowers on still ground don't move: only recompute when something does
-    if (!growing && seen.current.pots === pots && seen.current.version === field.version) return
-    seen.current = { pots, version: field.version }
+    const growing = pots.some((p) => growthOf(p, now, grow) < 1)
+    // grown flowers on still ground don't move: only recompute when something does (once more after the last grows,
+    // even if the clock jumped past its bloom)
+    const l = seen.current
+    if (!growing && !l.growing && l.pots === pots && l.version === field.version) return
+    seen.current = { pots, version: field.version, growing }
     let k = 0
-    const put = (mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number) => {
-      local.compose(v.set(x, y, z), q.setFromAxisAngle(UP, turn), s.set(sx, sy, sz))
-      mesh.setMatrixAt(k, out.multiplyMatrices(pot, local))
-    }
-    for (const p of pots) {
-      pieceMatrix(field, p, pot)
-      const g = growthOf(p, now)
-      FLOWERS.forEach(([x, z, h], i) => {
-        const y0 = POT_TOP - 0.01
-        const stemH = h * THREE.MathUtils.smoothstep(g, 0.05, 0.6)
-        const leafS = THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2 || 0.001
-        const budS = g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : 0.001
-        const headS = Math.max(0.001, THREE.MathUtils.smoothstep(g, 0.62, 1))
-        put(f.stems, x, y0, z, 0, 1, Math.max(stemH, 0.001), 1)
-        put(f.leaves, x, y0, z, 0, leafS, leafS, leafS)
-        put(f.buds, x, y0 + stemH, z, 0, budS, budS, budS)
-        put(f.heads, x, y0 + stemH + 0.04, z, i, headS, headS, headS)
-        k++
-      })
-    }
+    for (const p of pots) k = putFlowers(f, pieceMatrix(field, p, pot), growthOf(p, now, grow), POT_TOP - 0.01, k)
     for (const m of Object.values(f)) {
       m.count = k
       m.instanceMatrix.needsUpdate = true
@@ -157,13 +165,25 @@ function Flowers({ pots, field, clock }: { pots: Placed[]; field: Heightfield; c
 
 const KINDS: PropKey[] = ['maceta', 'arbol', 'nopal', 'nopalLiso', 'comedero']
 
-/** All the placed pieces, each kind instanced, and the pots' flowers. */
-export function Pieces({ pieces, field, clock, onPick }: { pieces: Placed[]; field: Heightfield; clock: React.RefObject<number>; onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void }) {
+/** All the placed pieces, each kind instanced, and the pots' flowers (blooming `grow` after they went in, on `clock`). */
+export function Pieces({
+  pieces,
+  field,
+  clock,
+  grow = GROW_S,
+  onPick,
+}: {
+  pieces: readonly Placed[]
+  field: Heightfield
+  clock: React.RefObject<number>
+  grow?: number
+  onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void
+}) {
   const byKind = useMemo(() => Object.fromEntries(KINDS.map((k) => [k, pieces.filter((p) => p.key === k)])) as Record<PropKey, Placed[]>, [pieces])
   return (
     <group userData={{ perf: 'pieces' }}>
       {KINDS.map((k) => byKind[k].length > 0 && <Kind key={k} kind={k} list={byKind[k]} field={field} onPick={onPick} />)}
-      {byKind.maceta.length > 0 && <Flowers pots={byKind.maceta} field={field} clock={clock} />}
+      {byKind.maceta.length > 0 && <Flowers pots={byKind.maceta} field={field} clock={clock} grow={grow} />}
     </group>
   )
 }

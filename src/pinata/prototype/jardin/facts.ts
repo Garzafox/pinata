@@ -41,7 +41,7 @@ export interface Facts {
 /** up to `n` of a list, spread through it (so the spots don't all bunch in one corner of the pond) */
 const sample = <T,>(list: T[], n: number) => (list.length <= n ? list : Array.from({ length: n }, (_, k) => list[Math.floor((k + Math.random()) * (list.length / n))]!))
 
-export function readGarden(field: Heightfield, pieces: Placed[], now: number, burro: { x: number; z: number }, residents: Set<string>): Facts {
+export function readGarden(field: Heightfield, pieces: readonly Placed[], now: number, burro: { x: number; z: number }, residents: Set<string>): Facts {
   const h = field.h
   const water = new Uint8Array(V * V)
   const cells: Record<'water' | 'deep' | 'sand' | 'mud' | 'open', THREE.Vector3[]> = { water: [], deep: [], sand: [], mud: [], open: [] }
