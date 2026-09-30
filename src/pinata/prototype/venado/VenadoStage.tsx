@@ -359,6 +359,13 @@ function FoxShadow() {
   )
 }
 
+/** the venado as a piece of a bigger scene (the park's wild piñatas): no page, no panel, its clip driven by `anim` */
+export function VenadoPinata({ sex, at, yaw, cam, anim, flaps, mesh }: { sex: VenadoSex; at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: VenadoMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, venado: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <VenadoBody cfg={cfg} sex={sex} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
+}
+
 /** the fox keeps its own (the colibrí's) silhouette flaps */
 const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
 
