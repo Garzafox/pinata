@@ -10,7 +10,14 @@ import { clamp01 } from './stats.ts'
 export const COMMIT = 0.08
 /** s an intent is held before a calmer one may replace it */
 export const DWELL = 1.5
+/** s a calm intent runs before it starts to bore, scaled per piñata by 1.5 − curiosity: curious ones tire sooner */
+export const BORED = 5
+/** s over which boredom grows to full */
+export const BORED_OVER = 6
+/** how much full boredom takes off the current calm intent's score */
+export const BOREDOM = 0.2
 const URGENT: readonly Intent[] = ['flee', 'confront']
+const CALM: readonly Intent[] = ['graze', 'wander']
 
 export function score(s: Senses, t: Temperament): Scores {
   const threat = threatOf(s)
@@ -34,8 +41,11 @@ function reasonFor(i: Intent, s: Senses, t: Temperament): string {
       return s.panic > 0.3 && !s.noticed ? `its herd panicked (${s.panic.toFixed(2)})` : `threat ${threat}, boldness ${t.boldness.toFixed(2)}`
     case 'confront':
       return s.intruding ? 'you are in its territory' : `threat ${threat}, aggression ${t.aggression.toFixed(2)}`
-    case 'approach':
-      return s.held === 'food' ? `food in your hand, appetite ${t.appetite.toFixed(2)}` : `curious (${t.curiosity.toFixed(2)})`
+    case 'approach': {
+      const foodTerm = (s.held === 'food' && s.noticed ? clamp01(1 - s.dist / s.range) : 0) * t.appetite * 1.2
+      const curiosityTerm = s.noticed ? 0.45 * t.curiosity : 0
+      return foodTerm >= curiosityTerm ? `food in your hand, appetite ${t.appetite.toFixed(2)}` : `curious (${t.curiosity.toFixed(2)})`
+    }
     case 'watch':
       return `noticed you at ${s.dist.toFixed(0)} m`
     case 'graze':
@@ -49,7 +59,8 @@ export const utilityBrain: Brain = {
   key: 'utility',
   decide({ senses, temperament, current, inFor }) {
     const scores = score(senses, temperament)
-    const judged = (i: Intent) => scores[i] + (i === current ? COMMIT : 0)
+    const bored = CALM.includes(current) ? BOREDOM * clamp01((inFor - BORED * (1.5 - temperament.curiosity)) / BORED_OVER) : 0
+    const judged = (i: Intent) => scores[i] + (i === current ? COMMIT - bored : 0)
     let best: Intent = current
     for (const i of INTENTS) if (judged(i) > judged(best)) best = i
     if (best !== current && inFor < DWELL && !URGENT.includes(best)) best = current

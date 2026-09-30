@@ -70,3 +70,10 @@ test('switching the brain takes effect at the next thought', () => {
   run(f, 0.05)
   assert.equal(w.decision?.scores, null)
 })
+
+test('left alone, a piñata keeps changing between grazing and wandering', () => {
+  const f = sim(0)
+  const w = f.population.add(KINDS.venado, { x: 60, z: 0 })
+  run(f, 60)
+  assert.ok(w.log.length >= 4, `only ${w.log.length} changes of mind`)
+})

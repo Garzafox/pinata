@@ -50,3 +50,10 @@ test('utility: every decision carries its scores and a reason', () => {
   assert.ok(d.scores && d.scores.flee > d.scores.graze)
   assert.ok(d.reason.length > 0)
 })
+
+test('utility: left alone, a piñata tires of grazing and wanders, then of wandering and grazes', () => {
+  const far = input('conejo', 200, {})
+  assert.equal(utilityBrain.decide({ ...far, current: 'graze', inFor: 2 }).intent, 'graze')
+  assert.equal(utilityBrain.decide({ ...far, current: 'graze', inFor: 20 }).intent, 'wander')
+  assert.equal(utilityBrain.decide({ ...far, current: 'wander', inFor: 20 }).intent, 'graze')
+})

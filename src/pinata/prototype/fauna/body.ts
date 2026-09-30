@@ -109,7 +109,12 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
       // away from the threat, a few metres ahead each step
       const ux = toFrom > 1e-3 ? (m.x - o.from.x) / toFrom : 1
       const uz = toFrom > 1e-3 ? (m.z - o.from.z) / toFrom : 0
-      m.state = stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w, AHEAD) ? 'run' : 'alert'
+      if (stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w, AHEAD)) m.state = 'run'
+      else {
+        // cornered: it stops and faces what it fled from
+        m.state = 'alert'
+        face(m, o.from, dt)
+      }
       return
     }
     case 'confront':

@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import s from './Perf.module.css'
 import { shadowStats } from './quality'
 
-export type PerfTag = 'ground' | 'grass' | 'water' | 'pieces' | 'piñatas' | 'fx' | 'horizon'
+export type PerfTag = 'ground' | 'grass' | 'water' | 'pieces' | 'piñatas' | 'fauna' | 'fx' | 'horizon'
 
 interface Row {
   meshes: number
