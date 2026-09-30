@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { REACH, type ReachCtx, chooseE, cycleHand, handOf } from './controls.ts'
-import { addItem, newBag } from './items.ts'
+import { SEEDS, addItem, newBag } from './items.ts'
 
 const ctx = (over: Partial<ReachCtx>): ReachCtx => ({ at: { x: 0, z: 0 }, hand: null, pickups: [], tame: [], trees: [], comedero: null, ...over })
 
@@ -31,6 +31,7 @@ test('with a blank card in hand, E throws it at a tame piñata in reach before a
 
 test('Q cycles through what the bag holds, round to the start', () => {
   const bag = newBag()
+  for (const k of SEEDS) bag[k] = 0
   addItem(bag, 'maiz', 2)
   addItem(bag, 'bellota', 1)
   assert.equal(cycleHand(bag, null), 'maiz')

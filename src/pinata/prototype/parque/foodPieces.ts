@@ -2,7 +2,8 @@
 // pinata-logic-and-behaviour.md, decisions 32, 33 and 36), each a geometry and a material to draw by the dozen
 // instanced, lying on the ground (base at y = 0): the encino's bellota and the palo verde's pod from the park's own
 // trees (../arboles/pieces/fruit.ts); a tuna, a sprig of trébol, an ear of maíz and a zanahoria in the same tile-mosaic
-// paper; and a blank Lotería card. Built once each, on first use, and shown at SCALE of their built size.
+// paper; a blank Lotería card; and a paper pouch of seeds for each crop, its picture on the front. Built once each, on
+// first use, and shown at SCALE of their built size.
 import * as THREE from 'three'
 import { cell, paperPiece } from '../arboles/pieces/kit'
 import { fruit } from '../arboles/pieces/fruit'
@@ -16,7 +17,18 @@ export interface FoodPiece {
 
 /** each piece's size in the park, as a factor of its built size: a pickup reads from where the gardener stands, and
  *  the bellota and pod (built at ×3 of life already) stay a little under the trees' falling fruit */
-export const SCALE: Record<ItemKey, number> = { bellota: 1.8, semillas: 2, tuna: 2.2, trebol: 2.4, maiz: 1.8, zanahoria: 1.8, carta: 1 }
+export const SCALE: Record<ItemKey, number> = {
+  bellota: 1.8,
+  semillas: 2,
+  tuna: 2.2,
+  trebol: 2.4,
+  maiz: 1.8,
+  zanahoria: 1.8,
+  semillaZanahoria: 1.3,
+  semillaMaiz: 1.3,
+  semillaCempasuchil: 1.3,
+  carta: 1,
+}
 
 // a small SDF piece in the tile paper, at life size in metres (the ×SCALE comes when it's drawn)
 function paper(parts: Part[], box: number, colors: Record<string, string>, regionOf: (p: V3) => string): FoodPiece {
@@ -92,6 +104,34 @@ function carta(): FoodPiece {
   return { geometry, material: new THREE.MeshStandardMaterial({ map, roughness: 0.9 }) }
 }
 
+/** a pouch of seeds lying face up: kraft paper, a folded-over top, the crop drawn in a circle on the front (drawn once
+ *  to a canvas): `plant` the leaves, `crop` what it grows */
+function sobre(plant: string, crop: string): FoodPiece {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 80
+  const g = c.getContext('2d')!
+  g.fillStyle = '#c9a36b'
+  g.fillRect(0, 0, 64, 80)
+  g.fillStyle = '#a8844f'
+  g.fillRect(0, 0, 64, 14)
+  g.fillStyle = '#f3e6c8'
+  g.beginPath()
+  g.arc(32, 46, 20, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = plant
+  g.fillRect(29, 30, 6, 14)
+  g.fillStyle = crop
+  g.beginPath()
+  g.arc(32, 50, 9, 0, Math.PI * 2)
+  g.fill()
+  const map = new THREE.CanvasTexture(c)
+  map.colorSpace = THREE.SRGBColorSpace
+  const geometry = new THREE.BoxGeometry(0.1, 0.008, 0.125)
+  geometry.translate(0, 0.004, 0)
+  return { geometry, material: new THREE.MeshStandardMaterial({ map, roughness: 0.95 }) }
+}
+
 const fromTree = (kind: 'encino' | 'paloVerde'): FoodPiece => {
   const m = fruit(kind).meshes[0]!
   return { geometry: m.geometry, material: m.material }
@@ -104,6 +144,9 @@ const BUILD: Record<ItemKey, () => FoodPiece> = {
   trebol,
   maiz,
   zanahoria,
+  semillaZanahoria: () => sobre('#5f9a3a', '#e8742a'),
+  semillaMaiz: () => sobre('#6a9f3e', '#f2c94c'),
+  semillaCempasuchil: () => sobre('#3f8a3c', '#ff9a14'),
   carta,
 }
 

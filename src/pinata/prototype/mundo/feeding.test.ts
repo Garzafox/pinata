@@ -8,7 +8,7 @@ import { TAME } from '../fauna/trust.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
 import { Feeding, type FeedingGame, type HandTimings } from './feeding.ts'
-import { addItem } from './items.ts'
+import { SEEDS, addItem } from './items.ts'
 import { COMEDERO, Partida } from './partida.ts'
 import { Pickups } from './pickups.ts'
 
@@ -148,6 +148,7 @@ test('E at the comedero takes its maíz; the gallos peck it down meanwhile', () 
 test('Q cycles through what the bag holds; nothing within reach says so', () => {
   const { f, partida } = game()
   f.game.pickups.take('tuna:0')
+  for (const k of SEEDS) partida.bag[k] = 0
   addItem(partida.bag, 'trebol', 1)
   f.cycle()
   assert.equal(f.hand, 'trebol')
