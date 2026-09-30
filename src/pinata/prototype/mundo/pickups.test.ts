@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AREA } from './areas.ts'
+import { SEEDS } from './items.ts'
 import { type PickupWorld, Pickups, SHAKE } from './pickups.ts'
 
 // an encino, a sabino, a palo verde and 60 more encinos far off, over a 2 × 2 area square of lawn
@@ -84,4 +85,30 @@ test('extra spots (the nopal\'s tunas) hang where they are put, are taken once, 
   assert.ok(!p.near(3, 4, 1).some((q) => q.id === 'tuna:0'))
   p.newDay(1)
   assert.ok(p.near(3, 4, 1).some((q) => q.id === 'tuna:0'))
+})
+
+test('a pouch of seeds an area a day on open ground, apart from the card, any of the three seeds', () => {
+  const p = new Pickups(world, 3)
+  const pouches = all(p).filter((q) => q.id.startsWith('p'))
+  assert.ok(pouches.length >= 1 && pouches.length <= 4)
+  assert.ok(pouches.every((q) => (SEEDS as readonly string[]).includes(q.item) && world.open(q.x, q.z)))
+  const cards = all(p).filter((q) => q.item === 'carta')
+  assert.ok(pouches.every((q) => cards.every((c) => c.x !== q.x || c.z !== q.z)))
+  const kinds = new Set<string>()
+  for (let d = 0; d < 30; d++) {
+    p.newDay(d)
+    for (const q of all(p)) if (q.id.startsWith('p')) kinds.add(q.item)
+  }
+  assert.equal(kinds.size, SEEDS.length)
+})
+
+test('the extra spots can be swapped (a nopal placed or taken away), and what was taken stays taken', () => {
+  const p = new Pickups({ ...world, extra: [{ id: 'tuna:1:0', item: 'tuna', x: 3, z: 4 }] }, 0)
+  p.take('tuna:1:0')
+  p.setExtra([{ id: 'tuna:1:0', item: 'tuna', x: 3, z: 4 }, { id: 'tuna:2:0', item: 'tuna', x: 30, z: 4 }])
+  assert.ok(!p.near(3, 4, 1).some((q) => q.id === 'tuna:1:0'))
+  assert.ok(p.near(30, 4, 1).some((q) => q.id === 'tuna:2:0'))
+  p.setExtra([])
+  assert.ok(!p.near(30, 4, 1).some((q) => q.id === 'tuna:2:0'))
+  assert.equal(p.take('tuna:2:0'), null)
 })

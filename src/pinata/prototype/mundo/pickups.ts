@@ -1,10 +1,10 @@
 // PROTOTYPE — what lies about the park to pick up (docs/pinata-logic-and-behaviour.md, decisions 33, 36 and 46): 0–3
 // fruit under each tree that bears food (bellotas under the encinos, the palo verde's seed pods), placed the same way
-// every time; trébol in patches on the open lawns; one blank card an area a day on open ground; and any extra spots the
-// page adds (the plot's nopal's tunas, up on its pads). What's taken stays taken until dawn. Shaking a food tree drops
-// up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
+// every time; trébol in patches on the open lawns; one blank card and one pouch of seeds (decision 78) an area a day on
+// open ground; and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
+// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
-import type { ItemKey } from './items.ts'
+import { type ItemKey, SEEDS } from './items.ts'
 
 /** the park's tree kinds, in ParkData.trees' order (parque/data/types.ts TREE_KINDS) */
 export const TREE_KINDS = ['sabino', 'encino', 'anacahuita', 'paloVerde'] as const
@@ -50,14 +50,29 @@ export interface PickupWorld {
   lawn: (x: number, z: number) => boolean
   /** open, walkable ground, where a card may lie */
   open: (x: number, z: number) => boolean
-  /** spots that are always there, back each dawn like the rest (the nopal's tunas) */
+  /** spots that are always there, back each dawn like the rest (the nopales' tunas) */
   extra?: readonly Pickup[]
+}
+
+/** a spot in area (ax, az) on its open ground for today, the same all day (`salt` keeps the card's and the pouch's
+ * apart); null if eight tries find none */
+function spotIn(world: PickupWorld, ax: number, az: number, day: number, salt: number) {
+  const { bounds, open } = world
+  for (let tries = 0; tries < 8; tries++) {
+    const x = (ax + hash2(ax * 31 + day + salt, az + tries)) * AREA
+    const z = (az + hash2(az * 17 + tries + salt, ax + day)) * AREA
+    if (x < bounds.x0 || x >= bounds.x1 || z < bounds.z0 || z >= bounds.z1 || !open(x, z)) continue
+    return { x, z }
+  }
+  return null
 }
 
 export class Pickups {
   readonly world: PickupWorld
-  /** the ones that are always there (tree fruit, trébol), by grid square */
+  /** the ones that are always there (tree fruit, trébol, the extra spots), by grid square */
   readonly cells = new Map<string, Pickup[]>()
+  /** the extra spots now placed (setExtra swaps them) */
+  private extra: readonly Pickup[] = []
   /** today's: the cards and the shaken fruit */
   today: Pickup[] = []
   taken = new Set<string>()
@@ -84,7 +99,7 @@ export class Pickups {
           if (lawn(p.x, p.z)) this.place({ id: `l${x},${z}:${i}`, item: 'trebol', ...p })
         }
       }
-    for (const p of world.extra ?? []) this.place(p)
+    this.setExtra(world.extra ?? [])
     this.newDay(day)
   }
 
@@ -104,23 +119,33 @@ export class Pickups {
     else this.cells.set(k, [p])
   }
 
-  /** dawn: everything back, one card an area on its open ground, the trees shakeable again */
+  /** the page's extra spots changed (a nopal placed or taken away): the new ones in place of the old, what's taken
+   * of them still taken */
+  setExtra(list: readonly Pickup[]) {
+    for (const p of this.extra) {
+      const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`
+      const cell = this.cells.get(k)
+      if (cell) this.cells.set(k, cell.filter((q) => q !== p))
+    }
+    this.extra = list
+    for (const p of list) this.place(p)
+  }
+
+  /** dawn: everything back, a card and a pouch of seeds an area on its open ground, the trees shakeable again */
   newDay(day: number) {
     if (day === this.day) return
     this.day = day
     this.taken.clear()
     this.shaken.clear()
     this.today = []
-    const { bounds, open } = this.world
+    const { bounds } = this.world
     for (let ax = Math.floor(bounds.x0 / AREA); ax * AREA < bounds.x1; ax++)
-      for (let az = Math.floor(bounds.z0 / AREA); az * AREA < bounds.z1; az++)
-        for (let tries = 0; tries < 8; tries++) {
-          const x = (ax + hash2(ax * 31 + day, az + tries)) * AREA
-          const z = (az + hash2(az * 17 + tries, ax + day)) * AREA
-          if (x < bounds.x0 || x >= bounds.x1 || z < bounds.z0 || z >= bounds.z1 || !open(x, z)) continue
-          this.today.push({ id: `c${areaOf(x, z)}:${day}`, item: 'carta', x, z })
-          break
-        }
+      for (let az = Math.floor(bounds.z0 / AREA); az * AREA < bounds.z1; az++) {
+        const card = spotIn(this.world, ax, az, day, 0)
+        if (card) this.today.push({ id: `c${areaOf(card.x, card.z)}:${day}`, item: 'carta', ...card })
+        const pouch = spotIn(this.world, ax, az, day, 97)
+        if (pouch) this.today.push({ id: `p${areaOf(pouch.x, pouch.z)}:${day}`, item: SEEDS[Math.floor(hash2(ax + day, az - day) * SEEDS.length)]!, ...pouch })
+      }
   }
 
   /** the pickups still lying within `reach` m of (x, z) */
