@@ -1,10 +1,11 @@
 // PROTOTYPE — what the garden is like, read off the ground and the pieces twice a second, for the piñatas to judge it by:
 // how much pond there is and how deep, the sandy bank round it, mud (dug soil by the water), cantera faced near the
 // water, level open ground, what's placed where and whether a tree stands by the water, where the burro is and who
-// already lives here. Along with the measures, a handful of spots in each kind of place (a patch of mud, the shallows,
-// the sand…) for a piñata to head for.
+// already lives here, and (the park's garden) what's sown and what of it blooms. Along with the measures, a handful of
+// spots in each kind of place (a patch of mud, the shallows, the sand…) for a piñata to head for.
 import * as THREE from 'three'
-import { FLOWERS, type Placed, growthOf, tileCentre } from './pieces'
+import { CROP_KINDS, type Crop, type CropKey, growth } from '../mundo/crops'
+import { FLOWERS, GROW_S, type Placed, growthOf, tileCentre } from './pieces'
 import { POT_TOP, type PropKey, TREE_ROOST } from './props'
 import { type Heightfield, PLOT, RES, SPAN, WATER, inPlot } from './terrain'
 
@@ -15,7 +16,9 @@ const CELL = RES * RES
 
 export interface Facts {
   count: Record<PropKey, number>
-  /** pots whose cempasúchil is in full bloom */
+  /** crops sown, of each kind (any growth) */
+  crops: Record<CropKey, number>
+  /** cempasúchil in full bloom: the pots, and the park's crops */
   blooms: number
   /** m² under water, and under deep water (0.6 m below the water line and more) */
   pond: number
@@ -41,7 +44,18 @@ export interface Facts {
 /** up to `n` of a list, spread through it (so the spots don't all bunch in one corner of the pond) */
 const sample = <T,>(list: T[], n: number) => (list.length <= n ? list : Array.from({ length: n }, (_, k) => list[Math.floor((k + Math.random()) * (list.length / n))]!))
 
-export function readGarden(field: Heightfield, pieces: readonly Placed[], now: number, burro: { x: number; z: number }, residents: Set<string>): Facts {
+/**
+ * The garden's facts at `now` (the page's garden clock). The park passes its pots' bloom time (`grow`, on its clock) and
+ * its crops; the jardín has neither.
+ */
+export function readGarden(
+  field: Heightfield,
+  pieces: readonly Placed[],
+  now: number,
+  burro: { x: number; z: number },
+  residents: Set<string>,
+  opts: { grow?: number; crops?: readonly Crop[] } = {},
+): Facts {
   const h = field.h
   const water = new Uint8Array(V * V)
   const cells: Record<'water' | 'deep' | 'sand' | 'mud' | 'open', THREE.Vector3[]> = { water: [], deep: [], sand: [], mud: [], open: [] }
@@ -125,7 +139,7 @@ export function readGarden(field: Heightfield, pieces: readonly Placed[], now: n
     const a = (-p.rot * Math.PI) / 2
     // the tile in front of a piece, where something would stand to use it
     const beside = (r: number) => new THREE.Vector3(cx, 0, cz + r)
-    if (p.key === 'maceta' && growthOf(p, now) >= 1) {
+    if (p.key === 'maceta' && growthOf(p, now, opts.grow ?? GROW_S) >= 1) {
       blooms++
       spots.flower.push(new THREE.Vector3(cx, y + POT_TOP + FLOWERS[0]![2] + 0.1, cz))
     }
@@ -139,6 +153,15 @@ export function readGarden(field: Heightfield, pieces: readonly Placed[], now: n
     if (p.key === 'comedero') spots.feeder.push(beside(0.95))
     if (p.key === 'nopal' || p.key === 'nopalLiso') spots.nopal.push(beside(0.8))
   }
+  const crops = Object.fromEntries(CROP_KINDS.map((k) => [k, 0])) as Record<CropKey, number>
+  for (const c of opts.crops ?? []) {
+    crops[c.kind]++
+    if (c.kind !== 'cempasuchil' || growth(c, now) < 1) continue
+    blooms++
+    const cx = tileCentre(c.tx)
+    const cz = tileCentre(c.tz)
+    spots.flower.push(new THREE.Vector3(cx, field.at(cx, cz) + FLOWERS[0]![2] + 0.12, cz))
+  }
   spots.water = sample(cells.water, 24)
   spots.deep = sample(cells.deep, 16)
   spots.sand = sample(cells.sand, 20)
@@ -148,5 +171,5 @@ export function readGarden(field: Heightfield, pieces: readonly Placed[], now: n
   let burroToWater = Infinity
   for (const w of cells.water) burroToWater = Math.min(burroToWater, Math.hypot(w.x - burro.x, w.z - burro.z))
 
-  return { count, blooms, pond, deep, sand, mud, dug, canteraByWater, flat, treesByWater, burroToWater, residents, spots }
+  return { count, crops, blooms, pond, deep, sand, mud, dug, canteraByWater, flat, treesByWater, burroToWater, residents, spots }
 }

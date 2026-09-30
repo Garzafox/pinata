@@ -1,8 +1,12 @@
 // PROTOTYPE — the piñatas the garden can attract, as data for the one visitor (visitors.tsx) to play: its model and
 // clips, how it gets about (flying, walking, or walking and swimming), what makes it notice the garden, what it wants
 // before it'll move in (each read off the garden's facts, facts.ts), and where it likes to be once it's there.
-// Chained: the ajolote only comes to a garden the monarca already lives in.
+// Chained: the ajolote only comes to a garden the monarca already lives in. The wild kinds that come to live in the
+// park's garden as cards (the conejo, the venado) have their wants and places too (DWELLERS), though nothing attracts them.
 import type { ReactNode } from 'react'
+import type { Sex } from '../fauna/kinds'
+import { WildModel } from '../fauna/models'
+import type { PinataKey } from '../fauna/pinatas'
 import type { AnimControls } from '../paper/AnimPanel'
 import { AjolotePinata } from '../ajolote/AjoloteStage'
 import { CerdoPinata } from '../cerdo/CerdoStage'
@@ -23,10 +27,10 @@ export interface Want {
 }
 
 export interface Species {
-  key: 'monarca' | 'gallo' | 'cerdo' | 'ajolote' | 'tortuga'
+  key: PinataKey
   name: string
   icon: string
-  Model: (p: { anim: AnimControls }) => ReactNode
+  Model: (p: { anim: AnimControls; sex?: Sex }) => ReactNode
   clips: { move: string; idle: string; swim?: string }
   /** fly: straight through the air to perches; walk: on the ground, never into water; swim: on the ground and in water */
   move: Move
@@ -82,7 +86,7 @@ export const SPECIES: Species[] = [
     wants: [
       { icon: '🌾', label: 'un comedero', have: (f) => f.count.comedero, need: 1 },
       { icon: '🌳', label: 'un árbol para dormir', have: (f) => f.count.arbol, need: 1 },
-      { icon: '🌵', label: 'nopales', have: (f) => f.count.nopal, need: 2 },
+      { icon: '🌵', label: 'nopales', have: (f) => f.count.nopal + f.count.nopalLiso, need: 2 },
     ],
     haunts: [
       { at: 'feeder', weight: 3, clip: 'eat' },
@@ -157,6 +161,57 @@ export const SPECIES: Species[] = [
     ],
   },
 ]
+
+/** the wild kinds that live in the park's garden when their card is sent there (decision 63); nothing attracts them */
+const WILD_DWELLERS: Species[] = [
+  {
+    key: 'conejo',
+    name: 'Conejo',
+    icon: '🐇',
+    Model: ({ anim, sex }) => <WildModel kind="conejo" sex={sex ?? 'hembra'} anim={anim} />,
+    clips: { move: 'walk', idle: 'idle' },
+    move: 'walk',
+    speed: 0.9,
+    chipAt: 0.9,
+    notices: () => false,
+    lure: '',
+    wants: [
+      { icon: '🥕', label: 'zanahorias sembradas', have: (f) => f.crops.zanahoria, need: 2 },
+      { icon: '🕳️', label: 'tierra excavada para su madriguera', have: (f) => f.dug, need: 1, unit: 'm²' },
+      { icon: '🌵', label: 'dónde esconderse: un árbol o un nopal', have: (f) => f.count.arbol + f.count.nopal + f.count.nopalLiso, need: 1 },
+    ],
+    haunts: [
+      { at: 'open', weight: 3, clip: 'eat' },
+      { at: 'nopal', weight: 1 },
+      { at: 'treeBase', weight: 1 },
+    ],
+  },
+  {
+    key: 'venado',
+    name: 'Venado',
+    icon: '🦌',
+    Model: ({ anim, sex }) => <WildModel kind="venado" sex={sex ?? 'hembra'} anim={anim} />,
+    clips: { move: 'walk', idle: 'idle' },
+    move: 'walk',
+    speed: 0.8,
+    chipAt: 1.8,
+    notices: () => false,
+    lure: '',
+    wants: [
+      { icon: '🌳', label: 'dos árboles', have: (f) => f.count.arbol, need: 2 },
+      { icon: '🟩', label: 'terreno plano y libre', have: (f) => f.flat, need: 6, unit: 'm²' },
+      { icon: '💧', label: 'agua para beber', have: (f) => f.pond, need: 1, unit: 'm²' },
+    ],
+    haunts: [
+      { at: 'treeBase', weight: 2 },
+      { at: 'open', weight: 2, clip: 'eat' },
+      { at: 'water', weight: 1 },
+    ],
+  },
+]
+
+/** every kind that can live in a garden, by key: the garden kinds and the wild ones */
+export const DWELLERS = Object.fromEntries([...SPECIES, ...WILD_DWELLERS].map((sp) => [sp.key, sp])) as Record<PinataKey, Species>
 
 export const met = (w: Want, f: Facts) => w.have(f) >= w.need
 export const allMet = (s: Species, f: Facts) => s.wants.every((w) => met(w, f))
