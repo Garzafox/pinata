@@ -67,6 +67,8 @@ export class Feeding {
   /** the effect waiting for its moment in the clip under way */
   pending: { left: number; run: () => void } | null = null
   nextFlight = 1
+  /** whether R is physically held down */
+  private rHeld = false
 
   constructor(game: FeedingGame) {
     this.game = game
@@ -95,6 +97,8 @@ export class Feeding {
   }
 
   act(clip: 'pick' | 'throw' | 'shake', dur: number, at: number, run: () => void) {
+    this.offering = false
+    this.sync()
     this.game.gardener.act = { clip, t: 0, dur }
     this.pending = { left: at, run }
   }
@@ -203,10 +207,14 @@ export class Feeding {
   /** R held (true) or let go (false): holding the food in hand out */
   holdR(on: boolean): void {
     const g = this.game.gardener
-    const can = on && !!this.hand && isFood(this.hand) && !this.busy
-    this.offering = can
-    if (can) g.act = { clip: 'offer', t: 0, dur: null }
-    else if (g.act?.clip === 'offer') g.act = undefined
+    this.rHeld = on
+    if (!on) {
+      this.offering = false
+      if (g.act?.clip === 'offer') g.act = undefined
+    } else if (on && !!this.hand && isFood(this.hand) && !this.busy) {
+      this.offering = true
+      if (g.act?.clip !== 'offer') g.act = { clip: 'offer', t: 0, dur: null }
+    }
     this.sync()
   }
 
@@ -244,6 +252,11 @@ export class Feeding {
     // the comedero's maíz as the gallos have left it
     const c = this.game.sim.tagged('comedero')
     this.game.partida.comedero.left = c ? c.bites : 0
+    // re-raise the offer when the one-shot ends and R is still held
+    if (this.rHeld && !this.busy && !!this.hand && isFood(this.hand) && !this.offering) {
+      this.offering = true
+      this.game.gardener.act = { clip: 'offer', t: 0, dur: null }
+    }
     this.sync()
   }
 }
