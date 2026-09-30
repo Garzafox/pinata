@@ -4,7 +4,7 @@
 // throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, and the inventory: the
 // bag, and the deck of Lotería cards with each caught piñata's portrait and details. Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
-import { KINDS } from '../fauna/kinds'
+import { PINATAS } from '../fauna/pinatas'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
 import { ITEMS, ITEM_INFO, type ItemKey } from '../mundo/items'
@@ -166,7 +166,7 @@ function LoteriaCard({ card, onClick }: { card: Card; onClick?: () => void }) {
   return (
     <button type="button" className={s.card} onClick={onClick}>
       <span className={s.number}>{card.number}</span>
-      {card.portrait ? <img src={card.portrait} alt="" /> : <span className={s.noPortrait}>{KINDS[card.kind].icon}</span>}
+      {card.portrait ? <img src={card.portrait} alt="" /> : <span className={s.noPortrait}>{PINATAS[card.kind].icon}</span>}
       <span className={s.name}>{card.name}</span>
     </button>
   )
@@ -178,7 +178,7 @@ function CardDetails({ card, onBack }: { card: Card; onBack: () => void }) {
       <LoteriaCard card={card} />
       <div>
         <p>
-          <b>{card.name}</b> · {KINDS[card.kind].type} · caught on day {card.caught.day}
+          <b>{card.name}</b> · {PINATAS[card.kind].type} · caught on day {card.caught.day}
         </p>
         {TEMPERAMENT.map((k) => (
           <p key={k} className={s.gene}>

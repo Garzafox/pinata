@@ -1,14 +1,16 @@
-// PROTOTYPE — the Lotería deck (docs/pinata-logic-and-behaviour.md, decisions 11, 37 and 50): a caught piñata becomes a
-// card with its kind's number (clear of the traditional deck's 1–54), its name in Spanish by sex, and that individual's
-// genes and where and when it was caught. Catching takes a blank card from the bag.
+// PROTOTYPE — the Lotería deck (docs/pinata-logic-and-behaviour.md, decisions 11, 37, 50 and 60): a caught piñata, or
+// one that moved into the garden, becomes a card with its kind's number (clear of the traditional deck's 1–54), its
+// name in Spanish by sex, and that individual's genes and where and when it was caught (or moved in). Catching takes a
+// blank card from the bag.
 import { type Bag, takeItem } from '../mundo/items.ts'
-import { KINDS, type KindKey, type Sex } from './kinds.ts'
+import type { Sex } from './kinds.ts'
+import { PINATAS, type PinataKey, isPinata } from './pinatas.ts'
 import type { Caught, FaunaSim } from './sim.ts'
 import { BODY, type Genes, TEMPERAMENT } from './stats.ts'
 
 export interface Card {
   id: number
-  kind: KindKey
+  kind: PinataKey
   sex: Sex
   genes: Genes
   number: number
@@ -19,19 +21,16 @@ export interface Card {
 }
 
 /** each kind's Lotería number */
-export const LOTERIA: Record<KindKey, number> = { conejo: 55, gallo: 56, venado: 57 }
+export const LOTERIA = Object.fromEntries(Object.values(PINATAS).map((p) => [p.key, p.number])) as Record<PinataKey, number>
 
-const NAMES: Record<KindKey, Record<Sex, string>> = {
-  conejo: { macho: 'El Conejo', hembra: 'La Coneja' },
-  gallo: { macho: 'El Gallo', hembra: 'La Gallina' },
-  venado: { macho: 'El Venado', hembra: 'La Cierva' },
+export const cardName = (kind: PinataKey, sex: Sex) => PINATAS[kind].names[sex]
+
+/** a card for piñata `id` of `kind`, caught (or moved in) on `day` at (x, z) */
+export function newCard(id: number, kind: PinataKey, sex: Sex, genes: Genes, day: number, x: number, z: number): Card {
+  return { id, kind, sex, genes, number: LOTERIA[kind], name: cardName(kind, sex), caught: { day, x, z } }
 }
 
-export const cardName = (kind: KindKey, sex: Sex) => NAMES[kind][sex]
-
-export function makeCard(c: Caught, day: number): Card {
-  return { id: c.id, kind: c.kind, sex: c.sex, genes: c.genes, number: LOTERIA[c.kind], name: cardName(c.kind, c.sex), caught: { day, x: c.x, z: c.z } }
-}
+export const makeCard = (c: Caught, day: number): Card => newCard(c.id, c.kind, c.sex, c.genes, day, c.x, c.z)
 
 export type CatchResult = { ok: true; card: Card } | { ok: false; why: 'no-card' | 'not-ready' }
 
@@ -61,12 +60,13 @@ export function normalizeDeck(raw: unknown): Card[] {
   if (!Array.isArray(raw)) return []
   const out: Card[] = []
   for (const c of raw) {
-    if (!c || typeof c !== 'object' || !(c.kind in KINDS) || (c.sex !== 'macho' && c.sex !== 'hembra') || !num(c.id)) continue
+    if (!c || typeof c !== 'object' || !isPinata(c.kind) || (c.sex !== 'macho' && c.sex !== 'hembra') || !num(c.id)) continue
     const genes = normalizeGenes(c.genes)
     if (!genes) continue
     const caught = c.caught && num(c.caught.day) && num(c.caught.x) && num(c.caught.z) ? { day: c.caught.day, x: c.caught.x, z: c.caught.z } : { day: 0, x: 0, z: 0 }
     const portrait = typeof c.portrait === 'string' && c.portrait.startsWith('data:image/') ? c.portrait : undefined
-    out.push({ id: c.id, kind: c.kind, sex: c.sex, genes, number: LOTERIA[c.kind as KindKey], name: cardName(c.kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
+    const kind = c.kind as PinataKey
+    out.push({ id: c.id, kind, sex: c.sex, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}) })
   }
   return out
 }

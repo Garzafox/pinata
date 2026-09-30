@@ -14,7 +14,9 @@ const sim = () => new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), ca
 
 test('each kind has its Lotería number, clear of the traditional 1–54, and a name by sex', () => {
   assert.ok(Object.values(LOTERIA).every((n) => n > 54))
-  assert.equal(new Set(Object.values(LOTERIA)).size, 3)
+  assert.equal(new Set(Object.values(LOTERIA)).size, 7)
+  assert.deepEqual([LOTERIA.monarca, LOTERIA.cerdo, LOTERIA.ajolote, LOTERIA.tortuga], [58, 59, 60, 61])
+  assert.equal(cardName('cerdo', 'hembra'), 'La Cerda')
   assert.equal(cardName('venado', 'hembra'), 'La Cierva')
   assert.equal(cardName('conejo', 'macho'), 'El Conejo')
 })
@@ -70,4 +72,10 @@ test('a saved card keeps its portrait, and anything that isn\'t an image is drop
   ])
   assert.equal(deck[0]!.portrait, 'data:image/png;base64,AAAA')
   assert.equal(deck[1]!.portrait, undefined)
+})
+
+test("a garden kind's card is kept from a save, with its number and name", () => {
+  const [c] = normalizeDeck([{ id: 9, kind: 'tortuga', sex: 'hembra', genes: KINDS.gallo.base, caught: { day: 3, x: 1, z: 1 } }])
+  assert.equal(c!.number, 61)
+  assert.equal(c!.name, 'La Tortuga')
 })

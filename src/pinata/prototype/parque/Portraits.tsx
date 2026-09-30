@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Card } from '../fauna/deck'
-import { KINDS } from '../fauna/kinds'
-import { WildModel } from '../fauna/models'
+import { PinataModel } from '../fauna/models'
+import { PINATAS } from '../fauna/pinatas'
 import type { AnimControls } from '../paper/AnimPanel'
 
 /** the portrait's size (px): a Lotería card's proportions */
@@ -27,7 +27,7 @@ export function Portraits({ deck }: { deck: Card[] }) {
 
 function Sitting({ card, onDone }: { card: Card; onDone: () => void }) {
   const gl = useThree((s) => s.gl)
-  const kind = KINDS[card.kind]
+  const kind = PINATAS[card.kind]
   const { scene, camera, target } = useMemo(() => {
     const scene = new THREE.Scene()
     scene.add(new THREE.HemisphereLight('#ffffff', '#e8dcc8', 1.1))
@@ -44,7 +44,7 @@ function Sitting({ card, onDone }: { card: Card; onDone: () => void }) {
     return { scene, camera, target }
   }, [kind])
   useEffect(() => () => target.dispose(), [target])
-  const anim = useMemo<AnimControls>(() => ({ playing: false, speed: 0, time: 0, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
+  const anim = useMemo<AnimControls>(() => ({ playing: false, speed: 0, time: 0, clip: kind.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
   const frames = useRef(0)
   const taken = useRef(false)
   useFrame(() => {
@@ -78,5 +78,5 @@ function Sitting({ card, onDone }: { card: Card; onDone: () => void }) {
       .catch((e) => console.warn('portrait failed', e))
       .finally(onDone)
   })
-  return createPortal(<WildModel kind={card.kind} sex={card.sex} anim={anim} />, scene)
+  return createPortal(<PinataModel kind={card.kind} sex={card.sex} anim={anim} />, scene)
 }
