@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AREA } from './areas.ts'
 import { SEEDS } from './items.ts'
-import { type PickupWorld, Pickups, SHAKE } from './pickups.ts'
+import { type PickupWorld, Pickups, RICH, SHAKE } from './pickups.ts'
+import { WILD } from './levels.ts'
 
 // an encino, a sabino, a palo verde and 60 more encinos far off, over a 2 × 2 area square of lawn
 const trees = [10, 10, 1, 6, 30, 10, 0, 9, 50, 10, 3, 5]
@@ -111,4 +112,12 @@ test('the extra spots can be swapped (a nopal placed or taken away), and what wa
   p.setExtra([])
   assert.ok(!p.near(30, 4, 1).some((q) => q.id === 'tuna:2:0'))
   assert.equal(p.take('tuna:2:0'), null)
+})
+
+test('a far area (level RICH and up) has a second pouch of seeds; a near one has one', () => {
+  const far = (RICH - 1) * WILD.perDistance + AREA
+  const at = (x0: number) => new Pickups({ trees: [], bounds: { x0, z0: 0, x1: x0 + AREA, z1: AREA }, lawn: () => false, open: () => true }, 2)
+  const pouches = (p: Pickups) => p.near(p.world.bounds.x0 + AREA / 2, AREA / 2, AREA).filter((q) => q.id.startsWith('p'))
+  assert.equal(pouches(at(0)).length, 1)
+  assert.equal(pouches(at(Math.ceil(far / AREA) * AREA)).length, 2)
 })

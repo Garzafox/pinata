@@ -1,10 +1,11 @@
 // PROTOTYPE — what lies about the park to pick up (docs/pinata-logic-and-behaviour.md, decisions 33, 36 and 46): 0–3
 // fruit under each tree that bears food (bellotas under the encinos, the palo verde's seed pods), placed the same way
 // every time; trébol in patches on the open lawns; one blank card and one pouch of seeds (decision 78) an area a day on
-// open ground; and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
+// open ground, and a second pouch in the far areas (level RICH and up: seeds are likelier where the piñatas are harder); and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
 // taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
 import { type ItemKey, SEEDS } from './items.ts'
+import { areaLevel } from './levels.ts'
 
 /** the park's tree kinds, in ParkData.trees' order (parque/data/types.ts TREE_KINDS) */
 export const TREE_KINDS = ['sabino', 'encino', 'anacahuita', 'paloVerde'] as const
@@ -33,6 +34,8 @@ export const SHAKE = 3
 /** the lawn is scanned every LAWN m for trébol patches, a patch at PATCH_CHANCE of the lawn points */
 export const LAWN = 8
 export const PATCH_CHANCE = 0.12
+/** the area level (levels.ts, by its distance from the garden) from which an area has a second pouch of seeds */
+export const RICH = 3
 /** the pickups' grid square (m), for `near` */
 const CELL = 16
 
@@ -145,6 +148,9 @@ export class Pickups {
         if (card) this.today.push({ id: `c${areaOf(card.x, card.z)}:${day}`, item: 'carta', ...card })
         const pouch = spotIn(this.world, ax, az, day, 97)
         if (pouch) this.today.push({ id: `p${areaOf(pouch.x, pouch.z)}:${day}`, item: SEEDS[Math.floor(hash2(ax + day, az - day) * SEEDS.length)]!, ...pouch })
+        if (areaLevel(Math.hypot((ax + 0.5) * AREA, (az + 0.5) * AREA)) < RICH) continue
+        const more = spotIn(this.world, ax, az, day, 211)
+        if (more) this.today.push({ id: `p${areaOf(more.x, more.z)}:${day}:2`, item: SEEDS[Math.floor(hash2(az + day, ax + 3) * SEEDS.length)]!, ...more })
       }
   }
 

@@ -7,6 +7,7 @@ import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
 import { trustScale } from '../mundo/levels.ts'
+import { RAID_TAG } from '../mundo/raid.ts'
 import { type Order, type Point, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
 import { appeal } from './diet.ts'
@@ -58,6 +59,9 @@ export interface Caught {
   x: number
   z: number
 }
+
+/** how far off a ripe crop left out in the garden draws the wild piñatas that eat it (m; decision 82) */
+export const RAID_RANGE = 60
 
 /** s between tries at placing a group */
 export const SPAWN_EVERY = 0.5
@@ -127,13 +131,15 @@ export class FaunaSim {
     return this.hand && appeal(kind, this.hand) > 0 ? 'food' : 'nothing'
   }
 
-  /** the food on the ground it wants most: nearest within its range, and how strongly it draws it (0–1) */
+  /** the food on the ground it wants most: nearest within its range (a ripe crop in the garden from RAID_RANGE), and
+   * how strongly it draws it (0–1) */
   groundFor(w: Wild, range: number): { food: GroundFood | null; pull: number } {
     let best: GroundFood | null = null
     let pull = 0
     for (const f of this.groundFood) {
       if (!appeal(w.kind, f.food)) continue
-      const p = clamp01(1 - Math.hypot(f.x - w.x, f.z - w.z) / range)
+      const reach = f.tag === RAID_TAG ? Math.max(range, RAID_RANGE) : range
+      const p = clamp01(1 - Math.hypot(f.x - w.x, f.z - w.z) / reach)
       if (p > pull) {
         pull = p
         best = f
