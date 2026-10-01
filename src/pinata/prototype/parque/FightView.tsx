@@ -1,6 +1,6 @@
 // PROTOTYPE — the gardener's bat in the park (docs/pinata-logic-and-behaviour.md, part 3: decisions 87, 88, 95, 96,
 // 104 and 107). With the bat in hand the left mouse button swings it (held CHARGE s: a smash) instead of walking — a
-// tap's goal is dropped and the camera orbits with the right button — and the hands' swing button does the same on a
+// tap's goal is dropped (not on a phone, where tapping is the only way to walk) and the camera orbits with the right button — and the hands' swing button does the same on a
 // phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in the look ?golpe=A|B|C picks, and during
 // its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and the visitor's
 // body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
@@ -51,6 +51,8 @@ export function FightView({ game }: { game: FaunaGame }) {
     },
     [controls, game],
   )
+  // a phone has no other way to walk: tap-to-walk stays there, with the bat too (a fine pointer is a mouse)
+  const touch = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
   const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null }), [])
 
   useFrame((_, raw) => {
@@ -58,7 +60,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     const { fight, feeding, gardener, sim, life, where, golpe } = game
     const bat = fight.bat
     const held = feeding.hand === 'bate'
-    gardener.noTap = held
+    gardener.noTap = held && !touch
     // the camera's buttons follow the bat, and the controls when they come or change (only remembered once they exist)
     if (controls && (held !== s.held || controls !== s.controls)) {
       controls.mouseButtons = held ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
@@ -72,9 +74,10 @@ export function FightView({ game }: { game: FaunaGame }) {
     if (bat.phase === 'charge') gardener.act = { clip: `charge${golpe}`, t: bat.t, dur: null }
     else if (bat.phase === 'swing') gardener.act = { clip: `${bat.kind === 'tap' ? 'swing' : 'smash'}${golpe}`, t: bat.t, dur: swingDur(bat.kind) }
     else if (gardener.act && isFight(gardener.act.clip)) gardener.act = undefined
-    // the strike: the bat's hitting length now, and where it was last frame (the path between is what hits)
+    // the swing: the bat's hitting length now, and where it was last frame (the path between is what hits), kept
+    // through the wind-up so the strike's first frame sweeps from it
     const hold = gardener.hold
-    if (!bat.striking || !hold || !held) {
+    if (bat.phase !== 'swing' || !hold || !held) {
       s.was = false
       return
     }
@@ -92,14 +95,16 @@ export function FightView({ game }: { game: FaunaGame }) {
       const r = fight.strike(t)
       if (r) game.fx.push({ ...r, y: s.c.y, t: sim.now })
     }
-    for (const w of [...sim.wilds]) hit({ kind: 'wild', id: w.id }, w.x, w.z, HITBOX[w.kind], KINDS[w.kind].scale)
-    for (const r of [...life.residents]) {
-      const p = where.get(r.id)
-      if (p) hit({ kind: 'resident', id: r.id }, p.x, p.z, HITBOX[r.kind])
+    if (bat.striking) {
+      for (const w of [...sim.wilds]) hit({ kind: 'wild', id: w.id }, w.x, w.z, HITBOX[w.kind], KINDS[w.kind].scale)
+      for (const r of [...life.residents]) {
+        const p = where.get(r.id)
+        if (p) hit({ kind: 'resident', id: r.id }, p.x, p.z, HITBOX[r.kind])
+      }
+      const v = life.visit
+      const p = where.get(VISITOR)
+      if (v && p) hit({ kind: 'visitor' }, p.x, p.z, HITBOX[v.kind])
     }
-    const v = life.visit
-    const p = where.get(VISITOR)
-    if (v && p) hit({ kind: 'visitor' }, p.x, p.z, HITBOX[v.kind])
     s.a0.copy(s.a1)
     s.b0.copy(s.b1)
     s.was = true

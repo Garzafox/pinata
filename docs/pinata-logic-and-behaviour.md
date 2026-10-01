@@ -623,7 +623,7 @@ hearts join it in 1b). Fixed in the rounds of review: a piñata at or under its 
 surviving hit; beatings stick (a happy dawn no longer clears the unhappy days of a resident beaten that day); a strike
 lands whole or not at all (on a target that isn't there it changes nothing, and the hit-stop and the once-a-swing mark
 come only with a real strike); the bat's charge holds the tap swing's start pose and turns over to the smash's once
-charged, the feet on the ground while charging.
+charged, the feet on the ground while charging. Fixed after the whole-plan review: only the first hit in a day counts a resident's unhappy day (so a beaten resident is warned, not lost overnight; the third still folds it), tap-to-walk works on a phone with the bat in hand, the bat's first strike frame sweeps from the wind-up, and the candy shows in the bag's tab too.
 
 **Seen in the browser (127.0.0.1, `?fauna=1`):** X took the bat in hand (the chip read "Bate ×1", the sim's hand `bat`); a left click played `chargeA` then `swingA`
 and left the gardener's goal null, held 0.6 s it played `chargeA` then `smashA`, and the right button's drag turned the camera (the

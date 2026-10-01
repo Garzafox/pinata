@@ -248,3 +248,17 @@ test('a happy dawn does not clear the unhappy days of a resident beaten that day
   life.dawn(2, ctx())
   assert.equal(life.residents[0]!.unhappy, 0)
 })
+
+test('only the first hit in a day counts an unhappy day: a resident hit twice is warned at dawn, not lost', () => {
+  const life = new GardenLife()
+  life.settle(card(1))
+  life.beat(1)
+  life.beat(1)
+  assert.equal(life.residents[0]!.unhappy, 1)
+  assert.equal(life.residents[0]!.hits, 2)
+  const r = life.dawn(1, ctx())
+  assert.equal(life.has(1), true)
+  assert.equal(life.residents[0]!.unhappy, 1)
+  assert.deepEqual(r.left.map((x) => x.id), [])
+  assert.deepEqual(r.warned.map((x) => x.id), [1])
+})

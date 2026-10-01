@@ -182,7 +182,7 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
           <button type="button" aria-pressed={tab === 'baraja'} onClick={() => setTab('baraja')}>
             Baraja · {deck.length}
           </button>
-          <span className={s.levelTag}>Nivel {game.partida.progress.level}</span>
+          <span className={s.levelTag}>Nivel {game.partida.progress.level} · 🍬 {game.partida.candy}</span>
           <button type="button" className={s.close} onClick={onClose} aria-label="Close">
             ×
           </button>

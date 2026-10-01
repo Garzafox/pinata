@@ -7,7 +7,7 @@
 // chance, and the first to take it arrives at ARRIVES and stays VISIT_HOURS; given all its wants meanwhile, it moves in.
 // Times are game hours (DayClock.day × 24 + its hours). A resident that leaves goes back to being wild if it was caught
 // (remembered in its old area, at trust TRUST_LEFT) and its card turns back into a blank one. The gardener's bat hits
-// residents too (decisions 102, 103 and 113): each hit is a beating, an unhappy day on the spot and its boldness down for
+// residents too (decisions 102, 103 and 113): each hit is a beating, the first in a day an unhappy day on the spot and each its boldness down for
 // good, and the FOLD_HITS-th in a day folds it back into its card to rest until the next day. A timid resident (boldness
 // under TIMID) wants cover in the garden as well. Pure: the page says what's wanted and met, and provides the food.
 import { type Card, newCard } from '../fauna/deck.ts'
@@ -171,12 +171,12 @@ export class GardenLife {
     return r
   }
 
-  /** the gardener's bat hit resident `id`: an unhappy day on the spot, and the FOLD_HITS-th hit today folds it back
-   * into its card (`folded`); null if it doesn't live here (the page lowers its card's boldness, `beaten`) */
+  /** the gardener's bat hit resident `id`: the first hit in a day counts an unhappy day on the spot, and the
+   * FOLD_HITS-th hit today folds it back into its card (`folded`); null if it doesn't live here (the page lowers its card's boldness, `beaten`) */
   beat(id: number): { resident: Resident; folded: boolean } | null {
     const r = this.residents.find((x) => x.id === id)
     if (!r) return null
-    r.unhappy++
+    if (r.hits === 0) r.unhappy++
     r.hits++
     const folded = r.hits >= FOLD_HITS
     if (folded) this.fold(id)
