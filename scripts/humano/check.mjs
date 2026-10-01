@@ -1,5 +1,6 @@
 // PROTOTYPE tooling — Node checks for the humans' clips (humano/pose.ts): the gardener's hand clips (pick, throw,
-// shake, offer, sow) start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN.
+// shake, offer, sow) and bat clips (charge, swing, smash, in three looks) start and end where they should, never bend a
+// knee backwards, loop without a jump, and hold no NaN; and every swing meets a piñata standing in front of it.
 // Loads the TypeScript through Vite, as scripts/vestidor/check.mjs does. usage: node scripts/humano/check.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -69,6 +70,57 @@ try {
         assert.ok(finite(p), `${k} at ${t}`)
         for (const n of ['shinR', 'shinL']) assert.ok((p.rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
       }
+  })
+  const B = await server.ssrLoadModule('/src/pinata/prototype/mundo/bat.ts')
+  const H = await server.ssrLoadModule('/src/pinata/prototype/fauna/hurt.ts')
+  const BAT_CLIPS = ['charge', 'swing', 'smash'].flatMap((c) => B.GOLPES.map((g) => c + g))
+  await check('the bat clips are registered, three looks of each', () => {
+    for (const k of BAT_CLIPS) assert.equal(typeof P.CLIPS[k], 'function', k)
+  })
+  await check('no knee bends backwards and nothing is NaN, all through every bat clip', () => {
+    for (const k of BAT_CLIPS)
+      for (let t = 0; t <= 1.5; t += 0.01) {
+        const p = P.CLIPS[k](t, A)
+        assert.ok(finite(p), `${k} at ${t}`)
+        for (const n of ['shinR', 'shinL']) assert.ok((p.rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
+      }
+  })
+  await check('charging draws the bat back, higher still once charged, and holds', () => {
+    for (const g of B.GOLPES) {
+      const y = (t) => P.batLine('charge' + g, t).grip.y
+      assert.ok(y(0.25) > y(0) + 0.1, g)
+      assert.ok(y(B.CHARGE + 0.1) > y(0.25), g)
+      assert.ok(same(P.CLIPS['charge' + g](B.CHARGE + 0.1, A), P.CLIPS['charge' + g](5, A)), g)
+    }
+  })
+  await check('each swing and smash ends ready, the bat held up in front, and holds it', () => {
+    for (const [clip, kind] of [['swing', 'tap'], ['smash', 'smash']])
+      for (const g of B.GOLPES) {
+        const end = B.swingDur(kind)
+        assert.ok(same(P.CLIPS[clip + g](end, A), P.CLIPS[clip + g](9, A)), clip + g)
+        const { grip, dir } = P.batLine(clip + g, end)
+        assert.ok(dir.y > 0.1 && grip.x > 0.1, `${clip}${g} ends with the bat at ${dir.toArray().map((v) => v.toFixed(2))}`)
+      }
+  })
+  await check('in its strike every swing and smash meets a conejo, a gallo and a venado standing in front', () => {
+    const at = { conejo: 1.0, gallo: 1.0, venado: 1.2 }
+    const dist = (c, a, b) => {
+      const ab = b.clone().sub(a)
+      const k = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / ab.lengthSq()))
+      return a.clone().addScaledVector(ab, k).distanceTo(c)
+    }
+    for (const [clip, s] of [['swing', B.SWING.tap], ['smash', B.SWING.smash]])
+      for (const g of B.GOLPES)
+        for (const kind of ['conejo', 'gallo', 'venado']) {
+          const box = H.HITBOX[kind]
+          let near = Infinity
+          for (let t = s.wind; t <= s.wind + s.strike; t += 0.005) {
+            const { grip, dir } = P.batLine(clip + g, t)
+            const c = grip.clone().set(at[kind], box.y, 0)
+            near = Math.min(near, dist(c, grip, grip.clone().addScaledVector(dir, 0.74)))
+          }
+          assert.ok(near <= box.r + B.BAT_R, `${clip}${g} misses a ${kind} by ${(near - box.r - B.BAT_R).toFixed(2)} m`)
+        }
   })
 } finally {
   await server.close()
