@@ -168,6 +168,9 @@ interface ToolKey {
   roll: number
   /** the hips risen off the ground (m): a jump */
   hop?: number
+  /** this key's own arc plane, when it isn't the swing's (a charge going over from the tap's arc to the smash's): the
+   *  tool's direction then turns from one key's to the next's */
+  plane?: { a: THREE.Vector3; b: THREE.Vector3 }
 }
 
 /** a two-handed swing: its keys (`at` in s, or in a loop's phase) and the eases between them, and its arc's plane: `a`
@@ -376,8 +379,23 @@ function toolPose(sw: ToolSwing, ph: number, a: Amounts, out?: { grip: THREE.Vec
   // the axe: the right fist's place, the handle along its arc and the blade across it, in the body's turned frame
   yaw.setFromAxisAngle(cv[2]!.set(0, 1, 0), turn)
   const grip = cv[3]!.set(at((k) => k.grip[0], a.arms), at((k) => k.grip[1], a.arms), at((k) => k.grip[2], a.arms)).applyQuaternion(yaw).add(lift)
-  const dir = cv[4]!.copy(sw.a).multiplyScalar(Math.cos(arc)).addScaledVector(sw.b, Math.sin(arc)).applyQuaternion(yaw)
-  const blade = cv[5]!.copy(sw.a).multiplyScalar(Math.sin(arc)).addScaledVector(sw.b, -Math.cos(arc)).applyQuaternion(yaw)
+  const dir = cv[4]!
+  const blade = cv[5]!
+  if (k0.plane || k1.plane) {
+    // keys on different planes: each key's handle and blade, the way between them turned through (not along an arc)
+    const p0 = k0.plane ?? sw
+    const p1 = k1.plane ?? sw
+    dir.copy(p0.a).multiplyScalar(Math.cos(k0.arc)).addScaledVector(p0.b, Math.sin(k0.arc)).multiplyScalar(1 - e)
+    dir.add(cv[6]!.copy(p1.a).multiplyScalar(Math.cos(k1.arc)).addScaledVector(p1.b, Math.sin(k1.arc)).multiplyScalar(e)).normalize()
+    blade.copy(p0.a).multiplyScalar(Math.sin(k0.arc)).addScaledVector(p0.b, -Math.cos(k0.arc)).multiplyScalar(1 - e)
+    blade.add(cv[6]!.copy(p1.a).multiplyScalar(Math.sin(k1.arc)).addScaledVector(p1.b, -Math.cos(k1.arc)).multiplyScalar(e))
+    blade.addScaledVector(dir, -blade.dot(dir)).normalize()
+    dir.applyQuaternion(yaw)
+    blade.applyQuaternion(yaw)
+  } else {
+    dir.copy(sw.a).multiplyScalar(Math.cos(arc)).addScaledVector(sw.b, Math.sin(arc)).applyQuaternion(yaw)
+    blade.copy(sw.a).multiplyScalar(Math.sin(arc)).addScaledVector(sw.b, -Math.cos(arc)).applyQuaternion(yaw)
+  }
   if (out) {
     out.grip.copy(grip)
     out.dir.copy(dir)
@@ -400,8 +418,10 @@ function toolPose(sw: ToolSwing, ph: number, a: Amounts, out?: { grip: THREE.Vec
 // bent, C a backhand from low on the left rising to the right. Each has a charge (held back, rising higher once
 // charged), a tap swing and a smash on SWING's timelines: the bat is back at the wind-up's end, meets what's in front
 // mid-strike, and follows through by the strike's end. The smashes: A an overhead slam, B a spinning sweep, C a jump
-// and slam. Every swing starts from the charge's early pose and ends at READY: the fists in front, the bat as near
-// UP (up and forward) as its arc's plane lets it point.
+// and slam. The charge draws the bat back to the tap's start and holds it there, so a tap goes on from where the
+// charge left it; once charged it turns over to the smash's start (feet on the ground: C leaps in the smash), so a smash
+// does too. Every swing ends at READY: the fists in front, the bat as near UP (up and forward) as its arc's plane lets
+// it point.
 const READY: ToolKey = { at: 0, arc: 1.2, grip: [0.3, 1.0, 0.1], turn: 0, lean: 0, bend: 0.12, shift: [0, 0], roll: -1 }
 const UP = new THREE.Vector3(0.55, 0.8, 0.15).normalize()
 /** READY on a plane: the arc pointing the bat nearest UP */
@@ -416,15 +436,17 @@ const T_THRU = TAP.wind + TAP.strike
 const S_BACK = SMASH_T.wind
 const S_HIT = SMASH_T.wind + SMASH_T.strike / 2
 const S_THRU = SMASH_T.wind + SMASH_T.strike
-/** the charge: from READY to held back by CHARGE_BACK, then a little higher once it's charged */
+/** the charge: from READY to the tap's start by CHARGE_BACK, held there, then over to the smash's start in CHARGED s
+ *  once it's charged */
 const CHARGE_BACK = 0.25
+const CHARGED = 0.15
 const swingEase = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
 const smashEase = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut, easeInOut]
 
 interface BatLook {
   /** the tap's and the smash's arcs, and their keys between the start and READY */
   tap: { a: V3; b: V3; start: ToolKey; back: ToolKey; hit: ToolKey; thru: ToolKey }
-  smash: { a: V3; b: V3; back: ToolKey; up: ToolKey; hit: ToolKey; thru: ToolKey }
+  smash: { a: V3; b: V3; up: ToolKey; hit: ToolKey; thru: ToolKey }
 }
 
 const LOOKS: Record<Golpe, BatLook> = {
@@ -440,7 +462,6 @@ const LOOKS: Record<Golpe, BatLook> = {
     smash: {
       a: [0.6, -0.8, 0],
       b: [0.8, 0.6, 0],
-      back: k(0, 2.7, [0.05, 1.55, 0.05], -0.1, 0.3, 0.1),
       up: k(S_BACK, 2.9, [0.0, 1.62, 0.05], -0.1, 0.35, 0.08),
       hit: k(S_HIT, 0.3, [0.42, 1.0, 0], 0.05, -0.4, 0.45),
       thru: k(S_THRU, -0.15, [0.45, 0.75, 0], 0.05, -0.55, 0.65),
@@ -458,7 +479,6 @@ const LOOKS: Record<Golpe, BatLook> = {
     smash: {
       a: [0.85, -0.5, 0],
       b: [0, 0.3, 0.95],
-      back: k(0, 2.2, [0.1, 1.25, 0.3], -1.3, 0.1, 0.25),
       up: k(S_BACK, 2.4, [0.08, 1.3, 0.32], -1.5, 0.1, 0.28),
       hit: k(S_HIT, 0, [0.45, 0.88, 0], 0.2, -0.25, 0.45),
       thru: k(S_THRU, -1.6, [0.3, 1.0, -0.3], 1.2, -0.1, 0.35),
@@ -476,7 +496,6 @@ const LOOKS: Record<Golpe, BatLook> = {
     smash: {
       a: [0.6, -0.8, 0],
       b: [0.8, 0.6, 0],
-      back: k(0, 2.6, [0.1, 1.35, 0.05], -0.1, 0.2, 0.45),
       up: k(S_BACK, 2.9, [0.0, 1.65, 0.05], -0.1, 0.3, 0.05, 0.18),
       hit: k(S_HIT, 0.4, [0.4, 1.05, 0], 0.05, -0.35, 0.3, 0.1),
       thru: k(S_THRU, -0.2, [0.45, 0.8, 0], 0.05, -0.55, 0.7),
@@ -490,18 +509,20 @@ const BAT = Object.fromEntries(
     const L = LOOKS[g]
     const tap = arcPlane(L.tap.a, L.tap.b)
     const sm = arcPlane(L.smash.a, L.smash.b)
-    const back = L.smash.back
-    const higher: ToolKey = { ...L.smash.up, at: CHARGE + 0.1 }
-    const charge: ToolSwing = { ...sm, keys: [readyOn(sm), { ...back, at: CHARGE_BACK }, { ...back, at: CHARGE }, higher], ease: [easeInOut, easeInOut, easeInOut] }
+    // the smash's start: its wind-up's pose with the feet on the ground
+    const higher: ToolKey = { ...L.smash.up, at: CHARGE + CHARGED, hop: 0, plane: sm }
+    const start: ToolKey = { ...L.tap.start, plane: tap }
+    const charge: ToolSwing = { ...tap, keys: [{ ...readyOn(tap), plane: tap }, { ...start, at: CHARGE_BACK }, { ...start, at: CHARGE }, higher], ease: [easeInOut, easeInOut, easeInOut] }
     const swing: ToolSwing = { ...tap, keys: [L.tap.start, L.tap.back, L.tap.hit, L.tap.thru, readyOn(tap, swingDur('tap'))], ease: swingEase }
-    const smash: ToolSwing = { ...sm, keys: [{ ...higher, at: 0 }, L.smash.up, L.smash.hit, L.smash.thru, { ...L.smash.thru, at: S_THRU + 0.25, arc: L.smash.thru.arc + 0.2 }, readyOn(sm, swingDur('smash'))], ease: smashEase }
+    const smash: ToolSwing = { ...sm, keys: [{ ...higher, at: 0, plane: undefined }, L.smash.up, L.smash.hit, L.smash.thru, { ...L.smash.thru, at: S_THRU + 0.25, arc: L.smash.thru.arc + 0.2 }, readyOn(sm, swingDur('smash'))], ease: smashEase }
     return [g, { charge, swing, smash }]
   }),
 ) as Record<Golpe, { charge: ToolSwing; swing: ToolSwing; smash: ToolSwing }>
 
 const oneShot = (sw: ToolSwing) => (t: number, a: Amounts) => toolPose(sw, Math.max(0, t * a.rate), a)
 
-/** Held back ready to swing the bat (the button held): up from READY by CHARGE_BACK, a little higher once charged. */
+/** Held back ready to swing the bat (the button held): to the tap's start by CHARGE_BACK, over to the smash's start
+ *  once charged. */
 export const chargePose = (g: Golpe) => oneShot(BAT[g].charge)
 /** A tap swing of the bat (SWING.tap's timeline, played once). */
 export const swingPose = (g: Golpe) => oneShot(BAT[g].swing)

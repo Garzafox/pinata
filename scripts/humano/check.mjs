@@ -85,12 +85,16 @@ try {
         for (const n of ['shinR', 'shinL']) assert.ok((p.rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
       }
   })
-  await check('charging draws the bat back, higher still once charged, and holds', () => {
+  await check('the charge holds the tap swing\'s start, then turns over to the smash\'s start once charged, feet on the ground', () => {
     for (const g of B.GOLPES) {
-      const y = (t) => P.batLine('charge' + g, t).grip.y
-      assert.ok(y(0.25) > y(0) + 0.1, g)
-      assert.ok(y(B.CHARGE + 0.1) > y(0.25), g)
-      assert.ok(same(P.CLIPS['charge' + g](B.CHARGE + 0.1, A), P.CLIPS['charge' + g](5, A)), g)
+      const charge = P.CLIPS['charge' + g]
+      // a tap let go goes on from where the charge is; a smash from where the charged hold is
+      assert.ok(same(charge(0.25, A), P.CLIPS['swing' + g](0, A)), `${g}: tap start`)
+      assert.ok(same(charge(B.CHARGE - 0.01, A), P.CLIPS['swing' + g](0, A)), `${g}: held`)
+      assert.ok(same(charge(B.CHARGE + 0.15, A), P.CLIPS['smash' + g](0, A)), `${g}: charged`)
+      assert.ok(same(charge(5, A), P.CLIPS['smash' + g](0, A)), `${g}: held charged`)
+      assert.ok(P.batLine('charge' + g, B.CHARGE + 0.15).grip.y > P.batLine('charge' + g, 0.25).grip.y, `${g}: charged is higher`)
+      for (let t = 0; t <= 5; t += 0.01) assert.ok(charge(t, A).lift[1] <= 1e-3, `${g}: off the ground at ${t}`)
     }
   })
   await check('each swing and smash ends ready, the bat held up in front, and holds it', () => {
