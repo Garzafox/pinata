@@ -12,11 +12,12 @@
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). While something carries the gardener (the
 // ride above) the action's clock still runs, so a one-shot still clears, but its clip doesn't show; the held item still
-// follows the hand.
+// follows the hand. While GardenerState.noTap is set (the park's bat in hand: a click swings it) a tap's goal is dropped.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
+import type { ActClip } from '../mundo/feeding'
 import { JUMP } from '../humano/pose'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
@@ -66,9 +67,11 @@ export interface GardenerState {
   air?: Jumping
   /** a hand action under way: it stands still and plays `clip` on the action's clock `t` (s); a one-shot ends at `dur`
    *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it */
-  act?: { clip: 'pick' | 'throw' | 'shake' | 'offer' | 'sow'; t: number; dur: number | null }
+  act?: { clip: ActClip; t: number; dur: number | null }
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
   hold?: THREE.Object3D | null
+  /** taps don't walk it (the page's clicks do something else: swing the bat) */
+  noTap?: boolean
 }
 export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
 
@@ -180,8 +183,9 @@ export function Gardener({
       g.rotation.y = s.yaw
       return
     }
-    // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands)
-    if (s.act) s.goal = null
+    // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands; nor
+    // while taps are the page's)
+    if (s.act || s.noTap) s.goal = null
     let mx = 0
     let mz = 0
     if (active && !s.act) {

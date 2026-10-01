@@ -166,3 +166,31 @@
   height: 100%;
   background: #f06292;
 }
+
+/* in a fight: a health bar, green down to the kind's daze line (the thin mark), red under it */
+.life {
+  position: relative;
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(20 16 14 / 0.6);
+  overflow: hidden;
+}
+
+.life > span:first-child {
+  display: block;
+  height: 100%;
+  background: #7bd65c;
+}
+
+.life[data-low] > span:first-child {
+  background: #e5484d;
+}
+
+.dazeMark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f4efe8;
+}

@@ -600,6 +600,46 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
      sells the better ones.
 
+**Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
+The wooden bat is a hand item (X, or 🏏 on a phone, swaps to it and back); the left click is its swing (the gardener's taps
+no longer walk while it is held, and the right button orbits the camera) and 💥 is the swing on a touch screen; a tap
+swings it, held 0.6 s it is a smash of twice the power, each with a wind-up, a strike and a recovery. A swing hits only
+what the bat's line, from its place in the hand, sweeps through (each piñata's, resident's and visitor's hitbox, once a
+swing), in the look `?golpe=A|B|C` picks (the bat's clips `chargeA…smashC`). A hit piñata squashes, holds still for the
+hit-stop, throws paper scraps and shows a health bar marked at its daze line; at the line it is dazed (three stars circling
+its head, "💫 dazed" on its label, and a re-daze by the next hit if it recovers under the line), and a card catches it,
+thrown with R (a miss is spent) or pressed with E, with the win's experience; past the line it bursts, spraying its
+paper and confetti and spilling candy that lies about for 90 s and is counted by the level bar (🍬) and saved. A burst costs
+its kind's reputation and thins the kind out of the area. A resident hit is a beating (an unhappy day and its boldness
+down, the third in a day folding it into its card to rest until tomorrow; a card resting says so and can't go back until
+then), the day's visitor hit is sent off, and a timid resident wants cover (a tree or a nopal) in the garden. Hurt piñatas
+heal over a game day. The choices made while planning (the user's to change): (1) Gallo 1 is two plans, this one 1a (you
+against him) and 1b (him fighting back); (2) the bat's looks are picked in the park with `?golpe=`, not on `/prototype/humano`;
+(3) the venado's toughness goes from 1.2 to 0.95 so decision 112's ladder holds; (4) X is the quick swap, 🏏 swaps and 💥
+swings on a touch screen, and tap-to-walk stays on phones until 1b's joystick; (5) hitting the day's visitor sends it off;
+(6) a timid resident's extra want is cover; (7) burst candy lies about for 90 s, a hit shows a squash, the hit-stop and
+scraps with no colour flash, and a dazed piñata has three paper stars; (8) candy is counted beside the level bar (the
+hearts join it in 1b). Fixed in the rounds of review: a piñata at or under its daze line and not dazed is dazed by the next
+surviving hit; beatings stick (a happy dawn no longer clears the unhappy days of a resident beaten that day); a strike
+lands whole or not at all (on a target that isn't there it changes nothing, and the hit-stop and the once-a-swing mark
+come only with a real strike); the bat's charge holds the tap swing's start pose and turns over to the smash's once
+charged, the feet on the ground while charging.
+
+**Seen in the browser (127.0.0.1, `?fauna=1`):** X took the bat in hand (the chip read "Bate ×1", the sim's hand `bat`); a left click played `chargeA` then `swingA`
+and left the gardener's goal null, held 0.6 s it played `chargeA` then `smashA`, and the right button's drag turned the camera (the
+same clips in looks B and C, `?golpe=B` read from the address). At 0.9 m from a gallo each tap took its health down (a green
+bar under its label, red under the daze line) and the fourth dazed it: "💫 dazed" on its label, three stars circling its
+head, and the chip said a card catches it now; a card thrown with R from 4 m caught it ("Caught: El Gallo", +40
+experience, the card in the deck at level 1) and a card thrown at nothing said it was spent. Another gallo hit past its line
+burst in confetti and paper scraps ("¡Gallo reventó!" with its candies), the candies lay about in their wrappers, and
+walking over them said "+N dulces" and counted them by the level bar. A gallo sent to the garden and hit was hurt twice and
+folded the third time ("rests until tomorrow"), its card then read "Resting until tomorrow" and its boldness had gone
+from 0.74 to 0.44. On a 375×812 phone the row (E, the chip, R, G, 🏏) fits, 💥 sits above it at the right and a tap on it
+swung the bat. `?bench=1` finished (meadow 65 fps, to Nave Lewis 72, to the lake 39, fly-over 38 in the browser pane).
+Not seen: the squash and the hit-stop by eye (the hit-stop's frames go by too fast to catch); the three looks only from the
+side, where their poses differ little; the right drag only as synthetic pointer events; and the console reader showed no
+errors but may not have caught the page's load.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

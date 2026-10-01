@@ -5,17 +5,20 @@
 // a thin bar of the way to the next (decision 84), and the inventory: the bag (and an empty hand), and the deck of
 // Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
 // with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
-// left if it's unhappy, its genes, and folding it back into its card. Reads the game four times a second.
+// left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or 🏏 on a phone) swaps to it
+// and back, and on a phone the swing button swings it (held: a smash; on a desktop the mouse does); the candy by the
+// level; a card resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover.
+// Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PINATAS } from '../fauna/pinatas'
-import { DWELLERS, allMet, met } from '../jardin/species'
-import { CAP, type Mood } from '../mundo/dwellers'
+import { DWELLERS, met } from '../jardin/species'
+import { CAP, type Mood, timid } from '../mundo/dwellers'
 import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
 import { ITEMS, ITEM_INFO, type ItemKey } from '../mundo/items'
-import type { FaunaGame } from './faunaGame'
+import { type FaunaGame, hasCover, residentMet } from './faunaGame'
 import { atGarden } from './plot'
 import s from './Hands.module.css'
 
@@ -23,8 +26,8 @@ import s from './Hands.module.css'
 const SWIPE = 30
 const SAID_S = 2.5
 
-/** the gardener's level and a thin bar of the way to the next (decision 84) */
-function Level({ xp }: { xp: number }) {
+/** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */
+function Level({ xp, candy }: { xp: number; candy: number }) {
   const { level, into, need } = levelOf(xp)
   return (
     <div className={s.level} title={`${into}/${need} xp to level ${level + 1}`}>
@@ -32,6 +35,7 @@ function Level({ xp }: { xp: number }) {
       <span className={s.levelBar}>
         <span style={{ width: `${(100 * into) / need}%` }} />
       </span>
+      <span title="Candy">🍬 {candy}</span>
     </div>
   )
 }
@@ -70,6 +74,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       else if (k === 'g') f.pressG()
       else if (k === 'q') f.cycle()
       else if (k === 'r') f.holdR(true)
+      else if (k === 'x') f.swapBat()
       else if (k === 'i') setOpen((o) => !o)
       else return
       redraw((n) => n + 1)
@@ -99,7 +104,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
-        <Level xp={game.partida.progress.xp} />
+        <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
           <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
             E
@@ -133,8 +138,25 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
           <button type="button" className={s.act} onClick={() => f.pressG()} aria-label="G: throw it">
             G
           </button>
+          <button type="button" className={s.act} onClick={() => f.swapBat()} aria-label="X: the bat, or back to what you held" title="X: the bat">
+            🏏
+          </button>
         </div>
       </div>
+      {/* on a touch screen, the bat's swing (outside the hands' row: a fixed button of its own) */}
+      {hand === 'bate' && (
+        <button
+          type="button"
+          className={s.swing}
+          onPointerDown={() => game.swing(true)}
+          onPointerUp={() => game.swing(false)}
+          onPointerLeave={() => game.swing(false)}
+          onPointerCancel={() => game.swing(false)}
+          aria-label="Swing the bat (hold for a smash)"
+        >
+          💥
+        </button>
+      )}
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
       {resident !== null && game.life.has(resident) && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
     </>
@@ -220,6 +242,8 @@ function CardDetails({ game, card, onBack }: { game: FaunaGame; card: Card; onBa
   const g = feeding.game.gardener.pos
   const here = life.has(card.id)
   const near = atGarden(g.x, g.z)
+  // beaten out of the garden: it rests until tomorrow
+  const resting = (card.rest ?? 0) > game.partida.day
   // it steps out of its card at the gardener's feet
   const send = () => {
     if (!life.settle(card)) return
@@ -235,8 +259,8 @@ function CardDetails({ game, card, onBack }: { game: FaunaGame; card: Card; onBa
           <b>{card.name}</b> · Nv {card.level} · {PINATAS[card.kind].type} · caught on day {card.caught.day}
         </p>
         <Genes card={card} />
-        <button type="button" disabled={here || !near || !life.room} onClick={send}>
-          {here ? 'In the garden' : !life.room ? `The garden is full (${CAP})` : !near ? 'Walk to your garden to send it there' : 'Soltar en el jardín'}
+        <button type="button" disabled={here || resting || !near || !life.room} onClick={send}>
+          {here ? 'In the garden' : resting ? 'Resting until tomorrow' : !life.room ? `The garden is full (${CAP})` : !near ? 'Walk to your garden to send it there' : 'Soltar en el jardín'}
         </button>
         <button type="button" onClick={onBack}>
           Back to the deck
@@ -254,7 +278,8 @@ function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; o
   const card = partida.deck.find((c) => c.id === id)
   const f = game.facts.current
   const sp = DWELLERS[r.kind]
-  const layout = f ? allMet(sp, f) : true
+  const layout = f ? residentMet(game, r, f) : true
+  const shy = !!card && timid(card)
   const mood = life.mood(r, layout)
   const fold = () => {
     life.fold(id)
@@ -285,6 +310,11 @@ function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; o
                     {met(w, f) ? '✓' : '○'} {w.icon} {w.label}
                   </li>
                 ))}
+              {f && shy && (
+                <li data-met={hasCover(f)}>
+                  {hasCover(f) ? '✓' : '○'} 🌳 cover: a tree or a nopal (it's timid)
+                </li>
+              )}
               <li data-met={r.fed}>{r.fed ? '✓' : '○'} 🍽️ ate this morning</li>
               <li data-met={!life.rival(r)}>{life.rival(r) ? '○' : '✓'} 🤝 no rival living here</li>
             </ul>

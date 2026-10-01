@@ -10,8 +10,10 @@
 // be on its way, and the comedero is refilled. Levels (../mundo/levels.ts): the gardener earns experience by harvest,
 // taming, catching, a visitor moving in and each happy resident's day, and each level lets one more garden kind come;
 // a wild piñata's level comes from how far from the garden it lives and the gardener's level. By day a ripe crop lies out
-// for the wild piñatas that eat it (../mundo/raid.ts).
+// for the wild piñatas that eat it (../mundo/raid.ts). The bat (../mundo/fight.ts, part 3): swung by FightView, its
+// strikes and the candy they spill drawn by FightFx; hurt piñatas heal over a game day; a timid resident wants cover.
 import { useEffect, useRef, useState } from 'react'
+import type { Struck } from '../mundo/fight'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DayClock } from '../cielo/clock'
@@ -29,7 +31,9 @@ import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
 import { DWELLERS, allMet } from '../jardin/species'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
-import { GardenLife, gardenPantry, moveInCard, sendAway } from '../mundo/dwellers'
+import { GardenLife, gardenPantry, moveInCard, sendAway, timid } from '../mundo/dwellers'
+import { GOLPES, type Golpe } from '../mundo/bat'
+import { Fight } from '../mundo/fight'
 import { type XpWhy, unlocked, wildLevel } from '../mundo/levels'
 import { RAIDERS, Raids } from '../mundo/raid'
 import { Feeding } from '../mundo/feeding'
@@ -39,6 +43,8 @@ import { COMEDERO, Partida } from '../mundo/partida'
 import { Pickups } from '../mundo/pickups'
 import { Saver, type Store, browserStore } from '../mundo/store'
 import type { ParkData } from './data/types'
+import { FightFx } from './FightFx'
+import { FightView } from './FightView'
 import type { GroundMap } from './groundMap'
 import { POT_GROW_H, type ParkPlot, comederoOf, gardenSave, restoreGarden, tunasOf } from './plot'
 
@@ -69,6 +75,24 @@ export interface FaunaGame {
   raids: Raids
   /** earns experience for a deed (said on the chip when a level is reached) */
   xp: (why: XpWhy, times?: number) => void
+  /** the gardener (FightView swings its bat and reads the bat in its hand) */
+  gardener: GardenerState
+  /** the bat, the candy lying about, and what a strike does */
+  fight: Fight
+  /** the bat's look (?golpe=A|B|C) */
+  golpe: Golpe
+  /** strikes landed, waiting for FightFx to show them (where the bat met, and when) */
+  fx: (Struck & { y: number; t: number })[]
+  /** the swing button down (true) or up (false): with the bat in hand, charging, then swinging */
+  swing: (on: boolean) => void
+}
+
+/** a timid resident's extra want: cover, a tree or a nopal in the garden (decision 103) */
+export const hasCover = (f: Facts) => f.count.arbol + f.count.nopal + f.count.nopalLiso > 0
+/** whether a resident has everything it wants: its kind's wants, and cover if its card is timid */
+export const residentMet = (game: Pick<FaunaGame, 'partida'>, r: { id: number; kind: PinataKey }, f: Facts) => {
+  const card = game.partida.deck.find((c) => c.id === r.id)
+  return allMet(DWELLERS[r.kind], f) && (!card || !timid(card) || hasCover(f))
 }
 
 /** what's said when a wild piñata eats a crop */
@@ -189,7 +213,30 @@ export function useFaunaGame(o: {
         clock.day = partida.day
         clock.run()
       }
-      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp }
+      const fight = new Fight({
+        sim,
+        partida,
+        life,
+        at: () => gardener.pos,
+        where: (id) => where.get(id ?? VISITOR) ?? null,
+        // hit, the visitor turns round and walks out from where it stands
+        shoo: () => {
+          const v = life.visit
+          if (!v) return
+          made.leaving = { kind: v.kind, at: v.at }
+          life.visit = null
+        },
+        walkable,
+        say: (text) => feeding.say(text),
+        xp,
+        r: rng(partida.day * 101 + 7),
+      })
+      const golpe = GOLPES.find((g) => g === new URLSearchParams(location.search).get('golpe')?.toUpperCase()) ?? 'A'
+      const swing = (on: boolean) => {
+        if (!on) return void fight.bat.release()
+        if (feeding.hand === 'bate' && !feeding.busy) fight.bat.press()
+      }
+      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing }
       // a handle for checking the game from the console (dev only)
       if (import.meta.env.DEV) Object.assign(window, { __game: made })
       setGame(made)
@@ -222,9 +269,13 @@ export function readParkGarden(game: FaunaGame, pp: ParkPlot, now: number): Fact
  */
 export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: DayClock; pp: ParkPlot }) {
   const since = useRef(1)
+  const hour = useRef<number | null>(null)
   useFrame((_, dt) => {
     const { partida, pickups, sim, saver, feeding, life, facts } = game
     const now = clock.day * 24 + clock.hours
+    // hurt piñatas heal over a game day (decision 118)
+    if (hour.current !== null && now > hour.current) sim.heal((now - hour.current) / 24)
+    hour.current = now
     since.current += dt
     if (since.current > 0.5 || !facts.current) {
       since.current = 0
@@ -252,7 +303,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
       const f = facts.current ?? readParkGarden(game, pp, now)
       const r = life.dawn(clock.day, {
         pantry: gardenPantry({ sim, plot: pp.plot, now, inPlot, blooms: f.blooms, pond: f.pond }),
-        met: (x) => allMet(DWELLERS[x.kind], f),
+        met: (x) => residentMet(game, x, f),
         notices: (k) => DWELLERS[k].notices(f),
         unlocked: (k) => unlocked(partida.progress.level).includes(k),
       })
@@ -273,5 +324,10 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
     partida.save(saver, { hours: clock.hours, pickups, sim, garden: { ...gardenSave(pp), life: life.toJSON() } })
     void saver.tick(Math.min(dt, 0.1))?.catch((e) => console.warn('save failed', e))
   })
-  return null
+  return (
+    <>
+      <FightView game={game} />
+      <FightFx game={game} />
+    </>
+  )
 }

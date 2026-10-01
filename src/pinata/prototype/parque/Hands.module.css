@@ -246,3 +246,42 @@
   font: 700 12px system-ui, sans-serif;
   align-self: center;
 }
+
+/* the bat's swing on a touch screen (held for a smash; a mouse swings it on the page): the right thumb's big target,
+   above the row at the right edge; not shown with a mouse */
+.swing {
+  position: fixed;
+  right: 16px;
+  bottom: 200px;
+  z-index: 13;
+  display: none;
+  width: 64px;
+  height: 64px;
+  height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: #d7263d;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  color: #fff;
+  font-size: 26px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .swing {
+    display: block;
+  }
+}
+
+/* a narrow phone: the chip gives up width so the row (E, the chip, R, G, the bat) fits */
+@media (max-width: 420px) {
+  .chip {
+    min-width: 120px;
+  }
+}
+
+.swing:active {
+  transform: scale(0.94);
+}

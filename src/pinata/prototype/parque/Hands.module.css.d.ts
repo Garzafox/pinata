@@ -21,6 +21,7 @@ declare const classes: {
   readonly "row": string
   readonly "said": string
   readonly "shade": string
+  readonly "swing": string
   readonly "tabs": string
   readonly "wants": string
 }

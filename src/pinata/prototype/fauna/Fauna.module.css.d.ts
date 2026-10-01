@@ -3,10 +3,12 @@ declare const classes: {
   readonly "bar": string
   readonly "barBest": string
   readonly "controls": string
+  readonly "dazeMark": string
   readonly "details": string
   readonly "folded": string
   readonly "head": string
   readonly "hearts": string
+  readonly "life": string
   readonly "list": string
   readonly "log": string
   readonly "mono": string
