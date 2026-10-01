@@ -159,7 +159,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
           <WildModel kind={wild.kind} sex={wild.sex} anim={anim} />
         </group>
       </group>
-      <Stars wild={wild} at={kind.labelAt * kind.scale * 0.8} />
+      <Stars wild={wild} at={kind.labelAt * 0.8} />
       <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
         <span className={s.stack}>
           <span ref={tag} className={selected ? s.tagOn : s.tag} />

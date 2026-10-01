@@ -29,11 +29,18 @@ export function FightView({ game }: { game: FaunaGame }) {
     const el = gl.domElement
     const down = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing(true))
     const up = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing(false))
+    // losing the window with the button down never sends its pointerup: let go of the swing, or the bat stays charging
+    const release = () => game.swing(false)
+    const hide = () => void (document.hidden && game.swing(false))
     el.addEventListener('pointerdown', down)
     addEventListener('pointerup', up)
+    addEventListener('blur', release)
+    document.addEventListener('visibilitychange', hide)
     return () => {
       el.removeEventListener('pointerdown', down)
       removeEventListener('pointerup', up)
+      removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', hide)
     }
   }, [gl, game])
   // the camera's buttons: the left orbits without the bat, the right with it
@@ -44,7 +51,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     },
     [controls, game],
   )
-  const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false }), [])
+  const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null }), [])
 
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.1)
@@ -52,8 +59,12 @@ export function FightView({ game }: { game: FaunaGame }) {
     const bat = fight.bat
     const held = feeding.hand === 'bate'
     gardener.noTap = held
-    if (controls && held !== s.held) controls.mouseButtons = held ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
-    s.held = held
+    // the camera's buttons follow the bat, and the controls when they come or change (only remembered once they exist)
+    if (controls && (held !== s.held || controls !== s.controls)) {
+      controls.mouseButtons = held ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+      s.held = held
+      s.controls = controls
+    }
     // the bat put away mid-swing: no swing
     if (!held && bat.phase !== 'rest') bat.cancel()
     fight.tick(dt, gardener.pos.x, gardener.pos.z)

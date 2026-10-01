@@ -128,9 +128,13 @@ export function FightFx({ game }: { game: FaunaGame }) {
       bits.setMatrixAt(i, s.m)
       bits.setColorAt(i, b.color)
     })
+    // uploaded only while there's something to draw (and once more when the last bit goes)
+    const drawn = s.live.length > 0 || bits.count > 0
     bits.count = s.live.length
-    bits.instanceMatrix.needsUpdate = true
-    if (bits.instanceColor) bits.instanceColor.needsUpdate = true
+    if (drawn) {
+      bits.instanceMatrix.needsUpdate = true
+      if (bits.instanceColor) bits.instanceColor.needsUpdate = true
+    }
     // the candy lying about: bobbing and turning, each in its wrapper
     const list = game.fight.candies.list
     const n = Math.min(list.length, 256)
@@ -141,9 +145,12 @@ export function FightFx({ game }: { game: FaunaGame }) {
       candies.setMatrixAt(i, s.m)
       candies.setColorAt(i, s.c.set(WRAPPERS[c.paper % WRAPPERS.length]!))
     }
+    const lying = n > 0 || candies.count > 0
     candies.count = n
-    candies.instanceMatrix.needsUpdate = true
-    if (candies.instanceColor) candies.instanceColor.needsUpdate = true
+    if (lying) {
+      candies.instanceMatrix.needsUpdate = true
+      if (candies.instanceColor) candies.instanceColor.needsUpdate = true
+    }
   })
   return (
     <group userData={{ perf: 'fight' }}>

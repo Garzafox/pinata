@@ -11,9 +11,8 @@ import { useFrame } from '@react-three/fiber'
 import type { DayClock } from '../cielo/clock'
 import { Dweller } from '../jardin/Dweller'
 import type { GardenerState } from '../jardin/gardener'
-import { DWELLERS, allMet } from '../jardin/species'
 import { asleepAt } from '../mundo/dwellers'
-import { type FaunaGame, VISITOR } from './faunaGame'
+import { type FaunaGame, VISITOR, residentMet } from './faunaGame'
 import type { ParkPlot } from './plot'
 
 export function GardenDwellers({
@@ -67,7 +66,7 @@ export function GardenDwellers({
             role="resident"
             from={spawn.get(r.id) ?? where.get(r.id)}
             asleep={asleep}
-            mood={life.mood(r, f ? allMet(DWELLERS[r.kind], f) : true)}
+            mood={life.mood(r, f ? residentMet(game, r, f) : true)}
             selected={selected === r.id}
             onSelect={() => onSelect(r.id)}
             {...common}
