@@ -20,6 +20,7 @@
 import * as THREE from 'three'
 import type { GardenerState } from '../jardin/gardener'
 import type { Part, V3 } from './kit/parts'
+import { type SolidMap, solidAt, solidMap } from '../mundo/solids'
 import type { BuildingKey } from './types'
 import { type ColliderSpec, type WalkColliders, collidersFor } from './walk/colliders'
 import { Rides } from './walk/rides'
@@ -152,6 +153,8 @@ export class LandmarkZone {
   private readonly shape: ZoneShape | null
   private readonly neighbours: ZoneNeighbour[]
   private readonly goal = new THREE.Vector3()
+  /** where the landmark's parts stand in a piñata's way (made with the walker's colliders) */
+  private solids: SolidMap | null = null
   private readonly listeners = new Set<() => void>()
 
   constructor(o: ZoneOptions) {
@@ -186,9 +189,12 @@ export class LandmarkZone {
     return Math.hypot(x - this.centre[0], z - this.centre[1])
   }
 
-  /** the world's walkable map says no inside the circle until the walker is ready */
+  /** the world's walkable map says no inside the circle until the walker is ready, and then where the landmark's parts
+   *  stand (../mundo/solids.ts: for the piñatas, which walk the world's map in the circle too; the gardener is the
+   *  walker's there) */
   blocks(x: number, z: number) {
-    return !this.ready && this.dist(x, z) < this.radius
+    if (this.dist(x, z) >= this.radius) return false
+    return !this.ready || (!!this.solids && solidAt(this.solids, x, z))
   }
 
   /** the walker's colliders: the blueprint's (without the stage's flat ground), the world's ground round it, and the
@@ -207,6 +213,22 @@ export class LandmarkZone {
     for (const b of this.obstacles) {
       const points = new Float32Array(b.ring.flatMap(([x, z]) => [x - ox, b.y0 - oy, z - oz, x - ox, b.y1 - oy, z - oz]))
       c.colliders.push({ id: 'zone-building', role: 'solid', shape: { k: 'hull', points }, at: [0, 0, 0], rot: [0, 0, 0, 1] })
+    }
+    // the parts on the piñatas' map, over the circle (or the shape's bounds); not the world's buildings, which the
+    // world's map has already
+    const [cx, cz] = this.centre
+    const r = this.radius
+    const bounds = this.shape ? this.shape.bounds : ([cx - r, cz - r, cx + r, cz + r] as const)
+    const t0 = performance.now()
+    this.solids = solidMap(
+      c.colliders.filter((s) => s.id !== 'zone-building'),
+      this.origin,
+      this.ground,
+      [bounds[0]!, bounds[1]!, bounds[2]!, bounds[3]!],
+    )
+    if (import.meta.env.DEV) {
+      const m = this.solids
+      console.info(`[zone] ${this.id}: the piñatas' map ${m.nx}×${m.nz}, ${m.cells.reduce((n, v) => n + v, 0)} cells in the way, ${(performance.now() - t0).toFixed(0)} ms`)
     }
     return c
   }
