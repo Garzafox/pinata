@@ -59,6 +59,37 @@ test('a new swing forgets what the last one hit; a cancelled charge swings nothi
   assert.equal(b.phase, 'rest')
 })
 
+test('pressed during a swing it is remembered: let go meanwhile, the tap follows as the swing ends; held, it charges from the press', () => {
+  const b = new Bat()
+  b.press()
+  b.release()
+  run(b, swingDur('tap') - 0.2)
+  // a click in the recovery: not lost, the next tap swings as this one ends
+  assert.equal(b.press(), true)
+  assert.equal(b.release(), null)
+  run(b, 0.25)
+  assert.equal(b.phase, 'swing')
+  assert.equal(b.kind, 'tap')
+  run(b, swingDur('tap'))
+  assert.equal(b.phase, 'rest')
+  // held through the recovery and on: it charges, the time held before the swing ended counted
+  b.press()
+  b.release()
+  run(b, swingDur('tap') - 0.3)
+  b.press()
+  run(b, 0.35)
+  assert.equal(b.phase, 'charge')
+  run(b, CHARGE - 0.3)
+  assert.equal(b.charged, true)
+  assert.equal(b.release(), 'smash')
+  // put away meanwhile: nothing follows
+  run(b, swingDur('smash') - 0.2)
+  b.press()
+  b.cancel()
+  run(b, 0.5)
+  assert.equal(b.phase, 'rest')
+})
+
 test('the bat meets a body it passes through between two frames, its own thickness counted', () => {
   const c = { x: 1, y: 0.5, z: 0 }
   assert.equal(segDist2(c, { x: 1, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }), 0)

@@ -272,6 +272,11 @@
   .swing {
     display: block;
   }
+
+  /* the bat's hint stays clear of the swing button at the right */
+  .batHint {
+    max-width: 200px;
+  }
 }
 
 /* a narrow phone: the chip gives up width so the row (E, the chip, R, G, the bat) fits */
@@ -283,4 +288,76 @@
 
 .swing:active {
   transform: scale(0.94);
+}
+
+/* the controls: every key and button, as a two-column list */
+.controls {
+  display: grid;
+  gap: 10px;
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fbf4e8;
+  color: #2b2118;
+  font: 500 13px system-ui, sans-serif;
+}
+
+.controls header {
+  align-items: center;
+  font-size: 15px;
+}
+
+.controls dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.controls dl > div {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 10px;
+}
+
+.controls dt {
+  font-weight: 700;
+  color: #8a2a22;
+}
+
+.controls dd {
+  margin: 0;
+}
+
+/* with the bat in hand: how to swing it, and the charge filling under it (gold when full: let go for the smash) */
+.batHint {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 10px 6px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.6);
+  color: #f4efe8;
+  font: 600 12px system-ui, sans-serif;
+  text-align: center;
+}
+
+.charge {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.charge > span {
+  display: block;
+  height: 100%;
+  background: #f0a35e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.charge > span[data-full='true'] {
+  background: #ffd23f;
 }

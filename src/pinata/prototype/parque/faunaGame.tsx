@@ -234,7 +234,8 @@ export function useFaunaGame(o: {
       const golpe = GOLPES.find((g) => g === new URLSearchParams(location.search).get('golpe')?.toUpperCase()) ?? 'A'
       const swing = (on: boolean) => {
         if (!on) return void fight.bat.release()
-        if (feeding.hand === 'bate' && !feeding.busy) fight.bat.press()
+        // (the gardener busy with the bat's own swing: the press is the bat's to remember)
+        if (feeding.hand === 'bate' && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
       }
       const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing }
       // a handle for checking the game from the console (dev only)

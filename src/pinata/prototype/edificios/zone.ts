@@ -286,10 +286,16 @@ export class LandmarkZone {
     this.emit()
   }
 
-  /** the page's tap (a goal) into the landmark's frame */
+  /** the page's tap (a goal) into the landmark's frame, and its hand action: while one is under way the walker stands
+   * (it walks no keys, the page may turn the gardener: its yaw is the walker's), and while taps are the page's
+   * (`noTap`) or it acts, a tap's goal is dropped */
   private syncIn(g: GardenerState) {
     const [ox, oy, oz] = this.origin
-    this.local.goal = g.goal ? this.goal.set(g.goal.x - ox, g.goal.y - oy, g.goal.z - oz) : null
+    const l = this.local
+    if (g.act || g.noTap) g.goal = null
+    l.goal = g.goal ? this.goal.set(g.goal.x - ox, g.goal.y - oy, g.goal.z - oz) : null
+    l.act = g.act
+    if (g.act) l.yaw = this.walker.yaw = g.yaw
   }
 
   /** each frame, after the walker (and the rides), before the gardener draws: the proxy back onto the gardener */

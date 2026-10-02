@@ -147,7 +147,8 @@ export function WalkLayer({
     else {
       // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
       // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
-      const on = isActive ? isActive() : active
+      // (not during a hand action: the gardener stands for it)
+      const on = (isActive ? isActive() : active) && !gardener.act
       const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * dt) / MAX_STEP)))
       for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride)
     }

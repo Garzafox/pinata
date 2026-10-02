@@ -3,19 +3,23 @@
 // tap's goal is dropped (not on a phone, where tapping is the only way to walk) and the camera orbits with the right button — and the hands' swing button does the same on a
 // phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in the look ?golpe=A|B|C picks, and during
 // its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and the visitor's
-// body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
+// body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx). While it charges
+// and winds up, the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest piñata in
+// reach (AIM).
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HITBOX } from '../fauna/hurt'
 import { KINDS } from '../fauna/kinds'
-import { type FightClip, sweptHits, swingDur } from '../mundo/bat'
+import { type FightClip, SWING, sweptHits, swingDur } from '../mundo/bat'
 import type { Target } from '../mundo/fight'
 import { type FaunaGame, VISITOR } from './faunaGame'
 import { BAT_TIP } from './foodPieces'
 
 /** the bat's hitting length, up the handle from the grip (m): from above the fists to the end of the barrel */
 const FROM = 0.15
+/** aiming: how fast the gardener turns (a share a second), and on a touch screen how near a piñata turns it (m) */
+const AIM = { rate: 16, reach: 2.5 }
 
 const isFight = (clip: string): clip is FightClip => /^(charge|swing|smash)[ABC]$/.test(clip)
 
@@ -53,9 +57,36 @@ export function FightView({ game }: { game: FaunaGame }) {
   )
   // a phone has no other way to walk: tap-to-walk stays there, with the bat too (a fine pointer is a mouse)
   const touch = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
-  const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null }), [])
+  const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null, ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0)), at: new THREE.Vector3() }), [])
 
-  useFrame((_, raw) => {
+  /** where the gardener aims, if anywhere: the ground under the mouse, or on a touch screen the nearest piñata in reach */
+  const aim = (game: FaunaGame, pointer: THREE.Vector2, camera: THREE.Camera): { x: number; z: number } | null => {
+    const p = game.gardener.pos
+    if (!touch) {
+      s.ray.setFromCamera(pointer, camera)
+      s.plane.constant = -(p.y + 0.4)
+      return s.ray.ray.intersectPlane(s.plane, s.at) ? { x: s.at.x, z: s.at.z } : null
+    }
+    let best: { x: number; z: number } | null = null
+    let near = AIM.reach
+    const consider = (x: number, z: number) => {
+      const d = Math.hypot(x - p.x, z - p.z)
+      if (d < near) {
+        near = d
+        best = { x, z }
+      }
+    }
+    for (const w of game.sim.wilds) consider(w.x, w.z)
+    for (const r of game.life.residents) {
+      const q = game.where.get(r.id)
+      if (q) consider(q.x, q.z)
+    }
+    const v = game.where.get(VISITOR)
+    if (game.life.visit && v) consider(v.x, v.z)
+    return best
+  }
+
+  useFrame(({ pointer, camera }, raw) => {
     const dt = Math.min(raw, 0.1)
     const { fight, feeding, gardener, sim, life, where, golpe } = game
     const bat = fight.bat
@@ -70,6 +101,15 @@ export function FightView({ game }: { game: FaunaGame }) {
     // the bat put away mid-swing: no swing
     if (!held && bat.phase !== 'rest') bat.cancel()
     fight.tick(dt, gardener.pos.x, gardener.pos.z)
+    // aiming, while it charges and winds up
+    if (held && (bat.phase === 'charge' || (bat.phase === 'swing' && bat.t < SWING[bat.kind].wind))) {
+      const to = aim(game, pointer, camera)
+      if (to && Math.hypot(to.x - gardener.pos.x, to.z - gardener.pos.z) > 0.3) {
+        const want = Math.atan2(-(to.z - gardener.pos.z), to.x - gardener.pos.x)
+        const turn = Math.atan2(Math.sin(want - gardener.yaw), Math.cos(want - gardener.yaw))
+        gardener.yaw += turn * Math.min(1, dt * AIM.rate)
+      }
+    }
     // its clip, on the bat's own clock
     if (bat.phase === 'charge') gardener.act = { clip: `charge${golpe}`, t: bat.t, dur: null }
     else if (bat.phase === 'swing') gardener.act = { clip: `${bat.kind === 'tap' ? 'swing' : 'smash'}${golpe}`, t: bat.t, dur: swingDur(bat.kind) }

@@ -8,12 +8,15 @@
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or 🏏 on a phone) swaps to it
 // and back, and on a phone the swing button swings it (held: a smash; on a desktop the mouse does); the candy by the
 // level; a card resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover.
-// Reads the game four times a second.
+// With the bat in hand a line says how to swing it, over a bar that fills as a smash charges. The controls: ? (or H)
+// shows every key and button, open by itself the first time the park is played.
+// Reads the game four times a second (the charge's bar every frame).
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PINATAS } from '../fauna/pinatas'
 import { DWELLERS, met } from '../jardin/species'
 import { CAP, type Mood, timid } from '../mundo/dwellers'
+import { CHARGE } from '../mundo/bat'
 import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
@@ -25,6 +28,91 @@ import s from './Hands.module.css'
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
 const SWIPE = 30
 const SAID_S = 2.5
+/** remembered once the controls have been seen (they open by themselves until then) */
+const SEEN = 'parque.controls.seen'
+
+/** a phone or a tablet: its buttons, not keys */
+const coarse = () => matchMedia('(pointer: coarse)').matches
+
+/** every control, for a keyboard and mouse or for a touch screen */
+const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
+  keys: [
+    ['W A S D / arrows', 'walk (Shift: run) — or click the ground'],
+    ['left drag · wheel', 'turn the camera · zoom'],
+    ['Q · I', 'next thing in hand · the bag'],
+    ['E', 'pick up, shake a tree, catch a dazed piñata up close'],
+    ['R (held) · G', 'hold food out · throw it'],
+    ['R with a card', 'throw it: catches a tame or dazed piñata'],
+    ['X', 'take the bat (again: back to what you held)'],
+    ['click · hold', 'swing the bat · a smash (hold till the bar fills)'],
+    ['mouse', 'aims the swing; right drag turns the camera with the bat'],
+    ['Space', 'jump (at a landmark)'],
+    ['H or ?', 'these controls'],
+  ],
+  touch: [
+    ['tap the ground', 'walk there'],
+    ['drag · pinch', 'turn the camera · zoom'],
+    ['the hand chip', 'tap: the bag · swipe: next thing'],
+    ['E', 'pick up, shake a tree, catch a dazed piñata up close'],
+    ['R (held) · G', 'hold food out · throw it'],
+    ['R with a card', 'throw it: catches a tame or dazed piñata'],
+    ['🏏', 'take the bat (again: back to what you held)'],
+    ['💥 · hold 💥', 'swing at the nearest piñata · a smash (hold till the bar fills)'],
+    ['?', 'these controls'],
+  ],
+}
+
+function Controls({ onClose }: { onClose: () => void }) {
+  const rows = CONTROLS[coarse() ? 'touch' : 'keys']
+  return (
+    <div className={s.shade} onClick={onClose}>
+      <section className={s.controls} onClick={(e) => e.stopPropagation()} aria-label="Controls">
+        <header className={s.tabs}>
+          <b>Controls</b>
+          <button type="button" className={s.close} onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </header>
+        <dl>
+          {rows.map(([k, what]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  )
+}
+
+/** with the bat in hand: how to swing it, and a bar filling as a smash charges (full: let go) */
+function BatHint({ game }: { game: FaunaGame }) {
+  const bar = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let id = 0
+    const frame = () => {
+      const b = game.fight.bat
+      const k = b.phase === 'charge' ? Math.min(1, b.t / CHARGE) : 0
+      const el = bar.current
+      if (el) {
+        el.style.transform = `scaleX(${k})`
+        el.dataset.full = String(k >= 1)
+      }
+      id = requestAnimationFrame(frame)
+    }
+    id = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(id)
+  }, [game])
+  return (
+    <p className={s.batHint}>
+      {coarse() ? '💥 swings · hold it: a smash' : 'Click to swing at the mouse · hold for a smash · right drag: camera'}
+      <span className={s.charge}>
+        <span ref={bar} />
+      </span>
+    </p>
+  )
+}
 
 /** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */
 function Level({ xp, candy }: { xp: number; candy: number }) {
@@ -45,6 +133,22 @@ const MOOD: Record<Mood, string> = { feliz: '😊 happy', bien: '🙂 fine', tri
 export function Hands({ game, resident, onResident }: { game: FaunaGame; resident: number | null; onResident: (id: number | null) => void }) {
   const [, redraw] = useState(0)
   const [open, setOpen] = useState(false)
+  // the controls: open by themselves until they've been seen once
+  const [help, setHelp] = useState(() => {
+    try {
+      return !localStorage.getItem(SEEN)
+    } catch {
+      return false
+    }
+  })
+  const closeHelp = () => {
+    setHelp(false)
+    try {
+      localStorage.setItem(SEEN, '1')
+    } catch {
+      // private window: they'll open again next time
+    }
+  }
   const [said, setSaid] = useState('')
   const f = game.feeding
   useEffect(() => {
@@ -76,6 +180,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       else if (k === 'r') f.holdR(true)
       else if (k === 'x') f.swapBat()
       else if (k === 'i') setOpen((o) => !o)
+      else if (k === 'h' || e.key === '?') setHelp((o) => !o)
       else return
       redraw((n) => n + 1)
     }
@@ -104,6 +209,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
+        {hand === 'bate' && <BatHint game={game} />}
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
           <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
@@ -141,6 +247,9 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
           <button type="button" className={s.act} onClick={() => f.swapBat()} aria-label="X: the bat, or back to what you held" title="X: the bat">
             🏏
           </button>
+          <button type="button" className={s.act} onClick={() => setHelp(true)} aria-label="Controls" title="H: controls">
+            ?
+          </button>
         </div>
       </div>
       {/* on a touch screen, the bat's swing (outside the hands' row: a fixed button of its own) */}
@@ -158,6 +267,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
         </button>
       )}
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
+      {help && <Controls onClose={closeHelp} />}
       {resident !== null && game.life.has(resident) && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
     </>
   )

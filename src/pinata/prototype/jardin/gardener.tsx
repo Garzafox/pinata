@@ -11,8 +11,9 @@
 // HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). While something carries the gardener (the
-// ride above) the action's clock still runs, so a one-shot still clears, but its clip doesn't show; the held item still
-// follows the hand. While GardenerState.noTap is set (the park's bat in hand: a click swings it) a tap's goal is dropped.
+// ride above: a landmark zone's walker) the action's clock still runs, so a one-shot still clears, and its clip shows
+// over the ride's walk or idle (not over a jump); the held item still follows the hand. While GardenerState.noTap is set
+// (the park's bat in hand: a click swings it) a tap's goal is dropped.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -174,8 +175,14 @@ export function Gardener({
         anim.time = s.ride.time
         anim.speed = 0
       }
-      // a hand action's clock still runs while carried (its clip doesn't show), so a one-shot clears and the feeding is free
+      // a hand action's clock still runs while carried, so a one-shot clears and the feeding is free; its clip shows over
+      // the walker's walk or idle (a landmark zone stands it still meanwhile), not over a jump's flight
       if (s.act) {
+        if (s.ride.clip !== 'jump') {
+          anim.clip = s.act.clip
+          anim.speed = 0
+          anim.time = s.act.t
+        }
         s.act.t += dt
         if (s.act.dur !== null && s.act.t >= s.act.dur) s.act = undefined
       }
