@@ -598,6 +598,16 @@ The notes below describe the old builder/verifier loop and are kept as history.
   (`?variant=negro|colorado|alebrije`, default alebrije, the panel's Variant menu), the rosette moved to the left
   flank behind the streamers. Clips walk, idle (a head toss), eat (graze), escarbar (paws three times head low, a
   snort, the tail lashing). Scene ~23k triangles, 11 draw calls. About 0.59 M tokens, ~66 min of loop.
+  Hipopótamo (a common hippo, the elefante's barrel and feet with the tortuga's jaw as a solid of its own) in 3
+  passes: variants A Hipopótamo real (the photos' proportions, withers 1.3, nose–rump 2.9; slate lavender with pink),
+  B Hipopotamito (a toy calf: a big domed head, a short round muzzle; bubblegum pink and lilac), C de fiesta (A
+  heavier with bigger lip pads; a cobalt alebrije with chevrons) → before picking, "fix the eyes they look bad in all
+  of them" (see Eyes in the pitfalls) → a pass on the eyes alone → "Keep A and B as baby hippo, keep A and C color
+  variants": the jirafa's way, `?stage=adulto|cria` (A the adult, B the cría rebuilt at its real size, `CRIA_SIZE`
+  0.68) × `?variant=real|fiesta` (palettes A and C; the chevrons whole and fewer on the calf), both in the panel, and
+  `?view=family` stands the two side by side. Clips walk, idle, eat (grazes a tuft, the reach solved per stage), yawn
+  (jaw 1.15 rad, tusks seated in the lip pads when shut). Scene ~17.8k (adult) / 12.9k (cría) triangles, 9–12 draw
+  calls. About 1.0 M tokens, ~75 min of builders.
 
 ## 11. Review and capture
 
@@ -819,6 +829,12 @@ Eyes
   at rest, and colour it like the face so the blink reads as skin.
 - Hide a lid (or any part of the eye) with its eye, on the eye's own test, never on a test of its own: the
   cocodrilo's lids had a looser threshold and flickered on and off as the head swung through the walk.
+- Eyes on raised mounds (the hipopótamo's turrets): a round knob for a turret with the eye pushed out of its side read
+  as a ball on a pedestal in every variant, irises rolled up, and the whole knob tile-painted as a blocky patch (the
+  user: "fix the eyes they look bad in all of them"). Make the mound a long low brow blended broadly (k ≈ 0.12) and
+  placed from the eye, so the eye sits flush on its curve along the skin's own normal (its upward tilt capped, ≈ 0.15);
+  give it a level, slightly sleepy lid (cover ≈ 0.2); paint the ring by distance to the eye (≈ 1–2 tile rows), not
+  the whole mound.
 - Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
   the ajolote the user picked a smaller, rounder dome head with small beady eyes set back on its sides toward the
   gills, over big eyes on top or on the face.
