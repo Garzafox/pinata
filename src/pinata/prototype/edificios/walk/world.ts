@@ -14,4 +14,12 @@ export const BLUEPRINTS: Record<BuildingKey, () => Promise<readonly Part[]>> = {
   artes: () => import('../artes/blueprint').then((m) => m.PARTS),
   papalote: () => import('../papalote/blueprint').then((m) => m.PARTS),
   prieto: () => import('../prieto/blueprint').then((m) => m.PARTS),
+  naves: () => import('../naves/blueprint').then((m) => m.PARTS),
+  casaRosa: () => import('../casaRosa/blueprint').then((m) => m.PARTS),
+  ninos: () => import('../ninos/blueprint').then((m) => m.PARTS),
+  pista: () => import('../pista/blueprint').then((m) => m.PARTS),
+  oficinas: () => import('../oficinas/blueprint').then((m) => m.PARTS),
+  salon: () => import('../salon/blueprint').then((m) => m.PARTS),
+  grua: () => import('../grua/blueprint').then((m) => m.PARTS),
+  accesos: () => import('../accesos/blueprint').then((m) => m.PARTS),
 }

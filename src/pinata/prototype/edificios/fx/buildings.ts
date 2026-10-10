@@ -208,4 +208,76 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [0, 1],
     })),
+  // (registered with the default lighting until its night plan is made)
+  naves: () =>
+    import('../naves/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  casaRosa: () =>
+    import('../casaRosa/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  ninos: () =>
+    import('../ninos/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  pista: () =>
+    import('../pista/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  oficinas: () =>
+    import('../oficinas/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  salon: () =>
+    import('../salon/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  grua: () =>
+    import('../grua/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
+  // (registered with the default lighting until its night plan is made)
+  accesos: () =>
+    import('../accesos/blueprint').then(({ PARTS }) => ({
+      parts: PARTS,
+      roles: ROLES,
+      light: defaultLight,
+      lamps: false,
+      front: [0, 1],
+    })),
 }

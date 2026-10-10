@@ -10,6 +10,14 @@ import { CAMERAS as HORNO3 } from './horno3/info'
 import { CAMERAS as NAVE_LEWIS } from './naveLewis/info'
 import { CAMERAS as PAPALOTE } from './papalote/info'
 import { CAMERAS as PRIETO } from './prieto/info'
+import { CAMERAS as NAVES } from './naves/info'
+import { CAMERAS as CASA_ROSA } from './casaRosa/info'
+import { CAMERAS as NINOS } from './ninos/info'
+import { CAMERAS as PISTA } from './pista/info'
+import { CAMERAS as OFICINAS } from './oficinas/info'
+import { CAMERAS as SALON } from './salon/info'
+import { CAMERAS as GRUA } from './grua/info'
+import { CAMERAS as ACCESOS } from './accesos/info'
 import type { BuildingKey, StageViews } from './types'
 
 export const STAGE_VIEWS: Record<BuildingKey, StageViews> = {
@@ -22,4 +30,12 @@ export const STAGE_VIEWS: Record<BuildingKey, StageViews> = {
   artes: ARTES,
   papalote: PAPALOTE,
   prieto: PRIETO,
+  naves: NAVES,
+  casaRosa: CASA_ROSA,
+  ninos: NINOS,
+  pista: PISTA,
+  oficinas: OFICINAS,
+  salon: SALON,
+  grua: GRUA,
+  accesos: ACCESOS,
 }

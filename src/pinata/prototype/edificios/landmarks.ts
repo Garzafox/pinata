@@ -167,6 +167,86 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: PRIETO_BUILDINGS,
   },
+  // (the massing until its style is made; not placed in the park yet)
+  naves: {
+    key: 'naves',
+    name: 'Naves Generadores, Mitsubishi y Sopladores · I Maqueta',
+    variant: () => import('./naves/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.naves,
+    fx: FX_SOURCES.naves,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  casaRosa: {
+    key: 'casaRosa',
+    name: 'Casa Rosa y Archivo Histórico · I Maqueta',
+    variant: () => import('./casaRosa/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.casaRosa,
+    fx: FX_SOURCES.casaRosa,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  ninos: {
+    key: 'ninos',
+    name: 'Niños CONARTE y Muscera · I Maqueta',
+    variant: () => import('./ninos/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.ninos,
+    fx: FX_SOURCES.ninos,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  pista: {
+    key: 'pista',
+    name: 'Pista de Hielo · I Maqueta',
+    variant: () => import('./pista/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.pista,
+    fx: FX_SOURCES.pista,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  oficinas: {
+    key: 'oficinas',
+    name: 'Oficinas Generales y Parque Acero · I Maqueta',
+    variant: () => import('./oficinas/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.oficinas,
+    fx: FX_SOURCES.oficinas,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  salon: {
+    key: 'salon',
+    name: 'Salón de la Fama del Béisbol · I Maqueta',
+    variant: () => import('./salon/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.salon,
+    fx: FX_SOURCES.salon,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  grua: {
+    key: 'grua',
+    name: 'Grúa Portal · I Maqueta',
+    variant: () => import('./grua/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.grua,
+    fx: FX_SOURCES.grua,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
+  // (the massing until its style is made; not placed in the park yet)
+  accesos: {
+    key: 'accesos',
+    name: 'Accesos del parque · I Maqueta',
+    variant: () => import('./accesos/variants/i').then((m) => m.default),
+    parts: BLUEPRINTS.accesos,
+    fx: FX_SOURCES.accesos,
+    roles: async () => ROLES,
+    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+  },
 }
 
 /** the LOD: the near version within NEAR m of the camera (back to far past NEAR + HYST), built once the camera comes
