@@ -7,8 +7,10 @@ map), a big rust-red **gantry crane** on display on a paved plaza **south-east o
 shown, fenced off in life). Everything comes from the shared blueprint
 (`src/pinata/prototype/edificios/grua/blueprint.ts`, frame in `info.ts`).
 
-**Status:** blueprint written from four web photos (w01–w04), the Esri satellite and OSM; its massing (variant I) waits
-for the user's OK on the layout. No photos from the user yet. Open questions at the end.
+**Status:** blueprint written from four web photos (w01–w04), the Esri satellite and OSM; massing (variant I) shown,
+then styled straight in Horno 3 L's mosaic (variant L, "Mosaico", 2026-10-10: the user's "apply the texture to all of
+them"), the open questions kept at the blueprint's defaults (no grab bucket). No photos from the user yet. Open
+questions at the end.
 
 Confidence tags: **[OSM]** measured from OpenStreetMap / `park.json` (±1–3 m); **[SAT]** read off the satellite crop
 (0.269 m/px); **[PHOTO]** read off a photo; **[SRC]** stated by a cited source; **[?]** a guess.
@@ -134,6 +136,33 @@ and ~95 m behind it: Horno 3's stoves and stacks hide it from home. It only matt
 ### The massing's cost
 
 2,904 triangles (the stage's HUD), the lattices open. Tier L styling should stay well under 10k.
+
+## Style L ("Mosaico")
+
+`variants/l.ts`, `variants/l/{kinds,paint,far}.ts`, `night.ts`. Horno 3 L's rust and charcoal papers (copied): the
+crane is the furnace's machinery, 150 m off.
+
+- **Lattices** (side girders, legs, sill ties): real bars on the maquette's lines (`trussMembers`, which the walker
+  collides with): square chords, ties and braces thinner and at different depths in their faces; no braces on faces
+  under 0.9 m; the girders' top faces left to the walkway. Added pieces (style only, so nothing ends in the air): ties
+  round each leg at 3 m, at the knee braces' foot and at 10.4 m; bearing plates under the girders where the knees meet
+  them; a rust bolster on each truck carrying the leg's full 4.4 m (the leg is wider than its 3.6 m truck); two ties
+  under the girder over the cab platform's ends, its four hanger rods; a bracket and a strut off the leg's chord under
+  each landing.
+- **Walkway and platforms:** a grating sheet whose slots are cut by the grating paper (see-through near, solid once a
+  slot would be under ~1.2 px, so no moiré far off), in a frame of edge bars, bearers across the walkway every 2.2 m;
+  the maquette's railings (rails into posts).
+- **Stair:** stringers, bar treads, a handrail and mid-rail each side on posts shared with the landings' railings (the
+  landings railed on their far end and outer side); the ladder with rungs, a cage, returns into the walkway's top rail.
+- **Machinery:** charcoal trucks with two wheels a side; the trolley a charcoal crab with rust end carriages under the
+  bottom chords and a hoist drum (no bucket); the cab in rust with a dark mirror-glass window band and a roof cap.
+- **Grounds:** the plaza's big pale slabs on their own depth layer; the wall with its coping (the corner run's 6 cm
+  higher so the two don't lie flush); the bench with a pale seat; the pads in concrete.
+- **Night** (`night.ts`, from w02/w03): the crane unlit, a silhouette before Horno 3's floodlit stoves; lamplight on
+  the plaza.
+- **Cost:** 9,668 triangles near, 5 meshes. Flicker test clean from 250 m (narrow and 20° FOV) and 400 m up.
+- **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its viewpoint), `L-oblique-250m.png`,
+  `L-stair-east.png`, `L-foot-truck.png`.
 
 ## Still [?], for the user's check
 
