@@ -45,6 +45,7 @@ export function WalkLayer({
   colliders = collidersFor,
   origin = AT_ORIGIN,
   isActive,
+  parts: ownParts,
 }: {
   building: BuildingKey
   gardener: GardenerState
@@ -65,12 +66,14 @@ export function WalkLayer({
   origin?: V3
   /** walk mode read each frame (a page that switches it inside a frame: the park's zone hand-over), over `active` */
   isActive?: () => boolean
+  /** other parts to walk instead of the building's blueprint (an interior's, ../interior): no rides then */
+  parts?: readonly Part[]
 }) {
   const { world, rapier } = useRapier()
   const [defs, setDefs] = useState<RideDef[]>([])
   useEffect(() => {
     let live = true
-    BLUEPRINTS[building]()
+    ;(ownParts ? Promise.resolve(ownParts) : BLUEPRINTS[building]())
       .then((parts) => {
         if (!live) return
         const t0 = performance.now()
@@ -78,7 +81,7 @@ export function WalkLayer({
         const t1 = performance.now()
         walker.build(world, rapier, cols)
         walker.place(gardener.pos.x, gardener.pos.y, gardener.pos.z)
-        const d = RIDES[building]?.(parts, walker) ?? []
+        const d = ownParts ? [] : (RIDES[building]?.(parts, walker) ?? [])
         rides.setDefs(d)
         setDefs(d)
         onReady(true)
@@ -90,7 +93,7 @@ export function WalkLayer({
       onReady(false)
       walker.dispose()
     }
-  }, [building, world, rapier, walker, rides, gardener, onReady, colliders])
+  }, [building, world, rapier, walker, rides, gardener, onReady, colliders, ownParts])
   const geos = useMemo(() => defs.map(cabinGeometry), [defs])
   useEffect(
     () => () => {

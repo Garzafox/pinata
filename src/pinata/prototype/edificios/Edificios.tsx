@@ -12,6 +12,10 @@
 // (./walk: slides along walls, steps up and down small steps, climbs the flights, falls off unrailed edges, stopped by
 // the railings), and rides the inclines' cabins (Space in a boarding zone; elsewhere Space jumps, onto ledges and box
 // tops); the camera follows it. G again, or a view key, goes back to the views. C (dev) draws the colliders.
+// Inside (?inside=1, or I): the building's interior (./interior, ./<building>/interior/index.ts) instead of its outside,
+// in the same frame: its own four views (the way in, across the main room, a doll's house from above, the plan), each
+// ceiling hidden while the camera is above it, X ghosts the shell round it (to check the fit), K hides the spots'
+// markers; walking, its parts are the colliders, the camera is held inside its walls, and E uses the spot in reach.
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -41,9 +45,63 @@ import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
 import { Rides } from './walk/rides'
 import { Walker } from './walk/walker'
+import { SpotMarkers } from './interior/Spots'
+import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import s from './Edificios.module.css'
 
 const MODULES = import.meta.glob<{ default: BuildingVariant }>('./*/variants/*.ts')
+const INTERIORS = import.meta.glob<{ default: BuildingInterior }>('./*/interior/index.ts')
+/** whether a building has an interior yet */
+export const hasInterior = (b: BuildingKey) => !!INTERIORS[`./${b}/interior/index.ts`]
+
+/** the building's interior, loaded and built when the stage goes inside */
+function useInterior(building: BuildingKey, inside: boolean) {
+  const [state, setState] = useState<{ interior: BuildingInterior | null; built: InteriorBuilt | null; ms: number; error: string | null }>({ interior: null, built: null, ms: 0, error: null })
+  useEffect(() => {
+    let live = true
+    setState({ interior: null, built: null, ms: 0, error: null })
+    if (!inside) return
+    const load = INTERIORS[`./${building}/interior/index.ts`]
+    if (!load) {
+      setState({ interior: null, built: null, ms: 0, error: `${BUILDING_NAMES[building]} has no interior yet (./${building}/interior/index.ts).` })
+      return
+    }
+    load()
+      .then(({ default: interior }) => {
+        setTimeout(() => {
+          if (!live) return
+          try {
+            const t0 = performance.now()
+            const built = interior.build()
+            setState({ interior, built, ms: performance.now() - t0, error: null })
+          } catch (e) {
+            setState({ interior, built: null, ms: 0, error: `The interior failed to build: ${(e as Error).message}` })
+          }
+        }, 30)
+      })
+      .catch((e: Error) => live && setState({ interior: null, built: null, ms: 0, error: `The interior failed to load: ${e.message}` }))
+    return () => void (live = false)
+  }, [building, inside])
+  useEffect(
+    () => () => {
+      for (const m of state.built?.meshes ?? []) {
+        m.geometry.dispose()
+        m.material.dispose()
+      }
+    },
+    [state.built],
+  )
+  return state
+}
+
+/** a ceiling (./interior/types.ts): hidden while the camera is above its underside */
+function Ceiling({ mesh }: { mesh: InteriorBuilt['meshes'][number] }) {
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(({ camera }) => {
+    if (ref.current) ref.current.visible = camera.position.y < (mesh.ceiling ?? Infinity)
+  })
+  return <mesh ref={ref} geometry={mesh.geometry} material={mesh.material} receiveShadow />
+}
 
 function useVariant(building: BuildingKey, key: VariantKey) {
   const [state, setState] = useState<{ variant: BuildingVariant | null; built: BuildingBuilt | null; ms: number; error: string | null }>({ variant: null, built: null, ms: 0, error: null })
@@ -210,10 +268,19 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (v: number)
   )
 }
 
-export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1 }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number }) {
-  const { variant: v, built, ms, error } = useVariant(building, variant)
-  // the building's own views (its info.ts, via ./views.ts)
-  const views = STAGE_VIEWS[building]
+export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1, inside = false }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number; inside?: boolean }) {
+  const { variant: v, built: outside, ms: outsideMs, error: outsideError } = useVariant(building, variant)
+  const { interior, built: inner, ms: innerMs, error: innerError } = useInterior(building, inside)
+  // inside, the fx (intros, night lighting) stay with the outside: the interior is drawn as it is
+  const built = inside ? null : outside
+  const ms = inside ? innerMs : outsideMs
+  const error = inside ? innerError : outsideError
+  const [shell, setShell] = useState(false)
+  const [showSpots, setShowSpots] = useState(true)
+  const [spotPrompt, setSpotPrompt] = useState('')
+  const ghost = useMemo(() => new THREE.MeshBasicMaterial({ color: '#9fb4c8', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), [])
+  // the building's own views (its info.ts, via ./views.ts), or inside, the interior's
+  const views = inside && interior ? interior.views : STAGE_VIEWS[building]
   const [view, setView] = useState<ViewKey>('mid')
   const [walk, setWalk] = useState(false)
   const [prompt, setPrompt] = useState('')
@@ -281,6 +348,14 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     return g
   }, [])
   const rides = useMemo(() => new Rides(walker, gardener), [walker, gardener])
+  // inside, the gardener starts just inside the way in; outside, back where it stood on the stage
+  useEffect(() => {
+    if (inside && !interior) return
+    const at = inside && interior ? interior.spawn.at : ([8, 0, 40] as const)
+    gardener.pos.set(at[0], at[1], at[2])
+    gardener.yaw = inside && interior ? interior.spawn.yaw : Math.PI / 2
+  }, [inside, interior, gardener])
+  const viewReach = useMemo(() => (from: THREE.Vector3, dir: THREE.Vector3, max: number) => walker.viewReach(from, dir, max), [walker])
   const field = useMemo(() => {
     const f = new Heightfield()
     f.at = () => gardener.pos.y
@@ -319,6 +394,11 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
   const have = VARIANTS.filter((k) => MODULES[`./${building}/variants/${k.toLowerCase()}.ts`])
   const i = Math.max(0, have.indexOf(variant))
   const go = (d: number) => navigate({ from: '/prototype/edificios', to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant: have[(i + d + have.length) % have.length] ?? variant }), replace: true })
+  const goInside = (on: boolean) => {
+    setWalking(false)
+    setView('mid')
+    navigate({ from: '/prototype/edificios', to: '/prototype/edificios', search: (prev) => ({ ...prev, b: building, variant, inside: on ? 1 : undefined }), replace: true })
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
@@ -341,6 +421,9 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       if (k === 'u') play('popup')
       if (k === 'm') setSound((x) => !x)
       if (k === 'c' && import.meta.env.DEV) setShowColliders((x) => !x)
+      if (k === 'i') goInside(!inside)
+      if (k === 'x' && inside) setShell((x) => !x)
+      if (k === 'k' && inside) setShowSpots((x) => !x)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -360,16 +443,31 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
             <group ref={untagged}>{built.meshes.map((m, k) => (!fx?.tagged.has(m.geometry) ? spun(m, k, <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />) : null))}</group>
           </group>
         )}
+        {inside && inner && (
+          <group key={`inside-${building}`} userData={{ perf: 'interior' }}>
+            {inner.meshes.map((m, k) =>
+              m.ceiling !== undefined ? <Ceiling key={k} mesh={m} /> : spun(m, k, <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />),
+            )}
+          </group>
+        )}
+        {inside && shell && outside && (
+          <group userData={{ perf: 'shell' }}>
+            {outside.meshes.map((m, k) => (
+              <mesh key={k} geometry={m.geometry} material={ghost} />
+            ))}
+          </group>
+        )}
+        {inside && interior && <SpotMarkers spots={interior.spots} show={showSpots} gardener={gardener} active={walk} onPrompt={setSpotPrompt} />}
         {rig && <FxLayer rig={rig} intro={intro} sound={clockwork} hide={untagged} controls={controls} sweepTo={views.mid} />}
         <group userData={{ perf: 'gardener' }}>
           <Gardener state={gardener} field={field} blocked={() => false} active={walk} outfit={outfit} world={gardenerWorld} speed={speed} />
         </group>
         {/* (Follow before the walk layer: the layer keeps the camera inside a room after Follow has moved it) */}
-        {walk && <Follow state={gardener} explore controls={controls as never} />}
+        {walk && <Follow state={gardener} explore controls={controls as never} view={inside ? viewReach : undefined} />}
         {/* the physics loads its WASM on its own; the stage draws meanwhile, and Walk waits for it */}
         <Suspense fallback={null}>
           <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} debug={showColliders}>
-            <WalkLayer building={building} gardener={gardener} walker={walker} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} outfit={outfit} onPrompt={setPrompt} onReady={setWalkReady} />
+            {(!inside || interior) && <WalkLayer key={inside ? 'inside' : 'outside'} parts={inside ? interior?.parts : undefined} building={building} gardener={gardener} walker={walker} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} outfit={outfit} onPrompt={setPrompt} onReady={setWalkReady} />}
           </Physics>
         </Suspense>
         <OrbitControls ref={controls as never} makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={1200} enableDamping />
@@ -379,15 +477,34 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       </Canvas>
       <div className={s.hud}>
         <strong>
-          Edificios · {BUILDING_NAMES[building]} · {variant}
-          {v ? ` · ${v.name}` : ''}
+          Edificios · {BUILDING_NAMES[building]} · {inside ? `inside${interior ? ` · ${interior.name}` : ''}` : variant}
+          {!inside && v ? ` · ${v.name}` : ''}
         </strong>
-        <p>{error ?? (built && v ? v.blurb : 'Building…')}</p>
-        {built && (
+        <p>{error ?? (inside ? (inner && interior ? interior.blurb : 'Building…') : built && v ? v.blurb : 'Building…')}</p>
+        {(inside ? inner : built) && (
           <p>
-            {built.triangles.toLocaleString('en-US')} triangles · built in {Math.round(ms)} ms
+            {(inside ? inner! : built!).triangles.toLocaleString('en-US')} triangles · built in {Math.round(ms)} ms
+            {inside && interior ? ` · ${interior.spots.length} spots` : ''}
           </p>
         )}
+        <div className={s.row}>
+          <button type="button" aria-pressed={!inside} onClick={() => goInside(false)}>
+            Outside
+          </button>
+          <button type="button" aria-pressed={inside} disabled={!inside && !hasInterior(building)} onClick={() => goInside(true)} title={hasInterior(building) ? 'Go inside (I)' : 'No interior yet'}>
+            Inside
+          </button>
+          {inside && (
+            <>
+              <button type="button" aria-pressed={shell} onClick={() => setShell((x) => !x)} title="Ghost the shell round it (X)">
+                shell
+              </button>
+              <button type="button" aria-pressed={showSpots} onClick={() => setShowSpots((x) => !x)} title="The spots' markers (K)">
+                spots
+              </button>
+            </>
+          )}
+        </div>
         <div className={s.views}>
           {VIEWS.map((k, n) => (
             <button
@@ -399,7 +516,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
                 setView(k)
               }}
             >
-              {n + 1} · {k === 'close' ? 'at the base' : k === 'mid' ? 'across the plaza' : k === 'far' ? 'from the garden' : 'drone'}
+              {n + 1} · {inside ? (k === 'close' ? 'the way in' : k === 'mid' ? 'the main room' : k === 'far' ? "doll's house" : 'plan') : k === 'close' ? 'at the base' : k === 'mid' ? 'across the plaza' : k === 'far' ? 'from the garden' : 'drone'}
             </button>
           ))}
         </div>
@@ -409,7 +526,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           </button>
           {walk && <SpeedSlider speed={speed} onChange={setSpeed} />}
         </div>
-        {walk && prompt && <p className={s.prompt}>{prompt}</p>}
+        {walk && (prompt || spotPrompt) && <p className={s.prompt}>{prompt || spotPrompt}</p>}
         <div className={s.row}>
           <TimeSlider clock={clock} />
           <button type="button" onClick={() => clock.dusk()}>
@@ -441,9 +558,9 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
           {!rig && built && <em>no fx tags on this variant</em>}
         </div>
         {walk ? (
-          <p>WASD / arrows: walk · Shift: run · Space: jump (at a cabin: ride in) · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf{import.meta.env.DEV ? ' · C: colliders' : ''}</p>
+          <p>WASD / arrows: walk · Shift: run · Space: jump (at a cabin: ride in){inside ? ' · E: use a spot' : ''} · drag: orbit · scroll: zoom · G or 1–4: back to the views · T: dusk / dawn · N: night look · P: perf{import.meta.env.DEV ? ' · C: colliders' : ''}</p>
         ) : (
-          <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · G: walk · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
+          <p>Drag: orbit · scroll: zoom · ← / →: variant · 1–4: view · I: inside / outside{inside ? ' · X: shell · K: spots' : ''} · G: walk · T: dusk / dawn · N: night look · R: rise · U: pop-up · M: sound · P: perf</p>
         )}
       </div>
       {import.meta.env.DEV && (
