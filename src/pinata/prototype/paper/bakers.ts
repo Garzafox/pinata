@@ -41,6 +41,7 @@ import { buildTiburon } from '../tiburon/tiburon'
 import { buildTortuga } from '../tortuga/tortuga'
 import { buildVaca } from '../vaca/vaca'
 import { buildVenado } from '../venado/venado'
+import { buildToro } from '../toro/toro'
 import { buildXexook } from '../xexook/xexook'
 import { buildXolo } from '../xolo/xolo'
 import { buildFox, type Fox } from '../pretztail/fox'
@@ -68,6 +69,7 @@ export const bakers = {
   vaca: { build: buildVaca } satisfies Baker<Parameters<typeof buildVaca>, ReturnType<typeof buildVaca>>,
   cocodrilo: { build: buildCocodrilo } satisfies Baker<Parameters<typeof buildCocodrilo>, ReturnType<typeof buildCocodrilo>>,
   tecolote: { build: buildTecolote } satisfies Baker<Parameters<typeof buildTecolote>, ReturnType<typeof buildTecolote>>,
+  toro: { build: buildToro } satisfies Baker<Parameters<typeof buildToro>, ReturnType<typeof buildToro>>,
   ciclope: { build: buildCiclope } satisfies Baker<Parameters<typeof buildCiclope>, ReturnType<typeof buildCiclope>>,
   murcielago: { build: buildMurcielago } satisfies Baker<Parameters<typeof buildMurcielago>, ReturnType<typeof buildMurcielago>>,
   tiburon: { build: buildTiburon } satisfies Baker<Parameters<typeof buildTiburon>, ReturnType<typeof buildTiburon>>,

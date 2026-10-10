@@ -26,6 +26,7 @@ export const PINATAS = [
   { key: 'gallina', label: 'Gallina', to: '/prototype/gallina' },
   { key: 'tortuga', label: 'Tortuga', to: '/prototype/tortuga' },
   { key: 'vaca', label: 'Vaca', to: '/prototype/vaca' },
+  { key: 'toro', label: 'Toro', to: '/prototype/toro' },
   { key: 'cocodrilo', label: 'Cocodrilo', to: '/prototype/cocodrilo' },
   { key: 'tecolote', label: 'Tecolote', to: '/prototype/tecolote' },
   { key: 'ciclope', label: 'Cíclope', to: '/prototype/ciclope' },
