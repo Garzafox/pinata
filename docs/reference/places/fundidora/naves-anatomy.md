@@ -8,6 +8,13 @@ no climbing. The halls are solid. The Explanada, its lawns and the yard are walk
 68 parts) and the massing (variant I, 2,126 triangles) are written. `checkBlueprint` reports 0 problems. The user OKs
 the layout before any styling.
 
+**Round 2 (2026-10-10):** the user's verdict on the massings was "apply the texture to all of them", so variant L
+("Mosaico", `variants/l.ts` with `l/{kinds,paint,far}.ts`) is built straight in Horno 3 L's mosaic, and the night plan is
+in `night.ts`. The open questions below keep their defaults: the Generadores is brick, the back-of-house is plain boxes,
+the duct ends on its pedestal, the parapet has three steps, and the blueprint is unchanged. The near version has 6,977
+triangles and the far version 936. The flicker test is clean from 250 m oblique and 400 m straight down. The shots are
+in `images/naves/L-*.png`: three photo|render pairs (m02, s01, s02) and the drone view.
+
 Confidence tags:
 - **[OSM]** measured from `park.json` (±1–3 m)
 - **[SAT]** read off the Esri z19 satellite, moved 4.5 m west onto OSM
