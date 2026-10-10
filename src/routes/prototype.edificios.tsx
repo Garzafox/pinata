@@ -19,6 +19,8 @@ export const Route = createFileRoute('/prototype/edificios')({
     speed: z.number().min(0.5).max(8).optional().catch(undefined),
     // inside the building: its interior (?inside=1)
     inside: z.number().optional().catch(undefined),
+    // inside, the shell ghosted round it (?shell=1)
+    shell: z.number().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Edificios — prototype' }] }),
   ssr: false,
@@ -29,6 +31,6 @@ export const Route = createFileRoute('/prototype/edificios')({
 })
 
 function Page() {
-  const { b, variant, t, look, intro, speed, inside } = Route.useSearch()
-  return <Edificios building={b} variant={variant} time={t} look={look} intro={intro} speed={speed} inside={!!inside} />
+  const { b, variant, t, look, intro, speed, inside, shell } = Route.useSearch()
+  return <Edificios building={b} variant={variant} time={t} look={look} intro={intro} speed={speed} inside={!!inside} shell={!!shell} />
 }

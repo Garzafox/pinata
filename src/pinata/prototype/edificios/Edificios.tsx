@@ -268,14 +268,14 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (v: number)
   )
 }
 
-export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1, inside = false }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number; inside?: boolean }) {
+export function Edificios({ building, variant, time, look: initialLook, intro: initialIntro, speed = 1, inside = false, shell: initialShell = false }: { building: BuildingKey; variant: VariantKey; time?: number; look?: NightLook; intro?: IntroMode; speed?: number; inside?: boolean; shell?: boolean }) {
   const { variant: v, built: outside, ms: outsideMs, error: outsideError } = useVariant(building, variant)
   const { interior, built: inner, ms: innerMs, error: innerError } = useInterior(building, inside)
   // inside, the fx (intros, night lighting) stay with the outside: the interior is drawn as it is
   const built = inside ? null : outside
   const ms = inside ? innerMs : outsideMs
   const error = inside ? innerError : outsideError
-  const [shell, setShell] = useState(false)
+  const [shell, setShell] = useState(initialShell)
   const [showSpots, setShowSpots] = useState(true)
   const [spotPrompt, setSpotPrompt] = useState('')
   const ghost = useMemo(() => new THREE.MeshBasicMaterial({ color: '#9fb4c8', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), [])
