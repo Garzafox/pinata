@@ -79,6 +79,10 @@ Screenshot markup is literal: a red circle is the exact spot.
    - **Paving to the kerbs:** plazas and lots run out to the surrounding streets' kerbs (`park.json` centreline offset by half width less 0.5 m), and 1 m inside the park fence. `parque/joins.ts` joins the park's paths to the paving (dead ends carried on, slivers under 1.25 m closed).
    - **Shadows:** landmarks cast and take the park's painted building shadows through `Landmark.tsx` (`parque/sunShade.ts`: `castSun`, `addSunShade`). Nothing to do per building. A new prop or city mesh gets both calls.
 
+## 3b. Interiors
+
+`edificios/<key>/interior/index.ts` → a `BuildingInterior` (`edificios/interior/types.ts`), on the stage at `?inside=1`, fitted inside the shell (`&shell=1`), with ceilings hidden from above, paper crowds (`interior/people.ts`) and 10–20 spots. Never empty, things to do, ≤ 60k triangles. Full notes: `docs/pinata-buildings.md` §3.9.
+
 ## 4. Before showing anything
 
 - `tsc` shows no errors for edificios, parque, cielo or jardin, and the page logs none.

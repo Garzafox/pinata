@@ -238,7 +238,30 @@ Test it by driving the gardener, not by reasoning about it:
 - **Rides and speed:** both directions of every ride, at 1× and 4×.
 - **Frame rate:** 60 fps, with the physics cost reported.
 
-Exterior only, unless the user asks for interiors.
+Exterior only, unless the user asks for interiors (§3.9).
+
+### 3.9 Interiors
+
+Every landmark that you go into has an interior (2026-10-10, all eight but the chimneys, one agent each; the brief is
+`.superpowers/sdd/2026-10-10-interiors/brief.md`). The user's bar: real, **never empty**, and with things to do.
+- **Where:** `edificios/<key>/interior/index.ts` default-exports a `BuildingInterior` (`edificios/interior/types.ts`): its
+  parts (the walker's colliders, checked by its own `checkBlueprint` spec), a spawn just inside the way in, four views (the
+  way in, the main room, a doll's house, the plan), 10–20 spots and `build()`. The stage shows it with `?inside=1` (I), the
+  shell ghosted with `&shell=1` (X).
+- **Fit:** in the building's own frame, walls ≥ 0.3 m inside the exterior's, floors at the real levels, the way in at a
+  real entrance. Its own floor (the stage's ground is lawn).
+- **Ceilings** are their own meshes with `ceiling: <underside y>`: hidden while the camera is above them (the doll's
+  house), casting no shadow. A roof's trusses that would stripe the floor take `shadow: false`.
+- **Lively:** furnished from the research (`docs/reference/places/fundidora/<key>-interior.md`), paper cut-out crowds
+  (`interior/people.ts`, ~26 triangles each, a few hundred at most; seat rows as stepped mosaic strips), at least one
+  `spin` mesh, crisp prints on one canvas atlas.
+- **Spots** (`npc`, `vendor`, `activity`, `game`, `seat`, `pickup`, `pinata`, `door`): a Spanish label and an English line
+  of what the player does; walking, E by one shows it (until phase 6's NPCs and games).
+- **Budget:** ≤ 60k triangles, ≤ 30 meshes. The eight came to 17–51k and 13–20 meshes.
+- **Walk it:** `scripts/edificios/inside.mjs <key> <out.png> ['&speed=8'] w:2000 e …` from the spawn. The agents steered
+  their own scripts through `window.__walk`; a hot reload from another session resets the walk.
+- **Not yet in the park:** the exteriors have no openings where the interiors' doors pass (Horno 3's entrance box, disc
+  rim and hall wall); the park step cuts them and draws the interior inside the zone.
 
 ### 3.8 Into the world: far version, placement, zone
 
