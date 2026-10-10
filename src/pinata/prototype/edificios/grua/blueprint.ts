@@ -7,32 +7,42 @@
 //
 // ORIENTATION, and the evidence for it
 // - THE GIRDER runs along OSM's long sides (way 1262980996, 62.5 m at bearing 353.5°): the satellite shows the rust
-//   lattice 62 m long, the same bearing as the plaza's edges, and the Commons photo w01 (looking north up the plaza from
-//   its south-west corner, Horno 3's furnace and stoves behind) shows it receding up the plaza. It's two side lattice
-//   girders 4 m deep, 9.2 m apart, under a grated walkway deck with railings (w01, w02), lying 13.5–17.5 m up (w01:
-//   the near leg is ~13 m against the visitor beside it).
-// - THE LEGS: two leg frames, each a tapered lattice leg under each side girder (w01: wide at the girder, narrowing to
-//   a concrete pad), standing ~15.5 m in from each end, so the girder overhangs both ends by ~15 m (the satellite's
-//   wider middle stretch, 34 m long, where the legs splay out under it; w01's long overhang toward the camera). The
-//   legs' taper is the knee braces from each leg's sides to the girder. Each foot stands on a wheel truck (w01's dark
-//   bogies at the north-east foot) on a concrete pad; a low lattice tie runs across between each frame's two feet
-//   (w02, looking along under the girder).
-// - THE TROLLEY (the crab) hangs between the side girders' bottoms, its grab bucket below it (w01, w02); the operator's
+//   lattice 62 m long, the same bearing as the plaza's edges, and the Commons photo w01 (looking north-north-west up
+//   the plaza from the loop south-east of it, Horno 3's furnace and stoves behind) shows it receding up the plaza. It's two side lattice
+//   girders 4 m deep, 9.2 m apart, lying 13.5–17.5 m up (w01: the near leg is ~13 m against the visitor beside it).
+//   The grated walkway runs INSIDE the girder, a handrail's height under the side girders' top chords, between them:
+//   nothing stands over the top chords (w01's near end: a plain box, its X-braced end frame's top beam the highest
+//   member, the grating seen from below just under it), so the top chords and the end frames' top beams are the
+//   walkway's handrails (round 3, from the user's mark on w01: round 1 had railings on posts over the girder).
+// - THE LEGS: two portal frames, each a tapered lattice leg under each side girder (w01: wide at the girder, narrowing
+//   to a concrete pad), each foot on a wheel truck on a concrete pad, a low lattice tie across between each frame's two
+//   trucks. Round 3 (the user's mark on w01: "the leg frame drops from the girder's end all the way to the ground"):
+//   the NORTH frame stands AT THE GIRDER'S NORTH END, its legs' outer chords under the end frame, no overhang (w01: the
+//   far leg's north chord drops straight from the end to its pad, the north-east leg's truck under the end's railed
+//   platform; w02, taken from just outside that frame looking south to gate A7's canopy: its legs at the photo's edges,
+//   its sill tie across the foreground). The SOUTH frame stands ~15 m in from the south end, which overhangs (w01's
+//   long overhang toward the camera; w02: the girder running on ~14 m past the far frame; w04, from the loop: the south
+//   end hanging in the air, no legs under it; the satellite's change at u ≈ −16). The end legs' knee braces only on
+//   their inner side (their outer chord stands under the girder's end). Round 1 had both frames 15.5 m in.
+// - THE TROLLEY (the crab) hangs between the side girders' bottoms just north of the south frame, its grab bucket
+//   below it (w01: the bucket hangs beside the cab's platform; w02: the crab dark near the far frame); the operator's
 //   platform with railings hangs off the south-east leg's inner side under the girder (w01), its cab on it.
 // - THE STAIR: a zig-zag of four steep flights up the south-east leg's east face, landing by landing, to a platform at
-//   the girder's underside, and a ladder from there up to the walkway (w03, from the north-east: the zig-zag between
-//   the leg's columns, the platform under the girder).
+//   the girder's underside, and a ladder from there up the side girder to the walkway (w03, from the south-east, on
+//   the loop: the zig-zag on the near (south) frame's east face, the platform under the girder; round 3 re-read its
+//   viewpoint, Horno 3's skip bridge rising to the right, i.e. north, so the near frame is the south one).
 // - THE PLAZA (G2): OSM's pedestrian area (way 1262980997, park.json's `plaza` area, which the satellite matches), its
 //   south edge run out to the park loop's north kerb (park.json path 11, centreline less 2 m: the satellite's paving
-//   meets the road there); the long retaining wall along its west side and the long low bench along its east side (the
-//   satellite's two light strips; w01: the wall on the left, the bench on the right).
+//   meets the road there), its north edge 11 m on along the crane so the north leg frame's pads stand on it (w01); the
+//   long retaining wall along its west side and the long low bench along its east side (the satellite's two light
+//   strips).
 // - Not here: the grab bucket under the trolley (it would end in the air: a style may hang it from the crab); the small
 //   machinery pieces and the lamps on the plaza (props, later); the trees; gate A7 (accesos).
 //
 // CONNECTION: every part reaches the ground through parts it touches; the kit's checkBlueprint (../kit/check.ts, with
 // SPEC at the end) proves it, with this landmark's own rules: the legs carry the girder (each leg's top under a side
-// girder, its foot on its truck), no two solids' faces flush in one plane, and the plaza meets the loop's kerb and keeps
-// off Horno 3's paving.
+// girder, its foot on its truck), the frames stand where the photos put them (the north one at the girder's end), no
+// two solids' faces flush in one plane, and the plaza meets the loop's kerb and keeps off Horno 3's paving.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { polyDist } from '../kit/geometry'
 import type { Beam, Box, Deck, Group, Part, Role, Stair, Truss, V2, V3, Wall } from '../kit/parts'
@@ -56,12 +66,18 @@ const DEPTH = 4
 const GY = 15.5
 const BOTTOM = GY - DEPTH / 2
 const TOP = GY + DEPTH / 2
-/** the walkway deck on top: 0.1 thick, overhanging the side girders by 0.3 */
-const DECK_Y = TOP + 0.1
-const DECK_HALF = SIDE + SIDE_W / 2 + 0.3
-/** the leg frames: u from the centre, each leg's width along u and depth across, its truck and pad */
-const LEG_U = 15.5
+/** the walkway deck inside the girder: 0.1 thick, between the side girders (8 cm off their inner faces, so its edge
+ *  frame doesn't lie flush with their members), its top a handrail's height (1.1 m) under their top chords, its ends on
+ *  the end frames' inner faces */
+const DECK_Y = TOP - 1.1
+const INSIDE = SIDE - SIDE_W / 2
+/** the end frames: X-braced lattices across each end of the girder, between the side girders, its full depth */
+const END_W = 0.4
+/** the leg frames: u from the centre (the south frame inset, the north one at the girder's end: its legs' outer
+ *  faces 0.1 m inside the end), each leg's width along u and depth across, its truck and pad */
 const LEG_W = 4.4
+const LEG_S = -16.5
+const LEG_N = HALF - LEG_W / 2 - 0.1
 const LEG_D = 1
 const TRUCK = { l: 3.6, h: 1, w: 1.2 }
 const PAD = { l: 4.4, h: 0.4, w: 1.6 }
@@ -69,12 +85,12 @@ const FOOT = PAD.h + TRUCK.h
 /** the knee braces: from each leg's side at KNEE_Y up to the girder, KNEE_OUT along u from the leg's middle */
 const KNEE_Y = 9
 const KNEE_OUT = 5
-/** the trolley between the side girders' bottoms, its u */
-const TROLLEY = { u: -6, l: 3, h: 1.4 }
+/** the trolley between the side girders' bottoms, its u: just north of the south frame, clear of the cab's platform */
+const TROLLEY = { u: LEG_S + 7, l: 3, h: 1.4 }
 /** the operator's platform off the south-east leg's inner side, its cab */
-const CAB = { u0: -LEG_U + 1.6, u1: -LEG_U + 5, v0: 1.5, y: 11 }
+const CAB = { u0: LEG_S + 1.6, u1: LEG_S + 5, v0: 1.5, y: 11 }
 /** the stair up the south-east leg's east face: four flights in two lines, landings at each end of the leg */
-const STAIR = { u: -LEG_U, flights: 4, lines: [6, 6.9], w: 0.8, land: 1.2, inner: 1.8, v0: SIDE + LEG_D / 2 + 0.06, v1: 7.35 }
+const STAIR = { u: LEG_S, flights: 4, lines: [6, 6.9], w: 0.8, land: 1.2, inner: 1.8, v0: SIDE + LEG_D / 2 + 0.06, v1: 7.35 }
 /** paving tops (10 cm over the ground) */
 const PAVE = 0.1
 
@@ -106,22 +122,30 @@ const truss = (id: string, from: V3, to: V3, width: number, depth: number, yaw?:
   paint({ kind: 'truss', id, group: 'G1', role: 'rust', from, to, width, depth, ...(yaw === undefined ? {} : { yaw }) }, PAINT.crane)
 
 /** the legs, by name: [u, side (−1 west, +1 east)] */
-const LEGS: [string, number, number][] = [['sw', -LEG_U, -1], ['se', -LEG_U, 1], ['nw', LEG_U, -1], ['ne', LEG_U, 1]]
+const LEGS: [string, number, number][] = [['sw', LEG_S, -1], ['se', LEG_S, 1], ['nw', LEG_N, -1], ['ne', LEG_N, 1]]
+/** the frames, by name: [u, does it stand at the girder's end] */
+const FRAMES: [string, number, boolean][] = [['s', LEG_S, false], ['n', LEG_N, true]]
 
 // ── G1 · the crane ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function crane(): Part[] {
   const out: Part[] = []
-  // the girder: two side lattice girders end to end, the grated walkway on them, the ties across their bottoms at
-  // each end, over each leg frame and in the middle
+  // the girder: two side lattice girders end to end, an X-braced end frame across each end between them, the grated
+  // walkway inside between them (its handrails their top chords and the end frames' top beams), the ties across their
+  // bottoms over each leg frame and in the middle
   for (const [k, s] of [['w', -1], ['e', 1]] as const) out.push(truss(`girder-${k}`, at3(-HALF, GY, s * SIDE), at3(HALF, GY, s * SIDE), SIDE_W, DEPTH))
-  out.push(paint(deck('girder-deck', 'G1', 'rust', rect(-HALF, HALF, -DECK_HALF, DECK_HALF), DECK_Y, 0.1, true), PAINT.grating))
-  const inside = SIDE - SIDE_W / 2
-  for (const [k, u] of [['s', -HALF + 0.3], ['sl', -LEG_U], ['m', 0], ['nl', LEG_U], ['n', HALF - 0.3]] as const) {
-    out.push(beam(`girder-tie-${k}`, at3(u, BOTTOM + 0.2, -inside), at3(u, BOTTOM + 0.2, inside), 0.4, 0.4))
+  for (const [k, e] of [['s', -1], ['n', 1]] as const) {
+    const u = e * (HALF - END_W / 2 - 0.06)
+    out.push(truss(`end-frame-${k}`, at3(u, GY, -INSIDE), at3(u, GY, INSIDE), END_W, DEPTH))
+  }
+  const walkEnd = HALF - END_W - 0.06
+  out.push(paint(deck('girder-deck', 'G1', 'rust', rect(-walkEnd, walkEnd, -INSIDE + 0.08, INSIDE - 0.08), DECK_Y, 0.1, false), PAINT.grating))
+  for (const [k, u] of [['sl', LEG_S], ['m', 0], ['nl', LEG_N]] as const) {
+    out.push(beam(`girder-tie-${k}`, at3(u, BOTTOM + 0.2, -INSIDE), at3(u, BOTTOM + 0.2, INSIDE), 0.4, 0.4))
   }
   // the legs: a lattice leg under each side girder, on its truck on its pad, its knee braces up to the girder either
-  // side of it; a low lattice tie across between each frame's two trucks
+  // side of it (an end frame's only on its inner side: its outer chord stands under the girder's end); a low lattice
+  // tie across between each frame's two trucks
   for (const [k, u, s] of LEGS) {
     const v = s * SIDE
     out.push(
@@ -129,16 +153,18 @@ function crane(): Part[] {
       paint(block(`truck-${k}`, 'G1', 'steel', u - TRUCK.l / 2, u + TRUCK.l / 2, v - TRUCK.w / 2, v + TRUCK.w / 2, TRUCK.h, PAD.h), PAINT.truck),
       truss(`leg-${k}`, at3(u, FOOT, v), at3(u, BOTTOM, v), LEG_W, LEG_D, YAW_U),
     )
+    const end = FRAMES.find(([, fu]) => fu === u)![2]
     for (const [d, sgn] of [['s', -1], ['n', 1]] as const) {
+      if (end && Math.sign(u) === sgn) continue
       out.push(beam(`knee-${k}-${d}`, at3(u + sgn * LEG_W / 2, KNEE_Y, v), at3(u + sgn * KNEE_OUT, BOTTOM, v), 0.35, 0.35))
     }
   }
-  for (const [k, u] of [['s', -LEG_U], ['n', LEG_U]] as const) {
+  for (const [k, u] of FRAMES) {
     const v = SIDE - TRUCK.w / 2
     out.push(truss(`sill-tie-${k}`, at3(u, PAD.h + TRUCK.h / 2, -v), at3(u, PAD.h + TRUCK.h / 2, v), 0.8, TRUCK.h))
   }
   // the trolley: across between the side girders, hung from their bottoms
-  out.push(paint(beam('trolley', at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, -inside), at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, inside), TROLLEY.l, TROLLEY.h), PAINT.truck))
+  out.push(paint(beam('trolley', at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, -INSIDE), at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, INSIDE), TROLLEY.l, TROLLEY.h), PAINT.truck))
   // the operator's platform off the south-east leg's inner face, its cab on it, clear of the girder over it
   const legIn = SIDE - LEG_D / 2
   out.push(
@@ -168,10 +194,11 @@ function stair(): Part[] {
     const flight: Stair = { kind: 'stair', id: `stair-flight-${k}`, group: 'G1', role: 'rust', from, to, width: w, rails: false }
     out.push(paint(flight, PAINT.crane))
   }
-  // the ladder: from the top landing (south end) up beside the side girder to the walkway deck's east edge
+  // the ladder: from the top landing (south end) up the east side girder's outer face, 7 cm off it, to its top chord
+  // (the walkway's handrail: a style runs the stiles on over it and down onto the walkway)
   const lu = u - inner - land / 2
-  const lv = DECK_HALF + 0.15
-  out.push(beam('stair-ladder', at3(lu, BOTTOM, lv), at3(lu, DECK_Y, lv), 0.5, 0.1, YAW_U))
+  const lv = SIDE + SIDE_W / 2 + 0.12
+  out.push(beam('stair-ladder', at3(lu, BOTTOM, lv), at3(lu, TOP, lv), 0.5, 0.1, YAW_U))
   return out
 }
 
@@ -244,6 +271,40 @@ export function legsCarry(parts: Part[]): string[] {
     if (Math.abs(leg.from[1] - tTop) > 0.05 || Math.abs(fu - cu) > truck.size[0] / 2 || Math.abs(fv - cv) > truck.size[2] / 2) {
       out.push(`legs: leg-${k}'s foot (${fu.toFixed(1)}, ${leg.from[1].toFixed(2)}, ${fv.toFixed(1)}) isn't on truck-${k} (its top ${tTop.toFixed(2)} m)`)
     }
+  }
+  return out
+}
+
+/** frames: the leg frames stand where the photos put them (round 3, the user's mark on w01): the north frame at the
+ *  girder's north end (its legs' outer faces within 0.3 m inside the end, its outer chords under the end frame), the
+ *  south one 12–18 m in from the south end (the overhang: w01, w02, w04); each frame's two legs and its sill tie at one
+ *  u; and no knee brace reaching past its girder's end (an end leg's knees only on its inner side) */
+export function framesStand(parts: Part[]): string[] {
+  const out: string[] = []
+  const byId = new Map(parts.map((p) => [p.id, p]))
+  const legU = (k: string) => {
+    const p = byId.get(`leg-${k}`)
+    return p?.kind === 'truss' ? uv([p.from[0], p.from[2]])[0] : null
+  }
+  for (const k of ['nw', 'ne']) {
+    const u = legU(k)
+    if (u !== null && (u + LEG_W / 2 > HALF + 0.01 || u + LEG_W / 2 < HALF - 0.3)) out.push(`frames: leg-${k}'s outer face stands ${(HALF - u - LEG_W / 2).toFixed(2)} m in from the girder's north end (the photos: the north frame drops from the end itself)`)
+  }
+  for (const k of ['sw', 'se']) {
+    const u = legU(k)
+    if (u !== null && (u + HALF < 12 || u + HALF > 18)) out.push(`frames: leg-${k} stands ${(u + HALF).toFixed(1)} m in from the south end (the photos: 12–18 m, the girder overhanging past it)`)
+  }
+  for (const [f, a, b] of [['s', 'sw', 'se'], ['n', 'nw', 'ne']] as const) {
+    const [ua, ub] = [legU(a), legU(b)]
+    const tie = byId.get(`sill-tie-${f}`)
+    const ut = tie?.kind === 'truss' ? uv([tie.from[0], tie.from[2]])[0] : null
+    if (ua === null || ub === null || ut === null) continue
+    if (Math.abs(ua - ub) > 0.05 || Math.abs(ut - ua) > 0.3) out.push(`frames: the ${f} frame's legs (u ${ua.toFixed(1)}, ${ub.toFixed(1)}) and its sill tie (u ${ut.toFixed(1)}) don't stand in one frame`)
+  }
+  for (const p of parts) {
+    if (p.kind !== 'beam' || !p.id.startsWith('knee-')) continue
+    const [u] = uv([p.to[0], p.to[2]])
+    if (Math.abs(u) > HALF - 0.2) out.push(`frames: ${p.id} reaches the girder at u ${u.toFixed(1)}, past its end (±${HALF})`)
   }
   return out
 }
@@ -337,7 +398,7 @@ export function flushFaces(parts: Part[]): string[] {
 
 /** the parts the silhouette can't do without */
 const REQUIRED = [
-  'girder-w', 'girder-e', 'girder-deck', 'trolley',
+  'girder-w', 'girder-e', 'end-frame-s', 'end-frame-n', 'girder-deck', 'trolley',
   ...LEGS.flatMap(([k]) => [`leg-${k}`, `truck-${k}`, `pad-${k}`]),
   'sill-tie-s', 'sill-tie-n', 'cab-deck', 'cab', 'stair-ladder',
   'plaza', 'west-wall', 'east-bench',
@@ -348,9 +409,9 @@ const REQUIRED = [
 export const SPEC: BlueprintSpec = {
   groups: GROUPS,
   required: REQUIRED,
-  site: { x: [-25, 20], z: [-34, 56] },
+  site: { x: [-25, 20], z: [-37, 56] },
   crossings: [],
-  rules: [legsCarry, pavingMeets, flushFaces],
+  rules: [legsCarry, framesStand, pavingMeets, flushFaces],
   coplanar: true,
 }
 

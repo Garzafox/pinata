@@ -2,14 +2,17 @@
 // one mesh a sheet), on the kit's paper (../../../kit/sheet, mosaic). Horno 3 L lays its trusses on the maquette's
 // members; here every member is a real bar with depth (no card strips), on the maquette's own lines (the kit's
 // trussMembers, which walk mode collides with), so nothing is a flat card that shimmers edge-on from afar.
-//   lattices   the side girders, the legs and the sill ties: square chords, ties and braces as bars a little thinner
-//              and lying in their faces at different depths (no two faces flush); braces left off faces under 0.9 m;
-//              the girders' top faces left to the walkway; extra ties round each leg (the knee braces' level among
+//   lattices   the side girders, the end frames, the legs and the sill ties: square chords, ties and braces as bars a
+//              little thinner and lying in their faces at different depths (no two faces flush); braces left off faces
+//              under 0.9 m; the end frames' chords thinner than the girders' they run into; extra ties round each leg
+//              (the knee braces' level among
 //              them, so the knees end on a member), bearing plates under the girders where the knees meet them
 //   beams      the ties under the girder, the knee braces: rust bars; the trolley a charcoal crab with rust carriages
-//              on the girders' bottom chords and a hoist drum; the ladder its stiles, rungs and cage
-//   decks      the walkway and the platforms: a grating sheet (its slots cut by ../l.ts gratingPaper) in a frame of
-//              edge bars, the walkway's bearers across it, the railings (the maquette's, ending in posts); the cab's
+//              on the girders' bottom chords and a hoist drum; the ladder its stiles, rungs and cage, its stiles run
+//              on over the top chord (the walkway's handrail) and down onto the grating
+//   decks      the walkway (inside the girder, no railings of its own: the top chords are its handrails) and the
+//              platforms: a grating sheet (its slots cut by ../l.ts gratingPaper) in a frame of edge bars, the
+//              walkway's bearers across it, the platforms' railings (the maquette's, ending in posts); the cab's
 //              platform hung on four rods from two new ties under the girder; each landing on a bracket and a strut
 //              off the leg's chord, with railings round its open sides; the plaza on its own depth layer
 //   stairs     two stringers, bar treads, a handrail and a mid-rail each side on posts (shared with the landings')
@@ -209,7 +212,11 @@ function kneePlates(g: Truss): [number, number][] {
 }
 
 function truss(s: Sheets, p: Truss) {
-  if (p.id.startsWith('girder-')) return lattice(s, p, { chord: 0.3, tie: [0.2, 0.14], brace: [0.16, 0.08], narrow: 0.9, skipTop: true, plates: kneePlates(p) })
+  // the side girders: their top faces bare now (the walkway lies inside, a handrail's height under the top chords)
+  if (p.id.startsWith('girder-')) return lattice(s, p, { chord: 0.3, tie: [0.2, 0.14], brace: [0.16, 0.08], narrow: 0.9, plates: kneePlates(p) })
+  // the end frames across the girder's ends: chords a little thinner, so where they run into the side girders' chords
+  // their faces lie inside those, not flush with them
+  if (p.id.startsWith('end-frame-')) return lattice(s, p, { chord: 0.26, tie: [0.18, 0.12], brace: [0.15, 0.08], narrow: 0.9 })
   if (p.id.startsWith('leg-')) {
     const knee = PARTS.find((q): q is Beam => q.kind === 'beam' && q.id.startsWith(`knee-${p.id.slice(4)}-`))
     const kneeAt = knee ? knee.from[1] - p.from[1] : 7.6
@@ -250,8 +257,9 @@ function trolley(s: Sheets, p: Beam) {
   s.steel.face(b, axis)
 }
 
-/** the ladder from the stair's top landing to the walkway: two stiles up to the walkway's top rail, returns into it and
- *  a bracket to the walkway's edge frame, rungs every 0.3 m, a cage of hoops and straps on its outer side */
+/** the ladder from the stair's top landing up the side girder to the walkway inside it: two stiles running on 1 m
+ *  over the top chord (the handrail), returning over it and dropping onto the walkway's grating; brackets into the
+ *  girder's outer chord; rungs every 0.3 m up to the top chord; a cage of hoops and straps on its outer side */
 function ladder(s: Sheets, p: Beam) {
   const sh = s.steel.role('accent').use(PAINT.rail, FRAME)
   const deck = part('girder-deck', 'deck')
@@ -261,18 +269,25 @@ function ladder(s: Sheets, p: Beam) {
   const toDeck = mul(Vv, -out)
   const outV = mul(Vv, out)
   const y0 = p.from[1]
-  const yDeck = p.to[1]
-  const yTop = yDeck + RAIL_TOP
+  const yChord = p.to[1]
+  const yTop = yChord + 1.0
+  const over = Math.abs(lv) - edge + 0.25
   const stiles = [-0.22, 0.22].map((du) => add(p.from, Uv, du))
   for (const q of stiles) {
-    sh.bar(q, [q[0], yTop, q[2]], 0.06, 0.08, Uv)
-    // a return into the top rail, a bracket into the edge frame
-    for (const y of [yTop, yDeck - 0.05]) sh.bar([q[0], y, q[2]], add([q[0], y, q[2]], toDeck, Math.abs(lv) - edge + 0.05), 0.05, 0.05, Uv)
+    sh.bar(q, [q[0], yTop + 0.03, q[2]], 0.06, 0.08, Uv)
+    // the return over the top chord, the drop onto the grating, a bracket into the girder's outer face
+    const top: V3 = [q[0], yTop, q[2]]
+    const inner = add(top, toDeck, over)
+    sh.bar(add(top, toDeck, -0.03), add(inner, toDeck, 0.03), 0.06, 0.06, Uv)
+    sh.bar(inner, [inner[0], deck.y - 0.02, inner[2]], 0.06, 0.06, Uv)
+    const b: V3 = [q[0], yChord - 0.15, q[2]]
+    sh.bar(b, add(b, toDeck, 0.2), 0.05, 0.05, Uv)
   }
-  for (let y = y0 + 0.3; y < yTop - 0.15; y += 0.3) sh.bar(add([stiles[0]![0], y, stiles[0]![2]], Uv, -0.02), add([stiles[1]![0], y, stiles[1]![2]], Uv, 0.02), 0.04, 0.04, toDeck)
-  // the cage: hoops from 2.2 m over the landing, and three straps
+  for (let y = y0 + 0.3; y < yChord + 0.05; y += 0.3) sh.bar(add([stiles[0]![0], y, stiles[0]![2]], Uv, -0.02), add([stiles[1]![0], y, stiles[1]![2]], Uv, 0.02), 0.04, 0.04, toDeck)
+  // the cage: hoops from 2.2 m over the landing up to the top chord (over it only the stiles and their returns), and
+  // three straps
   const hoops: number[] = []
-  for (let y = y0 + 2.2; y <= yTop - 0.1; y += 0.9) hoops.push(y)
+  for (let y = y0 + 2.2; y <= yChord - 0.2; y += 0.9) hoops.push(y)
   const reach = 0.7
   for (const y of hoops) {
     const [a, b] = stiles.map((q): V3 => [q[0], y, q[2]]) as [V3, V3]

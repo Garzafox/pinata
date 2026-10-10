@@ -9,7 +9,8 @@ shown, fenced off in life). Everything comes from the shared blueprint
 
 **Status:** blueprint written from four web photos (w01–w04), the Esri satellite and OSM; massing (variant I) shown,
 then styled straight in Horno 3 L's mosaic (variant L, "Mosaico", 2026-10-10: the user's "apply the texture to all of
-them"), the open questions kept at the blueprint's defaults (no grab bucket). No photos from the user yet. Open
+them"), the open questions kept at the blueprint's defaults (no grab bucket). Round 3 (2026-10-10, the user's mark on
+w01): the north leg frame moved to the girder's north end, the walkway put inside the girder (see "Round 3" below). Open
 questions at the end.
 
 Confidence tags: **[OSM]** measured from OpenStreetMap / `park.json` (±1–3 m); **[SAT]** read off the satellite crop
@@ -36,10 +37,10 @@ G1 the crane, G2 its plaza.
 
 | File | Source | Viewpoint (checked) | What it shows |
 |---|---|---|---|
-| `w01-from-sw-looking-n.jpg` | Wikimedia Commons, [File:Parque Fundidora Noviembre 2024.jpg](https://commons.wikimedia.org/wiki/File:Parque_Fundidora_Noviembre_2024.jpg) (CC BY 4.0, Dzo22; original 3024 × 4032) | ground, the plaza's south-west, looking **north** up the plaza: Horno 3's furnace and its stoves behind on the left (the stoves right of the furnace = east), El Lingote's sign under them, the park road in the foreground. 6 Nov 2024 16:25, the sun in the south-west behind the camera: front-lit | **The crane.** The girder: two side lattice girders under a grated walkway with railings, its **south end overhanging** toward the camera well past the near legs; the **legs**: tapered lattice legs, wide under the girder, narrowing to **concrete pads**; the far (north) frame's two legs, the girder ending just past them; a small **operator's platform** with railings under the girder at the near east leg and the **grab bucket** hanging beside it; dark **wheel trucks** at the north-east foot; the plaza's **west retaining wall** (left) and **east bench** (right). |
-| `w02-under-girder-night.jpg` | Wikimedia Commons, [File:Parque Fundidora por la noche - 4.jpg](https://commons.wikimedia.org/wiki/File:Parque_Fundidora_por_la_noche_-_4.jpg) (CC BY-SA 4.0, ProtoplasmaKid; original 1536 × 2048) | ground, under the girder, looking along it (the gate's canopy and its two pylons at the end: probably **south** toward gate A7) | The girder's underside: the walkway's grating, the side girders' bracing, the **trolley** hanging in the span, the far leg frame (two lattice legs with K-bracing), a railed platform on the left; in the foreground a **low lattice tie** across between a frame's feet [?: or a fence]. |
-| `w03-from-ne-looking-sw-night.jpg` | Wikimedia Commons, [File:Steel mill Fundidora Park.jpg](https://commons.wikimedia.org/wiki/File:Steel_mill_Fundidora_Park.jpg) (CC BY 2.0, Pato Garza, 27 Mar 2008; original 2228 × 2738) | ground, **north-east** of the crane looking south-west/west: Horno 3 behind it on the right, its skip bridge falling to the left (south), El Lingote's terrace lit | The girder side on (its bays of N-bracing), one leg frame on the left (south) with the girder overhanging past it, and the **stair**: a zig-zag up the leg's east face to a platform under the girder, a caged ladder by it. |
-| `w04-overhang-end-horno3.jpg` | Wikimedia Commons, [File:Horno 3 - panoramio (3).jpg](https://commons.wikimedia.org/wiki/File:Horno_3_-_panoramio_(3).jpg) (CC BY-SA 3.0, JavierDo, Oct 2013; original 4000 × 3000) | ground, south-east of Horno 3 by the crane's north end, looking north-west at Horno 3 | The girder's **north end** at the left edge: the box lattice ending in a railed frame. |
+| `w01-from-sw-looking-n.jpg` | Wikimedia Commons, [File:Parque Fundidora Noviembre 2024.jpg](https://commons.wikimedia.org/wiki/File:Parque_Fundidora_Noviembre_2024.jpg) (CC BY 4.0, Dzo22; original 3024 × 4032) | ground, on the park loop **south-east** of the plaza, looking **north-north-west** up the girder (round 3: fitted, the camera ~70 m south of the crane's centre and ~18 m east of its axis; the girder's vanishing point at the photo's right edge, which a south-west viewpoint can't give; the file's name keeps round 1's reading): Horno 3's furnace and its stoves behind on the left, El Lingote's sign under them, the loop in the foreground. 6 Nov 2024 16:25 | **The crane.** The girder: two side lattice girders round a grated walkway, nothing standing over their top chords, its **south end overhanging** toward the camera well past the near legs; the **legs**: tapered lattice legs, wide under the girder, narrowing to **concrete pads**; the **north frame at the girder's north end** (the user's mark: the north-west leg's north chord drops straight from the end to its pad; the north-east leg's truck under the end's railed platform); a small **operator's platform** with railings under the girder at the south-east leg and the **grab bucket** hanging beside it; dark **wheel trucks** at the north-east foot. |
+| `w02-under-girder-night.jpg` | Wikimedia Commons, [File:Parque Fundidora por la noche - 4.jpg](https://commons.wikimedia.org/wiki/File:Parque_Fundidora_por_la_noche_-_4.jpg) (CC BY-SA 4.0, ProtoplasmaKid; original 1536 × 2048) | ground, just outside the **north** leg frame, looking **south** along under the girder to gate A7's canopy (its dark block at the east end) | The girder's underside: the walkway's grating, the side girders' bracing, the **trolley** dark near the far frame, the **far (south) frame** (two tapered lattice legs) with the girder running on ~14 m past it; the **north frame** round the camera: its legs at the photo's edges, a railed platform on its east (left) leg, its **sill tie** across the foreground. |
+| `w03-from-ne-looking-sw-night.jpg` | Wikimedia Commons, [File:Steel mill Fundidora Park.jpg](https://commons.wikimedia.org/wiki/File:Steel_mill_Fundidora_Park.jpg) (CC BY 2.0, Pato Garza, 27 Mar 2008; original 2228 × 2738) | ground, **south-east** of the crane looking north-west (round 3: Horno 3's skip bridge falls due south from the furnace, and here it rises to the right, so right is north; the file's name keeps round 1's reading): Horno 3 behind it, El Lingote's terrace lit | The girder side on (its bays of N-bracing), the near (**south**) frame on the left with the girder running on past the photo's edge (the overhang), and the **stair**: a zig-zag up that frame's east face to a platform under the girder, a caged ladder by it; the girder's north end on the right, its legs lost in a floodlight's glare and El Lingote's posts. |
+| `w04-overhang-end-horno3.jpg` | Wikimedia Commons, [File:Horno 3 - panoramio (3).jpg](https://commons.wikimedia.org/wiki/File:Horno_3_-_panoramio_(3).jpg) (CC BY-SA 3.0, JavierDo, Oct 2013; original 4000 × 3000) | ground, on the loop south-east of the crane, looking north-west at Horno 3 (round 3: the skip bridge rises to the right, as in w03) | The girder's **south end** at the left edge, overhanging: the box lattice ending in an X-braced end frame, no legs under it (round 1 read it as the north end). |
 | `satellite-top.png` | Esri World Imagery, z19 tiles (`server.arcgisonline.com/.../World_Imagery/MapServer/tile/19/{y}/{x}`, tiles x 116091–116097, y 223426–223432), stitched, north up, 0.269 m/px, scaled and checked by OSM's 62.5 m crane and the plaza ring | straight down; a morning image (shadows fall west-north-west) | The rust girder 62 m long at bearing 353.5°, its **shadow** west of it (the walkway's slats and the frames), the wider middle stretch (~34 m) where the legs stand; the plaza's paving down to the road; the west wall and the east bench strips. |
 | `massing-drone.png` | the satellite crop (left) and the massing's drone shot straight down in the same frame (right) | | See "the drone check" below. |
 | `massing-from-sw.png` | the massing from w01's viewpoint | | |
@@ -76,12 +77,17 @@ between. w01 puts the east legs ~2–3 m inside the east bench, so the crane sta
 
 ### Orientation (the evidence)
 
-- The girder runs along the plaza (both at bearing 353.5°) [OSM, SAT]; w01 looks north up it with Horno 3 behind (the
-  stoves east of the furnace, as Horno 3's blueprint has them), the sun behind the camera in the south-west.
-- w03 sees the stair from the north-east (Horno 3 to the right, its skip bridge falling left = south), so the stair is
-  on the **south-east** leg's east face.
-- The satellite's wider middle stretch is 34 m long, centred on the girder: the leg frames stand at u ±15.5, the girder
-  overhanging ~15.7 m at each end [SAT, ±2 m]. w01's long south overhang agrees.
+- The girder runs along the plaza (both at bearing 353.5°) [OSM, SAT]; w01 looks north-north-west up it from the loop
+  south-east of the plaza, Horno 3 behind.
+- w03 sees the stair from the south-east (Horno 3's skip bridge, which falls due south from the furnace, rises to the
+  right: right is north), on the near frame's east face: the **south-east** leg [PHOTO].
+- **The legs (round 3, the user's mark on w01):** the **north frame stands at the girder's north end** (w01: the
+  north-west leg's north chord drops straight from the end to its pad, the north-east leg's truck right under the end;
+  w02, from just outside it: its legs at the photo's edges, its sill tie across the foreground), so the north end has
+  no overhang. The **south frame stands ~15 m in** from the south end, which overhangs (w01's near overhang; w02: the
+  girder runs on ~14 m past the far frame, from its frame-top and end heights against the horizon; w04: the south end
+  in the air with nothing under it; the satellite's change at u ≈ −16) [PHOTO/SAT, ±2 m]. Round 1 read the satellite's
+  34 m "wider middle stretch" as legs at u ±15.5 and w04 as the north end: both wrong for the north frame.
 
 ### The grounds (the satellite, `park.json`)
 
@@ -94,32 +100,38 @@ between. w01 puts the east legs ~2–3 m inside the east bench, so the crane sta
 
 ## The parts (as built in the blueprint)
 
-46 parts. Heights from w01 (the near leg against a visitor beside it: ~13 m to the girder) [PHOTO, ±15 %].
+44 parts (round 3; 46 in round 1). Heights from w01 (the near leg against a visitor beside it: ~13 m to the girder) [PHOTO, ±15 %].
 
 | Group | Part (ids) | Size, place | Tags |
 |---|---|---|---|
 | G1 | girder: two side lattice girders (`girder-w`, `girder-e`) | 62.5 m long, 4 m deep, 0.8 m wide, 9.2 m apart (centres v ±4.6), from 13.5 to 17.5 m up | [OSM] length/bearing, [PHOTO] depth/height |
-| G1 | walkway deck (`girder-deck`), grating, railings all round | 62.5 × 10.6 m, 0.1 thick, top 17.6 m | [PHOTO] |
-| G1 | ties across the girder's bottom (`girder-tie-s/sl/m/nl/n`) | at both ends, over each leg frame, the middle | [PHOTO w02] |
-| G1 | four lattice legs (`leg-sw/se/nw/ne`) | 4.4 m along u × 1 m across, from 1.4 to 13.5 m, under each side girder at u ±15.5 | [SAT] place, [PHOTO] form |
-| G1 | knee braces (`knee-*-s/n`), 8 | from each leg's sides at 9 m to the girder 5 m along u from the leg: the legs' taper | [PHOTO w01] |
+| G1 | end frames (`end-frame-s/n`) | X-braced lattices across each end between the side girders, the girder's full depth, 0.4 m thick | [PHOTO w01, w04] |
+| G1 | walkway deck (`girder-deck`), grating, no railings of its own | inside the girder, between the side girders (8 cm off them) and the end frames, 0.1 thick, its top 16.4 m: a handrail's height (1.1 m) under the top chords, which with the end frames' top beams are its handrails (round 3: w01 shows nothing over the top chords) | [PHOTO w01] |
+| G1 | ties across the girder's bottom (`girder-tie-sl/m/nl`) | over each leg frame, the middle (round 1's end ties are the end frames' bottom chords now) | [PHOTO w02] |
+| G1 | four lattice legs (`leg-sw/se/nw/ne`) | 4.4 m along u × 1 m across, from 1.4 to 13.5 m, under each side girder: the **south frame at u −16.5** (14.75 m in from the south end), the **north frame at u 28.95**, its legs' outer faces 0.1 m inside the girder's north end (round 3; round 1 had both at ±15.5) | [PHOTO w01, w02, user's mark] place, [PHOTO] form |
+| G1 | knee braces (`knee-*-s/n`), 6 | from a leg's sides at 9 m to the girder 5 m along u from the leg: the legs' taper; the north frame's legs only on their inner (south) side, their outer chords standing under the girder's end | [PHOTO w01] |
 | G1 | wheel trucks (`truck-*`), 4 | 3.6 × 1 × 1.2 m on the pads | [PHOTO w01, ?] |
 | G1 | concrete pads (`pad-*`), 4 | 4.4 × 0.4 × 1.6 m | [PHOTO w01] |
-| G1 | sill ties (`sill-tie-s/n`) | a 1 m lattice across between each frame's trucks | [PHOTO w02, ?] |
-| G1 | trolley (`trolley`) | 3 × 1.4 m, across between the side girders' bottoms at u −6 | [PHOTO w01/w02, place ?] |
+| G1 | sill ties (`sill-tie-s/n`) | a 1 m lattice across between each frame's trucks | [PHOTO w02: the north one across its foreground] |
+| G1 | trolley (`trolley`) | 3 × 1.4 m, across between the side girders' bottoms at u −9.5, just north of the south frame, clear of the cab's platform (round 3; round 1 u −6) | [PHOTO w01: the bucket hangs beside the cab's platform; w02: the crab near the far frame] |
 | G1 | operator's platform and cab (`cab-deck`, `cab`) | 3.4 × 2.6 m at 11 m, off the south-east leg's inner face; cab 2.4 × 2.2 × 1.9 m | [PHOTO w01, ?] |
-| G1 | stair (`stair-flight-1…4`, `stair-landing-1…4`) and ladder (`stair-ladder`) | four 43° flights in two lines up the south-east leg's east face, landings at each end of the leg, the top one at the girder's underside; the ladder to the walkway's edge | [PHOTO w03, form ?] |
-| G2 | plaza (`plaza`) | OSM's ring to the loop's kerb, 0.1 m | [OSM] |
+| G1 | stair (`stair-flight-1…4`, `stair-landing-1…4`) and ladder (`stair-ladder`) | four 43° flights in two lines up the south-east leg's east face, landings at each end of the leg, the top one at the girder's underside; the ladder up the east side girder's outer face (7 cm off it) to its top chord, a style running its stiles on over it and down onto the walkway | [PHOTO w03, form ?] |
+| G2 | plaza (`plaza`) | OSM's ring to the loop's kerb, and 11 m on in the north along the crane so the north frame's pads stand on it (w01: they do; OSM's ring stops 3–8 m short of them), 0.1 m | [OSM, PHOTO] |
 | G2 | west retaining wall (`west-wall`, `west-wall-sw`) | 0.9 m high, 0.4 thick, 40 m + 14 m | [SAT] |
 | G2 | east bench (`east-bench`) | 43 × 0.6 × 2.4 m | [SAT] |
 
 **Not built:** the grab bucket under the trolley (it would hang in the air; a style can hang it from the crab), the
-loose machinery pieces on the plaza (props), the lamps, the trees, gate A7 (`accesos`).
+railed platform under the girder's north-east end on the north-east leg (w01, w02; round 3 saw it, left for the user's
+call), the loose machinery pieces on the plaza (props), the lamps, the trees, gate A7 (`accesos`).
 
-**Rules** (beyond the kit's): `legsCarry` (each leg's top under its side girder, its foot on its truck), `pavingMeets`
-(the plaza's south corners on the loop's kerb, clear of Horno 3's paving), `flushFaces` (Prieto's, copied). Each was
-proved with seeded breaks (a leg 1 m short, a leg moved 3 m, a truck raised, the plaza cut short, the plaza pushed into
-Horno 3's paving, a bench's twin flush): all caught. `checkBlueprint` reports **0**.
+**Rules** (beyond the kit's): `legsCarry` (each leg's top under its side girder, its foot on its truck), `framesStand`
+(round 3: the north frame's legs' outer faces within 0.3 m inside the girder's north end, the south frame's legs 12–18 m
+in from the south end, each frame's legs and sill tie at one u, no knee brace reaching past the girder's end),
+`pavingMeets` (the plaza's south corners on the loop's kerb, clear of Horno 3's paving), `flushFaces` (Prieto's,
+copied). Each was proved with seeded breaks (a leg 1 m short, a leg moved 3 m, a truck raised, the plaza cut short, the
+plaza pushed into Horno 3's paving, a bench's twin flush; round 3: the whole north frame moved back to u 15.5, the south
+frame moved 8 m toward its end, an outer knee added past the north end, the north sill tie moved 2 m): all caught.
+`checkBlueprint` reports **0**.
 
 ### The drone check
 
@@ -131,7 +143,7 @@ plaza runs ~7 m further south than the image's paving (the loop's offset in `par
 
 The crane is **661 m** from the garden (park (0, 0)), bearing 159° (south-south-east), 4.7° east of Horno 3's centre
 and ~95 m behind it: Horno 3's stoves and stacks hide it from home. It only matters near: a long rust lattice bridge
-18.7 m high on four legs, readable from the loop and from Horno 3's plaza.
+17.5 m high on four legs, readable from the loop and from Horno 3's plaza.
 
 ### The massing's cost
 
@@ -142,33 +154,73 @@ and ~95 m behind it: Horno 3's stoves and stacks hide it from home. It only matt
 `variants/l.ts`, `variants/l/{kinds,paint,far}.ts`, `night.ts`. Horno 3 L's rust and charcoal papers (copied): the
 crane is the furnace's machinery, 150 m off.
 
-- **Lattices** (side girders, legs, sill ties): real bars on the maquette's lines (`trussMembers`, which the walker
-  collides with): square chords, ties and braces thinner and at different depths in their faces; no braces on faces
-  under 0.9 m; the girders' top faces left to the walkway. Added pieces (style only, so nothing ends in the air): ties
+- **Lattices** (side girders, end frames, legs, sill ties): real bars on the maquette's lines (`trussMembers`, which
+  the walker collides with): square chords, ties and braces thinner and at different depths in their faces; no braces on
+  faces under 0.9 m; the girders' top chords bare (the walkway is inside); the end frames' chords 4 cm thinner than the
+  girders' they run into, so their faces lie inside those, not flush. Added pieces (style only, so nothing ends in the air): ties
   round each leg at 3 m, at the knee braces' foot and at 10.4 m; bearing plates under the girders where the knees meet
   them; a rust bolster on each truck carrying the leg's full 4.4 m (the leg is wider than its 3.6 m truck); two ties
   under the girder over the cab platform's ends, its four hanger rods; a bracket and a strut off the leg's chord under
   each landing.
 - **Walkway and platforms:** a grating sheet whose slots are cut by the grating paper (see-through near, solid once a
   slot would be under ~1.2 px, so no moiré far off), in a frame of edge bars, bearers across the walkway every 2.2 m;
-  the maquette's railings (rails into posts).
+  the platforms' railings (rails into posts); the walkway has none of its own (the top chords are its handrails).
 - **Stair:** stringers, bar treads, a handrail and mid-rail each side on posts shared with the landings' railings (the
-  landings railed on their far end and outer side); the ladder with rungs, a cage, returns into the walkway's top rail.
+  landings railed on their far end and outer side); the ladder with rungs and a cage up to the girder's top chord, its
+  stiles running on 1 m over it, returning over the chord and dropping onto the walkway's grating.
 - **Machinery:** charcoal trucks with two wheels a side; the trolley a charcoal crab with rust end carriages under the
   bottom chords and a hoist drum (no bucket); the cab in rust with a dark mirror-glass window band and a roof cap.
 - **Grounds:** the plaza's big pale slabs on their own depth layer; the wall with its coping (the corner run's 6 cm
   higher so the two don't lie flush); the bench with a pale seat; the pads in concrete.
 - **Night** (`night.ts`, from w02/w03): the crane unlit, a silhouette before Horno 3's floodlit stoves; lamplight on
   the plaza.
-- **Cost:** 9,668 triangles near, 5 meshes. Flicker test clean from 250 m (narrow and 20° FOV) and 400 m up.
-- **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its viewpoint), `L-oblique-250m.png`,
-  `L-stair-east.png`, `L-foot-truck.png`.
+- **Cost:** 9,464 triangles near (round 3; 9,668 in round 1), 5 meshes. Flicker test clean from 250 m (narrow and 20°
+  FOV) and 400 m up.
+- **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its fitted viewpoint),
+  `L-w01-north-end.png` (the user's marked spot, photo | render), `L-w01-overlay.png` (the two blended),
+  `L-north-end.png` (the end frame from the north-east), `L-oblique-250m.png`, `L-night.png`; `L-stair-east.png` and
+  `L-foot-truck.png` are round 1's (the stair and the trucks unchanged but for the south frame's 1 m move).
+
+## Round 3 (the user's marks)
+
+The user's mark (`images/grua/user-markup-01-end-leg.webp`, w01 | our render): a red outline round the girder's far
+(right-hand) end in the photo, where a leg frame drops from the girder's end to the ground; ours had both frames 15.5 m
+in, overhanging both ends (round 1's open question 1).
+
+- **What the photos say.** w01 is taken from the loop **south-east** of the plaza looking north-north-west (fitted: the
+  near end's corners, the feet and the girder's vanishing point at the right edge only fit a camera ~70 m south of the
+  crane's centre and ~18 m east of its axis), so its far right end is the **north** end. There the north-west leg's
+  north chord stands straight under the girder's end, the north-east leg's truck under the end's railed platform. w02
+  stands just outside that frame looking south to gate A7's canopy: the frame's legs at its edges, its sill tie across
+  its foreground, and the girder running on ~14 m past the far (south) frame. w03 and w04 are from the south-east too
+  (Horno 3's skip bridge, which falls due south, rises to their right): w04's end in the air is the **south** end, and
+  w03's stair is on the near, south frame's east face. So: **legs at the north end, a full portal frame like the other**
+  (two tapered lattice legs, trucks, pads, a sill tie), **the south end overhanging ~15 m**.
+- **What changed.** The north frame moved from u 15.5 to 28.95 (its legs' outer faces 0.1 m inside the girder's end),
+  its outer knee braces dropped (they'd reach past the end), its trucks, pads, sill tie and the tie over it with it; the
+  south frame from u −15.5 to −16.5 (the photos' ~15 m overhang), the stair, cab and its platform with it (the stair
+  stays on the south-east leg, where w03 shows it); the trolley to u −9.5, just north of the south frame (w01's bucket
+  beside the cab's platform, w02's crab near the far frame); the plaza run 11 m on in the north so the north frame's
+  pads stand on paving, as in w01. A new rule, `framesStand`, holds the layout (4 seeded breaks caught).
+- **Railings (checked as asked).** w01's near end is a plain box: its X-braced end frame's top beam is the highest
+  member, with nothing over the side girders' top chords, and the grating shows from below just under the top. Ours had
+  railings on posts 1.1 m over the girder. Now the walkway lies inside the girder, a handrail's height under the top
+  chords (which, with new X-braced end frames across both ends, are its handrails); the ladder runs its stiles over the
+  top chord and down onto it. The crane's top is now the top chords (17.5 m; 18.5 with the ladder's stiles).
+- **Trolley (checked as asked):** moved, above.
+- **Stage view 1** now looks from w01's side (south-east, `info.ts` CAMERAS.close); round 1's was from the south-west,
+  which mirrors the photo, and that is why the old pair's right-hand end was the south end.
+- **Checks:** `checkBlueprint` 0 (44 parts); 9,668 → 9,464 triangles; flicker clean at 250 m oblique (5° and 20° FOV)
+  and 400 m from above; the gardener sent at it from 8 sides in the park, never inside a part.
 
 ## Still [?], for the user's check
 
-1. Do the legs stand **~15 m in from each end** (equal overhangs), or nearer one end?
+1. ~~Do the legs stand ~15 m in from each end?~~ No (the user, round 3): the north frame stands at the north end, the
+   south end overhangs ~15 m.
 2. Is there **one stair** (south-east leg), or one on a north leg too (w01 hints at landings on the far west leg)?
 3. Keep the **operator's platform and cab** under the girder at the south-east leg?
 4. Should the plaza stop at the **real road edge** (the satellite, ~7 m short of `park.json`'s loop) or at the loop's
    kerb as now?
 5. Hang the **grab bucket** from the trolley in the styled version?
+6. Add the **railed platform under the north-east end** (w01, w02), on the north-east leg like the cab's on the
+   south-east one?

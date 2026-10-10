@@ -55,21 +55,28 @@ export const uv = ([x, z]: V2): V2 => [x * U[0] + z * U[1], x * V[0] + z * V[1]]
 export const OSM_CRANE: V2[] = ([[231.47, 650.06], [241.47, 648.94], [234.42, 586.8], [224.4, 587.92]] as V2[]).map(park)
 /** the plaza round it: OSM's pedestrian area (way 1262980997, park.json's `plaza` area), park x, z */
 export const OSM_PLAZA: V2[] = [[215.1, 597.6], [245.6, 594.2], [250.8, 640], [248.7, 661.6], [238.7, 662.7], [229.2, 663.7], [220.3, 643.4]]
-/** the landmark's plan: the plaza (run out to the loop's kerb), metres in the frame */
-export const FOOTPRINT: [number, number][] = ([[215.1, 597.6], [245.6, 594.2], [250.8, 640], [247.9, 669.6], [232.5, 671.3], [220.3, 643.4]] as V2[]).map(park)
+/** the landmark's plan: the plaza, run out to the loop's kerb in the south and, in the north, 11 m on past OSM's
+ *  pedestrian area along the crane (round 3: the north leg frame stands at the girder's north end, 3–8 m past that
+ *  area's north edge, and w01 shows its pads on the plaza's paving, as the satellite's pale ground round the end),
+ *  metres in the frame */
+export const FOOTPRINT: [number, number][] = ([[213.85, 586.67], [244.35, 583.27], [250.8, 640], [247.9, 669.6], [232.5, 671.3], [220.3, 643.4]] as V2[]).map(park)
 
-/** the tallest part: the girder's top deck and its railing, metres */
-export const HEIGHT = 18.7
+/** the tallest part: the ladder's stiles, run on 1 m over the girder's top chords (the walkway inside it has no railings
+ *  over them), metres */
+export const HEIGHT = 18.5
 
 /** the gardener's garden (park (0, 0)) from here: 661 m to the north-north-west. From the garden the crane stands 4.7°
  *  east of Horno 3's centre and ~95 m behind it, so Horno 3's stoves hide it; past the near range always */
 export const GARDEN_VIEW: V2 = [-ORIGIN[0], -ORIGIN[1]]
 
-/** the stage's camera position and target per view: from the plaza's south-west corner up the girder, as the Commons
- *  photo w01 takes it (Horno 3 behind); from the north-east, side on, as w03 (Horno 3's skip bridge behind it); from the
- *  garden; and a drone overhead with north up over the plaza, to lay over the satellite */
+/** the stage's camera position and target per view: from the loop south-east of the plaza, looking north-north-west
+ *  up the girder, as the Commons photo w01 takes it (round 3: fitted to w01, the camera ~70 m south of the crane's
+ *  centre and 18 m east of its axis, the girder's vanishing point at the photo's right edge; round 1 had it south-west,
+ *  which mirrors the photo; the stage's orbit can't look up, so this one looks a little down at the same line); from the
+ *  north-east, side on, as w03 (Horno 3's skip bridge behind it); from the garden; and a drone overhead with north up
+ *  over the plaza, to lay over the satellite */
 export const CAMERAS: StageViews = {
-  close: { cam: at3(-44, 1.7, -13), target: at3(-8, 9, 1) },
+  close: { cam: at3(-85, 7.5, 21), target: at3(-5, 2.5, -10) },
   mid: { cam: at3(30, 2.5, 42), target: at3(-6, 10, 0) },
   far: { cam: [GARDEN_VIEW[0], 4, GARDEN_VIEW[1]], target: [0, 10, 0] },
   drone: { cam: [-2, 150, 14], target: [-2, 0, 13] },
