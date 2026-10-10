@@ -6,6 +6,14 @@
 // sign glowing, the plaza lamps on, the grey hall dark.
 import { light as artesLight } from '../artes/night'
 import { ROLES } from '../kit/parts'
+import { light as navesLight } from '../naves/night'
+import { light as casaRosaLight } from '../casaRosa/night'
+import { light as ninosLight } from '../ninos/night'
+import { light as pistaLight } from '../pista/night'
+import { light as oficinasLight } from '../oficinas/night'
+import { light as salonLight } from '../salon/night'
+import { light as gruaLight } from '../grua/night'
+import { light as accesosLight } from '../accesos/night'
 import { light as papaloteLight } from '../papalote/night'
 import { light as prietoLight } from '../prieto/night'
 import type { BuildingKey } from '../types'
@@ -208,76 +216,76 @@ export const FX_SOURCES: Record<BuildingKey, () => Promise<FxSource>> = {
       lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   naves: () =>
     import('../naves/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: navesLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   casaRosa: () =>
     import('../casaRosa/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: casaRosaLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   ninos: () =>
     import('../ninos/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: ninosLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   pista: () =>
     import('../pista/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: pistaLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   oficinas: () =>
     import('../oficinas/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: oficinasLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   salon: () =>
     import('../salon/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: salonLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   grua: () =>
     import('../grua/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: gruaLight,
+      lamps: true,
       front: [0, 1],
     })),
-  // (registered with the default lighting until its night plan is made)
+  // (its night plan in its own night.ts)
   accesos: () =>
     import('../accesos/blueprint').then(({ PARTS }) => ({
       parts: PARTS,
       roles: ROLES,
-      light: defaultLight,
-      lamps: false,
+      light: accesosLight,
+      lamps: true,
       front: [0, 1],
     })),
 }

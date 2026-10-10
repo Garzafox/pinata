@@ -10,6 +10,14 @@ import { ORIGIN as CHIMENEAS_AT } from './chimeneas/info'
 import { ORIGIN as CINTERMEX_AT, REPLACES as CINTERMEX_BUILDINGS } from './cintermex/info'
 import { BUILDINGS as PAPALOTE_BUILDINGS, ORIGIN as PAPALOTE_AT } from './papalote/info'
 import { BUILDINGS as PRIETO_BUILDINGS, ORIGIN as PRIETO_AT } from './prieto/info'
+import { BUILDINGS as NAVES_BUILDINGS, ORIGIN as NAVES_AT } from './naves/info'
+import { BUILDINGS as CASA_ROSA_BUILDINGS, ORIGIN as CASA_ROSA_AT } from './casaRosa/info'
+import { BUILDINGS as NINOS_BUILDINGS, ORIGIN as NINOS_AT } from './ninos/info'
+import { BUILDINGS as PISTA_BUILDINGS, ORIGIN as PISTA_AT } from './pista/info'
+import { BUILDINGS as OFICINAS_BUILDINGS, ORIGIN as OFICINAS_AT } from './oficinas/info'
+import { BUILDINGS as SALON_BUILDINGS, ORIGIN as SALON_AT } from './salon/info'
+import { BUILDINGS as GRUA_BUILDINGS, ORIGIN as GRUA_AT } from './grua/info'
+import { BUILDINGS as ACCESOS_BUILDINGS, ORIGIN as ACCESOS_AT } from './accesos/info'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
 import { boundsOf, polyDist } from './kit/geometry'
@@ -167,85 +175,111 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     zone: 'footprint',
     buildings: PRIETO_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of the naves' and the back-of-house row's prisms; its zone following its footprint)
   naves: {
     key: 'naves',
-    name: 'Naves Generadores, Mitsubishi y Sopladores · I Maqueta',
-    variant: () => import('./naves/variants/i').then((m) => m.default),
+    name: 'Naves Generadores, Mitsubishi y Sopladores · L Mosaico',
+    variant: () => import('./naves/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.naves,
     fx: FX_SOURCES.naves,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./naves/variants/l/far').then((m) => m.farColor),
+    at: NAVES_AT,
+    zone: 'footprint',
+    buildings: NAVES_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of the house's and the archive's prisms; its zone following its footprint)
   casaRosa: {
     key: 'casaRosa',
-    name: 'Casa Rosa y Archivo Histórico · I Maqueta',
-    variant: () => import('./casaRosa/variants/i').then((m) => m.default),
+    name: 'Casa Rosa y Archivo Histórico · L Mosaico',
+    variant: () => import('./casaRosa/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.casaRosa,
     fx: FX_SOURCES.casaRosa,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./casaRosa/variants/l/far').then((m) => m.farColor),
+    at: CASA_ROSA_AT,
+    zone: 'footprint',
+    buildings: CASA_ROSA_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of their two prisms, its paving meeting the Papalote's plaza; its zone following its footprint)
   ninos: {
     key: 'ninos',
-    name: 'Niños CONARTE y Muscera · I Maqueta',
-    variant: () => import('./ninos/variants/i').then((m) => m.default),
+    name: 'Niños CONARTE y Muscera · L Mosaico',
+    variant: () => import('./ninos/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.ninos,
     fx: FX_SOURCES.ninos,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./ninos/variants/l/far').then((m) => m.farColor),
+    at: NINOS_AT,
+    zone: 'footprint',
+    buildings: NINOS_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of the hall's prism; its zone following its footprint)
   pista: {
     key: 'pista',
-    name: 'Pista de Hielo · I Maqueta',
-    variant: () => import('./pista/variants/i').then((m) => m.default),
+    name: 'Pista de Hielo · L Mosaico',
+    variant: () => import('./pista/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.pista,
     fx: FX_SOURCES.pista,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./pista/variants/l/far').then((m) => m.farColor),
+    at: PISTA_AT,
+    zone: 'footprint',
+    buildings: PISTA_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of the offices' and the grandstand roof's prisms; its zone following its footprint)
   oficinas: {
     key: 'oficinas',
-    name: 'Oficinas Generales y Parque Acero · I Maqueta',
-    variant: () => import('./oficinas/variants/i').then((m) => m.default),
+    name: 'Oficinas Generales y Parque Acero · L Mosaico',
+    variant: () => import('./oficinas/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.oficinas,
     fx: FX_SOURCES.oficinas,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./oficinas/variants/l/far').then((m) => m.farColor),
+    at: OFICINAS_AT,
+    zone: 'footprint',
+    buildings: OFICINAS_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, in place of its prism; its zone following its footprint)
   salon: {
     key: 'salon',
-    name: 'Salón de la Fama del Béisbol · I Maqueta',
-    variant: () => import('./salon/variants/i').then((m) => m.default),
+    name: 'Salón de la Fama del Béisbol · L Mosaico',
+    variant: () => import('./salon/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.salon,
     fx: FX_SOURCES.salon,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./salon/variants/l/far').then((m) => m.farColor),
+    at: SALON_AT,
+    zone: 'footprint',
+    buildings: SALON_BUILDINGS,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, (no OSM building: the crane is a monument way); its zone following its footprint; no baked impostor (thin lattice keeps its shape better as geometry))
   grua: {
     key: 'grua',
-    name: 'Grúa Portal · I Maqueta',
-    variant: () => import('./grua/variants/i').then((m) => m.default),
+    name: 'Grúa Portal · L Mosaico',
+    variant: () => import('./grua/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.grua,
     fx: FX_SOURCES.grua,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./grua/variants/l/far').then((m) => m.farColor),
+    at: GRUA_AT,
+    zone: 'footprint',
+    buildings: GRUA_BUILDINGS,
+    impostor: false,
   },
-  // (the massing until its style is made; not placed in the park yet)
+  // (in L, the house style: the user, "apply the texture to all of them"; placed at its origin in the park, each gate a site of its own (the park's ground rolls under 0.65 m, so one frame height holds for all ten), in place of the gates' canopies; no baked impostor (spread over 2 km))
   accesos: {
     key: 'accesos',
-    name: 'Accesos del parque · I Maqueta',
-    variant: () => import('./accesos/variants/i').then((m) => m.default),
+    name: 'Accesos del parque · L Mosaico',
+    variant: () => import('./accesos/variants/l').then((m) => m.default),
     parts: BLUEPRINTS.accesos,
     fx: FX_SOURCES.accesos,
     roles: async () => ROLES,
-    farColor: () => import('./kit/massing').then((m) => (p: Part, role: Role) => p.paint ?? m.CARD[role]),
+    farColor: () => import('./accesos/variants/l/far').then((m) => m.farColor),
+    at: ACCESOS_AT,
+    sites: [['A1'], ['A2'], ['A3'], ['A4'], ['A5'], ['A6'], ['A7'], ['A8'], ['A9'], ['A10']],
+    buildings: ACCESOS_BUILDINGS,
+    impostor: false,
   },
 }
 
