@@ -44,7 +44,16 @@ export const PAINT = {
   shade: { tile: [0.55, 0.24], color: '#5c2a22', alt: '#52251e', share: 0.42, spread: 0.05, gap: 1.08 },
   /** the raised basement, darker */
   basement: { tile: [0.55, 0.24], color: '#8d3b30', alt: '#7f352b', share: 0.42, spread: 0.06, gap: 1.12 },
-  /** the pale stone: the sills, the parapet's coping, the plinth's ledge, the cheek walls' caps */
+  /** the porch lintel's soldier course (w01): upright bricks */
+  soldier: { tile: [0.12, 0.34], color: '#a24838', alt: '#923f31', share: 0.42, spread: 0.06, gap: 1.12 },
+  /** the cheek walls' sloping tops (w01): brick pavers laid in herringbone, here small pavers turned 45° */
+  cheekTop: { tile: [0.24, 0.12], color: '#a85040', alt: '#984636', share: 0.45, spread: 0.06, gap: 1.1 },
+  /** the downpipes, their hoppers, shoes and brackets: dark painted cast iron (w01) */
+  iron: { tile: [0.3, 0.6], color: '#2f2c2b', alt: '#383433', share: 0.4, spread: 0.03, gap: 0.9 },
+  /** the litter bin by the steps (w01): dark green slatted steel, upright slats, its domed lid a shade darker */
+  bin: { tile: [0.07, 0.8], color: '#35523a', alt: '#2c4631', share: 0.45, spread: 0.03, gap: 1.25 },
+  binLid: { tile: [0.3, 0.3], color: '#2b4330', alt: '#253b2a', share: 0.4, spread: 0.03, gap: 0.9 },
+  /** the pale stone: the sills, the parapet's coping, the plinth's ledge */
   stone: { ...CALM, tile: [0.9, 0.3], color: '#d8cfbf', alt: '#cec4b3', share: 0.35, gap: 0.85 },
   /** the sash windows: pale panes reflecting the sky in dark timber frames (dark gaps) */
   sash: { tile: [0.42, 0.52], color: '#7d8b90', alt: '#6c7a80', share: 0.35, spread: 0.04, gap: 0.5 },

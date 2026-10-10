@@ -44,6 +44,8 @@ function key(p: Part, role: Role): PaintKey {
   if (id.startsWith('archivo-plant')) return 'plant'
   if (id === 'archivo-plaza') return 'gravel'
   if (id === 'archivo-apron') return 'apron'
+  if (id === 'archivo-bin') return 'bin'
+  if (/^archivo-(downpipe|drain)/.test(id)) return 'iron'
   if (role === 'glass') return 'sash'
   return 'brick'
 }

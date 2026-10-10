@@ -22,7 +22,9 @@
 import * as THREE from 'three'
 import { tagPart } from '../../../fx/tag'
 import { piecesOf } from '../../../kit/massing'
-import { type Box, type Canopy, type Deck, type Part, ROLES, type Role, type Stair, type V2, type V3 } from '../../../kit/parts'
+import { hallW } from '../../../kit/geometry'
+import { type Box, type Canopy, type Deck, type Hall, type Part, type Pipe, ROLES, type Role, type Stair, type V2, type V3, type Vessel } from '../../../kit/parts'
+import { ENTRANCE } from '../../blueprint'
 import { type Sheet, add, cross, dot, len, mul, norm, sub } from '../../../kit/sheet'
 import { ARCHIVO, CASA, type Frame, yawZ } from '../../info'
 import { CLOCK_INK, PAINT, type Paint } from './paint'
@@ -368,23 +370,28 @@ const LOOKS: Record<string, Look> = {
     bands: [[1.18, PAINT.basement], [1.3, PAINT.stone], ...BRICK_BANDS], top: PAINT.stone, bases: { '+z': 9.3 },
     faces: {
       '-z': merge(archWin(1.0, 5.5, 7.7, 2.0), {
-        panes: [{ s0: 0.0, s1: 2.0, y0: 1.2, y1: 3.9, paint: PAINT.grille, glass: true, reveal: PAINT.shade, depth: 0.3, open: true }],
+        panes: [{ s0: ENTRANCE.door.u0, s1: ENTRANCE.door.u1, y0: ENTRANCE.door.y0, y1: ENTRANCE.door.y1, paint: PAINT.grille, glass: true, reveal: PAINT.shade, depth: 0.3, open: true }],
         // the porch's back wall, in its shadow
-        panels: [{ s0: -1.15, s1: 3.15, y0: 1.2, y1: 4.0, paint: PAINT.shade }],
+        panels: [{ s0: ENTRANCE.porch.u0, s1: ENTRANCE.porch.u1, y0: ENTRANCE.porch.y0, y1: ENTRANCE.porch.y1, paint: PAINT.shade }],
       }),
     },
   },
-  // the porch (w01): its square piers and the pilasters on the bay's face, plain brick (their capitals: `capital`); the
-  // lintel slab in the deeper band brick, its underside the porch's shaded ceiling, its top the balcony's stone floor;
-  // the balcony's brick parapet under a stone coping
+  // the porch (w01): its square piers and the pilasters on the bay's face, plain brick (their stepped capitals:
+  // `capital`); the lintel slab, a soldier course over the opening under the deeper band brick's cornice, its underside
+  // the porch's shaded ceiling, its top the balcony's stone floor; the balcony's brick parapet under a stone coping, its
+  // corner blocks over the piers and its end blocks at the bay (their stepped caps: `cap`)
   'archivo-pier-w': { bands: PIER_BANDS, top: null },
   'archivo-pier-e': { bands: PIER_BANDS, top: null },
   'archivo-pilaster-w': { bands: SHADE_BANDS, top: null, hidden: ['+z'] },
   'archivo-pilaster-e': { bands: SHADE_BANDS, top: null, hidden: ['+z'] },
-  'archivo-lintel': { bands: [[99, PAINT.band]], top: PAINT.stone, under: PAINT.shade, hidden: ['+z'] },
+  'archivo-lintel': { bands: [[0.36, PAINT.soldier], [99, PAINT.band]], top: PAINT.stone, under: PAINT.shade, hidden: ['+z'] },
   'archivo-balcony-n': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone },
   'archivo-balcony-w': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone, hidden: ['+z'] },
   'archivo-balcony-e': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone, hidden: ['+z'] },
+  'archivo-balcony-post-w': { bands: [[0.78, PAINT.brick], [0.9, PAINT.band], [99, PAINT.brick]], top: null, under: PAINT.band },
+  'archivo-balcony-post-e': { bands: [[0.78, PAINT.brick], [0.9, PAINT.band], [99, PAINT.brick]], top: null, under: PAINT.band },
+  'archivo-balcony-end-w': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: null, under: PAINT.band, hidden: ['+z'] },
+  'archivo-balcony-end-e': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: null, under: PAINT.band, hidden: ['+z'] },
 }
 
 // ── the eave brackets under the Casa Rosa's hips (w03, w04) ───────────────────────────────────────────────────────
@@ -515,18 +522,34 @@ function clockTexture(px = 512) {
   return tex
 }
 
-/** a pier's capital (w01): a band-brick block 1.2× its width and depth (a pilaster's only proud of its face), 30 cm,
- *  its top 3 cm into the lintel over it (so it never lies flush with the lintel's underside) */
-function capital(s: Sheets, p: Box) {
+/** corbelled courses round a block's head (w01): each course [how far proud of the block's faces, its height] from
+ *  `y0` up, each prouder than the one under it, so only its underside's ring and its sides show (the last its top too,
+ *  in `topPaint`, or none); a face in `back` (against a wall) isn't stepped out or laid */
+function corbel(s: Sheets, p: Box, y0: number, courses: [number, number][], paint: Paint, topPaint: Paint | null, back: Side[] = []) {
   const f = ARCHIVO
   const [u0, u1, v0, v1] = rectOf(p, f)
-  const o = 0.1
-  const pilaster = p.id.includes('pilaster')
-  const [a0, a1] = [v0 - o, pilaster ? v1 : v1 + o]
+  let y = y0
+  for (const [k, [o, h]] of courses.entries()) {
+    const [a0, a1] = [u0 - o, u1 + o]
+    const [b0, b1] = [v0 - o, back.includes('+z') ? v1 : v1 + o]
+    const box: Box = { ...p, at: f.at3((a0 + a1) / 2, y, (b0 + b1) / 2), size: [a1 - a0, h, b1 - b0] }
+    const last = k === courses.length - 1
+    slab(s.paper, box, paint, p.role, [...back, 'top'])
+    if (last && topPaint) slab(s.paper, box, topPaint, p.role, ['+x', '-x', '+z', '-z', 'bottom'])
+    y += h
+  }
+}
+/** a pier's capital (w01): two corbelled band-brick courses, 4 then 9 cm proud (a pilaster's only proud of its face),
+ *  their top 3 cm into the lintel over it (so it never lies flush with the lintel's underside) */
+function capital(s: Sheets, p: Box) {
   const y = p.at[1] + p.size[1] + 0.03
-  const c = f.at3((u0 + u1) / 2, y - 0.3, (a0 + a1) / 2)
-  const box: Box = { ...p, at: c, size: [u1 - u0 + 2 * o, 0.3, a1 - a0] }
-  slab(s.paper, box, PAINT.band, p.role, pilaster ? ['+z', 'bottom'] : ['bottom'])
+  corbel(s, p, y - 0.3, [[0.04, 0.12], [0.09, 0.18]], PAINT.band, null, p.id.includes('pilaster') ? ['+z'] : [])
+}
+/** the balcony's corner and end blocks' caps (w01): two corbelled courses, 3 then 6 cm proud, the stone coping on the
+ *  top one 3 cm over the block's own top (not laid), so no two tops lie flush */
+function cap(s: Sheets, p: Box) {
+  const y = p.at[1] + p.size[1] + 0.03
+  corbel(s, p, y - 0.21, [[0.03, 0.09], [0.06, 0.12]], PAINT.band, PAINT.stone, p.id.includes('-end-') ? ['+z'] : [])
 }
 
 // ── boxes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -538,6 +561,7 @@ function box(s: Sheets, parts: Part[], p: Box) {
     facade(s, parts, p, look)
     if (p.id === 'casa') brackets(s, p)
     if (/^archivo-pi(er|laster)-/.test(p.id)) capital(s, p)
+    if (/^archivo-balcony-(post|end)-/.test(p.id)) cap(s, p)
     return
   }
   if (p.id === 'archivo-clock') return clock(s, p)
@@ -740,6 +764,97 @@ function steps(s: Sheets, p: Stair, tread: Paint, side: Paint, yaw: number) {
   }
 }
 
+// ── the cheek walls, the downpipes ────────────────────────────────────────────────────────────────────────────────
+
+/** a cheek wall (w01): a brick wedge, its sloping top in brick pavers turned 45° (the photo's herringbone), bordered
+ *  along both long edges by a brick-on-edge rowlock standing on the top (its outer face in the wall's face, 6 cm tall:
+ *  nothing laid flush on the top, no face overlapping another in one plane) */
+function cheek(s: Sheets, p: Hall) {
+  const yaw = ARCHIVO.yaw
+  // the sides in courses square to the building, the top's pavers turned 45°
+  for (const piece of piecesOf(p)) {
+    const g = piece.geometry.index ? piece.geometry.toNonIndexed() : piece.geometry
+    const q = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i + 2 < q.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => [q.getX(i + k), q.getY(i + k), q.getZ(i + k)] as V3) as [V3, V3, V3]
+      const nn = cross(sub(b, a), sub(c, a))
+      if (len(nn) < 1e-9) continue
+      const n = norm(nn)
+      if (n[1] < -0.9) continue
+      const top = n[1] > 0.5
+      s.paper.role(piece.role).use(top ? PAINT.cheekTop : PAINT.brick, top ? yaw + Math.PI / 4 : yaw).tri(a, b, c)
+    }
+    if (g !== piece.geometry) g.dispose()
+    piece.geometry.dispose()
+  }
+  s.paper.role(p.role)
+  // the top's run: the section's corners past its foot, in order from the high end down
+  const sec = p.section!
+  const run = sec.filter(([, y]) => y > 0.01).sort((a, b) => b[0] - a[0])
+  const [w, h] = [0.11, 0.06]
+  s.paper.use(PAINT.band, yaw)
+  for (const z of [-1, 1]) {
+    const zz = z * (p.length / 2 - w / 2)
+    for (let k = 0; k + 1 < run.length; k++) {
+      const [a, b] = [run[k]!, run[k + 1]!]
+      if (Math.abs(a[0] - b[0]) < 0.01) continue
+      // the rowlock's axis rides h/2 over the top along its normal
+      const d = [b[0] - a[0], b[1] - a[1]]
+      const l = Math.hypot(d[0]!, d[1]!)
+      const nx = -d[1]! / l
+      const ny = d[0]! / l
+      const sgn = ny < 0 ? -1 : 1
+      const off = (q: [number, number]) => hallW(p, q[0] + sgn * nx * (h / 2), q[1] + sgn * ny * (h / 2), zz)
+      s.paper.bar(off(a as [number, number]), off(b as [number, number]), w, h, sub(hallW(p, 0, 0, 1), hallW(p, 0, 0, 0)))
+    }
+  }
+}
+
+/** a downpipe (w01): the iron pipe (its massing tube), and every ~2 m a bracket: a clamp round its front and back into
+ *  the wall or the pier it's fixed to, 2 cm into it */
+function downpipe(s: Sheets, parts: Part[], p: Pipe) {
+  plain(s.paper, p, PAINT.iron, ARCHIVO.yaw)
+  const [a, b] = [p.points[0]!, p.points[p.points.length - 1]!]
+  const [head, foot] = a[1] > b[1] ? [a, b] : [b, a]
+  // the nearest block's face, along the frame's axes: the strap's way
+  const f = ARCHIVO
+  const dirs: V3[] = [[f.u[0], 0, f.u[1]], [-f.u[0], 0, -f.u[1]], [f.v[0], 0, f.v[1]], [-f.v[0], 0, -f.v[1]]]
+  const mid: V3 = [(head[0] + foot[0]) / 2, (head[1] + foot[1]) / 2, (head[2] + foot[2]) / 2]
+  const boxes = parts.filter((q): q is Box => q.kind === 'box')
+  const reach = (from: V3, d: V3) => {
+    for (let t = 0; t < 0.4; t += 0.01) {
+      const q = add(from, d, t)
+      if (boxes.some((o) => inBox(o, q))) return t
+    }
+    return Infinity
+  }
+  let best = { d: dirs[0]!, t: Infinity }
+  for (const d of dirs) {
+    const t = reach(mid, d)
+    if (t < best.t) best = { d, t }
+  }
+  if (!Number.isFinite(best.t)) return
+  s.paper.use(PAINT.iron, ARCHIVO.yaw)
+  const span = head[1] - foot[1]
+  const n = Math.max(2, Math.round(span / 2))
+  for (let k = 0; k < n; k++) {
+    const y = foot[1] + (span * (k + 0.5)) / n
+    const c: V3 = [foot[0], y, foot[2]]
+    const t = reach(c, best.d)
+    if (!Number.isFinite(t) || t > 0.3) continue
+    // one clamp: a band round the pipe's front running back into the wall
+    s.paper.bar(add(c, best.d, -(p.r + 0.025)), add(c, best.d, t + 0.02), p.r * 2 + 0.05, 0.05, cross(best.d, UP))
+  }
+}
+/** is q inside a box part */
+function inBox(o: Box, q: V3) {
+  const yaw = o.yaw ?? 0
+  const d = sub(q, o.at)
+  const x = d[0] * Math.cos(yaw) - d[2] * Math.sin(yaw)
+  const z = d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw)
+  return Math.abs(x) < o.size[0] / 2 && Math.abs(z) < o.size[2] / 2 && d[1] > 0 && d[1] < o.size[1]
+}
+
 // ── decks ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function deck(s: Sheets, p: Deck) {
@@ -781,11 +896,19 @@ function style(s: Sheets, parts: Part[], p: Part) {
       s.paper.bar(add(a, UP, -0.02), add(a, UP, 0.16), 0.4, 0.4, [CASA.u[0], 0, CASA.u[1]])
       return
     }
-    case 'wall':
-      // the cheek walls: brick, stone caps
-      for (const piece of piecesOf(p)) routed(s.paper, piece.geometry, piece.role, yaw, (_, n) => (n[1] > 0.5 ? PAINT.stone : PAINT.brick), true)
-      return void s.paper.role(p.role)
+    case 'hall':
+      return cheek(s, p)
+    case 'pipe':
+      return downpipe(s, parts, p)
     case 'vessel': {
+      if (p.id === 'archivo-bin') {
+        // the litter bin: its slatted green body, the domed lid a shade darker (over the rim)
+        const lid = p.at[1] + 0.79
+        for (const piece of piecesOf(p)) routed(s.paper, piece.geometry, piece.role, 0, (c) => (c[1] > lid ? PAINT.binLid : PAINT.bin), true)
+        return void s.paper.role(p.role)
+      }
+      // the hoppers and the shoes: dark iron
+      if (/(hopper|shoe)$/.test(p.id)) return plain(s.paper, p, PAINT.iron, ARCHIVO.yaw)
       // the well: its brick curb, a stone coping, the dark floor inside
       const top = p.at[1] + 0.8
       for (const piece of piecesOf(p)) routed(s.paper, piece.geometry, piece.role, 0, (c, n) => (n[1] > 0.5 ? (c[1] > top ? PAINT.stone : PAINT.wellFloor) : PAINT.brick), true)

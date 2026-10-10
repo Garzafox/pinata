@@ -35,9 +35,9 @@
 // SPEC at the end) proves it, with this landmark's own rules: no two solids' faces flush in one plane (they flicker),
 // the walk reaches the main walk's kerb and stays off the road, and the paving meets the buildings and the steps.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
-import { polyDist } from '../kit/geometry'
-import type { Beam, Box, Canopy, Deck, Group, Part, Role, Stair, V2, V3, Vessel, Wall } from '../kit/parts'
-import { ARCHIVO, CASA, type Frame, park } from './info'
+import { distanceTo, polyDist } from '../kit/geometry'
+import type { Beam, Box, Canopy, Deck, Group, Hall, Part, Pipe, Role, Stair, V2, V3, Vessel } from '../kit/parts'
+import { ARCHIVO, CASA, type Frame, park, yawX } from './info'
 
 /** the landmark's groups (the anatomy's parts) */
 export type CasaRosaGroup = 'C1' | 'C2' | 'C3' | 'A1' | 'A2' | 'A3' | 'G1'
@@ -45,10 +45,10 @@ export const GROUPS: Record<CasaRosaGroup, string> = {
   C1: 'the Casa Rosa\'s body: its two-storey block, the north-west wing, the plinths, the north annex',
   C2: 'the Casa Rosa\'s roofs: the hipped tile roofs, the wing\'s lean-to, the annex\'s flat roof',
   C3: 'the Casa Rosa\'s south porch (its floor, posts, roof and steps), the walk to the main walk, the east patio',
-  A1: 'the Archivo\'s block: the north range and the two wings round the courtyard, the plinths, the flat roofs and the red end roofs',
-  A2: 'the Archivo\'s north entrance: the bay, the clock gable, the porch (its podium floor, piers, pilasters, lintel and balcony parapet), the doors, the steps and their cheek walls',
+  A1: 'the Archivo\'s block: the north range and the two wings round the courtyard, the plinths, the flat roofs and the red end roofs, the downpipes down the front',
+  A2: 'the Archivo\'s north entrance: the bay, the clock gable, the porch (its podium floor, piers, pilasters, lintel, balcony parapet with its corner blocks, the balcony\'s drainpipe), the doors, the steps and their sloping cheek walls',
   A3: 'the Archivo\'s rooftop: the skylight over the stair hall, the plant',
-  G1: 'the Archivo\'s plaza: the gravel plaza to the north, the brick apron at the steps, the old well',
+  G1: 'the Archivo\'s plaza: the gravel plaza to the north, the brick apron at the steps, the old well, the litter bin by the steps',
 }
 
 // ── dimensions (metres) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -85,18 +85,39 @@ const ENDS = { west: -18.0, east: 19.7, lap: 0.1 }
 /** the entrance bay (w01, w02): 6.4 m wide round u +1.0, 1.0 m proud of the wall from the ground to 9.9 m; the clock
  *  gable 3.2 m wide, 1.2 m over it */
 const BAY = { u: 1.0, w: 6.4, out: 1.0, h: 9.9 }
-/** the porch in front of the bay (w01, read against the six steps and their cheek walls, 4.3 m over both): as wide as the
- *  steps and cheeks, 2.4 m deep; its brick podium (the porch floor) 1.2 m up; two square piers 0.9 m at its front
- *  corners and two pilasters 0.3 m proud on the bay's face, to the lintel 4 m up; the lintel slab 0.6 m deep, 15 cm
- *  past the porch on its front and sides (the balcony's floor); the balcony's brick parapet 0.9 m high, 0.25 m thick */
-const PORCH_A = { w: 4.3, deep: 2.4, pier: 0.9, pilaster: 0.3, lintel: 4.0, slab: 0.6, over: 0.15, parapet: 0.9, wall: 0.25 }
+/** the porch in front of the bay (round 3, measured on w02, which looks at it nearly square: the bay 6.6 m there at
+ *  ~95 px/m, the door 2.75 m tall, the man on the plaza 1.7 m): 3.3 m over its piers, half the bay, 2.4 m deep; its
+ *  brick podium (the porch floor) 1.2 m up; two slender square piers 0.6 m at its front corners (the opening between
+ *  them 2.1 m) and two pilasters 0.3 m proud on the bay's face, to the lintel 4 m up; the lintel slab 0.6 m deep, 15 cm
+ *  past the porch on its front and sides (the balcony's floor); the balcony's brick parapet 0.9 m high, 0.25 m thick,
+ *  a corner block over each pier rising `post` over it (6 cm proud of the parapet's faces), and a lower block `end`
+ *  over it where each side parapet meets the bay (w01, the user's mark: the corner, the coping, the step) */
+const PORCH_A = { w: 3.3, deep: 2.4, pier: 0.6, pilaster: 0.3, lintel: 4.0, slab: 0.6, over: 0.15, parapet: 0.9, wall: 0.25, post: 0.3, end: 0.12, endW: 0.4 }
 const FLOOR = 1.2
-/** the doors, deep in the porch: 2.0 × 2.7 m, set 0.3 m back into the bay's face */
-const DOOR = { w: 2.0, h: 2.7, recess: 0.3 }
+/** the doors, deep in the porch: 1.7 × 2.7 m (w02), set 0.3 m back into the bay's face */
+const DOOR = { w: 1.7, h: 2.7, recess: 0.3 }
 const CLOCK = { w: 3.2, d: 0.87, h: 1.2 }
-/** the six steps (w01): as wide as the opening between the piers, 2.93 m run; their cheek walls in line with the piers,
- *  0.85 m thick, 1.3 m high */
-const ARCH_STEPS = { w: 2.4, run: 2.93, cheek: 0.85, cheekH: 1.3 }
+/** the six steps (w01, w02): 1.9 m wide (a little inside the piers' opening), 2.93 m run; their cheek walls 5 cm off
+ *  them, 0.65 m thick, their outer faces in line with the piers'. Each cheek is a brick wedge (w01, the user's mark):
+ *  level for `level` from the porch floor at `top`, then falling with the stair to a short upright end `end` high at
+ *  the bottom step, 10 cm past the stair's foot */
+const ARCH_STEPS = { w: 1.9, run: 2.93, cheek: 0.65, top: 1.35, level: 0.3, end: 0.6 }
+/** the downpipes (w01, w02; both look south at the north front, so east is on their left): dark cast iron, 15 cm,
+ *  0.2 m off the wall (clear of the basement's 10 cm plinth), from a square hopper head under the parapet's top to a
+ *  shoe on the paving: at the bay's east corner (w01's left, the user's mark; w02), and between the 3rd and 4th windows
+ *  from the bay each side of it (w02's left and right, w01's right). None at the bay's west corner (w01) */
+const DOWNPIPE = { r: 0.075, off: 0.2, top: 9.0, us: [-11.01, BAY.u + BAY.w / 2 + 0.25, 11.16] }
+/** the balcony's drain (w01, the user's mark): a thin pipe from a small hopper on the lintel's east side down past the
+ *  east pier (w01's left) to a shoe on the apron, the green litter bin standing in front of its foot by the east cheek
+ *  wall */
+const DRAIN = { r: 0.045, back: 0.15 }
+const BIN = { r: 0.29, h: 0.98 }
+/** the entrance's openings in the bay's face for the styles (u along the face, y up): the doors and the porch's back
+ *  wall between the piers' outer faces, from the porch floor to the lintel */
+export const ENTRANCE = {
+  door: { u0: BAY.u - DOOR.w / 2, u1: BAY.u + DOOR.w / 2, y0: FLOOR, y1: FLOOR + DOOR.h },
+  porch: { u0: BAY.u - PORCH_A.w / 2, u1: BAY.u + PORCH_A.w / 2, y0: FLOOR, y1: PORCH_A.lintel },
+} as const
 
 /** paving tops (10 cm over the ground), the brick apron 6 cm over the plaza it lies on */
 const PAVE = 0.1
@@ -119,6 +140,8 @@ const PAINT = {
   plant: '#9ea2a3',
   doors: '#3a3431',
   stone: '#c9b8a2',
+  iron: '#2e2b2a',
+  bin: '#2f4a33',
   /** the grounds: the walk's and patio's concrete, the plaza's gravel, the brick apron, the well */
   walk: '#cfc6b5',
   gravel: '#d6c197',
@@ -167,6 +190,16 @@ function hip(f: Frame, id: string, group: Group, u0: number, u1: number, v0: num
     sheet('c', [P(A0, eaveY, B1), P(A0, eaveY, B0), P(r0, ridgeY, bc - 0.01), P(r0, ridgeY, bc + 0.01)]),
     sheet('d', [P(A1, eaveY, B0), P(A1, eaveY, B1), P(r1, ridgeY, bc + 0.01), P(r1, ridgeY, bc - 0.01)]),
   ]
+}
+
+/** a square cast-iron hopper head at (u, v) in a building's frame, from y up h: its neck r0 at the foot flaring to r1
+ *  (corner radii) over 3/4 of it, its faces square to the frame */
+function hopper(f: Frame, id: string, group: Group, u: number, v: number, y: number, r0: number, r1: number, h: number): Vessel {
+  return { kind: 'vessel', id, group, role: 'steel', at: f.at3(u, y, v), sides: 4, yaw: f.yaw + Math.PI / 4, profile: [[r0, 0], [r1, h * 0.75], [r1, h], [0, h]] }
+}
+/** a downpipe's shoe on the paving at y: a squat round iron cup r wide, h tall */
+function shoe(f: Frame, id: string, group: Group, u: number, v: number, y: number, r: number, h: number): Vessel {
+  return { kind: 'vessel', id, group, role: 'steel', at: f.at3(u, y, v), sides: 8, profile: [[r, 0], [r, h * 0.7], [r * 0.72, h], [0, h]] }
 }
 
 // ── C1–C3 · the Casa Rosa ─────────────────────────────────────────────────────────────────────────────────────────
@@ -274,16 +307,48 @@ function archivo(): Part[] {
     paint(block(f, 'archivo-balcony-n', 'A2', 'rust', s0, s1, sf, sf + P.wall, P.parapet, top), PAINT.brick),
     paint(block(f, 'archivo-balcony-w', 'A2', 'rust', s0, s0 + P.wall, sf + P.wall, front, P.parapet, top), PAINT.brick),
     paint(block(f, 'archivo-balcony-e', 'A2', 'rust', s1 - P.wall, s1, sf + P.wall, front, P.parapet, top), PAINT.brick),
+    // the parapet's corner blocks, over the piers (6 cm proud of the parapet's front and side), and the lower blocks where
+    // the side parapets meet the bay (6 cm proud of both their faces, 7 cm into the bay)
+    paint(block(f, 'archivo-balcony-post-w', 'A2', 'rust', s0 - 0.06, p0 + pi, sf - 0.06, pf + pi, P.parapet + P.post, top), PAINT.brick),
+    paint(block(f, 'archivo-balcony-post-e', 'A2', 'rust', p1 - pi, s1 + 0.06, sf - 0.06, pf + pi, P.parapet + P.post, top), PAINT.brick),
+    paint(block(f, 'archivo-balcony-end-w', 'A2', 'rust', s0 - 0.06, s0 + P.wall + 0.06, front - P.endW, front + 0.07, P.parapet + P.end, top), PAINT.brick),
+    paint(block(f, 'archivo-balcony-end-e', 'A2', 'rust', s1 - P.wall - 0.06, s1 + 0.06, front - P.endW, front + 0.07, P.parapet + P.end, top), PAINT.brick),
     paint(block(f, 'archivo-doors', 'A2', 'glass', BAY.u - DOOR.w / 2, BAY.u + DOOR.w / 2, front + DOOR.recess, front + DOOR.recess + 0.06, DOOR.h, FLOOR), PAINT.doors),
   )
   const foot = pf - ARCH_STEPS.run
   const steps: Stair = { kind: 'stair', id: 'archivo-steps', group: 'A2', role: 'concrete', from: f.at3(BAY.u, APRON, foot), to: f.at3(BAY.u, FLOOR, pf), width: ARCH_STEPS.w, rails: false }
   out.push(paint(steps, PAINT.stone))
-  const cheekU = ARCH_STEPS.w / 2 + 0.05 + ARCH_STEPS.cheek / 2
+  // the cheek walls: brick wedges (a shed of their own section, run across their thickness), level by the porch floor,
+  // then falling with the stair to a short upright end past its foot
+  const S = ARCH_STEPS
+  const cheekU = S.w / 2 + 0.05 + S.cheek / 2
+  const [vA, vB] = [foot - 0.1, pf]
+  const W = vB - vA
+  const section: V2[] = [[-W / 2, 0], [W / 2, 0], [W / 2, S.top], [W / 2 - S.level, S.top], [-W / 2, S.end]]
   for (const [k, s] of [['w', -1], ['e', 1]] as const) {
-    const u = BAY.u + s * cheekU
-    const cheek: Wall = { kind: 'wall', id: `archivo-cheek-${k}`, group: 'A2', role: 'rust', from: f.at(u, foot - 0.1), to: f.at(u, pf), height: ARCH_STEPS.cheekH, thick: ARCH_STEPS.cheek, rail: 0 }
+    const cheek: Hall = { kind: 'hall', id: `archivo-cheek-${k}`, group: 'A2', role: 'rust', at: f.at(BAY.u + s * cheekU, (vA + vB) / 2), yaw: yawX(f.v), length: S.cheek, width: W, eaves: S.end, ridge: S.top, section }
     out.push(paint(cheek, PAINT.brick))
+  }
+  // the balcony's drain: a small hopper set into the lintel's east side over the pier's capital, its pipe down close by
+  // the east pier (5 cm clear of its capital) to a shoe on the apron
+  const du = s1 + 0.04
+  const dv = pf + DRAIN.back
+  out.push(
+    paint(hopper(f, 'archivo-drain-hopper', 'A2', du, dv, 4.06, 0.06, 0.12, 0.22), PAINT.iron),
+    paint({ kind: 'pipe', id: 'archivo-drain', group: 'A2', role: 'steel', r: DRAIN.r, points: [f.at3(du, 4.1, dv), f.at3(du, APRON + 0.07, dv)] } satisfies Pipe, PAINT.iron),
+    paint(shoe(f, 'archivo-drain-shoe', 'A2', du, dv, APRON, 0.09, 0.11), PAINT.iron),
+  )
+  // the downpipes down the front: a square hopper head (its back 2 cm into the wall) under the parapet's top, the pipe
+  // 0.2 m off the wall, a shoe on the paving (the apron at the steps, the plaza elsewhere)
+  for (const [k, u] of DOWNPIPE.us.entries()) {
+    const y0 = u > APRON_RECT.u0 && u < APRON_RECT.u1 ? APRON : PAVE
+    const v = A.v0 - DOWNPIPE.off
+    const id = `archivo-downpipe-${k + 1}`
+    out.push(
+      paint(hopper(f, `${id}-hopper`, 'A1', u, v, DOWNPIPE.top - 0.4, 0.11, 0.31, 0.4), PAINT.iron),
+      paint({ kind: 'pipe', id, group: 'A1', role: 'steel', r: DOWNPIPE.r, points: [f.at3(u, DOWNPIPE.top - 0.35, v), f.at3(u, y0 + 0.08, v)] } satisfies Pipe, PAINT.iron),
+      paint(shoe(f, `${id}-shoe`, 'A1', u, A.v0 - 0.25, y0, 0.14, 0.15), PAINT.iron),
+    )
   }
   // A3: the skylight over the stair hall behind the entrance (the satellite's striped block), the rooftop plant
   out.push(paint(block(f, 'archivo-skylight', 'A3', 'glass', -1.0, 6.0, -9.0, -2.6, 1.3, ROOF_Y[0]), PAINT.skylight))
@@ -311,6 +376,16 @@ function grounds(): Part[] {
   const [x, z] = f.at(...WELL)
   const well: Vessel = { kind: 'vessel', id: 'archivo-well', group: 'G1', role: 'rust', at: [x, 0, z], sides: 16, profile: [[1.5, 0], [1.5, 0.9], [1.15, 0.9], [1.15, 0.5], [0, 0.5]] }
   out.push(paint(well, PAINT.well))
+  // the dark green litter bin by the east cheek wall, in front of the balcony drain's foot (w01, the user's mark): round,
+  // slatted, a domed lid, on the apron
+  const P = PORCH_A
+  const p1 = BAY.u + P.w / 2
+  const pf = A.v0 - BAY.out - P.deep
+  const bin: Vessel = {
+    kind: 'vessel', id: 'archivo-bin', group: 'G1', role: 'green', at: f.at3(p1 + 0.05 + BIN.r, APRON, pf - 0.4), sides: 12,
+    profile: [[BIN.r - 0.04, 0], [BIN.r - 0.01, 0.8], [BIN.r, 0.8], [BIN.r, 0.85], [0.2, 0.94], [0.07, BIN.h], [0, BIN.h]],
+  }
+  out.push(paint(bin, PAINT.bin))
   return out
 }
 
@@ -450,6 +525,46 @@ export function pavingMeets(parts: Part[]): string[] {
   return out
 }
 
+/** drainpipes (round 3, the user: nothing ending in the air): every pipe hangs from a hopper head (its head inside a
+ *  vessel whose id says hopper) whose back is set 1–5 cm into the block it drains (the wall, the lintel), stands in a
+ *  shoe (its foot inside a vessel whose id says shoe) resting on the paving (on a deck's top, inside its outline), and
+ *  between them runs clear of every block by 2 cm or more (the walls, the basement's plinth, the piers) */
+export function pipesMeet(parts: Part[]): string[] {
+  const out: string[] = []
+  const vessels = parts.filter((p): p is Vessel => p.kind === 'vessel')
+  const boxes = parts.filter((p): p is Box => p.kind === 'box')
+  const decks = parts.filter((p): p is Deck => p.kind === 'deck')
+  const f = ARCHIVO
+  const dirs: V3[] = [[f.u[0], 0, f.u[1]], [-f.u[0], 0, -f.u[1]], [f.v[0], 0, f.v[1]], [-f.v[0], 0, -f.v[1]]]
+  for (const p of parts) {
+    if (p.kind !== 'pipe' || p.closed) continue
+    const [a, b] = [p.points[0]!, p.points[p.points.length - 1]!]
+    const [head, foot] = a[1] > b[1] ? [a, b] : [b, a]
+    const hop = vessels.find((v) => /hopper$/.test(v.id) && distanceTo(v, head) === 0)
+    if (!hop) out.push(`pipes: ${p.id}'s head isn't in a hopper`)
+    else {
+      const top = hop.profile.reduce((m, [, y]) => Math.max(m, y), 0)
+      const r = hop.profile.reduce((m, [x]) => Math.max(m, x), 0) * Math.cos(Math.PI / 4)
+      const at = (d: V3, k: number): V3 => [hop.at[0] + d[0] * k, hop.at[1] + top - 0.02, hop.at[2] + d[2] * k]
+      const inWall = (q: V3) => boxes.some((o) => distanceTo(o, q) === 0)
+      if (!dirs.some((d) => inWall(at(d, r - 0.01)) && !inWall(at(d, r - 0.05)))) out.push(`pipes: ${hop.id}'s back isn't set 1–5 cm into a wall`)
+    }
+    const sh = vessels.find((v) => /shoe$/.test(v.id) && distanceTo(v, foot) === 0)
+    if (!sh) out.push(`pipes: ${p.id}'s foot isn't in a shoe`)
+    else if (!decks.some((d) => Math.abs(d.y - sh.at[1]) < 0.005 && polyDist(d.outline, sh.at[0], sh.at[2]) < -0.05)) out.push(`pipes: ${sh.id} doesn't rest on the paving`)
+    const L = Math.hypot(head[0] - foot[0], head[1] - foot[1], head[2] - foot[2])
+    for (let t = 0.5; t < L - 0.5; t += 0.25) {
+      const q: V3 = [head[0] + ((foot[0] - head[0]) * t) / L, head[1] + ((foot[1] - head[1]) * t) / L, head[2] + ((foot[2] - head[2]) * t) / L]
+      const o = boxes.find((o) => distanceTo(o, q) < p.r + 0.02)
+      if (o) {
+        out.push(`pipes: ${p.id} runs within 2 cm of ${o.id} at ${q[1].toFixed(1)} m`)
+        break
+      }
+    }
+  }
+  return out
+}
+
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'casa', 'casa-wing', 'casa-plinth', 'casa-annex', 'casa-roof-n-a', 'casa-roof-sw-a', 'casa-roof-se-a', 'casa-roof-wing', 'casa-porch', 'casa-porch-roof', 'casa-steps', 'casa-walk',
@@ -464,7 +579,7 @@ export const SPEC: BlueprintSpec = {
   required: REQUIRED,
   site: { x: [-80, 65], z: [-45, 40] },
   crossings: [],
-  rules: [flushFaces, kerbMeets, pavingMeets],
+  rules: [flushFaces, kerbMeets, pavingMeets, pipesMeet],
   coplanar: true,
 }
 

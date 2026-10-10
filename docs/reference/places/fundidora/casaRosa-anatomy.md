@@ -116,6 +116,7 @@ south), v across it (south by a little west), from its OSM centroid.
 | A1 | `archivo-roof`, `archivo-roof-w`, `archivo-roof-e`, `archivo-roof-end-w`, `archivo-roof-end-e` | the white flat roofs (inset 0.3 m: the parapet's rim shows), the wings' 6 cm over the range's where they lap, the red end roofs 6 cm higher again | ends 4.45 / 2.75 m wide [SAT, ?] |
 | **A2** | `archivo-bay`, `archivo-pier-w`, `archivo-pier-e`, `archivo-clock` | the entrance bay: its upper storeys (4.0–9.9 m) on two 0.9 m piers and the wall; the clock gable 3.2 m wide, to 11.1 m | 6.4 m wide, 1.8 m proud, round u +1.0 [SAT, PHOTO w01, w02] |
 | A2 | `archivo-landing`, `archivo-doors`, `archivo-steps`, `archivo-cheek-w/-e` | the porch floor 1.2 m up; the dark doors 6 cm proud of the wall; six steps down to the apron between brick cheek walls (1.3 m) | steps 3.2 m wide, 2.9 m run [PHOTO w01] |
+| A1, A2, G1 | `archivo-downpipe-1…3` (+ `-hopper`, `-shoe`), `archivo-drain` (+ hopper, shoe), `archivo-bin` | round 3: the cast-iron downpipes, the balcony's drain down the east pier, the green litter bin by the east cheek wall | see Round 3 below [PHOTO w01, w02] |
 | **A3** | `archivo-skylight`, `archivo-plant-1…4` | the skylight over the stair hall; rooftop units | 7 × 6.4 × 1.3 m [SAT; height ?]; units 2.2 × 1.4 × 1.1 m [SAT] |
 | **G1** | `archivo-plaza` | the gravel plaza (one sheet, 10 cm), the satellite's outline, tucked 0.3 m under the north face end to end | ~1,500 m² [SAT] |
 | G1 | `archivo-apron`, `archivo-well` | the brick apron at the steps (6 cm over the gravel); the old well's curb | apron 11 × 6.2 m [?]; well 3 m, 0.9 m [PHOTO w02] |
@@ -185,3 +186,40 @@ as built, then the entrance rebuilt (below). 6,576 triangles near; checkBlueprin
   round brick well with a stone coping and a dark floor.
 - Shots: `images/casaRosa/L-photo-vs-render-w01.png` (w01 | render), `L-archivo-plaza.png`, `L-casa-south-porch.png`,
   `L-casa-hips.png`.
+
+## Round 3 (the user's marks, 2026-10-10)
+
+The user's marked pair (`images/casaRosa/user-markup-01-archivo-entrance.webp`: w01 | a render from before the porch
+fix 599a9b8). **Both photos look south at the north front, so east is on their left** (the earlier w01 render was shot
+from the west, mirrored; the pair is now re-shot from the east, as the photo). Fixed in the blueprint, styled in
+`variants/l/kinds.ts`:
+
+1. **Downpipe** (the tall oval): dark cast iron, 15 cm, 0.2 m off the wall (clear of the basement's plinth), a square
+   hopper head under the parapet's top (its back 2 cm into the wall), clamps every ~2 m into the wall, a shoe on the
+   paving: at the bay's **east** corner (w01's left), and between the 3rd and 4th windows from the bay on each side
+   (w02 both, w01 the west one). None at the bay's west corner (w01 shows bare brick there).
+2. **The parapet's corner** (the small mark): a corner block over each pier, 6 cm proud of the parapet, rising 0.3 m
+   over its coping with two corbelled courses and a stone cap; where each side parapet meets the bay a lower end block
+   (0.12 m over the coping, the same cap): corner block → parapet → end block, the photo's step.
+3. **Drain and bin**: the balcony's thin drainpipe from a small hopper set into the lintel's east side, down close by the
+   east pier (5 cm clear of its capital, two clamps into it) to a shoe on the apron; the dark green slatted litter bin
+   (0.58 m, 0.98 m tall, domed lid) on the apron in front of its foot by the east cheek wall.
+4. **The pier** (the oval at the right, the west pier): too fat and the porch too wide. Measured on w02, nearly square
+   to it (the bay 6.6 m there at ~95 px/m, the door 2.75 m, the man 1.7 m): piers **0.6 m** (were 0.9), the opening
+   2.1 m, the porch **3.3 m** over its piers (was 4.3), the doors 1.7 m (were 2.0), the steps 1.9 m (were 2.4). The
+   capital is now **stepped** (two corbelled courses, 4 and 9 cm proud); the lintel's face a soldier course under the
+   cornice brick. The pier stands free in front of the porch's shaded void.
+5. **Cheek walls slope**: each is a brick wedge (a `hall` of its own section, run across its 0.65 m thickness, outer face
+   in line with the pier's): level 0.3 m from the porch floor at 1.35 m, then falling with the stair to a 0.6 m upright
+   end 10 cm past its foot; the sloping top in brick pavers turned 45° (the photo's herringbone) between brick-on-edge
+   rowlocks standing on its edges. The stone caps are gone (the photo's tops are brick).
+
+New rule `pipesMeet` (seeded breaks: hopper 10 cm off the wall, drain hopper moved, shoe lifted 5 cm, pipe 8 cm nearer
+the wall, pipe stopped 0.4 m short: each fired). checkBlueprint 0, 79 parts; **6,576 → 7,538 triangles**; flicker clean
+at 250 m oblique and 400 m from above. Shots: `L-photo-vs-render-w01.png` (camera park-frame (44.46, 4.2, −21.68) →
+(33.79, 3.4, −9.29), fov 60, landmark frame: Archivo u 6.5, v −26 → u 0, v −11), `L-round3-marks.png` (each spot:
+photo crop | render).
+
+Still open: w01/w02 show a window in each of the bay's flanks beside the porch (both storeys), and the stair hall's
+window over the balcony is smaller (~1.15 × 1.3 m) than built (2.0 × 2.2 m); the bottom step runs under the cheek
+walls in w01. Not changed (not marked).
