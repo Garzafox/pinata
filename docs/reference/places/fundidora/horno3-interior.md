@@ -1,75 +1,142 @@
 # Horno 3: the interior (Museo del Acero Horno³)
 
-The interior the game builds (`src/pinata/prototype/edificios/horno3/interior/`), from what's published about the real
-museum. The exterior's part list is `horno3-anatomy.md`; this doc covers what's inside its shells and how you walk it.
+This doc describes the interior the game builds (`src/pinata/prototype/edificios/horno3/interior/`), based on what's
+published about the real museum. The exterior's part list is `horno3-anatomy.md`. This doc covers what's inside its
+shells, what's below ground, and how you walk it.
+
+Revision 2 (2026-10-10) follows the user's review: "the horno inside is way too small. Where are the stairs, the
+Lingote restaurant, the science museum?" It builds:
+- the science museum at full size, on two levels with its helical stair
+- the lobby's grand stair down
+- a stair up through the furnace's structure
+- El Lingote
 
 ## What the museum is
 
-- **Museo del Acero Horno³:** the decommissioned Horno Alto No. 3 (built 1965–68, shut 1986), restored 2005–07 by
-  Grimshaw with Oficina de Arquitectura, exhibits by AldrichPears Associates. It opened in 2007. About 9,000 m² of
-  indoor and outdoor exhibition space, about 150 interactive exhibits, aimed at children and young people.
-- **Organisation:** "With the furnace as the central organizing hub, the museum consists of a collection of discrete
-  elements": a new entry wing, a new circular Steel Gallery, the Cast Hall, and offices and a café in the old hoist and
-  control rooms (Architectural Record).
-- **Finishes:** the old steel keeps its oxidised patina under a clear semi-matte polyurethane; the new structures are
-  in **black enamel**, "to set them apart from their rusty ancestors" (Expansión). A **yellow helical steel stair** with
-  cantilevered treads is the museum's centrepiece and leads to the upper level (e-architect, Dezeen, Ronstan).
+- **Museo del Acero Horno³:** the decommissioned Horno Alto No. 3 (built 1965–68, shut 1986), restored 2005–07.
+  - Designed by Grimshaw with Oficina de Arquitectura (Rodrigo Maisterrena).
+  - Exhibits by AldrichPears Associates; landscape by Surfacedesign; engineering by Atelier Ten.
+  - Opened in 2007.
+- **Size:** 9,000 m² of new indoor and outdoor exhibition space (Grimshaw, Dezeen), and a building area of 7,150 m²
+  (Grimshaw). Atelier Ten gives 15,000 m² overall.
+- **Exhibits:** 140 permanent interactive exhibits in 2007 (Secretaría de Cultura, SIC):
+  - **99** in the Galería del Acero
+  - **41** in the Galería de Historia
+  - plus the Show del Horno and the ride to the top
+- **Organisation:** "its focus and physical centre is the blast furnace and cast hall" (Grimshaw).
+  - Architectural Record lists the parts: a new entry wing, a **new circular Steel Gallery**, the Cast Hall, and
+    offices and a café in the old hoist and control rooms.
+  - Atelier Ten: "a series of **above and below grade pavilions** were added" for the administration, galleries and
+    multipurpose space.
+- **Roofs** (Planur-e):
+  - about **700 m²** of extensive sedum roof on "the roof of the circular steel structure", a folded surface of
+    triangular sections
+  - about **1,000 m²** of intensive native-grass roof
+  - Together they are "one of the largest green roofs in Latin America".
+  - Surfacedesign: the furnace now rises from "a newly created ground plane". The higher roof is a "floating steel
+    disk" of sedums with a circular viewing deck.
+- **The stair:** a **yellow helical steel stair** with cantilevered treads is the museum's centrepiece.
+  - It is suspended on stainless cables whose turnbuckles show in the ceiling.
+  - It was prefabricated whole and craned in (e-architect, Ronstan).
+  - Expansión says it leads to the upper level.
+- **Finishes** (Expansión): the old steel keeps its patina under a clear polyurethane, and the new structures are in
+  **black enamel**.
+- **The show:** "a pyrotechnic display in the cast hall simulates the furnace in action" (Grimshaw). Wikipedia (es)
+  places it on the old casting floor, "with sound, steam, fire and vibrations". The museum now bills it as the
+  **Gigante Durmiente** show, every hour (horno3.org).
+- **El Lingote:** the restaurant "occupies the museum's top floor, surrounded by wide terraces", with views of the
+  furnace, the mountains and the Cerro de la Silla.
+  - Northeastern and international cooking: cabrito, arrachera, aguachile.
+  - Sources: Posta, Lonely Planet, OpenTable, SIC.
+- **Other experiences** (horno3.org, Wikipedia es):
+  - science demonstrations
+  - workshops: Una Ventana a la Ciencia and the Laboratorio de Innovación (robotics)
+  - **Iron Lion** robotics
+  - **Reacción en Cadena** (gears, pulleys, catapults; 2023)
+  - **Planeta Tierra**, in the old **dust catcher**
+  - a **Laberinto de Estufas** among the stoves
+  - the **Paseo a la Cima**, by a diagonal elevator to 40 m
+  - a shop and a snack bar
 
 ## The rooms, and where the game puts them
 
-The game's frame is the exterior blueprint's: metres, origin at the OSM centroid, north −z, east +x, ground y = 0. The
-hall frame (`H(x, y, z)` in `horno3/blueprint.ts`) has the furnace at its origin, x across the hall (ENE), z along it
-(SSE), the hall running from z −70 (north gable) to −12, the hearth's octagonal louvred house round the furnace.
+**Frames:** the exterior blueprint's (metres, origin at the OSM centroid, north −z, east +x, ground y = 0), plus two
+local ones:
+- **The hall frame** `H(x, y, z)`: the furnace at its origin, x across the hall (ENE), z along it (SSE).
+- **The stove-row frame** `R(a, y, b)`: a along the stoves (east), b across them (south).
 
-| Room | The real thing | The game (inside which shell) | Floor |
-|---|---|---|---|
-| **Pabellón de Acceso** (lobby) | "un pequeño y discreto edificio como acceso", new, black enamel and glass; ticket desk, shop | the entrance box (x −55…−19, z 19…37, 8 m): taquilla, info desk and guide, lockers, the museum shop (Tienda horno³), benches; its glass front on the plaza | 0.1 m |
-| **Galería del Acero** | a new building on the old steel-slag yard, under a **600 m² green roof**, its roof of **folded steel plates on a circular plan**; interactive: a lift "200 m down" into a coal mine, an open-pit iron mine, *Reacción en Cadena* (gears, pulleys, catapults, 2023), *Una Ventana a la Ciencia* (a lab), *Laboratorio de Innovación* (LEGO robots), *horno³ Planeta Tierra* (the Earth in real time, NASA/NOAA data) | the round room under the sunflower disc (centre (−47, −1), wall r 14.6), reached by a short passage under the green roof from the lobby's north wall; a faceted folded-plate ceiling at 3.05–3.2 m (under the disc's glass at 3.4) | 0.24 m |
-| **Galería de Historia** | "en el antiguo cuarto de ingreso de carros torpedos y ferrocarril": Fundidora's 1900–1986 story, old equipment, films, testimonies | the long louvred hall (hall z −70…−12, 24 m wide, 18 m tall): a torpedo car on the rail track, a switcher locomotive, a ladle under the overhead crane, vitrines, a plant model, the timeline frieze, photo walls; reached from the Galería del Acero through a vestibule in its west wall | 0.1 m |
-| **Casa de Vaciados** (cast house) and the **Show del Horno** | "frente a la boca del horno": a multimedia show with special effects (real fire, steam, sparks) synchronised with archival film, recreating a casting | the **piso de colada** (cast floor), a steel deck at **6 m** over the hall's south end and round the furnace's north face: the taphole (piquera) with the mud gun and the drill, the main runner and the tilting spout pouring glowing steel into the torpedo car below, the show's screen on the hearth, bleachers for the audience | 6 m |
-| **Café** | the old control room is now "un moderno Café" | *El Cuarto de Control*, a glazed room on the cast floor's west side, looking over the taphole | 6 m |
-| **El Gigante Durmiente** | an interactive about the furnace (rehabilitated 2017) | the ground ring round the hearth inside the octagonal house, its panels on the walls | 0.1 m |
+| Room | Real | Game (shell) | Size | Floor |
+|---|---|---|---|---|
+| **Pabellón de Acceso** | the new entry wing, "small and discreet", black enamel and glass | the entrance box (x −55…−19, z 19…37): taquilla, guide, lockers, shop, furnace model, map; a **grand stair** down through the floor (two flights of 2.4 m with a landing) to level −1 | 35 × 17 m, 7.5 m tall | 0.1 m |
+| **Galería del Acero** (science museum) | the circular steel building under the folded sedum roof, 99 hands-on exhibits, partly below grade | the disc (r 14.6 m inside) on **two levels**: level 0 a ring round an octagonal atrium; **level −1** the whole disc, 5.5 m below ground. The **yellow helical stair** (8 flights round the atrium, 7 landings, hung on cables) winds round **Planeta Tierra**'s 3.2 m globe | about 670 + 560 m² | 0.24 / −5.5 m |
+| **Galería de Historia** | in the old torpedo-car and rail entry room: 41 exhibits, 1900–1986 | the louvred hall (58 × 24 m, 18 m tall): torpedo car, locomotive, ladle under the overhead crane, vitrines, model, Fundidora's wheels, rails and ingots, timeline, film wall; a **mezzanine** along the west wall at 6 m with its own stair | 1,400 m² + 115 m² | 0.1 / 6 m |
+| **Casa de Vaciados**, Show del Horno | the cast house's casting floor in front of the taphole | the **cast floor** at 6 m: taphole, mud gun and drill, runners and spout pouring into the torpedo car, the show's screen on the hearth, bleachers, the café in the old control room; reached by a black-steel winding stair from the hall | about 480 m² | 6 m |
+| **Up through the furnace** | the original structure's platforms and stairs (Paseo por el Horno Alto) | a stair from the cast floor to the **tuyere platform** at 11 m round the hearth's north face, under the blowpipes, with peepholes into the fire | about 45 m² | 11 m |
+| **El Gigante Durmiente** | the furnace interactive (2017) | the ground ring round the hearth in the octagonal house; panels, tuyeres, bricks, a star piñata | about 350 m² | 0.1 m |
+| **El Lingote** | the restaurant on the museum's top floor with terraces | in the **office block**: a ground-floor entrance on the plaza with host and wine, a switchback stair, and the **kitchen** at 5.1 m. A **bridge** into the **dining room**, the glazed terrace room on the stoves' terrace (5 m up, under the flat canopy), with 16 tables, a copper bar and the kitchen pass. Its east end is the **open terrace** facing the stoves and the Cerro de la Silla | block 114 m² a floor, dining room 128 m², terrace 87 m² | 0.1 / 5.12 m |
 
-The cast floor's height is an estimate: the torpedo cars run under it (≈ 4.5 m tall), so 6 m. Real Horno 3's exact
-level isn't published.
-
-**What stays outside** (the exterior blueprint's, not duplicated): the inclined elevator up the skip bridge (*Paseo por
-la Cima*, the top at ~40 m), the furnace's platforms and catwalks, El Lingote's terrace.
+The cast floor's 6 m height and the tuyere platform's 11 m height are estimates. The torpedo cars run under the cast
+floor (they are about 4.5 m tall). Horno 3's real levels aren't published.
 
 ## The way in and the tour
 
-1. From the plaza through the lobby's glass front (its door at x −33, z 37, between the "horno³" sign and the banners).
-2. Lobby → its north door (x −41) → a 7 m passage under the green roof → the Galería del Acero.
-3. Galería del Acero → its east door → a vestibule through the hall's west wall (hall z −20) → under the cast floor,
-   by the torpedo car being filled.
-4. North into the open Galería de Historia; up the **yellow stair** (a winding four-flight stair round a square well) or
-   the straight west stair to the cast floor at 6 m: the Show del Horno, the bleachers, the café.
-5. Down again and round the hearth at ground level (El Gigante Durmiente).
+1. From the plaza, through the lobby's glass front (its door at x −33, z 37).
+2. Take the passage at grade to the science museum's level 0, or the **grand stair** and the passage below grade to
+   **level −1**. Then the **helical stair** connects the two levels round Planeta Tierra.
+3. From level 0, through the vestibule east into the hall (under the cast floor, by the torpedo car being filled).
+4. In the hall, go up the **winding stair** to the cast floor for the show and the café. From there, go up to the
+   **tuyere platform**, or along the **mezzanine** and down its **north stair**.
+5. Round the hearth at ground level (El Gigante Durmiente).
+6. **El Lingote:** its own door on the plaza, south of the office block. Up its stair, through the kitchen and over the
+   bridge to the dining room and the terrace.
 
 ## Colours and materials
 
-- Lobby: black-enamel steel walls, warm grey concrete floor, the orange "horno³" board, glass front.
-- Galería del Acero: pale walls, bright exhibit colours (orange, teal, yellow, red), a light folded-plate ceiling.
-- Galería de Historia: the louvred hall's greys inside, concrete floor with yellow safety lines, rusty exhibits.
-- Cast floor: dark steel plate, refractory runners, molten orange-yellow steel, a black hearth jacket.
-- The stair: yellow.
+- **Lobby:** black-enamel steel walls, warm grey concrete, the orange "horno³" board, a glass front.
+- **Science museum:** pale walls with orange skirting, a teal floor on level −1, a light folded-plate ceiling, bright
+  exhibits, the yellow helix.
+- **History hall:** the louvred hall's greys, concrete with yellow safety lines, rusty exhibits.
+- **Cast floor:** dark steel plate, refractory runners, molten orange-yellow steel, a black hearth jacket.
+- **El Lingote:** rust-steel walls, plank floors, dark wood, white cloths, a copper bar, gold ingot lamps.
 
-## Where the game's shells and the real building differ (for the park)
+## What the exterior would need to match
 
-- The exterior blueprint has no doorways between these rooms: the passage pierces the entrance box's back wall and the
-  green roof, the gallery's doors pierce the disc's rim, and the vestibule pierces the hall's west wall. In the park,
-  the exterior's rim, hall wall and green-roof berm colliders would need those openings.
-- The green-roof berm is a solid collider in the park; the gallery and its passage sit under it.
+These are reported, not changed: the exterior isn't this interior's to edit.
+
+- **The ground over the science museum** (the stage's `ground.holes`): the disc and the lobby's stair well. In the park,
+  the lawn and the green-roof berm (a solid collider) must open there too. The berm must not fill the disc's
+  footprint, and level −1 sits 5.5 m down under it.
+- **Openings the exterior's shells don't have:**
+  - the entrance box's back wall at the passage (x −46.4…−43.0)
+  - the disc's rim at the passage (south) and the vestibule (east)
+  - the hall's west wall at hall z −20 (the vestibule)
+  - the office block's south face (El Lingote's door, x 0.2…2.2) and its east face at 5.1 m (the bridge's door)
+  - the terrace room's west end (the bridge)
+- **The bridge:** the exterior has nothing across the 1.5–2.5 m gap between the office block and the terrace deck.
+- **The terrace room:** the exterior's glass box fills the whole terrace deck. The real restaurant has open terraces,
+  so the glass should end about 10 m short of the deck's east end (stove-row a ≈ 13.45).
+- **The tuyeres:** the exterior's bustle pipe and tuyere stocks are at about 19 m, above the octagonal house's roof.
+  The interior's tuyere platform (11 m) and blowpipes come down through that roof.
+- **Planeta Tierra** really lives in the old dust catcher (an exterior vessel). The game puts its globe in the science
+  museum's atrium.
+- **Not built:** the **Laberinto de Estufas** among the stoves (outdoors).
 
 ## Sources
 
+- Grimshaw, Horno³ Museo del Acero: https://grimshaw.global/projects/culture-and-exhibition/horno%C2%B3-museo-del-acero/ (also https://www.grimshaw.cn/en/project/horno-3-museu-del-acero/)
+- Atelier Ten, Museo del Acero Horno 3: https://www.atelierten.com/projects/museo-del-acero-horno-3/
+- Planur-e, Museo del Acero Horno 3 (green roofs: 700 + 1,000 m²): https://www.planur-e.es/articulos/ver/museo-del-acero-horno-3/completo
+- Landezine, Steel Museum by Surfacedesign: https://landezine.com/landscape-architecture-steel-museum-by-surfacedesign/
 - Architectural Record, "Museo del Acero Horno³": https://www.architecturalrecord.com/articles/8064-museo-del-acero-hornosup3
 - Expansión, "Museo del Acero: renacer de un gigante": https://expansion.mx/obras/museo-del-acero-renacer-de-un-gigante
-- horno³, "Somos horno": https://www.horno3.org/somos-horno (the spaces, the 600 m² green roof, Reacción en Cadena, the labs, Planeta Tierra)
-- e-architect, Museo del Acero: https://www.e-architect.com/mexico/museo-del-acero (the yellow helical stair, the tessellated roof)
+- e-architect, Museo del Acero: https://www.e-architect.com/mexico/museo-del-acero
+- Ronstan, the suspended helical stair: https://www.ronstantensilearch.com/horno-3-suspended-helical-staircase-and-cable-railing/
+- horno³: https://www.horno3.org/somos-horno, https://www.horno3.org/ciencia-y-tecnologia, https://www.horno3.org/visitanos
+- Secretaría de Cultura, SIC (exhibit counts, El Lingote): https://sic.cultura.gob.mx/ficha.php?table=museo&table_id=1197
+- Wikipedia (es), Museo del Acero (the six areas, Planeta Tierra in the dust catcher, the Laberinto de Estufas): https://es.wikipedia.org/wiki/Museo_del_Acero
+- Wikipedia (en), Museum of Steel: https://en.wikipedia.org/wiki/Museum_of_Steel
+- Posta, El Lingote: https://www.posta.com.mx/nuevo-leon/el-restaurante-que-ofrece-una-vista-espectacular-en-fundidora/vl2047277
+- Posta, Museo Horno 3: https://www.posta.com.mx/nuevo-leon/museo-horno-3-en-fundidora-ciencia-e-historia-en-monterrey/vl2043929
+- Lonely Planet, El Lingote: https://www.lonelyplanet.com/pois/1473992
 - Dezeen, "Horno 3 by Grimshaw": https://www.dezeen.com/2008/09/05/horno-3-by-grimshaw/
-- ArchDaily, "Horno 3 Steel Museum / Grimshaw": https://www.archdaily.com/115031/horno-3-steel-museum-grimshaw (plans and section images)
-- Ronstan, the helical stair: https://www.ronstantensilearch.com/horno-3-suspended-helical-staircase-and-cable-railing/
-- Wikipedia, Museum of Steel: https://en.wikipedia.org/wiki/Museum_of_Steel
-- Civitatis, the visit (the Show del Horno in the old Casting House, the coal-mine lift, Planeta Tierra): https://www.civitatis.com/en/monterrey/museo-acero-tickets/
-- Milenio, what to do at Horno 3: https://www.milenio.com/politica/comunidad/museo-del-acero-horno-3-en-monterrey-que-hacer-y-cuanto-cuesta
+- Civitatis, the visit: https://www.civitatis.com/en/monterrey/museo-acero-tickets/

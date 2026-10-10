@@ -76,6 +76,29 @@ export const PAINT = {
   ocean: { tile: [0.3, 0.3], color: '#2f6fc0', alt: '#2a63ad', share: 0.4, spread: 0.04, gap: 0.85 },
   land: { tile: [0.3, 0.3], color: '#6cae4f', alt: '#b99a5b', share: 0.4, spread: 0.04, gap: 0.85 },
   glass: { ...L.glass, tile: [1.2, 1.6] },
+  // the science museum's lower level, the earth's walls below grade, the doorways' lintels
+  galleryLow: { ...WALL, color: '#e8dcc6', alt: '#dfd1b8', share: 0.3 },
+  galleryLowFloor: { ...FLOOR, tile: [1.0, 1.0], color: '#2f7a8c', alt: '#2a6d7d', share: 0.35 },
+  galleryLintel: { ...WALL, color: '#f07f2a', alt: '#e8702a', share: 0.3 },
+  below: { ...WALL, tile: [1.2, 0.6], color: '#4a4744', alt: '#55504b', share: 0.35 },
+  mine: { ...IN, tile: [0.6, 0.4], color: '#3b2f29', alt: '#4a3a30', share: 0.45, gap: 0.65 },
+  station: { ...IN, color: '#27b0b3', alt: '#1f9e9a', share: 0.3 },
+  stage: { ...IN, tile: [0.8, 0.3], color: '#7b4fc4', alt: '#6c43b0', share: 0.3 },
+  arena: { ...IN, color: '#e2457e', alt: '#d13a70', share: 0.3 },
+  kitchen: { ...IN, color: '#f4f1ea', alt: '#e9e5dc', share: 0.3 },
+  car: { ...IN, tile: [0.6, 0.4], color: '#d8433a', alt: '#c53b33', share: 0.3 },
+  // El Lingote: warm wood floors, dark wood, rust-steel walls, white cloths, a copper bar, the kitchen's steel
+  lingote: { ...WALL, tile: [1.0, 0.6], color: '#6b3a25', alt: '#7f4629', share: 0.4 },
+  lingoteIn: { ...WALL, tile: [1.0, 0.6], color: '#e9dcc4', alt: '#e0d1b6', share: 0.3 },
+  woodFloor: { ...FLOOR, tile: [1.2, 0.2], color: '#9a6a3f', alt: '#8a5d36', share: 0.45 },
+  kitchenFloor: { ...FLOOR, tile: [0.4, 0.4], color: '#c9c6bf', alt: '#b5b1a9', share: 0.5, gap: 0.7 },
+  woodDark: { ...IN, tile: [0.6, 0.25], color: '#5a3824', alt: '#4d2f1e', share: 0.4 },
+  wine: { ...IN, tile: [0.2, 0.2], color: '#5a1f2a', alt: '#2b2a2e', share: 0.5, gap: 0.6 },
+  steelBright: { ...IN, tile: [0.6, 0.4], color: '#b9bec4', alt: '#a8adb3', share: 0.35 },
+  tablecloth: { ...IN, tile: [0.5, 0.5], color: '#f7f3ea', alt: '#efe9dc', share: 0.3, spread: 0.02 },
+  bar: { ...IN, tile: [0.5, 0.3], color: '#b5652e', alt: '#a35a28', share: 0.35 },
+  backbar: { ...IN, tile: [0.4, 0.3], color: '#2b2a2e', alt: '#3a2a22', share: 0.3 },
+  gold: { ...IN, tile: [0.3, 0.2], color: '#e0a92e', alt: '#c99423', share: 0.35 },
 } satisfies Record<string, Paint>
 
 export type PaintKey = keyof typeof PAINT
