@@ -24,7 +24,6 @@ export interface Print {
 }
 
 const W = 2048
-const H = 2048
 interface Cell { p: Print; w: number; h: number; x: number; y: number }
 
 const FONT = (px: number) => `800 ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`
@@ -36,7 +35,8 @@ export class Prints {
   private cells = new Map<string, Cell>()
   private quads: { c: Cell; q: [V3, number, number][]; n: V3 }[] = []
 
-  constructor() {
+  /** the atlas's height in pixels (2048 wide) */
+  constructor(private H = 2048) {
     this.cv.width = W
     this.cv.height = H
     this.g = this.cv.getContext('2d')!
@@ -47,9 +47,10 @@ export class Prints {
     const key = JSON.stringify(p)
     const had = this.cells.get(key)
     if (had) return had
-    let ppm = p.ppm ?? 110
-    if (p.size[0] * ppm > 1024) ppm = 1024 / p.size[0]
-    const c = { p, w: Math.min(1024, Math.round(p.size[0] * ppm)), h: Math.max(8, Math.round(p.size[1] * ppm)), x: 0, y: 0 }
+    // (the big banners, read from across a hall, at no more than 40 px a metre; nothing wider than 900 px)
+    let ppm = Math.min(p.ppm ?? 90, p.size[0] > 6 ? 40 : Infinity)
+    if (p.size[0] * ppm > 900) ppm = 900 / p.size[0]
+    const c = { p, w: Math.min(900, Math.round(p.size[0] * ppm)), h: Math.max(8, Math.round(p.size[1] * ppm)), x: 0, y: 0 }
     this.cells.set(key, c)
     return c
   }
@@ -63,7 +64,7 @@ export class Prints {
         y += row + 2
         row = 0
       }
-      if (y + c.h > H) throw new Error('cintermex prints: the atlas is full')
+      if (y + c.h > this.H) throw new Error(`cintermex prints: the atlas is full (${this.cells.size} prints, ${[...this.cells.values()].reduce((a, q) => a + q.w * q.h, 0)} px², tallest ${[...this.cells.values()].sort((a, q) => q.w * q.h - a.w * a.h).slice(0, 12).map((q) => `${q.p.text} ${q.w}×${q.h}`).join(', ')})`)
       c.x = x
       c.y = y
       x += c.w + 2
@@ -159,7 +160,7 @@ export class Prints {
         pos.push(...p)
         nrm.push(...n)
         // (texture v runs up; the canvas's rows run down)
-        uv.push((c.x + 0.5 + s * (c.w - 1)) / W, 1 - (c.y + 0.5 + (1 - t) * (c.h - 1)) / H)
+        uv.push((c.x + 0.5 + s * (c.w - 1)) / W, 1 - (c.y + 0.5 + (1 - t) * (c.h - 1)) / this.H)
       }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

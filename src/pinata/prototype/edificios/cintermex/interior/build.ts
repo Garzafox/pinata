@@ -8,92 +8,25 @@
 // and the lettering, one atlas (./prints). Ceilings and the vault are their own meshes (`ceiling`: hidden from above).
 import * as THREE from 'three'
 import { mosaicMaterial } from '../../kit/mosaic'
-import { piecesOf } from '../../kit/massing'
 import type { Paint } from '../../kit/paint'
-import type { Part, V2, V3 } from '../../kit/parts'
+import type { V2, V3 } from '../../kit/parts'
 import { Sheet } from '../../kit/sheet'
 import { type Person, peopleGeometry, peopleMaterial } from '../../interior/people'
 import type { InteriorBuilt } from '../../interior/types'
 import type { Spin } from '../../types'
-import { FACING, HALL_U, N, P, YAW_U } from '../info'
+import { FACING, N } from '../info'
 import {
-  ARC, BAL, BALCONY, BOOTHS, BRIDGE, CAFE, CARTAS, CEIL_GALLERY, CEIL_LOBBY, CEIL_SALAS, COLUMNS, COL_N, COL_S, DOOR, ENTRADA_A1, ENTRADA_A2,
-  FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, INFO, ISLAND, ISLANDS, LOBBY, PARTS, REGISTRO, RIFA, SALAS, SEATS, SPRING, STAGE, TRIVIA, VENDOR_BOOTHS, facetAt,
+  ARC, AUXILIO, BAL, BALCONY, BOOTHS, BRIDGE, CAFE, CARTAS, CEIL_100, CEIL_2N, CEIL_AISLE, CEIL_BF, CEIL_GALLERY, CEIL_LOBBY, CEIL_MTY, CEIL_SALAS, COLUMNS, COL_N,
+  COL_S, DOOR, ENTRADA_A1, ENTRADA_A2, FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, HALLS, INFO, ISLAND, ISLANDS, LOBBY, PARTS, REGISTRO, RESTAURANTE, RIFA,
+  SALAS, SEATS, SPRING, STAGE, TIENDA, TRIVIA, VENDOR_BOOTHS, facetAt,
 } from './blueprint'
+import { DOWN, EU, EV, PROUD, UP, YAW, add, ball, block, dir, disc, flat, lathe, neg, part, picado, rightOf, rng, rod, upright } from './lay'
 import { BOOTH_CARPETS, BOOTH_WALLS, PAINT, TISSUE } from './paint'
 import { type Print, Prints } from './prints'
+import { others } from './uses'
 
-/** the tiles squared to the building's frame */
-const YAW = HALL_U
-const UP: V3 = [0, 1, 0]
-const DOWN: V3 = [0, -1, 0]
-/** how far a decal stands proud of what it's on */
-const PROUD = 0.05
-
-/** the world direction of the plan direction (du, dv) */
-const dir = (du: number, dv: number): V3 => {
-  const [x, z] = P(du, dv)
-  const l = Math.hypot(x, z) || 1
-  return [x / l, 0, z / l]
-}
-const EU = dir(1, 0)
-const EV = dir(0, 1)
-const neg = (a: V3): V3 => [-a[0], -a[1], -a[2]]
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-/** the right-hand direction of a print facing `n` (level): up × n */
-const rightOf = (n: V3): V3 => [n[2], 0, -n[0]]
-
-/** a seeded random stream */
-function rng(seed: number) {
-  let s = seed >>> 0 || 1
-  return () => {
-    s ^= s << 13
-    s ^= s >>> 17
-    s ^= s << 5
-    return ((s >>> 0) % 100000) / 100000
-  }
-}
-
-// ── laying paper ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** a level rectangle in the plan (u0, v0)…(u1, v1) at y, facing up (or down) */
-function flat(s: Sheet, p: Paint, u0: number, v0: number, u1: number, v1: number, y: number, down = false) {
-  s.use(p, YAW).face([N(u0, y, v0), N(u1, y, v0), N(u1, y, v1), N(u0, y, v1)], down ? DOWN : UP)
-}
-/** a level polygon of plan points at y */
-function flatPoly(s: Sheet, p: Paint, ring: V2[], y: number, down = false) {
-  s.use(p, YAW)
-  const tris = THREE.ShapeUtils.triangulateShape(ring.map(([u, v]) => new THREE.Vector2(u, v)), [])
-  for (const [i, j, k] of tris) s.face([N(ring[i!]![0], y, ring[i!]![1]), N(ring[j!]![0], y, ring[j!]![1]), N(ring[k!]![0], y, ring[k!]![1])], down ? DOWN : UP)
-}
-/** an upright rectangle from plan a to b, y0 to y1, facing `out` */
-function upright(s: Sheet, p: Paint, a: V2, b: V2, y0: number, y1: number, out: V3) {
-  s.use(p, YAW).face([N(a[0], y0, a[1]), N(b[0], y0, b[1]), N(b[0], y1, b[1]), N(a[0], y1, a[1])], out)
-}
-/** a block on the plan rectangle, y0 up h (visual) */
-function block(s: Sheet, p: Paint, u0: number, v0: number, u1: number, v1: number, y0: number, h: number) {
-  const g = new THREE.BoxGeometry(Math.abs(u1 - u0), h, Math.abs(v1 - v0)).translate(0, h / 2, 0).rotateY(YAW_U)
-  s.use(p, YAW).geometry(g.translate(...N((u0 + u1) / 2, y0, (v0 + v1) / 2)))
-}
-/** a bar between two points (u, y, v) */
-function rod(s: Sheet, p: Paint, a: V3, b: V3, w: number, d = w) {
-  s.use(p, YAW).bar(N(...a), N(...b), w, d)
-}
-/** a lathe (radius, height) at (u, y, v) */
-function lathe(s: Sheet, p: Paint, at: V3, profile: [number, number][], sides: number) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides)
-  const c = N(...at)
-  s.use(p, YAW).geometry(g.translate(...c), (q) => [q[0] - c[0], 0, q[2] - c[2]])
-}
-/** a ball (an icosahedron) at (u, y, v) */
-function ball(s: Sheet, p: Paint, at: V3, r: number, detail = 1) {
-  const c = N(...at)
-  s.use(p, YAW).geometry(new THREE.IcosahedronGeometry(r, detail).translate(...c), (q) => [q[0] - c[0], q[1] - c[1], q[2] - c[2]])
-}
-/** a part's massing pieces in one paper (or a paper per role) */
-function part(s: Sheet, p: Part, i: number, paint: Paint | ((role: string) => Paint)) {
-  for (const piece of piecesOf(p)) s.tag(i, piece.role).use(typeof paint === 'function' ? paint(piece.role) : paint, YAW).geometry(piece.geometry)
-}
+/** what each part is laid in: its sheet and paper (or a paper per piece's role) */
+type Laid = [Sheet, Paint | ((role: string) => Paint)]
 
 // ── the build ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -105,72 +38,92 @@ export function buildInterior(): InteriorBuilt {
   const ground = new Sheet()
   const inlay = new Sheet()
   const decal = new Sheet()
-  const ceil = { lobby: new Sheet(), gallery: new Sheet(), arcada: new Sheet(), salas: new Sheet() }
+  /** the ceilings, each its own mesh hidden from above (the second level's floor is drawn: its rooms stay seen) */
+  const ceil = { lobby: new Sheet(), gallery: new Sheet(), arcada: new Sheet(), salas: new Sheet(), bf: new Sheet(), gh: new Sheet(), rooms: new Sheet(), n2: new Sheet() }
   const star = new Sheet()
   const wheel = new Sheet()
-  const prints = new Prints()
+  const prints = new Prints(3072)
   const people: Person[] = []
   const all = [paper, panel, glass, trim, ground, inlay, decal, ...Object.values(ceil), star, wheel]
   for (const s of all) s.tag(0, 'white')
 
   // ── the parts, kind by kind ──
-  PARTS.forEach((p, i) => {
+  const ceilingOf = (id: string): Laid => {
+    if (id === 'ceiling-lobby') return [ceil.lobby, PAINT.panel]
+    if (id === 'ceiling-gallery') return [ceil.gallery, PAINT.panel]
+    if (id === 'ceiling-sala-A') return [ceil.salas, PAINT.ceiling]
+    if (id.startsWith('ceiling-sala-')) return [ceil.bf, PAINT.ceiling]
+    if (id === 'ceiling-aisle' || id === 'ceiling-gh') return [ceil.gh, id === 'ceiling-gh' ? PAINT.ceiling : PAINT.panel]
+    if (id === 'ceiling-2n') return [ceil.n2, PAINT.panel]
+    return [ceil.rooms, PAINT.panel]
+  }
+  const boxOf = (id: string): Laid => {
+    if (id.includes('lintel')) return [panel, id.startsWith('facet') ? PAINT.glass : id.startsWith('arc') ? PAINT.panelGrey : id.startsWith('gh') ? PAINT.hallWall : PAINT.panel]
+    if (id === 'facet-door-transom') return [glass, PAINT.glass]
+    if (id.startsWith('n2-') || id.startsWith('servicios')) return [panel, id.startsWith('servicios') ? PAINT.hallWall : PAINT.panel]
+    if (id.startsWith('isla-fondo')) return [panel, PAINT.panel]
+    if (id.startsWith('isla-lado')) return [paper, PAINT.steelGrey]
+    if (id.startsWith('mostrador') || id.endsWith('mostrador') || id.startsWith('torneo-jueces') || id.startsWith('bazar') || id.startsWith('montaje-mostrador')) return [paper, PAINT.counter]
+    if (id.startsWith('banca') || id.includes('sillas')) return [paper, /-0$|-(56|29)/.test(id) ? PAINT.seatBlue : PAINT.seatRed]
+    if (id.startsWith('butacas') || id.startsWith('cancha-grada')) return [paper, id.endsWith('-0') || id.startsWith('cancha') ? PAINT.seatBlue : PAINT.seatRed]
+    if (id.startsWith('cartas-mesa') || id.startsWith('torneo-mesa') || id.startsWith('eua-mesa')) return [paper, PAINT.felt]
+    if (id.startsWith('cafe-mesa') || id === 'gigante-plinto' || id.startsWith('gigante') || id === 'auxilio' || id === 'tienda') return [paper, PAINT.counter]
+    if (id.startsWith('cafe-barra') || id.endsWith('atril') || id.endsWith('barra') || id.endsWith('mesa') || id === 'foyer-cafe') return [paper, PAINT.wood]
+    if (id.startsWith('montaje-caja')) return [paper, PAINT.crate]
+    if (id.startsWith('montaje-montacargas') || id === 'cafe-techo') return [paper, PAINT.yellow]
+    if (id === 'cajero' || id === 'concierto-mezcladora') return [paper, PAINT.black]
+    if (id.startsWith('feature-vitrina')) return [glass, PAINT.caseGlass]
+    if (id.startsWith('feature-pilon')) return [paper, BOOTH_WALLS[(id.length * 3) % BOOTH_WALLS.length]!]
+    if (id === 'rifa-fondo') return [paper, BOOTH_WALLS[5]!]
+    if (id === 'trivia-fondo') return [paper, BOOTH_WALLS[2]!]
+    return [paper, PAINT.white]
+  }
+  const layOf = (p: (typeof PARTS)[number]): Laid => {
     const id = p.id
-    if (id.startsWith('ceiling-')) {
-      const s = id === 'ceiling-lobby' ? ceil.lobby : id === 'ceiling-gallery' ? ceil.gallery : ceil.salas
-      return part(s, p, i, id === 'ceiling-salas' ? PAINT.ceiling : PAINT.panel)
+    if (id.startsWith('ceiling-')) return ceilingOf(id)
+    if (id === 'floor-vestibulo') return [ground, PAINT.stone]
+    if (id === 'floor-expo') return [ground, PAINT.screed]
+    if (id === 'piso-2n') return [ground, PAINT.carpet2n]
+    switch (p.kind) {
+      case 'wall':
+        if (p.role === 'glass') return [glass, PAINT.glass]
+        if (id === 'registro-muro') return [panel, PAINT.yellow]
+        if (id.endsWith('fondo')) return [paper, PAINT.black]
+        return [panel, id.startsWith('salas') || id.startsWith('gh') || id.startsWith('aisle') ? PAINT.hallWall : id.startsWith('arc') ? PAINT.panelGrey : PAINT.panel]
+      case 'truss':
+        return [paper, id.startsWith('concierto') ? PAINT.frame : PAINT.red]
+      case 'stair':
+        return [paper, (r) => (r === 'accent' ? PAINT.red : id === 'stair-arcada' ? PAINT.stone : id === 'stair-balcony' || id === 'stair-2n' ? PAINT.steelGrey : PAINT.black)]
+      case 'deck':
+        if (id.endsWith('escenario') || id === 'stage') return [paper, PAINT.black]
+        return [paper, (r) => (r === 'accent' || id.startsWith('bridge') ? PAINT.red : PAINT.panelGrey)]
+      case 'beam':
+        return [paper, id.startsWith('cafe') ? PAINT.red : id.startsWith('cancha-red') ? PAINT.white : PAINT.steelGrey]
+      case 'vessel':
+        if (id.startsWith('maceta')) return [paper, PAINT.pot]
+        if (id === 'feature-plinto') return [paper, PAINT.red]
+        return [paper, id === 'feature-dais' ? PAINT.yellow : PAINT.counter]
+      case 'box':
+        return boxOf(id)
+      default:
+        return [paper, PAINT.white]
     }
-    if (id === 'floor-vestibulo') return part(ground, p, i, PAINT.stone)
-    if (id === 'floor-expo') return part(ground, p, i, PAINT.screed)
-    if (p.kind === 'wall') {
-      if (p.role === 'glass') return part(glass, p, i, PAINT.glass)
-      if (id === 'registro-muro') return part(panel, p, i, PAINT.yellow)
-      if (id === 'stage-fondo') return part(paper, p, i, PAINT.black)
-      return part(panel, p, i, id.startsWith('salas') ? PAINT.hallWall : id.startsWith('arc') ? PAINT.panelGrey : PAINT.panel)
-    }
-    if (p.kind === 'truss') return part(paper, p, i, PAINT.red)
-    if (p.kind === 'stair') return part(paper, p, i, (r) => (r === 'accent' ? PAINT.red : id === 'stair-arcada' ? PAINT.stone : id === 'stair-balcony' ? PAINT.steelGrey : PAINT.black))
-    if (p.kind === 'deck') {
-      if (id === 'stage') return part(paper, p, i, PAINT.black)
-      return part(paper, p, i, (r) => (r === 'accent' || id.startsWith('bridge') ? PAINT.red : PAINT.panelGrey))
-    }
-    if (p.kind === 'beam') return part(paper, p, i, id.startsWith('cafe') ? PAINT.red : PAINT.steelGrey)
-    if (p.kind === 'vessel') {
-      if (id.startsWith('maceta')) return part(paper, p, i, PAINT.pot)
-      if (id === 'feature-plinto') return part(paper, p, i, PAINT.red)
-      return part(paper, p, i, id === 'feature-dais' ? PAINT.yellow : PAINT.counter)
-    }
-    if (p.kind === 'box') {
-      if (id.endsWith('lintel')) return part(panel, p, i, id.startsWith('facet') ? PAINT.glass : id.startsWith('arc') || id.startsWith('entrada') ? PAINT.panelGrey : PAINT.panel)
-      if (id === 'facet-door-transom') return part(glass, p, i, PAINT.glass)
-      if (id.startsWith('isla-fondo')) return part(panel, p, i, PAINT.panel)
-      if (id.startsWith('isla-lado')) return part(paper, p, i, PAINT.steelGrey)
-      if (id.startsWith('mostrador') || id.endsWith('mostrador')) return part(paper, p, i, PAINT.counter)
-      if (id.startsWith('banca')) return part(paper, p, i, PAINT.seatRed)
-      if (id.startsWith('butacas')) return part(paper, p, i, id.endsWith('-0') ? PAINT.seatBlue : PAINT.seatRed)
-      if (id.startsWith('cartas-mesa')) return part(paper, p, i, PAINT.felt)
-      if (id.startsWith('cafe-mesa')) return part(paper, p, i, PAINT.counter)
-      if (id.startsWith('cafe-barra') || id === 'stage-atril') return part(paper, p, i, PAINT.wood)
-      if (id === 'cafe-techo') return part(paper, p, i, PAINT.yellow)
-      if (id.startsWith('feature-vitrina')) return part(glass, p, i, PAINT.caseGlass)
-      if (id.startsWith('feature-pilon')) return part(paper, p, i, BOOTH_WALLS[(id.length * 3) % BOOTH_WALLS.length]!)
-      if (id === 'rifa-fondo') return part(paper, p, i, BOOTH_WALLS[5]!)
-      if (id === 'trivia-fondo') return part(paper, p, i, BOOTH_WALLS[2]!)
-      if (id.startsWith('cartel')) return part(paper, p, i, PAINT.white)
-      return part(paper, p, i, PAINT.white)
-    }
-    part(paper, p, i, PAINT.white)
+  }
+  PARTS.forEach((p, i) => {
+    const [s, paint] = layOf(p)
+    part(s, p, i, paint)
   })
 
   lobby(paper, glass, trim, inlay, ceil.lobby, prints, people)
   gallery(paper, inlay, ceil.gallery, prints, people)
   arcada(paper, trim, inlay, decal, ceil.arcada, prints, people)
   salas(paper, panel, trim, inlay, decal, ceil.salas, prints, people)
-  const spinSign = new Prints()
+  const spinSign = new Prints(512)
   const turning = feature(paper, trim, star, ceil.salas, prints, spinSign, people)
   const wheelSpin = games(paper, trim, wheel, prints, people)
   stage(paper, inlay, trim, prints, people)
   crowd(people)
+  others({ paper, trim, inlay, decal, bf: ceil.bf, gh: ceil.gh, rooms: ceil.rooms, n2: ceil.n2 }, prints, people)
 
   // ── the meshes ──
   const layer = (k: number, grid = false) => Object.assign(mosaicMaterial({ grid }), { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -4 * k })
@@ -194,6 +147,10 @@ export function buildInterior(): InteriorBuilt {
   push(ceil.gallery.build(), matte, { ceiling: CEIL_GALLERY })
   push(ceil.arcada.build(), matte, { ceiling: SPRING })
   push(ceil.salas.build(), matte, { ceiling: CEIL_SALAS })
+  push(ceil.bf.build(), matte, { ceiling: CEIL_BF })
+  push(ceil.gh.build(), matte, { ceiling: CEIL_AISLE })
+  push(ceil.rooms.build(), matte, { ceiling: Math.min(CEIL_MTY, CEIL_100) })
+  push(ceil.n2.build(), matte, { ceiling: CEIL_2N })
   push(star.build(), matte, { spin: turning })
   push(wheel.build(), matte, { spin: wheelSpin })
   const atlas = prints.take()
@@ -245,21 +202,21 @@ function lobby(paper: Sheet, glass: Sheet, trim: Sheet, inlay: Sheet, ceil: Shee
   }
   // the registration desk: its front band, screens on it, the queue's stanchions and belts, the staff
   const R = REGISTRO
-  upright(trim, PAINT.red, [R.u0, R.v - 0.45 - PROUD], [R.u1, R.v - 0.45 - PROUD], y + 0.2, y + 0.8, neg(EV))
+  upright(trim, PAINT.red, [R.u0, R.v + 0.45 + PROUD], [R.u1, R.v + 0.45 + PROUD], y + 0.2, y + 0.8, EV)
   for (let u = R.u0 + 1.2; u < R.u1 - 0.5; u += 2.4) {
     block(paper, PAINT.black, u - 0.3, R.v - 0.1, u + 0.3, R.v + 0.05, y + 1.05, 0.4)
-    people.push({ at: N(u, y, R.v + 1.0), yaw: FACING(0, -1), seed: 700 + u * 3 })
+    people.push({ at: N(u, y, R.v - 1.0), yaw: FACING(0, 1), seed: 700 + u * 3 })
   }
-  prints.quad({ text: 'REGISTRO', sub: 'gafetes · preregistro · expositores', size: [9, 1.8], board: '#c9302a', line: '#f6e7c8' }, N((R.u0 + R.u1) / 2, y + 3.0, R.v + 3.2 - 0.125 - PROUD), rightOf(neg(EV)))
+  prints.quad({ text: 'REGISTRO', sub: 'gafetes · preregistro · expositores', size: [9, 1.8], board: '#c9302a', line: '#f6e7c8' }, N((R.u0 + R.u1) / 2, y + 3.0, R.v - 3.2 + 0.125 + PROUD), rightOf(EV))
   const lanes = [-58, -55, -52, -49]
   for (const u of lanes) {
-    for (let v = R.v - 1.6; v > R.v - 9; v -= 2.4) {
+    for (let v = R.v + 1.6; v < R.v + 9; v += 2.4) {
       rod(paper, PAINT.steelGrey, [u, y, v], [u, y + 1.0, v], 0.07)
-      if (v - 2.4 > R.v - 9) rod(paper, PAINT.red, [u, y + 0.92, v], [u, y + 0.92, v - 2.4], 0.05, 0.08)
+      if (v + 2.4 < R.v + 9) rod(paper, PAINT.red, [u, y + 0.92, v], [u, y + 0.92, v + 2.4], 0.05, 0.08)
     }
   }
   // the queues: three lanes of people waiting, facing the desk
-  for (let k = 0; k < 3; k++) for (let q = 0; q < 6; q++) people.push({ at: N(lanes[k]! + 1.5 + (q % 2) * 0.2, y, R.v - 1.7 - q * 1.05), yaw: FACING(0.05 * (q % 3 - 1), 1), seed: 400 + k * 10 + q, pose: q === 4 && k === 1 ? 'kid' : 'stand' })
+  for (let k = 0; k < 3; k++) for (let q = 0; q < 6; q++) people.push({ at: N(lanes[k]! + 1.5 + (q % 2) * 0.2, y, R.v + 1.7 + q * 1.05), yaw: FACING(0.05 * (q % 3 - 1), -1), seed: 400 + k * 10 + q, pose: q === 4 && k === 1 ? 'kid' : 'stand' })
   // the welcome banner on the east wall, and the way on over the gallery's mouth
   prints.quad({ text: 'EXPO JARDÍN PIÑATA 2026', sub: 'semillas · herramientas · piñatas · cartas · talleres', size: [22, 4.2], board: '#2f5fa8', line: '#f2c535', ppm: 46, picado: ['#e2423b', '#f2c535', '#3fae72', '#d9479b', '#f0a630'] }, N(L.u1 - 0.15 - PROUD, 8.4, (L.v0 + L.v1) / 2), rightOf(neg(EU)))
   prints.quad({ text: 'SALAS A1 · A2 · ARCADA', sub: 'Vestíbulo 1 →', size: [12, 2.2], board: '#f3f1ea', ink: '#c9302a', line: '#c9302a' }, N((GAL.w + GAL.e) / 2, 10, L.v1 - 0.15 - PROUD), rightOf(neg(EV)))
@@ -280,24 +237,14 @@ function lobby(paper: Sheet, glass: Sheet, trim: Sheet, inlay: Sheet, ceil: Shee
   for (let u = L.u0 + 5; u < L.u1 - 3; u += 7) for (let v = L.v0 + 5; v < L.v1 - 3; v += 7) if (u + v > -196.81 + 4) disc(ceil, PAINT.lightPanel, u, H - 0.04, v, 0.8)
   // people crossing the lobby
   const r = rng(11)
-  for (let k = 0; k < 18; k++) {
+  for (let k = 0; k < 12; k++) {
     const u = L.u0 + 4 + r() * (L.u1 - L.u0 - 8)
     const v = L.v0 + 3 + r() * (L.v1 - L.v0 - 9)
-    if (u + v < -196.81 + 2.5 || (u > R.u0 - 1.5 && v > R.v - 10)) continue
+    if (u + v < -196.81 + 2.5 || (u > R.u0 - 1.5 && v < R.v + 10) || (u > -60 && v > -111.5)) continue
     people.push({ at: N(u, y, v), yaw: r() * Math.PI * 2, seed: 900 + k, pose: r() < 0.15 ? 'kid' : 'stand', wave: r() < 0.08 })
   }
 }
 
-/** a round disc lying at y facing down (a light panel), at (u, v) */
-function disc(s: Sheet, p: Paint, u: number, y: number, v: number, r: number, up = false) {
-  s.use(p, YAW)
-  const n = 10
-  for (let k = 0; k < n; k++) {
-    const a0 = (k / n) * Math.PI * 2
-    const a1 = ((k + 1) / n) * Math.PI * 2
-    s.face([N(u, y, v), N(u + Math.cos(a0) * r, y, v + Math.sin(a0) * r), N(u + Math.cos(a1) * r, y, v + Math.sin(a1) * r)], up ? UP : DOWN)
-  }
-}
 
 /** a potted palm on a pot whose foot is `at` (world), its fronds fanned out from a short trunk */
 function palm(s: Sheet, at: V3, top: number) {
@@ -352,13 +299,18 @@ function gallery(paper: Sheet, inlay: Sheet, ceil: Sheet, prints: Prints, people
       prints.quad(posters[k++ % posters.length]!, [c[0], y + 1.35, c[2]], rightOf(n))
     }
   }
+  // the salones' numbers by their doors
+  for (let i = 0; i < 8; i++) {
+    const c = -100 + 8.6 * (i + 0.5)
+    prints.quad({ text: `SALÓN ${101 + i}`, size: [1.3, 0.45], board: '#2f5fa8', line: null }, N(GAL.e - 0.15 - PROUD, y + 2.9, c + 1.7), rightOf(dir(-1, 0)))
+  }
   // the lost Lotería card on a bench (the pickup), a few sitting on the benches
-  const card = N(GAL.e - 0.55, y + 0.46, -50.4)
+  const card = N(GAL.e - 0.55, y + 0.46, -40.2)
   prints.quad({ text: 'EL NOPAL', sub: 'Lotería · 23', size: [0.5, 0.75], board: '#fbf6e9', ink: '#2d6b2d', line: '#c9302a', ppm: 300 }, card, rightOf(dir(-1, 0)), dir(0, 1))
-  for (const [u, v, s] of [[GAL.w + 0.55, -98.6, 1], [GAL.w + 0.55, -97, 1], [GAL.e - 0.55, -86.5, -1], [GAL.w + 0.55, -37.6, 1]] as [number, number, number][]) people.push({ at: N(u, y + 0.45, v), yaw: FACING(s, 0), seed: 50 + v, pose: 'sit' })
+  for (const [u, v, s] of [[GAL.w + 0.55, -98.6, 1], [GAL.w + 0.55, -97, 1], [GAL.e - 0.55, -91.9, -1], [GAL.w + 0.55, -37.6, 1]] as [number, number, number][]) people.push({ at: N(u, y + 0.45, v), yaw: FACING(s, 0), seed: 50 + v, pose: 'sit' })
   // people walking up and down it
   const r = rng(23)
-  for (let j = 0; j < 22; j++) {
+  for (let j = 0; j < 14; j++) {
     const u = GAL.w + 2.2 + r() * (GAL.e - GAL.w - 4.4)
     const v = GAL.v0 + 2 + r() * (GAL.head - GAL.v0 - 4)
     if (Math.hypot(u - INFO.u, v - INFO.v) < 3.2) continue
@@ -395,22 +347,23 @@ function arcada(paper: Sheet, trim: Sheet, inlay: Sheet, decal: Sheet, vault: Sh
   for (const u of COLUMNS)
     for (const [v, s2] of [[COL_S, 1], [COL_N, -1]] as V2[]) rod(paper, PAINT.red, [u, BALCONY - 2.4, v], [u, BALCONY - 0.5, v + s2 * 2.6], 0.16)
   for (const bu of BRIDGE) for (let v = BAL.s[1] + 1.2; v < BAL.n[0] - 0.5; v += 1.5) rod(paper, PAINT.red, [bu, BALCONY - 0.3, v], [bu, BALCONY - 0.3 - 0.6, v + 0.75], 0.08)
-  // the vault: the mural in bands across it, the red ribs over the columns, the tympanums at both ends
+  // the vault: the mural in bands across it (a band every 7 m), the red ribs over the columns, the tympanums at both ends
   const bands = [PAINT.muralBlue, PAINT.muralOchre, PAINT.muralTeal, PAINT.muralRed, PAINT.muralSky, PAINT.muralOchre, PAINT.muralBlue, PAINT.muralTeal]
-  const SEG = 16
+  const SEG = 12
   const arc = (k: number, rr = R): [number, number] => {
     const t = (k / SEG) * Math.PI
     return [vc - Math.cos(t) * rr, SPRING + Math.sin(t) * rr]
   }
-  const step = (e - w) / 8
-  for (let b = 0; b < 8; b++) {
+  const nb = Math.round((e - w) / 7)
+  const step = (e - w) / nb
+  for (let b = 0; b < nb; b++) {
     const u0 = w + b * step
     const u1 = u0 + step
     for (let k = 0; k < SEG; k++) {
       const [v0, y0] = arc(k)
       const [v1, y1] = arc(k + 1)
       // (a lighter sky band along the crown)
-      const p = k >= 6 && k < 10 ? (b % 2 ? PAINT.muralSky : PAINT.muralOchre) : bands[(b + (k < 6 ? 0 : 3)) % bands.length]!
+      const p = k >= 4 && k < 8 ? (b % 2 ? PAINT.muralSky : PAINT.muralOchre) : bands[(b + (k < 4 ? 0 : 3)) % bands.length]!
       vault.use(p, YAW).face([N(u0, y0, v0), N(u1, y0, v0), N(u1, y1, v1), N(u0, y1, v1)], [0, -1, 0])
     }
   }
@@ -429,15 +382,33 @@ function arcada(paper: Sheet, trim: Sheet, inlay: Sheet, decal: Sheet, vault: Sh
       rod(vault, PAINT.red, [u, y0, v0], [u, y1, v1], 0.4, 0.45)
     }
   }
-  // papel picado strung across the vault between the columns
-  COLUMNS.slice(0, -1).forEach((u0, g) => picado(vault, [u0 + 4, 10.4, s], [u0 + 4, 10.4, n], 1.0, g))
-  picado(vault, [-66, 10.4, s], [-66, 10.4, n], 1.0, 5)
-  picado(vault, [-72, 10.4, s], [-72, 10.4, n], 1.0, 6)
-  // the expo's banner on the partition, the halls' names over their entrances, the cards' sign
-  prints.quad({ text: 'EXPO JARDÍN PIÑATA', sub: '2026 · Salas A1 y A2 · entrada libre', size: [16, 7.2], board: '#c9302a', line: '#f2c535', ppm: 50, picado: ['#f2c535', '#3fae72', '#2f8fce', '#d9479b', '#f0a630', '#f3f1ea'] }, N(e - PROUD, 10.5, vc), rightOf(neg(EU)))
-  prints.quad({ text: 'SALA A1', size: [4.5, 1.3], board: '#2f5fa8', line: '#f3f1ea' }, N((ENTRADA_A1[0] + ENTRADA_A1[1]) / 2, 6.6, n - PROUD), rightOf(neg(EV)))
-  prints.quad({ text: 'SALA A2', size: [4.5, 1.3], board: '#2f5fa8', line: '#f3f1ea' }, N((ENTRADA_A2[0] + ENTRADA_A2[1]) / 2, 7.8, n - PROUD), rightOf(neg(EV)))
+  // papel picado strung across the vault, thick by the convention centre's flight, then every 32 m
+  for (const [g, u] of [-72, -66, -54, -46, -38, -10, 22, 54, 86, 118].entries()) picado(vault, [u, 10.4, s], [u, 10.4, n], 1.0, g)
+  // the Arcada's banner on its east end, over the park entrance's doors; the halls' names over their entrances (over
+  // the north balcony's rail where it runs in front), the aisle's halls over its openings, the cards' sign
+  prints.quad({ text: 'CINTERMEX · LA ARCADA', sub: 'hoy: Expo Jardín Piñata · torneo de cartas · concierto · gala · graduación', size: [16, 6.4], board: '#c9302a', line: '#f2c535', ppm: 56, picado: ['#f2c535', '#3fae72', '#2f8fce', '#d9479b', '#f0a630', '#f3f1ea'] }, N(e - PROUD, 10.4, vc), rightOf(neg(EU)))
+  for (const dv of [-4.2, 0.6]) upright(trim, PAINT.black, [e - PROUD, vc + dv - 2], [e - PROUD, vc + dv + 2], FLOOR + 0.04, 3.2, neg(EU))
+  prints.quad({ text: 'ACCESO PARQUE FUNDIDORA', size: [7, 0.8], board: '#2f8a52', line: null }, N(e - PROUD, 4.0, vc - 1.8), rightOf(neg(EU)))
+  for (const h of HALLS)
+    h.doors.forEach(([d0, d1], i) => {
+      const name = h.key === 'A' ? `SALA A${i + 1}` : h.name.toUpperCase()
+      const under = (d0 + d1) / 2 > BAL.u0
+      prints.quad({ text: name, sub: h.use, size: [5.4, 1.5], board: '#2f5fa8', line: '#f3f1ea' }, N((d0 + d1) / 2, under ? 8.6 : 6.8, n - PROUD), rightOf(neg(EV)))
+    })
+  for (const [t, sub, o0, o1] of [['SALA H', 'bazar navideño', 84, 94], ['SALA G', 'graduación', 123, 133]] as [string, string, number, number][]) {
+    prints.quad({ text: t, sub, size: [5.4, 1.5], board: '#2f5fa8', line: '#f3f1ea' }, N((o0 + o1) / 2, 11.2, s + PROUD), rightOf(EV))
+  }
   prints.quad({ text: 'BATALLA DE CARTAS', sub: 'mesas de práctica para la Arena', size: [4.2, 1.3], board: '#2f8a52', line: '#f2c535' }, N(-62.5, 3.4, n - PROUD), rightOf(neg(EV)))
+  // the toilets by Sala B (their doors on the north wall), the restaurant's sign, first aid, the shop and the ATM
+  for (const u of [-22.5, 1]) {
+    upright(trim, PAINT.black, [u - 0.9, n - PROUD], [u + 0.9, n - PROUD], FLOOR + 0.04, 2.4, neg(EV))
+    prints.quad({ text: 'SANITARIOS', size: [2.2, 0.5], board: '#3a3c42', line: null }, N(u, 3.0, n - PROUD), rightOf(neg(EV)))
+  }
+  prints.quad({ text: 'RESTAURANTE LA ARCADA 1200', sub: 'comida corrida · cabrito · aguas frescas', size: [12, 1.3], board: '#6b3a22', ink: '#f8e7c4', line: '#f2c535' }, N((RESTAURANTE.u0 + RESTAURANTE.u1) / 2, 4.3, s + PROUD), rightOf(EV))
+  for (const [u, k] of [[48, 0], [52, 1], [56.5, 2]] as V2[]) lathe(paper, PAINT.steelGrey, [u, FLOOR + 1.05, s + 1.3], [[0, 0], [0.2, 0], [0.2, 0.45], [0, 0.45]], 8 + k * 0)
+  prints.quad({ text: '✚ PRIMEROS AUXILIOS', size: [2.9, 0.7], board: '#f3f1ea', ink: '#c9302a', line: '#c9302a' }, N(AUXILIO.u, 2.1, AUXILIO.v - 1.1 - PROUD), rightOf(neg(EV)))
+  prints.quad({ text: 'TIENDA', sub: 'agua · dulces · recuerdos', size: [5.6, 0.9], board: '#e86f2d', line: null }, N((TIENDA.u0 + TIENDA.u1) / 2, 2.1, s + 2.05 + PROUD), rightOf(EV))
+  prints.quad({ text: 'CAJERO', size: [1.1, 0.4], board: '#2f5fa8', line: null }, N(9.1, 1.7, s + 0.8 + PROUD), rightOf(EV))
   // the café: its sign board on the roof, the coffee urns, its tables' stools
   const cu = (CAFE.u0 + CAFE.u1) / 2
   block(paper, PAINT.yellow, CAFE.u0 + 0.5, CAFE.v1 - 0.05, CAFE.u1 - 0.5, CAFE.v1 + 0.05, 3.55, 1.0)
@@ -462,42 +433,33 @@ function arcada(paper: Sheet, trim: Sheet, inlay: Sheet, decal: Sheet, vault: Sh
     }),
   )
   // people on the balconies and the bridge, looking over
-  for (const [u, v, f] of [[-55, BAL.s[1] - 0.7, 1], [-52, BAL.s[1] - 0.6, 1], [-36, BAL.s[1] - 0.7, 1], [-53, BAL.n[0] + 0.7, -1], [-33, BAL.n[0] + 0.6, -1]] as V3[]) people.push({ at: N(u, BALCONY, v), yaw: FACING(0, f), seed: 120 + u, wave: u === -36 })
+  for (const [u, v, f] of [[-55, BAL.s[1] - 0.7, 1], [-52, BAL.s[1] - 0.6, 1], [-36, BAL.s[1] - 0.7, 1], [-53, BAL.n[0] + 0.7, -1], [-33, BAL.n[0] + 0.6, -1], [20, BAL.s[1] - 0.6, 1], [64, BAL.n[0] + 0.6, -1], [101, BAL.s[1] - 0.7, 1]] as V3[]) people.push({ at: N(u, BALCONY, v), yaw: FACING(0, f), seed: 120 + u, wave: u === -36 })
   for (const v of [-16, -13, -10]) people.push({ at: N((BRIDGE[0] + BRIDGE[1]) / 2 + (v === -13 ? 0.5 : -0.4), BALCONY, v), yaw: FACING(v === -13 ? -1 : 1, 0.2), seed: 140 + v })
-  // the crowd in the Arcada
+  // the crowd: knots at the halls' entrances, the aisle's openings and the east doors, the restaurant, first aid, the
+  // shop; a thin stream along the rest
   const r = rng(37)
-  for (let k = 0; k < 60; k++) {
+  const knot = (cu: number, cv: number, k: number, spread: number, seed: number) => {
+    for (let j = 0; j < k; j++) {
+      const [u, v] = [cu + (r() - 0.5) * spread, Math.max(s + 1.2, Math.min(n - 1.2, cv + (r() - 0.5) * spread * 0.6))]
+      people.push({ at: N(u, FLOOR + 0.04, v), yaw: FACING(r() - 0.5, cv > vc ? 1 : -1), seed: seed + j, pose: r() < 0.15 ? 'kid' : 'stand', wave: r() < 0.06 })
+    }
+  }
+  HALLS.forEach((h, i) => h.doors.forEach(([d0, d1], j) => knot((d0 + d1) / 2, n - 2.6, 4, 5, 1300 + i * 20 + j * 10)))
+  knot(89, s + 2.6, 5, 6, 1460)
+  knot(128, s + 2.6, 5, 6, 1470)
+  knot(e - 4, vc, 6, 5, 1480)
+  for (const [u, v] of [[47, -18.6], [51.5, -18.6], [56, -15.2], [47, -15.2], [51.5, -15.2]] as V2[]) for (const du of [-0.9, 0.9]) people.push({ at: N(u + du, FLOOR + 0.04, v), yaw: FACING(-du, 0), seed: Math.round(u * 10 + du * 7 + v) })
+  people.push({ at: N(52, FLOOR + 0.04, s + 0.7), yaw: FACING(0, 1), seed: 1490 }, { at: N(AUXILIO.u + 0.4, FLOOR + 0.04, AUXILIO.v - 1.6), yaw: FACING(0, 1), seed: 1491 }, { at: N(AUXILIO.u - 0.6, FLOOR + 0.04, AUXILIO.v - 1.7), yaw: FACING(0.3, 1), seed: 1492, pose: 'kid' })
+  knot((TIENDA.u0 + TIENDA.u1) / 2, s + 3.2, 3, 4, 1495)
+  for (let k = 0; k < 12; k++) {
     const u = w + 1.5 + r() * (e - w - 3)
     const v = s + 1.5 + r() * (n - s - 3)
-    const busy = (u > CAFE.u0 - 4.5 && u < CAFE.u1 + 1 && v > CAFE.v0 - 2.5 && v < CAFE.v1 + 1.5) || (u > -63 && u < -54 && v > -17 && v < -9) || (u > a.e - 3.5 && v > -20.5 && v < -7.5) || (u < GAL.e + 1 && u > GAL.w - 1 && v < -19.8)
+    const busy = (u > CAFE.u0 - 4.5 && u < CAFE.u1 + 1 && v > CAFE.v0 - 2.5 && v < CAFE.v1 + 1.5) || (u > -63 && u < -54 && v > -17 && v < -9) || (u > -31 && u < -27 && v > -20.5 && v < -7.5) || (u < GAL.e + 1 && u > GAL.w - 1 && v < -19.8) || (u > RESTAURANTE.u0 && u < RESTAURANTE.u1 && v < -14) || Math.hypot(u - AUXILIO.u, v - AUXILIO.v) < 2.5
     if (busy) continue
     people.push({ at: N(u, FLOOR + 0.04, v), yaw: FACING(r() < 0.5 ? 1 : -1, (r() - 0.5) * 1.2), seed: 1200 + k, pose: r() < 0.14 ? 'kid' : 'stand', wave: r() < 0.05 })
   }
 }
 
-/** a string of papel picado from a to b (u, y, v), sagging `sag` in the middle, its flags in the tissue colours */
-function picado(s: Sheet, a: V3, b: V3, sag: number, seed: number) {
-  const L = Math.hypot(b[0] - a[0], b[2] - a[2])
-  const n = Math.max(4, Math.round(L / 0.62))
-  const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]
-  for (let k = 0; k < 12; k++) rod(s, PAINT.steelGrey, at(k / 12), at((k + 1) / 12), 0.025)
-  const along = dir(b[0] - a[0], b[2] - a[2])
-  const out = rightOf(along)
-  for (let k = 1; k < n; k++) {
-    const t = k / n
-    const c = N(...at(t))
-    const p = TISSUE[(((k + seed * 3) % TISSUE.length) + TISSUE.length) % TISSUE.length]!
-    const hw = 0.24
-    const top0 = add(c, along, -hw)
-    const top1 = add(c, along, hw)
-    const bot1 = add(add(c, along, hw * 0.85), UP, -0.62)
-    const bot0 = add(add(c, along, -hw * 0.85), UP, -0.62)
-    const notch = add(c, UP, -0.48)
-    s.use(p, YAW)
-    s.face([top0, top1, bot1, notch], out)
-    s.face([top0, notch, bot0], out)
-  }
-}
 
 // ── I4 · Salas A1 + A2 ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -507,7 +469,7 @@ function salas(paper: Sheet, panel: Sheet, trim: Sheet, inlay: Sheet, decal: She
   void panel
   // the expo's carpet: blue over the booths' field, red runners in from each entrance
   flat(inlay, PAINT.aisle, w + 1.2, 9.4, e - 1.2, n - 1.6, FLOOR + 0.04)
-  for (const [u0, u1] of [ENTRADA_A1, ENTRADA_A2]) flat(inlay, PAINT.aisleRed, u0!, s, u1!, 9.4, FLOOR + 0.04)
+  for (const [u0, u1] of [ENTRADA_A1, ENTRADA_A2]) flat(inlay, PAINT.aisleRed, u0!, ARC.n + 0.15, u1!, 9.4, FLOOR + 0.04)
   // the dock doors on the north wall, their numbers; the halls' banner over them
   for (let k = 0; k < 6; k++) {
     const u = w + 6 + k * 15.5
@@ -517,7 +479,7 @@ function salas(paper: Sheet, panel: Sheet, trim: Sheet, inlay: Sheet, decal: She
   prints.quad({ text: 'EXPO JARDÍN PIÑATA 2026', sub: '¡bienvenidos a las Salas A1 y A2!', size: [24, 3.6], board: '#2f5fa8', line: '#f2c535', ppm: 42, picado: ['#e2423b', '#f2c535', '#3fae72', '#d9479b', '#f0a630'] }, N(-76, 8.6, n - PROUD), rightOf(neg(EV)))
   prints.quad({ text: 'SALA A1', size: [6, 1.5], board: '#f3f1ea', ink: '#2f5fa8', line: '#2f5fa8' }, N(w + PROUD, 8.5, 30), rightOf(EU))
   prints.quad({ text: 'SALA A2 · FORO', size: [7, 1.5], board: '#f3f1ea', ink: '#2f5fa8', line: '#2f5fa8' }, N(e - PROUD, 8.5, 60), rightOf(neg(EU)))
-  for (const [u0, u1] of [ENTRADA_A1, ENTRADA_A2]) prints.quad({ text: 'ARCADA · SALIDA', size: [3.6, 0.7], board: '#3fae72', line: null }, N((u0! + u1!) / 2, 5.6, s + PROUD), rightOf(EV))
+  for (const [u0, u1] of [ENTRADA_A1, ENTRADA_A2]) prints.quad({ text: 'ARCADA · SALIDA', size: [3.6, 0.7], board: '#3fae72', line: null }, N((u0! + u1!) / 2, 5.6, ARC.n + 0.15 + PROUD), rightOf(EV))
   // the ceiling: a dark space frame's bottom chords, light panels between them, hanging banners on cords
   const Y = CEIL_SALAS
   for (let u = w + 6; u < e; u += 6) rod(ceil, PAINT.frame, [u, Y - 0.6, s], [u, Y - 0.6, n], 0.16)
@@ -575,15 +537,16 @@ function booths(paper: Sheet, trim: Sheet, decal: Sheet, prints: Prints, people:
     flat(decal, BOOTH_CARPETS[(k + b.k) % BOOTH_CARPETS.length]!, b.u - 1.42, v0 + 0.03, b.u + 1.42, v1 - 0.03, FLOOR + 0.08)
     const back = b.v + f * (ISLAND.depth / 2 - 0.1 - PROUD)
     upright(trim, wall, [b.u - 1.42, back], [b.u + 1.42, back], FLOOR + 0.1, 2.5, front)
-    block(paper, PAINT.white, b.u - 1.5, b.v + f * 0.02, b.u + 1.5, b.v + f * 0.12, 2.4, 0.6)
-    prints.quad({ text: trade.name, sub: trade.sub, size: [2.8, 0.52], board: FASCIA[t % FASCIA.length]!, line: null, ppm: 120 }, add(N(b.u, 2.7, b.v), front, 0.02 + PROUD), rightOf(front))
+    // (the fascia: a board across the booth's front from divider to divider, the print laid on it)
+    upright(paper, PAINT.white, [b.u - 1.5, b.v + f * 0.02], [b.u + 1.5, b.v + f * 0.02], 2.4, 3.0, front)
+    prints.quad({ text: trade.name, sub: trade.sub, size: [2.8, 0.52], board: FASCIA[t % FASCIA.length]!, line: null, ppm: 100 }, add(N(b.u, 2.7, b.v), front, 0.02 + PROUD), rightOf(front))
     // the counter's front panel in the booth's colour
     const cv = b.v + f * 0.75
     upright(trim, wall, [b.u - 0.95, cv - f * (0.3 + PROUD)], [b.u + 0.95, cv - f * (0.3 + PROUD)], FLOOR + 0.15, FLOOR + 0.9, front)
-    wares(paper, trim, trade.ware, b.u, cv, f, k)
+    if (f < 0 || VENDOR_TRADE[b.id] !== undefined) wares(paper, trim, trade.ware, b.u, cv, f, k)
     // a vendor behind the counter in most booths, sometimes a customer at it
-    if (k % 2 === 0) people.push({ at: N(b.u + ((k % 5) - 2) * 0.2, FLOOR + 0.08, b.v + f * 1.6), yaw: FACING(0, -f), seed: 3000 + k })
-    if (k % 5 === 1) people.push({ at: N(b.u + 0.4, FLOOR + 0.04, b.v - f * 0.7), yaw: FACING(0.2, f), seed: 4000 + k, pose: k % 12 === 0 ? 'kid' : 'stand' })
+    if (k % 5 === 0) people.push({ at: N(b.u + ((k % 5) - 2) * 0.2, FLOOR + 0.08, b.v + f * 1.6), yaw: FACING(0, -f), seed: 3000 + k })
+    if (k % 12 === 1) people.push({ at: N(b.u + 0.4, FLOOR + 0.04, b.v - f * 0.7), yaw: FACING(0.2, f), seed: 4000 + k, pose: k % 12 === 0 ? 'kid' : 'stand' })
   })
 }
 
@@ -741,7 +704,7 @@ function stage(paper: Sheet, inlay: Sheet, trim: Sheet, prints: Prints, people: 
     const v = SEATS.v0 + row * SEATS.step
     SEATS.blocks.forEach(([u0, u1], b) => {
       block(paper, b ? PAINT.seatRed : PAINT.seatBlue, u0, v - 0.32, u1, v - 0.22, FLOOR + 0.45, 0.5)
-      for (let u = u0 + 0.35; u < u1 - 0.2; u += 0.62) if (r() < 0.45) people.push({ at: N(u, FLOOR + 0.45, v + 0.02), yaw: FACING(0, 1), seed: 2000 + row * 40 + Math.round(u * 3), pose: 'sit', wave: r() < 0.06 })
+      for (let u = u0 + 0.35; u < u1 - 0.2; u += 0.62) if (r() < 0.22) people.push({ at: N(u, FLOOR + 0.45, v + 0.02), yaw: FACING(0, 1), seed: 2000 + row * 40 + Math.round(u * 3), pose: 'sit', wave: r() < 0.06 })
     })
   }
   void trim
@@ -761,7 +724,7 @@ function crowd(people: Person[]) {
     return false
   }
   let n = 0
-  for (let k = 0; k < 900 && n < 190; k++) {
+  for (let k = 0; k < 900 && n < 60; k++) {
     const u = S.w + 1.5 + r() * (S.e - S.w - 3)
     const v = S.s + 1.5 + r() * (S.n - S.s - 3)
     if (blocked(u, v)) continue

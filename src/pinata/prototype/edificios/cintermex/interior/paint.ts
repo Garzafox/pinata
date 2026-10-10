@@ -55,6 +55,16 @@ export const PAINT = {
   leaf: { tile: [0.35, 0.35], color: '#4f9a3c', alt: '#3e8530', share: 0.45, spread: 0.06, gap: 0.8 },
   leafLight: { tile: [0.35, 0.35], color: '#79b84a', alt: '#68a83e', share: 0.45, spread: 0.06, gap: 0.8 },
   steelGrey: { tile: [0.4, 0.4], color: '#8c9096', spread: 0.03, gap: 0.9 },
+  // the set-up's crates (plywood), the second level's carpet (a deep red with a gold fleck), a dance floor, a court
+  crate: { tile: [0.6, 0.3], color: '#c49a62', alt: '#b4884f', share: 0.4, spread: 0.06, gap: 0.78 },
+  carpet2n: { tile: [0.6, 0.6], color: '#7a2d34', alt: '#8c3a3c', share: 0.3, spread: 0.04, gap: 0.94 },
+  danceA: { tile: [1, 1], color: '#f3f1ea', spread: 0.02, gap: 0.9 },
+  danceB: { tile: [1, 1], color: '#2a2b30', spread: 0.02, gap: 0.9 },
+  court: { tile: [1.5, 1.5], color: '#d9824a', alt: '#cf7a43', share: 0.3, spread: 0.03, gap: 0.92 },
+  courtLine: { tile: [0.5, 0.5], color: '#f6f4ee', spread: 0.01, gap: 0.98 },
+  awningA: { tile: [0.5, 0.5], color: '#e2423b', spread: 0.03, gap: 0.9 },
+  awningB: { tile: [0.5, 0.5], color: '#f6f4ee', spread: 0.03, gap: 0.9 },
+  gold: { tile: [0.3, 0.3], color: '#e6b84a', alt: '#d4a63a', share: 0.4, spread: 0.05, gap: 0.86 },
 } satisfies Record<string, Paint>
 
 /** the booths' bright papers: back walls, carpets (a paper per booth, by its index) */
