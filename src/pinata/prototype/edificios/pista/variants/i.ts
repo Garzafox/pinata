@@ -7,7 +7,7 @@ import { PARTS, checkBlueprint } from '../blueprint'
 
 export default {
   name: 'Maqueta (massing)',
-  blurb: 'Every part of the roofed rink, in plain card, to check the layout',
+  blurb: 'Every part of the ice-rink hall (the old Edificio Motores), in plain card, to check the layout',
   build: () => {
     const problems = checkBlueprint(PARTS)
     for (const p of problems) console.warn(`[pista blueprint] ${p}`)
