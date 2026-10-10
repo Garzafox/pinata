@@ -194,3 +194,24 @@ gable and its annex today; and a closer view of the roof's step.
 - The signs are canvas prints (`kit/sign.ts`): NIÑOS CONARTE with its four coloured shapes (red ring, orange dots, an
   orange arc, a pink bowl, a green wave), and MUSCERA in pink and yellow letters.
 - Budget: well under 10k near.
+
+## 9. Style L, as built (round 2)
+
+The user: "apply the texture to all of them", so it's straight to Horno 3 L's mosaic (`ninos/variants/l.ts`, `l/`), with
+the open questions in §7 left at the blueprint's defaults. **3,665 triangles** near, checkBlueprint 0, and the flicker
+test is clean from 250 m oblique and from 400 m straight down. The night plan is `ninos/night.ts`.
+
+- **The roof is terracotta.** The satellite shows Niños' south slopes cream, but the same glare bleaches the Centro de
+  las Artes' roofs, which are terracotta in every photo. Every ground and drone photo (u05, u10, u13, w03) shows Niños'
+  sheets orange, a touch lighter than the Centro's.
+- **The papers** are shared with the neighbours (copied from artes and papalote L): the same brick courses, here in pale
+  grey; the same corrugated sheet paper; the same paving squares, with terracotta bands every 2.8 m.
+- **The paving** sits on depth layers 2 (squares) and 3 (bands), one step over the Papalote plaza's layer 1. So where the
+  two abut, one always wins.
+- **The louvres' slats** are a paper (15 cm rows with dark gaps, on the straight grid), not geometry. They fade to flat
+  yellow from ~20 m away, so there's no moiré.
+- **The signs** are canvas prints (`l/prints.ts`): NIÑOS CONARTE with its five marks, and muscera in pink with a yellow
+  edge.
+
+Shots: `images/ninos/L-west-gable-photo-render.png` (w01 | render), `L-south-side-photo-render.png` (u10 | render),
+`L-from-northwest.png`, `L-aerial-from-southeast.png`.
