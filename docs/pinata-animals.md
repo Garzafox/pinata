@@ -567,6 +567,15 @@ The notes below describe the old builder/verifier loop and are kept as history.
   same-side legs together, a big neck bob), idle, eat (an acacia branch placed by FK at the mouth's reach) and drink
   (the fore legs splay until the hooves reach the ground, then the neck bends to a puddle). Scene ~18.7k triangles,
   7 draw calls. About 0.76 M tokens, ~80 min of loop.
+  Rinoceronte (a white rhino, withers ≈ 1.5, front horn tip ≈ 1.4) in 2 passes: variants A Rinoceronte blanco (the
+  real build: a hump over the shoulders, a long low head with a wide square lip, a long front horn and a small back
+  one; Piedra stone grey with terracotta, marigold and turquoise neck-fold bands, cuffs and horn rings), B Rinocerito
+  (a toy calf, a 1.26× head, horn buds; dusty rose), C Rinoceronte armado (the Indian rhino's plates, rims overhanging
+  with an undercut from a `plated()` field, studs, one thick horn; deep teal) → the user picked A as it was, shape and
+  colours, no notes → final pass (B and C deleted; `plated()` kept for A's neck folds and shoulder fold). Clips walk,
+  idle (ear flicks, tail swish, a snort and head toss), eat (the lip on the tuft by FK, three bites at 0.42 rad, then
+  chewing) and charge (head down, a trot-gallop, an upward toss). Scene ~25.3k triangles, 6 draw calls. About 0.54 M
+  tokens, ~39 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
