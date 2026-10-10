@@ -1,0 +1,16 @@
+# Camello references
+
+Photos from Wikimedia Commons (free licences; see each file page for author and licence). Reference only, not shipped.
+
+| File | Commons file | What we took from it |
+|---|---|---|
+| side-walking.jpg | Camel walking on the Rub al Khali.jpg | the adult dromedary's profile: hump top ≈ head top; legs to the belly ≈ 0.5 of the hump's height; the barrel ≈ 0.7 of the hump's height long and short and deep, the one hump centred over the barrel and rising ≈ 0.12 of the height above the back line; the neck a deep U (it drops forward and down from the withers to its lowest point level with the chest's middle, then rises almost upright to the head); the head ≈ 0.22 of the height long and held level; the thigh joined to the flank down to near the stifle (no gap between thigh and belly); the tail hanging to the hocks with a tuft; dark calluses on the fore knees; the walk is a pace (both legs of one side swing together) |
+| threequarter.jpg | Desert camel in Jahra.jpg | three-quarter from the front: the narrow, deep chest with the fore legs close together, the long thin legs with knobbly knees and broad flat two-toed pads, the shaggy hump top and throat, the head carried high and back on the U-neck, small round ears set far back on the head |
+| head-profile.jpg | Camel face.jpg | the head in profile: long and tapered (length ≈ 2× its depth at the eye), a domed brow, heavy-lidded sleepy eyes with long lashes set high and back, small round ears behind them, a long Roman-nosed muzzle ending in a droopy, overhanging upper lip, the lower lip hanging a little |
+| head-front-closeup.jpg | Puerto del Rosario Tefia - FV-207 - La Alcogida - dromedary 03 ies.jpg | head-on: the muzzle broad and soft, the nostrils two slanted slits high on it, the upper lip split down the middle into two lobes, the mouth a wide soft line; heavy brows over the eyes, which sit on the head's sides |
+| head-front-open.jpg | Camelus dromedarius - dromedary head - Dromedarkopf - dromadaire hure - Oasis Park - Fuerteventura - 07.jpg | the mouth open to chew: the lips peel back, the lower incisors show on the jaw, the upper lip stays lobed; the jaw swings sideways as it chews |
+| head-open-mouth.jpg | Dromedary Camel (camelus dromedarius).jpg | the mouth open in profile: the lower jaw drops well clear of the upper lip, a dark interior between them, the split upper lip hanging over the front |
+| grazing.jpg | Zwei Dromedare Zoo Landau Juni 2011.JPG | eating: the head reaches the ground only with the fore legs splayed a little and the neck stretched down and forward; camels browse more often at head height (twigs, thorny shrubs) |
+| young-side.jpg | Seitenansicht Dromedar Zoo Landau Juni 2011.JPG | a young camel: a small hump, a fluffy curly coat, longer legs for its body, a shorter neck and a bigger head for its size |
+| kneeling-saddle.jpg | Camelus dromedarius 1.JPG | the kneel (cush): the legs folded right under the body, the chest resting on its pad, the neck still up in its U; a decorated saddle blanket in orange, pink and blue with tassels |
+| bactrian-side.jpg | Kamele 002 2024 08 09.jpg | the Bactrian camel: two humps with a dip between, a shaggy tuft on each, a beard down the throat and long hair on the upper fore legs, a heavier, shorter-legged build, a tufted tail |

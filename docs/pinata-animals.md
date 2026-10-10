@@ -576,6 +576,16 @@ The notes below describe the old builder/verifier loop and are kept as history.
   idle (ear flicks, tail swish, a snort and head toss), eat (the lip on the tuft by FK, three bites at 0.42 rad, then
   chewing) and charge (head down, a trot-gallop, an upward toss). Scene ~25.3k triangles, 6 draw calls. About 0.54 M
   tokens, ~39 min of loop.
+  Camello (a dromedary, the llama's camelid head and slit mouth on a jirafa-style body) in 2 passes: variants A
+  Dromedario (the real build: a short deep barrel, one soft dome hump, the deep U-neck, long legs on broad two-toed
+  pads; caramel), B Camellito (a toy young camel: a 1.3× head, a small round hump, shorter thicker legs; butter cream
+  with pastels), C Camello de fiesta (A carried prouder; chocolate with an alebrije saddle blanket and tassels) → "I
+  like A and B as a baby camel with all the color variants": A is the adult and B the cría built at its real size
+  (0.66 of B's build, ≈ 0.58 of the adult's height; `?stage=adulto|cria`, the panel's Stage menu, no grow clip), every
+  palette a permanent coat on both (`?variant=A|B|C`, the panel's Variant menu), C's shape deleted. Grown 1.12 over
+  the brief (hump ≈ 2.13) to read bigger than the fox. Clips walk (a pace with a side roll), idle (cud chewing with a
+  sideways grind), eat (a thorny twig placed by FK, the jaw open 0.4 rad), kneel (the cush: fore knees first, rises
+  hind end first). Scene ~15.5k triangles, 7 draw calls. About 0.70 M tokens, ~40 min of loop.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
