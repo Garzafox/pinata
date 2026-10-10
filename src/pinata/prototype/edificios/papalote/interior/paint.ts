@@ -50,6 +50,16 @@ export const PAINT = {
   expresoFloor: rubber('#e46aa9', '#ea82b8'),
   pequenosFloor: rubber('#5cbde6', '#78caec'),
   labFloor: rubber('#f6d14a', '#f8dc6b'),
+  /** the museum's white terrazzo floors (u15), its white concrete walls */
+  terrazzo: { tile: [1.2, 1.2], color: '#f1efea', alt: '#e8e5de', share: 0.35, spread: 0.03, gap: 0.9 },
+  wallWhite: { ...CALM, tile: [2.4, 1.2], color: '#f4f2ec', alt: '#ebe8e0', share: 0.3, gap: 0.92 },
+  /** the cut's earth, the green roof's lawn, the balconies' glass */
+  soil: { tile: [0.6, 0.4], color: '#6b4a32', alt: '#5d4029', share: 0.4, spread: 0.06, gap: 0.9 },
+  lawn: L.lawn,
+  /** the dinosaur court's wood deck (u15), the fossil pits' sand */
+  deck: { tile: [1.6, 0.18], color: '#b9773f', alt: '#a8692f', share: 0.45, spread: 0.06, gap: 0.82 },
+  sand: { tile: [0.4, 0.4], color: '#efe3c4', alt: '#e6d6b1', share: 0.5, spread: 0.04, gap: 0.95 },
+  balustrade: { tile: [1.2, 1.0], color: '#cfe6ee', alt: '#c3dde7', share: 0.3, spread: 0.02, gap: 0.8 },
   /** the plaza walk's concrete squares, as the exterior's */
   paving: L.paving,
   // ── the zones' boards ──
