@@ -144,3 +144,21 @@ the stones of the gravel bed (styling).
 3. **The south bays:** plain stepped blocks (as built) or each a little quarter vault?
 4. **The tip:** a raised mirador (as built), or a terrace at ground level inside a low wall?
 5. **The chimney:** by the east wing (as built), or nearer the roof garden?
+
+## Round 2 (variant L, 2026-10-10): the blueprint set to w01
+
+Styling showed the blueprint wrong against w01 (images/salon/L-vs-w01.png), so these were settled from the photo:
+
+1. **Portal:** piers 1.5 m (from 2.5), the head's underside (the arch's crown) at 14.6 m (from 12) in the 17.5 m block; the
+   style's segmental arch springs at 12.6 m between the piers over the full-height glass front (its doors' band and black
+   canopy at the foot), its soffit 5.8 m deep.
+2. **Lettered wall:** still 5.5 m high and 5 m thick, now starting at the portal's east pier (from E(81.3, 26.6) to E(106, 19.6)), its
+   face ~1 m behind the portal's front (it was ~7 m); the letters at 2.4 m; a lawn berm (`berma-letrero`) before it,
+   30 cm on the forecourt's edge rising toward the tip.
+3. **East wing:** its quarter vault rises to the east (question 2 answered): a tall arched window under the high end in each
+   gable (south: w01, w06; canal: w02).
+4. **South bays:** 4.5, 5 and 5.5 m (from 13–15), set back to v 12…24 (6 m behind the portal's front), a lawn berm
+   (`berma-bahias`, 2.2 m against them) before them to the pitcher's bed: the portal block stands clear (question 3).
+
+Still open: from w01's spot the east wing (E u 75…91) is hidden behind the portal, while w01 shows its arched high end
+right of the portal over the lettered wall; it may stand further east toward the tip than the satellite read gave.

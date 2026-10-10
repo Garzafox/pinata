@@ -28,7 +28,7 @@
 // and every block stands inside the OSM footprint.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { polyDist } from '../kit/geometry'
-import type { Box, Canopy, Deck, Group, Hall, Part, Role, Sign, V2, V3, Vessel } from '../kit/parts'
+import type { Box, Canopy, Deck, Group, Hall, Part, Role, Sign, Slope, V2, V3, Vessel } from '../kit/parts'
 import { E, FOOTPRINT, type Frame, M, W, park, yawX, yawZ } from './info'
 
 /** the landmark's groups (the anatomy's parts) */
@@ -69,15 +69,22 @@ const MITRAS2 = { u0: 27, u1: 45, v0: -11, v1: 23, low: 11, high: 19, flat: 3 }
 /** the east run (E): the garden wing (low, its roof a garden), the south bays (stepping up toward the portal), the
  *  portal (piers, head, the lobby behind the arch, its glass), the east wing */
 const GARDEN = { u0: 40, u1: 75, v0: -4, v1: 12, h: 6.5 }
-const BAYS: [string, number, number, number][] = [['bahia-1', 40, 50, 13], ['bahia-2', 50, 59, 14], ['bahia-3', 59, 68, 15]]
-const BAY = { v0: 12, v1: 30 }
-const PORTAL = { u0: 68, u1: 82, v0: 12, v1: 30, pier: 2.5, h: 17.5, head: 12, lobby: 24 }
+// (w01: nothing stands west of the portal at its front, only sky over the lawn berm: the bays are low, set back 6 m
+// behind the portal's front, the berm before them; the satellite's three stepping roofs)
+const BAYS: [string, number, number, number][] = [['bahia-1', 40, 50, 4.5], ['bahia-2', 50, 59, 5], ['bahia-3', 59, 68, 5.5]]
+const BAY = { v0: 12, v1: 24 }
+/** the portal (w01, w06): a tall square brick block, its arch spanning nearly the whole of it between thin piers, the
+ *  arch's crown (the head's underside) near its top; the lobby behind, its glass front filling the opening */
+const PORTAL = { u0: 68, u1: 82, v0: 12, v1: 30, pier: 1.5, h: 17.5, head: 14.6, lobby: 24 }
+/** the east wing: its quarter vault rising to the east (w01, w06: the tall arched window in its high east end) */
 const EAST = { u0: 75, u1: 91, v0: -4, v1: 12, low: 10, high: 14, flat: 2 }
 /** the chimney (E): a square brick stack by the east wing's north-west corner (w02, w05) */
 const STACK = { u: 73.3, v: -2.3, w: 2.6, h: 28 }
 /** the sign wing: the low lettered wall running east-north-east from the portal to the tip (w01; the satellite's pale
  *  strip), its width and height */
-const SIGN_WING = { from: [82, 20.5] as V2, to: [106, 13.5] as V2, w: 5, h: 5.5 }
+const SIGN_WING = { from: [81.3, 26.6] as V2, to: [106, 19.6] as V2, w: 5, h: 5.5 }
+/** the lettering's height (its middle over the ground: w01, the letters about mid-wall) */
+const SIGN_Y = 2.4
 /** the tip's mirador: a half-round terrace over the canal, against the east wing's east wall */
 const TIP = { u: 91, v: 7, r: 11, h: 3.2 }
 /** paving tops (10 cm over the ground) */
@@ -219,7 +226,7 @@ function eastRun(): Part[] {
     paint(block(E, 'ala-jardin', 'S1', 'rust', GARDEN.u0, GARDEN.u1, GARDEN.v0, GARDEN.v1, GARDEN.h), PAINT.brick),
     paint(floor('jardin-azotea', 'S1', 'green', rect(E, GARDEN.u0 + 0.4, GARDEN.u1 - 0.4, GARDEN.v0 + 0.4, GARDEN.v1 - 0.4), GARDEN.h + ROOF, ROOF), PAINT.green),
     ...BAYS.map(([id, u0, u1, h]) => paint(block(E, id, 'S1', 'rust', u0, u1, BAY.v0, BAY.v1, h), PAINT.brick)),
-    paint(wave(E, 'ala-este', 'S1', 'u', EAST.u0, EAST.u1, EAST.v0, EAST.v1, EAST.low, EAST.high, EAST.flat), PAINT.vault),
+    paint(wave(E, 'ala-este', 'S1', 'v', EAST.u0, EAST.u1, EAST.v0, EAST.v1, EAST.low, EAST.high, EAST.flat), PAINT.vault),
   ]
   // P1: the portal: two piers, the head over the arch, the lobby behind it and its glass front 6 m back
   const P = PORTAL
@@ -244,7 +251,7 @@ function eastRun(): Part[] {
   const d: V2 = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])]
   const south: V2 = [-d[1], d[0]]
   const mid: V2 = [(a[0] + b[0]) / 2 + south[0] * (SIGN_WING.w / 2) - d[0] * 3, (a[1] + b[1]) / 2 + south[1] * (SIGN_WING.w / 2) - d[1] * 3]
-  const sign: Sign = { kind: 'sign', id: 'sign-salon', group: 'P1', role: 'white', text: 'SALÓN DE LA FAMA DEL BEISBOL MEXICANO', at: [mid[0], 2.9, mid[1]], yaw: yawZ(south), size: [12, 1.8] }
+  const sign: Sign = { kind: 'sign', id: 'sign-salon', group: 'P1', role: 'white', text: 'SALÓN DE LA FAMA DEL BEISBOL MEXICANO', at: [mid[0], SIGN_Y, mid[1]], yaw: yawZ(south), size: [12, 1.8] }
   out.push(paint(sign, PAINT.letters))
   // C1: the chimney
   out.push(paint(block(E, 'chimenea', 'C1', 'rust', STACK.u - STACK.w / 2, STACK.u + STACK.w / 2, STACK.v - STACK.w / 2, STACK.v + STACK.w / 2, STACK.h), PAINT.brick))
@@ -278,7 +285,33 @@ function forecourt(): Part[] {
   const outline: V2[] = [
     E.at(67.5, tuck), E.at(PORTAL.u1, tuck), E.at(PORTAL.u1 + 0.3, 30.5), E.at(96, 31.5), E.at(e1[0], e1[1]), E.at(e2[0], e2[1]), E.at(82, 39.5), E.at(67.5, 37),
   ]
-  return [paint(floor('plaza-diamante', 'G1', 'concrete', outline, PAVE), PAINT.pave)]
+  return [paint(floor('plaza-diamante', 'G1', 'concrete', outline, PAVE), PAINT.pave), ...berms()]
+}
+
+/** a lawn berm: its outline (frame E) and the plane through three of its points at heights over the ground */
+function berm(id: string, outline: V2[], plane: [number, number, number][]): Slope {
+  const P = plane.map(([u, v, y]): V3 => E.at3(u, y, v)) as [V3, V3, V3]
+  return paint({ kind: 'slope', id, group: 'G1', role: 'green', outline: outline.map(([u, v]) => E.at(u, v)), plane: P, holes: [] }, PAINT.green)
+}
+
+/** the lawn berms (w01): one before the lettered wall, low (30 cm) on the forecourt's edge (8 cm off it) rising toward
+ *  the tip against the wall (its back edge 30 cm into the wall); one before the low bays west of the portal, 2.2 m
+ *  against them (30 cm into them), down to 30 cm at its front, clear of the tall Mitras block's east wall, behind the
+ *  pitcher's bed (w01: only sky and this berm west of the portal) */
+function berms(): Slope[] {
+  const [f, t] = [SIGN_WING.from, SIGN_WING.to]
+  const L = Math.hypot(t[0] - f[0], t[1] - f[1])
+  const d: V2 = [(t[0] - f[0]) / L, (t[1] - f[1]) / L]
+  const n: V2 = [-d[1], d[0]]
+  const face = (s: number): V2 => [f[0] + d[0] * s + n[0] * (SIGN_WING.w / 2 - 0.3), f[1] + d[1] * s + n[1] * (SIGN_WING.w / 2 - 0.3)]
+  const [b1, b2] = [face(4.5), face(22)]
+  // the forecourt's north edge (82.3, 30.5) → (96, 31.5) → its corner on the promenade at v 33.5, 8 cm north of it
+  const edge = (u: number): V2 => (u <= 96 ? [u, 30.5 + (u - 82.3) / 13.7 - 0.08] : [u, 31.5 + ((u - 96) * 2) / (promenadeAt(33.5)[0] - 96) - 0.08])
+  const sign = berm('berma-letrero', [b1, b2, edge(107), edge(96), edge(b1[0])], [[...edge(b1[0]), 0.3], [...b1, 0.45], [...b2, 1.4]])
+  // (to the portal's west pier, 30 cm into it, short of the forecourt's corner tucked under it and of the pitcher's bed)
+  const BAY_BERM: V2[] = [[42.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, PORTAL.v1 - 0.36], [67.44, PORTAL.v1 - 0.36], [67.44, 30.3], [60.4, 30.3], [60.4, 31.5], [41.2, 31.5]]
+  const bays = berm('berma-bahias', BAY_BERM, [[42.3, BAY.v1 - 0.3, 2.2], [60.4, BAY.v1 - 0.3, 2.2], [60.4, 31.5, 0.3]])
+  return [sign, bays]
 }
 
 export const PARTS: Part[] = [...westEnd(), ...middle(), ...eastRun(), ...forecourt()]
