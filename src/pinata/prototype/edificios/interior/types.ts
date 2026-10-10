@@ -6,7 +6,7 @@
 // and hides each ceiling while the camera is above it (a doll's house from overhead, the room when walking).
 // Interiors are the game's places to do things (the user, 2026-10-10: "make sure they dont look empty, and have things
 // for the player to do inside"): its `spots` are where the player does them, and where NPCs will stand (phase 6).
-import type { Part, V3 } from '../kit/parts'
+import type { Part, V2, V3 } from '../kit/parts'
 import type { BuildingBuilt, Spin, StageViews } from '../types'
 
 /** what a spot is for */
@@ -71,6 +71,12 @@ export interface BuildingInterior {
   views: StageViews
   /** the places to do things */
   spots: Spot[]
+  /** an interior that goes below ground (the Papalote's museum, 16 m down): where the ground opens onto it. The stage
+   *  draws its lawn and its walkable ground with these holes (plan polygons, [x, z] in the building's frame); the
+   *  interior brings everything under and round them: its rooms, the ramps and stairs down, and its own surface over
+   *  the rooms (the plaza or a green roof, as a `ceiling` at its height: hidden from above while the gardener is
+   *  below it, and kept while it's walked on) */
+  ground?: { holes: V2[][] }
   /** builds it (once, cached by the page; keep it under ~3 s) */
   build: () => InteriorBuilt
 }

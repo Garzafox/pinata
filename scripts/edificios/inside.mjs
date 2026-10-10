@@ -4,9 +4,10 @@
 //   node scripts/edificios/inside.mjs <b> <out.png> [&query] [step…]
 //     &query: extra search params, e.g. '&speed=8' for 8× sprints, '&shell=1', '&t=21'
 //     step: <key>:<ms> holds a key (w:2500, shift+w:1500, a:400), <key> taps it (e uses a spot, space jumps),
-//           wait:<ms>, shot:<file.png> a screenshot mid-walk
-//   → walks from the interior's spawn (G first), prints the HUD's prompt after every step and the page's errors,
-//     and saves <out.png> at the end
+//           wait:<ms>, shot:<file.png> a screenshot mid-walk, tp:x,y,z teleports the gardener (window.__walk)
+//   → walks from the interior's spawn (G first), prints the HUD's prompt and the gardener's position after every step
+//     and the page's errors, and saves <out.png> at the end. A hot reload (another session's edit) turns walk mode off:
+//     the step says so, and G is pressed again
 import { chromium } from 'playwright-core'
 
 const [b, out, ...rest] = process.argv.slice(2)
@@ -25,9 +26,18 @@ await page.waitForTimeout(10000)
 await page.keyboard.press('g')
 await page.waitForTimeout(800)
 const prompt = () => page.evaluate(() => document.querySelector('[class*="prompt"]')?.textContent ?? '')
+const where = () => page.evaluate(() => window.__walk?.info?.().pos?.join(', ') ?? '?')
+const walking = () => page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Walk' && b.getAttribute('aria-pressed') === 'true'))
 for (const step of steps) {
   const [k, v] = step.split(':')
+  if (!(await walking())) {
+    console.log('(walk mode was off: a reload? G again)')
+    await page.waitForTimeout(3000)
+    await page.keyboard.press('g')
+    await page.waitForTimeout(800)
+  }
   if (k === 'wait') await page.waitForTimeout(Number(v))
+  else if (k === 'tp') await page.evaluate((p) => window.__walk?.teleport(p[0], p[2], p[1]), v.split(',').map(Number))
   else if (k === 'shot') await page.screenshot({ path: v })
   else if (v) {
     const keys = k.split('+').map((x) => (x === 'shift' ? 'Shift' : x === 'space' ? ' ' : x))
@@ -36,7 +46,7 @@ for (const step of steps) {
     for (const x of keys.reverse()) await page.keyboard.up(x)
   } else await page.keyboard.press(k === 'space' ? 'Space' : k)
   await page.waitForTimeout(250)
-  console.log(`${step} → prompt: ${await prompt()}`)
+  console.log(`${step} → at ${await where()} · prompt: ${await prompt()}`)
 }
 await page.screenshot({ path: out })
 await browser.close()

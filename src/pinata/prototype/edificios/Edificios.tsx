@@ -23,7 +23,7 @@ import { Physics } from '@react-three/rapier'
 import { useNavigate } from '@tanstack/react-router'
 import * as THREE from 'three'
 import { DebugHandle } from '../jardin/common'
-import { Follow, Gardener, newGardener } from '../jardin/gardener'
+import { Follow, Gardener, type GardenerState, newGardener } from '../jardin/gardener'
 import { leafMaterial } from '../jardin/leafGround'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { Heightfield } from '../jardin/terrain'
@@ -45,6 +45,8 @@ import { WalkLayer } from './walk/Walk'
 import { cabinMaterials } from './walk/cabin'
 import { Rides } from './walk/rides'
 import { Walker } from './walk/walker'
+import { type ColliderSpec, REACH, collidersFor } from './walk/colliders'
+import type { Part, V2 } from './kit/parts'
 import { SpotMarkers } from './interior/Spots'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import s from './Edificios.module.css'
@@ -95,10 +97,12 @@ function useInterior(building: BuildingKey, inside: boolean) {
 }
 
 /** a ceiling (./interior/types.ts): hidden while the camera is above its underside */
-function Ceiling({ mesh }: { mesh: InteriorBuilt['meshes'][number] }) {
+function Ceiling({ mesh, gardener, walking }: { mesh: InteriorBuilt['meshes'][number]; gardener: GardenerState; walking: boolean }) {
   const ref = useRef<THREE.Mesh>(null)
   useFrame(({ camera }) => {
-    if (ref.current) ref.current.visible = camera.position.y < (mesh.ceiling ?? Infinity)
+    // walking, only while the gardener is under it too (walked on, a roof or a plaza over rooms below stays put)
+    const y = mesh.ceiling ?? Infinity
+    if (ref.current) ref.current.visible = camera.position.y < y || (walking && gardener.pos.y > y - 0.3)
   })
   return <mesh ref={ref} geometry={mesh.geometry} material={mesh.material} receiveShadow />
 }
@@ -143,11 +147,34 @@ function useVariant(building: BuildingKey, key: VariantKey) {
 }
 
 /** the paper ground, a big flat sheet (with the attributes the jardín's ground paper reads) */
-function groundGeometry() {
-  const g = new THREE.PlaneGeometry(3000, 3000, 1, 1).rotateX(-Math.PI / 2)
-  g.setAttribute('dug', new THREE.Float32BufferAttribute(new Float32Array(4), 1))
-  g.setAttribute('wall', new THREE.Float32BufferAttribute(new Float32Array(4), 1))
+function groundGeometry(holes: readonly (readonly V2[])[] = []) {
+  let g: THREE.BufferGeometry
+  if (!holes.length) g = new THREE.PlaneGeometry(3000, 3000, 1, 1).rotateX(-Math.PI / 2)
+  else {
+    // (a shape in x, −z, laid flat: its y becomes −z)
+    const shape = new THREE.Shape([new THREE.Vector2(-1500, -1500), new THREE.Vector2(1500, -1500), new THREE.Vector2(1500, 1500), new THREE.Vector2(-1500, 1500)])
+    for (const h of holes) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))))
+    g = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)
+    g.deleteAttribute('uv')
+  }
+  const n = g.attributes.position!.count
+  g.setAttribute('dug', new THREE.Float32BufferAttribute(new Float32Array(n), 1))
+  g.setAttribute('wall', new THREE.Float32BufferAttribute(new Float32Array(n), 1))
   return g
+}
+
+/** the stage's walkable ground with holes (an interior below ground, ./interior/types.ts): a slab of its triangles at
+ *  y 0, and the fence round the stage's edge, instead of the stage's own */
+function groundWithHoles(holes: readonly (readonly V2[])[]) {
+  const g = groundGeometry(holes)
+  const pos = g.attributes.position!.array as Float32Array
+  const index = g.index ? (g.index.array as ArrayLike<number>) : Array.from({ length: pos.length / 3 }, (_, i) => i)
+  g.dispose()
+  const out: ColliderSpec[] = [{ id: 'ground', role: 'floor', shape: { k: 'trimesh', vertices: new Float32Array(pos), indices: new Uint32Array(index) }, at: [0, 0, 0], rot: [0, 0, 0, 1] }]
+  // (the fence: four walls at the stage's edge, 4 m tall)
+  for (const [x, z, hx, hz] of [[0, -REACH, REACH, 0.5], [0, REACH, REACH, 0.5], [-REACH, 0, 0.5, REACH], [REACH, 0, 0.5, REACH]] as const)
+    out.push({ id: 'stage-edge', role: 'solid', shape: { k: 'cuboid', half: [hx, 2, hz] }, at: [x, 2, z], rot: [0, 0, 0, 1] })
+  return out
 }
 
 /** the building's FxSource (its parts and lighting), loaded from its blueprint */
@@ -333,7 +360,14 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
       node
     )
   const leaf = useMemo(() => leafMaterial('B'), [])
-  const ground = useMemo(groundGeometry, [])
+  // inside an interior that goes below ground, the lawn and the walkable ground open over it
+  const holes = inside ? interior?.ground?.holes : undefined
+  const ground = useMemo(() => groundGeometry(holes), [holes])
+  useEffect(() => () => ground.dispose(), [ground])
+  const interiorColliders = useMemo(
+    () => (holes?.length ? (parts: readonly Part[]) => { const c = collidersFor(parts, { stage: false }); c.colliders.unshift(...groundWithHoles(holes)); return c } : undefined),
+    [holes],
+  )
   // the walker (a capsule in the physics world WalkLayer fills from the blueprint) puppets the gardener, so the
   // gardener's own ground is wherever the walker has put it
   const walker = useMemo(() => new Walker(), [])
@@ -448,7 +482,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         {inside && inner && (
           <group key={`inside-${building}`} userData={{ perf: 'interior' }}>
             {inner.meshes.map((m, k) =>
-              spun(m, k, m.ceiling !== undefined ? <Ceiling key={k} mesh={m} /> : <mesh key={k} geometry={m.geometry} material={m.material} castShadow={m.shadow !== false} receiveShadow />),
+              spun(m, k, m.ceiling !== undefined ? <Ceiling key={k} mesh={m} gardener={gardener} walking={walk} /> : <mesh key={k} geometry={m.geometry} material={m.material} castShadow={m.shadow !== false} receiveShadow />),
             )}
           </group>
         )}
@@ -469,7 +503,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         {/* the physics loads its WASM on its own; the stage draws meanwhile, and Walk waits for it */}
         <Suspense fallback={null}>
           <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} debug={showColliders}>
-            {(!inside || interior) && <WalkLayer key={inside ? 'inside' : 'outside'} parts={inside ? interior?.parts : undefined} building={building} gardener={gardener} walker={walker} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} outfit={outfit} onPrompt={setPrompt} onReady={setWalkReady} />}
+            {(!inside || interior) && <WalkLayer key={inside ? 'inside' : 'outside'} parts={inside ? interior?.parts : undefined} colliders={interiorColliders} building={building} gardener={gardener} walker={walker} rides={rides} active={walk} speed={speed} intro={intro} materials={cabinMats} controls={controls} outfit={outfit} onPrompt={setPrompt} onReady={setWalkReady} />}
           </Physics>
         </Suspense>
         <OrbitControls ref={controls as never} makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={1200} enableDamping />
