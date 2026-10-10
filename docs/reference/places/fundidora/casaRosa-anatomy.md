@@ -9,8 +9,8 @@ are walkable. Every style builds all of **C1–C3, A1–A3, G1** from the shared
 (`src/pinata/prototype/edificios/casaRosa/blueprint.ts`).
 
 **Status:** the blueprint is written from two good photos of the Archivo (w01, w02), two night photos of the Casa Rosa
-(w03, w04: projection mapping on its west front), the Esri satellite and OSM; its massing (variant I) is waiting for the
-user's OK on the layout. **There is no daytime exterior photo of the Casa Rosa** (none on Commons, Flickr or the news
+(w03, w04: projection mapping on its west front), the Esri satellite and OSM; its massing (variant I) was OK'd with
+"apply the texture to all of them" (2026-10-10), and it is styled as **variant L, "Mosaico"** (below). **There is no daytime exterior photo of the Casa Rosa** (none on Commons, Flickr or the news
 sites searched); its walls, porch and windows are the satellite's and a guess. The open questions are at the end.
 
 Confidence tags: **[OSM]** measured from OpenStreetMap / `park.json` (±1–3 m); **[SAT]** read off the satellite crop;
@@ -153,3 +153,27 @@ Casa Rosa a smaller **pink house under terracotta hips** (right), 80 m apart. On
 
 The landmark is not placed in the park yet (`landmarks.ts`: "not placed in the park yet"); its footprint, zone and far
 version come after the layout is OK'd.
+
+## Variant L, "Mosaico" (round 2, 2026-10-10)
+
+Built straight in Horno 3 L's mosaic (`variants/l.ts`, `l/{kinds,paint,far}.ts`, night plan `night.ts`), on the blueprint
+as built (no part changed). 6,370 triangles near; checkBlueprint 0; the flicker test clean from 250 m and from 400 m up.
+
+- **Casa Rosa** (no daytime photo: kept plausible and simple): dusty-pink stucco over a deeper pink plinth, a white
+  frieze under the eaves with white brackets, two storeys of white-framed windows with sills, the porch door in line with
+  the steps and a patio door east; the porch's terracotta floor, white posts with caps and bases, its white flat roof and
+  ceiling; real steps. The hips in terracotta barrel tiles (ribs down the slope, from a shader), each sheet laid on its
+  own: the end sheets' 2 cm apex edge closed to the ridge's end, and where the hips run past each other (the north hip
+  and the south pair at v −0.4, the south pair at u 1.25) each sheet is cut at the middle of the overlap, so they meet edge
+  to edge in the valleys and where two sheets share a plane (the north hip's ends and the south pair's outer slopes, the
+  south pair's south ends), with no lap; ridge and hip caps ride over the joints.
+- **Archivo** (w01, w02): red brick in courses over the dark raised basement with barred windows and a stone water table,
+  a corbelled band at the first floor and under the parapet, 7 + 8 sash windows a storey on the front on stone sills under
+  soldier-course lintels, the entrance bay on its brick piers with its balcony course and the stair hall's wide window,
+  the clock gable stepped twice each side with a crisp clock print (ten past ten), the iron-grille door, six real steps
+  between brick cheek walls with stone caps; the white flat roofs and red end roofs (the parapet's stone rim laid only
+  where no roof lies over it), the skylight's mirror glass, grey plant.
+- **Grounds:** the gravel plaza and the Casa Rosa's walk and patio on one depth layer, the brick apron on a second; the
+  round brick well with a stone coping and a dark floor.
+- Shots: `images/casaRosa/L-photo-vs-render-w01.png` (w01 | render), `L-archivo-plaza.png`, `L-casa-south-porch.png`,
+  `L-casa-hips.png`.
