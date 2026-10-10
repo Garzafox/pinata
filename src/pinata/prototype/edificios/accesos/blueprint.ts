@@ -81,6 +81,10 @@ const BOOTH_H = 5.4
 const WINDOW = { w: 3.2, y0: 1.0, h: 1.4, out: 0.06 }
 /** the totem on the street side: a black board on the ground, its "ACCESO n" board near its top */
 const TOTEM = { w: 1.2, h: 4.2, t: 0.3, off: 1.8 }
+/** its printed face (w01): the whole street face but a 4 cm margin, 0.3–4.1 m up: "ACCESO n / BIENVENIDOS" on the black
+ *  upper half, the pale panel under it (round 1 had a 1.0 × 0.9 board at 3.35 m: the photo's lettering fills the top
+ *  half of the board, its pale panel the lower) */
+const TOTEM_FACE = { y: 2.2, size: [1.12, 3.8] as [number, number] }
 
 /** the massing's tints */
 const PAINT = {
@@ -186,7 +190,7 @@ function canopyGate(f: GateFrame): Part[] {
   out.push(paint(block(f, `${g}-totem`, 'steel', tu - TOTEM.w / 2, tu + TOTEM.w / 2, tv - TOTEM.t / 2, tv + TOTEM.t / 2, TOTEM.h), PAINT.steel))
   const toStreet = yawZ([-k * f.v[0], -k * f.v[1]])
   const signs: Sign[] = [
-    { kind: 'sign', id: `${g}-sign-acceso`, group: f.key, role: 'white', text: `ACCESO ${f.n}`, at: f.at3(tu, 3.35, tv - k * (TOTEM.t / 2)), yaw: toStreet, size: [1.0, 0.9] },
+    { kind: 'sign', id: `${g}-sign-acceso`, group: f.key, role: 'white', text: `ACCESO ${f.n}`, at: f.at3(tu, TOTEM_FACE.y, tv - k * (TOTEM.t / 2)), yaw: toStreet, size: TOTEM_FACE.size },
     { kind: 'sign', id: `${g}-sign-parque`, group: f.key, role: 'white', text: 'PARQUE FUNDIDORA', at: f.at3(mid, SPRING + ROOF_T + BAND_UP + RISE - BAND_D / 2, street), yaw: toStreet, size: [5.0, 0.36] },
   ]
   for (const sg of signs) out.push(paint(sg, PAINT.letters))
@@ -231,7 +235,7 @@ function bridgeGate(f: GateFrame): Part[] {
   const tu = L + TOTEM.off
   const tv = W - 1
   out.push(paint(block(f, `${g}-totem`, 'steel', tu - TOTEM.t / 2, tu + TOTEM.t / 2, tv - TOTEM.w / 2, tv + TOTEM.w / 2, TOTEM.h), PAINT.steel))
-  const sign: Sign = { kind: 'sign', id: `${g}-sign-acceso`, group: f.key, role: 'white', text: `ACCESO ${f.n}`, at: f.at3(tu + TOTEM.t / 2, 3.35, tv), yaw: yawZ(f.u), size: [1.0, 0.9] }
+  const sign: Sign = { kind: 'sign', id: `${g}-sign-acceso`, group: f.key, role: 'white', text: `ACCESO ${f.n}`, at: f.at3(tu + TOTEM.t / 2, TOTEM_FACE.y, tv), yaw: yawZ(f.u), size: TOTEM_FACE.size }
   out.push(paint(sign, PAINT.letters))
   return out
 }

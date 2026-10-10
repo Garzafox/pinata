@@ -4,8 +4,11 @@
 650 triangles a gate in card · **What the player does:** walks through them. They don't climb them or go inside. The
 gates stand swung open into the park, as they do by day.
 
-**Status (2026-10-10):** this is round 1. It has the blueprint and massing variant I
-(`http://localhost:3003/prototype/edificios?b=accesos&variant=I`) and is waiting for the user's OK on the layout.
+**Status (2026-10-10):** round 1 gave the blueprint and massing variant I
+(`http://localhost:3003/prototype/edificios?b=accesos&variant=I`). The user answered "apply the texture to all of them",
+so round 2 styled it straight in Horno 3 L's mosaic: variant L, "Mosaico"
+(`http://localhost:3003/prototype/edificios?b=accesos&variant=L`), with its night plan in `night.ts` (see "Style L"
+at the end). The open questions keep the blueprint's defaults.
 
 **Confidence tags:**
 - **[OSM]** comes from `park.json` or `osm.json`, accurate to about 1–2 m.
@@ -136,3 +139,34 @@ from ORIGIN (A3's centroid). There are two ways to place them:
 3. Does the white band carry "PARQUE FUNDIDORA" lettering? (Yes/No)
 4. Should the gates stand open (walk through) rather than shut? (Open/Shut)
 5. Is A9 a covered footbridge over the canal, as the satellite shows? (Yes/No)
+
+## Style L (round 2)
+
+`variants/l.ts` and `variants/l/{kinds,paint,prints,far}.ts`. 11,574 triangles for all ten gates: 1.09–1.36k for each
+standard gate and 772 for A9.
+
+- **The roof.** The ground photo from under a canopy (w02) shows ribs across the roof about 1 m apart, with green panels
+  between them and a purlin along the roof. The satellite shows a diamond or chevron lattice through the panels (A2 and
+  A3 show it most clearly). L draws both:
+  - The panels are translucent green paper on the straight grid, one tile row per panel. They are see-through up close
+    and opaque past ~110 m. Their underside is lit by the sun coming through, so it glows pale green as in w02.
+  - Under the panels sit black ribs every 1.5 m, on the paper's own joint lines, and a zig-zag of braces on each side of
+    the spine.
+  - From far off the opaque sheet hides the lattice, and its joints fade to flat colour, so there is no moiré.
+- **The band** is white render paper, with "PARQUE FUNDIDORA" as dark letters printed on it.
+- **The steel** (spine, columns, roof edge frame, ribs) is black. The **gate leaves** are bar gates: four rails, with a
+  bar every 24 cm.
+- **The booth** is clad in corten panels in two rusts, under a dark cap. Its window uses the dark green mirror paper in a
+  black frame.
+- **The totem** is a black board between two silver posts. Its print follows w01: "ACCESO" in white, the gate's own
+  number large in pink, and "BIENVENIDOS" in white, with a pale panel below carrying "PARQUE FUNDIDORA". The blueprint's
+  sign now fills that face, 1.12 × 3.8 m, where round 1 had a 1.0 × 0.9 m board.
+- **A9** has pale roofs on the grid paper, on posts tucked under them. Its slatted roof is dark steel, with slats every
+  0.9 m lapped into their beams. Its deck is pale concrete with black rails.
+
+Shots: `images/accesos/L-photo-render-under-canopy.png` (w02 beside the render),
+`L-photo-render-street-totem.png` (w01 beside the render), `L-above-lattice.png` and `L-a9-street.png`.
+
+**Still open:** whether the diagonal lattice runs under the panels or over them. From below, w02 shows only the ribs and
+a purlin. A daylight photo looking up at a canopy, or one of the roof from the Puente Verde, would settle it.
+
