@@ -7,7 +7,7 @@ import { PARTS, checkBlueprint } from '../blueprint'
 
 export default {
   name: 'Maqueta (massing)',
-  blurb: 'Every part of the offices and the roof, in plain card, to check the layout',
+  blurb: 'Every part of the offices and the ball park\'s grandstand, in plain card, to check the layout',
   build: () => {
     const problems = checkBlueprint(PARTS)
     for (const p of problems) console.warn(`[oficinas blueprint] ${p}`)
