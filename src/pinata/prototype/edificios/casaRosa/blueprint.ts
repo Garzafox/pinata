@@ -46,7 +46,7 @@ export const GROUPS: Record<CasaRosaGroup, string> = {
   C2: 'the Casa Rosa\'s roofs: the hipped tile roofs, the wing\'s lean-to, the annex\'s flat roof',
   C3: 'the Casa Rosa\'s south porch (its floor, posts, roof and steps), the walk to the main walk, the east patio',
   A1: 'the Archivo\'s block: the north range and the two wings round the courtyard, the plinths, the flat roofs and the red end roofs',
-  A2: 'the Archivo\'s north entrance: the bay on its piers, the clock gable, the porch floor, the doors, the steps and their cheek walls',
+  A2: 'the Archivo\'s north entrance: the bay, the clock gable, the porch (its podium floor, piers, pilasters, lintel and balcony parapet), the doors, the steps and their cheek walls',
   A3: 'the Archivo\'s rooftop: the skylight over the stair hall, the plant',
   G1: 'the Archivo\'s plaza: the gravel plaza to the north, the brick apron at the steps, the old well',
 }
@@ -82,12 +82,21 @@ const BASE = { h: 1.3, out: 0.1 }
 const INSET = 0.3
 const ROOF_Y = [A.h + 0.06, A.h + 0.12, A.h + 0.18] as const
 const ENDS = { west: -18.0, east: 19.7, lap: 0.1 }
-/** the entrance bay (w01, w02): 6.4 m wide round u +1.0, 1.8 m proud, to 9.9 m; its porch under a lintel 4 m up on two
- *  piers; the porch floor 1.2 m up (six steps); the clock gable 3.2 m wide, 1.2 m over the bay */
-const BAY = { u: 1.0, w: 6.4, out: 1.8, h: 9.9, lintel: 4.0, pier: 0.9 }
+/** the entrance bay (w01, w02): 6.4 m wide round u +1.0, 1.0 m proud of the wall from the ground to 9.9 m; the clock
+ *  gable 3.2 m wide, 1.2 m over it */
+const BAY = { u: 1.0, w: 6.4, out: 1.0, h: 9.9 }
+/** the porch in front of the bay (w01, read against the six steps and their cheek walls, 4.3 m over both): as wide as the
+ *  steps and cheeks, 2.4 m deep; its brick podium (the porch floor) 1.2 m up; two square piers 0.9 m at its front
+ *  corners and two pilasters 0.3 m proud on the bay's face, to the lintel 4 m up; the lintel slab 0.6 m deep, 15 cm
+ *  past the porch on its front and sides (the balcony's floor); the balcony's brick parapet 0.9 m high, 0.25 m thick */
+const PORCH_A = { w: 4.3, deep: 2.4, pier: 0.9, pilaster: 0.3, lintel: 4.0, slab: 0.6, over: 0.15, parapet: 0.9, wall: 0.25 }
 const FLOOR = 1.2
+/** the doors, deep in the porch: 2.0 × 2.7 m, set 0.3 m back into the bay's face */
+const DOOR = { w: 2.0, h: 2.7, recess: 0.3 }
 const CLOCK = { w: 3.2, d: 0.87, h: 1.2 }
-const ARCH_STEPS = { w: 3.2, run: 2.93, cheek: 0.5, cheekH: 1.3 }
+/** the six steps (w01): as wide as the opening between the piers, 2.93 m run; their cheek walls in line with the piers,
+ *  0.85 m thick, 1.3 m high */
+const ARCH_STEPS = { w: 2.4, run: 2.93, cheek: 0.85, cheekH: 1.3 }
 
 /** paving tops (10 cm over the ground), the brick apron 6 cm over the plaza it lies on */
 const PAVE = 0.1
@@ -232,28 +241,48 @@ function archivo(): Part[] {
     flatRoof('archivo-roof-end-w', 'A1', rect(f, A.u0 + INSET, ENDS.west, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
     flatRoof('archivo-roof-end-e', 'A1', rect(f, ENDS.east, A.u1 - INSET, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
   ]
-  // A2: the entrance bay on the north face (v −): its upper storeys on the porch's lintel, carried by two piers at its
-  // front corners and the wall; the clock gable on its front edge; the porch floor between the piers; the doors 6 cm
-  // proud of the wall; the steps down to the apron between two cheek walls
+  // A2: the entrance bay on the north face (v −), from the ground, lapping 7 cm into the wall; the clock gable on its
+  // front edge; in front of it the porch (w01): its brick podium (the porch floor), the two piers at its front corners
+  // and the two pilasters on the bay's face (from the ground, through the podium), the lintel slab over them lapping into the bay, the
+  // balcony's parapet on the slab; the doors set back in the bay's face; the steps up to the podium's front between two
+  // cheek walls
   const b0 = BAY.u - BAY.w / 2
   const b1 = BAY.u + BAY.w / 2
   const front = A.v0 - BAY.out
-  const p = BAY.pier
+  const P = PORCH_A
+  const [p0, p1] = [BAY.u - P.w / 2, BAY.u + P.w / 2]
+  const pf = front - P.deep
+  const pi = P.pier
+  const [s0, s1] = [p0 - P.over, p1 + P.over]
+  const sf = pf - P.over
+  const top = P.lintel + P.slab
+  // the porch floor (a brick podium, solid to the ground) round the piers' and the pilasters' feet (they stand on the
+  // ground through it), against the bay's face
+  const [L, R, pb] = [p0 + pi, p1 - pi, front - P.pilaster]
+  const landing: V2[] = [
+    [L, pf], [R, pf], [R, pf + pi], [p1, pf + pi], [p1, pb], [R, pb], [R, front], [L, front], [L, pb], [p0, pb], [p0, pf + pi], [L, pf + pi],
+  ]
   out.push(
-    paint(block(f, 'archivo-bay', 'A2', 'rust', b0, b1, front, A.v0 + 0.07, BAY.h - BAY.lintel, BAY.lintel), PAINT.brick),
-    paint(block(f, 'archivo-pier-w', 'A2', 'rust', b0, b0 + p, front, front + p, BAY.lintel), PAINT.brick),
-    paint(block(f, 'archivo-pier-e', 'A2', 'rust', b1 - p, b1, front, front + p, BAY.lintel), PAINT.brick),
+    paint(block(f, 'archivo-bay', 'A2', 'rust', b0, b1, front, A.v0 + 0.07, BAY.h), PAINT.brick),
     paint(block(f, 'archivo-clock', 'A2', 'rust', BAY.u - CLOCK.w / 2, BAY.u + CLOCK.w / 2, front, front + CLOCK.d, CLOCK.h, BAY.h), PAINT.brick),
-    paint(floor('archivo-landing', 'A2', 'concrete', rect(f, b0 + p, b1 - p, front, A.v0 + 0.1), FLOOR), PAINT.stone),
-    paint(block(f, 'archivo-doors', 'A2', 'glass', BAY.u - 1.4, BAY.u + 1.4, A.v0 - 0.06, A.v0, BAY.lintel - FLOOR - 0.4, FLOOR), PAINT.doors),
+    paint(floor('archivo-landing', 'A2', 'concrete', landing.map(([u, v]) => f.at(u, v)), FLOOR), PAINT.stone),
+    paint(block(f, 'archivo-pier-w', 'A2', 'rust', p0, p0 + pi, pf, pf + pi, P.lintel), PAINT.brick),
+    paint(block(f, 'archivo-pier-e', 'A2', 'rust', p1 - pi, p1, pf, pf + pi, P.lintel), PAINT.brick),
+    paint(block(f, 'archivo-pilaster-w', 'A2', 'rust', p0, p0 + pi, front - P.pilaster, front + 0.07, P.lintel), PAINT.brick),
+    paint(block(f, 'archivo-pilaster-e', 'A2', 'rust', p1 - pi, p1, front - P.pilaster, front + 0.07, P.lintel), PAINT.brick),
+    paint(block(f, 'archivo-lintel', 'A2', 'rust', s0, s1, sf, front + 0.07, P.slab, P.lintel), PAINT.brick),
+    paint(block(f, 'archivo-balcony-n', 'A2', 'rust', s0, s1, sf, sf + P.wall, P.parapet, top), PAINT.brick),
+    paint(block(f, 'archivo-balcony-w', 'A2', 'rust', s0, s0 + P.wall, sf + P.wall, front, P.parapet, top), PAINT.brick),
+    paint(block(f, 'archivo-balcony-e', 'A2', 'rust', s1 - P.wall, s1, sf + P.wall, front, P.parapet, top), PAINT.brick),
+    paint(block(f, 'archivo-doors', 'A2', 'glass', BAY.u - DOOR.w / 2, BAY.u + DOOR.w / 2, front + DOOR.recess, front + DOOR.recess + 0.06, DOOR.h, FLOOR), PAINT.doors),
   )
-  const foot = front - ARCH_STEPS.run
-  const steps: Stair = { kind: 'stair', id: 'archivo-steps', group: 'A2', role: 'concrete', from: f.at3(BAY.u, APRON, foot), to: f.at3(BAY.u, FLOOR, front), width: ARCH_STEPS.w, rails: false }
+  const foot = pf - ARCH_STEPS.run
+  const steps: Stair = { kind: 'stair', id: 'archivo-steps', group: 'A2', role: 'concrete', from: f.at3(BAY.u, APRON, foot), to: f.at3(BAY.u, FLOOR, pf), width: ARCH_STEPS.w, rails: false }
   out.push(paint(steps, PAINT.stone))
   const cheekU = ARCH_STEPS.w / 2 + 0.05 + ARCH_STEPS.cheek / 2
   for (const [k, s] of [['w', -1], ['e', 1]] as const) {
     const u = BAY.u + s * cheekU
-    const cheek: Wall = { kind: 'wall', id: `archivo-cheek-${k}`, group: 'A2', role: 'rust', from: f.at(u, foot - 0.1), to: f.at(u, front), height: ARCH_STEPS.cheekH, thick: ARCH_STEPS.cheek, rail: 0 }
+    const cheek: Wall = { kind: 'wall', id: `archivo-cheek-${k}`, group: 'A2', role: 'rust', from: f.at(u, foot - 0.1), to: f.at(u, pf), height: ARCH_STEPS.cheekH, thick: ARCH_STEPS.cheek, rail: 0 }
     out.push(paint(cheek, PAINT.brick))
   }
   // A3: the skylight over the stair hall behind the entrance (the satellite's striped block), the rooftop plant
@@ -271,7 +300,7 @@ const PLAZA: V2[] = [[-18.56, -33.5], [3.15, -41.57], [20.62, -25.41], [22.5, -1
 /** the old well (the satellite's ring, w02: a round brick curb), in the Archivo's frame */
 const WELL: V2 = [-1.8, -27.2]
 /** the brick apron at the steps: in front of the bay, out past the steps' foot */
-const APRON_RECT = { u0: -4.5, u1: 6.5, v0: -17.0 }
+const APRON_RECT = { u0: -4.5, u1: 6.5, v0: -18.4 }
 
 function grounds(): Part[] {
   const f = ARCHIVO
@@ -424,7 +453,7 @@ export function pavingMeets(parts: Part[]): string[] {
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'casa', 'casa-wing', 'casa-plinth', 'casa-annex', 'casa-roof-n-a', 'casa-roof-sw-a', 'casa-roof-se-a', 'casa-roof-wing', 'casa-porch', 'casa-porch-roof', 'casa-steps', 'casa-walk',
-  'archivo', 'archivo-wing-w', 'archivo-wing-e', 'archivo-roof', 'archivo-bay', 'archivo-pier-w', 'archivo-pier-e', 'archivo-clock', 'archivo-landing', 'archivo-doors', 'archivo-steps', 'archivo-skylight',
+  'archivo', 'archivo-wing-w', 'archivo-wing-e', 'archivo-roof', 'archivo-bay', 'archivo-pier-w', 'archivo-pier-e', 'archivo-lintel', 'archivo-clock', 'archivo-landing', 'archivo-doors', 'archivo-steps', 'archivo-skylight',
   'archivo-plaza', 'archivo-well',
 ]
 

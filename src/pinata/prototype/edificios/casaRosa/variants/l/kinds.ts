@@ -79,7 +79,9 @@ function plain(sheet: Sheet, p: Part, paint: Paint, yaw: number, skipDown = true
 
 /** an opening set back into the wall (its s along the face in the building's frame, y over the box's foot): its pane's
  *  paper (on the glass sheet if `glass`), its reveals' paper, and a sill bar under it reaching `sill` past each side */
-interface Pane { s0: number; s1: number; y0: number; y1: number; paint: Paint; glass: boolean; reveal: Paint; depth: number; sill?: { paint: Paint; over: number } }
+interface Pane { s0: number; s1: number; y0: number; y1: number; paint: Paint; glass: boolean; reveal: Paint; depth: number; sill?: { paint: Paint; over: number }
+  /** a recess whose back is another part's face (the Archivo's doors): not laid */
+  open?: boolean }
 /** a flush cell of another paper in the wall's plane (a window's surround, a lintel's soldier course) */
 interface Panel { s0: number; s1: number; y0: number; y1: number; paint: Paint }
 interface FaceLook { panes?: Pane[]; panels?: Panel[] }
@@ -140,7 +142,7 @@ function layFace(s: Sheets, f: Face, look: Look, side: Side, role: Role, yaw: nu
   for (const q of panes) {
     const [a, b, R] = [q.s0, q.s1, q.depth]
     const sheet = q.glass ? s.glass : s.paper
-    sheet.role(q.glass ? 'glass' : role).use(q.paint, yaw).face([P(a, q.y0, -R), P(b, q.y0, -R), P(b, q.y1, -R), P(a, q.y1, -R)], f.n)
+    if (!q.open) sheet.role(q.glass ? 'glass' : role).use(q.paint, yaw).face([P(a, q.y0, -R), P(b, q.y0, -R), P(b, q.y1, -R), P(a, q.y1, -R)], f.n)
     s.paper.role(role).use(q.reveal, yaw)
     s.paper.face([P(a, q.y0), P(a, q.y1), P(a, q.y1, -R), P(a, q.y0, -R)], f.t)
     s.paper.face([P(b, q.y0), P(b, q.y1), P(b, q.y1, -R), P(b, q.y0, -R)], mul(f.t, -1))
@@ -343,6 +345,8 @@ const EAST_S = spread(10.5, 22.75, 4)
 const arch = (cs: number[]) => merge(...cs.flatMap((c) => [archWin(c, ...AG), archWin(c, ...AU)]))
 const bars = (cs: number[]) => merge(...cs.map(barWin))
 const BRICK_BANDS: [number, Paint][] = [[4.55, PAINT.brick], [4.85, PAINT.band], [8.35, PAINT.brick], [8.65, PAINT.band], [99, PAINT.brick]]
+const PIER_BANDS: [number, Paint][] = [[1.18, PAINT.basement], [1.3, PAINT.stone], [99, PAINT.brick]]
+const SHADE_BANDS: [number, Paint][] = [[1.18, PAINT.basement], [99, PAINT.shade]]
 const ROOFS = ['archivo-roof', 'archivo-roof-w', 'archivo-roof-e', 'archivo-roof-end-w', 'archivo-roof-end-e']
 const LOOKS: Record<string, Look> = {
   'casa': CASA_LOOK,
@@ -357,12 +361,30 @@ const LOOKS: Record<string, Look> = {
   'archivo-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, faces: { '-z': bars(NORTH), '-x': bars(ENDS_RANGE), '+x': bars(ENDS_RANGE), '+z': bars(COURT) } },
   'archivo-wing-w-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, hidden: ['-z'], faces: { '-x': bars(ENDS_WING), '+x': bars(ENDS_WING), '+z': bars(WEST_S) } },
   'archivo-wing-e-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, hidden: ['-z'], faces: { '-x': bars(ENDS_WING), '+x': bars(ENDS_WING), '+z': bars(EAST_S) } },
-  // the entrance bay over the porch (its foot 4 m up): the wide window of the stair hall over the balcony course, the
-  // parapet's band in line with the walls'; its ceiling over the porch
-  // (its back seen only over the range's wall top, 9.3 m)
-  'archivo-bay': { bands: [[4.35, PAINT.brick], [4.65, PAINT.band], [99, PAINT.brick]], top: PAINT.stone, under: PAINT.band, bases: { '+z': 5.3 }, faces: { '-z': archWin(1.0, 1.5, 3.7, 2.0) } },
-  'archivo-pier-w': { bands: [[99, PAINT.brick]], top: null },
-  'archivo-pier-e': { bands: [[99, PAINT.brick]], top: null },
+  // the entrance bay, from the ground (w01): the wall's bands, the stair hall's wide window over the balcony, the doors'
+  // deep recess behind the porch (its back the doors' own face); its back seen only
+  // over the range's wall top (9.3 m)
+  'archivo-bay': {
+    bands: [[1.18, PAINT.basement], [1.3, PAINT.stone], ...BRICK_BANDS], top: PAINT.stone, bases: { '+z': 9.3 },
+    faces: {
+      '-z': merge(archWin(1.0, 5.5, 7.7, 2.0), {
+        panes: [{ s0: 0.0, s1: 2.0, y0: 1.2, y1: 3.9, paint: PAINT.grille, glass: true, reveal: PAINT.shade, depth: 0.3, open: true }],
+        // the porch's back wall, in its shadow
+        panels: [{ s0: -1.15, s1: 3.15, y0: 1.2, y1: 4.0, paint: PAINT.shade }],
+      }),
+    },
+  },
+  // the porch (w01): its square piers and the pilasters on the bay's face, plain brick (their capitals: `capital`); the
+  // lintel slab in the deeper band brick, its underside the porch's shaded ceiling, its top the balcony's stone floor;
+  // the balcony's brick parapet under a stone coping
+  'archivo-pier-w': { bands: PIER_BANDS, top: null },
+  'archivo-pier-e': { bands: PIER_BANDS, top: null },
+  'archivo-pilaster-w': { bands: SHADE_BANDS, top: null, hidden: ['+z'] },
+  'archivo-pilaster-e': { bands: SHADE_BANDS, top: null, hidden: ['+z'] },
+  'archivo-lintel': { bands: [[99, PAINT.band]], top: PAINT.stone, under: PAINT.shade, hidden: ['+z'] },
+  'archivo-balcony-n': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone },
+  'archivo-balcony-w': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone, hidden: ['+z'] },
+  'archivo-balcony-e': { bands: [[0.78, PAINT.brick], [99, PAINT.band]], top: PAINT.stone, hidden: ['+z'] },
 }
 
 // ── the eave brackets under the Casa Rosa's hips (w03, w04) ───────────────────────────────────────────────────────
@@ -493,6 +515,20 @@ function clockTexture(px = 512) {
   return tex
 }
 
+/** a pier's capital (w01): a band-brick block 1.2× its width and depth (a pilaster's only proud of its face), 30 cm,
+ *  its top 3 cm into the lintel over it (so it never lies flush with the lintel's underside) */
+function capital(s: Sheets, p: Box) {
+  const f = ARCHIVO
+  const [u0, u1, v0, v1] = rectOf(p, f)
+  const o = 0.1
+  const pilaster = p.id.includes('pilaster')
+  const [a0, a1] = [v0 - o, pilaster ? v1 : v1 + o]
+  const y = p.at[1] + p.size[1] + 0.03
+  const c = f.at3((u0 + u1) / 2, y - 0.3, (a0 + a1) / 2)
+  const box: Box = { ...p, at: c, size: [u1 - u0 + 2 * o, 0.3, a1 - a0] }
+  slab(s.paper, box, PAINT.band, p.role, pilaster ? ['+z', 'bottom'] : ['bottom'])
+}
+
 // ── boxes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function box(s: Sheets, parts: Part[], p: Box) {
@@ -501,19 +537,13 @@ function box(s: Sheets, parts: Part[], p: Box) {
   if (look) {
     facade(s, parts, p, look)
     if (p.id === 'casa') brackets(s, p)
-    if (p.id === 'archivo-bay') {
-      // the balcony course along the bay's front, over the porch's lintel: 30 cm, 15 cm proud (sunk 5 cm), a little
-      // past each side
-      const f = ARCHIVO
-      const [u0, u1, v0] = rectOf(p, f)
-      const y = p.at[1] + 0.15
-      s.paper.role(p.role).use(PAINT.band, yaw).bar(f.at3(u0 - 0.1, y, v0 - 0.05), f.at3(u1 + 0.1, y, v0 - 0.05), 0.2, 0.3)
-    }
+    if (/^archivo-pi(er|laster)-/.test(p.id)) capital(s, p)
     return
   }
   if (p.id === 'archivo-clock') return clock(s, p)
   // the entrance's iron-grille doors (6 cm proud of the wall, standing on the landing)
-  if (p.id === 'archivo-doors') return void slab(s.glass, p, PAINT.grille, 'glass', ['+z', 'bottom'])
+  // the entrance's iron-grille doors: only their face, the back of the bay's recess
+  if (p.id === 'archivo-doors') return void slab(s.glass, p, PAINT.grille, 'glass', ['+z', '+x', '-x', 'top', 'bottom'])
   if (p.id === 'archivo-skylight') return void slab(s.glass, p, PAINT.skylight, 'glass', ['bottom'])
   if (p.id.startsWith('archivo-plant')) return void slab(s.metal, p, PAINT.plant, p.role, ['bottom'])
   slab(s.paper, p, PAINT.brick, p.role, ['bottom'])

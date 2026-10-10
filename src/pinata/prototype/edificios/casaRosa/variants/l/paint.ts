@@ -40,6 +40,8 @@ export const PAINT = {
   brick: { tile: [0.55, 0.24], color: '#ad4c3a', alt: '#9c4434', share: 0.42, spread: 0.07, gap: 1.16 },
   /** the corbelled bands (the first floor's line, the cornice), the lintels' soldier courses: a deeper red */
   band: { tile: [0.3, 0.24], color: '#8c392e', alt: '#80342a', share: 0.4, spread: 0.06, gap: 1.1 },
+  /** the porch's insides in shadow (w01: the piers and the ceiling frame a dark void round the doors) */
+  shade: { tile: [0.55, 0.24], color: '#5c2a22', alt: '#52251e', share: 0.42, spread: 0.05, gap: 1.08 },
   /** the raised basement, darker */
   basement: { tile: [0.55, 0.24], color: '#8d3b30', alt: '#7f352b', share: 0.42, spread: 0.06, gap: 1.12 },
   /** the pale stone: the sills, the parapet's coping, the plinth's ledge, the cheek walls' caps */

@@ -19,7 +19,7 @@ export function light(p: FxPartInfo): LightSpec {
   // the Archivo
   if (id === 'archivo' || id === 'archivo-wing-w' || id === 'archivo-wing-e') return { ...tinted({ light: LIGHT.UPLIGHT, strength: 0.38 }, TINT.GOLD), glass: GLASS.WARM, glassStrength: 0.35 }
   if (id === 'archivo-bay') return { ...tinted({ light: LIGHT.UPLIGHT, strength: 0.6 }, TINT.GOLD), glass: GLASS.WARM, glassStrength: 0.7 }
-  if (id === 'archivo-pier-w' || id === 'archivo-pier-e' || id.startsWith('archivo-cheek')) return tinted({ light: LIGHT.UPLIGHT, strength: 0.6 }, TINT.GOLD)
+  if (/^archivo-(pier|pilaster|lintel|balcony|cheek)/.test(id)) return tinted({ light: LIGHT.UPLIGHT, strength: 0.6 }, TINT.GOLD)
   if (id === 'archivo-clock') return tinted({ light: LIGHT.UPLIGHT, strength: 0.75 }, TINT.WHITE)
   if (id === 'archivo-doors') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.9 }
   if (id === 'archivo-skylight') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.15 }

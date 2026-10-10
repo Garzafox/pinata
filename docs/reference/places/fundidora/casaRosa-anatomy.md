@@ -157,7 +157,7 @@ version come after the layout is OK'd.
 ## Variant L, "Mosaico" (round 2, 2026-10-10)
 
 Built straight in Horno 3 L's mosaic (`variants/l.ts`, `l/{kinds,paint,far}.ts`, night plan `night.ts`), on the blueprint
-as built (no part changed). 6,370 triangles near; checkBlueprint 0; the flicker test clean from 250 m and from 400 m up.
+as built, then the entrance rebuilt (below). 6,576 triangles near; checkBlueprint 0; the flicker test clean from 250 m and from 400 m up.
 
 - **Casa Rosa** (no daytime photo: kept plausible and simple): dusty-pink stucco over a deeper pink plinth, a white
   frieze under the eaves with white brackets, two storeys of white-framed windows with sills, the porch door in line with
@@ -171,7 +171,15 @@ as built (no part changed). 6,370 triangles near; checkBlueprint 0; the flicker 
   a corbelled band at the first floor and under the parapet, 7 + 8 sash windows a storey on the front on stone sills under
   soldier-course lintels, the entrance bay on its brick piers with its balcony course and the stair hall's wide window,
   the clock gable stepped twice each side with a crisp clock print (ten past ten), the iron-grille door, six real steps
-  between brick cheek walls with stone caps; the white flat roofs and red end roofs (the parapet's stone rim laid only
+  between brick cheek walls with stone caps;
+  - **The porch, rebuilt after the lead's read of w01** (the first L read flat): the bay now rises 1.0 m proud from the
+    ground, and the porch projects 2.4 m in front of it, as wide as the steps and their cheek walls (4.3 m): a brick
+    podium (the porch floor, 1.2 m) round the feet of two 0.9 m square piers at its front corners and two pilasters on
+    the bay's face, all with band-brick capitals, under a lintel slab (4.0–4.6 m, 15 cm past the porch) carrying the
+    balcony's 0.9 m parapet with a stone coping; the doors set 0.3 m back in the bay's face, the porch's insides (its
+    back wall, the reveals, the pilasters, the ceiling) in a shaded brick, so the piers frame a dark void; the steps
+    (2.4 m, the opening between the piers) arrive at the podium's front between 0.85 m cheek walls in line with the
+    piers; the apron runs out to v −18.4; the white flat roofs and red end roofs (the parapet's stone rim laid only
   where no roof lies over it), the skylight's mirror glass, grey plant.
 - **Grounds:** the gravel plaza and the Casa Rosa's walk and patio on one depth layer, the brick apron on a second; the
   round brick well with a stone coping and a dark floor.
