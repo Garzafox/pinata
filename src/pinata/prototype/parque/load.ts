@@ -213,6 +213,28 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     if (neighbours.length) ZONE_NEIGHBOURS.set(s.id, neighbours)
     fromSites.set(s.id, neighbours)
   }
+  // a whole landmark's circle that reaches a site's (gate A2's, 165 m inside the Arena's 224 m circle) takes it in the
+  // same way: the circle's walker took over first and walked the gardener straight through the gate's booth, whose own
+  // walker only took over 6 m from its centre. The site's zone goes, the circle grows to reach past it, and this walker
+  // walks the site's parts as well
+  for (const l of landmarks) {
+    if (l.def.sites || l.def.zone === 'footprint') continue
+    const own = l.zones[0]
+    if (!own) continue
+    const neighbours: ZoneNeighbour[] = []
+    for (const site of siteZones) {
+      const o = landmarks.find((q) => q.zones.some((z) => z.id === site.id))
+      if (!o || o === l) continue
+      const z = o.zones.find((q) => q.id === site.id)!
+      const d = Math.hypot(z.centre[0] - own.centre[0], z.centre[1] - own.centre[1])
+      if (d >= own.radius + z.radius) continue
+      o.zones = o.zones.filter((q) => q !== z)
+      own.radius = Math.max(own.radius, d + z.radius)
+      neighbours.push({ parts: site.parts, offset: [o.origin[0] - l.origin[0], o.origin[1] - l.origin[1], o.origin[2] - l.origin[2]] })
+      if (import.meta.env.DEV) console.info(`[parque] ${l.id}'s zone takes in ${site.id}'s (its walker walks both)`)
+    }
+    if (neighbours.length) fromSites.set(l.id, neighbours)
+  }
   // two whole landmarks whose zones reach each other's parts (the Arena's circle takes in Cintermex's north edge): each
   // walker walks the other's parts as well, so neither walks through the other where they meet
   const inZone = (l: ParkLandmark, x: number, z: number) =>
