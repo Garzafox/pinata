@@ -152,15 +152,40 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   // its Pabellón 2) stands at that one's height, so the two are one flat ground where they meet (the sites' height is
   // shared by all seven, so it's the one that gives way)
   const meets = (a: Pad, b: Pad) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1
+  const standAt = (l: ParkLandmark, y: number) => {
+    for (const p of l.pads) p.y = y
+    l.origin[1] = y
+    for (const c of l.centres) c[1] = y
+  }
+  const bySite = new Set<ParkLandmark>()
   for (const l of landmarks) {
     if (l.def.sites) continue
     const site = landmarks.find((o) => o.def.sites && o.pads.some((q) => l.pads.some((p) => meets(p, q))))
     if (!site) continue
     const y = site.pads[0]!.y
     if (import.meta.env.DEV) console.info(`[parque] ${l.id} meets ${site.id}'s pads: it stands at their height (${l.origin[1].toFixed(2)} → ${y.toFixed(2)} m)`)
-    for (const p of l.pads) p.y = y
-    l.origin[1] = y
-    for (const c of l.centres) c[1] = y
+    standAt(l, y)
+    bySite.add(l)
+  }
+  // whole landmarks whose pads meet each other stand at one height too (Niños CONARTE's pad overlapped the Papalote's:
+  // each flat on its own rectangle at its own height, the Papalote's 15 cm higher showed through Niños' paving): each
+  // group of them that meet takes the height of one that meets a site, else of the first placed (the older landmark
+  // keeps its height); one that meets a site keeps that site's
+  const wholeOnes = landmarks.filter((l) => !l.def.sites)
+  const grouped = new Set<ParkLandmark>()
+  for (const first of wholeOnes) {
+    if (grouped.has(first)) continue
+    const group = [first]
+    grouped.add(first)
+    for (let i = 0; i < group.length; i++)
+      for (const o of wholeOnes) if (!grouped.has(o) && o.pads.some((q) => group[i]!.pads.some((p) => meets(p, q)))) grouped.add(o), group.push(o)
+    if (group.length < 2) continue
+    const y = (group.find((l) => bySite.has(l)) ?? first).pads[0]!.y
+    for (const l of group) {
+      if (bySite.has(l) || l.origin[1] === y) continue
+      if (import.meta.env.DEV) console.info(`[parque] ${l.id} meets ${group.map((o) => o.id).filter((id) => id !== l.id).join(', ')}'s pads: it stands at their height (${l.origin[1].toFixed(2)} → ${y.toFixed(2)} m)`)
+      standAt(l, y)
+    }
   }
   // a zone that follows its footprint takes in the sites of a landmark spread over several that come within its margin
   // (the chimneys' Lewis stack, 3 m off Nave Lewis's Pabellón 2): two walkers overlapping would each walk through the
