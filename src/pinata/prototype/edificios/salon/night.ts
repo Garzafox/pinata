@@ -23,7 +23,7 @@ export function light(p: FxPartInfo): LightSpec {
   if (id === 'chimenea') return gold(0.55)
   // the rest of the brick range, its windows warm
   if (id === 'ala-norte' || id === 'ala-norte-m' || id === 'ala-jardin') return gold(0.32, 0.5)
-  if (id === 'nave' || id === 'boveda-oeste' || id === 'torre-oeste' || id.startsWith('bahia') || id === 'mirador-punta') return gold(0.3)
+  if (id === 'nave' || id === 'boveda-oeste' || id === 'torre-oeste' || id.startsWith('bahia') || id === 'mirador-punta' || id === 'portal-enlace') return gold(0.3)
   // the pitcher, cool white from his bed
   if (id === 'estatua-pitcher') return tinted({ light: LIGHT.UPLIGHT, strength: 0.8 }, TINT.WHITE)
   // lamplight on the forecourt and the round plaza

@@ -16,9 +16,13 @@
 //   north-north-west across the canal): every block ends in the "Mitras" profile, a high north wall and a quarter vault
 //   sweeping down to the south (the architect: the vaults recall the Cerro de las Mitras); the tallest at the hall's east
 //   end, a lower one east of it; the west tower's vault rises to the east over its perforated west wall.
-// - THE ENTRANCE is on the south-east, onto the diamond-paved forecourt (w01, MiLB: the portal's deep segmental arch over
-//   a glass front, the pitcher statue on a gravel bed to its west, the lettered wall running east from it with a lawn
-//   berm in front, the chimney behind): the satellite has the diamond paving there, south of the round tip.
+// - THE ENTRANCE is at the east run's south-east corner, facing east-north-east up the diamond-paved forecourt toward
+//   the promenade and gate A8 (w01, MiLB: the portal's deep segmental arch over a glass front, the pitcher statue on a
+//   gravel bed by its south pier, the lettered wall running from its north pier out toward the tip with a lawn berm
+//   before it, the chimney and the east wing's arched high end over that wall): the satellite's diamond walk runs along
+//   the run from the promenade to the portal block's east end, the lawn wedge north of it before the long pale strip of
+//   the lettered wing; in w01 the portal front and the lettered wall meet in a hollow corner at the north pier (the one
+//   receding, the other coming toward the camera), which a portal facing south-south-east (rounds 1–2) can't give.
 // - Not here: gate A8's canopy (the accesos landmark), the park's water (the canal, and the jet pool along the north
 //   wall: park.json's water ring), the park's paths and the promenade to gate A8 (the forecourt runs up to its edge),
 //   the low rim wall/ramp round the tip and the cages' nets (style details), the service drives to the south face.
@@ -29,7 +33,7 @@
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { polyDist } from '../kit/geometry'
 import type { Box, Canopy, Deck, Group, Hall, Part, Role, Sign, Slope, V2, V3, Vessel } from '../kit/parts'
-import { E, FOOTPRINT, type Frame, M, W, park, yawX, yawZ } from './info'
+import { E, FOOTPRINT, type Frame, M, W, park, yawZ } from './info'
 
 /** the landmark's groups (the anatomy's parts) */
 export type SalonGroup = 'W1' | 'W2' | 'W3' | 'H1' | 'N1' | 'T1' | 'S1' | 'P1' | 'C1' | 'X1' | 'G1'
@@ -69,24 +73,38 @@ const MITRAS2 = { u0: 27, u1: 45, v0: -11, v1: 23, low: 11, high: 19, flat: 3 }
 /** the east run (E): the garden wing (low, its roof a garden), the south bays (stepping up toward the portal), the
  *  portal (piers, head, the lobby behind the arch, its glass), the east wing */
 const GARDEN = { u0: 40, u1: 75, v0: -4, v1: 12, h: 6.5 }
-// (w01: nothing stands west of the portal at its front, only sky over the lawn berm: the bays are low, set back 6 m
-// behind the portal's front, the berm before them; the satellite's three stepping roofs)
-const BAYS: [string, number, number, number][] = [['bahia-1', 40, 50, 4.5], ['bahia-2', 50, 59, 5], ['bahia-3', 59, 68, 5.5]]
+/** the portal (w01, w06, the satellite; round 3): a broad brick block facing east-north-east (+u) up the forecourt, a
+ *  little wider than it is tall (w01, read against the lettered wall and the doors), its arch spanning nearly the whole
+ *  front between thin piers (each 8 % of it, w01): the north pier stands behind the lettered wall's face, so the wall's
+ *  face runs on into the arch as its north reveal; the arch's crown (the head's underside) near the top; the glass front
+ *  8 m back under the deep soffit, the lobby behind it. `glass`: the glass front's u */
+export const PORTAL = { u0: 63, u1: 79, v0: 14.4, v1: 33.2, pier: 1.6, h: 17.5, head: 15.4, glass: 71 }
+// (the satellite's three stepping roofs west of the portal block, their shadows on the roof garden, and w05's tall block
+// behind the roof garden: 13–15 m again (round 2 lowered them so w01 showed nothing west of the portal, but with the
+// portal facing up the forecourt they stand behind it from there); the lawn berm before them, the last one 0.3 m into
+// the portal's west face)
+const BAYS: [string, number, number, number][] = [['bahia-1', 40, 48, 13], ['bahia-2', 48, 56, 14], ['bahia-3', 56, PORTAL.u0 + 0.3, 15]]
 const BAY = { v0: 12, v1: 24 }
-/** the portal (w01, w06): a tall square brick block, its arch spanning nearly the whole of it between thin piers, the
- *  arch's crown (the head's underside) near its top; the lobby behind, its glass front filling the opening */
-const PORTAL = { u0: 68, u1: 82, v0: 12, v1: 30, pier: 1.5, h: 17.5, head: 14.6, lobby: 24 }
-/** the east wing: its quarter vault rising to the east (w01, w06: the tall arched window in its high east end) */
-const EAST = { u0: 75, u1: 91, v0: -4, v1: 12, low: 10, high: 14, flat: 2 }
+/** the east wing: its quarter vault rising to the east from just over the lettered wall to its high east wall with the big
+ *  arched window (w01: the vault's foot over the wall top by the chimney, its high end 20 m east of the portal's front,
+ *  standing well over the wall; the satellite's red vault u 75–91 run on 8 m over the tip's pale roof to where w01 puts the high end) */
+const EAST = { u0: 75, u1: 99, v0: -4, v1: 12, low: 8.6, high: 15, flat: 2 }
 /** the chimney (E): a square brick stack by the east wing's north-west corner (w02, w05) */
 const STACK = { u: 73.3, v: -2.3, w: 2.6, h: 28 }
-/** the sign wing: the low lettered wall running east-north-east from the portal to the tip (w01; the satellite's pale
- *  strip), its width and height */
-const SIGN_WING = { from: [81.3, 26.6] as V2, to: [106, 19.6] as V2, w: 5, h: 5.5 }
-/** the lettering's height (its middle over the ground: w01, the letters about mid-wall) */
-const SIGN_Y = 2.4
-/** the tip's mirador: a half-round terrace over the canal, against the east wing's east wall */
-const TIP = { u: 91, v: 7, r: 11, h: 3.2 }
+/** the lettered wing: the long wall running from the portal's north pier along the run out to the tip (w01, w06; the
+ *  satellite's long pale strip, v 13–18.5), its face (v1) the plane of the arch's north reveal, 7.5 m: a little under
+ *  half the portal (w01: 0.48 of the pier where they meet, the wall a few metres nearer), its back 0.5 m into the east
+ *  wing */
+const SIGN_WING = { u0: PORTAL.u1, u1: 106, v0: 11.5, v1: PORTAL.v0 + PORTAL.pier, h: 7.5 }
+/** the lettering (w01): two lines about as long as the portal is wide (15 m), starting 1.8 m past the pier, filling
+ *  the wall's middle band (1.6–4.4 m up) */
+const LETTERS = { u0: PORTAL.u1 + 1.8, w: 15, h: 2.8, y: 3.0 }
+/** the link behind the north pier: the slot between the garden wing and the portal block filled, 0.3 m into each,
+ *  under the lettered wing's height */
+const LINK = { u0: PORTAL.u0 + 0.3, u1: PORTAL.u1 + 0.3, v0: GARDEN.v1 - 0.3, v1: PORTAL.v0 + 0.3, h: 7 }
+/** the tip's mirador: a half-round terrace over the canal, against the east wing's east wall, behind the lettered wing
+ *  (0.3 m into it) */
+const TIP = { u: EAST.u1, v: 6, r: 6, h: 3.2 }
 /** paving tops (10 cm over the ground) */
 const PAVE = 0.1
 /** the roof garden 6 cm over the garden wing's top */
@@ -161,12 +179,6 @@ function segmental(w: number, spring: number, crown: number): V2[] {
   }
   return out
 }
-/** a box along a plan segment a → b, `w` wide, from y0 up h */
-function boxAlong(id: string, group: Group, role: Role, a: V2, b: V2, w: number, h: number, y0 = 0): Box {
-  const d: V2 = [b[0] - a[0], b[1] - a[1]]
-  const len = Math.hypot(d[0], d[1])
-  return { kind: 'box', id, group, role, at: [(a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2], size: [len, h, w], yaw: yawX([d[0] / len, d[1] / len]) }
-}
 /** a flat sheet on posts over the ring between radii r0 and r1, from angle a0 to a1 (degrees, in a frame: 0 along u,
  *  90 along v) round a centre */
 function ringSheet(f: Frame, id: string, group: Group, role: Role, c: V2, r0: number, r1: number, a0: number, a1: number, y: number, t: number): Canopy {
@@ -228,30 +240,30 @@ function eastRun(): Part[] {
     ...BAYS.map(([id, u0, u1, h]) => paint(block(E, id, 'S1', 'rust', u0, u1, BAY.v0, BAY.v1, h), PAINT.brick)),
     paint(wave(E, 'ala-este', 'S1', 'v', EAST.u0, EAST.u1, EAST.v0, EAST.v1, EAST.low, EAST.high, EAST.flat), PAINT.vault),
   ]
-  // P1: the portal: two piers, the head over the arch, the lobby behind it and its glass front 6 m back
+  // P1: the portal, facing +u: its north and south piers the block's whole depth, the head over the arch, the lobby
+  // behind the glass front 8 m back, the link behind the north pier
   const P = PORTAL
+  const [o0, o1] = [P.v0 + P.pier, P.v1 - P.pier]
   out.push(
-    paint(block(E, 'portal-pilar-o', 'P1', 'rust', P.u0, P.u0 + P.pier, P.v0, P.v1, P.h), PAINT.brick),
-    paint(block(E, 'portal-pilar-e', 'P1', 'rust', P.u1 - P.pier, P.u1, P.v0, P.v1, P.h), PAINT.brick),
-    paint(block(E, 'portal-cabeza', 'P1', 'rust', P.u0 + P.pier, P.u1 - P.pier, P.v0, P.v1, P.h - P.head, P.head), PAINT.brick),
-    paint(block(E, 'portal-cuerpo', 'P1', 'rust', P.u0 + P.pier, P.u1 - P.pier, P.v0, P.lobby, P.head), PAINT.brick),
-    paint(block(E, 'portal-vidrio', 'P1', 'glass', P.u0 + P.pier + 0.1, P.u1 - P.pier - 0.1, P.lobby, P.lobby + 0.1, P.head - 0.1), PAINT.glass),
+    paint(block(E, 'portal-pilar-n', 'P1', 'rust', P.u0, P.u1, P.v0, o0, P.h), PAINT.brick),
+    paint(block(E, 'portal-pilar-s', 'P1', 'rust', P.u0, P.u1, o1, P.v1, P.h), PAINT.brick),
+    paint(block(E, 'portal-cabeza', 'P1', 'rust', P.u0, P.u1, o0, o1, P.h - P.head, P.head), PAINT.brick),
+    paint(block(E, 'portal-cuerpo', 'P1', 'rust', P.u0, P.glass, o0, o1, P.head), PAINT.brick),
+    paint(block(E, 'portal-vidrio', 'P1', 'glass', P.glass, P.glass + 0.1, o0 + 0.1, o1 - 0.1, P.head - 0.1), PAINT.glass),
+    paint(block(E, 'portal-enlace', 'P1', 'rust', LINK.u0, LINK.u1, LINK.v0, LINK.v1, LINK.h), PAINT.brick),
   )
-  // the pitcher statue on its gravel bed west of the walk (MiLB), a stone figure on a low plinth
+  // the pitcher statue on his gravel bed by the south pier, 1.6 m out from the portal's front (w01, MiLB), a stone
+  // figure on a low plinth
   const statue: Vessel = {
-    kind: 'vessel', id: 'estatua-pitcher', group: 'P1', role: 'steel', at: E.at3(66.2, 0, 33), sides: 8,
+    kind: 'vessel', id: 'estatua-pitcher', group: 'P1', role: 'steel', at: E.at3(P.u1 + 1.6, 0, 30.2), sides: 8,
     profile: [[0.7, 0], [0.7, 0.4], [0.35, 0.4], [0.4, 1.4], [0.5, 2.1], [0.3, 2.5], [0.22, 2.8], [0, 2.85]],
   }
   out.push(paint(statue, PAINT.statue))
-  // the sign wing and its letters on its south face (w01)
-  const a = E.at(...SIGN_WING.from)
-  const b = E.at(...SIGN_WING.to)
-  const wing = boxAlong('ala-letrero', 'P1', 'rust', a, b, SIGN_WING.w, SIGN_WING.h)
-  out.push(paint(wing, PAINT.brick))
-  const d: V2 = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])]
-  const south: V2 = [-d[1], d[0]]
-  const mid: V2 = [(a[0] + b[0]) / 2 + south[0] * (SIGN_WING.w / 2) - d[0] * 3, (a[1] + b[1]) / 2 + south[1] * (SIGN_WING.w / 2) - d[1] * 3]
-  const sign: Sign = { kind: 'sign', id: 'sign-salon', group: 'P1', role: 'white', text: 'SALÓN DE LA FAMA DEL BEISBOL MEXICANO', at: [mid[0], SIGN_Y, mid[1]], yaw: yawZ(south), size: [12, 1.8] }
+  // the lettered wing and its letters on its south face (w01)
+  const W_ = SIGN_WING
+  out.push(paint(block(E, 'ala-letrero', 'P1', 'rust', W_.u0, W_.u1, W_.v0, W_.v1, W_.h), PAINT.brick))
+  const L = LETTERS
+  const sign: Sign = { kind: 'sign', id: 'sign-salon', group: 'P1', role: 'white', text: 'SALÓN DE LA FAMA DEL BEISBOL MEXICANO', at: E.at3(L.u0 + L.w / 2, L.y, W_.v1), yaw: yawZ(E.v), size: [L.w, L.h] }
   out.push(paint(sign, PAINT.letters))
   // C1: the chimney
   out.push(paint(block(E, 'chimenea', 'C1', 'rust', STACK.u - STACK.w / 2, STACK.u + STACK.w / 2, STACK.v - STACK.w / 2, STACK.v + STACK.w / 2, STACK.h), PAINT.brick))
@@ -270,22 +282,39 @@ function eastRun(): Part[] {
 
 /** the promenade to gate A8 (park.json's plaza ring): its north-west edge, park points, in the landmark's frame */
 const PROMENADE: [V2, V2] = [park([-1058.3, 872.3]), park([-1094.7, 956.7])]
+/** a park point (x, z) in frame E (u, v) */
+const toE = ([x, z]: V2): V2 => [x * E.u[0] + z * E.u[1], x * E.v[0] + z * E.v[1]]
 /** the frame-E point on the promenade's edge at v */
 function promenadeAt(v: number): V2 {
-  const toE = ([x, z]: V2): V2 => [x * E.u[0] + z * E.u[1], x * E.v[0] + z * E.v[1]]
   const [p, q] = PROMENADE.map(toE) as [V2, V2]
   const t = (v - p[1]) / (q[1] - p[1])
   return [p[0] + (q[0] - p[0]) * t, v]
 }
+/** where the line from a along d meets the promenade's edge (frame E) */
+function promenadeCross(a: V2, d: V2): V2 {
+  const [p, q] = PROMENADE.map(toE) as [V2, V2]
+  const e: V2 = [q[0] - p[0], q[1] - p[1]]
+  const s = ((p[0] - a[0]) * e[1] - (p[1] - a[1]) * e[0]) / (d[0] * e[1] - d[1] * e[0])
+  return [a[0] + d[0] * s, a[1] + d[1] * s]
+}
 
+/** the lawn's kerb before the lettered wall (w01: it leaves the wall 10 m past the portal and runs out to the promenade,
+ *  the walk south of it): its start, 0.3 m off the wall, and its direction */
+const KERB = { at: [PORTAL.u1 + 11, SIGN_WING.v1 + 0.3] as V2, d: [0.9, 0.432] as V2 }
+/** the pitcher's bed of grey stones (w01, w06): under the arch along the south pier from the glass to the front, and out
+ *  past the front along the walk's south side (the style lays it, as two quads; the forecourt leaves it out) */
+export const BED: V2[][] = [
+  [[PORTAL.glass + 0.3, 27.8], [PORTAL.u1, 28.45], [PORTAL.u1, PORTAL.v1 - PORTAL.pier - 0.1], [PORTAL.glass + 0.3, PORTAL.v1 - PORTAL.pier - 0.1]],
+  [[PORTAL.u1, 28.45], [94, 29.4], [94, 36.9], [PORTAL.u1, 36.9]],
+]
+
+/** the forecourt: from the glass front under the arch (0.3 m off the reveal) out along the lettered wall to the lawn's
+ *  kerb, along the kerb to the promenade, down the promenade's edge, back along the bed's edges (8–10 cm off them) */
 function forecourt(): Part[] {
-  const tuck = PORTAL.v1 - 0.3
-  const e1 = promenadeAt(33.5)
-  const e2 = promenadeAt(39)
-  const outline: V2[] = [
-    E.at(67.5, tuck), E.at(PORTAL.u1, tuck), E.at(PORTAL.u1 + 0.3, 30.5), E.at(96, 31.5), E.at(e1[0], e1[1]), E.at(e2[0], e2[1]), E.at(82, 39.5), E.at(67.5, 37),
-  ]
-  return [paint(floor('plaza-diamante', 'G1', 'concrete', outline, PAVE), PAINT.pave), ...berms()]
+  const g = PORTAL.glass + 0.3
+  const k1 = promenadeCross(KERB.at, KERB.d)
+  const outline: V2[] = [[g, SIGN_WING.v1 + 0.3], KERB.at, k1, promenadeAt(37), [94.1, 37], [94.1, 29.3], [g, 27.7]]
+  return [paint(floor('plaza-diamante', 'G1', 'concrete', outline.map(([u, v]) => E.at(u, v)), PAVE), PAINT.pave), ...berms()]
 }
 
 /** a lawn berm: its outline (frame E) and the plane through three of its points at heights over the ground */
@@ -294,22 +323,17 @@ function berm(id: string, outline: V2[], plane: [number, number, number][]): Slo
   return paint({ kind: 'slope', id, group: 'G1', role: 'green', outline: outline.map(([u, v]) => E.at(u, v)), plane: P, holes: [] }, PAINT.green)
 }
 
-/** the lawn berms (w01): one before the lettered wall, low (30 cm) on the forecourt's edge (8 cm off it) rising toward
- *  the tip against the wall (its back edge 30 cm into the wall); one before the low bays west of the portal, 2.2 m
- *  against them (30 cm into them), down to 30 cm at its front, clear of the tall Mitras block's east wall, behind the
- *  pitcher's bed (w01: only sky and this berm west of the portal) */
+/** the lawn berms (w01): one before the lettered wall, between it (its back edge 30 cm into the wall) and the kerb (9 cm
+ *  off the forecourt), 30 cm high on the kerb rising to 1.6 m against the wall's east end; one before the low bays west
+ *  of the portal, 2.2 m against them (30 cm into them and into the portal's west face), down to 30 cm at its front,
+ *  clear of the tall Mitras block's east wall */
 function berms(): Slope[] {
-  const [f, t] = [SIGN_WING.from, SIGN_WING.to]
-  const L = Math.hypot(t[0] - f[0], t[1] - f[1])
-  const d: V2 = [(t[0] - f[0]) / L, (t[1] - f[1]) / L]
-  const n: V2 = [-d[1], d[0]]
-  const face = (s: number): V2 => [f[0] + d[0] * s + n[0] * (SIGN_WING.w / 2 - 0.3), f[1] + d[1] * s + n[1] * (SIGN_WING.w / 2 - 0.3)]
-  const [b1, b2] = [face(4.5), face(22)]
-  // the forecourt's north edge (82.3, 30.5) → (96, 31.5) → its corner on the promenade at v 33.5, 8 cm north of it
-  const edge = (u: number): V2 => (u <= 96 ? [u, 30.5 + (u - 82.3) / 13.7 - 0.08] : [u, 31.5 + ((u - 96) * 2) / (promenadeAt(33.5)[0] - 96) - 0.08])
-  const sign = berm('berma-letrero', [b1, b2, edge(107), edge(96), edge(b1[0])], [[...edge(b1[0]), 0.3], [...b1, 0.45], [...b2, 1.4]])
-  // (to the portal's west pier, 30 cm into it, short of the forecourt's corner tucked under it and of the pitcher's bed)
-  const BAY_BERM: V2[] = [[42.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, PORTAL.v1 - 0.36], [67.44, PORTAL.v1 - 0.36], [67.44, 30.3], [60.4, 30.3], [60.4, 31.5], [41.2, 31.5]]
+  const k1 = promenadeCross(KERB.at, KERB.d)
+  const off = (q: V2): V2 => [q[0], q[1] - 0.09]
+  const along = (s: number): V2 => off([KERB.at[0] + KERB.d[0] * s, KERB.at[1] + KERB.d[1] * s])
+  const back = SIGN_WING.v1 - 0.3
+  const sign = berm('berma-letrero', [[KERB.at[0] + 0.2, back], [SIGN_WING.u1 + 0.3, back], off(k1), along(0.9)], [[...along(0.9), 0.3], [...off(k1), 0.3], [SIGN_WING.u1 + 0.3, back, 1.6]])
+  const BAY_BERM: V2[] = [[42.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, BAY.v1 - 0.3], [PORTAL.u0 + 0.3, 31.5], [41.2, 31.5]]
   const bays = berm('berma-bahias', BAY_BERM, [[42.3, BAY.v1 - 0.3, 2.2], [60.4, BAY.v1 - 0.3, 2.2], [60.4, 31.5, 0.3]])
   return [sign, bays]
 }
@@ -413,7 +437,7 @@ export function insideFootprint(parts: Part[]): string[] {
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'plaza-circular', 'torre-oeste', 'boveda-oeste', 'nave', 'ala-norte', 'ala-norte-m', 'mitras-1', 'mitras-2', 'ala-jardin', 'bahia-1', 'bahia-2', 'bahia-3',
-  'ala-este', 'portal-pilar-o', 'portal-pilar-e', 'portal-cabeza', 'portal-vidrio', 'ala-letrero', 'sign-salon', 'chimenea', 'mirador-punta', 'plaza-diamante',
+  'ala-este', 'portal-pilar-n', 'portal-pilar-s', 'portal-cabeza', 'portal-vidrio', 'ala-letrero', 'sign-salon', 'chimenea', 'mirador-punta', 'plaza-diamante',
 ]
 
 /** the landmark's spec for the kit's checkBlueprint: all its groups, its site (the round plaza to the forecourt), its own

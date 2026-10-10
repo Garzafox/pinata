@@ -162,3 +162,43 @@ Styling showed the blueprint wrong against w01 (images/salon/L-vs-w01.png), so t
 
 Still open: from w01's spot the east wing (E u 75…91) is hidden behind the portal, while w01 shows its arched high end
 right of the portal over the lettered wall; it may stand further east toward the tip than the satellite read gave.
+
+## Round 3 (the user's marks, 2026-10-10)
+
+The user marked w01 against a render (images/salon/user-markup-01-portal-lettering.webp): the portal's opening far too
+narrow (it spans nearly the whole broad block in w01), and the lettering too small on too short a wall. Re-reading w01
+against the satellite settled more than the marks:
+
+1. **The portal faces east-north-east, up the forecourt** (rounds 1–2 had it facing south-south-east). In w01 the
+   portal's front and the lettered wall meet in a hollow corner at the north pier, one receding, the other coming toward
+   the camera, which a south-facing front continued by the wall can't give; the satellite's diamond walk runs along the
+   run from the promenade to the red portal block's east end (u ≈ 80), the lawn wedge north of it before the long pale
+   strip (the lettered wing's top, v 13–18.5); from there the chimney and the east wing stand right of the portal over
+   the wall, as in w01. The block is now u 63–79, v 14.4–33.2 (18.8 m wide, 17.5 m high: w01 reads it a little wider
+   than tall), its piers 1.6 m (8 % each, w01), so the opening is **15.6 m** (it was 11 m); the arch springs at 13.4 m
+   and crowns at 15.4 m (w01: a flat segment), the soffit 7.8 m deep to the glass front 8 m back. The north pier stands
+   behind the lettered wall's face, so the wall's face runs on under the arch as the north reveal (its tall dark door,
+   w01). The glass front got w01's **strong mezzanine transom** at 7.6 m (a deep dark band, the user's bar), lighter
+   transoms at 4.5 and 11.2 m, six black mullions up to the arch, the canopy over the doors at 3.8 m.
+2. **The lettered wing** runs along the run from the portal's north pier to the tip (u 79–106, v 11.5–16), 7.5 m high;
+   the letters are a 15 × 2.8 m print (two lines, about as long as the portal is wide), 1.6–4.4 m up, starting 1.8 m
+   past the pier; a lawn berm before it from 11 m past the portal to the promenade, the walk south of it.
+3. **The east wing** keeps its quarter vault rising east but runs on to u 99 (the satellite's red vault is u 75–91; w01
+   puts the arched high end 20 m east of the portal's front), 8.6 m at its foot over the wall to 15 m at its high east
+   wall, which carries w01's big segmental arched window (10 m); the canal gable keeps w02's tall arched window, the
+   south gable is plain over the wall. The mirador moved east with it (centre E(99, 6), r 6).
+4. **The south bays** are 13, 14 and 15 m again (round 1): round 2 lowered them only because w01 seemed to show nothing
+   west of the portal's front; with the portal facing the forecourt they stand behind it from there, and the satellite's
+   shadows and w05's tall block behind the roof garden say they're tall. A link block (7 m) fills the slot between the
+   garden wing and the portal's north pier.
+5. The forecourt runs from the glass under the arch out to the promenade; the pitcher's bed of grey stones lies under the
+   arch along the south pier and out along the walk's south side, the statue on it 1.6 m out from the front.
+
+The re-shot pair is `L-vs-w01.png` (camera E(104, 1.6, 36) → E(80, 0.2, 16), fov 102, the stage's view 1 now from there);
+the marked spots close: `L-r3-portal.png`, `L-r3-lettering.png`. The user's old camera (south-west of the old portal)
+now looks at the portal block's south side.
+
+Still open: w01's lettered wall reads nearly parallel to the picture while the portal's front recedes hard, so the
+corner may be wider than the right angle built here, or the wall's top may fall toward the tip (the cycad on the berm
+makes the wall look only 2–3 m high at w01's right edge); a photo from the forecourt's east end or along the wall would
+settle it. The east wing's extra 8 m east is w01's against the satellite's.

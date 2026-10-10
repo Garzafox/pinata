@@ -84,12 +84,12 @@ export const HEIGHT = 28
  *  canal side (north) and the east tip toward the garden */
 export const GARDEN_VIEW: V2 = [-ORIGIN[0], -ORIGIN[1]]
 
-/** the stage's camera position and target per view: at the portal from the forecourt (the south-east), as w01 and the
- *  MiLB photo take it; across the canal from the north-north-west at the whole canal front, as the FAHHO aerial (w05)
+/** the stage's camera position and target per view: at the portal from the forecourt by the promenade (east-north-east
+ *  of it, looking west-south-west up the walk), as w01 takes it (its camera read off w01 against the satellite); across the canal from the north-north-west at the whole canal front, as the FAHHO aerial (w05)
  *  and the Commons canal photos (w02, w03); from the garden; and a drone straight down with north up over the whole
  *  site, to lay over the satellite */
 export const CAMERAS: StageViews = {
-  close: { cam: E.at3(60, 1.7, 56), target: E.at3(75, 9, 27) },
+  close: { cam: E.at3(104, 1.6, 36), target: E.at3(80, 6, 16) },
   mid: { cam: [-40, 60, -170], target: [0, 8, 0] },
   far: { cam: [GARDEN_VIEW[0], 4, GARDEN_VIEW[1]], target: [0, 10, 0] },
   drone: { cam: [10, 240, 1], target: [10, 0, 0] },

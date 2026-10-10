@@ -26,6 +26,7 @@ import { hallSection, hallW } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
 import { type Box, type Canopy, type Deck, type Hall, type Part, ROLES, type Role, type Sign, type Slope, type V2, type V3, type Vessel } from '../../../kit/parts'
 import { type Sheet, add, cross, len, lerp, mul, norm, sub } from '../../../kit/sheet'
+import { BED, PORTAL } from '../../blueprint'
 import { E, type Frame, M, W } from '../../info'
 import { INK, PAINT, type Paint } from './paint'
 
@@ -389,21 +390,25 @@ function boxStyled(s: Sheets, p: Box, look: BoxLook) {
 }
 
 /** the portal's deep segmental arch (w01, w06): nearly the block's whole width between its thin piers, under the head
- *  (14.6 m), springing at SPRING from the piers; its spandrels on the front, its soffit running back to just short of
- *  the glass front */
-const ARCH = { spring: 12.6, n: 8, front: 30, back: 24.2 }
-function portalArch(s: Sheets, head: Box) {
-  const yaw = yawOf(head)
-  const crown = head.at[1]
-  const half = head.size[0] / 2
+ *  (15.4 m), springing at `spring` from the piers (w01: a flat segment, 2 m of rise over 15.8 m); its spandrels on the
+ *  front (the head's +x side, facing up the forecourt), its soffit running back to 10 cm short of the glass front */
+const ARCH = { spring: 13.4, n: 10, deep: PORTAL.u1 - PORTAL.glass - 0.2 }
+/** the arch's curve (s across from the axis → y), for an opening `half` wide under `crown` */
+function archCurve(half: number, crown: number) {
   const rise = crown - ARCH.spring
   const R = (half * half + rise * rise) / (2 * rise)
   const yc = crown - R
-  const a = Math.asin(half / R)
-  const front = boxSides(head)['+z']
+  return { R, yc, a: Math.asin(half / R), at: (u: number) => yc + Math.sqrt(R * R - u * u) }
+}
+function portalArch(s: Sheets, head: Box) {
+  const yaw = yawOf(head)
+  const crown = head.at[1]
+  const half = head.size[2] / 2
+  const { R, yc, a } = archCurve(half, crown)
+  const front = boxSides(head)['+x']
   // a point on the arch's front plane (s across from the axis, y up from the ground), `back` metres behind it
   const F = (u: number, y: number, back = 0) => add(front.F(u, y - crown), mul(front.out, -back))
-  const deep = ARCH.front - ARCH.back
+  const deep = ARCH.deep
   const pts: V2[] = Array.from({ length: ARCH.n + 1 }, (_, k) => {
     const t = -a + (2 * a * k) / ARCH.n
     return [R * Math.sin(t), yc + R * Math.cos(t)]
@@ -414,6 +419,35 @@ function portalArch(s: Sheets, head: Box) {
     const mid: V2 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]
     s.paper.use(PAINT.soffit, yaw).face([F(p0[0], p0[1]), F(p1[0], p1[1]), F(p1[0], p1[1], deep), F(p0[0], p0[1], deep)], sub(F(0, yc), F(mid[0], mid[1])))
   }
+}
+
+/** the glass front (w01): it fills the opening up to the arch (the soffit hides its corners), facing up the forecourt:
+ *  the doors' darker band at its foot under the black canopy, the tall panes over it, the strong mezzanine transom a
+ *  little over half its height (the user's mark), lighter transoms over the canopy and near the top, black mullions
+ *  standing 8 cm proud up to the arch (lean: one bar each) */
+const GLASS = { doors: 3.8, transom: 7.6, lines: [4.5, 11.2], mullions: 6 }
+function portalGlass(s: Sheets, p: Box) {
+  const f = boxSides(p)['+x']
+  const h = p.size[1]
+  const yaw = yawOf(p)
+  const D = GLASS.doors
+  s.glass.role('glass').use(PAINT.doors, yaw).face([f.F(-f.half, 0), f.F(f.half, 0), f.F(f.half, D), f.F(-f.half, D)], f.out)
+  s.glass.use(PAINT.portalGlass, yaw).face([f.F(-f.half, D), f.F(f.half, D), f.F(f.half, h), f.F(-f.half, h)], f.out)
+  const o = f.out
+  const out = (q: V3, d: number) => add(q, o, d)
+  s.metal.role('steel').use(PAINT.dark, yaw)
+  // the canopy over the doors, 0.5 m deep
+  s.metal.bar(out(f.F(-f.half + 0.15, D + 0.15), 0.32), out(f.F(f.half - 0.15, D + 0.15), 0.32), 0.5, 0.3, o)
+  // the mezzanine's transom, a deep dark band; the lighter transoms
+  s.metal.bar(out(f.F(-f.half, GLASS.transom), 0.2), out(f.F(f.half, GLASS.transom), 0.2), 0.4, 0.5, o)
+  for (const y of GLASS.lines) s.metal.bar(out(f.F(-f.half, y), 0.06), out(f.F(f.half, y), 0.06), 0.12, 0.14, o)
+  // the mullions, from the canopy up to the arch's curve (the glass's own grid draws the panes between them)
+  const curve = archCurve(f.half + 0.1, p.at[1] + h + 0.1)
+  for (let k = 1; k <= GLASS.mullions; k++) {
+    const sk = -f.half + (2 * f.half * k) / (GLASS.mullions + 1)
+    s.metal.bar(out(f.F(sk, D + 0.3), 0.06), out(f.F(sk, curve.at(sk) - p.at[1] - 0.1), 0.06), 0.12, 0.12, o)
+  }
+  s.metal.role(p.role)
 }
 
 function box(s: Sheets, p: Box) {
@@ -450,25 +484,18 @@ function box(s: Sheets, p: Box) {
       return
     }
     case id === 'portal-cabeza':
-      boxStyled(s, p, { under: PAINT.soffit, skip: ['+x', '-x'] })
+      // (its sides lie in the piers; its front over the arch and its west face show)
+      boxStyled(s, p, { under: PAINT.soffit, skip: ['+z', '-z'] })
       return portalArch(s, p)
     case id === 'portal-cuerpo':
-      // under the head, between the piers, behind the glass: only its north wall shows, over the garden wing and the
-      // east wing's low side
-      return boxStyled(s, p, { skip: ['+x', '-x', '+z'], top: 'none' })
-    case id === 'portal-vidrio': {
-      // the glass front alone (its back is the lobby's), filling the opening up to the arch: the doors' darker band
-      // at its foot, the tall panes over it, the black canopy between them (w01)
-      const f = boxSides(p)['+z']
-      const h = p.size[1]
-      const DOORS = 3.2
-      s.glass.role('glass').use(PAINT.doors, yawOf(p)).face([f.F(-f.half, 0), f.F(f.half, 0), f.F(f.half, DOORS), f.F(-f.half, DOORS)], f.out)
-      s.glass.use(PAINT.portalGlass, yawOf(p)).face([f.F(-f.half, DOORS), f.F(f.half, DOORS), f.F(f.half, h), f.F(-f.half, h)], f.out)
-      const o = f.out
-      s.metal.role(p.role === 'glass' ? 'steel' : p.role).use(PAINT.dark, yawOf(p)).bar(add(f.F(-f.half + 0.15, DOORS + 0.15), o, 0.32), add(f.F(f.half - 0.15, DOORS + 0.15), o, 0.32), 0.5, 0.3, o)
-      s.metal.role(p.role)
-      return
-    }
+      // the lobby, between the piers, under the head, behind the glass: only its west wall shows, over the bays
+      return boxStyled(s, p, { skip: ['+x', '+z', '-z'], top: 'none' })
+    case id === 'portal-vidrio':
+      return portalGlass(s, p)
+    case id === 'portal-pilar-n':
+      // the north pier: its inner face is the arch's north reveal, the lettered wall's plane run on under the arch,
+      // a tall dark door in it 3 m in from the front (w01)
+      return boxStyled(s, p, { top: PAINT.coping, openings: { '+z': [{ s0: p.size[0] / 2 - 3.7, s1: p.size[0] / 2 - 2.3, y0: 0, y1: 3.6, paint: PAINT.dark }] } })
     case id.startsWith('portal-pilar'):
       return boxStyled(s, p, { top: PAINT.coping })
     case id === 'ala-letrero':
@@ -500,9 +527,10 @@ const LOOKS: Record<string, HallLook> = {
   'mitras-1': { roof: PAINT.vault },
   // the tall block's canal wall: a scatter of perforations over two small windows (w02)
   'mitras-2': { roof: PAINT.vault, wall: (k) => (k > 0 ? [win(-3.5, 1.4, 3.0, 5.2), win(6.5, 1.4, 3.0, 5.2)] : []), voids: [-6.5, 4.5, 9.5, 15.5] },
-  // the east wing, its vault rising east: a tall arched window under the vault's high end in each gable, the south one
-  // over the lettered wall (w01, w06), the canal one (w02); (s runs from the high side on the south gable, +x east)
-  'ala-este': { roof: PAINT.vault, gable: (e) => archWin(e * 4.6, 3.6, 4.0, 10.0, 1.8) },
+  // the east wing, its vault rising east: its high east wall over the tip carries the big segmental arched window seen
+  // over the lettered wall from the forecourt (w01, round 3), the canal gable a tall arched window under the high end
+  // (w02); the south gable plain brick over the lettered wall (w01)
+  'ala-este': { roof: PAINT.vault, wall: (k) => (k > 0 ? archWin(0, 10, 4.5, 10.5, 3) : []), gable: (e) => (e < 0 ? archWin(-8.2, 3.6, 3.5, 9.0, 1.8) : []) },
 }
 
 function hall(s: Sheets, p: Hall) {
@@ -664,13 +692,14 @@ function diamonds(s: Sheets, p: Deck) {
   const hi = [Math.max(...poly.map((q) => q[0])), Math.max(...poly.map((q) => q[1]))]
   const y = p.y + LIFT
   const h = DIAMOND / 2
-  // centred on the portal's axis (u 75), the first row's points on the forecourt's back edge
+  // centred on the portal's axis (v at the opening's middle), the first column's points on its front
+  const axis = (PORTAL.v0 + PORTAL.v1) / 2
   s.inlay.use(PAINT.diamond, E.yaw + Math.PI / 4)
-  for (let i = Math.floor((lo[0]! - 75) / DIAMOND) - 1; i <= Math.ceil((hi[0]! - 75) / DIAMOND) + 1; i++) {
-    for (let j = -1; j <= Math.ceil((hi[1]! - 30) / DIAMOND) + 1; j++) {
+  for (let i = Math.floor((lo[0]! - PORTAL.u1) / DIAMOND) - 1; i <= Math.ceil((hi[0]! - PORTAL.u1) / DIAMOND) + 1; i++) {
+    for (let j = Math.floor((lo[1]! - axis) / DIAMOND) - 1; j <= Math.ceil((hi[1]! - axis) / DIAMOND) + 1; j++) {
       // every other square of the turned grid: the brick diamonds meet the concrete ones at their points
-      const cu = 75 + i * DIAMOND
-      const cv = 30 + j * DIAMOND
+      const cu = PORTAL.u1 + i * DIAMOND
+      const cv = axis + j * DIAMOND
       const d: V2[] = [[cu, cv - h], [cu + h, cv], [cu, cv + h], [cu - h, cv]]
       for (const t of tris) {
         const piece = clipTri(d, t)
@@ -691,14 +720,12 @@ function deck(s: Sheets, p: Deck) {
 
 // ── vessels ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** the pitcher's bed of grey stones (w01, w06): west of the walk, from the bays' corner to the forecourt's edge */
-const BED: V2[] = [[60.6, 30.6], [67.2, 30.6], [67.2, 37.8], [60.6, 38.6]]
-
 function vessel(s: Sheets, p: Vessel) {
   const yaw = yawOf(p)
   if (p.id === 'estatua-pitcher') {
     laid(s.paper, p, PAINT.stone, yaw)
-    s.ground.use(PAINT.gravel, yaw).face(BED.map(([u, v]) => E.at3(u, 0.05, v)), UP)
+    // his bed (the blueprint's BED, under the arch and out along the walk), 5 cm over the ground
+    for (const q of BED) s.ground.use(PAINT.gravel, yaw).face(q.map(([u, v]) => E.at3(u, 0.05, v)), UP)
     return
   }
   // the mirador: its brick drum and its paved top
