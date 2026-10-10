@@ -49,6 +49,9 @@ export interface InteriorBuilt extends BuildingBuilt {
     /** a ceiling or roof (its underside's height, m): hidden while the camera is higher than this, and it casts no sun
      *  shadow (the sun lights the rooms as if through it) */
     ceiling?: number
+    /** false: it casts no sun shadow (a roof's trusses, or what hangs from them, that would stripe the floor) */
+    shadow?: boolean
+    /** it turns (the spin contract, ../types.ts); a ceiling may turn too */
     spin?: Spin
   })[]
 }

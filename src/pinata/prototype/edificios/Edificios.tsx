@@ -348,8 +348,10 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
     return g
   }, [])
   const rides = useMemo(() => new Rides(walker, gardener), [walker, gardener])
-  // inside, the gardener starts just inside the way in; outside, back where it stood on the stage
-  useEffect(() => {
+  // inside, the gardener starts just inside the way in; outside, back where it stood on the stage. Set while rendering,
+  // not in an effect: the walk layer is in the canvas's own React root, whose effects can run before this page's, and
+  // it places its walker where the gardener stands when its colliders are in
+  useMemo(() => {
     if (inside && !interior) return
     const at = inside && interior ? interior.spawn.at : ([8, 0, 40] as const)
     gardener.pos.set(at[0], at[1], at[2])
@@ -446,7 +448,7 @@ export function Edificios({ building, variant, time, look: initialLook, intro: i
         {inside && inner && (
           <group key={`inside-${building}`} userData={{ perf: 'interior' }}>
             {inner.meshes.map((m, k) =>
-              m.ceiling !== undefined ? <Ceiling key={k} mesh={m} /> : spun(m, k, <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow />),
+              spun(m, k, m.ceiling !== undefined ? <Ceiling key={k} mesh={m} /> : <mesh key={k} geometry={m.geometry} material={m.material} castShadow={m.shadow !== false} receiveShadow />),
             )}
           </group>
         )}
