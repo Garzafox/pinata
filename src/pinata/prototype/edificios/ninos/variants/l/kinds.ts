@@ -6,8 +6,8 @@
 // are set 8 cm back into reveals. Everything laid over a wall (pilasters, mouldings, heads and sills, the louvres'
 // frames, the entrance's mullions) stands proud of it as a solid, sunk 2 cm into what carries it.
 //   halls      the nave: its long walls in bays (pilasters 12 cm proud, an arched timber door or arched window a bay;
-//              none behind the louvres), its gables (one symmetric triangle each, w01) with their pediment's raking
-//              mouldings and eave lines, the east gable's big arched doorway; the clerestory monitor on the ridge, its
+//              none behind the louvres), its gables (one symmetric triangle each, w01), the east gable's big arched
+//              doorway; the clerestory monitor on the ridge, its
 //              glass walls and gabled ends on the mirror paper from where they come out of the roof; the annex in white
 //              render with its own little roof (two slabs in the browner sheet paper)
 //   canopies   the roof sheets as slabs in the corrugated paper (../l.ts roofPaper); the Muscera's red awning
@@ -15,6 +15,7 @@
 //              yellow frame as solid members (the fascia, the posts, the transom ring); the louvres: slat paper in a
 //              yellow frame; the Muscera's stucco block with its two rows of recessed windows, the shop's glass, the
 //              brown heads and sills, the coping; its cornice; the dark portal; the grey plant; the hedge
+//   beams      the gables' pediment mouldings (the blueprint's): pale bars, lit on top, shadowed under
 //   decks      the Muscera's grey membrane roof; the paving's pale squares, their terracotta bands 6 cm proud on the
 //              next depth layer
 //   signs      crisp prints (./prints)
@@ -25,7 +26,7 @@ import { hallSection, hallW } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
 import { type Box, type Canopy, type Deck, type Hall, type Part, ROLES, type Sign, type V2, type V3 } from '../../../kit/parts'
 import { type Sheet, add, cross, len, mul, sub } from '../../../kit/sheet'
-import { BLOCK, ENTRANCE_OUT, NAVE, roofAt } from '../../blueprint'
+import { BLOCK, ENTRANCE, ENTRANCE_OUT, NAVE, roofAt } from '../../blueprint'
 import { type Frame, MUSCERA, NINOS } from '../../info'
 import { PAINT, type Paint } from './paint'
 import { printFace } from './prints'
@@ -253,38 +254,24 @@ function longOpenings(k: 1 | -1): Opening[] {
   return out
 }
 
-/** the mouldings' section: 12 cm tall, 10 cm deep, 8 cm proud (sunk 2 cm) */
-const MOULD = { w: 0.12, d: 0.1, c: 0.03 }
-/** the eave line across a gable, and how far under the roof's line the raking mouldings run */
-const EAVE_LINE = 5.95
-const RAKE_DROP = 0.3
-
-/** a moulding bar on the gable at u = k·L from (v0, y0) to (v1, y1) */
-function gableBar(s: Sheets, k: number, v0: number, y0: number, v1: number, y1: number) {
-  const u = k * (L + MOULD.c)
-  s.paper.bar(NINOS.at3(u, y0, v0), NINOS.at3(u, y1, v1), MOULD.d, MOULD.w, mul(U, k))
-}
-
-/** a gable's pediment (w01, the user's round-3 mark): the eave line from each corner to whatever stands on it (the
- *  entrance's frame on the west, the annex on the east), and the two raking mouldings under the roof's edge from the eave
- *  line up to the apex over the ridge, one symmetric triangle */
-function gableMouldings(s: Sheets, k: 1 | -1) {
-  s.paper.use(PAINT.moulding, FRAME)
-  // where the raking lines meet the eave line, either side
-  const vm = H - (EAVE_LINE + RAKE_DROP - NAVE.eaves) / ((NAVE.ridge - NAVE.eaves) / H)
-  const r = (v: number) => roofAt(v) - RAKE_DROP
-  if (k < 0) {
-    // the west: either side of the entrance's frame (its posts at 2.62 m either side of its middle, v −2.2)
-    gableBar(s, k, -H + 0.05, EAVE_LINE, -2.2 - 2.62, EAVE_LINE)
-    gableBar(s, k, -2.2 + 2.62, EAVE_LINE, H - 0.05, EAVE_LINE)
-  } else {
-    // the east: from the north corner into the annex's north wall (v 4.4)
-    gableBar(s, k, -H + 0.05, EAVE_LINE, 4.45, EAVE_LINE)
-  }
-  gableBar(s, k, -vm, EAVE_LINE, 0, r(0))
-  // the south rake: down to the eave line on the west; on the east it stops short of the annex's roof
-  const end = k < 0 ? vm : 4.3
-  gableBar(s, k, 0, r(0), end, k < 0 ? EAVE_LINE : r(end))
+/** a pediment moulding (the blueprint's beam on a gable, its width out of the wall, its depth across it), stepped
+ *  inside that envelope as w01's double line reads: a pale band over its top two thirds, standing its full width out,
+ *  and a darker fillet under it, 6 cm proud (each sunk with the beam into the wall) */
+function moulding(s: Sheets, p: Part & { kind: 'beam' }) {
+  const out = p.id.startsWith('pediment-w') ? mul(U, -1) : U
+  const ax = sub(p.to, p.from)
+  // across the bar in the wall's plane, pointing down
+  let down = cross(out, ax)
+  down = mul(down, (down[1] > 0 ? -1 : 1) / len(down))
+  const band = p.depth * 0.68
+  const fillet = p.depth - band
+  const shift = (q: V3, d: number, o: number): V3 => add(add(q, down, d), out, o)
+  const up = -(p.depth - band) / 2
+  s.paper.use(PAINT.moulding, FRAME).bar(shift(p.from, up, 0), shift(p.to, up, 0), p.width, band, out)
+  // the fillet: from the wall's plane (the beam's back) half the bar's width out
+  const fw = p.width * 0.58
+  const fo = -p.width / 2 + fw / 2
+  s.paper.use(PAINT.mouldingShade, FRAME).bar(shift(p.from, (p.depth - fillet) / 2, fo), shift(p.to, (p.depth - fillet) / 2, fo), fw, fillet, out)
 }
 
 /** a pilaster on the long wall v = k·H at u = c */
@@ -310,7 +297,6 @@ function nave(s: Sheets) {
     const F = (a: number, y: number) => P(k * L, y, a)
     const openings = k > 0 ? east : []
     wallFace(s, [[-H, 0], [H, 0], [H, eaves], [0, ridge], [-H, eaves]], F, mul(U, k), openings)
-    gableMouldings(s, k)
   }
 }
 
@@ -427,17 +413,19 @@ function entranceFrame(s: Sheets, p: Box) {
   const m = s.metal.use(PAINT.yellow, FRAME)
   const half = 2.55
   // the fascia: 14 cm in front of the glass (4 cm before the posts), into the gable
-  cuboid(m, P, U, V, [front - 0.14, W + 0.05], [6.25, e.y[1]], [vc - 2.75, vc + 2.75], ['+a'])
+  const top = e.y[1]
+  const [t0, t1] = ENTRANCE.transom
+  cuboid(m, P, U, V, [front - 0.14, W + 0.05], [ENTRANCE.glass - 0.1, top], [vc - 2.75, vc + 2.75], ['+a'])
   for (const k of [-1, 1]) {
     const v: V2 = k < 0 ? [vc - half - 0.18, vc - half + 0.04] : [vc + half - 0.04, vc + half + 0.18]
     // the front post round the glass's corner, the back post sunk into the gable, both up into the fascia
-    cuboid(m, P, U, V, [front - 0.1, front + 0.1], [0, 6.4], v, ['+y', '-y'])
-    cuboid(m, P, U, V, [W - 0.22, W + 0.05], [0, 6.4], v, ['+a', '+y', '-y'])
+    cuboid(m, P, U, V, [front - 0.1, front + 0.1], [0, top - 0.2], v, ['+y', '-y'])
+    cuboid(m, P, U, V, [W - 0.22, W + 0.05], [0, top - 0.2], v, ['+a', '+y', '-y'])
     // the side transom, between them
-    cuboid(m, P, U, V, [front + 0.1, W - 0.22], [3.15, 3.4], k < 0 ? [vc - half - 0.1, vc - half + 0.1] : [vc + half - 0.1, vc + half + 0.1], ['+a', '-a'])
+    cuboid(m, P, U, V, [front + 0.1, W - 0.22], [t0, t1], k < 0 ? [vc - half - 0.1, vc - half + 0.1] : [vc + half - 0.1, vc + half + 0.1], ['+a', '-a'])
   }
   // the front transom, between the front posts
-  cuboid(m, P, U, V, [front - 0.1, front + 0.1], [3.15, 3.4], [vc - half + 0.04, vc + half - 0.04], ['+a', '-d', '+d'])
+  cuboid(m, P, U, V, [front - 0.1, front + 0.1], [t0, t1], [vc - half + 0.04, vc + half - 0.04], ['+a', '-d', '+d'])
 }
 
 /** a louvre (w01, u10): its face in the slat paper, its edges and a 10 cm yellow frame 6 cm proud of the face round it;
@@ -651,6 +639,8 @@ function style(s: Sheets, p: Part) {
       return deck(s, p)
     case 'sign':
       return sign(s, p)
+    case 'beam':
+      return moulding(s, p)
     default:
       return laid(s.paper, p, PAINT.brick)
   }

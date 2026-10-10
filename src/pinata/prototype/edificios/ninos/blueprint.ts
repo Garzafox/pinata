@@ -37,7 +37,7 @@
 // the plaza.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
 import { distanceTo } from '../kit/geometry'
-import type { Box, Canopy, Deck, Hall, Part, Sign, V2, V3 } from '../kit/parts'
+import type { Beam, Box, Canopy, Deck, Hall, Part, Sign, V2, V3 } from '../kit/parts'
 import { MUSCERA, NINOS, ORIGIN, type Frame, park, yawZ } from './info'
 
 /** the landmark's groups (the anatomy's parts) */
@@ -67,6 +67,14 @@ export const MONITOR = { setback: 7.2, half: 2, eaves: 9.45, ridge: 10.2 } as co
 export const BLOCK = { length: 34, width: 13.7, height: 8.4, cornice: { y0: 7.55, y1: 7.95, out: 0.25 } } as const
 /** how far the glazed entrance box stands out of the west gable (w01) */
 export const ENTRANCE_OUT = 1.8
+/** the entrance box's heights (w01: its frame's top just under the pediment's eave moulding, the sign's shapes clear
+ *  over it; round 2 had the frame 6.6 m, which hid the shapes from w01's eye): the glass's top, the frame's top, the
+ *  transom band between the storeys */
+export const ENTRANCE = { glass: 5.5, top: 5.75, transom: [2.8, 3.02] } as const
+/** the gables' pediment mouldings (w01: two raking mouldings under the roof's edge, a horizontal one across at the
+ *  eave line, closing the triangle round the sign): the eave moulding's middle, how far the rakes' middles run under
+ *  the roof's line, each bar's height and how far it stands proud (sunk SINK into the wall) */
+export const PEDIMENT = { eave: 5.95, drop: 0.3, tall: 0.16, proud: 0.12, sink: 0.02 } as const
 /** paving over the ground (10 cm) */
 const PAVE = 0.1
 /** the roof sheets: 6 cm over their slopes, 12 cm thick, 0.4 m past the eaves, 0.3 m past the gables (the monitor's
@@ -90,6 +98,7 @@ const PAINT = {
   units: '#d9dbdc',
   paving: '#d3c7b4',
   annex: '#e6e0d4',
+  moulding: '#efebe2',
 } as const
 /** a part with a massing tint */
 const paint = <T extends Part>(p: T, c: string): T => ({ ...p, paint: c })
@@ -160,8 +169,8 @@ function front(): Part[] {
   // standing 1.8 m out on the Papalote's plaza, its side glazing showing): its glass 0.1 m proud of its frame's front, the frame wider and taller round it; both 0.3 m
   // into the gable
   const vc = -2.2
-  out.push(paint(boxIn(NINOS, 'ninos-entrance', 'N2', 'glass', W - ENTRANCE_OUT, W + 0.3, vc - 2.55, vc + 2.55, 0, 6.35), PAINT.glass))
-  out.push(paint(boxIn(NINOS, 'ninos-entrance-frame', 'N2', 'accent', W - ENTRANCE_OUT + 0.1, W + 0.3, vc - 2.75, vc + 2.75, 0, 6.6), PAINT.yellow))
+  out.push(paint(boxIn(NINOS, 'ninos-entrance', 'N2', 'glass', W - ENTRANCE_OUT, W + 0.3, vc - 2.55, vc + 2.55, 0, ENTRANCE.glass), PAINT.glass))
+  out.push(paint(boxIn(NINOS, 'ninos-entrance-frame', 'N2', 'accent', W - ENTRANCE_OUT + 0.1, W + 0.3, vc - 2.75, vc + 2.75, 0, ENTRANCE.top), PAINT.yellow))
   // the yellow louvre panels, 0.1 m proud of their wall (their backs 0.05 m in): either side of the entrance on the
   // gable (w01), over the first three bays of the south side (u10) and the first bay of the north side (u05)
   const gable = (id: string, v0: number, v1: number) => paint(boxIn(NINOS, id, 'N2', 'accent', W - 0.1, W + 0.05, v0, v1, 1.2, 5.6), PAINT.yellow)
@@ -173,9 +182,33 @@ function front(): Part[] {
   // 5.2 m wide, 1.3 m north, which only fitted the lopsided gable)
   const [sx, sz] = NINOS.at(W, 0)
   out.push(paint({ kind: 'sign', id: 'ninos-sign', group: 'N2', role: 'white', text: 'NIÑOS CONARTE', at: [sx, 7.45, sz], yaw: yawZ([-NINOS.u[0], -NINOS.u[1]]), size: [3.8, 1.4] } satisfies Sign, PAINT.sign))
+  out.push(...pediment(-1), ...pediment(1))
   // the hedge along the south side's west half (u10), on the paving
   out.push(paint(boxIn(NINOS, 'ninos-hedge', 'N2', 'green', W + 1.5, W + 30, h + 0.15, h + 2.1, 0, 1.0), PAINT.hedge))
   return out
+}
+
+/** a gable's pediment (w01; the user's round-3 mark): the eave moulding across the gable at the eave line (on the
+ *  east from the north corner into the annex's north wall, v 4.4), and the two raking mouldings under the roof's edge
+ *  from it up to the apex over the ridge (on the east the south one stops short of the annex's roof). Pale bars
+ *  PEDIMENT.proud out of the gable, sunk PEDIMENT.sink into it */
+function pediment(k: 1 | -1): Beam[] {
+  const { eave, drop, tall, proud, sink } = PEDIMENT
+  const H = NAVE.width / 2
+  const side = k < 0 ? 'w' : 'e'
+  // the bars' middle plane, out of the gable u = k·L
+  const u = k * (NAVE.length / 2 + (proud - sink) / 2)
+  const at = (v: number, y: number) => NINOS.at3(u, y, v)
+  const rake = (v: number) => roofAt(v) - drop
+  // where the rakes meet the eave moulding
+  const vm = H - (eave + drop - NAVE.eaves) / ((NAVE.ridge - NAVE.eaves) / H)
+  const bar = (id: string, a: V3, b: V3): Beam => paint({ kind: 'beam', id: `pediment-${side}-${id}`, group: 'N2', role: 'white', from: a, to: b, width: proud + sink, depth: tall }, PAINT.moulding)
+  const southEnd = k < 0 ? vm : 4.3
+  return [
+    bar('eave', at(-H + 0.05, eave), at(k < 0 ? H - 0.05 : 4.45, eave)),
+    bar('rake-n', at(-vm, eave), at(0, rake(0))),
+    bar('rake-s', at(0, rake(0)), at(southEnd, k < 0 ? eave : rake(southEnd))),
+  ]
 }
 
 // ── M1 · the Muscera: the block ───────────────────────────────────────────────────────────────────────────────────
@@ -365,10 +398,44 @@ export function roofSheets(parts: Part[]): string[] {
   return out
 }
 
+/** the west gable's pediment (w01): its three mouldings there; the sign inside the triangle (its corners 4 cm or more
+ *  over the eave moulding and under the rakes); the entrance frame and the louvres under the eave moulding (4 cm or
+ *  more), so the sign's shapes show over the frame from w01's eye */
+export function pedimentRule(parts: Part[]): string[] {
+  const out: string[] = []
+  const { eave, drop, tall } = PEDIMENT
+  for (const id of ['eave', 'rake-n', 'rake-s']) if (!parts.some((p) => p.kind === 'beam' && p.id === `pediment-w-${id}`)) out.push(`pediment: pediment-w-${id} is missing`)
+  const bottom = eave - tall / 2
+  const sign = parts.find((p): p is Sign => p.kind === 'sign' && p.id === 'ninos-sign')
+  if (sign) {
+    const [, cv] = uvOf(sign.at[0], sign.at[2])
+    const [w, h] = sign.size
+    const y0 = sign.at[1] - h / 2
+    const y1 = sign.at[1] + h / 2
+    if (y0 < eave + tall / 2 + 0.04) out.push(`pediment: the sign's foot (${y0.toFixed(2)} m) isn't 4 cm over the eave moulding`)
+    for (const v of [cv - w / 2, cv + w / 2]) {
+      const rakeBottom = roofAt(v) - drop - tall / 2 / Math.cos(Math.atan((NAVE.ridge - NAVE.eaves) / (NAVE.width / 2)))
+      if (y1 > rakeBottom - 0.04) out.push(`pediment: the sign's corner at v ${v.toFixed(2)} (${y1.toFixed(2)} m) isn't 4 cm under the rake (${rakeBottom.toFixed(2)} m)`)
+    }
+  }
+  for (const p of parts) {
+    if (p.kind !== 'box' || !(p.id === 'ninos-entrance-frame' || p.id === 'ninos-entrance' || p.id.startsWith('louvre-w'))) continue
+    const top = p.at[1] + p.size[1]
+    if (top > bottom - 0.04) out.push(`pediment: ${p.id}'s top (${top.toFixed(2)} m) isn't 4 cm under the eave moulding (${bottom.toFixed(2)} m)`)
+  }
+  return out
+}
+/** a landmark-frame point in Niños' (u, v) */
+function uvOf(x: number, z: number): V2 {
+  const dx = x - NINOS.centre[0]
+  const dz = z - NINOS.centre[1]
+  return [dx * NINOS.u[0] + dz * NINOS.u[1], dx * NINOS.v[0] + dz * NINOS.v[1]]
+}
+
 /** the parts the silhouette can't do without */
 const REQUIRED = [
   'ninos', 'ninos-roof-n', 'ninos-roof-s', 'ninos-monitor', 'ninos-roof-mn', 'ninos-roof-ms', 'ninos-annex',
-  'ninos-entrance', 'ninos-entrance-frame', 'louvre-w-n', 'louvre-w-s', 'ninos-sign',
+  'ninos-entrance', 'ninos-entrance-frame', 'louvre-w-n', 'louvre-w-s', 'ninos-sign', 'pediment-w-eave', 'pediment-w-rake-n', 'pediment-w-rake-s',
   'muscera', 'muscera-cornice', 'muscera-roof', 'muscera-portal', 'muscera-sign',
   'paving',
 ]
@@ -380,7 +447,7 @@ export const SPEC: BlueprintSpec = {
   required: REQUIRED,
   site: { x: [-40, 52], z: [-32, 36] },
   crossings: [],
-  rules: [roofSheets],
+  rules: [roofSheets, pedimentRule],
   coplanar: true,
 }
 

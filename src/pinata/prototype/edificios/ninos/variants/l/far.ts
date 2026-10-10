@@ -34,6 +34,8 @@ function key(p: Part, role: Role): PaintKey {
       return id === 'ninos' ? (role === 'glass' ? 'window' : 'brick') : id === 'ninos-monitor' ? 'clerestory' : 'render'
     case 'canopy':
       return id === 'muscera-awning' ? 'awning' : 'roof'
+    case 'beam':
+      return 'moulding'
     case 'deck':
       return id === 'muscera-roof' ? 'membrane' : 'paving'
     case 'box':

@@ -119,10 +119,11 @@ monitor's two, 0.4 m past its glass and 0.3 m past its ends.
 
 | Part | Size, position | Tag |
 |---|---|---|
-| `ninos-entrance`, `-frame` | the glazed box: glass 5.1 × 6.35 m standing out 1.8 m (`ENTRANCE_OUT`; 1.5 m in round 1, which read flat against the gable), its yellow frame 5.5 × 6.6 m (0.1 m shallower, so the glass shows in front), centred 2.2 m north of the gable's middle | [PHOTO] w01 |
+| `ninos-entrance`, `-frame` | the glazed box (round 3: glass 5.5 m, frame 5.75 m tall, its top just under the pediment's eave moulding as in w01; it was 6.35 / 6.6 m): glass 5.1 m wide standing out 1.8 m (`ENTRANCE_OUT`; 1.5 m in round 1, which read flat against the gable), its yellow frame 5.5 × 6.6 m (0.1 m shallower, so the glass shows in front), centred 2.2 m north of the gable's middle | [PHOTO] w01 |
 | `louvre-w-n`, `louvre-w-s` | the gable's yellow louvre panels, 2.05 and 5.5 m wide, 1.2–5.6 m up, 0.1 m proud | [PHOTO] w01 |
 | `louvre-s-1…3`, `louvre-n-1` | 2.6 m panels over the south side's first three bays and the north side's first, 1.3–5.0 m up | [PHOTO] u10, u05 |
 | `ninos-sign` | "NIÑOS CONARTE" (and the shapes), 3.8 × 1.4 m, centred on the ridge, its middle at 7.45 m, facing west, inside the pediment (round 1: 5.2 m wide, 1.3 m north) | [PHOTO] w01 |
+| `pediment-w-*`, `pediment-e-*` | each gable's pediment mouldings (round 3, the user's mark): the eave moulding across at 5.95 m (on the east into the annex's north wall) and the two rakes 0.3 m under the roof's line up to the apex; beams 16 cm tall, 12 cm proud, sunk 2 cm | [PHOTO] w01, w03 |
 | `ninos-hedge` | the hedge along the south side's west half, 28.5 m × 1.95 m, 1 m tall | [PHOTO] u10 [SAT] |
 
 ### M1 · The Muscera: the block
@@ -152,7 +153,7 @@ The paving's pattern is concrete squares in terracotta bands (u10, w01), like th
 draws it; the massing draws only its extent. The park's footway between the buildings runs under it, and the south-east
 one meets its edge, so `parque/joins.ts` can join them.
 
-**25 parts** in all; the massing is **632 triangles** (564 before round 3).
+**31 parts** in all; the massing is **704 triangles** (564 before round 3).
 
 ## 5. The silhouette from the garden
 
@@ -259,3 +260,12 @@ eave line across, the sign inside); ours had the round-1 step in its right (sout
 - **For the user:** from w01's low eye the entrance's fascia (6.6 m) hides the sign's row of shapes; in w01 the frame's
   top is at about the eave line (~6.0 m), well under the shapes. Lowering the frame ~0.6 m would match; left as is,
   since the entrance wasn't marked.
+- **Round 3, second pass (the same mark):** the red triangle traced the pediment's mouldings. They are now blueprint
+  parts on both gables (`pediment-w-*`, `pediment-e-*`; w03 shows the east gable's too): beams 16 cm tall, 12 cm proud,
+  sunk 2 cm; style L draws each as w01's double line, a pale band over a darker 6 cm fillet. The entrance frame came
+  down to 5.75 m (glass 5.5 m, transom 2.8–3.02 m), just under the eave moulding, so the sign's shapes show over it from
+  w01's eye; the louvres' tops (5.6 m) already sat just under the frame's, as in w01. A new rule (`pedimentRule`): the
+  west mouldings present, the sign inside the triangle and the frame and west louvres under the eave moulding, each 4 cm
+  or more clear; six seeded breaks caught (the frame back at 6.6 m, the sign 5.2 m wide, the sign dropped to 6.5 m, a
+  rake missing, the eave moulding 0.5 m off the wall, a rake sunk 0.3 m). **3,709 triangles** near (massing 704),
+  checkBlueprint 0, flicker clean at 250 m, the gardener never inside a part. Both west-gable pairs re-shot.

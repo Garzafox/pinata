@@ -24,8 +24,10 @@ export const PAINT = {
   pier: { tile: [0.6, 0.26], color: '#bfb7a8', alt: '#aca393', share: 0.42, spread: 0.08, gap: 1.1 },
   /** the plinth course along the foot of every wall */
   plinth: { tile: [0.9, 0.3], color: '#a39b8d', alt: '#968e81', share: 0.4, spread: 0.05, gap: 1.08 },
-  /** the gables' thin mouldings and string lines */
-  moulding: { ...CALM, tile: [1.2, 0.2], color: '#e3ded3', alt: '#d9d3c7', share: 0.3 },
+  /** the gables' pediment mouldings (w01: paler than the brick, catching the light) */
+  moulding: { ...CALM, tile: [1.2, 0.2], color: '#f1ede4', alt: '#e8e3d8', share: 0.3 },
+  /** the fillet under each moulding, in its own shadow (w01's second, darker line) */
+  mouldingShade: { ...CALM, tile: [1.2, 0.2], color: '#8f877a', alt: '#857d71', share: 0.3 },
   /** the arched windows: dark panes, their gaps the glazing bars */
   window: { tile: [0.5, 0.6], color: '#3c454b', alt: '#353d43', share: 0.35, spread: 0.03, gap: 0.62 },
   /** the arched timber doors (u05, u10): brown vertical planks */
