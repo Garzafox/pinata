@@ -116,7 +116,7 @@ into the step).
 
 | Part | Size, position | Tag |
 |---|---|---|
-| `ninos-entrance`, `-frame` | the glazed box: glass 5.1 × 6.35 m standing out 1.5 m, its yellow frame 5.5 × 6.6 m (0.1 m shallower, so the glass shows in front), centred 2.2 m north of the gable's middle | [PHOTO] w01 |
+| `ninos-entrance`, `-frame` | the glazed box: glass 5.1 × 6.35 m standing out 1.8 m (`ENTRANCE_OUT`; 1.5 m in round 1, which read flat against the gable), its yellow frame 5.5 × 6.6 m (0.1 m shallower, so the glass shows in front), centred 2.2 m north of the gable's middle | [PHOTO] w01 |
 | `louvre-w-n`, `louvre-w-s` | the gable's yellow louvre panels, 2.05 and 5.5 m wide, 1.2–5.6 m up, 0.1 m proud | [PHOTO] w01 |
 | `louvre-s-1…3`, `louvre-n-1` | 2.6 m panels over the south side's first three bays and the north side's first, 1.3–5.0 m up | [PHOTO] u10, u05 |
 | `ninos-sign` | "NIÑOS CONARTE" (and the shapes), 5.2 × 1.5 m, its middle at 7.45 m, facing west | [PHOTO] w01 |
@@ -198,7 +198,7 @@ gable and its annex today; and a closer view of the roof's step.
 ## 9. Style L, as built (round 2)
 
 The user: "apply the texture to all of them", so it's straight to Horno 3 L's mosaic (`ninos/variants/l.ts`, `l/`), with
-the open questions in §7 left at the blueprint's defaults. **3,665 triangles** near, checkBlueprint 0, and the flicker
+the open questions in §7 left at the blueprint's defaults. **3,707 triangles** near (far 275), checkBlueprint 0, and the flicker
 test is clean from 250 m oblique and from 400 m straight down. The night plan is `ninos/night.ts`.
 
 - **The roof is terracotta.** The satellite shows Niños' south slopes cream, but the same glare bleaches the Centro de
@@ -210,6 +210,10 @@ test is clean from 250 m oblique and from 400 m straight down. The night plan is
   two abut, one always wins.
 - **The louvres' slats** are a paper (15 cm rows with dark gaps, on the straight grid), not geometry. They fade to flat
   yellow from ~20 m away, so there's no moiré.
+- **The entrance** stands 1.8 m out on the Papalote's plaza (round 2 fix, from w01): black glass on its front and both
+  sides, the yellow frame wrapping its front and sides (fascia, corner posts, the transom band between the storeys),
+  the double doors at the foot of its front (a black head rail and kick rail, two steel pulls). It draws no bottom face,
+  so it never fights the Papalote's deck it stands in.
 - **The signs** are canvas prints (`l/prints.ts`): NIÑOS CONARTE with its five marks, and muscera in pink with a yellow
   edge.
 

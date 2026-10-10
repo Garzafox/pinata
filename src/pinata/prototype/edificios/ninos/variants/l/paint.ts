@@ -52,6 +52,8 @@ export const PAINT = {
   slats: { tile: [20.0, 0.15], color: '#f3c51f', alt: '#eab915', share: 0.3, spread: 0.02, gap: 0.45 },
   /** the entrance's black mullions and door rails */
   mullion: { tile: [0.4, 0.3], color: '#1b1c1e', spread: 0.02, gap: 0.92 },
+  /** the doors' steel pulls */
+  pull: { tile: [0.3, 0.3], color: '#b9bcbf', spread: 0.02, gap: 0.94 },
   // ── the annex ──
   /** its white render (w03) */
   render: { tile: [2.2, 1.4], color: '#ece7dc', alt: '#e4dfd3', share: 0.3, spread: 0.03, gap: 0.92 },

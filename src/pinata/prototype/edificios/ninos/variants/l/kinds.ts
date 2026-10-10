@@ -24,7 +24,7 @@ import { hallSection, hallW } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
 import { type Box, type Canopy, type Deck, type Hall, type Part, ROLES, type Sign, type V2, type V3 } from '../../../kit/parts'
 import { type Sheet, add, cross, len, mul, sub } from '../../../kit/sheet'
-import { BLOCK, NAVE } from '../../blueprint'
+import { BLOCK, ENTRANCE_OUT, NAVE } from '../../blueprint'
 import { type Frame, MUSCERA, NINOS } from '../../info'
 import { PAINT, type Paint } from './paint'
 import { printFace } from './prints'
@@ -406,6 +406,13 @@ function entrance(s: Sheets, p: Box) {
   const um = (u0 + W) / 2
   cuboid(s.metal, P, U, V, [um - 0.035, um + 0.035], [y0, y1], [v0 - 0.05, v0 + 0.03], ['+d', '-y'])
   cuboid(s.metal, P, U, V, [um - 0.035, um + 0.035], [y0, y1], [v1 - 0.03, v1 + 0.05], ['-d', '-y'])
+  // the double doors at the bottom of the front, in its middle two panes (w01): a black rail over them, a black kick
+  // rail along the foot of the front, and two steel pulls by the meeting stiles, set on the glass (3–4 cm in front of
+  // the mullions where they cross)
+  cuboid(s.metal, P, U, V, [u0 - 0.09, u0 + 0.03], [2.6, 2.72], [vc - step, vc + step], ['+a'])
+  cuboid(s.metal, P, U, V, [u0 - 0.09, u0 + 0.03], [y0, 0.32], [v0, v1], ['+a', '-y'])
+  s.metal.use(PAINT.pull, FRAME)
+  for (const k of [-1, 1]) cuboid(s.metal, P, U, V, [u0 - 0.15, u0 + 0.01], [0.95, 2.05], [vc + k * 0.14 - 0.025, vc + k * 0.14 + 0.025], [])
   s.metal.role(p.role)
 }
 
@@ -414,7 +421,7 @@ function entrance(s: Sheets, p: Box) {
 function entranceFrame(s: Sheets, p: Box) {
   const e = extents(NINOS, p)
   const vc = (e.v[0] + e.v[1]) / 2
-  const front = W - 1.5
+  const front = W - ENTRANCE_OUT
   const P = inFrame(NINOS)
   const m = s.metal.use(PAINT.yellow, FRAME)
   const half = 2.55

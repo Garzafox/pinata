@@ -53,6 +53,8 @@ export const GROUPS: Record<NinosGroup, string> = {
 export const NAVE = { length: 61.4, width: 16, eaves: 6, step: { v: 2, foot: 8.4, top: 9.3 }, ridge: { v: -1, y: 10.5 } } as const
 /** the Muscera: its plan, the body to the cornice band, the band, the roof's coping */
 export const BLOCK = { length: 34, width: 13.7, height: 8.4, cornice: { y0: 7.55, y1: 7.95, out: 0.25 } } as const
+/** how far the glazed entrance box stands out of the west gable (w01) */
+export const ENTRANCE_OUT = 1.8
 /** paving over the ground (10 cm) */
 const PAVE = 0.1
 /** the roof sheets: 6 cm over the nave's slopes, 12 cm thick, 0.4 m past the eaves and the step, 0.3 m past the gables,
@@ -147,11 +149,11 @@ function front(): Part[] {
   const h = NAVE.width / 2
   const out: Part[] = []
   // the glazed entrance box (w01: two storeys of glass in a yellow frame, 5.4 m wide, a little north of the middle,
-  // standing 1.5 m out): its glass 0.1 m proud of its frame's front, the frame wider and taller round it; both 0.3 m
+  // standing 1.8 m out on the Papalote's plaza, its side glazing showing): its glass 0.1 m proud of its frame's front, the frame wider and taller round it; both 0.3 m
   // into the gable
   const vc = -2.2
-  out.push(paint(boxIn(NINOS, 'ninos-entrance', 'N2', 'glass', W - 1.5, W + 0.3, vc - 2.55, vc + 2.55, 0, 6.35), PAINT.glass))
-  out.push(paint(boxIn(NINOS, 'ninos-entrance-frame', 'N2', 'accent', W - 1.4, W + 0.3, vc - 2.75, vc + 2.75, 0, 6.6), PAINT.yellow))
+  out.push(paint(boxIn(NINOS, 'ninos-entrance', 'N2', 'glass', W - ENTRANCE_OUT, W + 0.3, vc - 2.55, vc + 2.55, 0, 6.35), PAINT.glass))
+  out.push(paint(boxIn(NINOS, 'ninos-entrance-frame', 'N2', 'accent', W - ENTRANCE_OUT + 0.1, W + 0.3, vc - 2.75, vc + 2.75, 0, 6.6), PAINT.yellow))
   // the yellow louvre panels, 0.1 m proud of their wall (their backs 0.05 m in): either side of the entrance on the
   // gable (w01), over the first three bays of the south side (u10) and the first bay of the north side (u05)
   const gable = (id: string, v0: number, v1: number) => paint(boxIn(NINOS, id, 'N2', 'accent', W - 0.1, W + 0.05, v0, v1, 1.2, 5.6), PAINT.yellow)
