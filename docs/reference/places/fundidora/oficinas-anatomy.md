@@ -11,6 +11,16 @@ builds all of **O1–O2, G1–G3** from the shared blueprint (`src/pinata/protot
 (variant I, 1,892 triangles) are done; the massing waits for the user's OK on the layout. No photos from the user yet.
 The open questions are at the end.
 
+**Round 2 (2026-10-10, style L):** the user: "apply the texture to all of them", so variant L (`variants/l.ts`, "Mosaico")
+in Horno 3 L's mosaic, 5,430 triangles, and its night plan (`night.ts`). One blueprint change, from the photos: **the
+first-base arm's roof runs to u = 38 m, not 14** (a camera solve of w03 puts its end at u 37–43 for every principal point
+and camera position tried, with the back wall's white posts coming out 9.8–9.9 m apart on both arms; w02 shows seven bays
+of columns along it; the east end comes out at 12–18, kept at 14). The satellite's and w01's cream sheet stops at ~16 m:
+past it the same roof is grey galvanised sheet (w01's and the satellite's flat grey on that arm), so L paints it grey.
+The third-base arm's tower moved to 38 m along its arm (w03's right mast; nothing stands at 17 m there). Seven columns a
+row on the first-base arm now (95 parts). Shots: `images/oficinas/L-w03-photo-vs-render.png`,
+`L-w01-photo-vs-render.png`, `L-stands-under-roof.png`, `L-offices-solar.png`.
+
 Confidence tags: **[OSM]** measured from OpenStreetMap / `park.json` (±1–3 m); **[SAT]** read off the satellite crop;
 **[PHOTO]** read off a photo; **[SRC]** stated by a cited source; **[MAP]** the official map's hotspots; **[?]** a guess.
 
@@ -159,6 +169,6 @@ the four outfield masts stand at their shadows' feet. The satellite's offices ar
 1. **The offices' height and façades:** ~8 m, two storeys, as w01 suggests (OSM/park: 12 m)? No ground photo was found:
    where's the entrance (the yard side, or E5's)?
 2. **The light towers:** keep all six masts as part of this landmark (they're the field's), or drop them?
-3. **The stands' roof:** over the corner and 14 m of each arm (the satellite), or longer (w03 reads ~60 % of the width)?
+3. ~~**The stands' roof**~~ settled in round 2: the first-base arm's runs 38 m (w02, w03), the third-base arm's 14 m.
 4. **The dugouts:** low blocks in front of the field wall as built, or sunk into the stands' front?
 5. **The solar panels on the offices' roofs** (the satellite, recent): keep them, or the plain white roofs of w01?

@@ -135,12 +135,16 @@ function offices(): Part[] {
 /** the stands' section, outward from the field's front line (v): the field wall (0…0.3, 1.5 m: 0.3 m over the aisle),
  *  the front aisle (to 2.5, 1.2 m up), the seats (2.5…17.2, rising from 1.6 to 8.0 m: 23.5°), the back wall (17.2…17.5,
  *  to 9.0 m); OSM's depth is 18.6–19.1 m along the arms (the satellite: the roof's back edge a metre past the wall) */
-const SEC = { wall: 0.3, wallH: 1.5, aisle: 2.5, aisleY: 1.2, seat0: 1.6, seat1: 8.0, back: 17.2, backT: 0.3, backH: 9.0 }
+export const SEC = { wall: 0.3, wallH: 1.5, aisle: 2.5, aisleY: 1.2, seat0: 1.6, seat1: 8.0, back: 17.2, backT: 0.3, backH: 9.0 }
 /** the roof: over v 0.8…18.8, its front edge 11.3 m up, its back 10.5 (it rises toward the field: w02), 0.25 m thick;
- *  over the corner and the arms to u = ROOF_U from their tangent points (the satellite, w03); its columns in two rows */
+ *  over the corner and each arm to u = ROOF_U from its tangent point: the third-base arm's first 14 m (the satellite, w03),
+ *  the first-base arm's first 38 m (round 2: w03 fitted with a camera solve, the back wall's white posts 9.8–9.9 m apart
+ *  on both arms, puts its end at u 37–41 for every principal point tried, the east end at 12–18; w02 counts seven bays of
+ *  red columns along it. The satellite's cream sheet stops at ~16 m: the rest of that roof reads grey there, older sheet);
+ *  its columns in two rows, every 5.5–5.8 m along each arm */
 const RF = { v0: 0.8, v1: 18.8, y0: 11.3, y1: 10.5, thick: 0.25, lap: 0.1, lift: 0.06 }
-const ROOF_U = 14
-const COLS = { v: [8.5, 16.5], u: [2, 7.5, 13], size: 0.35 }
+export const ROOF_U = { w: 38, e: 14 }
+const COLS = { v: [8.5, 16.5], u: { w: Array.from({ length: 7 }, (_, k) => 2 + (35 * k) / 6), e: [2, 7.5, 13] }, size: 0.35 }
 /** the corner's fan: its wedges between the two arms' outward normals (through north, behind the plate) */
 const FAN = 6
 /** the dugouts (w03: two dark openings in the field wall): on each arm, field side, u from…to */
@@ -230,7 +234,7 @@ function roof(): Part[] {
   const out: Part[] = []
   // the sheets, west arm → the corner's wedges → east arm; every other one lifted 6 cm and lapped 0.1 m over its
   // neighbours' edges (sheets meeting edge to edge flicker as dashes from afar)
-  out.push(sheet('roof-w', W.at(ROOF_U, RF.v0), W.at(0, RF.v0), W.at(0, RF.v1), W.at(ROOF_U, RF.v1), 0))
+  out.push(sheet('roof-w', W.at(ROOF_U.w, RF.v0), W.at(0, RF.v0), W.at(0, RF.v1), W.at(ROOF_U.w, RF.v1), 0))
   RAYS.slice(0, -1).forEach((a, k) => {
     const b = RAYS[k + 1]!
     const up = k % 2 === 0
@@ -240,10 +244,10 @@ function roof(): Part[] {
   })
   const eastUp = (FAN - 1) % 2 === 1
   const eu = eastUp ? -RF.lap : 0
-  out.push(sheet('roof-e', E.at(eu, RF.v0), E.at(ROOF_U, RF.v0), E.at(ROOF_U, RF.v1), E.at(eu, RF.v1), eastUp ? RF.lift : 0))
+  out.push(sheet('roof-e', E.at(eu, RF.v0), E.at(ROOF_U.e, RF.v0), E.at(ROOF_U.e, RF.v1), E.at(eu, RF.v1), eastUp ? RF.lift : 0))
   // the columns: two rows (mid-seats and the back), three per arm, one per wedge at its middle angle
-  for (const [k, arm, lift] of [['w', W, 0], ['e', E, eastUp ? RF.lift : 0]] as [string, Arm, number][])
-    for (const v of COLS.v) for (const u of COLS.u) out.push(column(`roof-col-${k}-${u}-${v}`, arm.at(u, v), v, lift))
+  for (const [k, arm, lift] of [['w', W, 0], ['e', E, eastUp ? RF.lift : 0]] as ['w' | 'e', Arm, number][])
+    for (const v of COLS.v) for (const u of COLS.u[k]) out.push(column(`roof-col-${k}-${+u.toFixed(2)}-${v}`, arm.at(u, v), v, lift))
   RAYS.slice(0, -1).forEach((a, k) => {
     const m = (a + RAYS[k + 1]!) / 2
     const lift = k % 2 === 0 ? RF.lift : 0
@@ -252,10 +256,11 @@ function roof(): Part[] {
   return out
 }
 
-/** the light towers (the satellite's four shadows round the outfield; w03's two tall masts behind the stands, by the
- *  roof's ends): a red mast 28 m tall, its lamp frame facing the field's middle */
+/** the light towers (the satellite's four shadows round the outfield; w03's two tall masts behind the stands: the
+ *  first-base one 17 m along its arm, the third-base one 38 m along its arm, from round 2's camera solve of w03): a red
+ *  mast 28 m tall, its lamp frame facing the field's middle */
 const FIELD: V2 = [417, -37]
-const TOWERS: V2[] = [[358.5, 0.8], [401.3, 15.8], [446.3, 6.8], [457.5, -25.5], W.at(ROOF_U + 3, 21.5), E.at(ROOF_U + 3, 21.5)]
+const TOWERS: V2[] = [[358.5, 0.8], [401.3, 15.8], [446.3, 6.8], [457.5, -25.5], W.at(17, 21.5), E.at(38, 21.5)]
 const MAST = 28
 
 function towers(): Part[] {
