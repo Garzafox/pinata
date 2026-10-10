@@ -589,6 +589,15 @@ The notes below describe the old builder/verifier loop and are kept as history.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
+  Toro (the vaca's bull, built from a copy of the vaca: its slit mouth, jaw, graze and build scale, `TORO_SCALE` 1.65)
+  in 2 passes: variants A Toro de lidia (the real fighting bull: a morrillo hump, a deep short barrel heavy in front,
+  a lean rear, lyre horns ≈ 1.7× the poll; blue-charcoal negro with a cream muzzle ring and a divisa rosette), B
+  Torito juguete (a toy: a 1.25× head, stubby horns, short thick legs; colorado terracotta with a brass nose ring), C
+  Torito de fiesta (A taller in the hump, horns ≈ 1.9× the poll, crepe streamers off the crest and a streamer tail;
+  alebrije cobalt) → "I like C with all the color variants": C's shape only, every palette a permanent variant
+  (`?variant=negro|colorado|alebrije`, default alebrije, the panel's Variant menu), the rosette moved to the left
+  flank behind the streamers. Clips walk, idle (a head toss), eat (graze), escarbar (paws three times head low, a
+  snort, the tail lashing). Scene ~23k triangles, 11 draw calls. About 0.59 M tokens, ~66 min of loop.
 
 ## 11. Review and capture
 
