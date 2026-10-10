@@ -6,11 +6,12 @@
 // are set 8 cm back into reveals. Everything laid over a wall (pilasters, mouldings, heads and sills, the louvres'
 // frames, the entrance's mullions) stands proud of it as a solid, sunk 2 cm into what carries it.
 //   halls      the nave: its long walls in bays (pilasters 12 cm proud, an arched timber door or arched window a bay;
-//              none behind the louvres), its gables each in two convex pieces (the step splits them) with their raking
-//              mouldings and eave lines, the east gable's big arched doorway; the step's face plain brick behind the
-//              clerestory; the annex in white render with its own little roof (two slabs in the browner sheet paper)
+//              none behind the louvres), its gables (one symmetric triangle each, w01) with their pediment's raking
+//              mouldings and eave lines, the east gable's big arched doorway; the clerestory monitor on the ridge, its
+//              glass walls and gabled ends on the mirror paper from where they come out of the roof; the annex in white
+//              render with its own little roof (two slabs in the browner sheet paper)
 //   canopies   the roof sheets as slabs in the corrugated paper (../l.ts roofPaper); the Muscera's red awning
-//   boxes      the clerestory band on the mirror paper; the entrance's black glass with its black mullions, and its
+//   boxes      the entrance's black glass with its black mullions, and its
 //              yellow frame as solid members (the fascia, the posts, the transom ring); the louvres: slat paper in a
 //              yellow frame; the Muscera's stucco block with its two rows of recessed windows, the shop's glass, the
 //              brown heads and sills, the coping; its cornice; the dark portal; the grey plant; the hedge
@@ -24,7 +25,7 @@ import { hallSection, hallW } from '../../../kit/geometry'
 import { piecesOf } from '../../../kit/massing'
 import { type Box, type Canopy, type Deck, type Hall, type Part, ROLES, type Sign, type V2, type V3 } from '../../../kit/parts'
 import { type Sheet, add, cross, len, mul, sub } from '../../../kit/sheet'
-import { BLOCK, ENTRANCE_OUT, NAVE } from '../../blueprint'
+import { BLOCK, ENTRANCE_OUT, NAVE, roofAt } from '../../blueprint'
 import { type Frame, MUSCERA, NINOS } from '../../info'
 import { PAINT, type Paint } from './paint'
 import { printFace } from './prints'
@@ -252,14 +253,6 @@ function longOpenings(k: 1 | -1): Opening[] {
   return out
 }
 
-/** the roof's line over the gable at v (the section's top): the north slope, the upper south slope, the lower one */
-function roofY(v: number) {
-  const { eaves, step, ridge } = NAVE
-  if (v <= ridge.v) return eaves + ((v + H) * (ridge.y - eaves)) / (ridge.v + H)
-  if (v <= step.v) return ridge.y + ((v - ridge.v) * (step.top - ridge.y)) / (step.v - ridge.v)
-  return step.foot + ((v - step.v) * (NAVE.eaves - step.foot)) / (H - step.v)
-}
-
 /** the mouldings' section: 12 cm tall, 10 cm deep, 8 cm proud (sunk 2 cm) */
 const MOULD = { w: 0.12, d: 0.1, c: 0.03 }
 /** the eave line across a gable, and how far under the roof's line the raking mouldings run */
@@ -272,16 +265,14 @@ function gableBar(s: Sheets, k: number, v0: number, y0: number, v1: number, y1: 
   s.paper.bar(NINOS.at3(u, y0, v0), NINOS.at3(u, y1, v1), MOULD.d, MOULD.w, mul(U, k))
 }
 
-/** a gable's pediment lines (w01): the eave line from each corner to whatever stands on it (the entrance's frame on the
- *  west, the annex on the east), and the raking mouldings from the eave line up to the ridge, stepping down at the
- *  clerestory's step */
+/** a gable's pediment (w01, the user's round-3 mark): the eave line from each corner to whatever stands on it (the
+ *  entrance's frame on the west, the annex on the east), and the two raking mouldings under the roof's edge from the eave
+ *  line up to the apex over the ridge, one symmetric triangle */
 function gableMouldings(s: Sheets, k: 1 | -1) {
-  const { step, ridge } = NAVE
   s.paper.use(PAINT.moulding, FRAME)
-  // where the raking lines meet the eave line
-  const vn = -H + (EAVE_LINE + RAKE_DROP - NAVE.eaves) / ((ridge.y - NAVE.eaves) / (ridge.v + H))
-  const vs = step.v + (step.foot - EAVE_LINE - RAKE_DROP) / ((step.foot - NAVE.eaves) / (H - step.v))
-  const r = (v: number) => roofY(v) - RAKE_DROP
+  // where the raking lines meet the eave line, either side
+  const vm = H - (EAVE_LINE + RAKE_DROP - NAVE.eaves) / ((NAVE.ridge - NAVE.eaves) / H)
+  const r = (v: number) => roofAt(v) - RAKE_DROP
   if (k < 0) {
     // the west: either side of the entrance's frame (its posts at 2.62 m either side of its middle, v −2.2)
     gableBar(s, k, -H + 0.05, EAVE_LINE, -2.2 - 2.62, EAVE_LINE)
@@ -290,12 +281,10 @@ function gableMouldings(s: Sheets, k: 1 | -1) {
     // the east: from the north corner into the annex's north wall (v 4.4)
     gableBar(s, k, -H + 0.05, EAVE_LINE, 4.45, EAVE_LINE)
   }
-  gableBar(s, k, vn, EAVE_LINE, ridge.v, r(ridge.v))
-  gableBar(s, k, ridge.v, r(ridge.v), step.v, step.top - RAKE_DROP)
-  gableBar(s, k, step.v, step.top - RAKE_DROP, step.v, step.foot - RAKE_DROP)
-  // the lower rake: down to the eave line on the west; on the east it stops short of the annex's roof
-  const end = k < 0 ? vs : 4.3
-  gableBar(s, k, step.v, r(step.v + 1e-6), end, k < 0 ? EAVE_LINE : r(end))
+  gableBar(s, k, -vm, EAVE_LINE, 0, r(0))
+  // the south rake: down to the eave line on the west; on the east it stops short of the annex's roof
+  const end = k < 0 ? vm : 4.3
+  gableBar(s, k, 0, r(0), end, k < 0 ? EAVE_LINE : r(end))
 }
 
 /** a pilaster on the long wall v = k·H at u = c */
@@ -306,7 +295,7 @@ function pier(s: Sheets, k: 1 | -1, c: number, top: number) {
 }
 
 function nave(s: Sheets) {
-  const { eaves, step, ridge } = NAVE
+  const { eaves, ridge } = NAVE
   const P = (u: number, y: number, v: number) => NINOS.at3(u, y, v)
   // the long walls, their pilasters at every bay's edge and both corners
   for (const k of [1, -1] as const) {
@@ -314,17 +303,29 @@ function nave(s: Sheets) {
     const piers = [W + PIER / 2, ...BAYS.map((c) => c - BAY / 2).slice(1), BAYS[11]! + BAY / 2, L - PIER / 2]
     for (const c of piers) pier(s, k, c, eaves - 0.08)
   }
-  // the step's face, plain brick behind the clerestory band
-  wallFace(s, [[-L, step.foot], [L, step.foot], [L, step.top], [-L, step.top]], (a, y) => P(a, y, step.v), V, [])
-  // the gables, each in two convex pieces (the step splits them): the west plain behind its entrance and louvres; the
+  // the gables, one symmetric triangle each over its wall (w01): the west plain behind its entrance and louvres; the
   // east with its big arched doorway (w03), an arched window either side
   const east: Opening[] = [...archDoor(-1, 3.6, 3.4, 1.8), ...archWin(-5.5, 1.5, 1.1, 3.1), ...archWin(3.1, 1.3, 1.1, 3.1)]
   for (const k of [-1, 1] as const) {
     const F = (a: number, y: number) => P(k * L, y, a)
     const openings = k > 0 ? east : []
-    wallFace(s, [[step.v, 0], [H, 0], [H, eaves], [step.v, step.foot]], F, mul(U, k), openings)
-    wallFace(s, [[-H, 0], [step.v, 0], [step.v, step.top], [ridge.v, ridge.y], [-H, eaves]], F, mul(U, k), openings)
+    wallFace(s, [[-H, 0], [H, 0], [H, eaves], [0, ridge], [-H, eaves]], F, mul(U, k), openings)
     gableMouldings(s, k)
+  }
+}
+
+/** the clerestory monitor on the ridge (u10, u05, w03): its glass walls and its gabled ends in the clerestory's dark
+ *  glass, from 5 cm under the main roof's line where they come out of it (the rest of the narrow hall is inside the
+ *  nave, never seen) up to its eaves and ridge; its sheets are canopies */
+function monitor(s: Sheets, p: Hall) {
+  const w = p.width / 2
+  const l = p.length / 2
+  const y0 = roofAt(w) - 0.05
+  const P = (u: number, y: number, v: number) => NINOS.at3(u, y, v)
+  const g = s.glass.role('glass').use(PAINT.clerestory, FRAME)
+  for (const k of [1, -1] as const) {
+    g.face([P(-l, y0, k * w), P(l, y0, k * w), P(l, p.eaves, k * w), P(-l, p.eaves, k * w)], mul(V, k))
+    g.face([P(k * l, y0, -w), P(k * l, y0, w), P(k * l, p.eaves, w), P(k * l, p.ridge, 0), P(k * l, p.eaves, -w)], mul(U, k))
   }
 }
 
@@ -552,11 +553,6 @@ function box(s: Sheets, p: Box) {
   if (id === 'ninos-entrance') return entrance(s, p)
   if (id === 'ninos-entrance-frame') return entranceFrame(s, p)
   if (id.startsWith('louvre-')) return louvre(s, p)
-  if (id === 'ninos-clerestory') {
-    const e = extents(NINOS, p)
-    s.glass.role('glass').use(PAINT.clerestory, FRAME)
-    return cuboid(s.glass, inFrame(NINOS), U, V, e.u, e.y, e.v, ['-d', '-y'])
-  }
   if (id === 'muscera-cornice') return laid(s.paper, p, PAINT.cornice)
   if (id === 'muscera-portal') {
     const e = extents(MUSCERA, p)
@@ -646,7 +642,7 @@ function sign(s: Sheets, p: Sign) {
 function style(s: Sheets, p: Part) {
   switch (p.kind) {
     case 'hall':
-      return p.id === 'ninos' ? nave(s) : annex(s, p)
+      return p.id === 'ninos' ? nave(s) : p.id === 'ninos-monitor' ? monitor(s, p) : annex(s, p)
     case 'canopy':
       return canopy(s, p)
     case 'box':

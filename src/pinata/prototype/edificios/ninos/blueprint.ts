@@ -12,11 +12,15 @@
 //   shapes high on the gable, a two-storey glazed box in a yellow frame at the gable's middle (a little north of it),
 //   and a yellow louvre panel either side. The street views u05 (from the north-west: the gable and the north side, CdA
 //   II's red brick across the tree-lined walk at the left, Horno 3 behind) and u10 (from the south-west: the south
-//   side, its first bays' windows behind yellow louvres, a hedge along it) agree, and both show the roof's step: a
-//   lower south slope, a dark clerestory band, the upper roof to the ridge (also w03, from Horno 3's top looking
-//   north-west at the EAST gable and the south side, with a narrow gabled annex at the east gable's south corner).
-//   The satellite: the south-facing slopes pale, the north slope brown and narrower, the annex's little brown roof at
-//   the south-east corner.
+//   side, its first bays' windows behind yellow louvres, a hedge along it) agree. THE ROOF (round 3, the user's mark
+//   on w01): the gable is one clean symmetric triangle, the ridge in its middle, a pediment of mouldings inside it
+//   (w01, u05 straight on); behind it, set back a bay from each gable, a raised MONITOR straddles the ridge: dark
+//   clerestory glazing on both its long sides under its own low gabled roof (u10 from the south-west: the main south
+//   slope, the dark band, the monitor's roof, its dark west end a bay in from the gable; u05 from the north-west: the
+//   main north slope, the dark band over it, the monitor's end behind the gable; w03, from Horno 3's top looking
+//   north-west at the EAST gable and the south side: the monitor stopping short of the east gable, and a narrow gabled
+//   annex at the east gable's south corner). From w01's eye the gable hides the monitor. The satellite: the
+//   south-facing slopes pale, the north ones brown, the annex's little brown roof at the south-east corner.
 // - THE MUSCERA (OSM way 431291255, 34 × 13.7 m at bearing 108°): u01 names it; u05's right edge has its WEST face
 //   (cream stucco, a cornice, arched upper windows in brown surrounds, a shop under a red band at its north end, and at
 //   its south end a dark portal box with the "muscera" letters over it, on the Papalote's walk); its flat roof is grey on
@@ -29,16 +33,17 @@
 //
 // CONNECTION: every part reaches the ground through parts it touches, and the kit's checkBlueprint (../kit/check.ts,
 // with this building's SPEC, at the end) proves it, with one rule of its own: the roof sheets lie clear over their
-// slopes and the clerestory glass stands under the upper sheet's overhang.
+// slopes, the monitor rises out of the roof under its sheets' overhang, and it never shows over the west gable from
+// the plaza.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
-import { distanceTo, polyDist } from '../kit/geometry'
+import { distanceTo } from '../kit/geometry'
 import type { Box, Canopy, Deck, Hall, Part, Sign, V2, V3 } from '../kit/parts'
 import { MUSCERA, NINOS, ORIGIN, type Frame, park, yawZ } from './info'
 
 /** the landmark's groups (the anatomy's parts) */
 export type NinosGroup = 'N1' | 'N2' | 'M1' | 'M2' | 'G1'
 export const GROUPS: Record<NinosGroup, string> = {
-  N1: 'Niños CONARTE: the pale-brick nave, its stepped roof in terracotta sheets, the clerestory band, the east annex',
+  N1: 'Niños CONARTE: the pale-brick nave, its gabled roof in terracotta sheets, the clerestory monitor on its ridge, the east annex',
   N2: "Niños CONARTE's west front and dress: the yellow glazed entrance, the yellow louvres, the sign, the hedge",
   M1: 'the Muscera: the stuccoed two-storey block, its cornice and flat roof',
   M2: "the Muscera's west front and yard: the portal and its letters, the shop's awning, the air-handling units",
@@ -47,18 +52,25 @@ export const GROUPS: Record<NinosGroup, string> = {
 
 // ── dimensions (metres) ────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Niños CONARTE: the nave's plan, and its section along v (south +): the eaves, the lower south slope up to the
- *  clerestory's step, the step, the upper slope to the ridge (north of the middle), the north slope down to the eave
- *  (w01, u05, u10, w03; the heights scaled by the entrance box's two storeys, 6.6 m) */
-export const NAVE = { length: 61.4, width: 16, eaves: 6, step: { v: 2, foot: 8.4, top: 9.3 }, ridge: { v: -1, y: 10.5 } } as const
+/** Niños CONARTE: the nave's plan and its symmetric gable, the ridge over the middle (w01, u05: 23°, from w01's gable
+ *  with the camera's roll taken out; the heights scaled by the entrance box's two storeys, 6.6 m) */
+export const NAVE = { length: 61.4, width: 16, eaves: 6, ridge: 9.4 } as const
+/** the main roof's height over v (south +), the nave's top line */
+export const roofAt = (v: number) => NAVE.ridge - (Math.abs(v) * (NAVE.ridge - NAVE.eaves)) / (NAVE.width / 2)
+/** the clerestory monitor on the ridge (u10, u05, w03): `setback` in from each gable (u10 has its west end over the
+ *  south side's second louvre, ~7 m in; w03 has it stop short of the east gable), `half` its half-width, its glass
+ *  walls up to `eaves`, its own low gable to `ridge` (20.6°). It's laid out as a narrow hall standing on the nave's
+ *  floor, inside it: only what rises out of the roof shows (its glass from the main sheets up, ~0.7 m, its ends, its
+ *  sheets). Its height is the photos' less ~0.15 m, so the gable hides it from the stage's first view too (GABLE_EYES) */
+export const MONITOR = { setback: 7.2, half: 2, eaves: 9.45, ridge: 10.2 } as const
 /** the Muscera: its plan, the body to the cornice band, the band, the roof's coping */
 export const BLOCK = { length: 34, width: 13.7, height: 8.4, cornice: { y0: 7.55, y1: 7.95, out: 0.25 } } as const
 /** how far the glazed entrance box stands out of the west gable (w01) */
 export const ENTRANCE_OUT = 1.8
 /** paving over the ground (10 cm) */
 const PAVE = 0.1
-/** the roof sheets: 6 cm over the nave's slopes, 12 cm thick, 0.4 m past the eaves and the step, 0.3 m past the gables,
- *  0.1 m past the ridge */
+/** the roof sheets: 6 cm over their slopes, 12 cm thick, 0.4 m past the eaves, 0.3 m past the gables (the monitor's
+ *  ends), 0.1 m past the ridge */
 const SHEET_OFF = 0.06
 const SHEET_T = 0.12
 
@@ -92,9 +104,9 @@ function boxIn(f: Frame, id: string, group: NinosGroup, role: Box['role'], u0: n
   const [x, z] = f.at((u0 + u1) / 2, (v0 + v1) / 2)
   return { kind: 'box', id, group, role, at: [x, y0, z], size: [u1 - u0, y1 - y0, v1 - v0], yaw: f.yaw }
 }
-/** a roof sheet over a slope of the nave from (v0, y0) to (v1, y1), each end carried on along the slope by e0 and e1,
- *  laid SHEET_OFF over it, along the whole length and 0.3 m past both gables */
-function sheet(id: string, v0: number, y0: number, v1: number, y1: number, e0: number, e1: number): Canopy {
+/** a roof sheet over a slope from (v0, y0) to (v1, y1), each end carried on along the slope by e0 and e1, laid
+ *  SHEET_OFF over it, `half` along each way from the middle (the nave's whole length) and 0.3 m past both ends */
+function sheet(id: string, v0: number, y0: number, v1: number, y1: number, e0: number, e1: number, half: number = NAVE.length / 2): Canopy {
   const len = Math.hypot(v1 - v0, y1 - y0)
   const [dv, dy] = [(v1 - v0) / len, (y1 - y0) / len]
   // the slope's normal, pointing up
@@ -102,7 +114,7 @@ function sheet(id: string, v0: number, y0: number, v1: number, y1: number, e0: n
   const up = SHEET_OFF + SHEET_T
   const a: V2 = [v0 - dv * e0 + nv * up, y0 - dy * e0 + ny * up]
   const b: V2 = [v1 + dv * e1 + nv * up, y1 + dy * e1 + ny * up]
-  const L = NAVE.length / 2 + 0.3
+  const L = half + 0.3
   const c = (u: number, [v, y]: V2): V3 => NINOS.at3(u, y, v)
   return paint({ kind: 'canopy', id, group: 'N1', role: 'rust', corners: [c(-L, a), c(-L, b), c(L, b), c(L, a)], thick: SHEET_T, posts: false }, PAINT.roof)
 }
@@ -111,27 +123,23 @@ function sheet(id: string, v0: number, y0: number, v1: number, y1: number, e0: n
 
 function nave(): Part[] {
   const h = NAVE.width / 2
-  const { eaves, step, ridge } = NAVE
+  const { eaves, ridge } = NAVE
   const [cx, cz] = NINOS.centre
-  const hall: Hall = paint(
-    {
-      kind: 'hall', id: 'ninos', group: 'N1', role: 'white', at: [cx, cz], yaw: NINOS.yawLong, length: NAVE.length, width: NAVE.width, eaves, ridge: ridge.y,
-      section: [sec(h, 0), sec(-h, 0), sec(-h, eaves), sec(ridge.v, ridge.y), sec(step.v, step.top), sec(step.v, step.foot), sec(h, eaves)],
-    },
-    PAINT.brick,
-  )
+  const hall: Hall = paint({ kind: 'hall', id: 'ninos', group: 'N1', role: 'white', at: [cx, cz], yaw: NINOS.yawLong, length: NAVE.length, width: NAVE.width, eaves, ridge }, PAINT.brick)
+  // the monitor: its glass walls rising out of the roof, its own low gable on them
+  const M = MONITOR
+  const monitor: Hall = paint({ kind: 'hall', id: 'ninos-monitor', group: 'N1', role: 'glass', at: [cx, cz], yaw: NINOS.yawLong, length: NAVE.length - 2 * M.setback, width: 2 * M.half, eaves: M.eaves, ridge: M.ridge }, PAINT.glass)
+  const mHalf = NAVE.length / 2 - M.setback
   const out: Part[] = [
     hall,
-    // the north slope, eave to ridge; the upper south slope, over the clerestory (its overhang shading the glass) to the
-    // ridge; the lower south slope, eave to the step's foot
-    sheet('ninos-roof-n', -h, eaves, ridge.v, ridge.y, 0.4, 0.1),
-    sheet('ninos-roof-up', step.v, step.top, ridge.v, ridge.y, 0.4, 0.1),
-    sheet('ninos-roof-low', h, eaves, step.v, step.foot, 0.4, 0),
+    // the two slopes, eave to ridge, each lapping 0.1 m past it
+    sheet('ninos-roof-n', -h, eaves, 0, ridge, 0.4, 0.1),
+    sheet('ninos-roof-s', h, eaves, 0, ridge, 0.4, 0.1),
+    monitor,
+    // the monitor's two slopes, 0.4 m past its glass (shading it) and 0.3 m past its ends
+    sheet('ninos-roof-mn', -M.half, M.eaves, 0, M.ridge, 0.4, 0.1, mHalf),
+    sheet('ninos-roof-ms', M.half, M.eaves, 0, M.ridge, 0.4, 0.1, mHalf),
   ]
-  // the clerestory: a dark glass band on the step's face, from over the lower sheet to under the upper one, standing 6 cm
-  // proud of the step (u10, w03)
-  const L = NAVE.length / 2 - 0.4
-  out.push(paint(boxIn(NINOS, 'ninos-clerestory', 'N1', 'glass', -L, L, step.v - 0.04, step.v + 0.1, step.foot + SHEET_OFF + SHEET_T + 0.06, step.top - 0.06), PAINT.glass))
   // the annex at the east gable's south corner (w03: a narrow gabled bay standing out of the gable; the satellite's
   // little brown roof): 0.3 m into the gable wall, its south face 0.2 m in from the nave's, its ridge (along u) under
   // the nave's lower sheet where it meets the gable
@@ -160,9 +168,11 @@ function front(): Part[] {
   out.push(gable('louvre-w-n', -7.2, -5.15), gable('louvre-w-s', 1.2, 6.7))
   const side = (id: string, u: number, k: 1 | -1) => paint(boxIn(NINOS, id, 'N2', 'accent', u - 1.3, u + 1.3, k > 0 ? h - 0.05 : -h - 0.1, k > 0 ? h + 0.1 : -h + 0.05, 1.3, 5.0), PAINT.yellow)
   out.push(side('louvre-s-1', W + 3.6, 1), side('louvre-s-2', W + 8.4, 1), side('louvre-s-3', W + 13.2, 1), side('louvre-n-1', W + 3.6, -1))
-  // the sign high on the gable, facing west: "NIÑOS CONARTE" and its coloured shapes (w01)
-  const [sx, sz] = NINOS.at(W, -1.3)
-  out.push(paint({ kind: 'sign', id: 'ninos-sign', group: 'N2', role: 'white', text: 'NIÑOS CONARTE', at: [sx, 7.45, sz], yaw: yawZ([-NINOS.u[0], -NINOS.u[1]]), size: [5.2, 1.5] } satisfies Sign, PAINT.sign))
+  // the sign high on the gable, facing west, inside its pediment under the ridge: "NIÑOS CONARTE" and its coloured
+  // shapes (w01: 3.8 m wide, the shapes' row 0.55 m over the eave line, the letters' top 2 m over it; round 1 had it
+  // 5.2 m wide, 1.3 m north, which only fitted the lopsided gable)
+  const [sx, sz] = NINOS.at(W, 0)
+  out.push(paint({ kind: 'sign', id: 'ninos-sign', group: 'N2', role: 'white', text: 'NIÑOS CONARTE', at: [sx, 7.45, sz], yaw: yawZ([-NINOS.u[0], -NINOS.u[1]]), size: [3.8, 1.4] } satisfies Sign, PAINT.sign))
   // the hedge along the south side's west half (u10), on the paving
   out.push(paint(boxIn(NINOS, 'ninos-hedge', 'N2', 'green', W + 1.5, W + 30, h + 0.15, h + 2.1, 0, 1.0), PAINT.hedge))
   return out
@@ -267,15 +277,29 @@ export const PARTS: Part[] = [...nave(), ...front(), ...block(), ...museumFront(
 
 // ── the landmark's own rules ──────────────────────────────────────────────────────────────────────────────────────
 
-/** the nave's roof sheets lie clear over their slopes (none dips into the hall: a sheet's middle line stands 2–20 cm
- *  over the roof under it) and the clerestory glass stands under the upper sheet's overhang (inside its plan, under it)
- *  and over the lower sheet */
+/** the eyes the west gable must hide the monitor from, [out from the gable, off the axis (v), up]: a walker's eye on the
+ *  plaza (w01 stands ~14 m out, 1.6 m up) 8 to 30 m out, on the nave's axis and 6 m either side of it; a raised eye on
+ *  the axis; and the stage's "at the base" view (info CAMERAS.close: its orbit keeps the camera 3° or more over its
+ *  target, so it ends 6.3 m up, 23.7 m out; the user's round-3 render). From higher or further the monitor shows over
+ *  the gable, as in u05 (from ~35 m, off the axis) */
+const GABLE_EYES: [number, number, number][] = [
+  ...[8, 12, 16, 20, 25, 30].flatMap((d) => [-6, 0, 6].map((v): [number, number, number] => [d, v, 1.6])),
+  [14, 0, 4], [20, 0, 4], [25, 0, 4], [23.7, 0, 6.3],
+]
+
+/** the roof: every sheet lies clear over the slope under it (none dips into its hall: a sheet's middle line stands 2–20
+ *  cm over it); the monitor rises out of the main roof (inside the nave's plan, its glass showing ≥ 0.5 m over the main
+ *  sheets), its sheets overhang its glass walls and its ends by ≥ 0.2 m, and from the plaza's eyes (GABLE_EYES) nothing
+ *  of it shows over the west gable's roof line: the gable keeps w01's clean triangle */
 export function roofSheets(parts: Part[]): string[] {
   const out: string[] = []
-  const hall = parts.find((p): p is Hall => p.kind === 'hall' && p.id === 'ninos')
-  if (!hall) return ['roof: the nave is missing']
-  for (const id of ['ninos-roof-n', 'ninos-roof-up', 'ninos-roof-low']) {
-    const s = parts.find((p): p is Canopy => p.kind === 'canopy' && p.id === id)
+  const hall = (id: string) => parts.find((p): p is Hall => p.kind === 'hall' && p.id === id)
+  const sheetOf = (id: string) => parts.find((p): p is Canopy => p.kind === 'canopy' && p.id === id)
+  const nave = hall('ninos')
+  const mon = hall('ninos-monitor')
+  if (!nave || !mon) return ['roof: the nave or its monitor is missing']
+  for (const [id, under] of [['ninos-roof-n', nave], ['ninos-roof-s', nave], ['ninos-roof-mn', mon], ['ninos-roof-ms', mon]] as const) {
+    const s = sheetOf(id)
     if (!s) {
       out.push(`roof: ${id} is missing`)
       continue
@@ -284,30 +308,66 @@ export function roofSheets(parts: Part[]): string[] {
     const [a, b, , d] = s.corners
     for (const t of [0.25, 0.5, 0.75]) {
       const q: V3 = [(a[0] + d[0]) / 2 + (b[0] - a[0]) * t, (a[1] + d[1]) / 2 + (b[1] - a[1]) * t - SHEET_T, (a[2] + d[2]) / 2 + (b[2] - a[2]) * t]
-      const gap = distanceTo(hall, q)
+      const gap = distanceTo(under, q)
       if (gap < 0.02 || gap > 0.2) {
-        out.push(`roof: ${id} stands ${gap.toFixed(2)} m off the nave at ${t * 100}% across (2–20 cm)`)
+        out.push(`roof: ${id} stands ${gap.toFixed(2)} m off ${under.id} at ${t * 100}% across (2–20 cm)`)
         break
       }
     }
   }
-  const glass = parts.find((p): p is Box => p.kind === 'box' && p.id === 'ninos-clerestory')
-  const upper = parts.find((p): p is Canopy => p.kind === 'canopy' && p.id === 'ninos-roof-up')
-  const lower = parts.find((p): p is Canopy => p.kind === 'canopy' && p.id === 'ninos-roof-low')
-  if (!glass || !upper || !lower) return [...out, 'roof: the clerestory or its sheets are missing']
-  // the glass's outer face (south) at its top and its foot, at the nave's middle
-  const top: V3 = [glass.at[0] + NINOS.v[0] * 0.06, glass.at[1] + glass.size[1], glass.at[2] + NINOS.v[1] * 0.06]
-  const outline = (s: Canopy): V2[] => s.corners.map(([x, , z]): V2 => [x, z])
-  const lowY = (s: Canopy) => Math.min(...s.corners.map((c) => c[1]))
-  if (polyDist(outline(upper), top[0], top[2]) > -0.2) out.push("roof: the clerestory's glass isn't under the upper sheet's overhang (0.2 m or more in)")
-  if (glass.at[1] < Math.max(...lower.corners.map((c) => c[1])) - 0.01) out.push('roof: the clerestory glass starts under the lower sheet')
-  if (top[1] > lowY(upper) - SHEET_T + 0.01 + 0.3) out.push("roof: the clerestory glass reaches over the upper sheet's eave")
+  // the monitor in the nave's frame: its walls at ±half, its ends at ±len, its eaves; it stands inside the nave's plan
+  const half = mon.width / 2
+  const len = mon.length / 2
+  const eave = mon.eaves
+  for (const [u, v] of [[-len, -half], [-len, half], [len, -half], [len, half]] as const) {
+    // 0.5 m out past the corner is still inside the nave
+    if (distanceTo(nave, NINOS.at3(u + Math.sign(u) * 0.5, 1, v + Math.sign(v) * 0.5)) > 0) out.push(`roof: the monitor's corner at (${u.toFixed(1)}, ${v}) isn't 0.5 m inside the nave (it must rise out of the roof, not stand beside it)`)
+  }
+  const mainTop = roofAt(half) + (SHEET_OFF + SHEET_T) / Math.cos(Math.atan((NAVE.ridge - NAVE.eaves) / (NAVE.width / 2)))
+  if (eave - mainTop < 0.5) out.push(`roof: the monitor's glass shows only ${(eave - mainTop).toFixed(2)} m over the main sheets (0.5 m or more)`)
+  // its sheets' plan reaches 0.2 m or more past its walls and ends
+  const uv = ([x, , z]: V3): V2 => {
+    const dx = x - NINOS.centre[0]
+    const dz = z - NINOS.centre[1]
+    return [dx * NINOS.u[0] + dz * NINOS.u[1], dx * NINOS.v[0] + dz * NINOS.v[1]]
+  }
+  for (const id of ['ninos-roof-mn', 'ninos-roof-ms']) {
+    const s = sheetOf(id)
+    if (!s) continue
+    const pts = s.corners.map(uv)
+    const us = pts.map((p) => p[0])
+    const vs = pts.map((p) => Math.abs(p[1]))
+    if (Math.min(...us) > -len - 0.2 || Math.max(...us) < len + 0.2) out.push(`roof: ${id} doesn't reach 0.2 m past the monitor's ends`)
+    if (Math.max(...vs) < half + 0.2) out.push(`roof: ${id} doesn't overhang the monitor's glass by 0.2 m`)
+  }
+  // the west gable's outline: from each eye on the axis, every corner of the monitor and its sheets (projected onto the
+  // gable's sheet edge, u = −L − 0.3) stays under the main sheets' top line there
+  const W = -NAVE.length / 2 - 0.3
+  const lift = (SHEET_OFF + SHEET_T) / Math.cos(Math.atan((NAVE.ridge - NAVE.eaves) / (NAVE.width / 2)))
+  const tops: [number, number, number][] = [[-len, -half, eave], [-len, half, eave], [-len, 0, mon.ridge]]
+  for (const id of ['ninos-roof-mn', 'ninos-roof-ms']) {
+    const s = sheetOf(id)
+    if (s) for (const c of s.corners) tops.push([...uv(c), c[1]])
+  }
+  for (const [d, ev, eh] of GABLE_EYES) {
+    const eu = W - d
+    for (const [u, v, y] of tops) {
+      if (u > 0) continue
+      const t = (W - eu) / (u - eu)
+      const pv = ev + (v - ev) * t
+      const py = eh + (y - eh) * t
+      if (Math.abs(pv) < NAVE.width / 2 && py > roofAt(pv) + lift - 0.02) {
+        out.push(`roof: the monitor shows over the west gable from ${d} m out (${ev} m off the axis, ${eh} m up: a corner at ${py.toFixed(2)} m over the gable's ${(roofAt(pv) + lift).toFixed(2)} m)`)
+        return out
+      }
+    }
+  }
   return out
 }
 
 /** the parts the silhouette can't do without */
 const REQUIRED = [
-  'ninos', 'ninos-roof-n', 'ninos-roof-up', 'ninos-roof-low', 'ninos-clerestory', 'ninos-annex',
+  'ninos', 'ninos-roof-n', 'ninos-roof-s', 'ninos-monitor', 'ninos-roof-mn', 'ninos-roof-ms', 'ninos-annex',
   'ninos-entrance', 'ninos-entrance-frame', 'louvre-w-n', 'louvre-w-s', 'ninos-sign',
   'muscera', 'muscera-cornice', 'muscera-roof', 'muscera-portal', 'muscera-sign',
   'paving',

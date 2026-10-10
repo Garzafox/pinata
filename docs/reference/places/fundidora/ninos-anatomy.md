@@ -87,19 +87,21 @@ footway down its middle (v ≈ 16.5).
 
 ## 3. Niños CONARTE's section
 
-From w01, u05, u10 and w03 (the heights scaled by the entrance box's two storeys, ~6.6 m), and the satellite's roof
-bands:
+**Round 3 (the user's mark on w01):** the gable is one clean symmetric triangle, the ridge over the middle; the step the
+round-1 section had is a **monitor** standing on the ridge, set back from both gables, so it never shapes the gable's
+outline. From w01, u05, u10 and w03 (the heights scaled by the entrance box's two storeys, ~6.6 m):
 
 | | v (south +) | y | Tag |
 |---|---|---|---|
-| north eave | −8 | 6.0 | [PHOTO] w01 |
-| ridge | −1 (1 m north of the middle) | 10.5 | [PHOTO] [SAT]: w01's south roof edge is longer and flatter than its north one; on the satellite the brown north slope is ~⅓ of the width (with the lean, which favours south faces) |
-| clerestory step | +2 | 8.4 → 9.3 (a 0.9 m dark band facing south) | [PHOTO] u10, w03 |
-| south eave | +8 | 6.0 | [PHOTO] |
+| eaves | ±8 | 6.0 | [PHOTO] w01 |
+| ridge | 0 | 9.4 (23°) | [PHOTO] w01: with the camera's roll taken out, the peak stands 110 px over the eave line on a 525 px gable, and 118 px over 3.6 m gives the same 33 px/m as across it |
+| monitor's glass walls | ±2 | from the main sheets (~8.75) to 9.45 | [PHOTO] u10 (south), u05 (north): a dark band over each main slope |
+| monitor's ridge | 0 | 10.2 (20.6°) | [PHOTO] u10, w03 |
+| monitor's ends | 7.2 m in from each gable | | [PHOTO] u10 (its dark west end over the south side's second louvre), w03 (it stops short of the east gable) |
 
-Pitches: north 33°, both south slopes 22°. The hall carries this as its own `section`. The roof is three terracotta
-sheets: the north slope, the upper south slope (overhanging the clerestory by 0.4 m) and the lower south slope (running
-into the step).
+The monitor is ~0.15 m lower than the photos suggest, so the west gable hides it from the stage's first view as well
+as from w01's eye (the rule below). The roof is four terracotta sheets: the two main slopes, eave to ridge, and the
+monitor's two, 0.4 m past its glass and 0.3 m past its ends.
 
 ## 4. The parts
 
@@ -107,9 +109,10 @@ into the step).
 
 | Part | Size, position | Tag |
 |---|---|---|
-| `ninos` | the pale-brick hall, 61.4 × 16 m, the section above, on OSM's rectangle | [OSM] [PHOTO] |
-| `ninos-roof-n`, `-up`, `-low` | the three sheets, 6 cm over their slopes, 12 cm thick, 0.4 m past the eaves and the step, 0.3 m past the gables, lapping 0.1 m past the ridge | [PHOTO] |
-| `ninos-clerestory` | a dark glass band on the step's face, 6 cm proud, from over the lower sheet to 6 cm under the upper one, the length less 0.4 m each end | [PHOTO] u10, w03 |
+| `ninos` | the pale-brick hall, 61.4 × 16 m, a symmetric gable (eaves 6.0, ridge 9.4), on OSM's rectangle | [OSM] [PHOTO] |
+| `ninos-roof-n`, `-s` | the main sheets, 6 cm over their slopes, 12 cm thick, 0.4 m past the eaves, 0.3 m past the gables, lapping 0.1 m past the ridge | [PHOTO] |
+| `ninos-monitor` | the clerestory monitor: a 4 × 47 m narrow hall in the glass role (eaves 9.45, ridge 10.2), laid out from the nave's floor inside it, so only its glass walls (~0.7 m over the main sheets), its gabled ends and its sheets show | [PHOTO] u10, u05, w03 |
+| `ninos-roof-mn`, `-ms` | the monitor's sheets, 0.4 m past its glass, 0.3 m past its ends | [PHOTO] u10, w03 |
 | `ninos-annex` | the narrow gabled bay at the east gable's south corner, 3.4 m wide, standing out 2.6 m, eaves 5.4, ridge 6.6 (along u), its south face 0.2 m in from the nave's | [PHOTO] w03 [SAT] (the little brown roof) |
 
 ### N2 · Niños CONARTE: the west front and its dress
@@ -119,7 +122,7 @@ into the step).
 | `ninos-entrance`, `-frame` | the glazed box: glass 5.1 × 6.35 m standing out 1.8 m (`ENTRANCE_OUT`; 1.5 m in round 1, which read flat against the gable), its yellow frame 5.5 × 6.6 m (0.1 m shallower, so the glass shows in front), centred 2.2 m north of the gable's middle | [PHOTO] w01 |
 | `louvre-w-n`, `louvre-w-s` | the gable's yellow louvre panels, 2.05 and 5.5 m wide, 1.2–5.6 m up, 0.1 m proud | [PHOTO] w01 |
 | `louvre-s-1…3`, `louvre-n-1` | 2.6 m panels over the south side's first three bays and the north side's first, 1.3–5.0 m up | [PHOTO] u10, u05 |
-| `ninos-sign` | "NIÑOS CONARTE" (and the shapes), 5.2 × 1.5 m, its middle at 7.45 m, facing west | [PHOTO] w01 |
+| `ninos-sign` | "NIÑOS CONARTE" (and the shapes), 3.8 × 1.4 m, centred on the ridge, its middle at 7.45 m, facing west, inside the pediment (round 1: 5.2 m wide, 1.3 m north) | [PHOTO] w01 |
 | `ninos-hedge` | the hedge along the south side's west half, 28.5 m × 1.95 m, 1 m tall | [PHOTO] u10 [SAT] |
 
 ### M1 · The Muscera: the block
@@ -149,7 +152,7 @@ The paving's pattern is concrete squares in terracotta bands (u10, w01), like th
 draws it; the massing draws only its extent. The park's footway between the buildings runs under it, and the south-east
 one meets its edge, so `parque/joins.ts` can join them.
 
-**24 parts** in all; the massing is **564 triangles**.
+**25 parts** in all; the massing is **632 triangles** (564 before round 3).
 
 ## 5. The silhouette from the garden
 
@@ -172,8 +175,8 @@ right.
 
 ## 7. Open questions (for the user)
 
-1. **Niños' roof:** a lower south slope, a clerestory step and an upper slope to a ridge 1 m north of the middle (u10,
-   w03, w01). Is the step on the **south** side only (as built), or is there a monitor on both slopes?
+1. **Niños' roof:** answered in round 3: a symmetric gable with a clerestory monitor on its ridge, set back from both
+   gables (§3).
 2. **The east annex:** w03 (2008) shows a narrow gabled bay at the east gable's south corner. Is it still there, and is
    the east gable an entrance (the toilets, "Baños públicos")?
 3. **The hexagon fence** (u10, yellow and maroon): along Niños' south side in front of the hedge, or round the Muscera's
@@ -219,3 +222,40 @@ test is clean from 250 m oblique and from 400 m straight down. The night plan is
 
 Shots: `images/ninos/L-west-gable-photo-render.png` (w01 | render), `L-south-side-photo-render.png` (u10 | render),
 `L-from-northwest.png`, `L-aerial-from-southeast.png`.
+
+## 10. Round 3 (the user's marks)
+
+The user's mark (`user-markup-01-gable.webp`, w01 | our render, the stage's first view): a red triangle over the west
+gable. In w01 it's one clean symmetric triangle with a pediment of mouldings (the two rakes under the roof's edge, the
+eave line across, the sign inside); ours had the round-1 step in its right (south) slope and the ridge 1 m north.
+
+- **Re-reading the roof against every photo:** w01 and u05 show the gable symmetric, the ridge over its middle (23°,
+  §3). The "step" is real, but it's a **monitor** straddling the ridge, set back from both gables: u10 (from the
+  south-west) shows the main south slope running up to the gable's apex and the dark clerestory band with the monitor's
+  roof starting ~7 m in; u05 (from the north-west) shows a dark band over the main north slope too and the monitor's
+  dark end behind the gable; w03 shows it stopping short of the east gable. So the step was on both sides, not only the
+  south, and never in a gable.
+- **The blueprint:** the nave is a plain symmetric gable (`NAVE` eaves 6, ridge 9.4; `roofAt`); `MONITOR` (7.2 m in from
+  each gable, 4 m wide, eaves 9.45, ridge 10.2) is a narrow hall in the glass role inside the nave, with its own two
+  sheets; the old `ninos-roof-up/-low` and `ninos-clerestory` are gone. The sign moved onto the ridge's line and down to
+  w01's size (3.8 × 1.4 m) so it sits inside the pediment; the entrance box and the louvres are unchanged.
+- **The rule** (`roofSheets`): every sheet 2–20 cm over its slope; the monitor 0.5 m inside the nave's plan, its glass
+  ≥ 0.5 m over the main sheets, its sheets ≥ 0.2 m past its glass and ends; and from the plaza's eyes (`GABLE_EYES`:
+  1.6 m up 8–30 m out, on the axis and 6 m either side; 4 m up on the axis; and the stage's first view, whose orbit
+  leaves the camera 6.3 m up, 23.7 m out) no corner of the monitor or its sheets shows over the west gable's roof line.
+  Seven seeded breaks caught (the monitor set back 1 m, 0.35 m and 1.2 m taller, its eaves at 9.0, its sheets cut to its
+  ends, a main sheet sunk 15 cm, the monitor 15.6 m wide). From higher or further off (the stage's drone, u05's ~35 m)
+  the monitor shows behind the gable, as it does in u05.
+- **Style L** (`l/kinds.ts`): each gable one pentagon with a symmetric pediment (the rakes meet over the ridge); the
+  monitor's glass walls and gabled ends on the clerestory's mirror paper from 5 cm under the main roof's line; its far
+  colour the clerestory's; at night its glass warm (`night.ts`).
+- **3,707 → 3,649 triangles** near (massing 564 → 632); checkBlueprint 0; tsc clean; flicker clean at 250 m oblique
+  and 400 m from above over the gable and the monitor's west end; the gardener sent at it from eight sides: never
+  inside a part.
+- **Shots:** `L-west-gable-photo-render.png` (w01 | the stage's first view, the user's camera: a clean triangle),
+  `L-west-gable-low-eye-photo-render.png` (w01 | a level 1.5 m eye 14 m out, w01's position; the stage's orbit can't
+  look up), `L-south-side-photo-render.png` (u10 | render, the monitor's band starting a bay in), `L-from-northwest.png`,
+  `L-aerial-from-southeast.png`, `L-night.png`.
+- **For the user:** from w01's low eye the entrance's fascia (6.6 m) hides the sign's row of shapes; in w01 the frame's
+  top is at about the eave line (~6.0 m), well under the shapes. Lowering the frame ~0.6 m would match; left as is,
+  since the entrance wasn't marked.

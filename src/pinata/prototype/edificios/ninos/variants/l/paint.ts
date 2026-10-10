@@ -38,7 +38,7 @@ export const PAINT = {
   /** the sheets' undersides and edges under the eaves */
   roofUnder: { tile: [2.4, 1.2], color: '#6f4131', spread: 0.03, gap: 0.92 },
   // ── the glass (the kit's mirror paper: opaque, its panes on a straight grid) ──
-  /** the clerestory band (u10: a dark band under the upper roof) */
+  /** the clerestory monitor's glass (u10, u05: a dark band under its roof, over the main slopes) */
   clerestory: { tile: [1.05, 0.72], color: '#39444b', alt: '#323c43', share: 0.3, spread: 0.03, gap: 0.68 },
   /** the entrance box's black glass: one big tile, its mullions are geometry */
   entrance: { tile: [9, 9], color: '#1f262b', alt: '#252d33', share: 0.3, spread: 0.02, gap: 1 },

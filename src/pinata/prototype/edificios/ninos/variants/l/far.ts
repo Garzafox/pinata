@@ -1,7 +1,7 @@
 // PROTOTYPE — Niños CONARTE y Muscera, variant L, far away (../../../far.ts): each part's colour, the average of the paper
 // L lays on most of it (./paint: a paper's colour and its second colour by their share, its gaps darkening or its pale
 // mortar lightening it), so the far version reads as the same pair beside the Centro de las Artes and the Papalote: the
-// pale grey nave under its terracotta roof, the dark clerestory band, the yellow entrance and louvres, the white annex,
+// pale grey nave under its terracotta roof, the dark clerestory monitor, the yellow entrance and louvres, the white annex,
 // the Muscera's cream block on its grey roof, the dark portal, the red awning, the pale paving.
 import * as THREE from 'three'
 import type { Paint } from '../../../kit/paint'
@@ -31,13 +31,12 @@ function key(p: Part, role: Role): PaintKey {
   const id = p.id
   switch (p.kind) {
     case 'hall':
-      return id === 'ninos' ? (role === 'glass' ? 'window' : 'brick') : 'render'
+      return id === 'ninos' ? (role === 'glass' ? 'window' : 'brick') : id === 'ninos-monitor' ? 'clerestory' : 'render'
     case 'canopy':
       return id === 'muscera-awning' ? 'awning' : 'roof'
     case 'deck':
       return id === 'muscera-roof' ? 'membrane' : 'paving'
     case 'box':
-      if (id === 'ninos-clerestory') return 'clerestory'
       if (id === 'ninos-entrance') return 'entrance'
       if (id === 'ninos-entrance-frame' || id.startsWith('louvre-')) return 'yellow'
       if (id === 'ninos-hedge') return 'hedge'

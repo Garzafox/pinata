@@ -4,7 +4,7 @@
 // photos' colours (./l/paint; images/ninos w01, images/papalote u05 and u10, images/artes w03 and u13) and its
 // neighbours' (the Centro de las Artes' and the Papalote's L): Niños' pale grey brick in courses on walls cut round their
 // arched doors and windows, its pilasters, the gables' pediment mouldings, the terracotta corrugated sheets over the
-// stepped roof, the clerestory band on the mirror paper; the yellow glazed entrance (black glass, black mullions, a
+// gabled roof, the clerestory monitor on the mirror paper; the yellow glazed entrance (black glass, black mullions, a
 // yellow frame of solid members) and the yellow louvres (slat paper in yellow frames); the white annex under its brown
 // roof; the Muscera's cream stucco with its recessed windows, brown heads and sills, its grooved cornice and coping, the
 // grey membrane roof, the dark portal, the shop's red awning and glass, the grey plant; the hedge; the paving's pale
