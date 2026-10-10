@@ -217,7 +217,7 @@ function bridgeGate(f: GateFrame): Part[] {
   out.push(sheet(`pergola-${g}`, -inner, inner, W - 0.3, A9.slatsTop, A9.slatsT, true, 'steel', PAINT.steel))
   // the deck over the water, railed along its sides (its ends step down 15 cm onto the banks)
   const [d0, d1] = A9.deck
-  const deck: Deck = { kind: 'deck', id: `${g}-deck`, group: f.key, role: 'concrete', y: A9.deckY, thick: A9.deckY, rails: [false, true, false, true], outline: [f.at(d0, -A9.deckW), f.at(d1, -A9.deckW), f.at(d1, A9.deckW), f.at(d0, A9.deckW)] }
+  const deck: Deck = { kind: 'deck', id: `${g}-deck`, group: f.key, role: 'concrete', y: A9.deckY, thick: A9.deckY, rails: [true, false, true, false], outline: [f.at(d0, -A9.deckW), f.at(d1, -A9.deckW), f.at(d1, A9.deckW), f.at(d0, A9.deckW)] }
   out.push(paint(deck, PAINT.deck))
   // the gatehouse under the south roof, street side of the gate (east of the way through), its window onto the way
   const [b0, b1] = A9.booth

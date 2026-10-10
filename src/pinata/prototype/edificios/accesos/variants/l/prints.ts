@@ -1,7 +1,8 @@
 // PROTOTYPE — Accesos del parque, variant L: the gates' crisp prints (after the kit's ../../../kit/sign, which prints one
 // line): the totem's face (w01, Acceso 5 in 2025: a black board, "ACCESO" in white, the gate's number big in pink,
 // "BIENVENIDOS" under it, a pale panel below with the park's name) and the band's "PARQUE FUNDIDORA", dark letters alone
-// on the white fascia (a clear face, its letters cut out). Canvas textures at 256 px a metre, mipmapped, so they stay
+// on the white fascia (a clear face, its letters cut out). Canvas textures at 256 px a metre (the ten totems on one atlas, each band text on one texture, ../l.ts merging their
+// planes into a mesh each), mipmapped, so they stay
 // sharp up close and clean from across the street; each plane 6 cm proud of its face and pulled toward the camera in
 // depth, so it never z-fights at distance.
 import * as THREE from 'three'
@@ -34,9 +35,32 @@ function texture(cv: HTMLCanvasElement) {
   return tex
 }
 
+/** the totems' faces side by side on one atlas (one texture, one draw call for all ten): face k at u (k + u) / count
+ *  of the width, each a cell of the face's width plus PAD px of board either side, so the mips don't bleed a neighbour
+ *  into its edge */
+const PAD = 8
+export function totemAtlas(ns: readonly number[], size: [number, number]) {
+  const face = canvas(size)
+  const cw = face.W + 2 * PAD
+  const cv = document.createElement('canvas')
+  cv.width = cw * ns.length
+  cv.height = face.H
+  const g = cv.getContext('2d')!
+  ns.forEach((n, k) => {
+    g.fillStyle = INK.board
+    g.fillRect(k * cw, 0, cw, face.H)
+    g.save()
+    g.translate(k * cw + PAD, 0)
+    totemFace(g, n, face.W, face.H)
+    g.restore()
+  })
+  /** the u of a face's u0 (0…1 across face k) on the atlas */
+  const u = (k: number, u0: number) => (k * cw + PAD + u0 * face.W) / cv.width
+  return { texture: texture(cv), u }
+}
+
 /** the totem's face: the black upper part with ACCESO / n / BIENVENIDOS, the pale panel below with the park's name */
-export function totemTexture(n: number, size: [number, number]) {
-  const { cv, g, W, H } = canvas(size)
+function totemFace(g: CanvasRenderingContext2D, n: number, W: number, H: number) {
   const m = W * 0.08
   g.fillStyle = INK.board
   g.fillRect(0, 0, W, H)
@@ -55,7 +79,6 @@ export function totemTexture(n: number, size: [number, number]) {
   word(g, 'PARQUE', W / 2, py + H * 0.12, W * 0.17, W - 3 * m)
   word(g, 'FUNDIDORA', W / 2, py + H * 0.19, W * 0.17, W - 3 * m)
   g.fillRect(W * 0.3, py + H * 0.225, W * 0.4, H * 0.006)
-  return texture(cv)
 }
 
 /** "PARQUE FUNDIDORA", dark letters alone (a clear face) */
@@ -67,12 +90,15 @@ export function bandTexture(text: string, size: [number, number]) {
   return texture(cv)
 }
 
-/** a printed plane of `size` centred on `at`, facing yaw (0 faces +z), `out` metres proud; `clear` cuts its letters out */
-export function printFace(map: THREE.Texture, size: [number, number], at: [number, number, number], yaw: number, out: number, clear: boolean) {
-  const geometry = new THREE.PlaneGeometry(size[0], size[1]).translate(0, 0, out).rotateY(yaw).translate(...at)
-  const material = new THREE.MeshStandardMaterial({
+/** a print's plane of `size` centred on `at`, facing yaw (0 faces +z), `out` metres proud */
+export function printPlane(size: [number, number], at: [number, number, number], yaw: number, out: number) {
+  return new THREE.PlaneGeometry(size[0], size[1]).translate(0, 0, out).rotateY(yaw).translate(...at)
+}
+
+/** a print's material; `clear` cuts its letters out */
+export function printMaterial(map: THREE.Texture, clear: boolean) {
+  return new THREE.MeshStandardMaterial({
     map, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     ...(clear ? { transparent: true, alphaTest: 0.35 } : {}),
   })
-  return { geometry, material }
 }

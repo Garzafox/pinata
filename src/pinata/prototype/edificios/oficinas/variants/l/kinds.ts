@@ -323,7 +323,7 @@ function dugout(s: Sheets, p: Box) {
 export const CREAM_U = 16
 /** a roof sheet: its pale corrugated top and red underside on the roof sheet, its edges the red fascia */
 function roofSheet(s: Sheets, p: Canopy) {
-  const cs = [...p.corners]
+  const cs: [V3, V3, V3, V3] = [...p.corners]
   // the level edge (the front's), for the tile frame: the corrugation's ribs run down the slope, across it
   const yaw = yawOf(flat(sub(cs[1], cs[0])))
   const down: V3 = [0, -p.thick, 0]

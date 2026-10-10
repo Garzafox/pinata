@@ -26,7 +26,7 @@ import { type Sheet, add, cross, dot, len, lerp, mul, norm, sub } from '../../..
 import { layoutOf } from '../../blueprint'
 import { GATES, type GateFrame, type GateKey } from '../../info'
 import { PAINT, PANEL_SHIFT, RIB_PITCH } from './paint'
-import { bandTexture, printFace, totemTexture } from './prints'
+import { printPlane } from './prints'
 
 export interface Sheets {
   /** the white band and A9's deck: the house mosaic */
@@ -38,8 +38,17 @@ export interface Sheets {
   roof: Sheet
   /** the booths' windows: the mirror paper (nothing modelled behind them) */
   glass: Sheet
-  /** meshes with their own material (the prints) */
-  extra: { geometry: THREE.BufferGeometry; material: THREE.Material }[]
+  /** the prints' planes, merged by ../l.ts into one mesh per print kind (all ten totems on one atlas, each band text on
+   *  one texture): `totem` the gate's number, `band` the band's text, `size` the plane's */
+  extra: Print[]
+}
+
+/** a print's plane, for ../l.ts to merge */
+export interface Print {
+  geometry: THREE.BufferGeometry
+  size: [number, number]
+  totem?: number
+  band?: string
 }
 
 const UP: V3 = [0, 1, 0]
@@ -247,8 +256,9 @@ function box(s: Sheets, p: Box, parts: Part[]) {
 
 function sign(s: Sheets, p: Extract<Part, { kind: 'sign' }>) {
   const f = frameOf(p)
-  if (p.id.endsWith('-sign-acceso')) s.extra.push(printFace(totemTexture(f.n, p.size), p.size, p.at, p.yaw, 0.06, false))
-  else s.extra.push(printFace(bandTexture(p.text, p.size), p.size, p.at, p.yaw, 0.06, true))
+  const geometry = printPlane(p.size, p.at, p.yaw, 0.06)
+  if (p.id.endsWith('-sign-acceso')) s.extra.push({ geometry, size: p.size, totem: f.n })
+  else s.extra.push({ geometry, size: p.size, band: p.text })
 }
 
 // ── A9 ───────────────────────────────────────────────────────────────────────────────────────────────────────────

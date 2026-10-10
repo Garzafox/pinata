@@ -6,14 +6,16 @@
 // spine), the white band on the street edge with "PARQUE FUNDIDORA", the black arched spine, the columns and the bar gate
 // leaves swung open, the booth in corten panels with its dark window, the black totem between silver posts printed
 // "ACCESO n / BIENVENIDOS" with each gate's own number; A9's pale roofs, its slatted roof over the water and its railed
-// deck. Each gate's parts stay in its own group and frame. Five sheets plus the prints.
+// deck. Each gate's parts stay in its own group and frame. Four sheets plus the prints (one mesh a kind).
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mosaicMaterial } from '../../kit/mosaic'
 import { Sheet } from '../../kit/sheet'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
 import { PARTS, checkBlueprint } from '../blueprint'
 import { type Sheets, stylePart } from './l/kinds'
 import { PANEL_SHIFT } from './l/paint'
+import { bandTexture, printMaterial, totemAtlas } from './l/prints'
 
 /** the canopy's panels: the grid paper (a panel a tile row, straight: no slide, no turn), glossy, see-through up close
  *  (the lattice and the paving show through, as in the satellite) and opaque from ~110 m on, a shade darker as the
@@ -65,7 +67,22 @@ function build(): BuildingBuilt {
     meshes.push({ geometry: sheet.build(), material })
     triangles += sheet.triangles
   }
-  for (const m of s.extra) {
+  // the prints, one mesh per kind (they were 19 draw calls, one a print, over the park): the totems on one atlas, each
+  // band text on one texture
+  const prints: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = []
+  const totems = s.extra.filter((m) => m.totem !== undefined)
+  if (totems.length) {
+    const atlas = totemAtlas(totems.map((m) => m.totem!), totems[0]!.size)
+    totems.forEach((m, k) => {
+      const uv = m.geometry.attributes.uv!
+      for (let i = 0; i < uv.count; i++) uv.setX(i, atlas.u(k, uv.getX(i)))
+    })
+    prints.push({ geometry: mergeGeometries(totems.map((m) => m.geometry))!, material: printMaterial(atlas.texture, false) })
+  }
+  const bands = new Map<string, typeof s.extra>()
+  for (const m of s.extra) if (m.band !== undefined) bands.set(`${m.band}|${m.size}`, [...(bands.get(`${m.band}|${m.size}`) ?? []), m])
+  for (const list of bands.values()) prints.push({ geometry: mergeGeometries(list.map((m) => m.geometry))!, material: printMaterial(bandTexture(list[0]!.band!, list[0]!.size), true) })
+  for (const m of prints) {
     meshes.push(m)
     const g = m.geometry
     triangles += (g.index ? g.index.count : g.attributes.position!.count) / 3
