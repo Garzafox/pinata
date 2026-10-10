@@ -43,41 +43,67 @@ partitions stand, what's in each wing) is the game's furnishing of those three p
 - **The Domo's tunnel:** u −10.5 … −6.5, 3.4 m tall, in the north wall. It opens into the landing block, on the axis of the
   lower silver tube (u −8.5).
 
-## The rooms
+## The three parts (revised after the user's review, 2026-10-10)
 
-- **Lobby** (u −44.9 … 8.3, ~2,000 m²; movable partitions 5 m tall at each end, with 9 m openings and the aisle open):
-  - the red-brown entrance paving (the exterior's pavers carried in)
-  - topiary balls in white pots by the doors, as outside
+The user knows the building: "Nave Lewis is one big building but in reality it has 2 large left and right wings and a
+small center section. There have been exhibitions like Egypt and Mesoamerican, but also weddings." So the hall is three
+rooms, each shut off from the next by a real wall up to the roof:
+
+- **How the exterior shows them.** The roof's 16 alternating segments run unbroken from gable to gable, so the outside
+  doesn't mark the split. The centre is where the 2007 additions meet the hall:
+  - the main entrance box on the south side (u −26 … −4)
+  - the Domo's link and tubes on the north side (u −18.4 … −0.6)
+
+  The centre spans both, u −37.3 … 0.7 (38 m, about 1,300 m² inside). That's small next to the wings, as El Norte's
+  1,835 m² Lobby is next to the 2,800 m² Ala Acero. Its two walls stand between trusses, a column bay either side of the
+  entrance box. I found no published plan to measure them against.
+- **The walls between them.** They are 0.3 m thick and reach the roof:
+  - **High shed:** wall to the eaves' line (10.6 m), closed above it to the ceiling. A doorway 6 m wide and 4.6 m tall.
+  - **North aisle:** wall to its ceiling (5.8 m). A doorway 3 m wide and 3.2 m tall.
+
+  Each exhibition dresses its doorway on the centre's side: a temple pylon for Egypt, and pillars under a stepped-fret
+  frieze for Mesoamerica.
+- **The centre (the Lobby):**
+  - the main doors from the south entrance box, with the red-brown entrance pavers and topiary pots carried in
   - the information desk
-  - a big hanging sign (NAVE LEWIS · Centro de Exposiciones) and a turning four-sided sign drum
-  - the taquilla and the park shop against the south glass
-  - a rolled-steel coil on a cradle
-  - granite benches
-  - a café in the north aisle
-  - the Domo's tunnel mouth in a bronze frame
-- **Ala Acero** (u −124.1 … −44.9): the mill's heritage show, along the high shed's middle (v −2), as the mill line ran.
-  The drive is a green motor, the **flywheel** (4.8 m, it turns) on two bearing pedestals and the axle, and the pinion
-  stand. Then come **three roll stands** (two housings, two rolls, a crosshead each) on a 25 m **roller table** with a
-  **hot bar**. A yellow **overhead crane** runs on runways along the south wall and the columns. The rest of the wing:
-  - stanchions and a red rope round the mill line, and a plaque
-  - four freestanding **history panels** (1900, 1903, 1956, 1968, 1981, 1986, 1988, 2007)
-  - a **hand-cranked mill** for visitors
-  - in the aisle: a **casting ladle** on its cradle, an **ore cart** on a short track, stacked **I-beams**, and the
-    **park's maqueta**
-  - banners from the trusses (ACERO, LEWIS, 1956, MOLINO)
-- **Ala Maestranza** (u 8.3 … 118.6): a fair, as the trade fairs and the park's events fill it.
-  - **Stands:** 14 against the south glass and 22 on a back-to-back island, each with a back panel, a side panel, a
-    counter in its colour, a printed fascia and goods. Red and blue carpets run down the aisles.
-  - **In the aisle:** a food court (6 food stands, 10 tables with stools), two **card-trading tables**, a **Lotería
-    table** with its gritón, and the **kids' corner** (a checkered mat, a star **piñata** that turns).
-  - **On the east gable:** the **stage** (1 m, two flights), its backdrop, speakers, a lighting truss on two towers and a
-    band. In front of it: 8 rows of red folding chairs in two blocks and the sound desk.
-  - Papel picado strung from truss to truss.
-- **The roof:** steel trusses (a tie, two rafters, posts and diagonals) on every column, a head beam along the column line,
-  and a high-bay lamp under each truss.
+  - the taquilla, and a museum shop selling replicas
+  - the hanging NAVE LEWIS sign and a turning sign drum pointing to the two wings
+  - the tunnel north to the Domo
+  - a bronze plaque on a lectern to the Molino de Combinación Lewis (1956–1981), the one trace of the mill kept inside.
+    The earlier flywheel and roll stands were invented, so they're gone.
+- **The west wing (Ala Acero), Egypt.** This is the Egyptian half of **"Isis y la Serpiente Emplumada"** (Fórum
+  Universal de las Culturas, 2007): Egypt and pre-Hispanic Mexico side by side in the renovated Nave Lewis, 350 pieces
+  over 3,300 m². Zahi Hawass prepared the Egyptian half. As a darkened exhibition hall:
+  - windows blacked out, dark floor and walls, a night-blue ceiling with gold stars, spotlights with visible beams
+  - the pylon and two red-granite obelisks at the way in
+  - two seated colossi with striped headcloths and the double crown
+  - a gold funerary mask turning in its case
+  - three gold anthropoid coffins in vitrines
+  - a model of the Giza plateau (the three pyramids, the sphinx, the Nile)
+  - a **walk-through tomb**: a façade with glyph columns, an antechamber with a gilded shrine, canopic jars and two black
+    and gold ka guardians, and a burial chamber with a red-granite sarcophagus. Its walls are painted and its ceiling
+    starred, as in the Valley of the Kings.
+  - Anubis at the tomb's door, a sphinx, three hieroglyph walls, ten vitrines (canopic jars, scarabs, ushabtis,
+    jewellery), and friezes along the walls
+- **The east wing (Ala Maestranza), Mesoamerica.** The exhibition's other half, in daylight:
+  - two Olmec colossal heads (La Venta, San Lorenzo)
+  - a Maya stela (Copán) with its altar
+  - a model of a stepped temple (Kukulcán) with its stair and shrine
+  - the Aztec Sun Stone, standing
+  - a Chac Mool
+  - ten codex screens zig-zagging down the aisle
+  - nine vitrines of jade, clay and figurines
+- **A wedding at the east wing's end.** Cintermex rents the Nave for weddings, and the user has seen them. It sits behind
+  white pipe-and-drape (u 84 … 118.6), by the wing's own east doors (Acceso Maestranza), with an arch of flowers at the
+  drapes' opening. It has 13 round tables in white with gold chairs, a dance floor, the couple's table before a flowered
+  backdrop, a three-tier cake, papel picado from the trusses and a star piñata over the dance floor. An event that size
+  would take a whole wing, so this is a game's compression. It's kept small, as asked.
 
-Colours: Nave Lewis A's palette for the shell (the pale grey wall panels, the bronze of 2007, the red-brown pavers), a pale
-ceiling, steel-blue trusses, the mill's machinery in an old machine green, iron, corten and rust, and bright fair colours.
+Colours:
+- **The shell:** Nave Lewis A's palette (the pale grey wall panels, the bronze of 2007, the red-brown pavers), with a pale
+  ceiling and steel-blue trusses.
+- **Egypt:** deep indigo and dark brown, sandstone, red granite, gold and lapis.
+- **Mesoamerica:** warm cream walls, grey stone and basalt, temple red, jade.
 
 ## Sources
 
@@ -88,7 +114,11 @@ ceiling, steel-blue trusses, the mill's machinery in an old machine green, iron,
 - El Norte via vLex, "Da giro Nave Lewis: de expos a bodas" (Lobby 1,835 m², Ala Acero 2,800 m², Ala Maestranza):
   <https://vlex.com.mx/vid/da-giro-nave-lewis-expos-bodas-401055226>
 - El Siglo de Torreón, "Apuestan por el arte en el Fórum" (2007; Isis y la Serpiente Emplumada in the renovated Nave
-  Lewis, 21 rooms over 3,300 m²): <https://www.elsiglodetorreon.com.mx/noticia/2007/apuestan-por-el-arte-en-el-forum.html>
+  Lewis, Pharaonic Egypt and pre-Hispanic Mexico, 350 pieces over 3,300 m²):
+  <https://www.elsiglodetorreon.com.mx/noticia/2007/apuestan-por-el-arte-en-el-forum.html>
+- Herder (an account by the Mesoamerican half's curator, via a search snippet; the page now returns 404): the exhibition
+  was opened by the President in 2007, and its Egyptian half was prepared by Zahi Hawass: <https://herder.com.mx/en/node/51757>
+- Nave Lewis as a venue for concerts, conventions and weddings: <https://airial.travel/attractions/mexico/monterrey/nave-lewis-O9-45Nua>
 - ExpoPlast México 2026 at the Centro de Exposiciones Fundidora (Nave Lewis): <https://www.ntradeshows.com/expoplast-mexico/>
   and <https://www.neventum.com/tradeshows/expoplast-mexico>
 - El Financiero, "Cintermex gana concesión de Parque Fundidora" (the Lewis, Mitsubishi and Sopladores naves for events):

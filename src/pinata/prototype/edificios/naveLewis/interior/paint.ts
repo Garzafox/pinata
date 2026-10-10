@@ -47,6 +47,29 @@ export const PAPER: Record<string, Paint> = {
   truss: { ...SMALL, tile: [0.3, 0.3], color: '#2b2b2f', alt: '#333338', share: 0.4 },
   chair: { ...SMALL, tile: [0.25, 0.25], color: '#c2302f', alt: '#b52b2b', share: 0.4 },
   speaker: { ...SMALL, tile: [0.4, 0.4], color: '#222326', alt: '#2a2b2f', share: 0.4 },
+  // ── Egypt: blacked-out walls, a dark floor, a night-blue ceiling with gold stars, sandstone, granite, gold, lapis ──
+  egyptWall: { tile: [1.2, 1.6], color: '#262a44', alt: '#2c304c', share: 0.35, spread: 0.03, gap: 0.9 },
+  egyptFloor: { tile: [1.8, 1.8], color: '#4a3d33', alt: '#433730', share: 0.4, spread: 0.03, gap: 0.86 },
+  egyptPlinth: { tile: [0.6, 0.4], color: '#2f2a36', alt: '#29252f', share: 0.4, spread: 0.03, gap: 0.86 },
+  starCeiling: { tile: [0.55, 0.55], color: '#1e2a5c', alt: '#f0c54a', share: 0.035, spread: 0.03, gap: 0.92 },
+  sandstone: { ...SMALL, tile: [0.6, 0.35], color: '#d3ad6e', alt: '#c69f62', share: 0.45 },
+  sand: { tile: [0.5, 0.5], color: '#e2c48a', alt: '#d8b97c', share: 0.45, spread: 0.04, gap: 0.92 },
+  redGranite: { ...SMALL, tile: [0.3, 0.25], color: '#9a4a3c', alt: '#86403a', share: 0.45 },
+  gold: { ...SMALL, tile: [0.18, 0.14], color: '#e3b23c', alt: '#d29f2b', share: 0.4, gap: 0.82 },
+  lapis: { ...SMALL, tile: [0.18, 0.14], color: '#2350a8', alt: '#1d4592', share: 0.4, gap: 0.82 },
+  black: { ...SMALL, tile: [0.3, 0.25], color: '#1e1c22', alt: '#26232b', share: 0.4 },
+  // ── Mesoamerica: warm walls, grey stone and basalt, temple red, jade ──
+  mesoWall: { tile: [1.2, 1.6], color: '#e9d9bb', alt: '#e1cfae', share: 0.35, spread: 0.03, gap: 0.9 },
+  mesoPlinth: { tile: [0.6, 0.4], color: '#8c3f2a', alt: '#7f3826', share: 0.4, spread: 0.03, gap: 0.86 },
+  stone: { ...SMALL, tile: [0.45, 0.3], color: '#a59d8f', alt: '#978f82', share: 0.45 },
+  basalt: { ...SMALL, tile: [0.35, 0.28], color: '#5d5d5a', alt: '#525350', share: 0.45 },
+  templeRed: { ...SMALL, tile: [0.35, 0.25], color: '#b23a2a', alt: '#a03325', share: 0.4 },
+  jade: { ...SMALL, tile: [0.15, 0.12], color: '#3f9a6b', alt: '#358a5e', share: 0.4 },
+  codexBack: { tile: [0.6, 0.6], color: '#efe4cc', spread: 0.02, gap: 0.94 },
+  // ── the wedding ──
+  drape: { tile: [0.5, 3.6], color: '#f8f4ec', alt: '#efe9dd', share: 0.5, spread: 0.02, gap: 0.93 },
+  tablecloth: { tile: [0.4, 0.4], color: '#fbf8f2', alt: '#f2eee5', share: 0.3, spread: 0.02, gap: 0.94 },
+  danceFloor: { tile: [1.0, 1.0], color: '#7a5233', alt: '#c99b62', share: 0.5, spread: 0.03, gap: 0.88 },
   // ── glass ──
   glass: { tile: [1.52, 1.25], color: '#6f8792', spread: 0.03, gap: 0.55 },
 }
