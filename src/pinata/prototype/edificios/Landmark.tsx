@@ -33,9 +33,12 @@ import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 
-/** a landmark's interior (./interior) is built when the camera comes this close (m), and dropped past INTERIOR_DROP */
+/** a landmark's interior (./interior) is built when the camera comes this close (m), and dropped past INTERIOR_DROP;
+ *  it's drawn only while the gardener is in its rooms or within DOOR_NEAR of a door, or the camera within DOOR_NEAR of
+ *  one (from outside the exterior hides it but at its doors: walking by, it cost the park ~40k triangles for nothing) */
 const INTERIOR_NEAR = 160
 const INTERIOR_DROP = 400
+const DOOR_NEAR = 40
 
 interface Base {
   far: THREE.Mesh
@@ -385,9 +388,6 @@ export function Landmark({
         s.hasInterior = false
         setInner(null)
       }
-      const shown = !!inner && di < INTERIOR_NEAR + 40
-      if (interiorGroup.current) interiorGroup.current.visible = shown
-      holes.current?.show(shown)
       // (the gardener in the rooms, wherever the camera is: near a wall the follow camera swings out past it, and the
       // building stays cut open round the gardener, the doll's house; walking out at a door, it stays open until the
       // camera, lagging behind, is out too, or the view is the inside of the exterior's wall; outside, only the doors)
@@ -396,6 +396,11 @@ export function Landmark({
       const gIn = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3))
       const cIn = rooms.some((b) => inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))
       const inside = gIn || (s.inside && cIn)
+      const doors = interior.doors ?? []
+      const nearDoor = (x: number, z: number) => doors.some((b) => Math.hypot(x - at.x - b.at[0], z - at.z - b.at[2]) < DOOR_NEAR)
+      const shown = !!inner && (inside || (!!g && nearDoor(g.x, g.z)) || nearDoor(camera.position.x, camera.position.z))
+      if (interiorGroup.current) interiorGroup.current.visible = shown
+      holes.current?.show(shown)
       if (inside !== s.inside) {
         s.inside = inside
         if (cuts) cuts.inside.value = inside ? 1 : 0
