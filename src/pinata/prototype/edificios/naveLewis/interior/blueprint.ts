@@ -84,7 +84,7 @@ export const GLASS_N = 5
 // ── the doors and the three parts ─────────────────────────────────────────────────────────────────────────────────
 
 /** the main doors, in the main entrance box (u −26…−4) */
-export const DOOR_MAIN: [number, number] = [-20, -10]
+export const DOOR_MAIN: [number, number] = [-16, -6]
 /** the east doors, in the SE box (u 97.6…119.2) */
 export const DOOR_EAST: [number, number] = [101, 113]
 /** the west doors, in the west bump (v −11.6…4.1) */
@@ -439,7 +439,77 @@ function boda() {
   put(boxUV('backdrop', g, 'white', BACKDROP, F, 2.8), 'drape')
 }
 
+// ── the vestibules (the 2007 glass entrance boxes) and the Domo's landing block, for the park ──────────────────────
+
+/** a glass vestibule inside an exterior entrance box: its plan inside the box's glass (0.3 m in), the side its doors
+ *  face, its doorway, its floor (6 cm over the plaza or the red paving under it), its apron out to the paving */
+export interface Vestibule {
+  key: string
+  r: R4
+  front: 's' | 'w'
+  door: [number, number]
+  y: number
+  apron: number
+}
+export const VEST_H = 12
+export const VESTIBULES: Vestibule[] = [
+  // the main box (u −26…−4, v −24.8…−17.6): its doors east of the globe's pool, onto the red paving
+  { key: 'main', r: [-25.7, -24.5, -4.3, V_HI0], front: 's', door: [-13, -9], y: 0.22, apron: -25.02 },
+  // the west bump (u −130.5…−124.7, v −11.6…4.1), onto the red paving
+  { key: 'west', r: [-130.2, -11.3, UW_C - T / 2, 3.8], front: 'w', door: [-5, -1], y: 0.22, apron: -130.76 },
+  // the SE box (u 97.6…119.2, v −36.2…−17.6), onto the lawn
+  { key: 'east', r: [97.9, -35.9, 118.9, V_HI0], front: 's', door: [105, 109], y: F, apron: -36.6 },
+]
+/** the Domo's landing block (u −18.4…−0.6, v 17.5…25): a room behind the north wall's door, the tube's mouth in its
+ *  north wall */
+export const LANDING: R4 = [-18.1, V_AI1, -0.9, 24.7]
+export const LANDING_H = 6.2
+export const LANDING_Y = F + 0.06
+
+function vestibulos() {
+  const g = 'vestibulos'
+  const t = 0.12
+  for (const vb of VESTIBULES) {
+    const [u0, v0, u1, v1] = vb.r
+    const id = `vest-${vb.key}`
+    put(deckUV(`${id}-floor`, g, 'concrete', vb.r, vb.y, vb.y), 'floor')
+    const [d0, d1] = vb.door
+    const glass = (wid: string, a0: number, b0: number, a1: number, b1: number) => {
+      put(wallUV(wid, g, a0, b0, a1, b1, VEST_H, t), 'bronze')
+      GLASS_TO.set(wid, VEST_H)
+    }
+    if (vb.front === 's') {
+      const vf = v0 + t / 2
+      put(deckUV(`${id}-apron`, g, 'concrete', [d0, vb.apron, d1, v0], vb.y, vb.y), 'floor')
+      glass(`${id}-front-1`, u0, vf, d0, vf)
+      glass(`${id}-front-2`, d1, vf, u1, vf)
+      put(boxUV(`${id}-lintel`, g, 'glass', [d0, v0, d1, v0 + t], DOORWAY_H, VEST_H - DOORWAY_H), 'glass')
+      glass(`${id}-side-w`, u0 + t / 2, v0, u0 + t / 2, v1)
+      glass(`${id}-side-e`, u1 - t / 2, v0, u1 - t / 2, v1)
+    } else {
+      const uf = u0 + t / 2
+      put(deckUV(`${id}-apron`, g, 'concrete', [vb.apron, d0, u0, d1], vb.y, vb.y), 'floor')
+      glass(`${id}-front-1`, uf, v0, uf, d0)
+      glass(`${id}-front-2`, uf, d1, uf, v1)
+      put(boxUV(`${id}-lintel`, g, 'glass', [u0, d0, u0 + t, d1], DOORWAY_H, VEST_H - DOORWAY_H), 'glass')
+      glass(`${id}-side-s`, u0, v0 + t / 2, u1, v0 + t / 2)
+      glass(`${id}-side-n`, u0, v1 - t / 2, u1, v1 - t / 2)
+    }
+    const top = (u: number, v: number): V3 => N(u, VEST_H + CT, v)
+    put(sheetUV(`${id}-ceiling`, g, [top(u0, v0), top(u1, v0), top(u1, v1), top(u0, v1)]), 'ceilingLow')
+  }
+  // the landing block's room (not 'landing': the kit reads that as a stair's landing)
+  const [a0, b0, a1, b1] = LANDING
+  put(deckUV('domo-room-floor', g, 'concrete', LANDING, LANDING_Y, LANDING_Y), 'floor')
+  put(wallUV('domo-room-w', g, a0 + T / 2, b0, a0 + T / 2, b1, LANDING_H), 'wall')
+  put(wallUV('domo-room-e', g, a1 - T / 2, b0, a1 - T / 2, b1, LANDING_H), 'wall')
+  put(wallUV('domo-room-n', g, a0, b1 - T / 2, a1, b1 - T / 2, LANDING_H), 'wall')
+  const top = (u: number, v: number): V3 => N(u, LANDING_H + CT, v)
+  put(sheetUV('domo-room-ceiling', g, [top(a0, b0), top(a1, b0), top(a1, b1), top(a0, b1)]), 'ceilingLow')
+}
+
 shell()
+vestibulos()
 centro()
 egipto()
 meso()
@@ -465,7 +535,9 @@ function inside(ps: Part[]): string[] {
         const [qx, qz] = [x + k * nx, z + k * nz]
         const u = C * qx + S * qz
         const v = S * qx - C * qz
-        if (u < UW + 0.3 - 1e-3 || u > UE - 0.3 + 1e-3 || v < -17.6 + 0.3 - 1e-3 || v > 17.5 - 0.3 + 1e-3) out.push(`inside: ${p.id} reaches past 0.3 m inside the exterior's walls at (u ${u.toFixed(2)}, v ${v.toFixed(2)})`)
+        const box = p.id.startsWith('vest-main') ? [-26, -24.8, -4, -16.7] : p.id.startsWith('vest-west') ? [-130.5, -11.6, -123.8, 4.1] : p.id.startsWith('vest-east') ? [97.6, -36.2, UE, -16.7] : p.id.startsWith('domo-room') ? [-18.4, 16.9, -0.6, 25] : [UW, -17.6, UE, 17.5]
+        const e = 1e-3
+        if (u < box[0]! + 0.3 - e || u > box[2]! - 0.3 + e || v < box[1]! + 0.3 - e || v > box[3]! - 0.3 + e) out.push(`inside: ${p.id} reaches past 0.3 m inside the exterior's walls at (u ${u.toFixed(2)}, v ${v.toFixed(2)})`)
       }
     }
   }
@@ -478,6 +550,7 @@ export const SPEC: BlueprintSpec = {
     centro: 'the centre (the lobby): its paving, the information desk, the plaque, the taquilla, the shop, benches and pots',
     egipto: 'the west wing, Egypt: the pylon, obelisks, colossi, the gold mask, sarcophagi, the Giza model, the tomb, hieroglyph walls, vitrines, the sphinx, Anubis',
     meso: 'the east wing, Mesoamerica: the portal, Olmec heads, the stela and altar, the temple model, the Sun Stone, the Chac Mool, codex screens, vitrines',
+    vestibulos: "the glass vestibules in the exterior's three entrance boxes, the Domo's landing block's room",
     boda: "the east wing's end, a wedding: the drapes, the dance floor, the round tables, the couple's table, the cake",
   },
   required: REQUIRED,

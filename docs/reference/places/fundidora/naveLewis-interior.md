@@ -105,6 +105,33 @@ Colours:
 - **Egypt:** deep indigo and dark brown, sandstone, red granite, gold and lapis.
 - **Mesoamerica:** warm cream walls, grey stone and basalt, temple red, jade.
 
+## In the park
+
+The interior's `rooms` and `doors` are in `interior/index.ts`.
+
+- **Rooms (5).** Each box keeps 0.3 m inside the exterior's walls. The exterior's solids inside them are walked as the
+  interior's instead.
+  - **The hall:** u −124.4 to 118.9, v −17.3 to 17.2, from −0.5 m up to 30.5 m (12 m over the 18.4 m ridge).
+  - **The three vestibules** in the 2007 entrance boxes, up to 25 m. The exterior's boxes are solid glass, so the
+    interior brings their insides as rooms: glass walls on bronze mullions and a doorway in each front.
+    - **Main (south) box:** its doorway is at u −13 to −9, east of the globe's pool, opening onto the red paving. It
+      lines up with the hall's own door, now at u −16 to −6 with its doorway at u −13 to −9.
+    - **West bump:** doorway at v −5 to −1, onto the red paving.
+    - **SE box:** doorway at u 105 to 109, onto the lawn.
+  - **The Domo's landing block,** up to 21 m. A room behind the north wall's door, with the lower tube's mouth in its
+    north wall.
+- **Doors (7).**
+  - The three vestibule doorways, 4 m wide and 3.2 m tall, each through its glass and the box's.
+  - The three hall doors behind them, so you see on into the hall from the plaza.
+  - The north wall's door into the landing block.
+
+  All the door boxes start 12 cm up, so the plazas (10 cm) and the red paving (16 cm) stay walkable under them.
+- **Thresholds.** The vestibule floors stand 6 cm over whatever lies under them, and extend out under each doorway as an
+  apron:
+  - main and west vestibules at 0.22 m, over the plaza (0.10) and the red paving (0.16)
+  - SE vestibule at 0.10 m, over the lawn
+  - the hall at 0.10 m, and the landing block's room at 0.16 m
+
 ## Sources
 
 - Official park map, hotspot #1 "Centro de Exposiciones Nave Lewis" ("más de 10,000 m² distribuidos en dos grandes

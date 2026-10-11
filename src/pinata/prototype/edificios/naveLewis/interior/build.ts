@@ -64,7 +64,7 @@ export function build(): InteriorBuilt {
       return
     }
     if (p.kind === 'canopy') {
-      const sh = p.id.startsWith('ceiling-aisle') ? ceilLo : ceilHi
+      const sh = p.id.startsWith('ceiling-aisle') || p.id.startsWith('domo-room') ? ceilLo : ceilHi
       use(sh, key, i, p.role, 1)
       for (const piece of piecesOf(p)) lay(sh, piece.geometry)
       return
@@ -274,6 +274,10 @@ export function build(): InteriorBuilt {
     for (const u of [u0 - 0.1, u1 + 0.1]) blk(paper, u - 0.1, v, u + 0.1, B.IV1, F, B.DOOR_DOMO_H)
     pr.face(signPrint(pr, 'sign:domo', [4.6, 0.8], '#f1f4f7', '#24476b', 'DOMO DE PROYECCIONES'), Q((u0 + u1) / 2, 4.3, B.IV1), FACE['v-'], [4.4, 0.75])
     pr.def('tunnel', [4, 3.4], (g, W, H) => {
+      // (round: the tube's mouth; the corners are clear)
+      g.beginPath()
+      g.ellipse(W / 2, H / 2, W / 2, H / 2, 0, 0, TAU)
+      g.clip()
       const grd = g.createRadialGradient(W / 2, H * 0.55, 4, W / 2, H * 0.55, W * 0.6)
       grd.addColorStop(0, '#dfe8ef')
       grd.addColorStop(0.18, '#8fa2b2')
@@ -288,8 +292,21 @@ export function build(): InteriorBuilt {
         g.ellipse(W / 2, H * 0.55, W * 0.5 * k, H * 0.5 * k, 0, 0, TAU)
         g.stroke()
       }
-    }, '#1b2228')
-    pr.face('tunnel', Q((u0 + u1) / 2, F + (B.DOOR_DOMO_H - F) / 2, B.IV1 + 0.25), FACE['v-'], [u1 - u0, B.DOOR_DOMO_H - F], 0)
+    })
+    // the lower tube's mouth in the landing block's north wall: a bronze ring round the tube's dark run to the Domo
+    const [, , , b1] = B.LANDING
+    const tv = b1 - 0.3
+    const ty = B.LANDING_Y + 1.6
+    pr.face('tunnel', Q(-8.5, ty, tv), FACE['v-'], [3.2, 3.0])
+    use(paper, 'bronze', idx('domo-room-n'), 'steel')
+    for (let k = 0; k < 16; k++) {
+      const a0 = (k / 16) * TAU
+      const a1 = ((k + 1) / 16) * TAU
+      const at = (a: number): V3 => add(Q(-8.5, ty, tv - 0.08), add(mul(U_DIR, Math.cos(a) * 1.65), [0, Math.sin(a) * 1.55, 0]))
+      strut(paper, at(a0), at(a1), 0.16, 0.16, V_DIR)
+    }
+    pr.face(signPrint(pr, 'sign:domo-room', [4.6, 0.8], '#f1f4f7', '#24476b', 'DOMO DE PROYECCIONES'), Q(-8.5, B.LANDING_Y + 4.0, tv), FACE['v-'], [4.4, 0.75])
+    for (const [u, v, f] of [[-6.2, 22.6, 'v+'], [-5.6, 21.2, 'v+'], [-13.5, 19.0, 'u+']] as const) person(u, B.LANDING_Y, v, FACE[f])
   }
   // the aisle doorways' frames and signs, on the centre's side
   for (const [u, s, word] of [[B.XW + 0.15, 1, '← EGIPTO'], [B.XE - 0.15, -1, 'MESOAMÉRICA →']] as const) {
@@ -340,6 +357,54 @@ export function build(): InteriorBuilt {
     person((u0 + u1) / 2 - 0.5, F + 0.45, (v0 + v1) / 2, FACE['v+'], 'sit')
     if (k % 2) person((u0 + u1) / 2 + 0.6, F + 0.45, (v0 + v1) / 2, FACE['v+'], 'sit')
   })
+
+  // ── the vestibules: bronze mullions on their glass, exhibition totems, pots, people ──
+  for (const p of PARTS) {
+    if (p.kind !== 'wall' || !p.id.startsWith('vest-')) continue
+    const i = idx(p.id)
+    const [a, b] = [p.from, p.to]
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const d = norm([b[0] - a[0], 0, b[1] - a[1]])
+    const n = Math.max(1, Math.round(len / 1.6))
+    use(paper, 'bronze', i, 'steel')
+    for (let k = 0; k <= n; k++) {
+      const q: V3 = add([a[0], 0, a[1]], mul(d, (len * k) / n))
+      paper.bar(q, [q[0], B.VEST_H, q[2]], 0.12, 0.18, d)
+    }
+    for (const y of [0.25, 3.3, 7.6, B.VEST_H - 0.1]) paper.bar([a[0], y, a[1]], [b[0], y, b[1]], 0.18, 0.12)
+  }
+  for (const vb of B.VESTIBULES) {
+    const [u0, v0, u1, v1] = vb.r
+    const ix = idx(`vest-${vb.key}-floor`)
+    const y = vb.y
+    // two exhibition totems inside the glass, either side of the doors
+    const tot = (key: string, u: number, v: number, f: B.Facing) => {
+      use(paper, 'steel', ix, 'steel')
+      blk(paper, u - 0.5, v - 0.5, u + 0.5, v + 0.5, y, y + 0.08)
+      pr.hang(key, Q(u, y + 2.6, v), FACE[f], [1.3, 4.8])
+    }
+    const egy = bannerPrint(pr, 'EGIPTO', '#1f3f8a', '#f0c54a', [1.3, 4.8])
+    const mes = bannerPrint(pr, 'MÉXICO', '#a8322a', '#efe4cc', [1.3, 4.8])
+    if (vb.front === 's') {
+      const [d0, d1] = vb.door
+      tot(egy, d0 - 2.2, v0 + 1.4, 'v-')
+      tot(mes, d1 + 2.2, v0 + 1.4, 'v-')
+      for (const u of [d0 - 0.9, d1 + 0.9]) {
+        use(paper, 'pot', ix, 'white')
+        cyl(paper, Q(u, y, v0 + 0.8), Q(u, y + 0.55, v0 + 0.8), 0.32, 10, 0.42)
+        use(paper, 'topiary', ix, 'green')
+        ball(paper, Q(u, y + 0.95, v0 + 0.8), 0.42, 8, 6)
+      }
+      const cu = (d0 + d1) / 2
+      for (let k = 0; k < 5; k++) person(cu + (r() - 0.5) * (u1 - u0 - 4), y, v0 + 2 + r() * (v1 - v0 - 3), r() * TAU, r() < 0.2 ? 'kid' : 'stand')
+      if (vb.key === 'east') pr.face(signPrint(pr, 'sign:boda-east', [2.2, 0.9], '#f8f4ec', '#b5486e', 'BODA ANA & LUIS', 'POR AQUÍ →'), Q(111, 2.2, -17.21), FACE['v-'], [2.0, 0.8])
+    } else {
+      const [d0, d1] = vb.door
+      tot(egy, u0 + 1.4, d0 - 2.2, 'u-')
+      tot(egy, u0 + 1.4, d1 + 2.2, 'u-')
+      for (let k = 0; k < 3; k++) person(u0 + 2 + r() * (u1 - u0 - 3), y, d0 - 4 + r() * 10, r() * TAU)
+    }
+  }
 
   // ── the wings ──
   decorEgipto(c)
