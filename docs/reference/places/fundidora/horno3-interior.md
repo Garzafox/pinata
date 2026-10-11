@@ -121,6 +121,31 @@ These are reported, not changed: the exterior isn't this interior's to edit.
   museum's atrium.
 - **Not built:** the **Laberinto de Estufas** among the stoves (outdoors).
 
+## In the park
+
+`horno3/interior/inpark.ts` holds the rooms and doors the park uses.
+
+**Rooms (15 boxes),** each kept inside its exterior shell's walls:
+- the lobby, down to its stair well
+- the passage below grade
+- the science museum: four boxes turned 45° apart, a star inside the disc's rim, from −5.8 m to 16 m
+- the passage at grade and the vestibule
+- the hall, up to 40 m
+- the octagonal house: two crosses up to 22 m, under the frame's first platform at 23 m, whose collider must stay
+- El Lingote's office block, its bridge, and the terrace room (from its floor at 5 m)
+
+**Doors (4):**
+- the lobby's glass front
+- the passage at grade
+- the vestibule into the hall
+- El Lingote's door on the plaza
+
+**The green roof:** the walker's berm is solid, so the doors under it drop its prisms, one of them a 98 m² strip. Those
+prisms' tops come back as invisible sheets (`GREEN_ROOF_SHEETS`), so the roof is still walked on.
+
+**Ground holes:** the park's walkable ground opens only by whole cells of its 2 m grid. The stair well's hole is
+therefore 2.2 m wider each way, under the lobby's floor.
+
 ## Sources
 
 - Grimshaw, Horno³ Museo del Acero: https://grimshaw.global/projects/culture-and-exhibition/horno%C2%B3-museo-del-acero/ (also https://www.grimshaw.cn/en/project/horno-3-museu-del-acero/)

@@ -11,6 +11,7 @@ import type { V3 } from '../../kit/parts'
 import type { BuildingInterior, Spot } from '../../interior/types'
 import { COLADA_Y, EXHIBITS, FLOOR, GALLERY, GROUND_HOLES, H, PARTS, R, SALON, TOBERAS_Y, TORPEDO_Z, WELL, helix, onCircle } from './blueprint'
 import { buildInterior } from './build'
+import { DOORS, GREEN_ROOF_SHEETS, ROOMS } from './inpark'
 import { FACE } from './sheets'
 
 const yA = FLOOR.acceso
@@ -68,7 +69,10 @@ const spots: Spot[] = [
 const interior: BuildingInterior = {
   name: 'Museo del Acero',
   blurb: 'The lobby and its grand stair, the two-level science museum round its helical stair, the history hall, the Show del Horno on the cast floor and the tuyere platform, and El Lingote over the stoves',
-  parts: PARTS,
+  // (and, for the park's walker, the green roof's top where its door boxes drop the berm under it: ./inpark)
+  parts: [...PARTS, ...GREEN_ROOF_SHEETS],
+  rooms: ROOMS,
+  doors: DOORS,
   spawn: { at: [-33, yA + 0.05, 34.6], yaw: Math.PI / 2 },
   views: {
     close: { cam: [-33, 2.9, 36.2], target: [-38.5, 0.6, 26] },

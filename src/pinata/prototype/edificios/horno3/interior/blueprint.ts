@@ -150,6 +150,8 @@ function acceso(): Part[] {
   const parts: Part[] = [
     { ...floor('acceso-floor', g, y, outline, 0.1), rails, railRole: 'accent' } as Part,
     // the glass front on the plaza, its door in the middle; the back wall, its door into the passage at grade
+    // the threshold under the glass front's door, out to the plaza's paving (2 cm short of it: they'd lie flush)
+    floor('acceso-umbral', g, y, [[door - 1.6, z1], [door + 1.6, z1], [door + 1.6, 36.98], [door - 1.6, 36.98]], 0.1),
     wall('acceso-front-w', g, [x0, z1], [door - 1.6, z1], h, 'front'),
     wall('acceso-front-e', g, [door + 1.6, z1], [x1, z1], h, 'front'),
     wall('acceso-back-w', g, [x0, z0], [PASSAGE.x0, z0], h),
@@ -517,6 +519,7 @@ function lingote(): Part[] {
     // the office block: its ground floor (the entrance, the host), the walls (the south one open at the door, the east
     // one at the bridge's door upstairs), the kitchen's floor upstairs over all but the stair's well
     floor('lingote-piso-0', g, 0.1, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.1, 'woodFloor'),
+    floor('lingote-umbral', g, 0.1, [[door[0], z1], [door[1], z1], [door[1], 30.4], [door[0], 30.4]], 0.1, 'woodFloor'),
     wall('lingote-muro-oeste', g, [x0, z0], [x0, z1], top, 'lingote'),
     wall('lingote-muro-norte', g, [x0, z0], [x1, z0], top, 'lingote'),
     slab('lingote-muro-sur-w', g, [x0, z1], [door[0], z1], 0, top, 'lingote'),
@@ -572,10 +575,13 @@ export const PARTS: Part[] = joinRails(openRails(joinWalkways([...acceso(), ...a
 
 // ── below ground ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** where the stage's ground opens: the science museum's disc (its ring wall's centreline) and the grand stair's well */
+/** where the stage's ground (and the park's) opens: the science museum's disc (its ring wall's centreline) and the grand
+ *  stair's well */
 export const GROUND_HOLES: V2[][] = [
   Array.from({ length: GALLERY.sides }, (_, k) => onCircle(-(k / GALLERY.sides) * TAU)),
-  [[WELL.x0, WELL.z0], [WELL.x0, WELL.z1], [WELL.x1, WELL.z1], [WELL.x1, WELL.z0]],
+  // (the well's, 2 m and more wider than the well each way under the lobby's floor: the park's walkable ground opens
+  // only by whole cells of its 2 m grid, and its ragged edge must stay under the lobby's floor, not over the stair)
+  [[WELL.x0 - 2.2, LOBBY.z0 + 0.15], [WELL.x0 - 2.2, WELL.z1 + 2.2], [WELL.x1 + 2.2, WELL.z1 + 2.2], [WELL.x1 + 2.2, LOBBY.z0 + 0.15]],
 ]
 
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
