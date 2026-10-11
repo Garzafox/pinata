@@ -1,0 +1,5 @@
+/* PROTOTYPE — el loro page (see LoroStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}
