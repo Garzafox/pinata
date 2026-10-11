@@ -31,6 +31,7 @@ import { buildJirafa } from '../jirafa/jirafa'
 import { buildKoi } from '../koi/koi'
 import { buildMariachi } from '../mariachi/mariachi'
 import { buildManta } from '../manta/manta'
+import { buildMapache } from '../mapache/mapache'
 import { buildMedusa } from '../medusa/medusa'
 import { buildMonarca } from '../monarca/monarca'
 import { buildMono } from '../mono/mono'
@@ -98,6 +99,7 @@ export const bakers = {
   canguro: { build: buildCanguro } satisfies Baker<Parameters<typeof buildCanguro>, ReturnType<typeof buildCanguro>>,
   hipopotamo: { build: buildHipopotamo } satisfies Baker<Parameters<typeof buildHipopotamo>, ReturnType<typeof buildHipopotamo>>,
   mono: { build: buildMono } satisfies Baker<Parameters<typeof buildMono>, ReturnType<typeof buildMono>>,
+  mapache: { build: buildMapache } satisfies Baker<Parameters<typeof buildMapache>, ReturnType<typeof buildMapache>>,
   rinoceronte: { build: buildRinoceronte } satisfies Baker<Parameters<typeof buildRinoceronte>, ReturnType<typeof buildRinoceronte>>,
   camello: { build: buildCamello } satisfies Baker<Parameters<typeof buildCamello>, ReturnType<typeof buildCamello>>,
   alacran: { build: buildAlacran } satisfies Baker<Parameters<typeof buildAlacran>, ReturnType<typeof buildAlacran>>,
