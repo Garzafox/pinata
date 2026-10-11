@@ -388,10 +388,14 @@ export function Landmark({
       const shown = !!inner && di < INTERIOR_NEAR + 40
       if (interiorGroup.current) interiorGroup.current.visible = shown
       holes.current?.show(shown)
-      const x = camera.position.x - at.x
-      const y = camera.position.y - at.y
-      const z = camera.position.z - at.z
-      const inside = !!interior.rooms?.some((b) => inBox(b, x, y, z, 0.3))
+      // (both the gardener and the camera in the rooms: a camera swinging over a roof or in at a door from outside, or
+      // flying over the park, leaves the exterior whole)
+      const rooms = interior.rooms ?? []
+      const cx = camera.position.x - at.x
+      const cy = camera.position.y - at.y
+      const cz = camera.position.z - at.z
+      const g = gardener?.pos
+      const inside = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3)) && rooms.some((b) => inBox(b, cx, cy, cz, 2))
       if (inside !== s.inside) {
         s.inside = inside
         if (cuts) cuts.inside.value = inside ? 1 : 0
