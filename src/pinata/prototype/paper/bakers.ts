@@ -3,6 +3,7 @@
 // and a page only needs one when its model isn't baked.
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildArdilla } from '../ardilla/ardilla'
+import { buildArmadillo } from '../armadillo/armadillo'
 import { buildAvestruz } from '../avestruz/avestruz'
 import { buildBurro } from '../burro/burro'
 import { buildCamello } from '../camello/camello'
@@ -100,6 +101,7 @@ export const bakers = {
   alacran: { build: buildAlacran } satisfies Baker<Parameters<typeof buildAlacran>, ReturnType<typeof buildAlacran>>,
   ardilla: { build: buildArdilla } satisfies Baker<Parameters<typeof buildArdilla>, ReturnType<typeof buildArdilla>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
+  armadillo: { build: buildArmadillo } satisfies Baker<Parameters<typeof buildArmadillo>, ReturnType<typeof buildArmadillo>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
 }
