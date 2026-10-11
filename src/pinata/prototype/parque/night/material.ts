@@ -64,6 +64,8 @@ uniform vec4 uNocheHRect;
 uniform vec3 uNocheMoon;
 uniform vec4 uNochePool[${POOL}];
 uniform vec4 uNocheK;
+uniform float uNocheNight;
+uniform float uNocheLook;
 float nocheOn(vec2 xz) { return ${f(CASCADE.start)} + ${f(CASCADE.span)} * min(1.0, distance(xz, vec2(${f(CASCADE.x)}, ${f(CASCADE.z)})) / ${f(CASCADE.reach)}); }
 float nochePool(float d, float h, float r) {
   float r3 = max(length(vec2(d, h)), 1e-3);
@@ -74,7 +76,7 @@ float nochePool(float d, float h, float r) {
 }
 vec3 nocheLight(vec3 w, vec3 n) {
   vec2 uv = (w.xz - uNocheRect.xy) / uNocheRect.zw;
-  if (uNight <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  if (uNocheNight <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
   vec4 m = texture2D(uNocheMap, uv) * ${f(MAP_MAX)};
   float white = m.r;
   for (int i = 0; i < ${POOL}; i++) {
@@ -86,14 +88,14 @@ vec3 nocheLight(vec3 w, vec3 n) {
   float down = clamp(0.5 - 0.5 * n.y, 0.0, 1.0);
   float upFade = clamp(1.0 - y / 12.0, 0.0, 1.0);
   float on = nocheOn(w.xz);
-  float gate = smoothstep(on, on + 0.04, uNight);
-  vec3 cool = mix(${vec3(COLOR.path)}, ${vec3(COLOR_STORY.path)}, uLook);
+  float gate = smoothstep(on, on + 0.04, uNocheNight);
+  vec3 cool = mix(${vec3(COLOR.path)}, ${vec3(COLOR_STORY.path)}, uNocheLook);
   vec3 light = white * low * uNocheK.x * cool
     + m.g * low * uNocheK.y * ${vec3(COLOR.edge)}
     + m.b * down * upFade * uNocheK.z * ${vec3(COLOR.up)}
     + m.a * uNocheK.w * ${vec3(COLOR.string)};
   // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; only the total is clamped)
-  return max(light, vec3(0.0)) * gate * mix(1.0, 0.75, uLook);
+  return max(light, vec3(0.0)) * gate * mix(1.0, 0.75, uNocheLook);
 }
 `
 
@@ -107,20 +109,17 @@ const APPLY = /* glsl */ `
   #ifdef NOCHE_RIM
     float nocheFres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
     float nocheBack = 0.4 + 0.6 * max(0.0, dot(nocheN, uNocheMoon));
-    reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.5) * uNight * nocheFres * nocheBack * mix(${vec3(0x9fb4ff, 0.35)}, ${vec3(0xc8d4ff, 0.22)}, uLook);
+    reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.5) * uNocheNight * nocheFres * nocheBack * mix(${vec3(0x9fb4ff, 0.35)}, ${vec3(0xc8d4ff, 0.22)}, uNocheLook);
   #endif
 }
 `
 
 /** the fragment shader with the night light added after three's lights (and the rim, if asked), or null if it has no
- * lights_fragment_end to add it after; declares uNight / uLook only where the shader doesn't already */
+ * lights_fragment_end to add it after. The patch owns its uniform names (uNocheNight, uNocheLook, always declared here):
+ * materials of the project's own shaders already declare their own uNight / uLook (some as vec2 or vec3), which are left alone */
 export function nocheFragment(src: string, rim: boolean): string | null {
   if (!src.includes(ANCHOR) || !src.includes('void main()')) return null
-  const decl = ['uNight', 'uLook']
-    .filter((u) => !new RegExp(`uniform\\s+float\\s+${u}\\b`).test(src))
-    .map((u) => `uniform float ${u};`)
-    .join('\n')
-  return src.replace('void main()', `${rim ? '#define NOCHE_RIM\n' : ''}${decl}\n${NOCHE_GLSL}\nvoid main()`).replace(ANCHOR, `${ANCHOR}\n${APPLY}`)
+  return src.replace('void main()', `${rim ? '#define NOCHE_RIM\n' : ''}${NOCHE_GLSL}\nvoid main()`).replace(ANCHOR, `${ANCHOR}\n${APPLY}`)
 }
 
 /** the night patch on a standard material (see above); idempotent; never on one flagged userData.nocheSkip */
@@ -142,7 +141,7 @@ export function withNoche<M extends THREE.Material>(m: M): M {
       if (import.meta.env?.DEV) console.warn(`withNoche: no ${ANCHOR} in ${m.type} "${m.name}"; drawn without the night light`)
       return
     }
-    Object.assign(shader.uniforms, NOCHE.uniforms, { uNight: CIELO.uniforms.uNight, uLook: CIELO.uniforms.uLook })
+    Object.assign(shader.uniforms, NOCHE.uniforms, { uNocheNight: CIELO.uniforms.uNight, uNocheLook: CIELO.uniforms.uLook })
     shader.fragmentShader = out
   }
   m.customProgramCacheKey = () => `${prior ?? key()}-noche${rim ? '-rim' : ''}`

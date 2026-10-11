@@ -1,17 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
+import { CIELO } from '../cielo/uniforms.ts'
 import { catchAll, nocheFragment, withNoche } from './night/material.ts'
 
 const src = 'uniform float uNight;\nvoid main() {\n#include <lights_fragment_end>\n}'
 
-test('nocheFragment: adds the light after three lights, declaring only what is missing', () => {
+test("nocheFragment: adds the light after three lights, under the patch's own uniform names", () => {
   const f = nocheFragment(src, false)!
+  assert.equal(f.match(/uniform float uNocheNight;/g)!.length, 1)
+  assert.equal(f.match(/uniform float uNocheLook;/g)!.length, 1)
   assert.equal(f.match(/uniform float uNight;/g)!.length, 1)
-  assert.equal(f.match(/uniform float uLook;/g)!.length, 1)
   assert.ok(f.lastIndexOf('nocheLight(') > f.indexOf('#include <lights_fragment_end>'))
   assert.ok(!f.includes('#define NOCHE_RIM'))
   assert.ok(nocheFragment(src, true)!.includes('#define NOCHE_RIM'))
+})
+
+test('nocheFragment: a shader with its own uLook of another type keeps exactly that one declaration', () => {
+  const f = nocheFragment('uniform vec3 uLook;\nvoid main() {\n#include <lights_fragment_end>\n}', true)!
+  assert.equal(f.match(/uniform\s+\w+\s+uLook\b/g)!.length, 1)
+  assert.ok(f.includes('uniform vec3 uLook;'))
 })
 
 test("nocheFragment: fits three's own standard shader", () => {
@@ -38,6 +46,20 @@ test('withNoche: once only, never on a skipped material, and two different mater
   const before = s.onBeforeCompile
   withNoche(s)
   assert.equal(s.onBeforeCompile, before)
+})
+
+test("withNoche: binds its own uniform names and leaves the material's own uLook alone", () => {
+  const m = withNoche(new THREE.MeshStandardMaterial())
+  const shader = {
+    fragmentShader: 'void main() {\n#include <lights_fragment_end>\n}',
+    vertexShader: 'void main() {}',
+    uniforms: { uLook: { value: 'mine' } },
+  } as unknown as THREE.WebGLProgramParametersWithUniforms
+  m.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  assert.equal(shader.uniforms.uLook!.value, 'mine')
+  assert.equal(shader.uniforms.uNocheLook!.value, CIELO.uniforms.uLook.value)
+  assert.equal(shader.uniforms.uNocheLook, CIELO.uniforms.uLook)
+  assert.equal(shader.uniforms.uNocheNight, CIELO.uniforms.uNight)
 })
 
 test('withNoche: a shader that lost its anchor compiles as it was', () => {
