@@ -389,10 +389,13 @@ export function Landmark({
       if (interiorGroup.current) interiorGroup.current.visible = shown
       holes.current?.show(shown)
       // (the gardener in the rooms, wherever the camera is: near a wall the follow camera swings out past it, and the
-      // building stays cut open round the gardener, the doll's house; outside it, only the doors are cut)
+      // building stays cut open round the gardener, the doll's house; walking out at a door, it stays open until the
+      // camera, lagging behind, is out too, or the view is the inside of the exterior's wall; outside, only the doors)
       const rooms = interior.rooms ?? []
       const g = gardener?.pos
-      const inside = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3))
+      const gIn = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3))
+      const cIn = rooms.some((b) => inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))
+      const inside = gIn || (s.inside && cIn)
       if (inside !== s.inside) {
         s.inside = inside
         if (cuts) cuts.inside.value = inside ? 1 : 0
