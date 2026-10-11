@@ -40,6 +40,9 @@ export interface LandmarkDef {
   /** a landmark spread over sites (the chimneys): each site's groups. The park gives each its own pad, clearing and
    *  zone, in the landmark's one frame */
   sites?: readonly (readonly Group[])[]
+  /** true: on desktop the near version stands at every distance instead of handing over to the far version past
+   *  LOD.NEAR (Horno 3: the park's hero, seen from everywhere, its tiles and lattices wanted sharp) */
+  whole?: true
   /** false: no baked impostor; the geometric far version stands in past the near range (thin stacks keep their shape
    *  better as geometry than in a baked view) */
   impostor?: false
@@ -64,6 +67,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     fx: FX_SOURCES.horno3,
     roles: async () => ROLES,
     farColor: () => import('./horno3/variants/l/far').then((m) => m.farColor),
+    whole: true,
   },
   // (in A, the user's pick; placed in the park: parque/load.ts PLACED, its zone following its footprint)
   naveLewis: {

@@ -70,11 +70,14 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
   const spinClock = useMemo<SpinClock>(() => ({ t: 0 }), [])
   const at = useMemo(() => new THREE.Vector3(...origin), [origin])
   const coverage = useMemo(() => !!gl.getContextAttributes()?.antialias, [gl])
-  // on desktop the full model stands at every distance (31.5k triangles, 5 calls; its tiles fade to flat colour far off):
-  // the baked impostor was too soft from the park (1.8 px/m in 24 MB against 4–6 px/m on screen). Phones, with their
-  // small screens, take the impostor beyond NEAR_IMPOSTOR, or the geometric far version (?impostor=0, short of memory)
-  const whole = useMemo(() => !isPhone(), [])
-  const canBake = useMemo(() => !whole && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, whole, def])
+  // on desktop a landmark marked `whole` (Horno 3) stands in full at every distance (31.5k triangles, 5 calls; its tiles
+  // fade to flat colour far off): the baked impostor was too soft from the park (1.8 px/m in 24 MB against 4–6 px/m on
+  // screen). The rest hand over to the geometric far version beyond NEAR (with 17 landmarks in full the park drew 340k
+  // triangles and 137 calls, over its caps); desktops never bake. Phones, with their small screens, take the impostor
+  // beyond NEAR_IMPOSTOR, or the geometric far version (?impostor=0, short of memory)
+  const phone = useMemo(() => isPhone(), [])
+  const whole = !phone && def.whole === true
+  const canBake = useMemo(() => phone && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, phone, def])
   // (a landmark spread over sites measures its LOD from the nearest one)
   const sites = useMemo(() => (centres ?? [origin]).map((c) => new THREE.Vector3(...c)), [centres, origin])
   const [base, setBase] = useState<Base | null>(null)
