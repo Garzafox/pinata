@@ -1,0 +1,5 @@
+/* PROTOTYPE — el zopilote page (see ZopiloteStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}
