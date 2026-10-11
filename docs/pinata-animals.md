@@ -371,6 +371,15 @@ Defaults: `variants: 3`, `round: 1`, `bird: false`.
   per variant (and the wings open mid-flap for a bird), makes side-by-side comparison sheets, and fixes whatever its
   own renders show broken. The run **pauses** (`paused: true`) with `links` (`{ variant, idea, url }`, the URL being
   `http://localhost:3003<route>?variant=<V>`), `mixUrl`, `sheets` and `knownIssues`.
+- **Three shapes, not one shape three times.** C used to be "A plus something": A carried prouder, A with a longer
+  neck, A heavier, A with streamers or a crest (the venado, garza, mono, gallina, pavorreal, camello, alce and flamenco
+  in this history), and the user found A and C "too similar a model" again and again. The colours carry the fiesta
+  look (any palette goes on any shape), so the shapes must differ as bodies: A the real animal; B a toy (a big head,
+  short legs, a round body); C a third body plan, a different real breed, subspecies or close species with its own
+  build (the toco toucan, the black swan, the red fox, the wild boar, the ghost crab), or a deliberately different
+  proportion family (long and lean against A's short and heavy). Never brief C as "A's shape with…". The test: on the
+  side-view comparison sheet at thumbnail size, every shape reads as a different model in silhouette (outline,
+  proportions, posture); if two read alike, the builder redoes one before the run pauses.
 - **Shape and colours apart.** The user mostly takes one variant's shape in another's colours (the koi, cascabel,
   oso, xolo and pato picks), which used to cost a pass to see. So each variant's colours are a `palette` build
   argument of their own, defaulting to the variant: `?variant=B&palette=C` is B's shape in C's colours, and the

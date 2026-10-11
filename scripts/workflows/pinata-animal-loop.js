@@ -96,11 +96,15 @@ Create the model, the stage, the route and the bakers entry. Look at the referen
 
 const directions = (A.directions ?? []).length
   ? A.directions
-  : ['you choose: genuinely different takes on the silhouette, the head and the signature feature, each faithful to the brief and the real-animal references (not ±10% of one number)']
+  : [
+      'A: the real animal, its true proportions from the reference photos',
+      'B: a toy (a big head, short legs, a round body)',
+      'C: a third BODY PLAN, not A with a tweak: another real breed, subspecies or close species with its own build, or a clearly different proportion family; the fiesta look belongs to its palette, not its shape',
+    ]
 
 const deliverables = kind === 'variants'
   ? `## Deliverables this pass (a VARIANT pass: ${LETTERS.join(', ')})
-1. Make ${LETTERS.length} variants, ${LETTERS.join(', ')}, as a \`variant\` build argument: the geometry builder takes it (bakers.ts passes it through, so each variant bakes separately), the stage/rig handles each, and the route reads ?variant=${LETTERS.join('|')} (zod, default ${LETTERS[0]}). Variants share everything except the parts in question, and each is a genuinely different direction. The user opens each one live at ${BASE}?variant=<V>, so every variant must load there with no page errors.
+1. Make ${LETTERS.length} variants, ${LETTERS.join(', ')}, as a \`variant\` build argument: the geometry builder takes it (bakers.ts passes it through, so each variant bakes separately), the stage/rig handles each, and the route reads ?variant=${LETTERS.join('|')} (zod, default ${LETTERS[0]}). Variants share the rig, clips and panel, but each SHAPE is a different body: it must read as a different model in silhouette at thumbnail size (outline, proportions, posture), never one shape with a tweak or added decoration. The user has found A and C "too similar a model" on many animals, where C was "A carried prouder", "A with a longer neck" or "A with streamers"; the fiesta look belongs to the palette, which fits any shape. Before you finish, look at the side-view comparison sheet scaled down and redo any shape that reads like another. The user opens each one live at ${BASE}?variant=<V>, so every variant must load there with no page errors.
    Keep each variant's colours (palette and where its bands, spots and masks go) as a SEPARATE \`palette\` build argument, defaulting to the variant: the route reads ?palette=${LETTERS.join('|')}, and ${BASE}?variant=B&palette=C shows B's shape in C's colours. The user usually takes one variant's shape with another's colours, so every pairing must load and look painted on purpose: place markings relative to the parts (tile rows, a part's own axis), not at absolute coordinates that only fit their own shape. Directions:
 ${directions.map((d) => '   - ' + d).join('\n')}
    The hard rules (eyes, a mouth that opens in the eat clip,${BIRD ? ' wings that open and beat in the flap clip,' : ''} no floating parts) apply to every variant; the rig, clips and panel are shared.
