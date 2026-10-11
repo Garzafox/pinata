@@ -52,6 +52,21 @@ box and short of the side blocks' south faces (its splay), the back ring at 95.6
 back wall on chords at 84.2 m inside the drum, the lobby inside the entrance block; the ceilings under the roof's
 undersides (16.5 under the drum's 17, 6.6 under the skirt's 7–11, 26 under the stage house's 27, 13.5 under the entrance's 14).
 
+## In the park (rooms, doors, skins)
+
+- **Rooms (25 boxes)**, from 0.17 m (just over the plaza's paving and terracotta inlay, which run on under the lobby and
+  must keep their colliders) to 12 m over the roof: the stage house in two (its back at full width, the splay to the
+  proscenium), the stalls in two squared to the axis, the rake, the cross-aisle and the foyers in ten wedges round the
+  ring (each in two lengths; corners within 96.1 m of the fan's centre and inside its flat sides), the lobby under the
+  entrance block. They take out of the walker's world exactly the fan's shell (rim, drum, roof), the entrance block,
+  its glass, the stage house and its frieze; the side blocks, wings, fins, yard blocks, canopy and plaza stay.
+- **Doors (2):** the glass doors under the canopy (4 × 3.2 m, through the exterior's glass), and the **stage door** in
+  the stage house's back wall (1.8 × 2.4 m at the stage's 1.4 m) onto a **loading dock** (u09's dock block) with steps
+  down to the service yard. The L1 / L2 doors under the wings' arches lead into the side blocks, not into the hall, so
+  they have no interior.
+- **Skins:** invisible collider walls 5 cm inside the exterior's rim, the stage house's sides and back and the glass
+  front, so a gardener outside stops at the exterior's surface, not 0.5 m into it at the interior's walls.
+
 ## Colours and materials (from the photos of the outside and halls of its kind; the inside's own photos weren't found)
 
 Citibanamex blue (#1f5fae) and red for the brand; Horno 3 L's tile mosaic in: warm wood slats on the hall's walls, a

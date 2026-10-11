@@ -150,7 +150,8 @@ export function buildInterior(): InteriorBuilt {
     const g = m.geometry
     triangles += (g.index ? g.index.count : g.attributes.position!.count) / 3
   }
-  const floorMat = Object.assign(mosaicMaterial(), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
+  // (pulled forward more than the park's plaza paving, which runs on under the lobby at the same 10 cm)
+  const floorMat = Object.assign(mosaicMaterial(), { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })
   for (const [sh, material] of [[paper, mosaicMaterial()], [grid, mosaicMaterial({ grid: true })], [floor, floorMat], [glass, mosaicMaterial({ glass: true })]] as const) {
     if (sh.triangles) push({ geometry: sh.build(), material })
   }
@@ -180,6 +181,8 @@ function parts(list: Part[], s: { paper: Sheet; grid: Sheet; floor: Sheet; glass
   for (const p of list) {
     switch (p.kind) {
       case 'wall': {
+        // (the skins are colliders only, inside the exterior's walls: ./blueprint.ts)
+        if (p.id.startsWith('skin')) break
         const yaw = tileYaw(p.to[0] - p.from[0], p.to[1] - p.from[1])
         const paint = p.id.startsWith('side-') && !p.id.endsWith('foyer') ? PAPER.slats
           : p.id.startsWith('drum') ? PAPER.fabric
@@ -200,6 +203,7 @@ function parts(list: Part[], s: { paper: Sheet; grid: Sheet; floor: Sheet; glass
           break
         }
         if (p.role === 'glass') lay(s.glass, g, PAPER.glass, ty)
+        else if (p.id === 'stage-door-lintel') lay(s.grid, g, PAPER.stageBox, ty)
         else if (p.id === 'prosc-header') lay(s.grid, g, PAPER.prosc, ty)
         else if (p.id === 'bulkhead') lay(s.grid, g, PAPER.fabric, ty)
         else if (p.id.startsWith('lintel') || p.id === 'front-wall') lay(s.grid, g, PAPER.whiteWall, ty)
@@ -213,8 +217,8 @@ function parts(list: Part[], s: { paper: Sheet; grid: Sheet; floor: Sheet; glass
       }
       case 'deck': {
         const pieces = piecesOf(p)
-        const top = p.id === 'stalls' ? PAPER.stalls : p.id === 'cross-aisle' ? PAPER.aisle : p.id === 'stage' ? PAPER.boards : PAPER.terrazzo
-        const side = p.id === 'stage' ? PAPER.black : p.id === 'cross-aisle' ? PAPER.whiteWall : PAPER.terrazzo
+        const top = p.id === 'stalls' ? PAPER.stalls : p.id === 'cross-aisle' ? PAPER.aisle : p.id === 'stage' ? PAPER.boards : p.id === 'dock' ? PAPER.riser : PAPER.terrazzo
+        const side = p.id === 'stage' ? PAPER.black : p.id === 'cross-aisle' ? PAPER.whiteWall : p.id === 'dock' ? PAPER.riser : PAPER.terrazzo
         routed(pieces[0]!.geometry, (_, n) => (n[1] > 0.9 ? [s.floor, top, YT] : [s.grid, side, YT]))
         for (const r of pieces.slice(1)) lay(s.paper, r.geometry, PAPER.steel)
         break
@@ -222,7 +226,7 @@ function parts(list: Part[], s: { paper: Sheet; grid: Sheet; floor: Sheet; glass
       case 'stair': {
         const pieces = piecesOf(p)
         const steps = p.id.startsWith('steps')
-        lay(steps ? s.grid : s.grid, pieces[0]!.geometry, steps ? PAPER.black : PAPER.top)
+        lay(s.grid, pieces[0]!.geometry, steps ? PAPER.black : p.id === 'dock-steps' ? PAPER.steel : PAPER.top)
         for (const r of pieces.slice(1)) lay(s.paper, r.geometry, PAPER.steel)
         break
       }
@@ -502,7 +506,11 @@ function stageShow(paper: Sheet, grid: Sheet, glow: PrintSheet, prints: PrintShe
 
   // backstage: the stage door and its sign, the costume rack, the mirror table, the piñata on its fly line
   const DOOR_U = 6
-  block(grid, PAPER.steel, DOOR_U, STAGE_Y, STAGE_BACK + 0.19, [1.8, 2.4, 0.08])
+  // (the door stands open against the wall inside, its frame round the opening)
+  block(grid, PAPER.steel, DOOR_U - 0.9 - 0.06, STAGE_Y, STAGE_BACK + 1.06, [0.06, 2.35, 1.75])
+  grid.use(PAPER.top, YT)
+  for (const s of [-1, 1]) grid.bar(Q(DOOR_U + s * 0.95, STAGE_Y, STAGE_BACK + 0.2), Q(DOOR_U + s * 0.95, STAGE_Y + 2.45, STAGE_BACK + 0.2), 0.1, 0.1)
+  grid.bar(Q(DOOR_U - 1, STAGE_Y + 2.45, STAGE_BACK + 0.2), Q(DOOR_U + 1, STAGE_Y + 2.45, STAGE_BACK + 0.2), 0.1, 0.1)
   prints.face('artistas', Q(DOOR_U, STAGE_Y + 3.1, STAGE_BACK + 0.24), toAudience, 3.2, 0.7)
   glow.face('salida', Q(DOOR_U, STAGE_Y + 2.65, STAGE_BACK + 0.25), toAudience, 0.9, 0.34)
   paper.use(PAPER.steel, YT)

@@ -64,6 +64,11 @@ export const DOORWAY: [number, number] = [89, 93]
 const DOOR_H = 4
 
 const mirror = ([u, v]: V2): V2 => [-u, v]
+/** the stage door in the stage house's back wall: its middle (u), width, height over the stage */
+export const STAGE_DOOR: [number, number, number] = [6, 1.8, 2.4]
+/** the loading dock outside it (u from, to; v out to), at the stage's level, and its steps down to the yard (u) */
+export const DOCK: [number, number, number] = [3, 9.2, -6.6]
+export const DOCK_STEPS_U = 12.6
 
 function shell(): Part[] {
   const out: Part[] = []
@@ -97,7 +102,10 @@ function shell(): Part[] {
     out.push(box(`glass-${k}`, 'H1', s * (LOBBY_U - 0.15 + 2) / 2, 0, GLASS, [LOBBY_U - 0.15 - 2, 6.3, 0.12], YAW_V, 'glass'))
   }
   // the stage house's back wall, the proscenium's header over the opening
-  out.push(wall('stage-back', 'H1', [-STAGE_U, STAGE_BACK], [STAGE_U, STAGE_BACK], STAGE_TOP))
+  // (the stage door through it, out to the loading dock: its lintel over the opening)
+  out.push(wall('stage-back', 'H1', [-STAGE_U, STAGE_BACK], [STAGE_DOOR[0] - STAGE_DOOR[1] / 2, STAGE_BACK], STAGE_TOP))
+  out.push(wall('stage-back-e', 'H1', [STAGE_DOOR[0] + STAGE_DOOR[1] / 2, STAGE_BACK], [STAGE_U, STAGE_BACK], STAGE_TOP))
+  out.push(box('stage-door-lintel', 'H1', STAGE_DOOR[0], STAGE_Y + STAGE_DOOR[2], STAGE_BACK, [STAGE_DOOR[1] + 0.3, STAGE_TOP - STAGE_Y - STAGE_DOOR[2], 0.3], YAW_V, 'grey'))
   out.push(box('prosc-header', 'H1', 0, 11, PROSC, [20.2, STAGE_TOP - 11, 0.6], YAW_V, 'white'))
   // the bulkhead over the lobby's mouth into the hall (from the lobby's ceiling up to the hall's)
   out.push(box('bulkhead', 'H1', 0, LOBBY_TOP, DRUM, [2 * LOBBY_U + 0.3, HALL_TOP - LOBBY_TOP, 0.3], YAW_V, 'white'))
@@ -158,6 +166,10 @@ export const SUBS: V2 = [10.4, 24.6]
 
 function stage(): Part[] {
   const out: Part[] = [floor('stage', STAGE_PLAN, STAGE_Y, 'steel'), box('riser', 'H3', 0, STAGE_Y, RISER_V, [14, 0.45, 4], YAW_V, 'steel')]
+  // the loading dock behind the stage house (u09: a low dock block before its back), its steps down to the yard
+  out.push({ ...floor('dock', [[DOCK[0], STAGE_BACK], [DOCK[1], STAGE_BACK], [DOCK[1], DOCK[2]], [DOCK[0], DOCK[2]]], STAGE_Y, 'concrete'), group: 'H3' })
+  const dv = (STAGE_BACK + DOCK[2]) / 2
+  out.push({ kind: 'stair', id: 'dock-steps', group: 'H3', role: 'steel', from: Q(DOCK_STEPS_U, 0, dv), to: Q(DOCK[1] - 0.2, STAGE_Y, dv), width: 2, rails: false } satisfies Stair)
   for (const [s, k] of [[1, 'e'], [-1, 'w']] as const) {
     const st: Stair = { kind: 'stair', id: `steps-${k}`, group: 'H3', role: 'steel', from: Q(s * STEPS_U, FLOOR_Y, FORESTAGE + 3.1), to: Q(s * STEPS_U, STAGE_Y, FORESTAGE - 0.2), width: 2.2, rails: false }
     out.push(st)
@@ -245,7 +257,32 @@ function flights(): Part[] {
   return out
 }
 
-export const PARTS: Part[] = joinRails(openRails([...shell(), ...floors(), ...stage(), ...seats(), ...counters(), ...flights()]))
+// ── H1 · the skins (in the park) ──────────────────────────────────────────────────────────────────────────────────
+// In the park the rooms take the exterior's fan, its stage house and its entrance block out of the walker's world (the
+// interior's walls stand in for them: ../../interior/park.ts), so a gardener walking round the outside would stop at
+// the interior's walls, up to 0.55 m inside the exterior's skin (the rim's 96.3 m against the back ring's 95.75, the
+// stage house's 3.6 m behind the centre against its back wall's 3.25). These walls are colliders only (never drawn:
+// ./build.ts): thin, their outer faces 5 cm inside the exterior's, with gaps at the doors.
+const SKIN = 0.2
+function skins(): Part[] {
+  const out: Part[] = []
+  const skin = (id: string, a: V2, b: V2, height: number): Wall => ({ kind: 'wall', id, group: 'H1', role: 'grey', from: W(...a), to: W(...b), height, thick: SKIN, rail: 0 })
+  const R = 96.3 - 0.05 - SKIN / 2
+  for (const [s, k] of [[1, 'e'], [-1, 'w']] as const) {
+    const m = (q: V2): V2 => (s > 0 ? q : mirror(q))
+    // the rim, from the entrance block round to the side block (into it, 7.5 m in from the fan's flat side)
+    const ring = arc(R, Math.asin(15 / R), HALF - Math.asin(7.5 / R))
+    for (let i = 1; i < ring.length; i++) out.push(skin(`skin-rim-${k}${i}`, m(ring[i - 1]!), m(ring[i]!), 6.9))
+    // the stage house's side, its back (either side of the stage door), the glass front (either side of the doors)
+    out.push(skin(`skin-stage-${k}`, m([21.85, -3.45]), m([21.85, 26.2]), 26.9))
+    out.push(skin(`skin-glass-${k}`, m([2.05, GLASS + 0.4]), m([14.9, GLASS + 0.4]), 6.4))
+  }
+  out.push(skin('skin-stage-back-w', [-21.95, -3.45], [STAGE_DOOR[0] - STAGE_DOOR[1] / 2, -3.45], 26.9))
+  out.push(skin('skin-stage-back-e', [STAGE_DOOR[0] + STAGE_DOOR[1] / 2, -3.45], [21.95, -3.45], 26.9))
+  return out
+}
+
+export const PARTS: Part[] = joinRails(openRails([...shell(), ...floors(), ...stage(), ...seats(), ...counters(), ...flights(), ...skins()]))
 
 /** the parts the hall can't do without */
 const REQUIRED = ['side-e', 'side-w', 'stage-back', 'prosc-header', 'stalls', 'cross-aisle', 'lobby', 'mezzanine', 'foyer-e', 'foyer-w', 'stage', 'rake-3', 'taquilla', 'flight-e', 'flight-w', 'foh']
