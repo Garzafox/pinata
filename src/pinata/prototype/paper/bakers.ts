@@ -67,6 +67,7 @@ import { buildPulpo } from '../pulpo/pulpo'
 import { buildZorro } from '../zorro/zorro'
 import { buildCisne } from '../cisne/cisne'
 import { buildAlce } from '../alce/alce'
+import { buildArana } from '../arana/arana'
 import { buildLibelula } from '../libelula/libelula'
 import { buildFoca } from '../foca/foca'
 import { buildTapir } from '../tapir/tapir'
@@ -142,6 +143,7 @@ export const bakers = {
   cisne: { build: buildCisne } satisfies Baker<Parameters<typeof buildCisne>, ReturnType<typeof buildCisne>>,
   jabali: { build: buildJabali } satisfies Baker<Parameters<typeof buildJabali>, ReturnType<typeof buildJabali>>,
   alce: { build: buildAlce } satisfies Baker<Parameters<typeof buildAlce>, ReturnType<typeof buildAlce>>,
+  arana: { build: buildArana } satisfies Baker<Parameters<typeof buildArana>, ReturnType<typeof buildArana>>,
   libelula: { build: buildLibelula } satisfies Baker<Parameters<typeof buildLibelula>, ReturnType<typeof buildLibelula>>,
   foca: { build: buildFoca } satisfies Baker<Parameters<typeof buildFoca>, ReturnType<typeof buildFoca>>,
   tapir: { build: buildTapir } satisfies Baker<Parameters<typeof buildTapir>, ReturnType<typeof buildTapir>>,
