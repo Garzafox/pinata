@@ -5,6 +5,7 @@ import { buildAjolote } from '../ajolote/ajolote'
 import { buildAvestruz } from '../avestruz/avestruz'
 import { buildBurro } from '../burro/burro'
 import { buildCamello } from '../camello/camello'
+import { buildAlacran } from '../alacran/alacran'
 import { buildCanguro } from '../canguro/canguro'
 import { buildCaballo } from '../caballo/caballo'
 import { buildCarnero } from '../carnero/carnero'
@@ -15,9 +16,9 @@ import { buildBird } from '../colibri/bird'
 import { buildCocodrilo } from '../cocodrilo/cocodrilo'
 import { buildConejo } from '../conejo/conejo'
 import { buildElefante } from '../elefante/elefante'
+import { buildGallina } from '../gallina/gallina'
 import { buildGallo } from '../gallo/gallo'
 import { buildGarza } from '../garza/garza'
-import { buildGallina } from '../gallina/gallina'
 import { buildGorila } from '../gorila/gorila'
 import { buildHipopotamo } from '../hipopotamo/hipopotamo'
 import { buildGente } from '../gente/gente'
@@ -40,9 +41,9 @@ import { buildLlama } from '../llama/llama'
 import { buildTecolote } from '../tecolote/tecolote'
 import { buildTiburon } from '../tiburon/tiburon'
 import { buildTortuga } from '../tortuga/tortuga'
+import { buildToro } from '../toro/toro'
 import { buildVaca } from '../vaca/vaca'
 import { buildVenado } from '../venado/venado'
-import { buildToro } from '../toro/toro'
 import { buildXexook } from '../xexook/xexook'
 import { buildXolo } from '../xolo/xolo'
 import { buildFox, type Fox } from '../pretztail/fox'
@@ -62,15 +63,15 @@ export const bakers = {
   cerdo: { build: buildCerdo } satisfies Baker<Parameters<typeof buildCerdo>, ReturnType<typeof buildCerdo>>,
   conejo: { build: buildConejo } satisfies Baker<Parameters<typeof buildConejo>, ReturnType<typeof buildConejo>>,
   gallo: { build: buildGallo } satisfies Baker<Parameters<typeof buildGallo>, ReturnType<typeof buildGallo>>,
+  gallina: { build: buildGallina } satisfies Baker<Parameters<typeof buildGallina>, ReturnType<typeof buildGallina>>,
   humano: { build: buildHumano } satisfies Baker<Parameters<typeof buildHumano>, ReturnType<typeof buildHumano>>,
   gente: { build: buildGente } satisfies Baker<Parameters<typeof buildGente>, ReturnType<typeof buildGente>>,
   mariachi: { build: buildMariachi } satisfies Baker<Parameters<typeof buildMariachi>, ReturnType<typeof buildMariachi>>,
   tortuga: { build: buildTortuga } satisfies Baker<Parameters<typeof buildTortuga>, ReturnType<typeof buildTortuga>>,
-  gallina: { build: buildGallina } satisfies Baker<Parameters<typeof buildGallina>, ReturnType<typeof buildGallina>>,
   vaca: { build: buildVaca } satisfies Baker<Parameters<typeof buildVaca>, ReturnType<typeof buildVaca>>,
+  toro: { build: buildToro } satisfies Baker<Parameters<typeof buildToro>, ReturnType<typeof buildToro>>,
   cocodrilo: { build: buildCocodrilo } satisfies Baker<Parameters<typeof buildCocodrilo>, ReturnType<typeof buildCocodrilo>>,
   tecolote: { build: buildTecolote } satisfies Baker<Parameters<typeof buildTecolote>, ReturnType<typeof buildTecolote>>,
-  toro: { build: buildToro } satisfies Baker<Parameters<typeof buildToro>, ReturnType<typeof buildToro>>,
   ciclope: { build: buildCiclope } satisfies Baker<Parameters<typeof buildCiclope>, ReturnType<typeof buildCiclope>>,
   murcielago: { build: buildMurcielago } satisfies Baker<Parameters<typeof buildMurcielago>, ReturnType<typeof buildMurcielago>>,
   tiburon: { build: buildTiburon } satisfies Baker<Parameters<typeof buildTiburon>, ReturnType<typeof buildTiburon>>,
@@ -95,6 +96,7 @@ export const bakers = {
   mono: { build: buildMono } satisfies Baker<Parameters<typeof buildMono>, ReturnType<typeof buildMono>>,
   rinoceronte: { build: buildRinoceronte } satisfies Baker<Parameters<typeof buildRinoceronte>, ReturnType<typeof buildRinoceronte>>,
   camello: { build: buildCamello } satisfies Baker<Parameters<typeof buildCamello>, ReturnType<typeof buildCamello>>,
+  alacran: { build: buildAlacran } satisfies Baker<Parameters<typeof buildAlacran>, ReturnType<typeof buildAlacran>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
