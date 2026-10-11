@@ -220,3 +220,25 @@ bench gets a `time` option, since today it always runs at noon). The phone keeps
 
 Other sessions edit `groundMaterial.ts`, `load.ts` and `parkGrass.tsx`. Commit those hunks only (`git apply --cached`
 of a patch made against HEAD), as before.
+
+## Revisions made while planning (2026-10-11)
+
+These replace the sections they name. The plan (`docs/superpowers/plans/2026-10-11-park-night-lighting.md`) follows them.
+
+1. **The cascade is by position, not stored (§1, §3).** Each light's `on` is `nocheOn(x, z)`: 0.25 at the Santa Lucía
+   arrival (−310, 670), rising to 0.45 at 2 km. The park lights up outward from the canal. The shaders compute the
+   same function, so the light map's A channel is free.
+2. **The light map's channels (§3):** R holds the path lamps' pools, G the edge markers', B the uplights' spots, and A
+   the string trees' glow. The glow doesn't fade with height, but the others do. The height above ground comes from
+   `GroundMap`'s existing height texture. The map is painted on the CPU at load (≈1,300 small stamps; testable in node),
+   not on the GPU.
+3. **Who reads the map (§3):** every `MeshStandardMaterial` / `MeshPhysicalMaterial` in the scene. They're patched by
+   one catcher (`NocheFrame`) that walks the scene twice a second, rather than per file. Landmark walls near a path
+   lamp catch its light too. Tree meshes (under a `perf: 'trees'` group) also get the moon rim.
+4. **The real pool takes path lamps only (§4).** Uplights stay painted.
+5. **Bulbs are one `Points` layer at every distance (§5c).** They're depth-tested against full trees and impostors
+   alike, so there's no `lit` impostor atlas. Lamp posts are plain dark-steel `MeshStandardMaterial`s (at 12 cm thick
+   the mosaic wouldn't show), like `fx/lamps.ts`.
+6. **The hand-over's bar is 6%, not 2% (§4, Testing).** On a 2 m map, bilinear sampling misses a lamp pool's peak by up to
+   ~5% at its foot, and the real light has no texels. So painted + real differs from the painted alone by up to that
+   much, faded over 0.5 s. A finer map (1.25 m, ~8 MB) would bring it to 2%; that isn't worth it unless the user sees it.
