@@ -57,6 +57,7 @@ import { type Height, type Normal, heightFn, normalFn, parkHeight } from './heig
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
+import { NocheFrame } from './night/NocheFrame'
 import { A } from './looks/a'
 import { B } from './looks/b'
 import { C } from './looks/c'
@@ -279,6 +280,7 @@ function Scene({
         )}
         <SwatchBake leaf={leaf} />
         <ParkSun uniforms={leaf.uniforms} map={ground} />
+        <NocheFrame />
         <BuildingShadows />
         <NearPlane park={park} landmarks={landmarks} />
         <GardenClock clock={clock} out={gardenClock} />
