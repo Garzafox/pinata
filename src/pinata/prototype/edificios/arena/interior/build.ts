@@ -20,7 +20,7 @@ import type { Box, Part, Stair, V2, V3 } from '../../kit/parts'
 import { Sheet, add, cross, lerp, norm, sub } from '../../kit/sheet'
 import { FACING, HALL_U, N, P } from '../info'
 import {
-  A, BACK, B, BALCON, BALCON_Y, CANCHA, CF, CHAIRS, CORNERS, COURT, C_ARCH, DAIS, DUELA, HOOPS, LOWER, PARAPET, PARTS, PISO, RING, R_IN,
+  A, BACK, B, BALCON, BALCON_Y, CANCHA, DOORWAYS, DOOR_H, CF, CHAIRS, CORNERS, COURT, C_ARCH, DAIS, DUELA, HOOPS, LOWER, PARAPET, PARTS, PISO, RING, R_IN,
   RC, STAGE, STANDS, STRAIGHTS, type SegKey, type Stand, TABLE, TUNNEL, U0, UIE, UIW, UPPER, V0, VOM, VWALL, checkBlueprint,
   facetAngles, inward, piecesOfStraight, ringUV, roofY, roundRect, tierY,
 } from './blueprint'
@@ -634,12 +634,35 @@ function papelPicado(c: Ctx) {
     }
 }
 
+/** a doorway's board: ENTRADA and its number */
+const doorSign = (c: Ctx, id: string) => c.atlas.add(`sign-${id}`, 320, 64, (g, w, h) => drawBoard(g, w, h, `ENTRADA · ${id.replace('puerta-', 'PUERTA ')}`, '#2f5fb3'))
+
 /** the enclosure: the glass end walls (the doors' band always shown; over it, a ceiling), the concourse's walls */
 function enclosure(c: Ctx) {
   for (const [u, s] of [[UIW, 1], [UIE, -1]] as const) {
     const out = dirW([s, 0])
+    const end = s > 0 ? 'w' : 'e'
+    const ways = DOORWAYS.filter((d) => d.end === end).sort((a, b) => a.v[0] - b.v[0])
+    // the doors' band: glass but for the doorways (glass over them, above their lintels)
     c.glass.use(PAINT.glassDoor, YAW)
-    vface(c.glass, [u, V0 - VWALL], [u, V0 + VWALL], 0, 4, out)
+    const cuts = [V0 - VWALL, ...ways.flatMap((d) => d.v), V0 + VWALL]
+    for (let i = 0; i < cuts.length; i += 2) vface(c.glass, [u, cuts[i]!], [u, cuts[i + 1]!], 0, 4, out)
+    for (const d of ways) vface(c.glass, [u, d.v[0]], [u, d.v[1]], DOOR_H + 0.12, 4, out)
+    // each doorway: its frame, its threshold, its sign over it (inside)
+    for (const d of ways) {
+      c.paper.use(PAINT.mullion, YAW)
+      for (const v of d.v) c.paper.bar(N(u + s * 0.08, 0, v), N(u + s * 0.08, DOOR_H + 0.12, v), 0.22, 0.3)
+      c.paper.bar(N(u + s * 0.08, DOOR_H + 0.06, d.v[0] - 0.11), N(u + s * 0.08, DOOR_H + 0.06, d.v[1] + 0.11), 0.3, 0.14, dirW([1, 0]))
+      const th = PARTS.find((p) => p.id === `umbral-${d.id}`)
+      if (th?.kind === 'deck') {
+        c.paper.use(PAINT.piso, YAW)
+        c.paper.face(th.outline.map(([x, z]): V3 => [x, th.y, z]), UP)
+      }
+      // (on a dark board, so from outside its back reads as a blank board, not mirrored letters)
+      c.paper.use(PAINT.black, YAW)
+      c.paper.bar(N(u + s * 0.06, DOOR_H + 0.25, (d.v[0] + d.v[1]) / 2), N(u + s * 0.06, DOOR_H + 0.8, (d.v[0] + d.v[1]) / 2), d.v[1] - d.v[0] - 0.3, 0.06, dirW([1, 0]))
+      upright(c.prints, doorSign(c, d.id), [u, d.v[0] + 0.2], [u, d.v[1] - 0.2], DOOR_H + 0.3, DOOR_H + 0.75, [s, 0], 0.1)
+    }
     // the glass up to the arch
     const dEdge = Math.sqrt(R_IN * R_IN - (4 - C_ARCH) ** 2)
     const pts: V3[] = [N(u, 4, V0 - dEdge)]
@@ -652,7 +675,10 @@ function enclosure(c: Ctx) {
     // the mullions and the doors' frames
     c.paper.use(PAINT.mullion, YAW)
     c.paper.bar(N(u + s * 0.08, 4, V0 - VWALL), N(u + s * 0.08, 4, V0 + VWALL), 0.16, 0.2, dirW([0, 1]))
-    for (let v = -VWALL + 3; v < VWALL; v += 3) c.paper.bar(N(u + s * 0.08, 0, V0 + v), N(u + s * 0.08, 4, V0 + v), 0.12, 0.12)
+    for (let v = -VWALL + 3; v < VWALL; v += 3) {
+      if (ways.some((d) => V0 + v > d.v[0] - 0.4 && V0 + v < d.v[1] + 0.4)) continue
+      c.paper.bar(N(u + s * 0.08, 0, V0 + v), N(u + s * 0.08, 4, V0 + v), 0.12, 0.12)
+    }
   }
   for (const s of [1, -1]) {
     const v = V0 + s * VWALL

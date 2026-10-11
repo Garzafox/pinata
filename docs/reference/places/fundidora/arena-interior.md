@@ -107,3 +107,21 @@ How you get round:
 - **The floor is at grade** (the real Cancha is below the plaza), and the bowl is smaller than 17,599 seats would need. Both come from fitting it under the vault's low flanks with the stage's ground at y 0 [SHELL].
 - **The Balcón is reached from the ring by aisle flights.** The real one is reached from the corner drums' stairs. The drums are outside the interior's shell (the glass end walls), so the way up is inside the bowl.
 - **Cut-out people:** 340 sampled over the lower bowl's front eight rows, plus the Platino chairs, the suites, the dais and the concourse: about 620 in all, not 17,599.
+
+## In the park
+
+The interior is drawn inside the landmark within 160 m. The zone's walker swaps the exterior's colliders for the
+interior's (`interior/park.ts`), and the exterior is cut away while the gardener and the camera are inside
+(`interior/cut.ts`).
+
+- **Rooms:** five boxes stepped under the vault like its section, all between the glass end walls (0.05 m inside the exterior's glass).
+  - They reach v ±56.5, ±50, ±38, ±24 and ±10 from the middle line.
+  - Each rises from the floor to 12 m over the vault's outer surface at its edge, so the follow camera over the roof still counts as in. The middle box tops out 12 m over the 28 m crown.
+  - They stay short of the vault's feet, so its kerb fences at v ±61 stay. The vault's own solid (its arch from glass to glass) has its middle in them and gives way to the interior. Its leaning end pieces over the plazas are outside them and stay.
+- **Doors:** the four glass doorways, 3.5 m wide and 3.2 m tall, either side of each front's Taquilla booth and canopy posts:
+  - west: Puerta 1 at v −8.6 … −5.1 and Puerta 2 at v 12.2 … 15.7;
+  - east: Puerta 3 and Puerta 4 at the same v.
+  - Each door box stands on the threshold, 2.4 m deep through the exterior's glass line, from 0.12 m up so the plaza's paving keeps its collider.
+  - The interior's glass walls are solid but for the doorways. Each doorway has a dark frame, an ENTRADA · PUERTA board over it, and a threshold slab from the floor out to the glass line, flush with the paving.
+- **The way in:** the spawn and the "Entrada poniente" spot are at Puerta 1. The "Entrada oriente" spot is at Puerta 4, on the east plaza by the park's gate.
+- **Not doors:** the corner drums (the real Balcón entrances) are outside the glass and stay solid exterior.

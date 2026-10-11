@@ -386,7 +386,7 @@ function floorThings(): Part[] {
 export interface Stand { id: string; at: R4; face: V2; name: string; sign: string; colour: string }
 /** the concourse's stands: counters against the bowl's back wall (the side concourses) and free kiosks (the west) */
 export const STANDS: Stand[] = [
-  { id: 'taquilla', at: [UIW + 1.8, V0 + 15, UIW + 3.0, V0 + 21], face: [-1, 0], name: 'Taquilla', sign: 'TAQUILLA', colour: '#2f5fb3' },
+  { id: 'taquilla', at: [UIW + 1.8, V0 + 17.5, UIW + 3.0, V0 + 23.5], face: [-1, 0], name: 'Taquilla', sign: 'TAQUILLA', colour: '#2f5fb3' },
   { id: 'tienda', at: [UIW + 3.5, V0 - 24, UIW + 6.5, V0 - 15], face: [-1, 0], name: 'Tienda oficial', sign: 'TIENDA OFICIAL', colour: '#e2423b' },
   { id: 'tacos', at: [U0 - 22, V0 + 41.5, U0 - 14, V0 + 42.7], face: [0, -1], name: 'Tacos al pastor', sign: 'TACOS AL PASTOR', colour: '#f0a630' },
   { id: 'elotes', at: [U0 - 3, V0 + 41.5, U0 + 3, V0 + 42.7], face: [0, -1], name: 'Elotes y esquites', sign: 'ELOTES · ESQUITES', colour: '#3fae72' },
@@ -406,11 +406,33 @@ function concourse(): Part[] {
 
 // ── I5 · the enclosure ────────────────────────────────────────────────────────────────────────────────────────────
 
+/** the real doors in the glass end walls (v ranges, the arena frame): either side of each front's Taquilla booth and its
+ *  canopy's posts (../blueprint.ts front: the west booth's canopy spans v −4.45 … 10.55, the east's −3.48 … 11.53), so
+ *  the walls run solid but for them. The same at both ends (the east front is the west's: the user, 2026-09-29) */
+export const DOORWAYS: { id: string; end: 'w' | 'e'; v: [number, number] }[] = [
+  { id: 'puerta-1', end: 'w', v: [-8.6, -5.1] },
+  { id: 'puerta-2', end: 'w', v: [12.2, 15.7] },
+  { id: 'puerta-3', end: 'e', v: [-8.6, -5.1] },
+  { id: 'puerta-4', end: 'e', v: [12.2, 15.7] },
+]
+/** how tall the doorways are */
+export const DOOR_H = 3.2
+
 function enclosure(): Part[] {
   const t = 0.3
   return [
-    wall('glass-w', 'I5', 'glass', [UIW, V0 - VWALL], [UIW, V0 + VWALL], WALL_H, t),
-    wall('glass-e', 'I5', 'glass', [UIE, V0 - VWALL], [UIE, V0 + VWALL], WALL_H, t),
+    // the glass end walls, solid but for the doorways; a threshold under each doorway from the floor out to the
+    // exterior's glass line, where the plaza's paving begins (the same 10 cm, so no lawn strip and no step)
+    ...(['w', 'e'] as const).flatMap((end) => {
+      const u = end === 'w' ? UIW : UIE
+      const ways = DOORWAYS.filter((d) => d.end === end).sort((a, b) => a.v[0] - b.v[0])
+      const cuts = [V0 - VWALL, ...ways.flatMap((d) => d.v), V0 + VWALL]
+      const out: Part[] = []
+      for (let i = 0; i < cuts.length; i += 2) out.push(wall(`glass-${end}${i ? `-${i / 2}` : ''}`, 'I5', 'glass', [u, cuts[i]!], [u, cuts[i + 1]!], WALL_H, t))
+      const ug = end === 'w' ? UGW : UGE
+      for (const d of ways) out.push(deck(`umbral-${d.id}`, 'I5', 'concrete', rect(Math.min(u, ug), d.v[0], Math.max(u, ug), d.v[1]), PISO, PISO))
+      return out
+    }),
     wall('muro-n', 'I5', 'concrete', [UIW, V0 + VWALL], [UIE, V0 + VWALL], WALL_H, t),
     wall('muro-s', 'I5', 'concrete', [UIW, V0 - VWALL], [UIE, V0 - VWALL], WALL_H, t),
   ]
@@ -437,7 +459,8 @@ const [botU, botV] = ringUV('e', 3, UPPER.t1 - 0.5)
 const [cardU, cardV] = ringUV('n', -16, UPPER.t1 - 0.45)
 
 export const SPOTS: Spot[] = [
-  { id: 'entrada', kind: 'door', at: at(UIW + 1.6, PISO, V0 + 3), yaw: face(1, 0), label: 'Entrada poniente', does: 'The way in from the west plaza (and back out to the park)', r: 2.5 },
+  { id: 'entrada', kind: 'door', at: at(UIW + 1.4, PISO, -6.85), yaw: face(1, 0), label: 'Entrada poniente', does: 'The glass doors from the west plaza (and back out to the park)', r: 2.5 },
+  { id: 'entrada-oriente', kind: 'door', at: at(UIE - 1.4, PISO, 13.95), yaw: face(-1, 0), label: 'Entrada oriente', does: 'The glass doors from the east plaza, by the park’s gate', r: 2.5 },
   { id: 'taquilla', kind: 'vendor', at: standFront('taquilla'), yaw: face(-1, 0), label: 'Taquilla', does: "Buy a ticket (and a booster pack) for tonight's card duel" },
   { id: 'acomodador', kind: 'npc', at: at(U0 - A - BACK.t1 - 2, PISO, V0 - 5.5), yaw: face(-1, 0), label: 'Acomodador', does: 'Show your ticket: the usher points you down the tunnel to the floor, or up to your section' },
   { id: 'tienda', kind: 'vendor', at: standFront('tienda'), yaw: face(-1, 0), label: 'Tienda oficial', does: 'Buy card packs, a Fuerza Regia jersey or a foam hand' },
@@ -489,7 +512,9 @@ function insideShell(parts: Part[]): string[] {
         out.push(`shell: ${p.id} reaches ${q[1].toFixed(2)} m at v ${v.toFixed(1)}, ${(roof - q[1]).toFixed(2)} m under the soffit (≥ ${ROOF_CLEAR})`)
         break
       }
-      if (u < UIW - 0.01 || u > UIE + 0.01) {
+      // (a doorway's threshold runs out to the exterior's glass line, where the plaza's paving begins)
+      const [lo, hi] = /^umbral/.test(p.id) ? [UGW, UGE] : [UIW, UIE]
+      if (u < lo - 0.01 || u > hi + 0.01) {
         out.push(`shell: ${p.id} reaches past the glass at u ${u.toFixed(1)}`)
         break
       }
