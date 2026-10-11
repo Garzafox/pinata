@@ -1,7 +1,7 @@
 // PROTOTYPE — the Grúa Portal (Valor Histórico #14): the steel gantry crane on display on its plaza south of Horno 3, by
 // gate A7: plain, typed data (no three.js), every part of docs/reference/places/fundidora/grua-anatomy.md at real scale
-// for its styles to build on. Walked round only (no climbing: its stair is the crane's own, shown, not a way up); the
-// plaza is walkable. Metres; the origin is ./info.ts ORIGIN (the crane's centre, park (236.0, 618.0)), ground at y = 0,
+// for its styles to build on. Its plaza is walkable and both its stairs are climbable (the user), the south-east one
+// to the girder's underside (the ladder on up isn't), the north-east one to its platform. Metres; the origin is ./info.ts ORIGIN (the crane's centre, park (236.0, 618.0)), ground at y = 0,
 // north −z, east +x; the crane is laid out in its own frame (info `at3`: u along the girder toward the north end, v
 // across it toward the east side).
 //
@@ -50,7 +50,7 @@
 // girder, its foot on its truck), the frames stand where the photos put them (the north one at the girder's end), no
 // two solids' faces flush in one plane, and the plaza meets the loop's kerb and keeps off Horno 3's paving.
 import { type BlueprintSpec, checkBlueprint as checkKit } from '../kit/check'
-import { polyDist } from '../kit/geometry'
+import { boxOBB, memberBox, obbDist, polyDist } from '../kit/geometry'
 import type { Beam, Box, Deck, Group, Part, Role, Stair, Truss, V2, V3, Wall } from '../kit/parts'
 import { FOOTPRINT, ORIGIN, YAW_U, at, at3, park, uv } from './info'
 
@@ -99,15 +99,18 @@ const CAB = { u0: LEG_S + 1.6, u1: LEG_S + 5, v0: 1.5, y: 11 }
  *  and 2.19 m out from it, each 1.2 m along u, the flights 3.6 m along u (u ± inner); the south-east leg's up its east
  *  face, four flights */
 const STAIR = { u: LEG_S, flights: 4, lines: [0.84, 1.74], w: 0.8, land: 1.2, inner: 1.8, out: 2.19 }
-/** the north-east leg's railed platform (w01, w02) and its stair: the same zig-zag on the leg's INNER (west) face (w01
- *  from the south-east: nothing stands out east of that leg, the flight seen through it; w02 from the north: the
- *  platform off the east leg's inner side, like the cab's off the south-east leg's), three flights, the platform the top
- *  landing at the north end, 1.6 m along u (0.75 m past the girder's end: w01 shows it a little past the end frame); its
- *  height read off w01 against the leg (truck top to girder bottom): the deck at 0.76 of it, 10.6 m, the landing under
- *  it at 0.47, 7.1 m (three equal flights give 7.07). Centred at u 28.5, its flights 3.4 m along u (46°), so the south
- *  landing takes in the leg's south chord (its bracket's) and the bottom flight crosses the north sill tie ~0.2 m over
- *  it */
-const NE = { u: 28.5, flights: 3, y: 10.6, land: 1.6, inner: 1.7 }
+/** the north-east leg's railed platform (w01, w02) and its stair, flight by flight, on the leg's INNER (west) face
+ *  (w01 from the south-east: nothing stands out east of that leg, the flight seen through it; w02 from the north: the
+ *  platform off the east leg's inner side, like the cab's off the south-east leg's). The platform is the top landing, at
+ *  the north end, u 30.2–31.8 (0.55 m past the girder's end: w01 shows it a little past the end frame); its height read
+ *  off w01 against the leg (truck top to girder bottom): the deck at 0.76 of it, 10.6 m, the landing under it at 0.47,
+ *  7.1 m by the leg's south chord (three equal rises give 7.07). Each flight's u at its foot and its head, and each
+ *  landing's length along u at the end it reaches: the top flight from that landing north up to the platform; the
+ *  middle one from a landing at 3.53 m over the north sill tie south up to it (48°); the bottom one from the paving
+ *  well south of the leg north up to that landing (34°), long and low so a body climbing it is well over the sill
+ *  tie where it crosses it (flightsClear; round 3's zig-zag crossed it ~1.8 m up and the walker stalled at it). Every
+ *  landing takes in one of the leg's chords (its bracket's) */
+const NE = { y: 10.6, flights: [[25.0, 30.0], [30.0, 26.8], [26.8, 30.2]] as [number, number][], lands: [1.6, 1.2, 1.6] }
 /** paving tops (10 cm over the ground) */
 const PAVE = 0.1
 
@@ -188,40 +191,42 @@ function crane(): Part[] {
     paint(deck('cab-deck', 'G1', 'rust', rect(CAB.u0, CAB.u1, CAB.v0, legIn), CAB.y, 0.2, true), PAINT.grating),
     paint(block('cab', 'G1', 'rust', CAB.u0 + 0.6, CAB.u0 + 3, CAB.v0 + 0.3, legIn - 0.5, 2.2, CAB.y), PAINT.cab),
   )
-  out.push(...stair('stair', STAIR.u, STAIR.flights, BOTTOM, 1), ...stair('ne-stair', NE.u, NE.flights, NE.y, -1, ['ne-platform', NE.land], NE.inner))
+  const { u, inner, land } = STAIR
+  const se = Array.from({ length: STAIR.flights }, (_, k): [number, number] => (k % 2 === 0 ? [u - inner, u + inner] : [u + inner, u - inner]))
+  out.push(...stair('stair', 1, BOTTOM, se, se.map(() => land)), ...stair('ne-stair', -1, NE.y, NE.flights, NE.lands, 'ne-platform'))
   return out
 }
 
-/** a zig-zag up an east leg's face (`face` +1 its east face, −1 its inner, west face): flights alternately north and
- *  south, in two lines (so no flight starts over the one below), each landing on the leg's face at the end it reaches,
- *  the top one at `top` (`last`: its id and length along u, if it isn't a landing like the others). The south-east
- *  leg's (w03): four flights up its east face, the top landing at the girder's underside, and a ladder from it up past
- *  the girder to the walkway's edge; the north-east leg's (w01, w02): three up its inner face, the top landing its
- *  railed platform */
-function stair(pre: string, u: number, flights: number, top: number, face: 1 | -1, last?: [string, number], inner = STAIR.inner): Part[] {
+/** a zig-zag up an east leg's face (`face` +1 its east face, −1 its inner, west face): its flights (u at the foot and
+ *  the head of each), alternately north and south, in two lines (so no flight starts over the one below), equal rises
+ *  to `top`, each landing (its length along u) on the leg's face at the end its flight reaches (`last`: the top one's
+ *  id, if it isn't a landing like the others). The south-east leg's (w03): four flights up its east face, the top
+ *  landing at the girder's underside, and a ladder from it up past the girder to the walkway's edge; the north-east
+ *  leg's (w01, w02): three up its inner face, the top landing its railed platform */
+function stair(pre: string, face: 1 | -1, top: number, flights: [number, number][], lands: number[], last?: string): Part[] {
   const out: Part[] = []
-  const { w, land } = STAIR
   const near = SIDE + face * (LEG_D / 2 + 0.06)
   const far = near + face * STAIR.out
   const [v0, v1] = [Math.min(near, far), Math.max(near, far)]
   const lines = STAIR.lines.map((d) => near + face * d)
-  const rise = top / flights
-  for (let k = 1; k <= flights; k++) {
-    const north = k % 2 === 1
+  const rise = top / flights.length
+  flights.forEach(([u0, u1], i) => {
+    const k = i + 1
     const y = rise * k
-    const [id, l] = k === flights && last ? last : [`${pre}-landing-${k}`, land]
-    const [a0, a1] = north ? [u + inner, u + inner + l] : [u - inner - l, u - inner]
+    const l = lands[i]!
+    const id = k === flights.length && last ? last : `${pre}-landing-${k}`
+    const [a0, a1] = u1 > u0 ? [u1, u1 + l] : [u1 - l, u1]
     out.push(paint(deck(id, 'G1', 'rust', rect(a0, a1, v0, v1), y, 0.2, false), PAINT.grating))
-    const line = lines[(k - 1) % 2]!
-    const y0 = k === 1 ? PAVE : rise * (k - 1)
-    const from = at3(north ? u - inner : u + inner, y0, line)
-    const to = at3(north ? u + inner : u - inner, y, line)
-    const flight: Stair = { kind: 'stair', id: `${pre}-flight-${k}`, group: 'G1', role: 'rust', from, to, width: w, rails: false }
+    const line = lines[i % 2]!
+    const from = at3(u0, k === 1 ? PAVE : rise * i, line)
+    const to = at3(u1, y, line)
+    const flight: Stair = { kind: 'stair', id: `${pre}-flight-${k}`, group: 'G1', role: 'rust', from, to, width: STAIR.w, rails: false }
     out.push(paint(flight, PAINT.crane))
-  }
+  })
   if (pre !== 'stair') return out
   // the ladder: from the top landing (south end) up the east side girder's outer face, 7 cm off it, to its top chord
   // (the walkway's handrail: a style runs the stiles on over it and down onto the walkway)
+  const { u, inner, land } = STAIR
   const lu = u - inner - land / 2
   const lv = SIDE + SIDE_W / 2 + 0.12
   out.push(beam('stair-ladder', at3(lu, BOTTOM, lv), at3(lu, TOP, lv), 0.5, 0.1, YAW_U))
@@ -335,6 +340,53 @@ export function framesStand(parts: Part[]): string[] {
   return out
 }
 
+/** the walker's body (walk/walker.ts): a capsule 0.3 m round, 1.7 m from its feet to its crown */
+const BODY = { r: 0.3, h: 1.7 }
+/** flights: the stairs are climbable (the user), so a body walking up every flight clears every solid it passes: at
+ *  each step along the flight's walking surface (its ramp as the walk colliders lay it: the treads' line, its foot run
+ *  on to where it leaves a deck at its level, up to 1 m, its head back to where it reaches one) and at either side of
+ *  its width a body can stand on, the capsule over the feet keeps clear of every truss, beam and box (their full
+ *  envelopes: a narrow lattice like a sill tie collides whole). Round 3's north-east stair crossed the north sill tie
+ *  with its bottom flight ~1.8 m up: the walker, its feet lower on the ramp's steeper run, met the tie and stalled */
+export function flightsClear(parts: Part[]): string[] {
+  const out: string[] = []
+  const solids = parts.flatMap((p) =>
+    p.kind === 'truss' || p.kind === 'beam' ? [{ id: p.id, b: memberBox(p.from, p.to, p.width, p.depth, p.yaw) }] : p.kind === 'box' ? [{ id: p.id, b: boxOBB(p) }] : [],
+  )
+  const decks = parts.filter((p): p is Deck => p.kind === 'deck')
+  for (const f of parts) {
+    if (f.kind !== 'stair') continue
+    const d: V2 = [f.to[0] - f.from[0], f.to[2] - f.from[2]]
+    const l = Math.hypot(d[0], d[1])
+    const at = (t: number): V2 => [f.from[0] + (d[0] * t) / l, f.from[2] + (d[1] * t) / l]
+    const slide = (end: V3, t0: number, step: number) => {
+      const deck = decks.find((q) => Math.abs(q.y - end[1]) < 0.05 && polyDist(q.outline, end[0], end[2]) < 0)
+      let t = t0
+      for (let k = 0; deck && k < 100 && polyDist(deck.outline, ...at(t + step)) < 0; k++) t += step
+      return t
+    }
+    const [t0, t1] = [slide(f.from, 0, 0.01), slide(f.to, l, -0.01)]
+    const side: V2 = [-d[1] / l, d[0] / l]
+    const reach = Math.max(0, f.width / 2 - BODY.r)
+    const hits = new Map<string, number>()
+    for (let t = t0; t <= t1 + 1e-6; t += 0.1) {
+      const feet = f.from[1] + ((f.to[1] - f.from[1]) * (t - t0)) / Math.max(t1 - t0, 1e-6)
+      for (const o of [-reach, 0, reach]) {
+        const [x, z] = at(t)
+        const q: V2 = [x + side[0] * o, z + side[1] * o]
+        for (let y = feet + BODY.r; y <= feet + BODY.h - BODY.r + 1e-6; y += 0.05) {
+          for (const s of solids) {
+            const g = obbDist(s.b, [q[0], y, q[1]]) - BODY.r
+            if (g < 0) hits.set(s.id, Math.min(hits.get(s.id) ?? 0, g))
+          }
+        }
+      }
+    }
+    for (const [id, g] of hits) out.push(`flights: a body climbing ${f.id} meets ${id} (${(-g).toFixed(2)} m into it)`)
+  }
+  return out
+}
+
 /** the distance from a plan point to the loop's north kerb line (+ north of it, − past it) */
 function kerbGap([x, z]: V2): number {
   const [a, b] = LOOP
@@ -437,7 +489,7 @@ export const SPEC: BlueprintSpec = {
   required: REQUIRED,
   site: { x: [-25, 20], z: [-37, 56] },
   crossings: [],
-  rules: [legsCarry, framesStand, pavingMeets, flushFaces],
+  rules: [legsCarry, framesStand, flightsClear, pavingMeets, flushFaces],
   coplanar: true,
 }
 

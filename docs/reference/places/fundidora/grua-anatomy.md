@@ -3,8 +3,8 @@
 This is the part list for the landmark `grua`: the **Grúa Portal**, the park's official *Valor Histórico* #14 ("an
 imposing steel crane that moved materials and ingots in the old foundry, linked to the blast furnaces", the official
 map), a big rust-red **gantry crane** on display on a paved plaza **south-east of Horno 3**, by gate A7. Tier **N/L**
-(machinery, one look); the player **walks round it and over its plaza only**: no climbing (its stair is the crane's own,
-shown, fenced off in life). Everything comes from the shared blueprint
+(machinery, one look); the player walks round it and over its plaza, and **climbs both its stairs** (the user, after
+round 3): the south-east one to the girder's underside (not the ladder on up), the north-east one to its platform. Everything comes from the shared blueprint
 (`src/pinata/prototype/edificios/grua/blueprint.ts`, frame in `info.ts`).
 
 **Status:** blueprint written from four web photos (w01–w04), the Esri satellite and OSM; massing (variant I) shown,
@@ -115,7 +115,7 @@ between. w01 puts the east legs ~2–3 m inside the east bench, so the crane sta
 | G1 | sill ties (`sill-tie-s/n`) | a 1 m lattice across between each frame's trucks | [PHOTO w02: the north one across its foreground] |
 | G1 | trolley (`trolley`) | 3 × 1.4 m, across between the side girders' bottoms at u −9.5, just north of the south frame, clear of the cab's platform (round 3; round 1 u −6) | [PHOTO w01: the bucket hangs beside the cab's platform; w02: the crab near the far frame] |
 | G1 | operator's platform and cab (`cab-deck`, `cab`) | 3.4 × 2.6 m at 11 m, off the south-east leg's inner face; cab 2.4 × 2.2 × 1.9 m | [PHOTO w01, ?] |
-| G1 | north-east platform (`ne-platform`) and its stair (`ne-stair-flight-1…3`, `ne-stair-landing-1…2`) | the platform 1.6 × 2.2 m at 10.6 m off the north-east leg's inner (west) face at the girder's north end (u 30.2…31.8, 0.55 m past the end), the top landing of a zig-zag like the south-east one on that face: three 46° flights, the landing under the platform at 7.07 m by the leg's south chord; every landing on a bracket and strut off the leg's chord, railed on its open sides | [PHOTO w01, w02] platform, top flight and landing; [?] the two flights below |
+| G1 | north-east platform (`ne-platform`) and its stair (`ne-stair-flight-1…3`, `ne-stair-landing-1…2`) | the platform 1.6 × 2.2 m at 10.6 m off the north-east leg's inner (west) face at the girder's north end (u 30.2…31.8, 0.55 m past the end), the top landing of a zig-zag on that face: three flights (u 25.0→30.0, 34°, from the paving well south of the leg; 30.0→26.8, 48°, from a landing at 3.53 m over the north sill tie; 26.8→30.2, 46°, to the platform), the landing under the platform at 7.07 m by the leg's south chord; every landing on a bracket and strut off the leg's chord, railed on its open sides | [PHOTO w01, w02] platform, top flight and landing; [?] the two flights below |
 | G1 | stair (`stair-flight-1…4`, `stair-landing-1…4`) and ladder (`stair-ladder`) | four 43° flights in two lines up the south-east leg's east face, landings at each end of the leg, the top one at the girder's underside; the ladder up the east side girder's outer face (7 cm off it) to its top chord, a style running its stiles on over it and down onto the walkway | [PHOTO w03, form ?] |
 | G2 | plaza (`plaza`) | OSM's ring to the loop's kerb, and 11 m on in the north along the crane so the north frame's pads stand on it (w01: they do; OSM's ring stops 3–8 m short of them), 0.1 m | [OSM, PHOTO] |
 | G2 | west retaining wall (`west-wall`, `west-wall-sw`) | 0.9 m high, 0.4 thick, 40 m + 14 m | [SAT] |
@@ -127,7 +127,7 @@ loose machinery pieces on the plaza (props), the lamps, the trees, gate A7 (`acc
 **Rules** (beyond the kit's): `legsCarry` (each leg's top under its side girder, its foot on its truck), `framesStand`
 (round 3: the north frame's legs' outer faces within 0.3 m inside the girder's north end, the south frame's legs 12–18 m
 in from the south end, each frame's legs and sill tie at one u, no knee brace reaching past the girder's end),
-`pavingMeets` (the plaza's south corners on the loop's kerb, clear of Horno 3's paving), `flushFaces` (Prieto's,
+`flightsClear` (a body climbing any flight clears every truss, beam and box: below), `pavingMeets` (the plaza's south corners on the loop's kerb, clear of Horno 3's paving), `flushFaces` (Prieto's,
 copied). Each was proved with seeded breaks (a leg 1 m short, a leg moved 3 m, a truck raised, the plaza cut short, the
 plaza pushed into Horno 3's paving, a bench's twin flush; round 3: the whole north frame moved back to u 15.5, the south
 frame moved 8 m toward its end, an outer knee added past the north end, the north sill tie moved 2 m): all caught.
@@ -174,7 +174,7 @@ crane is the furnace's machinery, 150 m off.
   higher so the two don't lie flush); the bench with a pale seat; the pads in concrete.
 - **Night** (`night.ts`, from w02/w03): the crane unlit, a silhouette before Horno 3's floodlit stoves; lamplight on
   the plaza.
-- **Cost:** 10,934 triangles near (with the north-east platform and its stair; 9,464 in round 3, 9,668 in round 1), 5
+- **Cost:** 10,958 triangles near (with the north-east platform and its stair; 9,464 in round 3, 9,668 in round 1), 5
   meshes. Flicker test clean from 250 m (narrow and 20°
   FOV) and 400 m up.
 - **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its fitted viewpoint),
@@ -225,6 +225,20 @@ in, overhanging both ends (round 1's open question 1).
   trees. `checkBlueprint` 0 (50 parts, `framesStand` passing); 9,464 → 10,934 triangles; flicker clean at 250 m and
   400 m (also aimed at the platform); the gardener never inside a part. (The w01 pair's camera, kept as asked, still
   frames the crane smaller and further right than the photo.)
+- **Climbable stairs (the user: both stay climbable, to the top).** The lead drove the real Walker up both: the
+  south-east stair reached 13.5 m at 1× and 8×, the north-east one only at 8×; at 1× it stalled on its bottom flight at
+  feet ~1.1 m against the north sill tie, which that flight crossed only ~1.8 m up (the walk colliders' ramp runs from
+  1 m in off the paving, steeper than the treads' line, so the body met the tie's top). Re-laid without moving the frame,
+  the tie or the platform: the bottom flight now starts on the paving 1.75 m south of the leg and runs 5 m north (34°)
+  to the landing at 3.53 m, crossing the tie ~1 m over it; the middle flight 48°; the top flight, the 7.07 m landing and
+  the platform unchanged. New rule `flightsClear`: a body (capsule 0.3 m round, 1.7 m high) stood on each flight's ramp
+  as the walk colliders lay it, every 0.1 m and at either side of its width, keeps clear of every truss, beam and box
+  (their full envelopes). The old layout fails it (`ne-stair-flight-1` into `sill-tie-n`, 0.25 m), and so do 3 seeded
+  breaks (the bottom flight's foot moved back north, a beam laid across the south-east stair's second flight at head
+  height, the north sill tie raised 1 m). The climb (1× and 8×, goals at every flight's ends and landing's middle): both
+  stairs to the top at both speeds (13.51 / 10.61 m). `checkBlueprint` 0 (50 parts); 10,934 → 10,958 triangles; flicker
+  clean at 250 m (also aimed at the platform); the gardener never inside a part. `L-ne-platform.png` re-shot;
+  `L-w01-north-end.png` unchanged where the photo shows (the platform, the top flight, the 7.1 m landing).
 
 ## Still [?], for the user's check
 
