@@ -22,8 +22,9 @@
 //            kitchen on the block's upper floor, a bridge into the glazed dining room on the stoves' terrace (5 m up,
 //            under the flat canopy) and its open terrace, looking at the stoves and the Cerro de la Silla
 // Floors are decks a hair over the stage's lawn, each room at its own height (0.10, 0.17, 0.24) so none overlap flush;
-// below ground (the ground's holes: GROUND_HOLES) level −1 is at −5.5 and its passage at −5.43.
-import { type BlueprintSpec, checkBlueprint as checkKit } from '../../kit/check'
+// below ground (the ground's holes: GROUND_HOLES) level −1 is at −5.5 and its passage at −5.43, dug into the cuts the
+// kit's check knows (CUTS).
+import { type BlueprintSpec, type Cut, checkBlueprint as checkKit } from '../../kit/check'
 import { joinRails, joinWalkways, openRails } from '../../kit/passes'
 import type { Part, V2, V3 } from '../../kit/parts'
 import { H, HALL_YAW, R, ROW_YAW } from '../blueprint'
@@ -584,6 +585,16 @@ export const GROUND_HOLES: V2[][] = [
   [[WELL.x0 - 2.2, LOBBY.z0 + 0.15], [WELL.x0 - 2.2, WELL.z1 + 2.2], [WELL.x1 + 2.2, WELL.z1 + 2.2], [WELL.x1 + 2.2, LOBBY.z0 + 0.15]],
 ]
 
+/** the deepest a part may go: level −1's slab and its walls' feet */
+const DEPTH = 5.85
+
+/** where the ground is dug out, for the kit's check: the science museum's disc (level −1, its ring wall on the edge) and
+ *  the passage below grade out to the grand stair's well, down to DEPTH */
+export const CUTS: Cut[] = [
+  { outline: GROUND_HOLES[0]!, depth: DEPTH },
+  { outline: [[WELL.x0, GALLERY.c[1]], [WELL.x1, GALLERY.c[1]], [WELL.x1, WELL.z1], [WELL.x0, WELL.z1]], depth: DEPTH },
+]
+
 // ── the check ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const CROSSINGS: BlueprintSpec['crossings'] = []
@@ -594,23 +605,11 @@ export const SPEC: BlueprintSpec = {
     'vaciado-4', 'toberas-plataforma', 'lingote-salon', 'lingote-escalera-2', 'lingote-bridge'],
   site: { x: [-80, 80], z: [-80, 80] },
   crossings: CROSSINGS,
+  cuts: CUTS,
   coplanar: true,
 }
 
-/** the deepest a part may go: level −1's slab and its walls' feet */
-const DEPTH = 5.85
-
-/**
- * The interior's blueprint problems (an empty list, or it isn't shown): the kit's check, less its "below the ground"
- * reports for the parts under the ground's holes or in the earth beside them (level −1, the passage below grade, the
- * grand stair's well), which go there on purpose down to DEPTH (the kit's site rule doesn't know a stage's holes yet).
- * Their support is still checked: anything below ground counts as standing on it, so they're also proven to touch.
- */
+/** the interior's blueprint problems (an empty list, or it isn't shown): the kit's check */
 export function checkInterior(parts: Part[] = PARTS) {
-  return checkKit(parts, SPEC).filter((p) => {
-    const m = /^site: (\S+) goes below the ground \((-?[\d.]+)\)/.exec(p)
-    return !m || Number(m[2]) < -DEPTH - 0.01 || !BELOW.test(m[1]!)
-  })
+  return checkKit(parts, SPEC)
 }
-/** the parts that go below ground on purpose */
-const BELOW = /^(acero-nivel-1|acero-muro-bajo-|acero-pasaje-bajo|pozo-|gran-escalera|helice-|planeta-base|mina-|reaccion|laminador|grua-magnetica|prensa|horno-corte|bobina|estacion-bajo-)/
