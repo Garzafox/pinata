@@ -73,6 +73,7 @@ import { buildTapir } from '../tapir/tapir'
 import { buildMorsa } from '../morsa/morsa'
 import { buildDelfin } from '../delfin/delfin'
 import { buildCobra } from '../cobra/cobra'
+import { buildLinterna } from '../linterna/linterna'
 import type { Baker } from './bake'
 
 export const bakers = {
@@ -145,6 +146,7 @@ export const bakers = {
   foca: { build: buildFoca } satisfies Baker<Parameters<typeof buildFoca>, ReturnType<typeof buildFoca>>,
   tapir: { build: buildTapir } satisfies Baker<Parameters<typeof buildTapir>, ReturnType<typeof buildTapir>>,
   delfin: { build: buildDelfin } satisfies Baker<Parameters<typeof buildDelfin>, ReturnType<typeof buildDelfin>>,
+  linterna: { build: buildLinterna } satisfies Baker<Parameters<typeof buildLinterna>, ReturnType<typeof buildLinterna>>,
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
   cobra: { build: buildCobra } satisfies Baker<Parameters<typeof buildCobra>, ReturnType<typeof buildCobra>>,
   morsa: { build: buildMorsa } satisfies Baker<Parameters<typeof buildMorsa>, ReturnType<typeof buildMorsa>>,

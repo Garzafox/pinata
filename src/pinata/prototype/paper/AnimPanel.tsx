@@ -77,6 +77,7 @@ export const PINATAS = [
   { key: 'foca', label: 'Foca', to: '/prototype/foca' },
   { key: 'tapir', label: 'Tapir', to: '/prototype/tapir' },
   { key: 'delfin', label: 'Delfín', to: '/prototype/delfin' },
+  { key: 'linterna', label: 'Pez linterna', to: '/prototype/linterna' },
   { key: 'cobra', label: 'Cobra', to: '/prototype/cobra' },
   { key: 'morsa', label: 'Morsa', to: '/prototype/morsa' },
   // the people: one "Humans" entry in the switcher (see HUMANS_ENTRY)
