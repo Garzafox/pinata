@@ -18,11 +18,10 @@
 //   the IMAX      the Megapantalla sunk under its nave: 15 raked rows of 24 (360 seats) from the cross-aisle at −3.3
 //                 down to the screen at −10.5, reached by a stair down from the lobby
 //
-// The kit's check knows only buildings standing on the ground: its site rule reports every part below y 0. The museum is
-// dug into a declared cut (the ground's holes, ./index.ts `ground`), so this building's check drops that one report for
-// parts inside the cut (`checkBlueprint` below), and its own rule `cut` proves every part below ground is inside it.
-import { type BlueprintSpec, checkBlueprint as checkKit } from '../../kit/check'
-import { distanceTo, polyDist } from '../../kit/geometry'
+// The museum is dug into the ground: its SPEC declares the cuts (CUTS, below), so the kit's check lets the parts inside
+// them go down to their floors, and stands them on those floors and the dug levels' decks.
+import { type BlueprintSpec, type Cut, checkBlueprint as checkKit } from '../../kit/check'
+import { polyDist } from '../../kit/geometry'
 import { joinRails, openRails } from '../../kit/passes'
 import type { Beam, Box, Deck, Part, Pipe, Stair, V2, V3, Vessel, Wall } from '../../kit/parts'
 import { PARTS as EXTERIOR } from '../blueprint'
@@ -139,13 +138,13 @@ const rect = (u0: number, u1: number, v0: number, v1: number) => UV([[u0, v0], [
  *  edge, and these leave their floors mid-room) */
 const stair = (id: string, group: G, from: V3, to: V3, width: number): Stair => ({ kind: 'stair', id, group, role: 'steel', from, to, width, rails: false })
 /** a flight's handrail on one side (k −1 or 1): a pipe from a post on the floor at its foot, 1 m over the treads, to a post
- *  on the floor at its head (0.11 m: thicker than the walk's chains, so it collides where it is, not as a fence) */
+ *  on the floor at its head (the walk fences it up the flight, as a deck's rail) */
 function handrail(st: Stair, k: -1 | 1, inset = 0.1): Pipe {
   const d: V2 = [st.to[0] - st.from[0], st.to[2] - st.from[2]]
   const l = Math.hypot(...d)
   const side: V2 = [(-d[1] / l) * k * (st.width / 2 + inset), (d[0] / l) * k * (st.width / 2 + inset)]
   const at = (q: V3, y: number): V3 => [q[0] + side[0], y, q[2] + side[1]]
-  return { kind: 'pipe', id: `${st.id}-baranda-${k < 0 ? 'a' : 'b'}`, group: st.group, role: 'white', r: 0.11, points: [at(st.from, st.from[1]), at(st.from, st.from[1] + 1.0), at(st.to, st.to[1] + 1.0), at(st.to, st.to[1])] }
+  return { kind: 'pipe', id: `${st.id}-baranda-${k < 0 ? 'a' : 'b'}`, group: st.group, role: 'white', r: 0.1, points: [at(st.from, st.from[1]), at(st.from, st.from[1] + 1.0), at(st.to, st.to[1] + 1.0), at(st.to, st.to[1])] }
 }
 const column = (id: string, group: G, u: number, v: number, y0: number, y1: number): Beam => ({ kind: 'beam', id, group, role: 'white', from: U(u, y0, v), to: U(u, y1, v), width: 0.6, depth: 0.6 })
 
@@ -412,44 +411,14 @@ export const HOLES: V2[][] = [
   UV([[-NI.u, -NI.v], [THEATRE.u0, -NI.v], [THEATRE.u0, -THEATRE.v], [THEATRE.u1, -THEATRE.v], [THEATRE.u1, -NI.v], [NI.u, -NI.v], [NI.u, NI.v], [THEATRE.u1, NI.v], [THEATRE.u1, THEATRE.v], [THEATRE.u0, THEATRE.v], [THEATRE.u0, NI.v], [-NI.u, NI.v]]),
 ]
 
-/** every part below ground stands inside the cut (its bounds' corners in a hole, give or take a wall's thickness) */
-export function cut(parts: Part[]): string[] {
-  const out: string[] = []
-  for (const p of parts) {
-    const pts: V2[] =
-      p.kind === 'box' ? [[p.at[0], p.at[2]]] : p.kind === 'deck' ? p.outline : p.kind === 'stair' ? [[p.from[0], p.from[2]], [p.to[0], p.to[2]]] : p.kind === 'beam' ? [[p.from[0], p.from[2]]] : p.kind === 'vessel' || p.kind === 'pipe' ? [] : []
-    const low = p.kind === 'box' ? p.at[1] : p.kind === 'deck' ? p.y - p.thick : p.kind === 'stair' ? Math.min(p.from[1], p.to[1]) : p.kind === 'beam' ? Math.min(p.from[1], p.to[1]) : p.kind === 'vessel' ? p.at[1] : 0
-    if (low >= -0.05) continue
-    const pp = p.kind === 'vessel' ? [[p.at[0], p.at[2]] as V2] : pts
-    for (const q of pp) if (!HOLES.some((h) => polyDist(h, q[0], q[1]) < 0.45)) {
-      out.push(`cut: ${p.id} goes below ground outside the cut at (${q[0].toFixed(1)}, ${q[1].toFixed(1)})`)
-      break
-    }
-  }
-  return out
-}
-
-/** below ground the kit's check counts every part as on the ground (its foot under 0.05 m), so its support, member-end
- *  and stair-end rules pass anything there: these are those rules for the dug levels. Every block and vessel below
- *  ground (but the retaining walls, standing on the slabs' undersides) stands on a deck's top; every column's foot on a
- *  deck's top and its head under a deck's underside; every flight's ends on decks at their levels */
-export function below(parts: Part[]): string[] {
-  const out: string[] = []
-  const decks = parts.filter((d): d is Deck => d.kind === 'deck')
-  const on = (x: number, y: number, z: number, under = false) =>
-    decks.some((d) => Math.abs((under ? d.y - d.thick : d.y) - y) < 0.06 && polyDist(d.outline, x, z) < 0.3) ||
-    (!under && parts.some((o) => (o.kind === 'vessel' || o.kind === 'box') && o.at[1] < y - 0.05 && distanceTo(o, [x, y - 0.03, z]) < 0.05))
-  for (const p of parts) {
-    if ((p.kind === 'box' || p.kind === 'vessel') && p.at[1] < -0.05 && !/^(u-muro|i-pozo|i-cubo)/.test(p.id) && !on(p.at[0], p.at[1], p.at[2])) out.push(`below: ${p.kind} ${p.id} (foot ${p.at[1].toFixed(2)}) stands on no deck`)
-    if (p.kind === 'beam' && Math.min(p.from[1], p.to[1]) < -0.05) {
-      const [lo, hi] = p.from[1] < p.to[1] ? [p.from, p.to] : [p.to, p.from]
-      if (!on(lo[0], lo[1], lo[2])) out.push(`below: beam ${p.id}'s foot stands on no deck`)
-      if (!on(hi[0], hi[1], hi[2], true)) out.push(`below: beam ${p.id}'s head meets no deck's underside`)
-    }
-    if (p.kind === 'stair') for (const e of [p.from, p.to]) if (e[1] < -0.05 && !on(e[0], e[1], e[2])) out.push(`below: stair ${p.id}'s end at ${e[1].toFixed(2)} lands on no deck`)
-  }
-  return out
-}
+/** where the ground is dug out, for the kit's check (not the holes: the IMAX nave's floor stands on the ground, opened
+ *  over it only for the park's coarse grid): the museum under the green roof down to Nivel 3's slab, the theatre's pit
+ *  down to its floor's, and the lobby's stairwell beside it down to the cross-aisle's walls */
+export const CUTS: Cut[] = [
+  { outline: UV(OUT1), depth: -(L3 - SLAB) },
+  { outline: rect(THEATRE.u0, THEATRE.u1, -THEATRE.v, THEATRE.v), depth: -PIT_BOTTOM },
+  { outline: rect(THEATRE.u1, WELL.u1, -WELL.v, WELL.v), depth: -(THEATRE.aisle - 0.4) },
+]
 
 /** every wall's outer face stays inside its nave's brick (0.3 m or more in from the exterior's walls) */
 export function inset(parts: Part[]): string[] {
@@ -482,13 +451,10 @@ export const SPEC: BlueprintSpec = {
   required: REQUIRED,
   site: { x: [-70, 70], z: [-80, 60] },
   crossings: [],
-  rules: [inset, cut, below],
+  rules: [inset],
+  cuts: CUTS,
   coplanar: true,
 }
 
-/** the kit's check with this building's spec, less its "below the ground" site reports for the parts its own `cut` rule
- *  proves are dug into the declared cut (the kit's check has no notion of a cut yet) */
-export const checkBlueprint = (parts: Part[] = PARTS) => {
-  const bad = new Set(cut(parts).map((p) => p.split(' ')[1]))
-  return checkKit(parts, SPEC).filter((p) => !(/^site: .* goes below the ground/.test(p) && !bad.has(p.split(' ')[1]!)))
-}
+/** the kit's check with this building's spec */
+export const checkBlueprint = (parts: Part[] = PARTS) => checkKit(parts, SPEC)
