@@ -1,0 +1,5 @@
+/* PROTOTYPE — el cardenal page (see CardenalStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}
