@@ -608,6 +608,21 @@ The notes below describe the old builder/verifier loop and are kept as history.
   `?view=family` stands the two side by side. Clips walk, idle, eat (grazes a tuft, the reach solved per stage), yawn
   (jaw 1.15 rad, tusks seated in the lip pads when shut). Scene ~17.8k (adult) / 12.9k (cría) triangles, 9–12 draw
   calls. About 1.0 M tokens, ~75 min of builders.
+  A batch of ten (2026-10-10/11: paloma, pulpo, ardilla, zopilote, loro, iguana, mapache, pingüino, alacrán,
+  armadillo), ten loops launched at once on the one dev server, each builder fetching its own reference photos first;
+  the user chose in a temporary chooser page (`public/elegir/`, never committed: every sheet, the variant links, a
+  shape × colours grid, "pick one / keep several / more options" and notes, copied back as one message). Picks:
+  paloma AB, BB, CB (every shape in B's pastel lavender); pulpo CB, AA, BA, CA, BB, AB (three shapes × two coats);
+  ardilla C's plume tail in B's caramel; zopilote CB (the king vulture's head) and AB in B's slate lavender, AB's head
+  paint lightened to match B's pink-grey on A's slimmer, more shaded neck; loro C (a scarlet-macaw guacamaya); iguana
+  CC, AB, BB, CB, BC, AC; mapache CB (a pastel bandana) and AB; pingüino C's king-tall body in A's Humboldt colours
+  (the breast band re-seated from the throat, it had slid down to the flippers on the taller chest); alacrán AA and
+  CA; armadillo CB (the three-banded bolita), AB, BB. "Keep several" became one permanent `?variant=<shape><colours>`
+  per animal in the panel's Variant menu, with the unused shapes and palettes deleted. Variant passes took 35–48 min
+  and 0.39–0.45 M tokens each, final passes 4–9 min and 0.13–0.19 M. With ten builders on one server some bakes
+  timed out and left blank ~8 KB frames in the sheets (the armadillo's A): check a sheet's cells before sending it.
+  Other sessions' uncommitted lines sat in the shared files (bakers.ts, PINATAS, routeTree.gen.ts), so each animal was
+  committed from a detached worktree at HEAD with only its own lines filtered in.
 
 ## 11. Review and capture
 
