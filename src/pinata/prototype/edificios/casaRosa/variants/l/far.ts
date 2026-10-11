@@ -38,7 +38,7 @@ function key(p: Part, role: Role): PaintKey {
   if (id === 'casa-walk' || id === 'casa-patio') return 'walk'
   if (id.startsWith('archivo-roof-end')) return 'redRoof'
   if (id.startsWith('archivo-roof')) return 'flat'
-  if (id === 'archivo-landing' || id === 'archivo-steps') return 'steps'
+  if (id === 'archivo-landing' || id.startsWith('archivo-steps')) return 'steps'
   if (id === 'archivo-doors') return 'grille'
   if (id === 'archivo-skylight') return 'skylight'
   if (id.startsWith('archivo-plant')) return 'plant'

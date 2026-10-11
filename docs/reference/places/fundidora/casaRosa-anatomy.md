@@ -220,6 +220,11 @@ at 250 m oblique and 400 m from above. Shots: `L-photo-vs-render-w01.png` (camer
 (33.79, 3.4, −9.29), fov 60, landmark frame: Archivo u 6.5, v −26 → u 0, v −11), `L-round3-marks.png` (each spot:
 photo crop | render).
 
-Still open: w01/w02 show a window in each of the bay's flanks beside the porch (both storeys), and the stair hall's
-window over the balcony is smaller (~1.15 × 1.3 m) than built (2.0 × 2.2 m); the bottom step runs under the cheek
-walls in w01. Not changed (not marked).
+Then (the user said yes to what w01/w02 show beyond the marks): a sash window in each of the bay's flanks beside the
+porch on both storeys (0.85 m wide at the other windows' heights, u −1.45 and 3.45, clear of the balcony's end blocks,
+the same stone sill and soldier lintel, a barred basement window under each as along the front); the stair hall's
+window over the balcony shrunk to 1.15 × 1.3 m (6.4–7.7 m, its head in line with the upper windows'; was 2.0 × 2.2);
+the bottom step a block of its own (`archivo-steps-foot`) running on under the cheek walls, 6 cm past their outer faces
+and 0.3 m in front of their ends, the flight of five from its tread. checkBlueprint 0 (80 parts, pipesMeet passing),
+**7,538 → 7,698 triangles**, flicker clean at 250 m and 400 m up, the gardener never inside a part; the w01 pair
+re-shot from the same camera.

@@ -100,8 +100,8 @@ const CLOCK = { w: 3.2, d: 0.87, h: 1.2 }
 /** the six steps (w01, w02): 1.9 m wide (a little inside the piers' opening), 2.93 m run; their cheek walls 5 cm off
  *  them, 0.65 m thick, their outer faces in line with the piers'. Each cheek is a brick wedge (w01, the user's mark):
  *  level for `level` from the porch floor at `top`, then falling with the stair to a short upright end `end` high at
- *  the bottom step, 10 cm past the stair's foot */
-const ARCH_STEPS = { w: 1.9, run: 2.93, cheek: 0.65, top: 1.35, level: 0.3, end: 0.6 }
+ *  the bottom step, 10 cm past the stair's foot; the bottom step runs on under them (w01), `nose` in front of their ends */
+const ARCH_STEPS = { w: 1.9, run: 2.93, cheek: 0.65, top: 1.35, level: 0.3, end: 0.6, nose: 0.3 }
 /** the downpipes (w01, w02; both look south at the north front, so east is on their left): dark cast iron, 15 cm,
  *  0.2 m off the wall (clear of the basement's 10 cm plinth), from a square hopper head under the parapet's top to a
  *  shoe on the paving: at the bay's east corner (w01's left, the user's mark; w02), and between the 3rd and 4th windows
@@ -316,12 +316,19 @@ function archivo(): Part[] {
     paint(block(f, 'archivo-doors', 'A2', 'glass', BAY.u - DOOR.w / 2, BAY.u + DOOR.w / 2, front + DOOR.recess, front + DOOR.recess + 0.06, DOOR.h, FLOOR), PAINT.doors),
   )
   const foot = pf - ARCH_STEPS.run
-  const steps: Stair = { kind: 'stair', id: 'archivo-steps', group: 'A2', role: 'concrete', from: f.at3(BAY.u, APRON, foot), to: f.at3(BAY.u, FLOOR, pf), width: ARCH_STEPS.w, rails: false }
-  out.push(paint(steps, PAINT.stone))
-  // the cheek walls: brick wedges (a shed of their own section, run across their thickness), level by the porch floor,
-  // then falling with the stair to a short upright end past its foot
+  // the steps: the bottom one a block of its own running on under the cheek walls (w01: they stand on it), 6 cm past
+  // their outer faces and `nose` in front of their ends, its back 3 cm under the flight's first riser; the flight of
+  // five from its tread (the style's treads: a rise ≤ 0.18 m, the run shared evenly, the last riser the landing's face)
   const S = ARCH_STEPS
   const cheekU = S.w / 2 + 0.05 + S.cheek / 2
+  const rise = (FLOOR - APRON) / Math.ceil((FLOOR - APRON) / 0.18)
+  const tread = S.run / (Math.ceil((FLOOR - APRON) / 0.18) - 1)
+  const outer = cheekU + S.cheek / 2 + 0.06
+  out.push(paint(block(f, 'archivo-steps-foot', 'A2', 'concrete', BAY.u - outer, BAY.u + outer, foot - 0.1 - S.nose, foot + tread + 0.03, APRON + rise), PAINT.stone))
+  const steps: Stair = { kind: 'stair', id: 'archivo-steps', group: 'A2', role: 'concrete', from: f.at3(BAY.u, APRON + rise, foot + tread), to: f.at3(BAY.u, FLOOR, pf), width: ARCH_STEPS.w, rails: false }
+  out.push(paint(steps, PAINT.stone))
+  // the cheek walls: brick wedges (a shed of their own section, run across their thickness), level by the porch floor,
+  // then falling with the stair to a short upright end past its foot, standing on the bottom step
   const [vA, vB] = [foot - 0.1, pf]
   const W = vB - vA
   const section: V2[] = [[-W / 2, 0], [W / 2, 0], [W / 2, S.top], [W / 2 - S.level, S.top], [-W / 2, S.end]]

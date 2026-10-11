@@ -23,7 +23,7 @@ export function light(p: FxPartInfo): LightSpec {
   if (id === 'archivo-clock') return tinted({ light: LIGHT.UPLIGHT, strength: 0.75 }, TINT.WHITE)
   if (id === 'archivo-doors') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.9 }
   if (id === 'archivo-skylight') return { light: LIGHT.NONE, glass: GLASS.WARM, glassStrength: 0.15 }
-  if (id === 'archivo-plaza' || id === 'archivo-apron' || id === 'archivo-landing' || id === 'archivo-steps') return { light: LIGHT.GROUND }
+  if (id === 'archivo-plaza' || id === 'archivo-apron' || id === 'archivo-landing' || id.startsWith('archivo-steps')) return { light: LIGHT.GROUND }
   if (id === 'archivo-well') return tinted({ light: LIGHT.UPLIGHT, strength: 0.5 }, TINT.GOLD)
   return { light: LIGHT.NONE, glass: GLASS.OFF }
 }

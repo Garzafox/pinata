@@ -282,7 +282,7 @@ function archWin(c: number, y0: number, y1: number, w = 1.15): FaceLook {
   }
 }
 /** a basement window in the plinth: dark bars set 8 cm back */
-const barWin = (c: number): FaceLook => ({ panes: [{ s0: c - 0.45, s1: c + 0.45, y0: 0.3, y1: 0.98, paint: PAINT.bars, glass: true, reveal: PAINT.basement, depth: 0.08 }] })
+const barWin = (c: number, w = 0.9): FaceLook => ({ panes: [{ s0: c - w / 2, s1: c + w / 2, y0: 0.3, y1: 0.98, paint: PAINT.bars, glass: true, reveal: PAINT.basement, depth: 0.08 }] })
 const merge = (...ls: FaceLook[]): FaceLook => ({ panes: ls.flatMap((l) => l.panes ?? []), panels: ls.flatMap((l) => l.panels ?? []) })
 
 // the Casa Rosa (in its frame: the block u −9.95…12.5, v −11.1…12.25; the wing u −14.72…−9.95, v −11.1…0.4; the annex
@@ -344,8 +344,10 @@ const ENDS_WING = spread(0.5, 11.07, 3)
 const COURT = spread(-14.5, 10.5, 8)
 const WEST_S = spread(-22.75, -14.5, 3)
 const EAST_S = spread(10.5, 22.75, 4)
+/** the bay's flank windows' middles (the bay u −2.2…4.2 round 1.0, the porch's pilasters −0.65…2.65) */
+const BAY_FLANKS = [-1.45, 3.45]
 const arch = (cs: number[]) => merge(...cs.flatMap((c) => [archWin(c, ...AG), archWin(c, ...AU)]))
-const bars = (cs: number[]) => merge(...cs.map(barWin))
+const bars = (cs: number[]) => merge(...cs.map((c) => barWin(c)))
 const BRICK_BANDS: [number, Paint][] = [[4.55, PAINT.brick], [4.85, PAINT.band], [8.35, PAINT.brick], [8.65, PAINT.band], [99, PAINT.brick]]
 const PIER_BANDS: [number, Paint][] = [[1.18, PAINT.basement], [1.3, PAINT.stone], [99, PAINT.brick]]
 const SHADE_BANDS: [number, Paint][] = [[1.18, PAINT.basement], [99, PAINT.shade]]
@@ -363,13 +365,15 @@ const LOOKS: Record<string, Look> = {
   'archivo-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, faces: { '-z': bars(NORTH), '-x': bars(ENDS_RANGE), '+x': bars(ENDS_RANGE), '+z': bars(COURT) } },
   'archivo-wing-w-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, hidden: ['-z'], faces: { '-x': bars(ENDS_WING), '+x': bars(ENDS_WING), '+z': bars(WEST_S) } },
   'archivo-wing-e-plinth': { bands: [[1.18, PAINT.basement], [99, PAINT.stone]], top: PAINT.stone, hidden: ['-z'], faces: { '-x': bars(ENDS_WING), '+x': bars(ENDS_WING), '+z': bars(EAST_S) } },
-  // the entrance bay, from the ground (w01): the wall's bands, the stair hall's wide window over the balcony, the doors'
-  // deep recess behind the porch (its back the doors' own face); its back seen only
-  // over the range's wall top (9.3 m)
+  // the entrance bay, from the ground (w01): the wall's bands, the stair hall's window over the balcony (w01, w02: 1.15 ×
+  // 1.3 m, its head in line with the upper windows'), a sash window in each flank beside the porch on both storeys over
+  // a barred basement window (w01, w02: the flank's 1.55 m takes 0.85 m, centred clear of the balcony's end block), the
+  // doors' deep recess behind the porch (its back the doors' own face); its back seen only over the range's wall top
+  // (9.3 m)
   'archivo-bay': {
     bands: [[1.18, PAINT.basement], [1.3, PAINT.stone], ...BRICK_BANDS], top: PAINT.stone, bases: { '+z': 9.3 },
     faces: {
-      '-z': merge(archWin(1.0, 5.5, 7.7, 2.0), {
+      '-z': merge(archWin(1.0, 6.4, 7.7), ...BAY_FLANKS.flatMap((c) => [archWin(c, ...AG, 0.85), archWin(c, ...AU, 0.85), barWin(c, 0.85)]), {
         panes: [{ s0: ENTRANCE.door.u0, s1: ENTRANCE.door.u1, y0: ENTRANCE.door.y0, y1: ENTRANCE.door.y1, paint: PAINT.grille, glass: true, reveal: PAINT.shade, depth: 0.3, open: true }],
         // the porch's back wall, in its shadow
         panels: [{ s0: ENTRANCE.porch.u0, s1: ENTRANCE.porch.u1, y0: ENTRANCE.porch.y0, y1: ENTRANCE.porch.y1, paint: PAINT.shade }],
@@ -565,6 +569,8 @@ function box(s: Sheets, parts: Part[], p: Box) {
     return
   }
   if (p.id === 'archivo-clock') return clock(s, p)
+  // the bottom step under the cheek walls, in the steps' tiles
+  if (p.id === 'archivo-steps-foot') return void slab(s.paper, p, PAINT.steps, p.role, ['bottom'])
   // the entrance's iron-grille doors (6 cm proud of the wall, standing on the landing)
   // the entrance's iron-grille doors: only their face, the back of the bay's recess
   if (p.id === 'archivo-doors') return void slab(s.glass, p, PAINT.grille, 'glass', ['+z', '+x', '-x', 'top', 'bottom'])
