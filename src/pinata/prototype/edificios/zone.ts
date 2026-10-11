@@ -68,7 +68,10 @@ export interface ZoneNeighbour {
 }
 
 /** the zones' neighbours by zone id, for a page that builds its zones without passing them (the park: parque/load.ts) */
-export const ZONE_NEIGHBOURS = new Map<string, ZoneNeighbour[]>()
+// (kept on the window across hot reloads of this module: the park's loader fills them once, and a reloaded copy of this
+// module would otherwise hand the zones empty maps, so a walker came back without its neighbours)
+const kept = globalThis as { __zoneNeighbours?: Map<string, ZoneNeighbour[]>; __zoneShapes?: Map<string, ZoneShape> }
+export const ZONE_NEIGHBOURS = (kept.__zoneNeighbours ??= new Map<string, ZoneNeighbour[]>())
 
 /** a zone that follows a landmark's footprint: how far a world point is past it (m, ≤ 0 inside), and its bounds */
 export interface ZoneShape {
@@ -78,7 +81,7 @@ export interface ZoneShape {
 }
 
 /** the zones' shapes by zone id, for a page that builds its zones without passing one (the park: parque/load.ts) */
-export const ZONE_SHAPES = new Map<string, ZoneShape>()
+export const ZONE_SHAPES = (kept.__zoneShapes ??= new Map<string, ZoneShape>())
 
 /**
  * A zone `margin` m past a footprint (`covers`, world x, z, over the world bounds x0..x1, z0..z1): a distance field on a
