@@ -300,7 +300,7 @@ function school(): Part[] {
   out.push(
     floor('school-floor-n', 'SG', 'concrete', rect(f, w, e, n, g.n), S_FLOOR, S_FLOOR),
     floor('school-floor-s', 'SG', 'concrete', rect(f, w, e, g.s, s), S_FLOOR, S_FLOOR),
-    floor('school-floor-e', 'SE', 'concrete', [f.at(g.e, g.n), f.at(e, g.n), f.at(e, SP.doors[0] - 0.1), f.at(e + 0.55, SP.doors[0] - 0.1), f.at(e + 0.55, SP.doors[1] + 0.1), f.at(e, SP.doors[1] + 0.1), f.at(e, g.s), f.at(g.e, g.s)], S_FLOOR, S_FLOOR),
+    floor('school-floor-e', 'SE', 'concrete', [f.at(g.e, g.n), f.at(e, g.n), f.at(e, SP.doors[0] - 0.1), f.at(e + 1.0, SP.doors[0] - 0.1), f.at(e + 1.0, SP.doors[1] + 0.1), f.at(e, SP.doors[1] + 0.1), f.at(e, g.s), f.at(g.e, g.s)], S_FLOOR, S_FLOOR),
     floor('school-floor-w', 'SG', 'concrete', rect(f, w, g.w, g.n, g.s), S_FLOOR, S_FLOOR),
     floor('school-patio', 'SP', 'concrete', rect(f, g.w, g.e, g.n, g.s), S_PATIO, S_PATIO),
     floor('school-up-n', 'SU', 'concrete', [f.at(w, n), f.at(e, n), f.at(e, g.n), f.at(g.e, g.n), f.at(g.w, g.n), f.at(w, g.n)], up, SLAB, [false, false, false, true, false, false]),
@@ -359,7 +359,46 @@ export const PLANTERS: [number, number, number, number][] = [
 export const TABLES: V2[] = [[-14, -3.5], [-9, -3.5], [-4, -3.5], [-14, 2.5], [-9, 2.5], [-4, 2.5]]
 export const TARIMA: V2 = [12, -1]
 
-export const PARTS: Part[] = [...auditorio(), ...school()]
+// ── the skins (for the park) ──────────────────────────────────────────────────────────────────────────────────────
+
+/** a skin: a block the build doesn't draw, filling the gap between an outer wall here and the exterior's face */
+export const SKIN = /-skin-/
+/**
+ * In the park the zone's walker drops the exterior's solids inside the rooms (../../interior/park.ts), the auditorio's
+ * and the school's blocks among them, and keeps these walls' colliders; but these stand 0.4 m inside the exterior's
+ * faces (0.5 m inside the school's plinth), so outside the gardener would sink that far into the drawn walls. The skins
+ * fill the gaps from the ground to 4 m (over any jump), round the ways in (the porch's doors, the portal's): unseen, and
+ * on the stage they only stand outside the walls.
+ */
+function skins(): Part[] {
+  const H = 4
+  const A = AUD
+  const S = SCHOOL
+  const out: Part[] = []
+  const sk = (f: Frame, id: string, g: Group, u0: number, u1: number, v0: number, v1: number, y1 = H) => out.push(block(f, id, g, 'white', u0, u1, v0, v1, 0, y1))
+  // the auditorio: its faces (north −10.8, south 11.2, west −25.5, east 25.5), the porch's recess (u −25.5…−23, v 0…5.7)
+  sk(A, 'aud-skin-n', 'AF', -25.5, 25.5, -10.8, AP.n - 0.25)
+  sk(A, 'aud-skin-s', 'AS', -25.5, 25.5, AP.s + 0.25, 11.2)
+  sk(A, 'aud-skin-e', 'AS', AP.e + 0.25, 25.5, AP.n - 0.25, AP.s + 0.25)
+  sk(A, 'aud-skin-w-n', 'AF', -25.5, AP.w - 0.25, AP.n - 0.25, 0)
+  sk(A, 'aud-skin-w-s', 'AF', -25.5, AP.w - 0.25, 5.7, AP.s + 0.25)
+  sk(A, 'aud-skin-porch-n', 'AF', AP.w - 0.25, -23, AP.porch.cheeks[0], 0)
+  sk(A, 'aud-skin-porch-s', 'AF', AP.w - 0.25, -23, 5.7, AP.porch.cheeks[1])
+  sk(A, 'aud-skin-porch-1', 'AF', -23, AP.porch.back - 0.25, 0, AP.porch.doors[0])
+  sk(A, 'aud-skin-porch-2', 'AF', -23, AP.porch.back - 0.25, AP.porch.doors[1], 5.7)
+  // the school: its plinth's faces (u ±32.5, v ±19.45), the portal (u to 32.75, v ±3.3) round its doors (v ±1.9)
+  const T = 0.25
+  sk(S, 'school-skin-n', 'SG', -32.5, 32.5, -19.45, SP.n - T)
+  sk(S, 'school-skin-s', 'SG', -32.5, 32.5, SP.s + T, 19.45)
+  sk(S, 'school-skin-w', 'SG', -32.5, SP.w - T, SP.n - T, SP.s + T)
+  sk(S, 'school-skin-e-n', 'SE', SP.e + T, 32.5, SP.n - T, SP.doors[0])
+  sk(S, 'school-skin-e-s', 'SE', SP.e + T, 32.5, SP.doors[1], SP.s + T)
+  sk(S, 'school-skin-portal-n', 'SE', 32.5, 32.75, -3.3, SP.doors[0], 5.6)
+  sk(S, 'school-skin-portal-s', 'SE', 32.5, 32.75, SP.doors[1], 3.3, 5.6)
+  return out
+}
+
+export const PARTS: Part[] = [...auditorio(), ...school(), ...skins()]
 
 // ── this interior's own rules ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -390,9 +429,10 @@ const SHELLS: [Frame, string, [number, number, number, number]][] = [
 export function insideShell(parts: Part[]): string[] {
   const out: string[] = []
   for (const p of parts) {
+    if (SKIN.test(p.id)) continue
     const [f, , [u0, u1, v0, v1]] = SHELLS.find(([, k]) => p.id.startsWith(k)) ?? SHELLS[1]!
     // (the school's east floor runs out under its doors, to the portal's doors' line)
-    const east = p.id === 'school-floor-e' ? 0.6 : 0
+    const east = p.id === 'school-floor-e' ? 0.7 : 0
     for (const q of planPoints(p)) {
       const [u, v] = local(f, q)
       if (u < u0 - 1e-3 || u > u1 + east + 1e-3 || v < v0 - 1e-3 || v > v1 + 1e-3) {
@@ -404,7 +444,7 @@ export function insideShell(parts: Part[]): string[] {
   // the auditorio's porch (u −25.5…−23, v 0…5.7): nothing inside its recess, or within 0.3 m of its walls, but the
   // foyer's threshold under the doors
   for (const p of parts) {
-    if (!p.id.startsWith('aud') || p.id === 'aud-floor-foyer') continue
+    if (!p.id.startsWith('aud') || p.id === 'aud-floor-foyer' || SKIN.test(p.id)) continue
     for (const q of planPoints(p)) {
       const [u, v] = local(AUD, q)
       if (u < -23 + 0.3 - 1e-3 && v > -0.3 + 1e-3 && v < 5.7 + 0.3 - 1e-3) {

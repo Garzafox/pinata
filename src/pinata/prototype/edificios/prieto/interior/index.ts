@@ -7,7 +7,7 @@
 // docs/reference/places/fundidora/prieto-interior.md; the parts ./blueprint.ts, the build ./build.ts and ./rooms.ts.
 import type { BuildingInterior, Spot } from '../../interior/types'
 import { AUD, SCHOOL } from '../info'
-import { AP, A_BALC, A_CEIL, A_FLOOR, A_STAGE, PARTS, S_FLOOR, S_PATIO, S_UP, TARIMA } from './blueprint'
+import { AP, A_BALC, A_FLOOR, A_STAGE, PARTS, SP, S_FLOOR, S_PATIO, S_UP, TARIMA } from './blueprint'
 import type { InteriorBox } from '../../interior/types'
 import { build } from './build'
 
@@ -23,14 +23,42 @@ const face = (f: typeof A, du: number, dv: number) => {
 /** a box in a frame: u0..u1 along, v0..v1 across, from y0 to y1 */
 const box = (f: typeof A, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number): InteriorBox => ({ at: f.at3((u0 + u1) / 2, y0, (v0 + v1) / 2), yaw: f.yaw, size: [u1 - u0, y1 - y0, v1 - v0] })
 
-/** in the park: the auditorio's rooms (the hall and backstage, the foyer either side of the porch), up to its ridge */
+/** a door box: its threshold's middle at (u, y0, v) in a frame, facing out along the frame direction (du, 0) (its depth
+ *  runs along u, its width across along v), w wide, from y0 to y1, `depth` through the walls */
+const doorBox = (f: typeof A, u: number, v: number, out: 1 | -1, w: number, y0: number, y1: number, depth: number): InteriorBox => ({
+  at: f.at3(u, y0, v), yaw: f.yawLong + (out > 0 ? 0 : Math.PI), size: [w, y1 - y0, depth],
+})
+
+/**
+ * In the park: the rooms, from the ground to about 12 m over the exterior's roofs (the follow camera over them still
+ * counts as in), out to 5 cm inside the exterior's faces (the camera can reach my outer walls' backs: the boxes take in
+ * their thickness). Each building's are notched round its way in: the exterior is cut 1.2 m round a room
+ * (../../interior/cut.ts ROOM_PAD) while the camera is in one, and that must not reach the paving outside the doors (the
+ * porch's, the portal's landing and ramp), or looking out you'd see the lawn under it. So the auditorio's boxes keep
+ * 1.3 m off the porch's recess (u −25.5…−23 to its paving's end at −22.7, v 0…5.7), and the school's 1.5 m off the
+ * landing (from u 32.75) and the ramp (u 32.5…34, v −9.3…−3.3) in front of its portal (v ±3.3)
+ */
 const ROOMS: InteriorBox[] = [
-  box(A, AP.porch.back, AP.e, AP.n, AP.s, 0, A_CEIL.ridge + 0.5),
-  box(A, AP.w, AP.porch.back, AP.n, AP.porch.cheeks[0], 0, A_CEIL.foyer + 0.5),
-  box(A, AP.w, AP.porch.back, AP.porch.cheeks[1], AP.s, 0, A_CEIL.foyer + 0.5),
+  // the auditorio: the hall, the south range, the backstage and the foyer's east part (its ridge 12.6); the foyer's
+  // west parts north and south of the porch (its blocks 7.2 / 9.4)
+  box(A, -21.4, 25.45, -10.65, 11.15, 0, 12.6 + 12),
+  box(A, -25.45, -21.4, -10.75, -1.3, 0, 9.4 + 12),
+  box(A, -25.45, -21.4, 7.0, 11.15, 0, 9.4 + 12),
+  // the school (its parapet 9.8, the courtyard's ridge 14.56), and its east range's ends either side of the portal
+  box(S, -32.35, 31.25, -19.3, 19.3, 0, 14.6 + 12),
+  box(S, 31.25, 32.35, -19.3, -10.7, 0, 14.6 + 12),
+  box(S, 31.25, 32.35, 4.6, 19.3, 0, 14.6 + 12),
 ]
-/** the porch's double doors */
-const DOORS: InteriorBox[] = [box(A, AP.porch.back - 1.4, AP.porch.back + 0.6, AP.porch.doors[0], AP.porch.doors[1], 0, 3.2)]
+/**
+ * The ways in: the auditorio's double doors at the back of its porch (its doorway v 1.4…4.3, 3.2 m tall, through the
+ * porch's back wall and the exterior's doors at u −23), and the school's doors in the fretwork portal (v ±1.9, from its
+ * floor at 0.6 to 3.6, through its east wall, the plinth and the portal to u 32.81). Each starts 2 cm over the paving
+ * outside (the Explanada's at 0.1, the portal's landing at 0.6), so the zone keeps those floors.
+ */
+const DOORS: InteriorBox[] = [
+  doorBox(A, AP.porch.back - 0.6, (AP.porch.doors[0] + AP.porch.doors[1]) / 2, -1, AP.porch.doors[1] - AP.porch.doors[0], 0.12, 3.2, 1.6),
+  doorBox(S, SP.e + 0.55, (SP.doors[0] + SP.doors[1]) / 2, 1, SP.doors[1] - SP.doors[0], S_FLOOR + 0.02, S_FLOOR + 3.0, 1.4),
+]
 
 const spots: Spot[] = [
   // the auditorio
