@@ -22,10 +22,24 @@ export interface BlueprintSpec {
   deckEnds?: RegExp
   /** the building's own rules, each returning its problems (prefixed like the kit's): its roof bays tile the ridge… */
   rules?: ((parts: Part[]) => string[])[]
+  /** where the ground is dug out (a building that goes below ground: the Papalote's museum, Horno 3's level −1): plan
+   *  polygons ([x, z], the building's frame) each with the depth of its floor under y 0 (m, positive). A part inside a
+   *  cut may go down to its floor; there the support and end rules take the cut's floor, and any deck below y 0, for the
+   *  ground. Everywhere else the ground is y 0, and a part under it goes below the ground */
+  cuts?: Cut[]
   /** check that no two decks overlap flush (the `coplanar` rule). Opt-in: Horno 3 predates it, and its plaza and
    *  east-plaza overlap flush (a latent flicker its check doesn't report, so its blueprint stays as it is) */
   coplanar?: boolean
 }
+
+/** a dug-out patch of the ground: its plan, and how deep its floor is (m, positive) */
+export interface Cut {
+  outline: V2[]
+  depth: number
+}
+/** a part may go below ground this far (m) out past a cut's edge: its retaining walls stand on the edge, and overshoot
+ *  its corners (the ground under it is still y 0 there: it's dug into the earth's side) */
+const CUT_SLACK = 0.45
 
 /** a pool's water: a deck whose id says water, its surface WATER_DROP or more under the rim round every edge */
 export const WATER = /^water/
@@ -44,6 +58,7 @@ const COPLANAR = 0.06
 // solid (distanceTo: a lathe, capsules, oriented boxes, slab prisms, the hall's extruded section, a lattice as a
 // hollow box: its inside is not solid, so a thing sitting inside a lattice isn't carried by it), and two parts touch
 // when the gap between them, sampled along one's members and over the other's surface, is under TOL. On that:
+//   ground    y 0; inside a cut (the spec's cuts: a museum dug below ground) its floor, and any deck below y 0 there
 //   support   every part connects, through a chain of touching parts, to the ground; the solid kinds (decks, vessels,
 //             blocks, halls, canopies…) rest on something that reaches lower than they do
 //   ends      a pipe's ends sit on or in a vessel, a deck or another pipe; a stair's ends land on a deck (at its level)
@@ -562,9 +577,9 @@ let cache: { parts: Part[]; spec: BlueprintSpec; out: string[] } | undefined
 
 /**
  * The blueprint's problems, each prefixed with its check: missing groups or parts, duplicate ids, groups the spec
- * doesn't declare, parts outside the site or under the ground, and the connection checks above (support, rests,
- * pipe-end, stair-end, member-end, walkway, sign, flags, hut, hall, water, coplanar when asked, clip), the
- * building's own rules, and the walker's headroom over every flight, walkway and landing.
+ * doesn't declare, parts outside the site or under the ground (outside the spec's cuts, or under their floors), and
+ * the connection checks above (support, rests, pipe-end, stair-end, member-end, walkway, sign, flags, hut, hall, water,
+ * coplanar when asked, clip), the building's own rules, and the walker's headroom over every flight, walkway and landing.
  */
 export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
   if (cache?.parts === parts && cache.spec === spec) return cache.out
@@ -578,12 +593,37 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
   for (const g of spec.requiredGroups ?? Object.keys(spec.groups)) if (!parts.some((p) => p.group === g)) out.push(`group: ${g} (${spec.groups[g]}) is missing`)
   for (const id of spec.required) if (!ids.has(id)) out.push(`part: ${id} is missing`)
   const bounds = parts.map(boundsOf)
-  const grounded = bounds.map((b) => b.min[1] <= 0.05)
+  // the ground: y 0, or a cut's floor inside it (the deepest, where cuts overlap); and how deep a part may go there
+  const cuts = spec.cuts ?? []
+  const floorAt = (q: V3, slack: number) => Math.min(0, ...cuts.filter((c) => polyDist(c.outline, q[0], q[2]) <= slack).map((c) => -c.depth))
+  const groundAt = (q: V3) => floorAt(q, 0)
+  // (its surface's points, and its members' lines: a pipe's underside along them)
+  const samples = parts.map((p) => {
+    if (!cuts.length) return []
+    const drop = p.kind === 'pipe' ? p.r : 0
+    return [...pointsOf(p), ...segsOf(p).flatMap((g) => [g.a, g.b, lerp3(g.a, g.b, 0.5)].map((q): V3 => [q[0], q[1] - drop, q[2]]))]
+  })
+  // (a part on the ground: reaching y 0 where it isn't dug; in a cut, reaching its floor, or a deck going below y 0 there:
+  // a dug level's floor, or a lid flush with the ground over the cut)
+  const grounded = parts.map((p, i) => {
+    if (bounds[i]!.min[1] > 0.05) return false
+    if (!samples[i]!.some((q) => groundAt(q) < 0)) return true
+    return (p.kind === 'deck' && bounds[i]!.min[1] < -0.05) || samples[i]!.some((q) => q[1] <= groundAt(q) + 0.05)
+  })
   const { x: [x0, x1], z: [z0, z1] } = spec.site
   parts.forEach((p, i) => {
     const b = bounds[i]!
     if (b.min[0] < x0 || b.max[0] > x1 || b.min[2] < z0 || b.max[2] > z1) out.push(`site: ${p.id} leaves the site (x ${x0}…${x1}, z ${z0}…${z1} m)`)
-    if (b.min[1] < -0.05) out.push(`site: ${p.id} goes below the ground (${b.min[1].toFixed(2)})`)
+    if (b.min[1] < -0.05) {
+      // (in a cut, down to its floor; a part whose samples don't reach its bounds' foot is judged by its bounds)
+      const deep = samples[i]!.find((q) => q[1] < floorAt(q, CUT_SLACK) - 0.05)
+      const seen = samples[i]!.some((q) => q[1] < b.min[1] + 0.05)
+      if (!cuts.length || (!deep && !seen)) out.push(`site: ${p.id} goes below the ground (${b.min[1].toFixed(2)})`)
+      else if (deep) {
+        const f = floorAt(deep, CUT_SLACK)
+        out.push(`site: ${p.id} goes below ${f < 0 ? `its cut's floor (${f.toFixed(2)})` : 'the ground outside the cuts'} to ${deep[1].toFixed(2)} at ${fmt(deep)}`)
+      }
+    }
   })
 
   // the contact graph
@@ -631,7 +671,7 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
     // stair ends on a deck at its level, or the ground
     if (p.kind === 'stair') {
       for (const [end, q] of [['foot', p.from], ['head', p.to]] as const) {
-        if (q[1] <= 0.25) continue
+        if (q[1] <= groundAt(q) + 0.25) continue
         let best = Infinity
         let who = ''
         for (const o of parts) {
@@ -648,7 +688,7 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
       const kinds: Kind[] = spec.deckEnds?.test(p.id) ? ['deck'] : END_ON
       for (const [end, e] of [['from', p.from], ['to', p.to]] as const) {
         const face = [e, ...[[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].map(([i, j]) => add(add(e, w, (i! * p.width) / 2), n, (j! * p.depth) / 2))]
-        if (face.some((q) => q[1] <= 0.05)) continue
+        if (face.some((q) => q[1] <= groundAt(q) + 0.05)) continue
         let best = { d: Infinity, who: '' }
         for (const q of face) {
           const m = nearest(q, kinds, p)
