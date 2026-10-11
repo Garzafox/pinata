@@ -121,18 +121,77 @@ The stage's lawn and walkable ground open there. Everything over the holes is th
 So the doll's house looks straight down into Nivel 1, through the atrium to Niveles 2 and 3, and into the theatre.
 The cut's rim is soil-coloured, from the lawn down to the slabs.
 
-## For the park (later)
+## In the park (2026-10-10)
 
-- **The park's ground has no holes yet.** Placing this interior in the park needs **the terrain cut** there: the
-  park's ground mesh and its near plane, the walk world's ground slab, and the zone's walker, at the two holes above.
-  The stage does this for the inside view only.
-- **The exterior (option A) raises the green roof 2 m** as a plateau with banks, because the ground couldn't be cut.
-  The real roof is flush with the park, and the interior's roof is at 0. With the cut available, the exterior's
-  plateau, banks and parapets should come down flush (the anatomy's option B), with the skylights on their rims at 0.
-  Until then the shell view (`&shell=1`) shows the exterior's plateau 2 m over the interior's roof.
-- **The kit's check reports every part below y 0** ("site: … goes below the ground"). The interior's own check drops
-  that report for parts its `cut` rule proves are inside the holes. The kit could take a declared cut in a
-  `BlueprintSpec`.
+The interior is placed in the park (`index.ts` `rooms`, `doors`; the park's ground and the zone walker's ground patch
+open over `ground.holes` while it's drawn).
+
+### Rooms (13 boxes, squared to the naves)
+
+| Boxes | What they cover |
+|---|---|
+| 1 | The logo nave inside its brick (y −15.4 to 23), with the north wing of Nivel 1 under it |
+| 3 | The museum's main body (u −6 to 36, v 38.6 to 60), its south part and its far-south part under the green roof (to 12 m over it) |
+| 1 | The west wing under the leaf skylight (from Nivel 1) |
+| 5 | The slivers along the diagonal walls, including the ramp's foot |
+| 1 | The IMAX nave inside its brick, from the theatre's floor (−11) to 24 m |
+| 2 | The theatre's strips beyond the nave's long walls (below ground only, to −1.3) |
+
+### Doors (2)
+
+- The logo gable's arched door: 2.6 × 3.4 m.
+- The IMAX nave's east door: 2.4 × 3.2 m.
+
+Both boxes stand 12 cm up, so the exterior's plaza paving (0.1 m) is never dropped, and both are 1.5 m deep through the
+brick and its pilasters. The interior's floors run out through each doorway as a tongue onto the paving, a 7 cm step.
+
+### The ground's holes
+
+- Hole 1 is the museum's whole plan.
+- Hole 2 is the theatre's pit **with the whole IMAX nave**. The zone's walk ground is a 2 m grid that only opens where
+  whole triangles fall inside a hole. The lobby's 3.4 m stairwell alone left a lid of ground over the stair, and the
+  walker stopped halfway down. The nave's floor is the interior's own, so the hole can take all of it.
+
+### The exterior (option B)
+
+- **The change:** `papalote/blueprint.ts` `ROOF` went from 2 to **0.3**. The green roof now lies flush with the park,
+  as a 0.3 m lawn kerb.
+- **What follows from it:**
+  - The old banks lie flat at the same height out to their foot.
+  - The parapets, the ramp (now 0.16 to 0.3 m), the roof path, the yard, the vents and the skylights' rims stand on
+    the roof at the heights they had over the lawn.
+  - The L variant draws it unchanged in form, with no edit of its own.
+- **Checks:** checkBlueprint is 0. The flicker test (3 nudged frames at 250 m oblique and 400 m straight down) is
+  clean.
+- **The interior's surfaces sit just under the exterior's:**
+  - The interior's roof is at 0.2 and its skylights are flat glass at 0.25, both under the exterior's lawn (0.3) and
+    rims (0.75).
+  - From outside, the exterior covers them.
+  - In the rooms, the exterior is cut away and they take over.
+
+### The interior's stand-ins for exterior parts
+
+The rooms drop every exterior collider whose middle falls inside them, so a few exterior parts are kept as the
+interior's own (`blueprint.ts` `kept`):
+
+- **The plaza's paving.** It is one collider whose middle is in the logo nave, and its outline runs through the nave.
+  It's walked at 0.1 m with the grand stair's well cut out (the exterior's would put a lid on it). The interior
+  doesn't draw it; the exterior does.
+- **The vents' wall.** The interior draws it with the roof.
+- **One flat bank triangle** by the east plaza.
+
+### Not yet done
+
+- The plaza walk the stage had between the doors is gone; it would have doubled the exterior's paving.
+
+### Shared code that should change
+
+- **`kit/check.ts`:** it reports every part below y 0. This building's `cut` and `below` rules stand in for that until
+  a declared cut lands; another session is adding `cuts` to `BlueprintSpec`.
+- **`walk/colliders.ts`:** it turns a pipe of radius ≤ 0.1 that sits low into a fence from y 0. Underground handrails
+  use radius 0.11 to get round it; another session is fixing this.
+- **`interior/park.ts` `withInterior`:** it drops a whole exterior collider when only its middle falls in a room. A
+  single big paving deck that runs through a nave goes entirely, so this building has to keep its own copy.
 
 ## Sources
 

@@ -14,7 +14,7 @@ import type { Paint } from '../../kit/paint'
 import type { Part, V2, V3 } from '../../kit/parts'
 import { Sheet } from '../../kit/sheet'
 import type { Spin } from '../../types'
-import { HEART, HOLES, L1, L2, L3, LEAF, MA, MS, OUT1, OUT2, PARTS, RAMP, ROOF_T, SLAB, THEATRE, U, U2, VOID, WELL, rowBand } from './blueprint'
+import { GLASS_TOP, HEART, HOLES, L1, L2, L3, LEAF, MA, MS, OUT1, OUT2, PARTS, RAMP, ROOF_T, ROOF_TOP, SLAB, THEATRE, U, U2, VOID, WELL, rowBand } from './blueprint'
 import { Nave, TILE_YAW } from './draw'
 import { A3, FLOOR, NAVE, S3, faceTo } from './frame'
 import { PAINT, ZONE } from './paint'
@@ -197,15 +197,6 @@ function ground(c: Ctx) {
     rim(g, PAINT.white, out, 0, FLOOR)
     for (const r of piecesOf(inf).slice(1)) g.role('accent').use(PAINT.rail, TILE_YAW).geometry(r.geometry)
   }
-  // the plaza walk (always drawn: it isn't over the museum)
-  const [walk, wi] = byId.get('x-paseo')!
-  if (walk.kind === 'deck') {
-    const o = walk.outline.map((q) => uvOf(q))
-    c.s.floor.tag(wi, 'concrete')
-    flatPoly(c.s.floor, PAINT.paving, o, [], walk.y)
-    c.s.paper.tag(wi, 'concrete')
-    rim(c.s.paper, PAINT.white, o, 0, walk.y)
-  }
 }
 
 // ── the green roof over the museum and the theatre, the skylights ───────────────────────────────────────────────
@@ -247,8 +238,8 @@ function roof(c: Ctx) {
   const r = c.s.roof
   // the green roof's slab: lawn on top, white underneath (Nivel 1's ceiling), the skylights' openings in it
   r.tag(idx('u-techo'), 'green')
-  const roofOut: [number, number][] = [[-24, MS + 6.25], [36, MS + 6.25], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-24, 54]]
-  slab(r, PAINT.lawn, PAINT.ceiling, roofOut, [HEART, LEAF], 0, ROOF_T, PAINT.white)
+  const roofOut: [number, number][] = [[-24, MS + 6.25], [36, MS + 6.25], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-20, 54], [-24, 48]]
+  slab(r, PAINT.lawn, PAINT.ceiling, roofOut, [HEART, LEAF], ROOF_TOP, ROOF_TOP + ROOF_T, PAINT.white)
   // the slabs under the naves' floors, and the green strips over the theatre outside the IMAX nave
   r.tag(idx('m-losa'), 'concrete')
   const nv = { u0: MA - 16.75, u1: MA + 16.75, v0: MS - 6.25, v1: MS + 6.25 }
@@ -263,23 +254,18 @@ function roof(c: Ctx) {
     const [v0, v1] = k < 0 ? [-THEATRE.v, -iw] : [iw, THEATRE.v]
     slab(r, PAINT.lawn, PAINT.panel, [[THEATRE.u0, v0], [THEATRE.u1, v0], [THEATRE.u1, v1], [THEATRE.u0, v1]], [], 0, ROOF_T)
   }
-  // the skylights: the glass on its white stone rim, railed; under the heart, the space frame, two layers
-  for (const [id, poly, y] of [['u-tragaluz', HEART, 0.75], ['u-hoja', LEAF, 0.6]] as const) {
-    const [p, i] = byId.get(id)!
+  // the skylights: flat glass over the openings on a white lip, the space frame under the heart's (the real one nearly
+  // flat, w02; kept under the exterior's lawn and rims, so the park's exterior covers it from outside)
+  for (const [id, poly] of [['u-tragaluz', HEART], ['u-hoja', LEAF]] as const) {
+    const [, i] = byId.get(id)!
     r.tag(i, 'white')
-    rim(r, PAINT.white, poly, 0, y)
-    for (const pc of piecesOf(p as Part).slice(1)) r.role('accent').use(PAINT.steel, TILE_YAW).geometry(pc.geometry)
+    rim(r, PAINT.white, poly, ROOF_TOP - 0.05, GLASS_TOP)
     c.s.roofGlass.tag(i, 'glass')
-    // the glass, faceted: a low tent over the opening's middle
-    const cx = poly.reduce((t, q) => t + q[0], 0) / poly.length
-    const cz = poly.reduce((t, q) => t + q[1], 0) / poly.length
-    c.s.roofGlass.use(PAINT.skylight, TILE_YAW)
-    poly.forEach((a, k) => {
-      const b = poly[(k + 1) % poly.length]!
-      c.s.roofGlass.face([U(a[0], y, a[1]), U(b[0], y, b[1]), U(cx, y + 0.9, cz)], [0, 1, 0])
-    })
+    flatPoly(c.s.roofGlass, PAINT.skylight, poly, [], GLASS_TOP)
     spaceFrame(r, poly, -0.15, id === 'u-tragaluz' ? 2.6 : 1.8)
   }
+  // the vents' white wall south of the nave's west end (the exterior's, standing on the roof)
+  block(r, 'x-vents', PAINT.white)
 }
 
 // ── the museum's structure underground ──────────────────────────────────────────────────────────────────────────
@@ -289,7 +275,8 @@ const RUGS: [Paint, number, number, number, number, number][] = [
   [PAINT.comunicoFloor, 5.2, 15.0, 26.0, 33.6, L1],
   [PAINT.expresoFloor, 25.6, 37.4, 26.0, 33.6, L1],
   [PAINT.soyFloor, -5.2, 5.0, 39.0, 50.0, L1],
-  [PAINT.pequenosFloor, -23.4, -6.6, 38.4, 53.4, L1],
+  [PAINT.pequenosFloor, -23.4, -6.6, 38.4, 47.5, L1],
+  [PAINT.pequenosFloor, -19.6, -6.6, 47.5, 53.4, L1],
   [PAINT.pertenezcoFloor, 4.0, 22.0, 71.0, 77.8, L1],
   [PAINT.pertenezcoFloor, 8.0, 29.0, 38.6, 50.4, L1],
   [PAINT.labFloor, 28.8, 31.8, 52.0, 68.0, L1],

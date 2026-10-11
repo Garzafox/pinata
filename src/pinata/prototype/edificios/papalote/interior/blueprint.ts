@@ -25,6 +25,7 @@ import { type BlueprintSpec, checkBlueprint as checkKit } from '../../kit/check'
 import { distanceTo, polyDist } from '../../kit/geometry'
 import { joinRails, openRails } from '../../kit/passes'
 import type { Beam, Box, Deck, Part, Pipe, Stair, V2, V3, Vessel, Wall } from '../../kit/parts'
+import { PARTS as EXTERIOR } from '../blueprint'
 import { yawX } from '../info'
 import { FLOOR, NAVE, type NaveKey, P, P2, WALL, YAW } from './frame'
 
@@ -36,7 +37,7 @@ export const GROUPS = {
   U4: 'Nivel 3 (−15): the atrium floor, the stair and the slide down, its exhibits',
   I1: "the IMAX nave at ground: its inner walls, the east door, the lobby, the dinosaurs' exhibition, the stair down",
   I2: 'the Megapantalla underground: its pit, the cross-aisle, the raked rows and seats, the aisle stairs',
-  X: 'the walk across the east plaza between the naves’ doors',
+  X: "the exterior's plaza paving (less the stairs' wells), the vents' wall and a flat bank triangle, kept in the park where the rooms drop the exterior's",
 } as const
 type G = keyof typeof GROUPS
 
@@ -48,8 +49,13 @@ export const L3 = -15
 /** a level's slab: its floor 0.4 thick; the green roof's slab 0.6 (its underside −0.6, Nivel 1's ceiling) */
 export const SLAB = 0.4
 export const ROOF_T = 0.6
+/** the green roof's top and its skylights' flat glass: just under the exterior's flush lawn (../blueprint.ts ROOF 0.3)
+ *  and its rims, so in the park the exterior covers them while the gardener is outside, and they take over (the
+ *  exterior cut away) while it's in the museum */
+export const ROOF_TOP = 0.2
+export const GLASS_TOP = 0.25
 /** the naves' floors, over the museum and the theatre: 0.77 thick (their undersides −0.6) */
-const NAVE_T = FLOOR + ROOF_T
+
 
 /** a uv point (the IMAX nave's frame) at height y, and a uv plan point */
 export const U = (u: number, y: number, v: number): V3 => P('imax', u, y, v)
@@ -70,7 +76,7 @@ export const [MA, MS] = (() => {
 const NV = { u0: MA - 16.75, u1: MA + 16.75, v0: MS - 6.25, v1: MS + 6.25 }
 /** Nivel 1's walls: the north wing under the nave, the main body under the green roof, the west wing under the leaf */
 export const OUT1: [number, number][] = [
-  [NV.u0, NV.v0], [NV.u1, NV.v0], [NV.u1, NV.v1], [36, NV.v1], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-24, 54], [-24, NV.v1], [NV.u0, NV.v1],
+  [NV.u0, NV.v0], [NV.u1, NV.v0], [NV.u1, NV.v1], [36, NV.v1], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-20, 54], [-24, 48], [-24, NV.v1], [NV.u0, NV.v1],
 ]
 /** Nivel 2's and 3's walls: the same less the west wing */
 export const OUT2: [number, number][] = [
@@ -218,18 +224,18 @@ function museo(): Part[] {
   out.push(...walls('u-muro-3', 'U1', OUT2, L3 - SLAB, L2 - SLAB))
   // the green roof's slab over everything but the nave (the logo nave's floor covers the north wing), the skylights cut
   // out of it; their glass on its rim, railed, over the openings
-  const roofOut: [number, number][] = [[-24, NV.v1], [36, NV.v1], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-24, 54]]
+  const roofOut: [number, number][] = [[-24, NV.v1], [36, NV.v1], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-20, 54], [-24, 48]]
   const roof = keyhole(roofOut, [HEART, LEAF], false)
-  out.push(deck('u-techo', 'U1', roof.outline, 0, ROOF_T, false, 'green'))
-  out.push(deck('u-tragaluz', 'U1', UV(HEART), 0.75, 0.75 + ROOF_T, true, 'glass'))
-  out.push(deck('u-hoja', 'U1', UV(LEAF), 0.6, 0.6 + ROOF_T, true, 'glass'))
+  out.push(deck('u-techo', 'U1', roof.outline, ROOF_TOP, ROOF_TOP + ROOF_T, false, 'green'))
+  out.push(deck('u-tragaluz', 'U1', UV(HEART), GLASS_TOP, GLASS_TOP + ROOF_T, false, 'glass'))
+  out.push(deck('u-hoja', 'U1', UV(LEAF), GLASS_TOP, GLASS_TOP + ROOF_T, false, 'glass'))
 
   // Nivel 1: the floor round the atrium's void (its balcony railed) and the ramp's slot (railed but where the ramp leaves)
   const n1 = keyhole(
-    [[NV.u0, NV.v0], [NV.u1, NV.v0], [NV.u1, NV.v1], [36, NV.v1], [36, RAMP.v0], [RAMP.slotU, RAMP.v0], [RAMP.slotU, RAMP.slot], [36, RAMP.slot], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-24, 54], [-24, NV.v1], [NV.u0, NV.v1]],
+    [[NV.u0, NV.v0], [NV.u1, NV.v0], [NV.u1, NV.v1], [36, NV.v1], [36, RAMP.v0], [RAMP.slotU, RAMP.v0], [RAMP.slotU, RAMP.slot], [36, RAMP.slot], [36, 60], [30, 70], [22, 79], [2, 79], [-6, 66], [-6, 54], [-20, 54], [-24, 48], [-24, NV.v1], [NV.u0, NV.v1]],
     [VOID],
     true,
-    [false, false, false, false, true, true, true, false, false, false, false, false, false, false, false, false, false],
+    [false, false, false, false, true, true, true, false, false, false, false, false, false, false, false, false, false, false],
   )
   out.push(deck('u-n1', 'U2', n1.outline, L1, SLAB, n1.rails, 'white'))
   const n2 = keyhole(OUT2, [VOID], true)
@@ -274,7 +280,7 @@ function museo(): Part[] {
   // PEQUEÑOS in the west wing, under the leaf: the carousel (turntable, pole), the ball pit
   out.push({ kind: 'vessel', id: 'n1-carrusel', group: 'U2', role: 'accent', at: U(-15, L1, 46), profile: [[2.3, 0], [2.3, 0.3], [0, 0.3]], sides: 24 } satisfies Vessel)
   out.push({ kind: 'vessel', id: 'n1-carrusel-poste', group: 'U2', role: 'white', at: U(-15, L1 + 0.3, 46), profile: [[0.25, 0], [0.25, 2.6], [0, 2.6]], sides: 10 } satisfies Vessel)
-  out.push(box('n1-pelotas', 'U2', -20.5, L1, 51.6, [4.0, 0.55, 2.0]))
+  out.push(box('n1-pelotas', 'U2', -15.0, L1, 52.3, [4.0, 0.55, 2.0]))
 
   // ── Nivel 2 ──
   // COMPRENDO: the giant gears' board on the north wall, the turbine's mast, the robot cars' table, the microscopes
@@ -371,24 +377,39 @@ function imax(): Part[] {
   return out
 }
 
-// ── the walk across the east plaza ─────────────────────────────────────────────────────────────────────────────────
-
-function walk(): Part[] {
-  const ma = NAVE.museo.inL + 0.55 + MA + 0.01
-  const ia = NAVE.imax.inL + 0.55
-  const pts: [number, number][] = [[ia, -1.3], [ia + 2.8, -1.3], [ia + 2.8, 1.3], [ma + 6.35, MS - 1.3], [ma + 6.35, MS + 1.3], [ma, MS + 1.3], [ma, MS - 1.3], [ma + 3.55, MS - 1.3], [ia, 1.3]]
-  return [deck('x-paseo', 'X', UV(pts), FLOOR, FLOOR)]
+/** the exterior's parts the park's walker would lose with the interior in place (./index.ts `rooms`), kept as the
+ *  interior's own:
+ *  - the plaza's paving (its one collider has its middle in the logo nave, and its outline runs through both naves),
+ *    walked at its 0.1 m but with the two stairs' wells cut out of it (the exterior's would lid them); not drawn (the
+ *    exterior draws it)
+ *  - the vents' wall standing on the green roof over the museum (drawn with the roof)
+ *  - the one flat bank triangle by the east plaza whose middle falls in the main body (its lawn drawn by the exterior) */
+function kept(): Part[] {
+  const out: Part[] = EXTERIOR.filter((p) => p.id === 'vents' || p.id === 'bank-15b').map((p) => ({ ...p, id: `x-${p.id}`, group: 'X' }))
+  const plaza = EXTERIOR.find((p): p is Deck => p.kind === 'deck' && p.id === 'plaza')!
+  const c = NAVE.imax.c
+  const [ax, az] = [P2('imax', 1, 0)[0] - c[0], P2('imax', 1, 0)[1] - c[1]]
+  const toUV = ([x, z]: V2): [number, number] => [(x - c[0]) * ax + (z - c[1]) * az, -(x - c[0]) * az + (z - c[1]) * ax]
+  const wells: [number, number][][] = [WELL_M, [[WELL.u0, -1.25], [WELL.top, -1.25], [WELL.top, 1.25], [WELL.u0, 1.25]]]
+  // (only the wells the paving really runs over: it passes through the logo nave, round the IMAX nave)
+  const ring = plaza.outline.map(toUV)
+  const k = keyhole(ring, wells.filter((w) => w.every(([u, v]) => polyDist(ring, u, v) < 0)), false)
+  out.push({ ...plaza, id: 'x-plaza', group: 'X', outline: k.outline, rails: false })
+  return out
 }
 
-export const PARTS: Part[] = joinRails(openRails([...vestibulo(), ...museo(), ...imax(), ...walk()]))
+export const PARTS: Part[] = joinRails(openRails([...vestibulo(), ...museo(), ...imax(), ...kept()]))
 
 // ── the ground's cut ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** where the ground opens (the stage's lawn and walkable ground, ./index.ts): the museum's whole plan and the theatre's
- *  pit with the lobby's stairwell (both roofed over by the interior's own slabs and floors) */
+/** where the ground opens (the stage's lawn and walkable ground, and the park's, ./index.ts): the museum's whole plan,
+ *  and the theatre's pit with the IMAX nave over it (both roofed over by the interior's own slabs and floors) */
+const NI = { u: NAVE.imax.inL + 0.2, v: NAVE.imax.inW + 0.25 }
 export const HOLES: V2[][] = [
   UV(OUT1),
-  UV([[THEATRE.u0, -THEATRE.v], [WELL.u0, -THEATRE.v], [WELL.u0, -WELL.v], [WELL.u1, -WELL.v], [WELL.u1, WELL.v], [WELL.u0, WELL.v], [WELL.u0, THEATRE.v], [THEATRE.u0, THEATRE.v]]),
+  // (the theatre's pit and the whole IMAX nave's inside, its floor the interior's: the park's walk ground is a 2 m grid
+  // that only opens where whole triangles fall in a hole, too coarse for the lobby's 3.4 m stairwell alone)
+  UV([[-NI.u, -NI.v], [THEATRE.u0, -NI.v], [THEATRE.u0, -THEATRE.v], [THEATRE.u1, -THEATRE.v], [THEATRE.u1, -NI.v], [NI.u, -NI.v], [NI.u, NI.v], [THEATRE.u1, NI.v], [THEATRE.u1, THEATRE.v], [THEATRE.u0, THEATRE.v], [THEATRE.u0, NI.v], [-NI.u, NI.v]]),
 ]
 
 /** every part below ground stands inside the cut (its bounds' corners in a hole, give or take a wall's thickness) */
@@ -454,7 +475,6 @@ const REQUIRED = [
   'm-wall-n', 'm-wall-s', 'm-wall-w', 'm-wall-e-n', 'm-wall-e-s', 'm-lintel-e', 'm-floor', 'm-escalera', 'm-taquilla',
   'u-techo', 'u-tragaluz', 'u-hoja', 'u-n1', 'u-n2', 'u-n3', 'u-rampa', 'u-escalera-atrio', 'u-tobogan', 'n3-terraza', 'n3-einstein', 'n2-engranes', 'n2-agua', 'n1-carrusel', 'n3-burbujas',
   'i-wall-n', 'i-wall-s', 'i-floor', 'i-escalera', 'i-pasillo', 'i-fila-1', 'i-fila-15', 'i-pozo-piso', 'i-dulceria',
-  'x-paseo',
 ]
 
 export const SPEC: BlueprintSpec = {

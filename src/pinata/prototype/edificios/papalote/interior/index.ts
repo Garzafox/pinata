@@ -4,19 +4,52 @@
 // the way in, by the arched east door. The ground opens over all of it (`ground.holes`); the green roof and the naves'
 // floors are the interior's own, as ceilings. Built in Horno 3 L's mosaic in Papalote's colours (./build.ts,
 // ./props.ts); its spots are the museum's things to do (Toca, juega y aprende).
-import type { BuildingInterior, Spot } from '../../interior/types'
+import type { BuildingInterior, InteriorBox, Spot } from '../../interior/types'
 import type { V3 } from '../../kit/parts'
-import { ALONG } from '../info'
+import { ACROSS, ALONG, park, yawX } from '../info'
 import { HOLES, L1, L2, L3, MA, MS, PARTS, THEATRE, U, checkBlueprint, rowBand } from './blueprint'
 import { build } from './build'
-import { FLOOR } from './frame'
+import { FLOOR, P, YAW } from './frame'
 
 const at = (u: number, v: number, y: number): V3 => U(u, y, v)
 /** the gardener's yaw facing along −u (west, into the museum from its east door) */
 const WEST = Math.atan2(ALONG[1], -ALONG[0])
 
+/** a box squared to the naves (u along, v across, the uv frame): u0…u1 × v0…v1, y0…y1 */
+const ubox = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number): InteriorBox => ({ at: U((u0 + u1) / 2, y0, (v0 + v1) / 2), yaw: YAW, size: [u1 - u0, y1 - y0, v1 - v0] })
+/** in the park: the rooms, from the museum's bottom (−15.4) or the theatre's (−11) to about 12 m over the roofs, each
+ *  inside the exterior's brick or under its green roof: the logo nave and the north wing under it; the museum's main
+ *  body, its south and far-south parts under the green roof (its diagonal edges' slivers left out); the west wing under
+ *  the leaf; the IMAX nave and its theatre; the theatre's strips beyond the nave's long walls (below ground only) */
+const ROOMS: InteriorBox[] = [
+  ubox(MA - 17.0, MA + 17.0, MS - 6.55, MS + 6.55, L3 - 0.4, 23),
+  ubox(-6, 36, 38.6, 60, L3 - 0.4, 12),
+  ubox(-3.5, 30, 60, 70, L3 - 0.4, 12),
+  ubox(2, 22, 70, 79, L3 - 0.4, 12),
+  ubox(-23.5, -6, 38.6, 53.5, L1 - 0.4, 12),
+  // (the slivers along the diagonal walls, where the ramp's foot and the south corners are)
+  ubox(30, 34.8, 60, 62, L3 - 0.4, 12),
+  ubox(30, 33, 62, 65, L3 - 0.4, 12),
+  ubox(-5.8, -3.5, 60, 65.5, L3 - 0.4, 12),
+  ubox(-1.8, 2, 70, 72.5, L3 - 0.4, 12),
+  ubox(22, 26.4, 70, 74, L3 - 0.4, 12),
+  ubox(-26.2, 26.2, -6.5, 6.5, -11, 24),
+  ubox(THEATRE.u0, THEATRE.u1, -THEATRE.v, -6.5, -11, -1.3),
+  ubox(THEATRE.u0, THEATRE.u1, 6.5, THEATRE.v, -11, -1.3),
+]
+/** the two real ways in: the logo gable's arched door, the IMAX nave's east door; each box standing 12 cm up (over
+ *  the exterior's plaza, which stays), deep enough to take the brick and its pilasters */
+const across = yawX(ACROSS)
+const DOORS: InteriorBox[] = [
+  { at: P('museo', 17.05, 0.12, 0), yaw: across, size: [2.6, 3.38, 1.5] },
+  { at: P('imax', 26.25, 0.12, 0), yaw: across, size: [2.4, 3.18, 1.5] },
+]
+void park
+
 const spots: Spot[] = [
   // ── ground ──
+  { id: 'entrada', kind: 'door', at: at(MA + 16.3, MS - 0.9, FLOOR), label: 'Entrada del museo', does: 'The arched door under the butterfly kite, out to the east plaza' },
+  { id: 'entrada-imax', kind: 'door', at: at(25.2, -0.9, FLOOR), label: 'Entrada de la Megapantalla', does: 'The IMAX nave’s east door, out to the east plaza' },
   { id: 'taquilla', kind: 'vendor', at: at(MA + 14.2, MS + 3.6, FLOOR), label: 'Taquilla', does: 'Buy a day pass for the museum and the Megapantalla, and a Lotería album to fill' },
   { id: 'guia', kind: 'npc', at: at(MA + 5.6, MS + 1.6, FLOOR), label: 'Guía Papalote', does: 'Ask the guide where to start: she stamps your passport at every zone below' },
   { id: 'tienda', kind: 'vendor', at: at(MA + 6.0, MS - 2.4, FLOOR), label: 'Tienda Papalote', does: 'Buy kites, plush toys and Lotería decks' },
@@ -31,7 +64,7 @@ const spots: Spot[] = [
   { id: 'corazon', kind: 'activity', at: at(1.3, 44.4, L1), label: 'El corazón gigante', does: 'Listen to the giant heart beat and count your own' },
   { id: 'carta-corazon', kind: 'pickup', at: at(-3.4, 46.0, L1), label: 'Carta de Lotería: El Corazón', does: 'Pick up the lost Lotería card by the giant heart' },
   { id: 'carrusel', kind: 'activity', at: at(-12.0, 46.0, L1), label: 'Carrusel', does: 'Ride the alebrije horses round and round under the leaf skylight' },
-  { id: 'pelotas', kind: 'game', at: at(-20.5, 49.8, L1), label: 'Alberca de pelotas', does: 'Find the three golden balls hidden in the ball pit' },
+  { id: 'pelotas', kind: 'game', at: at(-15.0, 50.6, L1), label: 'Alberca de pelotas', does: 'Find the three golden balls hidden in the ball pit' },
   { id: 'reciclaje', kind: 'game', at: at(14.0, 40.3, L1), label: 'Estación de reciclaje', does: 'Sort the rubbish into the right bins before the truck comes' },
   { id: 'rampa', kind: 'door', at: at(34.0, 38.8, L1), label: 'La rampa', does: 'Walk down the ramp to Nivel 2' },
   // ── Nivel 2 ──
@@ -62,6 +95,8 @@ export default {
   blurb: 'Toca, juega y aprende: three levels down round a 15 m atrium under the green roof, the Megapantalla sunk under its nave',
   parts: PARTS,
   ground: { holes: HOLES },
+  rooms: ROOMS,
+  doors: DOORS,
   spawn: { at: at(MA + 15.4, MS, FLOOR), yaw: WEST },
   views: {
     // the way into the museum: at the grand stair's foot on Nivel 1, eye height, looking along the level

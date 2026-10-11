@@ -21,10 +21,10 @@
 //   the museum nave, the court between the naves' west ends; the 2018 street view (u11, looking south-east to Horno 3
 //   and the Cerro) the roof's concrete edges rising from the ground as a ramp.
 // - UNDERGROUND: the museum is 16 m down (El Financiero, Wikipedia), its courts sunk to its floors (the 2011 sections,
-//   w05). A landmark can't cut the park's ground, so the roof is raised instead (the anatomy's option A): a lawn plateau
-//   ROOF over the ground, gentle banks down to the park's paths on the west, south and east (the walker climbs 45°; these
-//   are 13–19°), white parapets where it drops to the court and the forecourt, and the courts at ground level between
-//   its walls and the naves. The skylights stand on white rims over the lawn, railed.
+//   w05). The interior (./interior) is dug in under the roof, the park's ground opened over it, so the roof lies flush
+//   (the anatomy's option B, ROOF 0.3: a lawn kerb over the park; it was a 2 m plateau, option A, while the ground
+//   couldn't be cut): the old banks lie flat at the same height out to their foot, white parapets stand round the court
+//   and the forecourt, and the skylights on white rims over the lawn, railed.
 // - The COURT between the naves' west ends (the satellite: white walls, a planted floor, 17 × 10 m) is Papalote's patio,
 //   the white fin with the butterfly logo at its east side (the drone). OSM's footway 431291252→ (91115410) runs straight
 //   west between the naves along v 18.5 from the east plaza to the path junction by the Jardín: here a ramp rises west
@@ -63,8 +63,12 @@ export const GROUPS: Record<PapaloteGroup, string> = {
 
 // ── Papalote's dimensions (metres) ────────────────────────────────────────────────────────────────────────────────
 
-/** the lawn plateau's top over the ground, and the banks' foot (a kerb the walker steps up, over the slope rule's 0.25) */
-export const ROOF = 2
+/** the lawn's top over the ground, and the banks' foot (a kerb the walker steps up, over the slope rule's 0.25). The
+ *  anatomy's option B (2026-10-10, with the interior dug in under it, ./interior): the green roof lies flush with the
+ *  park, as the 2011 sections show (w05), a 0.3 m lawn kerb over the park's paths; the banks of the raised plateau
+ *  (option A, ROOF 2) lie flat at the same height, so the roof runs on to their old foot line; the parapets, the ramp,
+ *  the paths, the yard, the vents and the skylights' rims all stand on it at the heights they had over the lawn */
+export const ROOF = 0.3
 const FOOT = 0.3
 /** the parapets' height over the roof, and each second one 6 cm higher where they lap */
 const PARAPET = 1.1
