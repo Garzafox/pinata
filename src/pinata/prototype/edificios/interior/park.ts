@@ -68,7 +68,7 @@ function middleOf(c: ColliderSpec): V3 {
 
 /**
  * The walker's colliders with an interior in place: the exterior's (`outside`, the blueprint's) less its solids whose
- * middle falls in a room and less everything that reaches into a door, and the interior's own parts (no stage ground:
+ * middle falls in a room and less everything but floors that reaches into a door, and the interior's own parts (no stage ground:
  * the page brings its own). `offset`: where the interior's frame sits in the colliders' (a neighbour's interior, in
  * another landmark's walker).
  */
@@ -80,7 +80,8 @@ export function withInterior(outside: WalkColliders, interior: BuildingInterior,
     if (c.id === 'zone-ground' || c.id === 'zone-building') return true
     const [x, y, z] = middleOf(c)
     if (rooms.some((b) => inBox(b, x, y, z))) return false
-    return !doors.some((b) => reaches(c, b))
+    // (a floor stays: a door box touching the plaza dropped the whole plaza's deck)
+    return c.role === 'floor' || !doors.some((b) => reaches(c, b))
   }
   const own = collidersFor(interior.parts, { stage: false })
   const move = (p: V3): V3 => [p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]]
