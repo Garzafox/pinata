@@ -68,6 +68,7 @@ import { buildZorro } from '../zorro/zorro'
 import { buildCisne } from '../cisne/cisne'
 import { buildAlce } from '../alce/alce'
 import { buildLibelula } from '../libelula/libelula'
+import { buildMorsa } from '../morsa/morsa'
 import { buildDelfin } from '../delfin/delfin'
 import { buildCobra } from '../cobra/cobra'
 import type { Baker } from './bake'
@@ -142,6 +143,7 @@ export const bakers = {
   delfin: { build: buildDelfin } satisfies Baker<Parameters<typeof buildDelfin>, ReturnType<typeof buildDelfin>>,
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
   cobra: { build: buildCobra } satisfies Baker<Parameters<typeof buildCobra>, ReturnType<typeof buildCobra>>,
+  morsa: { build: buildMorsa } satisfies Baker<Parameters<typeof buildMorsa>, ReturnType<typeof buildMorsa>>,
 }
 
 export type BakerName = keyof typeof bakers
