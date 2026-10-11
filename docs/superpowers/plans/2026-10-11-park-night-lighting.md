@@ -146,16 +146,15 @@ test('paintLights: the outermost texels stay dark (nothing smears past the map)'
     }
 })
 
-// bilinear between 2 m texel centres misses the pool's peak by up to ~5% (a lamp's foot): the real light, which has no
-// texels, differs from the painted by that much as it fades in over 0.5 s — invisible, so 6% is the bar
-test('handedWhite: painted + real stays the painted alone, within 6%', () => {
+// the hand-over is exact up to the map's byte quantisation (handedWhite isn't clamped: see its comment)
+test('handedWhite: painted + real stays the painted alone', () => {
   const lamps = [lamp(21, 21), lamp(31, 21)]
   const bytes = paintLights(lamps, grid)
   for (const [x, z] of [[21, 21], [22, 21.5], [24, 21], [27, 23], [26, 21]] as const) {
     const painted = sampleLights(bytes, grid, x, z, 0)
     const real = pool(Math.hypot(x - 21, z - 21), LAMP_H, LAMP_R)
     const after = handedWhite(painted, x, z, [{ x: 21, z: 21, radius: LAMP_R, weight: 1 }])
-    assert.ok(Math.abs(after + real - painted) <= 0.06 * Math.max(1, painted), `(${x}, ${z}): ${after} + ${real} vs ${painted}`)
+    assert.ok(Math.abs(after + real - painted) <= 1e-9, `(${x}, ${z}): ${after} + ${real} vs ${painted}`)
   }
 })
 
@@ -300,18 +299,20 @@ export interface Pooled {
 }
 
 /** the white light the shaders take at (x, z): the map's path pools less each pooled lamp's own (by its weight), so
- * painted + real stays what the painted alone was */
+ * painted + real stays what the painted alone was. Not clamped: near a lamp's foot the 2 m map's bilinear sample falls
+ * short of the analytic pool (by up to ~0.1), so this goes a little negative there, and the real light makes it back
+ * exactly (the shaders clamp only their total) */
 export function handedWhite(painted: number, x: number, z: number, pooled: readonly Pooled[]) {
   let w = painted
   for (const p of pooled) if (p.weight > 0) w -= p.weight * pool(Math.hypot(x - p.x, z - p.z), LAMP_H, p.radius)
-  return Math.max(0, w)
+  return w
 }
 ```
 
 - [ ] **Step 4: Run the tests and see them pass**
 
 Run: `node --test src/pinata/prototype/parque/nightNoche.test.ts`
-Expected: PASS, 7 tests. If the hand-over test fails, check that the painter puts each texel's value at its centre (`+ 0.5`) and that `sampleLights` interpolates between centres. Don't loosen the 6%.
+Expected: PASS, 7 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -879,7 +880,6 @@ vec3 nocheLight(vec3 w, vec3 n) {
     vec4 p = uNochePool[i];
     if (p.w > 0.0) white -= p.w * nochePool(distance(w.xz, p.xy), ${f(LAMP_H)}, p.z);
   }
-  white = max(white, 0.0);
   float y = max(0.0, w.y - textureLod(uNocheHeight, (w.xz - uNocheHRect.xy) / uNocheHRect.zw, 0.0).r);
   float low = clamp(1.0 - y / ${f(2 * LAMP_H)}, 0.25, 1.0);
   float down = clamp(0.5 - 0.5 * n.y, 0.0, 1.0);
@@ -891,7 +891,8 @@ vec3 nocheLight(vec3 w, vec3 n) {
     + m.g * low * uNocheK.y * ${vec3(COLOR.edge)}
     + m.b * down * upFade * uNocheK.z * ${vec3(COLOR.up)}
     + m.a * uNocheK.w * ${vec3(COLOR.string)};
-  return light * gate * mix(1.0, 0.75, uLook);
+  // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; only the total is clamped)
+  return max(light, vec3(0.0)) * gate * mix(1.0, 0.75, uLook);
 }
 `
 

@@ -239,6 +239,7 @@ These replace the sections they name. The plan (`docs/superpowers/plans/2026-10-
 5. **Bulbs are one `Points` layer at every distance (§5c).** They're depth-tested against full trees and impostors
    alike, so there's no `lit` impostor atlas. Lamp posts are plain dark-steel `MeshStandardMaterial`s (at 12 cm thick
    the mosaic wouldn't show), like `fx/lamps.ts`.
-6. **The hand-over's bar is 6%, not 2% (§4, Testing).** On a 2 m map, bilinear sampling misses a lamp pool's peak by up to
-   ~5% at its foot, and the real light has no texels. So painted + real differs from the painted alone by up to that
-   much, faded over 0.5 s. A finer map (1.25 m, ~8 MB) would bring it to 2%; that isn't worth it unless the user sees it.
+6. **The hand-over is exact on the ground (§4, Testing).** On a 2 m map, bilinear sampling falls short of a lamp
+   pool's peak by up to ~0.1 near its foot. So the painted white is not clamped after the pooled lamps' pools are
+   subtracted: it can dip a little below 0 there, and the real light makes it back exactly. The shaders clamp only the
+   total light at 0.
