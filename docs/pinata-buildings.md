@@ -260,8 +260,22 @@ Every landmark that you go into has an interior (2026-10-10, all eight but the c
 - **Budget:** ≤ 60k triangles, ≤ 30 meshes. The eight came to 17–51k and 13–20 meshes.
 - **Walk it:** `scripts/edificios/inside.mjs <key> <out.png> ['&speed=8'] w:2000 e …` from the spawn. The agents steered
   their own scripts through `window.__walk`; a hot reload from another session resets the walk.
-- **Not yet in the park:** the exteriors have no openings where the interiors' doors pass (Horno 3's entrance box, disc
-  rim and hall wall); the park step cuts them and draws the interior inside the zone.
+- **In the park** (2026-10-10, all eight): `Landmark.tsx` builds a landmark's interior within 160 m and draws it inside
+  the landmark; the zone's walker (`zone.ts`) loads it and walks its parts in place of the exterior's solids.
+  - `rooms`: boxes covering every room from its lowest floor to ~12 m over the roof, inside the exterior's walls. The
+    walker drops each exterior solid whose middle falls in one; while the gardener is in one (and until the camera
+    follows it out) the exterior's near version is cut away round them (`interior/cut.ts`, `ROOM_PAD` 1.2 m: notch the
+    boxes clear of porches and landings, or their paving goes too) and casts no shadow.
+  - `doors`: boxes at every real entrance, through the exterior's whole wall, starting just over the paving (~0.12 m).
+    The exterior is always cut inside them (you see in), and the walker drops every collider but floors that reaches in
+    (by bounds: a long diagonal hull reaching one goes whole; put its walkable top back as a sheet, as Horno 3's
+    `GREEN_ROOF_SHEETS`). An exterior entrance that's one solid box (Nave Lewis's) is brought inside as a room.
+  - Collider-only skins just inside the exterior's faces stop the gardener pushing into the gap to the interior's walls.
+  - Floors run out under each door to meet the paving flush.
+  - `ground.holes` open the park's ground (`interior/holes.ts`, four slots) and the walker's ground patch, which drops
+    only 2 m cells wholly inside a hole: widen a narrow stair well's hole under a floor, or a lid of ground stays.
+  - Test with `scripts/edificios/park-inside.mjs` (`spawn`, `at:`, `go:x,z`, `cam:`); wait for "walker has it" before
+    stepping, and expect hot reloads from other sessions to reset a run.
 
 ### 3.8 Into the world: far version, placement, zone
 
