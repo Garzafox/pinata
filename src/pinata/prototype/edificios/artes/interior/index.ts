@@ -5,9 +5,9 @@
 // by its west gable's glass doors; and CdA II, the galleries, the Teatro and the Taller of CONARTE, by its south doors. The parts
 // (./blueprint.ts) are the walker's colliders; ./build.ts draws and furnishes them.
 import type { V3 } from '../../kit/parts'
-import type { BuildingInterior, Spot } from '../../interior/types'
-import { AXIS, N, facing } from '../info'
-import { BOOTH, DOOR2, FLOOR, KINETIC, MID1, MODEL, PA, PARTS, ROWS, SALA_DOORS, STAIR_PA, TEATRO } from './blueprint'
+import type { BuildingInterior, InteriorBox, Spot } from '../../interior/types'
+import { AXIS, HEIGHT, N, YAW_BOX, facing } from '../info'
+import { BOOTH, DOOR1, DOOR2, SHELL, FLOOR, KINETIC, MID1, MODEL, PA, PARTS, ROWS, SALA_DOORS, STAIR_PA, TEATRO } from './blueprint'
 import { build } from './build'
 
 /** a spot at a frame point (u, v) on a floor, facing a frame direction */
@@ -45,6 +45,25 @@ const SPOTS: Spot[] = [
   spot('teatro-escenario', 'activity', TEATRO.stage - 2.6, 11.0, 'Escenario del Teatro', 'Step into the spotlight and dance with your piñatas at the rehearsal', { y: FLOOR + TEATRO.stageH, face: [1, 0], r: 2.2 }),
 ]
 
+/** a box on the plan rectangle u0…u1 × v0…v1 (the frame), from y0 to y1: a kit box's yaw and size ([across v, up,
+ *  along u]), as ../blueprint.ts lays its blocks */
+const zone = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number): InteriorBox => ({ at: N((u0 + u1) / 2, y0, (v0 + v1) / 2), yaw: YAW_BOX, size: [v1 - v0, y1 - y0, u1 - u0] })
+
+/** in the park: each nave's rooms, one box from the floor to 12 m over its ridge, 0.3 inside the exterior's walls (its
+ *  walls stay walls; the SE annex's corner, over CdA II's south aisle, is in the nave) */
+const ROOMS: InteriorBox[] = (['cda1', 'cda2'] as const).map((k) => {
+  const [u0, v0, u1, v1] = SHELL[k]
+  return zone(u0 + 0.3, v0 + 0.3, u1 - 0.3, v1 - 0.3, 0, HEIGHT + 12)
+})
+/** the ways in: the Cineteca's glass doors in CdA I's west gable (u04), and CdA II's under "CENTRO DE LAS ARTES" on its
+ *  south side (w04). Each stands just over the paving (10 cm: the plazas' slabs, flush with the floors inside, stay
+ *  whole) and runs from outside the exterior's glass through its wall to inside the inner skin, as wide and tall as the
+ *  inner skin's doorway */
+const DOORS: InteriorBox[] = [
+  zone(SHELL.cda1[0] - 0.45, DOOR1.v0, SHELL.cda1[0] + 0.65, DOOR1.v1, 0.105, 3.7),
+  zone(DOOR2.u0, SHELL.cda2[1] - 0.45, DOOR2.u1, SHELL.cda2[1] + 0.65, 0.105, 3.6),
+]
+
 /** views: 1 at the Cineteca's doors, 2 across the lobby to the Fototeca and the planta alta, 3 a doll's house of both
  *  naves from the south-west, 4 the plan */
 const v = (u: number, y: number, w: number): V3 => N(u, y, w)
@@ -62,6 +81,8 @@ const interior: BuildingInterior = {
     // (centred a little west, on CdA I's cinemas: the stage's panel covers the left of the frame)
     drone: { cam: [N(-20, 0, 0)[0], 300, N(-20, 0, 0)[2] + 1], target: N(-20, 0, 0) },
   },
+  rooms: ROOMS,
+  doors: DOORS,
   spots: SPOTS,
   build,
 }

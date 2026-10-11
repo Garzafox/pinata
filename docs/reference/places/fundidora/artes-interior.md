@@ -96,3 +96,13 @@ in CdA II). The floors are 10 cm over the ground.
 - The Fonoteca and the CONARTE offices; the east gable's glass porch (w01) is outside the cinemas' wall (Sala 1's screen
   stands on that gable).
 - The NW and SE annexes' own rooms (only the chimney, which rises inside the nave, is in).
+
+## 5. In the park
+
+`interior/index.ts` gives the park two **rooms**, one per nave: each nave's exterior rectangle less 0.3 m all round, from
+the ground (the interiors have no basement) to 31.8 m (12 m over the 19.8 m ridge). Its two **doors** are the real ways
+in: the Cineteca's glass doors in CdA I's west gable (4.8 × 3.7 m), and CdA II's under "CENTRO DE LAS ARTES" on its south
+side (4.4 × 3.6 m). Each door box runs from 0.45 m outside the exterior's wall, through its glass, to inside the inner
+skin, and stands 10.5 cm up, so the plazas' 10 cm slabs outside it stay whole. The floors inside are at the plazas'
+height (0.1 m), so the threshold is flush. Not doors: the east gable's glass porch (w01), which stands behind Sala 1's
+screen here, and the aisles' arched timber doors, which are shut.
