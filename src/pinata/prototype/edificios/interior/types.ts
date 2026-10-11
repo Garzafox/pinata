@@ -43,6 +43,14 @@ export interface Spot {
   r?: number
 }
 
+/** a box in the building's frame: `at` the middle of its floor, `yaw` (rad) turning its x (width) and z (depth), `size`
+ *  [width, height, depth] */
+export interface InteriorBox {
+  at: V3
+  yaw: number
+  size: V3
+}
+
 /** a built interior: the building's mesh contract, plus ceilings the stage hides while the camera is above them */
 export interface InteriorBuilt extends BuildingBuilt {
   meshes: (BuildingBuilt['meshes'][number] & {
@@ -77,6 +85,16 @@ export interface BuildingInterior {
    *  the rooms (the plaza or a green roof, as a `ceiling` at its height: hidden from above while the gardener is
    *  below it, and kept while it's walked on) */
   ground?: { holes: V2[][] }
+  /** in the park (../Landmark.tsx, ../zone.ts): the interior's rooms as boxes, together covering every room from its
+   *  floor to the shell's roof (a fan or a disc: a few boxes). While the camera is in one, the exterior's near version
+   *  is cut away inside all of them (the interior is the building then: its own walls, its ceilings hidden from above),
+   *  and the walker drops the exterior's solids whose middle falls in one (a shed's block, a berm), walking the
+   *  interior's parts instead. Keep them inside the exterior's walls, so its walls stay walls */
+  rooms?: InteriorBox[]
+  /** in the park: the ways in through the exterior's walls, as boxes standing on the threshold, `size` [width across,
+   *  height, depth through the wall, enough to take the whole wall], facing out along yaw. The exterior's near version
+   *  is cut away inside them (from outside too: you see in), and its colliders that reach into one go */
+  doors?: InteriorBox[]
   /** builds it (once, cached by the page; keep it under ~3 s) */
   build: () => InteriorBuilt
 }

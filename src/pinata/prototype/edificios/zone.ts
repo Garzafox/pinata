@@ -23,6 +23,9 @@ import type { Part, V3 } from './kit/parts'
 import { type SolidMap, solidAt, solidMap } from '../mundo/solids'
 import type { BuildingKey } from './types'
 import { type ColliderSpec, type WalkColliders, collidersFor } from './walk/colliders'
+import { holedIndices, withInterior } from './interior/park'
+import { loadInterior } from './interior/registry'
+import type { BuildingInterior } from './interior/types'
 import { Rides } from './walk/rides'
 import { Walker } from './walk/walker'
 
@@ -60,6 +63,8 @@ export interface ZoneOptions {
 export interface ZoneNeighbour {
   parts: readonly Part[]
   offset: V3
+  /** its building, when it's a whole landmark: its interior (./interior) is walked too */
+  key?: BuildingKey
 }
 
 /** the zones' neighbours by zone id, for a page that builds its zones without passing them (the park: parque/load.ts) */
@@ -156,6 +161,10 @@ export class LandmarkZone {
   /** where the landmark's parts stand in a piñata's way (made with the walker's colliders) */
   private solids: SolidMap | null = null
   private readonly listeners = new Set<() => void>()
+  /** the landmark's interior and its neighbours' (./interior: their parts walked in place of the exteriors' solids in
+   *  their rooms and doors, the ground open over their rooms below ground), loaded before the walker is built */
+  interior: BuildingInterior | null = null
+  private readonly neighbourInteriors = new Map<ZoneNeighbour, BuildingInterior>()
 
   constructor(o: ZoneOptions) {
     this.key = o.key
@@ -168,6 +177,15 @@ export class LandmarkZone {
     this.shape = o.shape ?? ZONE_SHAPES.get(this.id) ?? null
     this.neighbours = o.neighbours ?? ZONE_NEIGHBOURS.get(this.id) ?? []
     this.rides = new Rides(this.walker, this.local)
+  }
+
+  /** loads the interiors the walker walks (its own, its whole neighbours'): before its colliders are made */
+  async loadInteriors() {
+    this.interior = await loadInterior(this.key)
+    for (const n of this.neighbours) {
+      const i = n.key ? await loadInterior(n.key) : null
+      if (i) this.neighbourInteriors.set(n, i)
+    }
   }
 
   /** the zone's state changed (woke, entered, left): for a page's React state */
@@ -200,12 +218,15 @@ export class LandmarkZone {
   /** the walker's colliders: the blueprint's (without the stage's flat ground), the world's ground round it, and the
    *  world's buildings in the circle (each the hull of its plan from its foot to its top, in the landmark's frame) */
   colliders = (parts: readonly Part[]): WalkColliders => {
-    const c = collidersFor(parts, { stage: false })
+    let c = collidersFor(parts, { stage: false })
+    if (this.interior) c = withInterior(c, this.interior)
     c.colliders.push(this.groundPatch())
-    // the neighbours' parts, moved into this frame (their flights too, for the stair assist)
+    // the neighbours' parts, moved into this frame (their flights too, for the stair assist), with their interiors
     for (const n of this.neighbours) {
       const [dx, dy, dz] = n.offset
-      const m = collidersFor(n.parts, { stage: false })
+      let m = collidersFor(n.parts, { stage: false })
+      const ni = this.neighbourInteriors.get(n)
+      if (ni) m = withInterior(m, ni)
       for (const s of m.colliders) c.colliders.push({ ...s, at: [s.at[0] + dx, s.at[1] + dy, s.at[2] + dz] })
       for (const s of m.stairs) c.stairs.push({ ...s, from: [s.from[0] + dx, s.from[1] + dy, s.from[2] + dz], to: [s.to[0] + dx, s.to[1] + dy, s.to[2] + dz] })
     }
@@ -253,7 +274,7 @@ export class LandmarkZone {
         const z = wz0 + j * s
         vertices.set([x - ox, this.ground(x, z) - oy, z - oz], (j * nx + i) * 3)
       }
-    const indices = new Uint32Array((nx - 1) * (nz - 1) * 6)
+    let indices: Uint32Array = new Uint32Array((nx - 1) * (nz - 1) * 6)
     let k = 0
     // (the park's chunks' triangulation: v, v+V, v+1 and v+1, v+V, v+V+1)
     for (let j = 0; j < nz - 1; j++)
@@ -262,6 +283,12 @@ export class LandmarkZone {
         indices.set([v, v + nx, v + 1, v + 1, v + nx, v + nx + 1], k)
         k += 6
       }
+    // open over the interiors' rooms below ground (their own and their neighbours', in this frame)
+    const holes = [
+      ...(this.interior?.ground?.holes ?? []),
+      ...[...this.neighbourInteriors].flatMap(([n, i]) => (i.ground?.holes ?? []).map((h) => h.map(([x, z]) => [x + n.offset[0], z + n.offset[2]] as [number, number]))),
+    ]
+    indices = holedIndices(vertices, indices, holes)
     return { id: 'zone-ground', role: 'floor', shape: { k: 'trimesh', vertices, indices }, at: [0, 0, 0], rot: [0, 0, 0, 1] }
   }
 

@@ -219,6 +219,8 @@ function Scene({
   const placed = useMemo(() => landmarks.flatMap((l) => (l.hero ? [l.hero] : [])), [landmarks])
   const [prompt, setPrompt] = useState('')
   const onPrompt = useCallback((t: string) => setPrompt(t), [])
+  // (the prompt of an interior's spot the gardener stands at: ../edificios/interior)
+  const [spotPrompt, setSpotPrompt] = useState('')
   const [fly, setFly] = useState(false)
   const [rows, setRows] = useState<ParkBenchRow[] | null>(null)
   const controls = useRef<OrbitLike | null>(null)
@@ -263,7 +265,7 @@ function Scene({
         <Skyline shade={CIELO.uniforms.uShade} />
         <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} />
         {landmarks.map((l) => (
-          <Landmark key={l.id} def={l.def} origin={l.origin} centres={l.centres} onRig={onRig[l.id]} />
+          <Landmark key={l.id} def={l.def} origin={l.origin} centres={l.centres} onRig={onRig[l.id]} gardener={gardener} onSpotPrompt={setSpotPrompt} />
         ))}
         {zones.map((z) => (
           <ZoneDriver key={z.id} zone={z} gardener={gardener} />
@@ -314,6 +316,7 @@ function Scene({
         <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
         {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space jumps (at a cabin: ride in)</p>}
         {prompt && zones.some((z) => z.inside) && <p className={s.where}>{prompt}</p>}
+        {spotPrompt && <p className={s.where}>{spotPrompt}</p>}
         <p className={s.where} ref={where} />
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}

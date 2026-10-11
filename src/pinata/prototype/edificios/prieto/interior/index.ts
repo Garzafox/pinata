@@ -7,7 +7,8 @@
 // docs/reference/places/fundidora/prieto-interior.md; the parts ./blueprint.ts, the build ./build.ts and ./rooms.ts.
 import type { BuildingInterior, Spot } from '../../interior/types'
 import { AUD, SCHOOL } from '../info'
-import { A_BALC, A_FLOOR, A_STAGE, PARTS, S_FLOOR, S_PATIO, S_UP, TARIMA } from './blueprint'
+import { AP, A_BALC, A_CEIL, A_FLOOR, A_STAGE, PARTS, S_FLOOR, S_PATIO, S_UP, TARIMA } from './blueprint'
+import type { InteriorBox } from '../../interior/types'
 import { build } from './build'
 
 const A = AUD
@@ -18,6 +19,18 @@ const face = (f: typeof A, du: number, dv: number) => {
   const z = f.u[1] * du + f.v[1] * dv
   return Math.atan2(x, z)
 }
+
+/** a box in a frame: u0..u1 along, v0..v1 across, from y0 to y1 */
+const box = (f: typeof A, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number): InteriorBox => ({ at: f.at3((u0 + u1) / 2, y0, (v0 + v1) / 2), yaw: f.yaw, size: [u1 - u0, y1 - y0, v1 - v0] })
+
+/** in the park: the auditorio's rooms (the hall and backstage, the foyer either side of the porch), up to its ridge */
+const ROOMS: InteriorBox[] = [
+  box(A, AP.porch.back, AP.e, AP.n, AP.s, 0, A_CEIL.ridge + 0.5),
+  box(A, AP.w, AP.porch.back, AP.n, AP.porch.cheeks[0], 0, A_CEIL.foyer + 0.5),
+  box(A, AP.w, AP.porch.back, AP.porch.cheeks[1], AP.s, 0, A_CEIL.foyer + 0.5),
+]
+/** the porch's double doors */
+const DOORS: InteriorBox[] = [box(A, AP.porch.back - 1.4, AP.porch.back + 0.6, AP.porch.doors[0], AP.porch.doors[1], 0, 3.2)]
 
 const spots: Spot[] = [
   // the auditorio
@@ -47,6 +60,8 @@ export default {
   name: 'Auditorio Carlos Prieto y Escuela Adolfo Prieto',
   blurb: 'A recital in the Déco auditorio (taquilla, chair rows, balcony, fans); the arts school round its courtyard: dance, music, circus, art, gráfica, a piñata',
   parts: PARTS,
+  rooms: ROOMS,
+  doors: DOORS,
   spawn: { at: A.at3(-21.6, A_FLOOR, 2.85), yaw: A.yawLong },
   views: {
     // at the auditorio's doors, looking into the foyer: the taquilla's queue, the hall's doors

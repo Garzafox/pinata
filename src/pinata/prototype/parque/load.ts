@@ -253,7 +253,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
       for (let x = b.footprint.x0; x < b.footprint.x1 && !meets; x += 4)
         for (let z = b.footprint.z0; z < b.footprint.z1 && !meets; z += 4) meets = b.footprint.covers(x, z) && inZone(la, b.at[0] + x, b.at[1] + z)
       if (!meets) continue
-      list.push({ parts: b.parts, offset: [lb.origin[0] - la.origin[0], lb.origin[1] - la.origin[1], lb.origin[2] - la.origin[2]] })
+      list.push({ parts: b.parts, offset: [lb.origin[0] - la.origin[0], lb.origin[1] - la.origin[1], lb.origin[2] - la.origin[2]], key: lb.def.key })
       if (import.meta.env.DEV) console.info(`[parque] ${a.id}'s zone reaches ${b.id}'s parts (its walker walks both)`)
     }
     if (list.length) ZONE_NEIGHBOURS.set(a.id, list)

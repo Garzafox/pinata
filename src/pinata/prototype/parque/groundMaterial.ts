@@ -26,6 +26,7 @@ import { BEACH, CROWN_HALF, CROWN_MID, CROWN_STEP, type GroundMap, PATH_HALF, RO
 import type { Look } from './looks/types'
 import { SUN_SHADE, SUN_SHADE_GLSL } from './sunShade'
 import { SURFACES as LAYERS, SWATCH_M } from './swatches'
+import { HOLE_GLSL, HOLE_MAIN, HOLE_UNIFORMS } from '../edificios/interior/holes'
 
 export interface ParkGroundUniforms {
   uLines: { value: THREE.Texture }
@@ -514,7 +515,7 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     const base = m.onBeforeCompile
     m.onBeforeCompile = (shader, renderer) => {
       base.call(m, shader, renderer)
-      Object.assign(shader.uniforms, uniforms, SUN_SHADE)
+      Object.assign(shader.uniforms, uniforms, SUN_SHADE, HOLE_UNIFORMS)
       shader.fragmentShader = patch(shader.fragmentShader, look)
       if (kind !== 'terrain') return
       shader.vertexShader = terrainVertex(shader.vertexShader)
@@ -567,7 +568,9 @@ const FAR_DEFAULTS = /* glsl */ `
 function patch(f: string, look: Look) {
   // at file scope, just before main(): leafGround's helpers (lh, lnoise, soilAt, stoneAt, the flat pattern) are all
   // above it by then; the maps' decoding, then the look's functions (their 'fade' is the file-scope copy)
-  f = swap(f, 'void main() {', `${DECODE}\n${SUN_SHADE_GLSL}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\n${EDGE_DEFAULTS}\n${KEY}\nvoid main() {`)
+  f = swap(f, 'void main() {', `${DECODE}\n${SUN_SHADE_GLSL}\n${HOLE_GLSL}\n${look.ground.replace(/\bfade\b/g, 'parkFade')}\n${look.water.replace(/\bfade\b/g, 'parkFade')}\n${FAR_DEFAULTS}\n${EDGE_DEFAULTS}\n${KEY}\nvoid main() {`)
+  // the ground opens over the landmarks' interiors below ground while they're drawn (../edificios/interior/holes.ts)
+  f = swap(f, 'void main() {', `void main() {\n${HOLE_MAIN}`)
   // leafGround's sand and pond earth by height: the garden's plot only (the park's are by the shore map, below)
   for (const y of ['0.16', '0.02']) f = swap(f, `if (vWPos.y < uWater + ${y})`, `if (parkJardin(vWPos.xz) && vWPos.y < uWater + ${y})`)
   const FADE = 'float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));'

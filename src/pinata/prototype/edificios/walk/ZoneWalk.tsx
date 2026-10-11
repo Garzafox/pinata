@@ -44,6 +44,17 @@ export default function ZoneWalk({
   const intro = useMemo(() => new Intro(), [])
   const onReady = useCallback((r: boolean) => zone.setReady(r), [zone])
   useEffect(() => () => zone.dispose(), [zone])
+  // the interiors first (../interior: the walker's colliders take them in)
+  const [interiors, setInteriors] = useState(false)
+  useEffect(() => {
+    let live = true
+    zone
+      .loadInteriors()
+      .catch((e: Error) => console.warn(`[zone] ${zone.id}: the interiors failed to load: ${e.message}`))
+      .finally(() => live && setInteriors(true))
+    return () => void (live = false)
+  }, [zone])
+  if (!interiors) return null
   return (
     <Suspense fallback={null}>
       <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} paused={!near && !inside}>

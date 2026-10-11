@@ -25,6 +25,17 @@ import { IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorB
 import type { V3 } from './kit/parts'
 import { LOD, type LandmarkDef, impostorsWanted } from './landmarks'
 import type { BuildingBuilt, Spin } from './types'
+import type { GardenerState } from '../jardin/gardener'
+import { addCuts, interiorCuts } from './interior/cut'
+import { inBox } from './interior/park'
+import { ParkInterior } from './interior/ParkInterior'
+import { type HoleSlot, holeSlot } from './interior/holes'
+import { hasInterior, loadInterior } from './interior/registry'
+import type { BuildingInterior, InteriorBuilt } from './interior/types'
+
+/** a landmark's interior (./interior) is built when the camera comes this close (m), and dropped past INTERIOR_DROP */
+const INTERIOR_NEAR = 160
+const INTERIOR_DROP = 400
 
 interface Base {
   far: THREE.Mesh
@@ -39,6 +50,8 @@ interface Imp {
   /** disposed (a hot reload re-runs the effects: it's baked again) */
   dead?: boolean
 }
+
+const noPrompt = () => {}
 
 /** (dev) which level to draw whatever the distance, for comparisons from one spot */
 type Force = 'near' | 'impostor' | 'far' | null
@@ -61,7 +74,23 @@ function Spinning({ spin, clock, children }: { spin: Spin; clock: SpinClock; chi
   )
 }
 
-export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; origin: V3; centres?: readonly V3[]; onRig?: (rig: FxRig | null) => void }) {
+export function Landmark({
+  def,
+  origin,
+  centres,
+  onRig,
+  gardener,
+  onSpotPrompt,
+}: {
+  def: LandmarkDef
+  origin: V3
+  centres?: readonly V3[]
+  onRig?: (rig: FxRig | null) => void
+  /** the page's gardener: with it, the landmark's interior (./interior) is drawn inside it, its doors cut through the
+   *  exterior, and its spots prompt (`onSpotPrompt`) */
+  gardener?: GardenerState
+  onSpotPrompt?: (text: string) => void
+}) {
   const camera = useThree((st) => st.camera)
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
@@ -86,7 +115,64 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
   const farGroup = useRef<THREE.Group>(null)
   const nearGroup = useRef<THREE.Group>(null)
   const impGroup = useRef<THREE.Group>(null)
-  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, dropAfterBake: false, force: null as Force })
+  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false })
+
+  // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
+  // draw), built when the camera comes near, drawn inside the landmark; while the camera is in one of its rooms the
+  // exterior's near version is cut away round them and casts no shadow into them
+  const withInterior = !!gardener && hasInterior(def.key)
+  const [interior, setInterior] = useState<BuildingInterior | null>(null)
+  const [inner, setInner] = useState<InteriorBuilt | null>(null)
+  const interiorGroup = useRef<THREE.Group>(null)
+  const [patched, setPatched] = useState<BuildingBuilt | null>(null)
+  useEffect(() => {
+    if (!withInterior) return
+    let live = true
+    loadInterior(def.key)
+      .then((i) => live && setInterior(i))
+      .catch((e: Error) => console.warn(`[landmark ${def.key}] its interior failed to load: ${e.message}`))
+    return () => void (live = false)
+  }, [def, withInterior])
+  // (an interior below ground opens the park's ground over it while it's drawn)
+  const holes = useRef<HoleSlot | null>(null)
+  useEffect(() => {
+    const rings = interior?.ground?.holes
+    if (!rings?.length) return
+    const slot = holeSlot(rings.map((r) => r.map(([x, z]) => [x + at.x, z + at.z] as [number, number])))
+    holes.current = slot
+    return () => {
+      slot?.release()
+      holes.current = null
+    }
+  }, [interior, at])
+  const cuts = useMemo(() => (interior?.rooms?.length || interior?.doors?.length ? interiorCuts(interior.doors ?? [], interior.rooms ?? []) : null), [interior])
+  const buildInterior = () => {
+    const s = st.current
+    if (!interior || s.hasInterior || s.buildingInterior) return
+    s.buildingInterior = true
+    setTimeout(() => {
+      if (!s.live) return
+      try {
+        const t0 = performance.now()
+        const built = interior.build()
+        if (import.meta.env.DEV) console.info(`[landmark ${def.key}] interior: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
+        s.hasInterior = true
+        setInner(built)
+      } catch (e) {
+        console.warn(`[landmark ${def.key}] its interior failed to build: ${(e as Error).message}`)
+      }
+      s.buildingInterior = false
+    }, 0)
+  }
+  useEffect(
+    () => () => {
+      for (const m of inner?.meshes ?? []) {
+        m.geometry.dispose()
+        m.material.dispose()
+      }
+    },
+    [inner],
+  )
 
   // the far version and the rig, from the blueprint
   useEffect(() => {
@@ -147,17 +233,20 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
   }, [base, canBake])
 
   // the near version: its materials take the hand-over's dither, then the rig's effects
+  // (with an interior, once it's loaded: its doors' cut goes in ahead of the effects, which keep what came before them)
   useLayoutEffect(() => {
-    if (!near) return
+    if (!near || (withInterior && !interior)) return
     const rig = base?.rig
     const mats = new Set(near.meshes.filter((m) => hasFx(m.geometry)).map((m) => m.material))
     for (const m of near.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
     for (const m of near.meshes) {
       addFade(m.material, lod, 'near')
+      if (cuts) addCuts(m.material, cuts)
       addSunShade(m.material)
     }
     if (rig) for (const m of mats) patchFx(m, rig)
-  }, [near, base, lod])
+    setPatched(near)
+  }, [near, base, lod, withInterior, interior, cuts])
   useEffect(
     () => () => {
       for (const m of near?.meshes ?? []) {
@@ -274,8 +363,10 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
       setNear(null)
       s.want = 0
     }
-    if (s.force) s.want = s.force === 'near' && near ? 1 : 0
-    else if (near && d < range) s.want = 1
+    // (the near version waits for its materials' patches: an interior's cut)
+    const ready = !!near && patched === near
+    if (s.force) s.want = s.force === 'near' && ready ? 1 : 0
+    else if (ready && d < range) s.want = 1
     else if (!near || d > range + LOD.HYST) s.want = 0
     s.f = s.want > s.f ? Math.min(s.want, s.f + dt / LOD.FADE) : Math.max(s.want, s.f - dt / LOD.FADE)
     lod.value = s.f
@@ -286,6 +377,28 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
     if (impGroup.current) impGroup.current.visible = s.f < 1 && swap.value > 0 && !!imp
     if (nearGroup.current) nearGroup.current.visible = s.f > 0
     base?.rig?.lamps.update()
+    // the interior: built near, dropped far; the camera in a room cuts the exterior away round the rooms
+    if (interior) {
+      const di = camera.position.distanceTo(at)
+      if (!inner && di < INTERIOR_NEAR) buildInterior()
+      if (inner && di > INTERIOR_DROP) {
+        s.hasInterior = false
+        setInner(null)
+      }
+      const shown = !!inner && di < INTERIOR_NEAR + 40
+      if (interiorGroup.current) interiorGroup.current.visible = shown
+      holes.current?.show(shown)
+      const x = camera.position.x - at.x
+      const y = camera.position.y - at.y
+      const z = camera.position.z - at.z
+      const inside = !!interior.rooms?.some((b) => inBox(b, x, y, z, 0.3))
+      if (inside !== s.inside) {
+        s.inside = inside
+        if (cuts) cuts.inside.value = inside ? 1 : 0
+        // (no exterior shadow over the rooms while inside: the interior is lit as it is on the stage)
+        nearGroup.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = !inside)))
+      }
+    }
     // the turning meshes hold at rest while an intro plays (the rig's mode), and pick up from there
     spinClock.t = (base?.rig?.uniforms.uFxMode.value ?? 0) >= 0.5 ? 0 : spinClock.t + dt
   })
@@ -305,6 +418,8 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         swap: swap.value,
         force: st.current.force,
         d: Math.round(camera.position.distanceTo(at)),
+        origin: at.toArray(),
+        interior: interior ? { name: interior.name, built: !!inner, triangles: inner ? Math.round(inner.triangles) : 0, rooms: interior.rooms?.length ?? 0, doors: interior.doors?.length ?? 0, cameraInside: st.current.inside, spawn: interior.spawn } : null,
       }),
       /** (dev) draw this level whatever the distance; null: back to the distances */
       show: (f: Force) => void (st.current.force = f),
@@ -312,7 +427,7 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
       tuning: IMPOSTOR_TUNING,
       rig: base?.rig ?? null,
     }
-  }, [def, near, base, imp, camera, at, swap])
+  }, [def, near, base, imp, camera, at, swap, interior, inner])
 
   return (
     <group position={at} userData={{ perf: 'landmark' }}>
@@ -332,6 +447,7 @@ export function Landmark({ def, origin, centres, onRig }: { def: LandmarkDef; or
         )}
         {near && base?.rig?.lamps.group && <primitive object={base.rig.lamps.group} />}
       </group>
+      <group ref={interiorGroup}>{interior && inner && gardener && <ParkInterior interior={interior} built={inner} at={at} gardener={gardener} clock={spinClock} onPrompt={onSpotPrompt ?? noPrompt} />}</group>
     </group>
   )
 }
