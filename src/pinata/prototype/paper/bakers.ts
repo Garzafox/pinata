@@ -2,6 +2,7 @@
 // Must stay free of browser-only APIs. Pages don't import it (useBaked names its model): it pulls in every builder,
 // and a page only needs one when its model isn't baked.
 import { buildAjolote } from '../ajolote/ajolote'
+import { buildArdilla } from '../ardilla/ardilla'
 import { buildAvestruz } from '../avestruz/avestruz'
 import { buildBurro } from '../burro/burro'
 import { buildCamello } from '../camello/camello'
@@ -97,6 +98,7 @@ export const bakers = {
   rinoceronte: { build: buildRinoceronte } satisfies Baker<Parameters<typeof buildRinoceronte>, ReturnType<typeof buildRinoceronte>>,
   camello: { build: buildCamello } satisfies Baker<Parameters<typeof buildCamello>, ReturnType<typeof buildCamello>>,
   alacran: { build: buildAlacran } satisfies Baker<Parameters<typeof buildAlacran>, ReturnType<typeof buildAlacran>>,
+  ardilla: { build: buildArdilla } satisfies Baker<Parameters<typeof buildArdilla>, ReturnType<typeof buildArdilla>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
