@@ -1,0 +1,166 @@
+// PROTOTYPE — the park's night light on any MeshStandardMaterial (spec: docs/superpowers/specs/
+// 2026-10-11-park-night-lighting-design.md): NOCHE, a module-level uniform object (like ../../cielo/uniforms.ts CIELO),
+// and withNoche(material), which adds after three's lights the painted light (the light map, ./noche.ts paintLights)
+// less the real pool's share (./LightPool.tsx), and, on a material flagged userData.nocheRim (the trees), a cool moon
+// rim. The world position and normal come from three's own viewMatrix and vViewPosition, so it's right for any camera
+// (the portraits' too). A shader without three's lights_fragment_end is left as it is. catchAll walks a scene and puts
+// the patch on every standard material it hasn't seen (./NocheFrame.tsx runs it twice a second).
+import * as THREE from 'three'
+import { CIELO } from '../../cielo/uniforms.ts'
+import { CASCADE, COLOR, COLOR_STORY, LAMP_H, MAP_MAX, POOL, STRENGTH } from './noche.ts'
+
+const tex = (data: Uint8Array | Float32Array, format: THREE.PixelFormat, type: THREE.TextureDataType) => {
+  const t = new THREE.DataTexture(data, 1, 1, format, type)
+  t.needsUpdate = true
+  return t
+}
+const BLANK = tex(new Uint8Array(4), THREE.RGBAFormat, THREE.UnsignedByteType)
+const FLAT = tex(new Float32Array(1), THREE.RedFormat, THREE.FloatType)
+
+export const NOCHE = {
+  uniforms: {
+    uNocheMap: { value: BLANK as THREE.Texture },
+    uNocheRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uNocheHeight: { value: FLAT as THREE.Texture },
+    uNocheHRect: { value: new THREE.Vector4(-1e5, -1e5, 2e5, 2e5) },
+    /** toward the key light (the moon at night), world */
+    uNocheMoon: { value: new THREE.Vector3(0, 1, 0) },
+    /** the real pool: x, z, radius, weight (./LightPool.tsx) */
+    uNochePool: { value: Array.from({ length: POOL }, () => new THREE.Vector4()) },
+    /** each channel's strength: path, edge, up, string */
+    uNocheK: { value: new THREE.Vector4(STRENGTH.path, STRENGTH.edge, STRENGTH.up, STRENGTH.string) },
+  },
+}
+
+type Rect = { x0: number; z0: number; w: number; h: number }
+export function setNocheMap(texture: THREE.Texture, r: Rect) {
+  NOCHE.uniforms.uNocheMap.value = texture
+  NOCHE.uniforms.uNocheRect.value.set(r.x0, r.z0, r.w, r.h)
+}
+export function setNocheHeight(texture: THREE.Texture, r: Rect) {
+  NOCHE.uniforms.uNocheHeight.value = texture
+  NOCHE.uniforms.uNocheHRect.value.set(r.x0, r.z0, r.w, r.h)
+}
+export function clearNoche() {
+  setNocheMap(BLANK, { x0: 0, z0: 0, w: 1, h: 1 })
+  setNocheHeight(FLAT, { x0: -1e5, z0: -1e5, w: 2e5, h: 2e5 })
+  for (const p of NOCHE.uniforms.uNochePool.value) p.set(0, 0, 0, 0)
+  NOCHE.uniforms.uNocheK.value.set(STRENGTH.path, STRENGTH.edge, STRENGTH.up, STRENGTH.string)
+}
+
+/** a colour as GLSL, in three's working (linear) space, as THREE.Color holds it */
+const vec3 = (hex: number, k = 1) => {
+  const c = new THREE.Color(hex)
+  return `vec3(${(c.r * k).toFixed(4)}, ${(c.g * k).toFixed(4)}, ${(c.b * k).toFixed(4)})`
+}
+const f = (x: number) => x.toFixed(4)
+
+/** ./noche.ts in GLSL, line for line: nocheOn, pool; then nocheLight(world position, world normal) → radiance */
+const NOCHE_GLSL = /* glsl */ `
+uniform sampler2D uNocheMap;
+uniform vec4 uNocheRect;
+uniform sampler2D uNocheHeight;
+uniform vec4 uNocheHRect;
+uniform vec3 uNocheMoon;
+uniform vec4 uNochePool[${POOL}];
+uniform vec4 uNocheK;
+float nocheOn(vec2 xz) { return ${f(CASCADE.start)} + ${f(CASCADE.span)} * min(1.0, distance(xz, vec2(${f(CASCADE.x)}, ${f(CASCADE.z)})) / ${f(CASCADE.reach)}); }
+float nochePool(float d, float h, float r) {
+  float r3 = max(length(vec2(d, h)), 1e-3);
+  float R = length(vec2(r, h));
+  float x = clamp(1.0 - pow(r3 / R, 4.0), 0.0, 1.0);
+  float x0 = 1.0 - pow(h / R, 4.0);
+  return x * x * (h / r3) / (r3 * r3) * h * h / (x0 * x0);
+}
+vec3 nocheLight(vec3 w, vec3 n) {
+  vec2 uv = (w.xz - uNocheRect.xy) / uNocheRect.zw;
+  if (uNight <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  vec4 m = texture2D(uNocheMap, uv) * ${f(MAP_MAX)};
+  float white = m.r;
+  for (int i = 0; i < ${POOL}; i++) {
+    vec4 p = uNochePool[i];
+    if (p.w > 0.0) white -= p.w * nochePool(distance(w.xz, p.xy), ${f(LAMP_H)}, p.z);
+  }
+  float y = max(0.0, w.y - textureLod(uNocheHeight, (w.xz - uNocheHRect.xy) / uNocheHRect.zw, 0.0).r);
+  float low = clamp(1.0 - y / ${f(2 * LAMP_H)}, 0.25, 1.0);
+  float down = clamp(0.5 - 0.5 * n.y, 0.0, 1.0);
+  float upFade = clamp(1.0 - y / 12.0, 0.0, 1.0);
+  float on = nocheOn(w.xz);
+  float gate = smoothstep(on, on + 0.04, uNight);
+  vec3 cool = mix(${vec3(COLOR.path)}, ${vec3(COLOR_STORY.path)}, uLook);
+  vec3 light = white * low * uNocheK.x * cool
+    + m.g * low * uNocheK.y * ${vec3(COLOR.edge)}
+    + m.b * down * upFade * uNocheK.z * ${vec3(COLOR.up)}
+    + m.a * uNocheK.w * ${vec3(COLOR.string)};
+  // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; only the total is clamped)
+  return max(light, vec3(0.0)) * gate * mix(1.0, 0.75, uLook);
+}
+`
+
+const ANCHOR = '#include <lights_fragment_end>'
+const APPLY = /* glsl */ `
+{
+  mat3 nocheR = transpose(mat3(viewMatrix));
+  vec3 nocheW = nocheR * (-vViewPosition - viewMatrix[3].xyz);
+  vec3 nocheN = normalize(nocheR * normal);
+  reflectedLight.directDiffuse += diffuseColor.rgb * nocheLight(nocheW, nocheN);
+  #ifdef NOCHE_RIM
+    float nocheFres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
+    float nocheBack = 0.4 + 0.6 * max(0.0, dot(nocheN, uNocheMoon));
+    reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(1.0), 0.5) * uNight * nocheFres * nocheBack * mix(${vec3(0x9fb4ff, 0.35)}, ${vec3(0xc8d4ff, 0.22)}, uLook);
+  #endif
+}
+`
+
+/** the fragment shader with the night light added after three's lights (and the rim, if asked), or null if it has no
+ * lights_fragment_end to add it after; declares uNight / uLook only where the shader doesn't already */
+export function nocheFragment(src: string, rim: boolean): string | null {
+  if (!src.includes(ANCHOR) || !src.includes('void main()')) return null
+  const decl = ['uNight', 'uLook']
+    .filter((u) => !new RegExp(`uniform\\s+float\\s+${u}\\b`).test(src))
+    .map((u) => `uniform float ${u};`)
+    .join('\n')
+  return src.replace('void main()', `${rim ? '#define NOCHE_RIM\n' : ''}${decl}\n${NOCHE_GLSL}\nvoid main()`).replace(ANCHOR, `${ANCHOR}\n${APPLY}`)
+}
+
+/** the night patch on a standard material (see above); idempotent; never on one flagged userData.nocheSkip */
+export function withNoche<M extends THREE.Material>(m: M): M {
+  if (m.userData.noche || m.userData.nocheSkip) return m
+  m.userData.noche = true
+  const rim = !!m.userData.nocheRim
+  // a material with no key of its own is keyed by its onBeforeCompile's text: keep the original's, or every patched
+  // material would share our wrapper's text and so one program
+  const plain = m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey
+  const prior = plain ? m.onBeforeCompile.toString() : null
+  const key = m.customProgramCacheKey.bind(m)
+  const base = m.onBeforeCompile.bind(m)
+  m.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer)
+    if (!shader.fragmentShader) return
+    const out = nocheFragment(shader.fragmentShader, rim)
+    if (!out) {
+      if (import.meta.env?.DEV) console.warn(`withNoche: no ${ANCHOR} in ${m.type} "${m.name}"; drawn without the night light`)
+      return
+    }
+    Object.assign(shader.uniforms, NOCHE.uniforms, { uNight: CIELO.uniforms.uNight, uLook: CIELO.uniforms.uLook })
+    shader.fragmentShader = out
+  }
+  m.customProgramCacheKey = () => `${prior ?? key()}-noche${rim ? '-rim' : ''}`
+  m.needsUpdate = true
+  return m
+}
+
+/** walks o: the night patch on every standard material not yet seen (with the rim under a `perf: 'trees'` group), and
+ * the first shadow-casting directional light into `found` */
+export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THREE.DirectionalLight | null }) {
+  const inTrees = trees || o.userData.perf === 'trees'
+  if (!found.light && (o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) found.light = o as THREE.DirectionalLight
+  const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
+  if (mat)
+    for (const m of Array.isArray(mat) ? mat : [mat])
+      if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.userData.noche) {
+        if (inTrees) m.userData.nocheRim = true
+        withNoche(m)
+      }
+  for (const c of o.children) catchAll(c, inTrees, found)
+}
