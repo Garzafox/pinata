@@ -13,8 +13,9 @@
 //   decks      the walkway (inside the girder, no railings of its own: the top chords are its handrails) and the
 //              platforms: a grating sheet (its slots cut by ../l.ts gratingPaper) in a frame of edge bars, the
 //              walkway's bearers across it, the platforms' railings (the maquette's, ending in posts); the cab's
-//              platform hung on four rods from two new ties under the girder; each landing on a bracket and a strut
-//              off the leg's chord, with railings round its open sides; the plaza on its own depth layer
+//              platform hung on four rods from two new ties under the girder; each landing (the north-east leg's
+//              railed platform among them) on a bracket and a strut off its leg's chord, with railings round its open
+//              sides; the plaza on its own depth layer
 //   stairs     two stringers, bar treads, a handrail and a mid-rail each side on posts (shared with the landings')
 //   boxes      the pads in concrete; the trucks in charcoal with a rust bolster carrying the leg's full width and two
 //              wheels a side; the cab in rust with a dark window band and a roof cap; the bench with its pale seat
@@ -375,31 +376,42 @@ function cabDeck(s: Sheets, p: Deck) {
   }
 }
 
-/** a stair landing: grated, on a bracket and a strut off the leg's outer chord under it, railings round its open
- *  sides (its far end and its outer side; the end the flights reach and the side on the leg left open) */
+/** a stair landing: grated, on a bracket and a strut off its leg's outer chord under it, railings round its open
+ *  sides (its far end and its outer side; the end the flights reach and the side on the leg left open). The north-east
+ *  leg's platform (its stair's top landing) also railed across its near end beside the one flight that reaches it */
 function landing(s: Sheets, p: Deck, posts: Posts) {
   grated(s, p)
-  const leg = part('leg-se', 'truss')
+  const leg = part(p.id.startsWith('ne-') ? 'leg-ne' : 'leg-se', 'truss')
   const [lu, lv] = uv([leg.from[0], leg.from[2]])
   const us = p.outline.map((q) => uv(q)[0])
   const vs = p.outline.map((q) => uv(q)[1])
   const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)]
   const P = (u: number, y: number, v: number): V3 => [U[0] * u + V[0] * v, y, U[1] * u + V[1] * v]
-  // the leg's chord under it (its outer face's corner within the landing's span), and the far end (away from the leg's
-  // middle)
+  // which side of the leg it stands (+1 its east face, −1 its inner face), the leg's chord under it (its face's corner
+  // within the landing's span), the landing's side away from the leg, and its far end (away from the leg's middle)
+  const out = Math.sign((v0 + v1) / 2 - lv)
   const cu = [lu - leg.width / 2, lu + leg.width / 2].find((u) => u > u0 && u < u1) ?? (u0 + u1) / 2
-  const cv = lv + leg.depth / 2
+  const cv = lv + (out * leg.depth) / 2
+  const [vNear, vFar] = out > 0 ? [v0, v1] : [v1, v0]
   const north = (u0 + u1) / 2 > lu
   const far = north ? u1 : u0
   const near = north ? u0 : u1
   s.steel.use(PAINT.rust, FRAME)
-  s.steel.bar(P(cu, p.y - 0.2, cv), P(cu, p.y - 0.2, v1 - 0.06), 0.12, 0.16, Uv)
-  s.steel.bar(P(cu, p.y - 1.6, cv), P(cu, p.y - 0.26, v1 - 0.2), 0.12, 0.12, Uv)
+  s.steel.bar(P(cu, p.y - 0.2, cv), P(cu, p.y - 0.2, vFar - out * 0.06), 0.12, 0.16, Uv)
+  s.steel.bar(P(cu, p.y - 1.6, cv), P(cu, p.y - 0.26, vFar - out * 0.2), 0.12, 0.12, Uv)
   // the railings, 8 cm in from the edges
   const sh = s.steel.role('accent').use(PAINT.rail, FRAME)
   const fu = far + (north ? -0.08 : 0.08)
-  railing(sh, posts, P(fu, p.y, v0 + 0.15), P(fu, p.y, v1 - 0.08))
-  railing(sh, posts, P(fu, p.y, v1 - 0.08), P(near, p.y, v1 - 0.08))
+  const vf = vFar - out * 0.08
+  railing(sh, posts, P(fu, p.y, vNear + out * 0.15), P(fu, p.y, vf))
+  railing(sh, posts, P(fu, p.y, vf), P(near, p.y, vf))
+  if (p.id === 'ne-platform') {
+    // the near end, from the far side to the railing of the flight reaching it (its top at the platform's height)
+    const top = PARTS.filter((q): q is Stair => q.kind === 'stair' && Math.abs(q.to[1] - p.y) < 0.05 && q.id.startsWith('ne-'))
+    const edge = top.map((q) => uv([q.to[0], q.to[2]])[1] + out * (q.width / 2 - 0.03))
+    const e = out > 0 ? Math.max(...edge) : Math.min(...edge)
+    if (Math.abs(vf - e) > 0.3) railing(sh, posts, P(near, p.y, vf), P(near, p.y, e))
+  }
   s.steel.role(p.role)
 }
 

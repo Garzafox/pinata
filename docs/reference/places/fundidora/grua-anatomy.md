@@ -100,7 +100,7 @@ between. w01 puts the east legs ~2–3 m inside the east bench, so the crane sta
 
 ## The parts (as built in the blueprint)
 
-44 parts (round 3; 46 in round 1). Heights from w01 (the near leg against a visitor beside it: ~13 m to the girder) [PHOTO, ±15 %].
+50 parts (round 3 and its follow-up, the north-east platform; 46 in round 1). Heights from w01 (the near leg against a visitor beside it: ~13 m to the girder) [PHOTO, ±15 %].
 
 | Group | Part (ids) | Size, place | Tags |
 |---|---|---|---|
@@ -115,14 +115,14 @@ between. w01 puts the east legs ~2–3 m inside the east bench, so the crane sta
 | G1 | sill ties (`sill-tie-s/n`) | a 1 m lattice across between each frame's trucks | [PHOTO w02: the north one across its foreground] |
 | G1 | trolley (`trolley`) | 3 × 1.4 m, across between the side girders' bottoms at u −9.5, just north of the south frame, clear of the cab's platform (round 3; round 1 u −6) | [PHOTO w01: the bucket hangs beside the cab's platform; w02: the crab near the far frame] |
 | G1 | operator's platform and cab (`cab-deck`, `cab`) | 3.4 × 2.6 m at 11 m, off the south-east leg's inner face; cab 2.4 × 2.2 × 1.9 m | [PHOTO w01, ?] |
+| G1 | north-east platform (`ne-platform`) and its stair (`ne-stair-flight-1…3`, `ne-stair-landing-1…2`) | the platform 1.6 × 2.2 m at 10.6 m off the north-east leg's inner (west) face at the girder's north end (u 30.2…31.8, 0.55 m past the end), the top landing of a zig-zag like the south-east one on that face: three 46° flights, the landing under the platform at 7.07 m by the leg's south chord; every landing on a bracket and strut off the leg's chord, railed on its open sides | [PHOTO w01, w02] platform, top flight and landing; [?] the two flights below |
 | G1 | stair (`stair-flight-1…4`, `stair-landing-1…4`) and ladder (`stair-ladder`) | four 43° flights in two lines up the south-east leg's east face, landings at each end of the leg, the top one at the girder's underside; the ladder up the east side girder's outer face (7 cm off it) to its top chord, a style running its stiles on over it and down onto the walkway | [PHOTO w03, form ?] |
 | G2 | plaza (`plaza`) | OSM's ring to the loop's kerb, and 11 m on in the north along the crane so the north frame's pads stand on it (w01: they do; OSM's ring stops 3–8 m short of them), 0.1 m | [OSM, PHOTO] |
 | G2 | west retaining wall (`west-wall`, `west-wall-sw`) | 0.9 m high, 0.4 thick, 40 m + 14 m | [SAT] |
 | G2 | east bench (`east-bench`) | 43 × 0.6 × 2.4 m | [SAT] |
 
 **Not built:** the grab bucket under the trolley (it would hang in the air; a style can hang it from the crab), the
-railed platform under the girder's north-east end on the north-east leg (w01, w02; round 3 saw it, left for the user's
-call), the loose machinery pieces on the plaza (props), the lamps, the trees, gate A7 (`accesos`).
+loose machinery pieces on the plaza (props), the lamps, the trees, gate A7 (`accesos`).
 
 **Rules** (beyond the kit's): `legsCarry` (each leg's top under its side girder, its foot on its truck), `framesStand`
 (round 3: the north frame's legs' outer faces within 0.3 m inside the girder's north end, the south frame's legs 12–18 m
@@ -174,11 +174,13 @@ crane is the furnace's machinery, 150 m off.
   higher so the two don't lie flush); the bench with a pale seat; the pads in concrete.
 - **Night** (`night.ts`, from w02/w03): the crane unlit, a silhouette before Horno 3's floodlit stoves; lamplight on
   the plaza.
-- **Cost:** 9,464 triangles near (round 3; 9,668 in round 1), 5 meshes. Flicker test clean from 250 m (narrow and 20°
+- **Cost:** 10,934 triangles near (with the north-east platform and its stair; 9,464 in round 3, 9,668 in round 1), 5
+  meshes. Flicker test clean from 250 m (narrow and 20°
   FOV) and 400 m up.
 - **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its fitted viewpoint),
   `L-w01-north-end.png` (the user's marked spot, photo | render), `L-w01-overlay.png` (the two blended),
-  `L-north-end.png` (the end frame from the north-east), `L-oblique-250m.png`, `L-night.png`; `L-stair-east.png` and
+  `L-north-end.png` (the end frame from the north-east, the platform under it), `L-ne-platform.png` (the north-east
+  stair from inside the frame), `L-oblique-250m.png`, `L-night.png`; `L-stair-east.png` and
   `L-foot-truck.png` are round 1's (the stair and the trucks unchanged but for the south frame's 1 m move).
 
 ## Round 3 (the user's marks)
@@ -212,6 +214,17 @@ in, overhanging both ends (round 1's open question 1).
   which mirrors the photo, and that is why the old pair's right-hand end was the south end.
 - **Checks:** `checkBlueprint` 0 (44 parts); 9,668 → 9,464 triangles; flicker clean at 250 m oblique (5° and 20° FOV)
   and 400 m from above; the gardener sent at it from 8 sides in the park, never inside a part.
+- **The north-east platform (open question 6; the user: yes).** Built off the north-east leg's **inner** face: w01 (from
+  the south-east) shows nothing standing out east of that leg, the platform only a little past the end frame and a
+  flight under it seen through the leg, down south to a landing by the leg's south chord; w02 (from the north) has it
+  off the east leg's inner side. Heights off w01 against the leg (truck top to girder bottom): the deck at 0.76 of it,
+  10.6 m, the landing at 0.47, 7.1 m. The two flights below are hidden (the north-west leg, the trees) and taken as the
+  south-east stair's zig-zag, so it reaches the ground [?]; no ladder up from the platform shows, so none. Centred so the
+  bottom flight clears the north sill tie (~0.2 m) and the south landing's bracket finds the leg's chord. A first try
+  on the leg's east face was dropped: from w01's camera its landings stood out east of the leg, where the photo shows
+  trees. `checkBlueprint` 0 (50 parts, `framesStand` passing); 9,464 → 10,934 triangles; flicker clean at 250 m and
+  400 m (also aimed at the platform); the gardener never inside a part. (The w01 pair's camera, kept as asked, still
+  frames the crane smaller and further right than the photo.)
 
 ## Still [?], for the user's check
 
@@ -222,5 +235,5 @@ in, overhanging both ends (round 1's open question 1).
 4. Should the plaza stop at the **real road edge** (the satellite, ~7 m short of `park.json`'s loop) or at the loop's
    kerb as now?
 5. Hang the **grab bucket** from the trolley in the styled version?
-6. Add the **railed platform under the north-east end** (w01, w02), on the north-east leg like the cab's on the
-   south-east one?
+6. ~~Add the railed platform under the north-east end?~~ Yes (the user): built, with its stair (round 3, above). Do the
+   two flights below its landing go on to the ground as built, or is it a ladder (hidden in w01)?

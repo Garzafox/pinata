@@ -27,6 +27,12 @@
 // - THE TROLLEY (the crab) hangs between the side girders' bottoms just north of the south frame, its grab bucket
 //   below it (w01: the bucket hangs beside the cab's platform; w02: the crab dark near the far frame); the operator's
 //   platform with railings hangs off the south-east leg's inner side under the girder (w01), its cab on it.
+// - THE NORTH-EAST PLATFORM (the user said yes to it, after round 3): a small railed platform off the north-east leg's
+//   inner (west) face at the girder's north end, 10.6 m up (w01: under the end, a little past the end frame, nothing
+//   standing out east of the leg; w02, from just north of the frame: off its east leg's inner side, like the cab's
+//   off the south-east leg), a flight from it down south along the leg's face to a landing at the leg's south chord,
+//   7.1 m up (w01, seen through the leg); the flights below that, hidden behind the north-west leg and the trees in
+//   w01, are taken as the south-east stair's zig-zag (a stair has to reach the ground): three flights.
 // - THE STAIR: a zig-zag of four steep flights up the south-east leg's east face, landing by landing, to a platform at
 //   the girder's underside, and a ladder from there up the side girder to the walkway (w03, from the south-east, on
 //   the loop: the zig-zag on the near (south) frame's east face, the platform under the girder; round 3 re-read its
@@ -51,7 +57,7 @@ import { FOOTPRINT, ORIGIN, YAW_U, at, at3, park, uv } from './info'
 /** the landmark's groups (the anatomy's parts) */
 export type GruaGroup = 'G1' | 'G2'
 export const GROUPS: Record<GruaGroup, string> = {
-  G1: 'the gantry crane: its girder and walkway, its four legs on their trucks and pads, the ties, the trolley, the operator\'s platform and cab, the stair and ladder',
+  G1: 'the gantry crane: its girder and walkway, its four legs on their trucks and pads, the ties, the trolley, the operator\'s platform and cab, the stair and ladder, the north-east leg\'s railed platform and its stair',
   G2: 'its plaza: the paving out to the loop\'s kerb, the west retaining wall, the east bench',
 }
 
@@ -89,8 +95,19 @@ const KNEE_OUT = 5
 const TROLLEY = { u: LEG_S + 7, l: 3, h: 1.4 }
 /** the operator's platform off the south-east leg's inner side, its cab */
 const CAB = { u0: LEG_S + 1.6, u1: LEG_S + 5, v0: 1.5, y: 11 }
-/** the stair up the south-east leg's east face: four flights in two lines, landings at each end of the leg */
-const STAIR = { u: LEG_S, flights: 4, lines: [6, 6.9], w: 0.8, land: 1.2, inner: 1.8, v0: SIDE + LEG_D / 2 + 0.06, v1: 7.35 }
+/** the stairs' common shape: two lines of flights 0.84 and 1.74 m out from the leg's face, landings 6 cm off the face
+ *  and 2.19 m out from it, each 1.2 m along u, the flights 3.6 m along u (u ± inner); the south-east leg's up its east
+ *  face, four flights */
+const STAIR = { u: LEG_S, flights: 4, lines: [0.84, 1.74], w: 0.8, land: 1.2, inner: 1.8, out: 2.19 }
+/** the north-east leg's railed platform (w01, w02) and its stair: the same zig-zag on the leg's INNER (west) face (w01
+ *  from the south-east: nothing stands out east of that leg, the flight seen through it; w02 from the north: the
+ *  platform off the east leg's inner side, like the cab's off the south-east leg's), three flights, the platform the top
+ *  landing at the north end, 1.6 m along u (0.75 m past the girder's end: w01 shows it a little past the end frame); its
+ *  height read off w01 against the leg (truck top to girder bottom): the deck at 0.76 of it, 10.6 m, the landing under
+ *  it at 0.47, 7.1 m (three equal flights give 7.07). Centred at u 28.5, its flights 3.4 m along u (46°), so the south
+ *  landing takes in the leg's south chord (its bracket's) and the bottom flight crosses the north sill tie ~0.2 m over
+ *  it */
+const NE = { u: 28.5, flights: 3, y: 10.6, land: 1.6, inner: 1.7 }
 /** paving tops (10 cm over the ground) */
 const PAVE = 0.1
 
@@ -171,29 +188,38 @@ function crane(): Part[] {
     paint(deck('cab-deck', 'G1', 'rust', rect(CAB.u0, CAB.u1, CAB.v0, legIn), CAB.y, 0.2, true), PAINT.grating),
     paint(block('cab', 'G1', 'rust', CAB.u0 + 0.6, CAB.u0 + 3, CAB.v0 + 0.3, legIn - 0.5, 2.2, CAB.y), PAINT.cab),
   )
-  out.push(...stair())
+  out.push(...stair('stair', STAIR.u, STAIR.flights, BOTTOM, 1), ...stair('ne-stair', NE.u, NE.flights, NE.y, -1, ['ne-platform', NE.land], NE.inner))
   return out
 }
 
-/** the zig-zag up the south-east leg's east face: four flights, alternately north and south, in two lines (so no
- *  flight starts over the one below), each landing on the leg's face at the end it reaches; the top landing at the
- *  girder's underside, and a ladder from it up past the girder to the walkway's edge */
-function stair(): Part[] {
+/** a zig-zag up an east leg's face (`face` +1 its east face, −1 its inner, west face): flights alternately north and
+ *  south, in two lines (so no flight starts over the one below), each landing on the leg's face at the end it reaches,
+ *  the top one at `top` (`last`: its id and length along u, if it isn't a landing like the others). The south-east
+ *  leg's (w03): four flights up its east face, the top landing at the girder's underside, and a ladder from it up past
+ *  the girder to the walkway's edge; the north-east leg's (w01, w02): three up its inner face, the top landing its
+ *  railed platform */
+function stair(pre: string, u: number, flights: number, top: number, face: 1 | -1, last?: [string, number], inner = STAIR.inner): Part[] {
   const out: Part[] = []
-  const { u, flights, lines, w, land, inner, v0, v1 } = STAIR
-  const rise = BOTTOM / flights
+  const { w, land } = STAIR
+  const near = SIDE + face * (LEG_D / 2 + 0.06)
+  const far = near + face * STAIR.out
+  const [v0, v1] = [Math.min(near, far), Math.max(near, far)]
+  const lines = STAIR.lines.map((d) => near + face * d)
+  const rise = top / flights
   for (let k = 1; k <= flights; k++) {
     const north = k % 2 === 1
     const y = rise * k
-    const [a0, a1] = north ? [u + inner, u + inner + land] : [u - inner - land, u - inner]
-    out.push(paint(deck(`stair-landing-${k}`, 'G1', 'rust', rect(a0, a1, v0, v1), y, 0.2, false), PAINT.grating))
+    const [id, l] = k === flights && last ? last : [`${pre}-landing-${k}`, land]
+    const [a0, a1] = north ? [u + inner, u + inner + l] : [u - inner - l, u - inner]
+    out.push(paint(deck(id, 'G1', 'rust', rect(a0, a1, v0, v1), y, 0.2, false), PAINT.grating))
     const line = lines[(k - 1) % 2]!
     const y0 = k === 1 ? PAVE : rise * (k - 1)
     const from = at3(north ? u - inner : u + inner, y0, line)
     const to = at3(north ? u + inner : u - inner, y, line)
-    const flight: Stair = { kind: 'stair', id: `stair-flight-${k}`, group: 'G1', role: 'rust', from, to, width: w, rails: false }
+    const flight: Stair = { kind: 'stair', id: `${pre}-flight-${k}`, group: 'G1', role: 'rust', from, to, width: w, rails: false }
     out.push(paint(flight, PAINT.crane))
   }
+  if (pre !== 'stair') return out
   // the ladder: from the top landing (south end) up the east side girder's outer face, 7 cm off it, to its top chord
   // (the walkway's handrail: a style runs the stiles on over it and down onto the walkway)
   const lu = u - inner - land / 2
@@ -400,7 +426,7 @@ export function flushFaces(parts: Part[]): string[] {
 const REQUIRED = [
   'girder-w', 'girder-e', 'end-frame-s', 'end-frame-n', 'girder-deck', 'trolley',
   ...LEGS.flatMap(([k]) => [`leg-${k}`, `truck-${k}`, `pad-${k}`]),
-  'sill-tie-s', 'sill-tie-n', 'cab-deck', 'cab', 'stair-ladder',
+  'sill-tie-s', 'sill-tie-n', 'cab-deck', 'cab', 'stair-ladder', 'ne-platform',
   'plaza', 'west-wall', 'east-bench',
 ]
 
