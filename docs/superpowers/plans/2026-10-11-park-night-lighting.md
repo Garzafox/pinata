@@ -433,7 +433,8 @@ test('the real park: about the real lamp count, a small string cluster, none in 
   const wet = (x: number, z: number) => park.water.some((w) => inside([x, z], w.ring))
   const ls = placeLights({ paths: park.paths, water: park.water, trees: park.trees, ground: () => 0, blocked: (x, z) => !inside([x, z], park.walk), forecourts: [] })
   const lamps = of(ls, 'path')
-  assert.ok(lamps.length >= 900 && lamps.length <= 1700, `${lamps.length} path lamps`)
+  // (inside the walkable ring only: ~800 at 24 m; the real park's ~1,500 also light roads and lots outside it)
+  assert.ok(lamps.length >= 700 && lamps.length <= 1700, `${lamps.length} path lamps`)
   assert.ok(of(ls, 'edge').length >= 100, `${of(ls, 'edge').length} edge markers`)
   const strings = of(ls, 'string').length
   assert.ok(strings >= 10 && strings <= 40, `${strings} string trees`)

@@ -239,7 +239,10 @@ export function poisson(rect: Rect, r: number, accept: (p: XZ) => boolean, rand:
 /** segments bucketed by a grid, for "is this point within a path's half-width" over thousands of segments */
 export class SegmentIndex {
   private cells = new Map<string, { a: XZ; b: XZ; pad: number }[]>()
-  constructor(private cell = 16) {}
+  private cell: number
+  constructor(cell = 16) {
+    this.cell = cell
+  }
   add(a: XZ, b: XZ, pad: number) {
     const s = { a, b, pad }
     const i0 = Math.floor((Math.min(a[0], b[0]) - pad) / this.cell)
@@ -267,7 +270,10 @@ export class SegmentIndex {
 /** polygons bucketed by their bounding boxes, for "is this point inside any building / pond" */
 export class RingIndex {
   private cells = new Map<string, Ring[]>()
-  constructor(private cell = 32) {}
+  private cell: number
+  constructor(cell = 32) {
+    this.cell = cell
+  }
   add(ring: Ring) {
     const b = bbox(ring)
     for (let j = Math.floor(b.z0 / this.cell); j <= Math.floor(b.z1 / this.cell); j++)
