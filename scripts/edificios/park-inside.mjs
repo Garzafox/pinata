@@ -7,6 +7,7 @@
 //     step: spawn[:out]   stands the gardener at the interior's spawn (facing in, or out)
 //           at:x,z[,yaw]  stands the gardener there (the park's ground or, in the zone, the walker's floor near y 0)
 //           tp:x,y,z      the same at a height (inside the zone only: a deeper floor)
+//           go:x,z[,ms]   walks the gardener to that point as a tap would (its goal), up to ms (default 8000)
 //           <key>:<ms> holds keys (w:2000, shift+w:1500), <key> taps one (e uses a spot, space jumps),
 //           wait:<ms>, shot:<file.png>, cam:cx,cy,cz,tx,ty,tz places the camera (building frame), in fly mode (F),
 //           which the next walking step leaves
@@ -29,6 +30,13 @@ await page.goto(`http://localhost:3003/prototype/parque?${query.slice(1)}`)
 await page.waitForFunction(() => window.__park && window.__gardener && window.__jardin && window.__landmarks, null, { timeout: 180000 })
 await page.waitForTimeout(6000)
 await page.keyboard.press('p')
+// (the landmark's near version and its interior built before the first step)
+await page
+  .waitForFunction((b) => {
+    const st = window.__landmarks[b]?.state()
+    return st && st.near && (!st.interior || st.interior.built)
+  }, b, { timeout: 60000 })
+  .catch(() => console.log('(the landmark or its interior is not built yet: its near range is 250 m, the interior 160 m)'))
 const origin = await page.evaluate((b) => window.__landmarks[b]?.state().origin, b)
 if (!origin) {
   console.log(`no landmark ${b} in the park`)
@@ -51,6 +59,21 @@ for (const step of steps) {
   const [k, v] = step.split(':')
   if (k === 'wait') await page.waitForTimeout(Number(v))
   else if (k === 'shot') await page.screenshot({ path: v })
+  else if (k === 'go') {
+    if (flying) {
+      await page.keyboard.press('f')
+      flying = false
+      await page.waitForTimeout(800)
+    }
+    const [x, z, ms = 8000] = v.split(',').map(Number)
+    const t0 = Date.now()
+    await page.evaluate(([o, x, z]) => void (window.__gardener.goal = window.__gardener.pos.clone().set(x + o[0], window.__gardener.pos.y, z + o[2])), [origin, x, z])
+    while (Date.now() - t0 < ms) {
+      await page.waitForTimeout(250)
+      const d = await page.evaluate(([o, x, z]) => Math.hypot(window.__gardener.pos.x - o[0] - x, window.__gardener.pos.z - o[2] - z), [origin, x, z])
+      if (d < 0.6) break
+    }
+  }
   else if (k === 'at' || k === 'tp' || k === 'spawn') {
     const sp = k === 'spawn' ? await page.evaluate((b) => window.__landmarks[b].state().interior?.spawn, b) : null
     const n = sp ? [...sp.at, sp.yaw + (v === 'out' ? Math.PI : 0)] : v.split(',').map(Number)
