@@ -78,6 +78,7 @@ export const PINATAS = [
   { key: 'tapir', label: 'Tapir', to: '/prototype/tapir' },
   { key: 'delfin', label: 'Delfín', to: '/prototype/delfin' },
   { key: 'arana', label: 'Araña', to: '/prototype/arana' },
+  { key: 'hormiguero', label: 'Oso hormiguero', to: '/prototype/hormiguero' },
   { key: 'linterna', label: 'Pez linterna', to: '/prototype/linterna' },
   { key: 'cobra', label: 'Cobra', to: '/prototype/cobra' },
   { key: 'morsa', label: 'Morsa', to: '/prototype/morsa' },
