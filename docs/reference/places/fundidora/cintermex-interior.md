@@ -108,3 +108,28 @@ The halls B–F are laid at 98.2 % of their widths so that all seven fit the she
 - **Halls:** grey walls and screed, a dark grey space frame overhead with light panels. Each event has its own floor:
   blue carpet in the expo and the tournament, a green carpet for the piñatas, orange courts, a checkered dance floor.
 - **Second level:** a deep red carpet, white walls, gold chandeliers in the Magno Salón.
+
+## In the park
+
+The interior is drawn inside the landmark in the park and walked in place of its solids (`interior/index.ts` `ROOMS`,
+`DOORS`).
+
+- **Rooms (13 boxes), each from the ground to about 12 m over the roof above it, inside the outer walls:**
+  - three for the convention centre's two levels: north of the facet, east of it, and one along the facet for the
+    lobby's cut corner;
+  - the Arcada;
+  - the park entrance's vestibule;
+  - each of the halls A–F;
+  - the south aisle;
+  - halls H and G.
+- **Doors (2):**
+  - **The red portal's doors.** These are 14 m wide, from the terrace's 1.0 m up to the 3.4 m transom. The box runs
+    through the exterior's glass doors and facet wall in front of the interior's own facet. A threshold slab carries the
+    lobby's floor 1 m out to the terrace's paving.
+  - **The park entrance at the Arcada's east end.** The exterior's dark granite block holds a vestibule at the podium's
+    3 m, with a 21 m-wide flight down to the Arcada through a 7 m doorway in its east end. Its doors are 7 m wide in the
+    block's east face, opening onto the podium and the stair up from the running track. Its floor meets the podium's
+    edge (u 162.7).
+- **The docks' service strip:** a solid block, v 84 … 89.25, behind the halls' north wall. With it the north façade
+  stays a wall from the north yard, where the exterior's own block gives way to the interior's parts. The halls are
+  83 m deep; the block is 94 m.

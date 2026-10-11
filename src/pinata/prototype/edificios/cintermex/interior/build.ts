@@ -17,7 +17,7 @@ import type { Spin } from '../../types'
 import { FACING, N } from '../info'
 import {
   ARC, AUXILIO, BAL, BALCONY, BOOTHS, BRIDGE, CAFE, CARTAS, CEIL_100, CEIL_2N, CEIL_AISLE, CEIL_BF, CEIL_GALLERY, CEIL_LOBBY, CEIL_MTY, CEIL_SALAS, COLUMNS, COL_N,
-  COL_S, DOOR, ENTRADA_A1, ENTRADA_A2, FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, HALLS, INFO, ISLAND, ISLANDS, LOBBY, PARTS, REGISTRO, RESTAURANTE, RIFA,
+  COL_S, DOOR, ENTRADA_A1, ENTRADA_A2, ESTE, FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, HALLS, INFO, ISLAND, ISLANDS, LOBBY, PARTS, REGISTRO, RESTAURANTE, RIFA,
   SALAS, SEATS, SPRING, STAGE, TIENDA, TRIVIA, VENDOR_BOOTHS, facetAt,
 } from './blueprint'
 import { DOWN, EU, EV, PROUD, UP, YAW, add, ball, block, dir, disc, flat, lathe, neg, part, picado, rightOf, rng, rod, upright } from './lay'
@@ -55,12 +55,13 @@ export function buildInterior(): InteriorBuilt {
     if (id.startsWith('ceiling-sala-')) return [ceil.bf, PAINT.ceiling]
     if (id === 'ceiling-aisle' || id === 'ceiling-gh') return [ceil.gh, id === 'ceiling-gh' ? PAINT.ceiling : PAINT.panel]
     if (id === 'ceiling-2n') return [ceil.n2, PAINT.panel]
+    if (id === 'ceiling-este') return [ceil.arcada, PAINT.panelGrey]
     return [ceil.rooms, PAINT.panel]
   }
   const boxOf = (id: string): Laid => {
     if (id.includes('lintel')) return [panel, id.startsWith('facet') ? PAINT.glass : id.startsWith('arc') ? PAINT.panelGrey : id.startsWith('gh') ? PAINT.hallWall : PAINT.panel]
     if (id === 'facet-door-transom') return [glass, PAINT.glass]
-    if (id.startsWith('n2-') || id.startsWith('servicios')) return [panel, id.startsWith('servicios') ? PAINT.hallWall : PAINT.panel]
+    if (id.startsWith('n2-') || id.startsWith('servicios') || id === 'andenes') return [panel, id.startsWith('n2-') ? PAINT.panel : PAINT.hallWall]
     if (id.startsWith('isla-fondo')) return [panel, PAINT.panel]
     if (id.startsWith('isla-lado')) return [paper, PAINT.steelGrey]
     if (id.startsWith('mostrador') || id.endsWith('mostrador') || id.startsWith('torneo-jueces') || id.startsWith('bazar') || id.startsWith('montaje-mostrador')) return [paper, PAINT.counter]
@@ -83,6 +84,8 @@ export function buildInterior(): InteriorBuilt {
     if (id.startsWith('ceiling-')) return ceilingOf(id)
     if (id === 'floor-vestibulo') return [ground, PAINT.stone]
     if (id === 'floor-expo') return [ground, PAINT.screed]
+    if (id === 'umbral-portal') return [ground, PAINT.stone]
+    if (id.startsWith('floor-este')) return [ground, PAINT.stoneDark]
     if (id === 'piso-2n') return [ground, PAINT.carpet2n]
     switch (p.kind) {
       case 'wall':
@@ -387,8 +390,16 @@ function arcada(paper: Sheet, trim: Sheet, inlay: Sheet, decal: Sheet, vault: Sh
   // the Arcada's banner on its east end, over the park entrance's doors; the halls' names over their entrances (over
   // the north balcony's rail where it runs in front), the aisle's halls over its openings, the cards' sign
   prints.quad({ text: 'CINTERMEX · LA ARCADA', sub: 'hoy: Expo Jardín Piñata · torneo de cartas · concierto · gala · graduación', size: [16, 6.4], board: '#c9302a', line: '#f2c535', ppm: 56, picado: ['#f2c535', '#3fae72', '#2f8fce', '#d9479b', '#f0a630', '#f3f1ea'] }, N(e - PROUD, 10.4, vc), rightOf(neg(EU)))
-  for (const dv of [-4.2, 0.6]) upright(trim, PAINT.black, [e - PROUD, vc + dv - 2], [e - PROUD, vc + dv + 2], FLOOR + 0.04, 3.2, neg(EU))
-  prints.quad({ text: 'ACCESO PARQUE FUNDIDORA', size: [7, 0.8], board: '#2f8a52', line: null }, N(e - PROUD, 4.0, vc - 1.8), rightOf(neg(EU)))
+  prints.quad({ text: 'ACCESO PARQUE FUNDIDORA', size: [7, 0.8], board: '#2f8a52', line: null }, N(e - PROUD, 5.7, (ESTE.door[0] + ESTE.door[1]) / 2), rightOf(neg(EU)))
+  // the park entrance's vestibule beyond: its name over the doors, palms either side of them, its lights, people
+  // coming in
+  prints.quad({ text: 'CINTERMEX', sub: 'Centro Internacional de Negocios Monterrey', size: [10, 2.2], board: '#2a2b30', ink: '#f3f1ea', line: null }, N(ESTE.u1 - 0.15 - PROUD, 8.5, (ESTE.s + ESTE.n) / 2), rightOf(neg(EU)))
+  for (const v of [ESTE.s + 1.4, ESTE.n - 1.4]) {
+    lathe(paper, PAINT.pot, [ESTE.u1 - 1.4, ESTE.floor, v], [[0, 0], [0.6, 0], [0.65, 0.9], [0, 0.9]], 10)
+    palm(paper, N(ESTE.u1 - 1.4, ESTE.floor, v), 1.0)
+  }
+  for (let u = ESTE.head + 1.5; u < ESTE.u1 - 1; u += 3) flat(vault, PAINT.lightPanel, u - 0.7, -17, u + 0.7, -10.5, ESTE.ceil - 0.04, true)
+  for (const [k, du, dv] of [[0, 157, -12], [1, 158.2, -15.4], [2, 160, -13.6], [3, 151.5, -9]] as [number, number, number][]) people.push({ at: N(du, k === 3 ? 1.3 : ESTE.floor + 0.04, dv), yaw: FACING(-1, 0.1 * k), seed: 1500 + k, pose: k === 2 ? 'kid' : 'stand' })
   for (const h of HALLS)
     h.doors.forEach(([d0, d1], i) => {
       const name = h.key === 'A' ? `SALA A${i + 1}` : h.name.toUpperCase()

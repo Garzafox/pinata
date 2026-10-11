@@ -7,13 +7,14 @@
 // aisle H's bazaar and G's graduation (docs/reference/places/fundidora/cintermex-interior.md). The parts are
 // ./blueprint's, the build ./build's and ./uses'; the spots are the things to do in each.
 import type { V3 } from '../../kit/parts'
-import type { BuildingInterior, Spot } from '../../interior/types'
-import { FACING, N, P } from '../info'
+import type { BuildingInterior, InteriorBox, Spot } from '../../interior/types'
+import { FACING, N, P, YAW_U } from '../info'
 import {
-  ARC, AUXILIO, BAL, BOOTHS, BRIDGE, CAFE, CARTAS, FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, INFO, N2, PARTS, PISO2, REGISTRO, RESTAURANTE, RIFA, S100, SEATS,
+  AISLE, ARC, AUXILIO, BAL, CONV_E, DOOR, ESTE, FD, GH, HALLS, HALLS_N, LOBBY, BOOTHS, BRIDGE, CAFE, CARTAS, FEATURE, FI, FL, FLOOR, FLOOR_CONV, GAL, INFO, N2, PARTS, PISO2, REGISTRO, RESTAURANTE, RIFA, S100, SEATS,
   STAGE, STAIR2, TRIVIA, VENDOR_BOOTHS, facetAt,
 } from './blueprint'
 import { buildInterior } from './build'
+import { yawAlong } from './frame'
 
 const at = (u: number, y: number, v: number): V3 => N(u, y, v)
 /** the gardener's yaw facing the plan direction (du, dv) (it faces (cos yaw, 0, −sin yaw)) */
@@ -29,9 +30,40 @@ const booth = (id: string): { at: V3; yaw: number } => {
 const [du, dv] = facetAt(FL / 2, 1.0)
 const [su, sv] = facetAt(FL / 2, 2.4)
 const [cu, cv] = facetAt(FL / 2, 1.2)
+/** the facet's west end's v, its south end's u */
+const FA_V = facetAt(0, 0)[1]
+const FB_U = facetAt(FL, 0)[0]
 /** the middle of the whole plan (the halls' 273 m and the convention centre's 218 m), under the drone */
 const MID = at(12, 0, -25)
 const BAND_N = N2.band.n
+
+// ── in the park (../../interior/types.ts `rooms`, `doors`) ──────────────────────────────────────────────────────────
+
+/** a box on the plan rectangle u0…u1 × v0…v1 (its walls' lines), from y0 to y1 */
+const room = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number): InteriorBox => ({
+  at: N((u0 + u1) / 2, y0, (v0 + v1) / 2), yaw: YAW_U, size: [u1 - u0, y1 - y0, v1 - v0],
+})
+/** the rooms, each from the ground to about 12 m over the exterior's roof above it, inside its outer walls: the
+ *  convention centre (both levels: north of the facet, east of it, and a box along the facet for the lobby's cut
+ *  corner), the Arcada and the park entrance's vestibule in the granite block, each hall, the aisle, halls H and G */
+const [fu, fv] = facetAt(FL / 2, 6)
+const ROOMS: InteriorBox[] = [
+  room(LOBBY.u0, FA_V, CONV_E, N2.band.n, 0, 33),
+  room(FB_U, LOBBY.v0, CONV_E, FA_V, 0, 33),
+  { at: N(fu, 0, fv), yaw: yawAlong(...FD), size: [FL, 33, 12] },
+  room(ARC.w - 0.15, ARC.s - 0.15, ARC.e, ARC.n + 0.15, 0, 37),
+  room(ARC.e, ESTE.s - 0.15, ESTE.u1 + 0.15, ESTE.n + 0.15, 0, 29),
+  ...HALLS.map((h) => room(h.u0, h.key === 'A' ? -4.0 : ARC.n + 0.15, h.u1, HALLS_N, 0, 27)),
+  room(AISLE.u0, AISLE.s, AISLE.u1, ARC.s - 0.15, 0, 22),
+  room(GH.H[0], GH.s, GH.G[1], GH.n, 0, 25),
+]
+/** the doors: the red portal's (14 m of doors on the facet, from the terrace up, through the exterior's glass and its
+ *  facet wall in front of ours) and the park entrance's (7 m in the granite block's east face, from the podium up) */
+const [pu, pv] = facetAt(FL / 2, -0.7)
+const DOORS: InteriorBox[] = [
+  { at: N(pu, FLOOR_CONV + 0.02, pv), yaw: yawAlong(...FD), size: [DOOR.d1 - DOOR.d0, DOOR.top - FLOOR_CONV - 0.02, 2.2] },
+  { at: N(ESTE.u1 + 0.5, ESTE.floor + 0.02, (ESTE.door[0] + ESTE.door[1]) / 2), yaw: YAW_U, size: [2.2, 3.2 - 0.02, ESTE.door[1] - ESTE.door[0]] },
+]
 
 const spots: Spot[] = [
   // the convention centre
@@ -47,6 +79,7 @@ const spots: Spot[] = [
   { id: 'cartas-mesas', kind: 'game', at: at((CARTAS.u[0]! + CARTAS.u[1]!) / 2, FLOOR, (CARTAS.v[0]! + CARTAS.v[1]!) / 2), label: 'Mesas de batalla de cartas', does: 'Sit down to a practice card battle against another collector, before the Arena', r: 2.5 },
   { id: 'escalera-balcon', kind: 'door', at: at(-29.15, FLOOR, -7.4), yaw: FACING(0, -1), label: 'Escalera al balcón', does: 'Climb to the Arcada’s balconies and the red bridge', r: 1.8 },
   { id: 'puente-rojo', kind: 'activity', at: at((BRIDGE[0] + BRIDGE[1]) / 2, 6.0, (BAL.s[1] + BAL.n[0]) / 2), label: 'El puente rojo', does: 'Look out along the Arcada from the bridge: spot where the star piñata is turning', r: 2.5 },
+  { id: 'acceso-parque', kind: 'door', at: at(ESTE.u1 - 2, ESTE.floor, (ESTE.door[0] + ESTE.door[1]) / 2), yaw: FACING(1, 0), label: 'Acceso Parque Fundidora', does: 'The park entrance under the granite block: out to the podium, its fountain trough and the running track', r: 3 },
   { id: 'restaurante', kind: 'vendor', at: at((RESTAURANTE.u0 + RESTAURANTE.u1) / 2 - 2, FLOOR, ARC.s + 2.4), yaw: FACING(0, -1), label: 'Restaurante La Arcada 1200', does: 'Order cabrito and an agua fresca: a full meal restores all your stamina', r: 2.5 },
   { id: 'auxilio', kind: 'npc', at: at(AUXILIO.u, FLOOR, AUXILIO.v - 2.0), yaw: FACING(0, 1), label: 'Primeros auxilios', does: 'Get patched up after a fall, or mend a piñata after a rough battle', r: 2 },
   // Salas A1 + A2: the Expo Jardín Piñata
@@ -87,6 +120,8 @@ const interior: BuildingInterior = {
     drone: { cam: [MID[0], 470, MID[2] + 2], target: MID },
   },
   spots,
+  rooms: ROOMS,
+  doors: DOORS,
   build: buildInterior,
 }
 

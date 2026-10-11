@@ -29,7 +29,7 @@ import { N, YAW_U } from '../info'
 import { box, deck, drum, flight, post, rect, run, upper, wall, yawAlong } from './frame'
 import {
   A_SOUTH_W, AISLE, ARC, AUXILIO, BAL, BALCONY, BAZAR, BOOTHS, BRIDGE, CAFE, CANCHA, CARTAS, CEIL_100, CEIL_2N, CEIL_AISLE, CEIL_GALLERY, CEIL_GH,
-  CEIL_LOBBY, CEIL_MTY, CEIL_T, COLUMNS, COL_N, COL_S, CONCIERTO, CONV_E, DOOR, EAST, ENTRADA_TOP, FA, FB, FD, FEATURE, FL, FLOOR, FLOOR_CONV, GAL,
+  CEIL_LOBBY, CEIL_MTY, CEIL_T, COLUMNS, COL_N, COL_S, CONCIERTO, CONV_E, DOOR, EAST, ENTRADA_TOP, ESTE, FA, FB, FD, FEATURE, FL, FLOOR, FLOOR_CONV, GAL,
   GH, GIGANTES, GRADUACION, HALLS, HALLS_N, INFO, ISLAND, ISLANDS, LOBBY, MONTAJE, MTY, N2, PISO2, PISO2_T, REGISTRO, RESTAURANTE, RIFA, S100, SALAS,
   SEATS, SPRING, STAGE, STAIR2, T, TIENDA, TORNEO, TRIVIA, facetAt, s100Door,
 } from './plan'
@@ -82,6 +82,8 @@ function lobby(): Part[] {
       FA, [L.u0, L.v1], [GAL.w, L.v1], [GAL.w, GAL.head], [GAL.e, GAL.head], [GAL.e, S100.v0 + S100.n * S100.step], [S100.u1, S100.v0 + S100.n * S100.step],
       [S100.u1, S100.v0], [GAL.e, S100.v0], [GAL.e, L.v1], [L.u1, L.v1], [L.u1, MTY.v1], [MTY.u2 + T / 2, MTY.v1], [MTY.u2 + T / 2, L.v0], FB,
     ], FLOOR_CONV, FLOOR_CONV),
+    // the threshold under the portal's doors, out to the terrace's paving (the exterior's, a metre out)
+    deck('umbral-portal', 'I1', 'concrete', [facetAt(DOOR.d0, 0), facetAt(DOOR.d1, 0), facetAt(DOOR.d1, -1.0), facetAt(DOOR.d0, -1.0)], FLOOR_CONV, FLOOR_CONV),
     // the registration desk (a long counter facing north, staff behind it) and its backdrop
     box('registro-mostrador', 'I1', 'white', [R.u0, R.v - 0.45, R.u1, R.v + 0.45], FLOOR_CONV, 1.05),
     wall('registro-muro', 'I1', 'accent', [R.u0 - 1, R.v - 3.2], [R.u1 + 1, R.v - 3.2], FLOOR_CONV + 4.2, 0.25),
@@ -125,7 +127,7 @@ function arcada(): Part[] {
     ...run('arc-s', 'I3', 'white', 'u', a.s, GAL.e, a.e + T / 2, AISLE.open, SPRING, CEIL_AISLE + CEIL_T),
     wall('arc-glass-w', 'I3', 'glass', [a.w, a.s - T / 2], [a.w, A_SOUTH_W + T / 2], SPRING),
     // the east end, at the park entrance
-    wall('arc-este', 'I3', 'white', [a.e, a.s - T / 2], [a.e, a.n + T / 2], SPRING),
+    ...run('arc-este', 'I3', 'white', 'v', a.e, a.s - T / 2, a.n + T / 2, [ESTE.door], SPRING, FLOOR + 4.9),
     // Sala A1's south wall on the west court; the halls' south wall along the Arcada, with each hall's entrances
     wall('salas-s-w', 'I4', 'white', [SALAS.w - T / 2, A_SOUTH_W], [a.w, A_SOUTH_W], CEIL_LOBBY - 1),
     ...run('arc-n', 'I3', 'white', 'u', a.n, a.w, a.e + T / 2, HALLS.flatMap((h) => h.doors), SPRING, ENTRADA_TOP),
@@ -162,6 +164,18 @@ function arcada(): Part[] {
       const t: Truss = { kind: 'truss', id: `col-${side}-${u}`, group: 'I3', role: 'accent', from: N(u, FLOOR, v), to: N(u, SPRING, v), width: 0.9, depth: 0.6, yaw: YAW_U }
       out.push(t)
     }
+  // the park entrance's vestibule in the granite block: its walls, the doors out to the podium, its floor at the
+  // podium's height and the threshold out to it, the broad flight down to the Arcada's floor, its ceiling
+  const EH = ESTE.ceil + CEIL_T
+  out.push(
+    wall('este-n', 'I3', 'steel', [a.e, ESTE.n], [ESTE.u1 + T / 2, ESTE.n], EH),
+    wall('este-s', 'I3', 'steel', [a.e, ESTE.s], [ESTE.u1 + T / 2, ESTE.s], EH),
+    ...run('este-e', 'I3', 'steel', 'v', ESTE.u1, ESTE.s, ESTE.n, [ESTE.door], EH, ESTE.floor + 3.2),
+    deck('floor-este', 'I3', 'concrete', rect(ESTE.head, ESTE.s, ESTE.podium, ESTE.n), ESTE.floor, ESTE.floor),
+    deck('floor-este-pie', 'I3', 'concrete', rect(a.e, ESTE.s, ESTE.foot, ESTE.n), FLOOR, FLOOR),
+    flight('stair-este', 'I3', 'concrete', [ESTE.foot, FLOOR, (ESTE.s + ESTE.n) / 2], [ESTE.head, ESTE.floor, (ESTE.s + ESTE.n) / 2], ESTE.n - ESTE.s - 0.8),
+    deck('ceiling-este', 'I3', 'white', rect(a.e, ESTE.s, ESTE.u1, ESTE.n), EH, CEIL_T),
+  )
   // red benches along the south wall
   for (const u of [-54, -46, -38, -10, 22, 70, 104, 138]) out.push(box(`banca-arc-${u}`, 'I3', 'accent', [u - 1.5, ARC.s + 0.5, u + 1.5, ARC.s + 1.05], FLOOR, 0.45))
   return out
@@ -174,6 +188,10 @@ function halls(): Part[] {
     wall('salas-w', 'I4', 'white', [SALAS.w, A_SOUTH_W], [SALAS.w, HALLS_N + T / 2], CEIL_LOBBY - 1),
     wall('salas-n-a', 'I4', 'white', [SALAS.w - T / 2, HALLS_N], [SALAS.e, HALLS_N], CEIL_LOBBY - 1),
     wall('salas-n-bf', 'I4', 'white', [SALAS.e, HALLS_N], [EAST + T / 2, HALLS_N], 9.3),
+    // the docks' service strip behind the halls' north wall, out to the exterior's north face (the halls are 83 m deep,
+    // the block 94): solid, so the façade stays a wall from the north yard in the park, where the exterior's own block
+    // gives way to the interior's parts
+    box('andenes', 'I4', 'grey', [SALAS.w, HALLS_N + T / 2, EAST, 89.25], 0, 9.3),
   ]
   for (const h of HALLS) {
     const top = h.ceil + CEIL_T
@@ -400,7 +418,7 @@ export const PARTS: Part[] = joinRails(openRails(joinWalkways([...lobby(), ...ga
 const REQUIRED = [
   'facet-w', 'facet-e', 'facet-door-transom', 'floor-vestibulo', 'ceiling-lobby', 'registro-mostrador', 'stair-2n',
   'gal-w', 'gal-e-0', 'ceiling-gallery', 'stair-arcada', 'info-mostrador',
-  'arc-glass-w', 'arc-este', 'floor-expo', 'balcony-s', 'balcony-n', 'bridge-arcada', 'stair-balcony', 'cafe-techo', 'restaurante-barra', 'auxilio',
+  'arc-glass-w', 'arc-este-0', 'stair-este', 'floor-este', 'umbral-portal', 'floor-expo', 'balcony-s', 'balcony-n', 'bridge-arcada', 'stair-balcony', 'cafe-techo', 'restaurante-barra', 'auxilio',
   'salas-w', 'salas-n-a', 'salas-n-bf', 'ceiling-sala-A', 'ceiling-sala-B', 'ceiling-sala-F', 'arc-n-lintel-0', 'arc-n-lintel-6',
   'feature-dais', 'stage', 'stage-fondo', 'rifa-poste', 'trivia-mostrador',
   'torneo-mesa-0-0', 'concierto-escenario', 'gigante-plinto-0', 'cancha-grada-0', 'ceiling-aisle', 'ceiling-gh', 'bazar-puesto-0-0', 'graduacion-escenario',

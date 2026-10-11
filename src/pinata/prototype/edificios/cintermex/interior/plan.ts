@@ -88,6 +88,11 @@ export const ENTRADA_TOP = FLOOR + 4.9
 export const AISLE = { u0: 36.8, u1: EAST, s: -29.35, n: ARC.s, open: [[84, 94], [123, 133]] as [number, number][] }
 export const GH = { s: -97.4, n: AISLE.s, H: [69.6, 109] as [number, number], G: [109, EAST] as [number, number], doorH: [86, 92] as [number, number], doorG: [125, 131] as [number, number] }
 
+/** the park entrance at the Arcada's east end: a vestibule inside the dark granite block (u 148.7 … 163, v −26 … −3.8),
+ *  its floor at the podium's 3 m (the park's stair comes up to it), a broad flight down to the Arcada through a doorway
+ *  in its east end, its doors in the block's east face */
+export const ESTE = { u1: 162.5, s: -25.5, n: -4.3, door: [-17.25, -10.25] as [number, number], floor: 3.0, foot: 149.4, head: 154.4, ceil: 14.0, podium: 162.7 }
+
 /** the red lattice columns along the Arcada's walls, in pairs across it (u), clear of the doorways either side */
 const CLEAR_N = [...HALLS.flatMap((h) => h.doors)]
 const CLEAR_S: [number, number][] = [[GAL.w, GAL.e], ...AISLE.open]
