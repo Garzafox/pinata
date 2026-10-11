@@ -25,7 +25,7 @@
 //                         one (a leg, a girder, an arm) is a solid cuboid, as a beam is
 // beam                    a solid cuboid along the member; an inclined one's ends are cut square to the plumb line, so
 //                         its lower corners don't poke into what it climbs into
-// pipe                    a capsule per run; a thin one low over the ground (a chain) a fence under it, as a rail
+// pipe                    a capsule per run; a thin one low over its floor (a chain, a handrail) a fence under it, as a rail
 // canopy                  its sheet's hull (thickened), and its posts
 // sign, flags             nothing (up on the walls, out of reach)
 // The stage's ground is one wide slab at y 0, fenced at the stage's edge.
@@ -55,7 +55,8 @@ const LOW_TOP = 2
  *  (m) is a sill the body steps over: not a collider (a thin box underfoot snags the capsule's round foot, and the
  *  controller won't step up onto one too thin to stand on) */
 const SILL = 0.35
-/** a pipe this thin (m, radius) whose top is no higher than LOW_PIPE over the ground is a chain or a rope: a barrier */
+/** a pipe this thin (m, radius) whose top is no higher than LOW_PIPE over its floor (the ground, a deck or a flight under
+ *  it) is a chain, a rope or a handrail: a barrier */
 const THIN_PIPE = 0.1
 /** how deep a deck's floor is (m): under it, a deeper deck is a solid block */
 const DECK_TOP = 0.3
@@ -448,6 +449,29 @@ function stair(p: Extract<Part, { kind: 'stair' }>, out: ColliderSpec[], stairs:
   }
 }
 
+/** the floor a point stands over (its height, or null over none): the highest under it (5 cm of slack) of the ground at
+ *  y 0, a deck (its edge give or take 0.3 m) and a flight's treads (beside it by as much: its handrails stand off it) */
+function floorsOf(parts: readonly Part[]) {
+  const decks = parts.filter((p): p is Extract<Part, { kind: 'deck' }> => p.kind === 'deck')
+  const stairs = parts.filter((p): p is Extract<Part, { kind: 'stair' }> => p.kind === 'stair')
+  return (q: V3): number | null => {
+    let best = q[1] >= -0.05 ? 0 : -Infinity
+    for (const d of decks) if (d.y <= q[1] + 0.05 && d.y > best && polyDist(d.outline, q[0], q[2]) <= 0.3) best = d.y
+    for (const s of stairs) {
+      const dx = s.to[0] - s.from[0]
+      const dz = s.to[2] - s.from[2]
+      const l = Math.hypot(dx, dz)
+      if (l < 0.01) continue
+      const t = ((q[0] - s.from[0]) * dx + (q[2] - s.from[2]) * dz) / l
+      const off = Math.abs((q[0] - s.from[0]) * dz - (q[2] - s.from[2]) * dx) / l
+      if (t < -0.05 || t > l + 0.05 || off > s.width / 2 + 0.3) continue
+      const y = s.from[1] + ((s.to[1] - s.from[1]) * Math.max(0, Math.min(l, t))) / l
+      if (y <= q[1] + 0.05 && y > best) best = y
+    }
+    return best === -Infinity ? null : best
+  }
+}
+
 /**
  * The colliders for a blueprint's parts, the flights, the rooms. `stage` (default true): the stage's own ground, a flat
  * slab at y 0 fenced at REACH; a page that brings its own ground (the park's, ../zone.ts) passes false.
@@ -458,6 +482,7 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
   const rooms: Room[] = []
   const reach = reachOf(parts)
   const decks = parts.filter((d): d is Extract<Part, { kind: 'deck' }> => d.kind === 'deck')
+  const floorUnder = floorsOf(parts)
   // the stage's ground, a slab under y 0 out past REACH, and a fence round its edge
   if (stage) {
     out.push(box('ground', 'floor', [0, -1, 0], yawAxes(0), [REACH + 5, 1, REACH + 5]))
@@ -544,17 +569,32 @@ export function collidersFor(parts: readonly Part[], { stage = true }: { stage?:
         break
       case 'pipe': {
         const pts = p.closed ? [...p.points, p.points[0]!] : p.points
-        // (a thin run low over the ground, a chain slung between bollards, is a barrier: the body can't pass under it and
-        // would step, or perch its round foot, onto it; a fence under it, RAIL_H tall, as a deck's rail)
-        const low = p.r <= THIN_PIPE && Math.max(...pts.map((q) => q[1])) + p.r <= LOW_PIPE
+        // (a thin run low over its floor, a chain slung between bollards or a flight's handrail, is a barrier: the body
+        // can't pass under it and would step, or perch its round foot, onto it; a fence under it, RAIL_H tall over the
+        // floor under each end, as a deck's rail. Its floor is the nearest under it: the ground, a deck or a flight, so a
+        // handrail on a flight dug below ground fences that flight, not the ground over it)
+        const floors = pts.map((q) => floorUnder(q))
+        const low = p.r <= THIN_PIPE && pts.every((q, i) => floors[i] !== null && q[1] + p.r - floors[i]! <= LOW_PIPE)
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1]!
           const b = pts[i]!
           const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
           if (len < 0.01) continue
           if (low) {
-            const f = fence(p.id, 'rail', [a[0], a[2]], [b[0], b[2]], 0, RAIL_H, RAIL_THICK)
-            if (f) out.push(f)
+            const [fa, fb] = [floors[i - 1]!, floors[i]!]
+            if (Math.abs(fb - fa) < 0.01) {
+              const f = fence(p.id, 'rail', [a[0], a[2]], [b[0], b[2]], fa, fa + RAIL_H, RAIL_THICK)
+              if (f) out.push(f)
+            } else if (Math.hypot(b[0] - a[0], b[2] - a[2]) >= 0.05) {
+              // (over a flight: a slab leaning with it, from the floor under each end to over it, as tall as a flight's
+              // own rail fence on that pitch, ./stair)
+              const l = Math.hypot(b[0] - a[0], b[2] - a[2])
+              const h = RAIL_H + 0.35 * (Math.hypot(l, fb - fa) / l - 1) + 0.1
+              const side: V3 = [(-(b[2] - a[2]) / l) * (RAIL_THICK / 2), 0, ((b[0] - a[0]) / l) * (RAIL_THICK / 2)]
+              const f: V3[] = []
+              for (const [e, y] of [[a, fa], [b, fb]] as const) for (const s of [-1, 1]) for (const t of [0, h]) f.push(add([e[0], y + t, e[2]], side, s))
+              out.push(hull(p.id, 'rail', f))
+            }
             continue
           }
           const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
