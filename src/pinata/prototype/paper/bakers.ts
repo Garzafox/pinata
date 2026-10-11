@@ -9,6 +9,7 @@ import { buildBurro } from '../burro/burro'
 import { buildCamello } from '../camello/camello'
 import { buildCabra } from '../cabra/cabra'
 import { buildAlacran } from '../alacran/alacran'
+import { buildCangrejo } from '../cangrejo/cangrejo'
 import { buildCanguro } from '../canguro/canguro'
 import { buildCaballo } from '../caballo/caballo'
 import { buildCarnero } from '../carnero/carnero'
@@ -116,6 +117,7 @@ export const bakers = {
   camello: { build: buildCamello } satisfies Baker<Parameters<typeof buildCamello>, ReturnType<typeof buildCamello>>,
   cabra: { build: buildCabra } satisfies Baker<Parameters<typeof buildCabra>, ReturnType<typeof buildCabra>>,
   alacran: { build: buildAlacran } satisfies Baker<Parameters<typeof buildAlacran>, ReturnType<typeof buildAlacran>>,
+  cangrejo: { build: buildCangrejo } satisfies Baker<Parameters<typeof buildCangrejo>, ReturnType<typeof buildCangrejo>>,
   ardilla: { build: buildArdilla } satisfies Baker<Parameters<typeof buildArdilla>, ReturnType<typeof buildArdilla>>,
   vestidor: { build: buildVestidor } satisfies Baker<Parameters<typeof buildVestidor>, ReturnType<typeof buildVestidor>>,
   armadillo: { build: buildArmadillo } satisfies Baker<Parameters<typeof buildArmadillo>, ReturnType<typeof buildArmadillo>>,
