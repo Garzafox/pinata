@@ -54,6 +54,7 @@ import { buildFox, type Fox } from '../pretztail/fox'
 import { packFox } from '../pretztail/foxBake'
 import { buildVestidor } from '../vestidor/build'
 import { buildLoro } from '../loro/loro'
+import { buildPaloma } from '../paloma/paloma'
 import type { Baker } from './bake'
 
 export const bakers = {
@@ -108,6 +109,7 @@ export const bakers = {
   armadillo: { build: buildArmadillo } satisfies Baker<Parameters<typeof buildArmadillo>, ReturnType<typeof buildArmadillo>>,
   // the strips are an InstancedMesh with a custom material: ship their data (the page rebuilds them, see UNPACK in ./bake)
   loro: { build: buildLoro } satisfies Baker<Parameters<typeof buildLoro>, ReturnType<typeof buildLoro>>,
+  paloma: { build: buildPaloma } satisfies Baker<Parameters<typeof buildPaloma>, ReturnType<typeof buildPaloma>>,
   iguana: { build: buildIguana } satisfies Baker<Parameters<typeof buildIguana>, ReturnType<typeof buildIguana>>,
   fox: { build: buildFox, pack: packFox } satisfies Baker<Parameters<typeof buildFox>, Fox>,
 }
