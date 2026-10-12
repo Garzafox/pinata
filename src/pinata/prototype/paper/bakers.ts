@@ -82,6 +82,7 @@ import { buildPerezoso } from '../perezoso/perezoso'
 import { buildHormiguero } from '../hormiguero/hormiguero'
 import { buildCobra } from '../cobra/cobra'
 import { buildLinterna } from '../linterna/linterna'
+import { buildQuetzal } from '../quetzal/quetzal'
 import type { Baker } from './bake'
 
 export const bakers = {
@@ -166,6 +167,7 @@ export const bakers = {
   hormiguero: { build: buildHormiguero } satisfies Baker<Parameters<typeof buildHormiguero>, ReturnType<typeof buildHormiguero>>,
   cobra: { build: buildCobra } satisfies Baker<Parameters<typeof buildCobra>, ReturnType<typeof buildCobra>>,
   morsa: { build: buildMorsa } satisfies Baker<Parameters<typeof buildMorsa>, ReturnType<typeof buildMorsa>>,
+  quetzal: { build: buildQuetzal } satisfies Baker<Parameters<typeof buildQuetzal>, ReturnType<typeof buildQuetzal>>,
 }
 
 export type BakerName = keyof typeof bakers

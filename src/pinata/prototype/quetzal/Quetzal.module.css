@@ -1,0 +1,5 @@
+/* PROTOTYPE — el quetzal page (see QuetzalStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}
