@@ -126,17 +126,22 @@ uniform float uNight;
 attribute float aOn;
 varying vec3 vBulb;
 varying float vLit;
+varying float vFar;
 #include <fog_pars_vertex>
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   vLit = smoothstep(aOn, aOn + 0.04, uNight);
   vBulb = color;
+  float dist = -mvPosition.z;
   #ifdef LANTERN
     float floorPx = 2.0;
+    vFar = 1.0;
   #else
-    float floorPx = 4.0;
+    // far off a bulb shrinks toward 1.5 px and dims, so a cluster seen from the sky glows instead of saturating
+    float floorPx = mix(4.0, 1.5, smoothstep(60.0, 300.0, dist));
+    vFar = mix(1.0, 0.35, smoothstep(80.0, 400.0, dist));
   #endif
-  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, floorPx, 48.0) * step(0.001, vLit);
+  gl_PointSize = clamp(uSize * uScale / dist, floorPx, 48.0) * step(0.001, vLit);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -144,6 +149,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 varying vec3 vBulb;
 varying float vLit;
+varying float vFar;
 #include <fog_pars_fragment>
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
@@ -156,15 +162,28 @@ void main() {
   #else
     // a bright core and a soft halo falling off to the sprite's edge
     float r = length(q);
-    float core = 1.0 - smoothstep(0.0, 0.55, r);
+    float core = 1.0 - smoothstep(0.0, 0.4, r);
     float halo = exp(-4.0 * r * r);
     alpha = clamp(core + 0.6 * halo, 0.0, 1.0);
     if (r > 1.0 || alpha < 0.04) discard;
-    vec3 c = vBulb * mix(1.0, 3.0, core);
+    // the core clips toward gold, the halo keeps the bulb's own colour
+    vec3 c = vBulb * mix(1.0, 1.5, core) * mix(vec3(1.0), vec3(1.0, 0.82, 0.5), core) * vFar;
   #endif
   gl_FragColor = vec4(c * vLit, alpha);
   #include <colorspace_fragment>
-  #include <fog_fragment>
+  #ifdef LANTERN
+    #include <fog_fragment>
+  #else
+    // the bulbs add light, so fog takes light away (1 - fog) instead of mixing toward the fog colour
+    #ifdef USE_FOG
+      #ifdef FOG_EXP2
+        float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+      #else
+        float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+      #endif
+      gl_FragColor.rgb *= 1.0 - fogFactor;
+    #endif
+  #endif
 }
 `
 
