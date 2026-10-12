@@ -100,7 +100,7 @@ const directions = (A.directions ?? []).length
   : [
       'A: the real animal, its true proportions from the reference photos',
       'B: a toy (a big head, short legs, a round body)',
-      'C: a third BODY PLAN, not A with a tweak: another real breed, subspecies or close species with its own build, or a clearly different proportion family; the fiesta look belongs to its palette, not its shape',
+      'C: a third BODY PLAN of the SAME animal, not A with a tweak and not a cousin species: another real breed, subspecies, sex or build of it, or a clearly different proportion family, still that animal at a glance; the fiesta look belongs to its palette, not its shape',
     ]
 
 const deliverables = kind === 'variants'

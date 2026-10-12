@@ -69,10 +69,13 @@ changing anything; this file is the short version.
       `http://localhost:3003/prototype/<name>?variant=B`, each with its one-line idea), comparison `sheets` and
       `knownIssues`.
     - **Three different bodies, not one body three times**: A the real animal, B a toy (big head, short legs, round
-      body), C a third body plan (another breed, subspecies or close species with its own build, or a clearly
-      different proportion family). Never brief C as "A's shape with…" (prouder, a longer neck, streamers): the user
-      found A and C too similar on most animals. The fiesta look belongs to the palette, which fits any shape. Each
-      shape must read as a different model in silhouette on the side-view sheet at thumbnail size.
+      body), C a third body plan that is still the SAME animal (another breed, subspecies, sex or build of it, or a
+      clearly different proportion family). Never brief C as "A's shape with…" (prouder, a longer neck, streamers):
+      the user found A and C too similar on most animals. Never brief C as a cousin species either: the user dropped
+      every C that was another animal (muskox for the bison, frigatebird for the booby, echidna for the platypus:
+      "looks like another animal") and kept the ones that still read as it (harpy eagle, bumblebee). The fiesta look
+      belongs to the palette, which fits any shape. Each shape must read as a different model in silhouette on the
+      side-view sheet at thumbnail size.
     - Shape and colours are separate (`?palette=`): `?variant=B&palette=C` shows B's shape in C's colours, and the
       mix sheet shows every pairing. The user usually picks this way (koi, cascabel, oso, xolo, pato).
     - Every switch the user chooses with (`?variant=`, `?palette=`, `?stage=`) also has a menu in the animation
