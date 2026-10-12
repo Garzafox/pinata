@@ -6,8 +6,15 @@
 // fruit, and the gardener fells, breaks or shakes them, from the animation panel on the right (or a tap on a tree).
 import { useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
+import * as THREE from 'three'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate } from '@tanstack/react-router'
+import { Cielo } from '../cielo/Cielo'
+import { useDayClock } from '../cielo/clock'
+import type { NightLook } from '../cielo/uniforms'
+import { BULB_LOOKS, type BulbKey } from '../parque/night/bulbs'
+import { NocheFrame } from '../parque/night/NocheFrame'
+import { StageNight } from '../parque/night/StageNight'
 import { DebugHandle, Horizon, Lights } from '../jardin/common'
 import { Gardener, newGardener } from '../jardin/gardener'
 import { leafMaterial } from '../jardin/leafGround'
@@ -25,6 +32,7 @@ import s from './Arboles.module.css'
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
 
 /** where each kind stands, along x (m), spaced for their crowns */
+const STAGE = { pos: new THREE.Vector3(0, 0, 0) }
 const SPOT: Record<TreeKind, [number, number]> = { sabino: [-9, -1], encino: [-3, 0], anacahuita: [2.5, 1], paloVerde: [7, 0] }
 
 interface Loaded {
@@ -76,7 +84,8 @@ function useVariant(key: VariantKey) {
   return state
 }
 
-export function Arboles({ variant, pieces = false, action = 'alive' }: { variant: VariantKey; pieces?: boolean; action?: Action }) {
+export function Arboles({ variant, pieces = false, action = 'alive', time, lights, night }: { variant: VariantKey; pieces?: boolean; action?: Action; time?: number; lights?: BulbKey; night?: NightLook }) {
+  const clock = useDayClock(time ?? 12)
   const { loaded, error } = useVariant(variant)
   const field = useMemo(() => new Heightfield(), [])
   const leaf = useMemo(() => leafMaterial('B'), [])
@@ -93,7 +102,7 @@ export function Arboles({ variant, pieces = false, action = 'alive' }: { variant
   const live = isLive(variant)
   const navigate = useNavigate()
   const i = VARIANTS.indexOf(variant)
-  const to = (v: VariantKey, a: Action) => navigate({ to: '/prototype/arboles', search: { variant: v, action: a, pieces }, replace: true })
+  const to = (v: VariantKey, a: Action) => navigate({ to: '/prototype/arboles', search: { variant: v, action: a, pieces, time, lights, night }, replace: true })
   const go = (d: number) => to(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length]!, action)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -107,7 +116,9 @@ export function Arboles({ variant, pieces = false, action = 'alive' }: { variant
   return (
     <div className={s.page}>
       <Canvas flat shadows camera={{ position: [0, 6.5, 27], fov: 42, near: 0.1, far: 1500 }}>
-        <Lights shadows />
+        {time === undefined ? <Lights shadows /> : <Cielo follow={STAGE} time={clock} look={night ?? 'photo'} />}
+        <NocheFrame />
+        {lights && loaded && <StageNight trees={loaded.trees} spots={SPOT} look={lights} />}
         <Horizon />
         <mesh geometry={skirt} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
         <mesh geometry={field.geometry} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />
@@ -132,6 +143,7 @@ export function Arboles({ variant, pieces = false, action = 'alive' }: { variant
       <div className={s.hud}>
         <strong>Árboles del jardín · {variant}{loaded ? ` · ${loaded.variant.name}` : ''}</strong>
         <p>{error ?? (loaded ? loaded.variant.blurb : 'Building the four trees…')}</p>
+        {lights && <p>Night lights {lights} · {BULB_LOOKS[lights].name}: {BULB_LOOKS[lights].blurb}</p>}
         {loaded && (
           <ul className={s.kinds}>
             {loaded.trees.map((t) => (

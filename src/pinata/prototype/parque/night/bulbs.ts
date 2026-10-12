@@ -1,0 +1,177 @@
+// PROTOTYPE — string lights in a tree's crown (the Santa Lucía arrival's trees, photos #8 and #9 in
+// docs/reference/places/fundidora/images/night): bulbs scattered over the crown's outer surface (not the tile-mosaic
+// wood), area-weighted, seeded, drawn as one Points layer of screen-sized sprites (depth-tested, so the crepe and the
+// impostors hide the ones behind them), each switching on with the cascade (its `on`). Three looks for the round on
+// /prototype/arboles?time=22&lights=A|B|C; the pick becomes the park's.
+import * as THREE from 'three'
+import { CIELO } from '../../cielo/uniforms.ts'
+import { isTiled } from '../treePaper.ts'
+
+export type BulbKey = 'A' | 'B' | 'C'
+export interface BulbLook {
+  name: string
+  blurb: string
+  /** bulbs a square metre of the crown's outer surface */
+  perM2: number
+  /** a bulb's size (m) */
+  size: number
+  colors: number[]
+  sprite: 'bulb' | 'lantern'
+  /** the crown's own warm glow (the light map's A channel strength) */
+  glow: number
+}
+
+export const BULB_LOOKS: Record<BulbKey, BulbLook> = {
+  A: { name: 'Foquitos', blurb: 'warm-white bulbs all through the crown, like the Santa Lucía plaza (photos #8, #9)', perM2: 2.5, size: 0.09, colors: [0xffd9a0, 0xffe6bf, 0xffc98a], sprite: 'bulb', glow: 0.35 },
+  B: { name: 'Farolitos', blurb: 'fewer, larger folded paper lanterns in the piñata palette', perM2: 0.6, size: 0.22, colors: [0xff5fa2, 0xffc23d, 0x3ec7c2, 0xff7a3d, 0x9b6bff], sprite: 'lantern', glow: 0.25 },
+  C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 0.9, size: 0.14, colors: [0xffd29a], sprite: 'bulb', glow: 0.9 },
+}
+
+const MAX_PER_TREE = 600
+/** a triangle counts as the crown's outside when its middle is this far out (0–1 of the crown's half-size) */
+const OUTER = 0.65
+
+export interface Bulbs {
+  positions: Float32Array
+  colors: Float32Array
+  count: number
+}
+
+const lcg = (seed: number) => {
+  let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
+}
+
+export function sampleBulbs(meshes: readonly { geometry: THREE.BufferGeometry; material: THREE.Material }[], look: BulbLook, seed: number): Bulbs {
+  const tris: number[] = []
+  const box = new THREE.Box3()
+  for (const m of meshes) {
+    if (isTiled(m.material)) continue
+    const g = m.geometry
+    const pos = g.attributes.position as THREE.BufferAttribute
+    const idx = g.index
+    const n = idx ? idx.count : pos.count
+    for (let k = 0; k < n; k++) {
+      const v = idx ? idx.getX(k) : k
+      tris.push(pos.getX(v), pos.getY(v), pos.getZ(v))
+    }
+    g.computeBoundingBox()
+    box.union(g.boundingBox!)
+  }
+  const c = box.getCenter(new THREE.Vector3())
+  const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(1e-3, 1e-3, 1e-3))
+  const a = new THREE.Vector3()
+  const b = new THREE.Vector3()
+  const d = new THREE.Vector3()
+  const T = tris.length / 9
+  const cum = new Float64Array(T)
+  let total = 0
+  for (let t = 0; t < T; t++) {
+    a.fromArray(tris, t * 9)
+    b.fromArray(tris, t * 9 + 3)
+    d.fromArray(tris, t * 9 + 6)
+    const mid = a.clone().add(b).add(d).divideScalar(3).sub(c).divide(half)
+    const area = b.clone().sub(a).cross(d.clone().sub(a)).length() / 2
+    if (mid.length() >= OUTER) total += area
+    cum[t] = total
+  }
+  const count = Math.min(MAX_PER_TREE, Math.round(total * look.perM2))
+  const rand = lcg(seed)
+  const positions = new Float32Array(count * 3)
+  const colors = new Float32Array(count * 3)
+  const col = new THREE.Color()
+  for (let i = 0; i < count; i++) {
+    const r = rand() * total
+    let lo = 0
+    let hi = T - 1
+    while (lo < hi) {
+      const m = (lo + hi) >> 1
+      if (cum[m]! < r) lo = m + 1
+      else hi = m
+    }
+    a.fromArray(tris, lo * 9)
+    b.fromArray(tris, lo * 9 + 3)
+    d.fromArray(tris, lo * 9 + 6)
+    const s = Math.sqrt(rand())
+    const u = rand()
+    const p = a.multiplyScalar(1 - s).add(b.multiplyScalar(s * (1 - u))).add(d.multiplyScalar(s * u))
+    p.toArray(positions, i * 3)
+    col.set(look.colors[Math.floor(rand() * look.colors.length)]!).toArray(colors, i * 3)
+  }
+  return { positions, colors, count }
+}
+
+export function mergeBulbs(parts: readonly Bulbs[]): Bulbs {
+  const count = parts.reduce((n, p) => n + p.count, 0)
+  const positions = new Float32Array(count * 3)
+  const colors = new Float32Array(count * 3)
+  let at = 0
+  for (const p of parts) {
+    positions.set(p.positions.subarray(0, p.count * 3), at * 3)
+    colors.set(p.colors.subarray(0, p.count * 3), at * 3)
+    at += p.count
+  }
+  return { positions, colors, count }
+}
+
+const VERTEX = /* glsl */ `
+uniform float uSize;
+uniform float uScale;
+uniform float uNight;
+attribute float aOn;
+varying vec3 vBulb;
+varying float vLit;
+#include <fog_pars_vertex>
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vLit = smoothstep(aOn, aOn + 0.04, uNight);
+  vBulb = color;
+  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, 1.5, 48.0) * step(0.001, vLit);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`
+const FRAGMENT = /* glsl */ `
+varying vec3 vBulb;
+varying float vLit;
+#include <fog_pars_fragment>
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  #ifdef LANTERN
+    // a folded paper lantern: a barrel, its pleats, dark caps top and bottom
+    if (abs(q.x) > 0.62 - 0.18 * q.y * q.y || abs(q.y) > 0.82) discard;
+    float pleat = 0.75 + 0.25 * smoothstep(0.0, 0.25, abs(fract(q.x * 2.5) - 0.5));
+    vec3 c = mix(vBulb * pleat * 1.6, vec3(0.06), step(0.7, abs(q.y)));
+  #else
+    float r = length(q);
+    if (r > 1.0) discard;
+    vec3 c = vBulb * mix(2.4, 1.0, smoothstep(0.0, 1.0, r));
+  #endif
+  gl_FragColor = vec4(c * vLit, 1.0);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`
+
+/** the bulbs as one Points layer; `on` a bulb (its light's cascade point); uScale is kept by useBulbScale */
+export function bulbPoints(b: Bulbs, look: BulbLook, on: Float32Array): THREE.Points {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(b.positions.subarray(0, b.count * 3), 3))
+  g.setAttribute('color', new THREE.BufferAttribute(b.colors.subarray(0, b.count * 3), 3))
+  g.setAttribute('aOn', new THREE.BufferAttribute(on, 1))
+  g.computeBoundingSphere()
+  const m = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSize: { value: look.size }, uScale: { value: 800 } }]),
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    vertexColors: true,
+    fog: true,
+    defines: look.sprite === 'lantern' ? { LANTERN: '' } : {},
+  })
+  // the sky's own (merge clones, so after it)
+  m.uniforms.uNight = CIELO.uniforms.uNight
+  const p = new THREE.Points(g, m)
+  p.raycast = () => {}
+  p.userData.perf = 'night'
+  return p
+}
