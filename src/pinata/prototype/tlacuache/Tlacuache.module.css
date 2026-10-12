@@ -1,0 +1,5 @@
+/* PROTOTYPE — el tlacuache's page: the canvas fills the window. */
+.page {
+  position: fixed;
+  inset: 0;
+}
