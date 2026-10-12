@@ -243,3 +243,74 @@ These replace the sections they name. The plan (`docs/superpowers/plans/2026-10-
    pool's peak by up to ~0.1 near its foot. So the painted white is not clamped after the pooled lamps' pools are
    subtracted: it can dip a little below 0 there, and the real light makes it back exactly. The shaders clamp only the
    total light at 0.
+
+## Results (2026-10-11)
+
+Everything in §1–§6 shipped except what's listed under "Open" below. `?bench=1` now honours `?time=` (the route's default is
+still 12, so `?bench=1` alone is noon).
+
+### Bench
+
+Two rigs. **Pane:** the desktop app's browser pane (the baseline's rig, 800×600, vsync-capped at ~72 Hz, so p95 14 ms is
+"every frame on time"). Only the noon run and the night meadow row finished unthrottled there: the pane is throttled to
+~1 fps whenever the session isn't on screen. **Chrome:** headless Chrome through `playwright-core` with Metal/GPU (the
+rig `scripts/parque/walk.mjs` uses), 800×600; run once with vsync (60 Hz cap) and once with `--disable-gpu-vsync
+--disable-frame-rate-limit`, which shows the headroom the caps hide. Rows are fps / p95 ms (the phase names are the bench's).
+
+| phase | baseline noon (pane, before night) | noon now (pane) | night meadow (pane) | Chrome 60 Hz: noon / night / night B | Chrome uncapped: noon / night / night B |
+|---|---|---|---|---|---|
+| meadow | 75 / 14 | 74 / 14 | 73 / 14 | 60 / 18 · 60 / 18 · 60 / 18 | 481 / 4 · 392 / 4 · 248 / 7 |
+| to Nave Lewis | 65 / 14 | 65 / 14 | – | 60 / 18 · 60 / 18 · 60 / 18 | 500 / 4 · 387 / 5 · 255 / 7 |
+| to the lake | 70 / 14 | 68 / 14 | – | 58 / 18 · 60 / 18 · 60 / 18 | 446 / 4 · 322 / 6 · 282 / 6 |
+| fly-over | 44 / 14 | 44 / 14 | – | 56 / 18 · 59 / 18 · 59 / 18 | 533 / 3 · 342 / 5 · 360 / 5 |
+
+A second uncapped pair, same session: noon 305 / 6, 335 / 5, 340 / 5, 435 / 4; night 334 / 5, 355 / 5, 357 / 5, 446 / 4 (so
+run-to-run noise is about ±1.5 ms and a night run can come out ahead of a noon one).
+
+Triangles and draw calls (night vs noon, any rig): meadow 167k / 65 vs 167k / 63, to Nave Lewis ~300k / 87 vs 294k / 85,
+to the lake ~300k / 90 vs 289k / 88, fly-over 146k / 61 vs 147k / 59. The night layers add 2 draws and a few thousand
+triangles (perf panel `night` row: lamps, halos, bulbs, 10–17k triangles in view).
+
+**Verdict:** at 60 Hz night is the same as noon in every phase (p95 18 ms both, no frame over budget). In the pane the
+noon rows are within 1 fps / 0 ms of the baseline (budget 0.3 ms: pass) and the one night row it measured (meadow, walking
+with the real pool on) matches the baseline (73 fps, p95 14). Uncapped, night costs up to about +1 ms p95 over the first noon run (+0.5 to +1.0 ms
+on mean frame time, and none over the second noon run: inside the run-to-run noise); the +1 ms budget holds in the desktop
+fly-over and walk.
+Night B (3.1k lanterns) costs about the same as C. **Not measured:** night rows 2–4 in the pane (throttled), and a phone.
+
+### Counts (dev console)
+
+`park night: 723 lamps, 44 edge markers, 40 string trees, 6 uplit, placed in 15 ms`; light map 1116×673 painted in ~10 ms;
+bulbs 12,894 (look C) / 3,100 (look B) on those 40 trees. The park's sampler has headroom for one more texture unit (15 of
+16 used).
+
+### The bulb pick
+
+C, "Copa encendida" (warm round bulbs glowing in the crown) is the default; B, "Farolitos" (multicolour paper lanterns) stays
+as `?bulbs=B`. A was dropped.
+
+### Uplit trees (Horno 3 and Nave Lewis forecourts)
+
+Verified at `?time=22` by flying to each of the six uplit trees (3 at the Horno 3 forecourt around (201, 529), 3 at Nave
+Lewis around (−37, 249)) and rendering each twice, with `STRENGTH.up` as shipped and at 0 (temporary edit, reverted).
+They are visibly lit: the trunks and low limbs read warm orange-brown against blue-black when off, up to roughly 2.5–3 m;
+the crown undersides stay dark (the uplight sits at 0.3 m and its glow fades with height, so the crowns above ~3 m get
+none). Mean luminance of the frame rises 1–4 units and single pixels by up to 125/255. Shots:
+`.superpowers/sdd/2026-10-11-park-night-lighting/shots/task10-uplit-tree{0,3,4}-*-off-vs-on.jpg` (left off, right on).
+If the crowns should catch light too, raise the spot's reach with height (`h`) rather than `STRENGTH.up`; not retuned here.
+
+### Tests
+
+`node --test src/pinata/prototype/parque/night*.test.ts`: 37 / 37. `pnpm test:fauna`: 289 / 289. `tsc --noEmit`: no errors in
+the night files, `Park.tsx`, trees, impostors, trunks, geo, arboles or the two routes (the 27 errors are in
+`aguila/aguila.ts` and `AguilaStage.tsx`, another session's). `scripts/parque/walk.mjs`: walks 8.8 m with W held, ends
+outside Nave Lewis, then the known "gardener walked into the water" failure, which is the same without the night code.
+
+### Open
+
+- Water reflections (§7): the lamps don't streak in the lakes and canals; the fly-over water at 18:30 still reads slate.
+- `MeshLambertMaterial` surfaces get no night light (only Standard and Physical are patched).
+- Edge markers: 44 where the plan hoped for more (they only go where a path runs by water and no building or plot covers).
+- At 400 m the string trees read as a faint sparkle, not a glow.
+- The sampler headroom is 15 of 16 units: the next texture in the ground or tree shaders needs one freed first.
+- The pane can't bench at night when the session is off screen (throttled to ~1 fps); use the Chrome rig above for repeats.

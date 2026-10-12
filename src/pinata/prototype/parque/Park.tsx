@@ -3,8 +3,8 @@
 // drawn at every quadtree node round the camera (terrain.tsx), its water and beaches painted by its own shader from the
 // shore map (groundMaterial.ts), the sky and the mountains at their real bearings, and
 // the perf panel (P). The sky and light are the game's time of day (../cielo: the sun by day, the moon by night, the
-// mountains shaded with it), set from the panel bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 always
-// runs at noon. T runs dusk or dawn, N switches the night look (photo / storybook).
+// mountains shaded with it), set from the panel bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 runs
+// at noon unless ?time= says otherwise. T runs dusk or dawn, N switches the night look (photo / storybook).
 // The finished landmarks (Horno 3) stand on their heroes' footprints (load.ts), near and far versions swapped by distance
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
@@ -116,7 +116,7 @@ export function Park({
   bench: boolean
   trees?: TreeStyle
   lod?: TreeLod
-  /** the hour it starts at (noon by default; the bench always runs at noon) */
+  /** the hour it starts at (noon by default, the bench included unless ?time= says otherwise) */
   time?: number
   /** the gardener's starting pace */
   speed?: number
@@ -132,7 +132,7 @@ export function Park({
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} bulbs={bulbs} fauna={fauna} brain={brain} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={time} speed={speed} groundLook={look} bulbs={bulbs} fauna={fauna} brain={brain} />
 }
 
 function Scene({
