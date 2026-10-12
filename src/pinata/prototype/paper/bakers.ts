@@ -1,6 +1,7 @@
 // PROTOTYPE — every slow model builder, in one place the dev server can load in Node (see paper/bake.ts).
 // Must stay free of browser-only APIs. Pages don't import it (useBaked names its model): it pulls in every builder,
 // and a page only needs one when its model isn't baked.
+import { buildAguila } from '../aguila/aguila'
 import { buildAjolote } from '../ajolote/ajolote'
 import { buildArdilla } from '../ardilla/ardilla'
 import { buildArmadillo } from '../armadillo/armadillo'
@@ -91,6 +92,7 @@ export const bakers = {
   colibri: { build: buildBird } satisfies Baker<Parameters<typeof buildBird>, ReturnType<typeof buildBird>>,
   burro: { build: buildBurro } satisfies Baker<Parameters<typeof buildBurro>, ReturnType<typeof buildBurro>>,
   caballo: { build: buildCaballo } satisfies Baker<Parameters<typeof buildCaballo>, ReturnType<typeof buildCaballo>>,
+  aguila: { build: buildAguila } satisfies Baker<Parameters<typeof buildAguila>, ReturnType<typeof buildAguila>>,
   ajolote: { build: buildAjolote } satisfies Baker<Parameters<typeof buildAjolote>, ReturnType<typeof buildAjolote>>,
   jaguar: { build: buildJaguar } satisfies Baker<Parameters<typeof buildJaguar>, ReturnType<typeof buildJaguar>>,
   monarca: { build: buildMonarca } satisfies Baker<Parameters<typeof buildMonarca>, ReturnType<typeof buildMonarca>>,
