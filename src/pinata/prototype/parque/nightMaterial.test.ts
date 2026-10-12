@@ -96,3 +96,7 @@ test('NOCHE: the real pool starts empty (weight 0), so nothing is handed over be
   clearNoche()
   assert.ok(empty())
 })
+
+test('nocheFragment: a pool slot of radius 0 is skipped (0/0 in nochePool would be a NaN that blanks the painted light)', () => {
+  assert.ok(nocheFragment(src, false)!.includes('p.w > 0.0 && p.z > 0.0'))
+})

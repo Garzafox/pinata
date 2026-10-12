@@ -59,6 +59,7 @@ import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
 import { Lamps } from './night/Lamps'
+import { LightPool } from './night/LightPool'
 import { NocheFrame } from './night/NocheFrame'
 import { lampCircles, useParkLightMap, useParkLights } from './night/useParkNight'
 import { A } from './looks/a'
@@ -289,6 +290,7 @@ function Scene({
         <ParkSun uniforms={leaf.uniforms} map={ground} />
         <NocheFrame />
         <Lamps lights={night} />
+        {!isPhone() && <LightPool lights={night} focus={gardener} />}
         <BuildingShadows />
         <NearPlane park={park} landmarks={landmarks} />
         <GardenClock clock={clock} out={gardenClock} />

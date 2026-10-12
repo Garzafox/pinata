@@ -82,7 +82,7 @@ vec3 nocheLight(vec3 w, vec3 n) {
   float white = m.r;
   for (int i = 0; i < ${POOL}; i++) {
     vec4 p = uNochePool[i];
-    if (p.w > 0.0) white -= p.w * nochePool(distance(w.xz, p.xy), ${f(LAMP_H)}, p.z);
+    if (p.w > 0.0 && p.z > 0.0) white -= p.w * nochePool(distance(w.xz, p.xy), ${f(LAMP_H)}, p.z);
   }
   float y = max(0.0, w.y - textureLod(uNocheHeight, (w.xz - uNocheHRect.xy) / uNocheHRect.zw, 0.0).r);
   float low = clamp(1.0 - y / ${f(2 * LAMP_H)}, 0.25, 1.0);
