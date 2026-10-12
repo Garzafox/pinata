@@ -658,15 +658,6 @@ The notes below describe the old builder/verifier loop and are kept as history.
   walrus); libélula CA, CB, CC (the damselfly); cobra AA, AB, AC; delfín AA, AC. Every animal kept several pairings,
   and twice the C body plan was the only shape kept. Variant passes took 31–44 min and 0.34–0.45 M tokens each, final
   passes 5–14 min and 0.12–0.16 M.
-  A third batch of ten (2026-10-11: tapir, oso hormiguero, foca, pez linterna, araña, rata, morsa, libélula,
-  cobra, delfín), briefed with C as a third body plan from the start (mountain tapir, tamandua, sea lion, goosefish,
-  orb weaver, kangaroo rat, an upright bellowing walrus, damselfly, king cobra, orca), and chosen in a new chooser
-  page (`public/elegir3/`, git-excluded) with no notes on any. Picks: tapir AA, AB, AC; hormiguero and foca shapes A
-  and B in every palette; linterna and araña all nine (both switches kept as Shape and Colours menus, the cabra's
-  way); rata BA–CC (the toy and the kangaroo rat; the real brown rat's body dropped); morsa CA, CB, CC (the upright
-  walrus); libélula CA, CB, CC (the damselfly); cobra AA, AB, AC; delfín AA, AC. Every animal kept several pairings,
-  and twice the C body plan was the only shape kept. Variant passes took 31–44 min and 0.34–0.45 M tokens each, final
-  passes 5–14 min and 0.12–0.16 M.
 
 ## 11. Review and capture
 
