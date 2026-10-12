@@ -25,11 +25,11 @@ export interface BulbLook {
 }
 
 export const BULB_LOOKS: Record<BulbKey, BulbLook> = {
-  C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 1.8, size: 0.14, colors: [0xffd29a], sprite: 'bulb', glow: 0.5 },
+  C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 2.5, size: 0.28, colors: [0xffd29a], sprite: 'bulb', glow: 0.25 },
   B: { name: 'Farolitos', blurb: 'fewer, larger folded paper lanterns in the piñata palette', perM2: 0.6, size: 0.22, colors: [0xff5fa2, 0xffc23d, 0x3ec7c2, 0xff7a3d, 0x9b6bff], sprite: 'lantern', glow: 0.25 },
 }
 
-const MAX_PER_TREE = 900
+const MAX_PER_TREE = 1200
 /** a sampled bulb is pushed this far (m) outward from the crown's centre, so it sits just outside the hanging strands */
 const PUSH = 0.25
 /** a triangle counts as the crown's outside when its middle is this far out (0–1 of the crown's half-size) */
@@ -131,7 +131,12 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   vLit = smoothstep(aOn, aOn + 0.04, uNight);
   vBulb = color;
-  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, 2.0, 48.0) * step(0.001, vLit);
+  #ifdef LANTERN
+    float floorPx = 2.0;
+  #else
+    float floorPx = 4.0;
+  #endif
+  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, floorPx, 48.0) * step(0.001, vLit);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -151,11 +156,11 @@ void main() {
   #else
     // a bright core and a soft halo falling off to the sprite's edge
     float r = length(q);
-    float core = 1.0 - smoothstep(0.0, 0.35, r);
+    float core = 1.0 - smoothstep(0.0, 0.55, r);
     float halo = exp(-4.0 * r * r);
     alpha = clamp(core + 0.6 * halo, 0.0, 1.0);
     if (r > 1.0 || alpha < 0.04) discard;
-    vec3 c = vBulb * mix(1.0, 2.6, core);
+    vec3 c = vBulb * mix(1.0, 3.0, core);
   #endif
   gl_FragColor = vec4(c * vLit, alpha);
   #include <colorspace_fragment>
@@ -177,9 +182,10 @@ export function bulbPoints(b: Bulbs, look: BulbLook, on: Float32Array): THREE.Po
     vertexColors: true,
     fog: true,
     defines: look.sprite === 'lantern' ? { LANTERN: '' } : {},
-    // the bulbs' soft halo blends (normal blending, no depth write); the lanterns are solid
+    // the bulbs add their light (core and soft halo; depth-tested, no depth write); the lanterns are solid
     transparent: look.sprite !== 'lantern',
     depthWrite: look.sprite === 'lantern',
+    blending: look.sprite === 'lantern' ? THREE.NormalBlending : THREE.AdditiveBlending,
   })
   // the sky's own (merge clones, so after it)
   m.uniforms.uNight = CIELO.uniforms.uNight

@@ -107,7 +107,7 @@ vec3 nocheString(vec3 w) {
   float on = nocheOn(w.xz);
   float gate = smoothstep(on, on + 0.04, uNocheNight);
   float a = texture2D(uNocheMap, uv).a * ${f(MAP_MAX)};
-  return a * uNocheK.w * ${vec3(COLOR.string)} * (smoothstep(1.5, 4.0, y) + 0.2) * gate * mix(1.0, 0.75, uNocheLook);
+  return a * uNocheK.w * ${vec3(COLOR.string)} * (smoothstep(1.5, 4.0, y) + 0.1) * gate * mix(1.0, 0.75, uNocheLook);
 }
 `
 
@@ -118,7 +118,7 @@ const APPLY = /* glsl */ `
   vec3 nocheW = nocheR * (-vViewPosition - viewMatrix[3].xyz);
   vec3 nocheN = normalize(nocheR * normal);
   reflectedLight.directDiffuse += diffuseColor.rgb * nocheLight(nocheW, nocheN);
-  reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.7) * nocheString(nocheW);
+  reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.45) * nocheString(nocheW);
   #ifdef NOCHE_RIM
     float nocheFres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
     float nocheBack = 0.4 + 0.6 * max(0.0, dot(nocheN, uNocheMoon));
