@@ -1,13 +1,16 @@
 // PROTOTYPE — string lights in a tree's crown (the Santa Lucía arrival's trees, photos #8 and #9 in
 // docs/reference/places/fundidora/images/night): bulbs scattered over the crown's outer surface (not the tile-mosaic
 // wood), area-weighted, seeded, drawn as one Points layer of screen-sized sprites (depth-tested, so the crepe and the
-// impostors hide the ones behind them), each switching on with the cascade (its `on`). Three looks for the round on
-// /prototype/arboles?time=22&lights=A|B|C; the pick becomes the park's.
+// impostors hide the ones behind them), each switching on with the cascade (its `on`). The two looks kept from the round
+// on /prototype/arboles?time=22&lights=C|B: C, the warm glowing crowns, is the pick and the park's default; B stays as
+// the multicolour lanterns (?bulbs=B in the park).
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms.ts'
 import { isTiled } from '../treePaper.ts'
 
-export type BulbKey = 'A' | 'B' | 'C'
+export type BulbKey = 'C' | 'B'
+/** the look the park (and the stage) use unless asked for another */
+export const DEFAULT_BULBS: BulbKey = 'C'
 export interface BulbLook {
   name: string
   blurb: string
@@ -22,9 +25,8 @@ export interface BulbLook {
 }
 
 export const BULB_LOOKS: Record<BulbKey, BulbLook> = {
-  A: { name: 'Foquitos', blurb: 'warm-white bulbs all through the crown, like the Santa Lucía plaza (photos #8, #9)', perM2: 2.5, size: 0.09, colors: [0xffd9a0, 0xffe6bf, 0xffc98a], sprite: 'bulb', glow: 0.35 },
-  B: { name: 'Farolitos', blurb: 'fewer, larger folded paper lanterns in the piñata palette', perM2: 0.6, size: 0.22, colors: [0xff5fa2, 0xffc23d, 0x3ec7c2, 0xff7a3d, 0x9b6bff], sprite: 'lantern', glow: 0.25 },
   C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 0.9, size: 0.14, colors: [0xffd29a], sprite: 'bulb', glow: 0.9 },
+  B: { name: 'Farolitos', blurb: 'fewer, larger folded paper lanterns in the piñata palette', perM2: 0.6, size: 0.22, colors: [0xff5fa2, 0xffc23d, 0x3ec7c2, 0xff7a3d, 0x9b6bff], sprite: 'lantern', glow: 0.25 },
 }
 
 const MAX_PER_TREE = 600

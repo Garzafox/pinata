@@ -11,7 +11,7 @@ const trunk = () => {
 }
 
 test('sampleBulbs: on the crown surface only, never on the tile-mosaic wood', () => {
-  const b = sampleBulbs([trunk(), crown()], BULB_LOOKS.A, 1)
+  const b = sampleBulbs([trunk(), crown()], BULB_LOOKS.C, 1)
   for (let i = 0; i < b.count; i++) {
     const p = new THREE.Vector3().fromArray(b.positions, i * 3)
     assert.ok(Math.abs(p.distanceTo(new THREE.Vector3(0, 5, 0)) - 3) < 0.1, `bulb ${i} at ${p.toArray()}`)

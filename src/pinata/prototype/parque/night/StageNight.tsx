@@ -1,4 +1,4 @@
-// PROTOTYPE — the arboles stage at night (/prototype/arboles?time=22&lights=A|B|C): each tree's bulbs in the chosen look
+// PROTOTYPE — the arboles stage at night (/prototype/arboles?time=22&lights=C|B): each tree's bulbs in the chosen look
 // (./bulbs.ts), and the stage's own light map (./noche.ts paintLights over a 40 × 30 m grid) with each tree's crown
 // glow (A) and an uplight at its foot (B), so a look is judged with the moon rim and the uplight, as the park will draw it.
 import { useEffect, useMemo } from 'react'
