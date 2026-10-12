@@ -90,6 +90,7 @@ export const PINATAS = [
   { key: 'komodo', label: 'Komodo', to: '/prototype/komodo' },
   { key: 'aguila', label: 'Águila', to: '/prototype/aguila' },
   { key: 'ornitorrinco', label: 'Ornitorrinco', to: '/prototype/ornitorrinco' },
+  { key: 'equidna', label: 'Equidna', to: '/prototype/equidna' },
   { key: 'bobo', label: 'Bobo (patas azules)', to: '/prototype/bobo' },
   { key: 'abeja', label: 'Abeja', to: '/prototype/abeja' },
   { key: 'quetzal', label: 'Quetzal', to: '/prototype/quetzal' },
