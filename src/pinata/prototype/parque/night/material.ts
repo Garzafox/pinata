@@ -25,8 +25,9 @@ export const NOCHE = {
     uNocheHRect: { value: new THREE.Vector4(-1e5, -1e5, 2e5, 2e5) },
     /** toward the key light (the moon at night), world */
     uNocheMoon: { value: new THREE.Vector3(0, 1, 0) },
-    /** the real pool: x, z, radius, weight (./LightPool.tsx) */
-    uNochePool: { value: Array.from({ length: POOL }, () => new THREE.Vector4()) },
+    /** the real pool: x, z, radius, weight (./LightPool.tsx); empty to start (a Vector4's w defaults to 1, and a slot of
+     * weight 1 and radius 0 is 0/0 in nochePool, a NaN that max() turns into no night light at all) */
+    uNochePool: { value: Array.from({ length: POOL }, () => new THREE.Vector4(0, 0, 0, 0)) },
     /** each channel's strength: path, edge, up, string */
     uNocheK: { value: new THREE.Vector4(STRENGTH.path, STRENGTH.edge, STRENGTH.up, STRENGTH.string) },
   },

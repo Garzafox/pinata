@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms.ts'
-import { catchAll, nocheFragment, withNoche } from './night/material.ts'
+import { NOCHE, catchAll, clearNoche, nocheFragment, withNoche } from './night/material.ts'
 
 const src = 'uniform float uNight;\nvoid main() {\n#include <lights_fragment_end>\n}'
 
@@ -86,4 +86,13 @@ test('catchAll: patches nested meshes and material arrays, the rim only under tr
   assert.ok(std!.userData.noche && !std!.userData.nocheRim)
   assert.ok(!basic!.userData.noche)
   assert.equal(found.light, sun)
+})
+
+test('NOCHE: the real pool starts empty (weight 0), so nothing is handed over before ./LightPool.tsx says so', () => {
+  // a pool slot of weight > 0 and radius 0 makes the GLSL nochePool 0/0 = NaN, and max(NaN, 0) wipes the whole night light
+  const empty = () => NOCHE.uniforms.uNochePool.value.every((p) => p.x === 0 && p.y === 0 && p.z === 0 && p.w === 0)
+  assert.ok(empty(), JSON.stringify(NOCHE.uniforms.uNochePool.value.map((p) => p.toArray())))
+  NOCHE.uniforms.uNochePool.value[0]!.set(1, 2, 9, 1)
+  clearNoche()
+  assert.ok(empty())
 })
