@@ -11,6 +11,8 @@
 //        face:threequarter:700,250,400,300 walk:side:walk
 import { chromium } from 'playwright-core'
 import { readFileSync, unlinkSync } from 'node:fs'
+import { setPriority } from 'node:os'
+import { acquire } from './slot.mjs'
 
 const BASE = process.env.PINATA_URL ?? 'http://localhost:3003'
 /** the walk strip's step between frames (ms): PINATA_WALK_MS, e.g. a quarter of a fast cycle */
@@ -28,6 +30,11 @@ const shots = specs.map((s) => {
   const clip = how === 'full' || how === 'walk' ? null : (([x, y, width, height]) => ({ x, y, width, height }))(how.split(',').map(Number))
   return { name, query, walk: how === 'walk', clip }
 })
+
+// one of a few machine-wide shoot slots (slot.mjs), at low priority (Chrome inherits it): parallel builders queue here
+// instead of opening ten browsers at once
+await acquire('shoot')
+setPriority(10)
 
 // macOS: the installed Chrome on Metal. Elsewhere (a Linux container): PINATA_CHROME or Playwright's Chromium, WebGL
 // through SwiftShader.
