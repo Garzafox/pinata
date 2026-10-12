@@ -75,6 +75,9 @@ changing anything; this file is the short version.
       shape must read as a different model in silhouette on the side-view sheet at thumbnail size.
     - Shape and colours are separate (`?palette=`): `?variant=B&palette=C` shows B's shape in C's colours, and the
       mix sheet shows every pairing. The user usually picks this way (koi, cascabel, oso, xolo, pato).
+    - Every switch the user chooses with (`?variant=`, `?palette=`, `?stage=`) also has a menu in the animation
+      panel: the user picks in the panel, and a URL-only option reads as missing ("I don't see all the colours", the lobo).
+    - "Corrections first (leaning X)" is not a pick: keep every shape and palette until the user says keep.
     - **Send the user the options**: every link as a clickable markdown link with its idea, the sheets (SendUserFile)
       including the mix sheet, the known issues, and a note that any shape opens in another variant's colours;
       `PushNotification` if they're away. Then stop and wait: don't pick, score or rank the variants for them.

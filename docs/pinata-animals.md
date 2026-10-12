@@ -632,6 +632,32 @@ The notes below describe the old builder/verifier loop and are kept as history.
   timed out and left blank ~8 KB frames in the sheets (the armadillo's A): check a sheet's cells before sending it.
   Other sessions' uncommitted lines sat in the shared files (bakers.ts, PINATAS, routeTree.gen.ts), so each animal was
   committed from a detached worktree at HEAD with only its own lines filtered in.
+  A second batch of ten (2026-10-11: cangrejo, tucán, cabra, lobo, alce, cisne, flamenco, cardenal, jabalí, zorro,
+  the zorro a fresh redo of the first fox with pretztail left as it was), chosen in the same chooser page. Picks:
+  tucán, alce and flamenco AC, BC, CC; cabra all nine (both switches kept, the panel's Shape and Colours menus);
+  cardenal AD, CD (the builder's extra female palette D only); jabalí AC, BC, CC with AB, BB, CB as crías and zorro
+  AA, CA with AB, CB as kits ("make XB variants baby variants", read as every palette-B pairing becomes a baby of its
+  shape, each its own build at 0.56-0.62 of its adult, `?view=family`); cangrejo "more options from AB, CB" → a
+  second round added a ghost crab → AC, BC, CC in lilac; cisne leaned AA, CA, then "more S in the neck" twice and
+  "I don't see the rest of the colours" → BA, BB, BC (the black swan's build in white, pink and black); lobo "stomach
+  and legs too thin" → too thick ("the same size as the chest") → between the two → "I don't see all the colours"
+  twice → CA, CB, CC. Lessons: (1) the user found A and C "too similar a model" on many animals, C having been
+  briefed as "A with a tweak", so step 10 now asks for three body plans; (2) "corrections first (leaning X)" is not a
+  pick: deleting the palettes not leaned on made the user ask for them back, twice, and they had to be recovered from
+  the pass-1 builder transcripts because nothing was committed yet; (3) a variant the panel can't reach doesn't exist
+  for the user: the lobo had its three palettes back but only behind `?palette=`, and the user, who picks in the
+  panel, said "I don't see all the colours" until a Colours menu was wired; give every kept switch a panel menu;
+  (4) workflow args must be a valid JSON object, a stray brace made seven launches fail at once (args arrived as a
+  string). Variant passes took 28-50 min and 0.35-0.46 M tokens each, final passes 9-25 min and 0.14-0.33 M.
+  A third batch of ten (2026-10-11: tapir, oso hormiguero, foca, pez linterna, araña, rata, morsa, libélula,
+  cobra, delfín), briefed with C as a third body plan from the start (mountain tapir, tamandua, sea lion, goosefish,
+  orb weaver, kangaroo rat, an upright bellowing walrus, damselfly, king cobra, orca), and chosen in a new chooser
+  page (`public/elegir3/`, git-excluded) with no notes on any. Picks: tapir AA, AB, AC; hormiguero and foca shapes A
+  and B in every palette; linterna and araña all nine (both switches kept as Shape and Colours menus, the cabra's
+  way); rata BA–CC (the toy and the kangaroo rat; the real brown rat's body dropped); morsa CA, CB, CC (the upright
+  walrus); libélula CA, CB, CC (the damselfly); cobra AA, AB, AC; delfín AA, AC. Every animal kept several pairings,
+  and twice the C body plan was the only shape kept. Variant passes took 31–44 min and 0.34–0.45 M tokens each, final
+  passes 5–14 min and 0.12–0.16 M.
   A third batch of ten (2026-10-11: tapir, oso hormiguero, foca, pez linterna, araña, rata, morsa, libélula,
   cobra, delfín), briefed with C as a third body plan from the start (mountain tapir, tamandua, sea lion, goosefish,
   orb weaver, kangaroo rat, an upright bellowing walrus, damselfly, king cobra, orca), and chosen in a new chooser
