@@ -83,17 +83,22 @@ async function walkStrip(p, path) {
   frames.forEach((f) => unlinkSync(f))
 }
 
-// one page per distinct query; clips at 3× device pixels, full frames saved at CSS size
-const byQuery = Map.groupBy(shots, (s) => s.query)
+// one page per distinct query, at most PAGES open at once (each is a WebGL context: a run with 25 queries opened all
+// 25 together, hit Chrome's context limit and came back blank); clips at 3× device pixels, full frames at CSS size
+const PAGES = Number(process.env.PINATA_SHOOT_PAGES ?? 4)
+const queue = [...Map.groupBy(shots, (s) => s.query)]
 await Promise.all(
-  [...byQuery].map(async ([query, list]) => {
-    const p = await open(query, list.some((s) => s.clip) ? 3 : 1)
-    for (const s of list) {
-      const path = `${out}-${s.name}.png`
-      if (s.walk) await walkStrip(p, path)
-      else await p.screenshot(s.clip ? { path, clip: s.clip } : { path, scale: 'css' })
+  Array.from({ length: Math.min(PAGES, queue.length) }, async () => {
+    for (let next; (next = queue.shift()); ) {
+      const [query, list] = next
+      const p = await open(query, list.some((s) => s.clip) ? 3 : 1)
+      for (const s of list) {
+        const path = `${out}-${s.name}.png`
+        if (s.walk) await walkStrip(p, path)
+        else await p.screenshot(s.clip ? { path, clip: s.clip } : { path, scale: 'css' })
+      }
+      await p.close()
     }
-    await p.close()
   }),
 )
 await browser.close()
