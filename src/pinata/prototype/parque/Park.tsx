@@ -34,6 +34,7 @@ import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import { BlobShadows, ShadowMap, Resolution, defaultQuality, isPhone } from '../jardin/quality'
 import { tileOf } from '../jardin/grid'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
+import { Trunks } from '../mundo/collide'
 import { type Outfit, loadOutfit } from '../vestidor/outfit'
 import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
 import { Buildings } from './buildings'
@@ -57,7 +58,9 @@ import { type Height, type Normal, heightFn, normalFn, parkHeight } from './heig
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
+import { Lamps } from './night/Lamps'
 import { NocheFrame } from './night/NocheFrame'
+import { lampCircles, useParkLights } from './night/useParkNight'
 import { A } from './looks/a'
 import { B } from './looks/b'
 import { C } from './looks/c'
@@ -67,7 +70,7 @@ import { ParkSun } from './sun'
 import { BuildingShadows } from './sunShadows'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
-import { GARDENER_R, trunksOf } from './trunks'
+import { GARDENER_R, trunkCircles } from './trunks'
 import type { TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import s from './Park.module.css'
@@ -151,6 +154,9 @@ function Scene({
 }) {
   const { park, ground, landmarks } = loaded
   const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.flatMap((l) => l.pads))), [ground, landmarks])
+  // the night's lights (./night): lamps along the paths, markers at the water, string-lit and uplit trees
+  const night = useParkLights({ park, ground, height, landmarks })
+  const lamps = useMemo(() => lampCircles(night), [night])
   const zones = useMemo(
     () =>
       landmarks.flatMap((l) =>
@@ -176,7 +182,7 @@ function Scene({
   const inField = (x: number, z: number) => Math.abs(x) < PLOT / 2 + 1 && Math.abs(z) < PLOT / 2 + 1
   const groundAt = (x: number, z: number) => (inField(x, z) ? pp.field.at(x, z) : height(x, z))
   // (a landmark's zone is a wall until its walker is ready; the trees' trunks are solid)
-  const trunks = useMemo(() => trunksOf(park), [park])
+  const trunks = useMemo(() => new Trunks([...trunkCircles(park), ...lamps]), [park, lamps])
   const world = useMemo<GardenerWorld>(
     () => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) && !trunks.blocked(x, z, GARDENER_R) }),
     [height, ground, zones, trunks],
@@ -281,6 +287,7 @@ function Scene({
         <SwatchBake leaf={leaf} />
         <ParkSun uniforms={leaf.uniforms} map={ground} />
         <NocheFrame />
+        <Lamps lights={night} />
         <BuildingShadows />
         <NearPlane park={park} landmarks={landmarks} />
         <GardenClock clock={clock} out={gardenClock} />
