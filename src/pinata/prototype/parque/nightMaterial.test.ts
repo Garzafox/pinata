@@ -100,3 +100,11 @@ test('NOCHE: the real pool starts empty (weight 0), so nothing is handed over be
 test('nocheFragment: a pool slot of radius 0 is skipped (0/0 in nochePool would be a NaN that blanks the painted light)', () => {
   assert.ok(nocheFragment(src, false)!.includes('p.w > 0.0 && p.z > 0.0'))
 })
+
+test('nocheFragment: the string glow is its own term, gated up in the crowns, with the albedo mixed toward grey', () => {
+  const f = nocheFragment(src, false)!
+  assert.ok(f.includes('vec3 nocheString('))
+  assert.ok(f.includes('smoothstep(1.5, 4.0'))
+  assert.ok(f.includes('nocheString(nocheW)'))
+  assert.ok(f.includes('vec3(0.299, 0.587, 0.114)'))
+})

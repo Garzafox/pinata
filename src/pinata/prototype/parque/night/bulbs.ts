@@ -25,11 +25,13 @@ export interface BulbLook {
 }
 
 export const BULB_LOOKS: Record<BulbKey, BulbLook> = {
-  C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 0.9, size: 0.14, colors: [0xffd29a], sprite: 'bulb', glow: 0.9 },
+  C: { name: 'Copa encendida', blurb: 'fewer, bigger bulbs, and the crepe glowing warm from inside', perM2: 1.8, size: 0.14, colors: [0xffd29a], sprite: 'bulb', glow: 0.5 },
   B: { name: 'Farolitos', blurb: 'fewer, larger folded paper lanterns in the piñata palette', perM2: 0.6, size: 0.22, colors: [0xff5fa2, 0xffc23d, 0x3ec7c2, 0xff7a3d, 0x9b6bff], sprite: 'lantern', glow: 0.25 },
 }
 
-const MAX_PER_TREE = 600
+const MAX_PER_TREE = 900
+/** a sampled bulb is pushed this far (m) outward from the crown's centre, so it sits just outside the hanging strands */
+const PUSH = 0.25
 /** a triangle counts as the crown's outside when its middle is this far out (0–1 of the crown's half-size) */
 const OUTER = 0.65
 
@@ -97,6 +99,7 @@ export function sampleBulbs(meshes: readonly { geometry: THREE.BufferGeometry; m
     const s = Math.sqrt(rand())
     const u = rand()
     const p = a.multiplyScalar(1 - s).add(b.multiplyScalar(s * (1 - u))).add(d.multiplyScalar(s * u))
+    p.add(d.copy(p).sub(c).normalize().multiplyScalar(PUSH))
     p.toArray(positions, i * 3)
     col.set(look.colors[Math.floor(rand() * look.colors.length)]!).toArray(colors, i * 3)
   }
@@ -128,7 +131,7 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   vLit = smoothstep(aOn, aOn + 0.04, uNight);
   vBulb = color;
-  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, 1.5, 48.0) * step(0.001, vLit);
+  gl_PointSize = clamp(uSize * uScale / -mvPosition.z, 2.0, 48.0) * step(0.001, vLit);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -139,17 +142,22 @@ varying float vLit;
 #include <fog_pars_fragment>
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float alpha = 1.0;
   #ifdef LANTERN
     // a folded paper lantern: a barrel, its pleats, dark caps top and bottom
     if (abs(q.x) > 0.62 - 0.18 * q.y * q.y || abs(q.y) > 0.82) discard;
     float pleat = 0.75 + 0.25 * smoothstep(0.0, 0.25, abs(fract(q.x * 2.5) - 0.5));
     vec3 c = mix(vBulb * pleat * 1.6, vec3(0.06), step(0.7, abs(q.y)));
   #else
+    // a bright core and a soft halo falling off to the sprite's edge
     float r = length(q);
-    if (r > 1.0) discard;
-    vec3 c = vBulb * mix(2.4, 1.0, smoothstep(0.0, 1.0, r));
+    float core = 1.0 - smoothstep(0.0, 0.35, r);
+    float halo = exp(-4.0 * r * r);
+    alpha = clamp(core + 0.6 * halo, 0.0, 1.0);
+    if (r > 1.0 || alpha < 0.04) discard;
+    vec3 c = vBulb * mix(1.0, 2.6, core);
   #endif
-  gl_FragColor = vec4(c * vLit, 1.0);
+  gl_FragColor = vec4(c * vLit, alpha);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }
@@ -169,6 +177,9 @@ export function bulbPoints(b: Bulbs, look: BulbLook, on: Float32Array): THREE.Po
     vertexColors: true,
     fog: true,
     defines: look.sprite === 'lantern' ? { LANTERN: '' } : {},
+    // the bulbs' soft halo blends (normal blending, no depth write); the lanterns are solid
+    transparent: look.sprite !== 'lantern',
+    depthWrite: look.sprite === 'lantern',
   })
   // the sky's own (merge clones, so after it)
   m.uniforms.uNight = CIELO.uniforms.uNight
