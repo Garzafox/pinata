@@ -83,6 +83,7 @@ import { buildPerezoso } from '../perezoso/perezoso'
 import { buildHormiguero } from '../hormiguero/hormiguero'
 import { buildCobra } from '../cobra/cobra'
 import { buildLinterna } from '../linterna/linterna'
+import { buildOrnitorrinco } from '../ornitorrinco/ornitorrinco'
 import { buildBobo } from '../bobo/bobo'
 import { buildAbeja } from '../abeja/abeja'
 import { buildQuetzal } from '../quetzal/quetzal'
@@ -171,6 +172,7 @@ export const bakers = {
   hormiguero: { build: buildHormiguero } satisfies Baker<Parameters<typeof buildHormiguero>, ReturnType<typeof buildHormiguero>>,
   cobra: { build: buildCobra } satisfies Baker<Parameters<typeof buildCobra>, ReturnType<typeof buildCobra>>,
   morsa: { build: buildMorsa } satisfies Baker<Parameters<typeof buildMorsa>, ReturnType<typeof buildMorsa>>,
+  ornitorrinco: { build: buildOrnitorrinco } satisfies Baker<Parameters<typeof buildOrnitorrinco>, ReturnType<typeof buildOrnitorrinco>>,
   bobo: { build: buildBobo } satisfies Baker<Parameters<typeof buildBobo>, ReturnType<typeof buildBobo>>,
   abeja: { build: buildAbeja } satisfies Baker<Parameters<typeof buildAbeja>, ReturnType<typeof buildAbeja>>,
   quetzal: { build: buildQuetzal } satisfies Baker<Parameters<typeof buildQuetzal>, ReturnType<typeof buildQuetzal>>,
