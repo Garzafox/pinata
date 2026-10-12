@@ -60,7 +60,7 @@ import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
 import { Lamps } from './night/Lamps'
 import { NocheFrame } from './night/NocheFrame'
-import { lampCircles, useParkLights } from './night/useParkNight'
+import { lampCircles, useParkLightMap, useParkLights } from './night/useParkNight'
 import { A } from './looks/a'
 import { B } from './looks/b'
 import { C } from './looks/c'
@@ -156,6 +156,7 @@ function Scene({
   const height = useMemo(() => parkHeight(ground, heightFn((x, z) => ground.shore(x, z), landmarks.flatMap((l) => l.pads))), [ground, landmarks])
   // the night's lights (./night): lamps along the paths, markers at the water, string-lit and uplit trees
   const night = useParkLights({ park, ground, height, landmarks })
+  useParkLightMap(night, park.map, ground)
   const lamps = useMemo(() => lampCircles(night), [night])
   const zones = useMemo(
     () =>
