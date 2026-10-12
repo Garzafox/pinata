@@ -57,6 +57,7 @@ export const PINATAS = [
   { key: 'hipopotamo', label: 'Hipopótamo', to: '/prototype/hipopotamo' },
   { key: 'camello', label: 'Camello', to: '/prototype/camello' },
   { key: 'cabra', label: 'Cabra', to: '/prototype/cabra' },
+  { key: 'bisonte', label: 'Bisonte', to: '/prototype/bisonte' },
   { key: 'alacran', label: 'Alacrán', to: '/prototype/alacran' },
   { key: 'cangrejo', label: 'Cangrejo', to: '/prototype/cangrejo' },
   { key: 'mapache', label: 'Mapache', to: '/prototype/mapache' },
