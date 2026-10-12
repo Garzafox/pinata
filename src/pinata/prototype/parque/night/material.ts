@@ -4,7 +4,7 @@
 // less the real pool's share (./LightPool.tsx), and, on a material flagged userData.nocheRim (the trees), a cool moon
 // rim. The world position and normal come from three's own viewMatrix and vViewPosition, so it's right for any camera
 // (the portraits' too). A shader without three's lights_fragment_end is left as it is. catchAll walks a scene and puts
-// the patch on every standard material it hasn't seen (./NocheFrame.tsx runs it twice a second).
+// the patch on every standard, Lambert and Phong material it hasn't seen (./NocheFrame.tsx runs it twice a second).
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms.ts'
 import { CASCADE, COLOR, COLOR_STORY, LAMP_H, MAP_MAX, POOL, STRENGTH } from './noche.ts'
@@ -94,8 +94,9 @@ vec3 nocheLight(vec3 w, vec3 n) {
   vec3 light = white * low * uNocheK.x * cool
     + m.g * low * uNocheK.y * ${vec3(COLOR.edge)}
     + m.b * down * upFade * uNocheK.z * ${vec3(COLOR.up)};
-  // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; only the total is clamped)
-  return max(light, vec3(0.0)) * gate * mix(1.0, 0.75, uNocheLook);
+  // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; APPLY clamps the sum
+  // of three's light and this, so a dip only takes light away that is there)
+  return light * gate * mix(1.0, 0.75, uNocheLook);
 }
 // the string lights' crown glow (the map's A channel), kept apart from nocheLight so it isn't just albedo-multiplied (the
 // green crepe would turn mint): it goes up in the crowns (nothing on the lawn under them) and APPLY mixes the albedo
@@ -117,7 +118,7 @@ const APPLY = /* glsl */ `
   mat3 nocheR = transpose(mat3(viewMatrix));
   vec3 nocheW = nocheR * (-vViewPosition - viewMatrix[3].xyz);
   vec3 nocheN = normalize(nocheR * normal);
-  reflectedLight.directDiffuse += diffuseColor.rgb * nocheLight(nocheW, nocheN);
+  reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLight(nocheW, nocheN), vec3(0.0));
   reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.45) * nocheString(nocheW);
   #ifdef NOCHE_RIM
     float nocheFres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
@@ -162,7 +163,7 @@ export function withNoche<M extends THREE.Material>(m: M): M {
   return m
 }
 
-/** walks o: the night patch on every standard material not yet seen (with the rim under a `perf: 'trees'` group), and
+/** walks o: the night patch on every standard, Lambert or Phong material not yet seen (the real pool's lamps light Lambert and Phong surfaces too) (with the rim under a `perf: 'trees'` group), and
  * the first shadow-casting directional light into `found` */
 export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THREE.DirectionalLight | null }) {
   const inTrees = trees || o.userData.perf === 'trees'
@@ -170,7 +171,12 @@ export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THRE
   const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
   if (mat)
     for (const m of Array.isArray(mat) ? mat : [mat])
-      if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.userData.noche) {
+      if (
+        ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
+          (m as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
+          (m as THREE.MeshPhongMaterial).isMeshPhongMaterial) &&
+        !m.userData.noche
+      ) {
         if (inTrees) m.userData.nocheRim = true
         withNoche(m)
       }

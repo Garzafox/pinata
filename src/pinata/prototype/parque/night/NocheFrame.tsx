@@ -1,5 +1,5 @@
 // PROTOTYPE — keeps the park's night light (./material.ts) on whatever is drawn: twice a second it walks the scene and
-// puts the patch on every standard material it hasn't seen (a piñata that just arrived, a landmark that just loaded),
+// puts the patch on every standard, Lambert and Phong material it hasn't seen (a piñata that just arrived, a landmark that just loaded),
 // the trees' with the moon rim; and every frame it points the rim at the key light (the scene's shadow-casting
 // directional light: the sun by day, the moon by night, as ../sun.tsx finds it).
 import { useFrame, useThree } from '@react-three/fiber'

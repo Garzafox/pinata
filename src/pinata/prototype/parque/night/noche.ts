@@ -36,7 +36,7 @@ export const POOL = 6
 /** the cascade: uNight `start` at the Santa Lucía arrival, start + span `reach` m out */
 export const CASCADE = { x: -310, z: 670, start: 0.25, span: 0.2, reach: 2000 } as const
 /** each kind's strength: 1 lights paper its own colour, at the light's full pool */
-export const STRENGTH = { path: 0.9, edge: 0.6, up: 1.1, string: 0.35 }
+export const STRENGTH = { path: 0.9, edge: 0.6, up: 1.1, string: 0.25 }
 /** the colours in the photo look (LED white, warm markers and bulbs) and the storybook's softer white */
 export const COLOR = { path: 0xe8f0ff, edge: 0xffcf8a, string: 0xffd9a0, up: 0xfff1d6 }
 export const COLOR_STORY = { path: 0xfff0d8 }

@@ -31,8 +31,9 @@ import s from './Arboles.module.css'
 
 const MODULES = import.meta.glob<{ default: TreeVariant }>('./variants/*.ts')
 
-/** where each kind stands, along x (m), spaced for their crowns */
+/** the stage's centre, which the sky follows */
 const STAGE = { pos: new THREE.Vector3(0, 0, 0) }
+/** where each kind stands, along x (m), spaced for their crowns */
 const SPOT: Record<TreeKind, [number, number]> = { sabino: [-9, -1], encino: [-3, 0], anacahuita: [2.5, 1], paloVerde: [7, 0] }
 
 interface Loaded {
@@ -117,7 +118,7 @@ export function Arboles({ variant, pieces = false, action = 'alive', time, light
     <div className={s.page}>
       <Canvas flat shadows camera={{ position: [0, 6.5, 27], fov: 42, near: 0.1, far: 1500 }}>
         {time === undefined ? <Lights shadows /> : <Cielo follow={STAGE} time={clock} look={night ?? 'photo'} />}
-        <NocheFrame />
+        {time !== undefined && <NocheFrame />}
         {lights && loaded && <StageNight trees={loaded.trees} spots={SPOT} look={lights} />}
         <Horizon />
         <mesh geometry={skirt} material={leaf.material} receiveShadow userData={{ perf: 'ground' }} />

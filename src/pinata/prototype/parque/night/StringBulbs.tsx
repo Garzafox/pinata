@@ -12,7 +12,7 @@ import type { KindLevels } from '../treeLevels'
 import { placeTrees } from '../treePlace'
 import { BULB_LOOKS, type BulbKey, type Bulbs, bulbPoints, mergeBulbs, sampleBulbs } from './bulbs'
 import { NOCHE } from './material'
-import type { ParkLight } from './noche'
+import { type ParkLight, STRENGTH } from './noche'
 import { useBulbScale } from './useBulbScale'
 
 export function StringBulbs({ lights, park, height, kinds, look }: { lights: readonly ParkLight[]; park: ParkData; height: Height; kinds: KindLevels[] | null; look: BulbKey }) {
@@ -39,7 +39,10 @@ export function StringBulbs({ lights, park, height, kinds, look }: { lights: rea
   }, [lights, park, height, kinds, L])
   useEffect(() => {
     NOCHE.uniforms.uNocheK.value.w = L.glow
-    return () => void (points && (points.geometry.dispose(), (points.material as THREE.Material).dispose()))
+    return () => {
+      NOCHE.uniforms.uNocheK.value.w = STRENGTH.string
+      if (points) (points.geometry.dispose(), (points.material as THREE.Material).dispose())
+    }
   }, [points, L])
   useBulbScale(points)
   return points ? <primitive object={points} /> : null

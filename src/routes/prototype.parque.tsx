@@ -5,7 +5,7 @@
 // and Flecos on a phone, as in the jardín · ?bench=1 a timed meadow, walk and fly-over for phones · ?trees=C the trees
 // as crepe pompoms (C) instead of the garden's crepe fringe (A) ·
 // ?lod=meshes the far trees as the old mesh levels instead of impostors · ?time=18.5 the hour it starts at (0–24, noon by
-// default; ?bench=1 always runs at noon) · ?speed=2 the gardener's pace (0.5–10×, 1 by default); both only the starting
+// default; ?bench=1 runs at noon unless ?time= says otherwise) · ?speed=2 the gardener's pace (0.5–10×, 1 by default); both only the starting
 // values of the page's sliders · ?look=A|B|C the ground's look (its paths, plazas, avenues and water; A by default) ·
 // ?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default) ·
 // ?fauna=1 the wild piñatas (conejos, gallos, venados) and their debug panel · ?brain=fsm their state-machine brain

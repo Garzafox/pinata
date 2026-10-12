@@ -108,3 +108,25 @@ test('nocheFragment: the string glow is its own term, gated up in the crowns, wi
   assert.ok(f.includes('nocheString(nocheW)'))
   assert.ok(f.includes('vec3(0.299, 0.587, 0.114)'))
 })
+
+test("nocheFragment: fits three's own Lambert and Phong shaders (the real pool lights them too)", () => {
+  assert.ok(nocheFragment(THREE.ShaderLib.lambert.fragmentShader, false))
+  assert.ok(nocheFragment(THREE.ShaderLib.phong.fragmentShader, false))
+})
+
+test('catchAll: patches Lambert and Phong materials, not Basic ones', () => {
+  const lam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial())
+  const pho = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial())
+  const bas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial())
+  const scene = new THREE.Scene().add(lam, pho, bas)
+  catchAll(scene, false, { light: null })
+  assert.ok((lam.material as THREE.Material).userData.noche)
+  assert.ok((pho.material as THREE.Material).userData.noche)
+  assert.ok(!(bas.material as THREE.Material).userData.noche)
+})
+
+test("nocheFragment: the light's total is clamped at 0 where it's added to three's, not inside nocheLight", () => {
+  const f = nocheFragment(src, false)!
+  assert.ok(f.includes('reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLight(nocheW, nocheN), vec3(0.0));'))
+  assert.ok(!f.includes('return max(light'))
+})

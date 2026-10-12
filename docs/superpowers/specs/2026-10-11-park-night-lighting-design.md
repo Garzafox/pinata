@@ -308,7 +308,8 @@ median over those runs; mean frame ms = 1000 / fps; p95 / p99 / worst in ms):
 ### Counts (dev console)
 
 `park night: 723 lamps, 44 edge markers, 40 string trees, 6 uplit, placed in 15 ms`; light map 1116×673 painted in ~10 ms;
-bulbs 12,894 (look C) / 3,100 (look B) on those 40 trees. The park's sampler has headroom for one more texture unit (15 of
+bulbs 12,894 (look C) / 3,100 (look B) on those 40 trees, built in 21–33 ms once at load (cold first run 33 ms, the dev
+StrictMode's second 21 ms). The park's sampler has headroom for one more texture unit (15 of
 16 used).
 
 ### The bulb pick
@@ -329,17 +330,22 @@ identical on and off, so only the 7 m views count. Shots: `.superpowers/sdd/2026
 
 ### Tests
 
-`node --test src/pinata/prototype/parque/night*.test.ts`: 37 / 37. `pnpm test:fauna`: 289 / 289. `tsc --noEmit`: no errors in
+`node --test src/pinata/prototype/parque/night*.test.ts`: 40 / 40. `pnpm test:fauna`: 289 / 289. `tsc --noEmit`: no errors in
 the night files, `Park.tsx`, trees, impostors, trunks, geo, arboles or the two routes (the 27 errors are in
 `aguila/aguila.ts` and `AguilaStage.tsx`, another session's). `scripts/parque/walk.mjs`: walks 8.8 m with W held, ends
 outside Nave Lewis, then the known "gardener walked into the water" failure, which is the same without the night code.
 
 ### Open
 
-- Uplit crowns don't catch the light: the spot sits at 0.3 m and its glow fades with height, so mature crowns (above ~3 m)
-  stay dark and only trunks and low limbs are lit. The lever is the spot's height reach, not `STRENGTH.up`; not retuned.
+- Uplit crowns don't catch the light: the uplight's B-channel disc has a 2 m radius and the mature crowns' undersides lie
+  further out than that, so they stay dark and only trunks and low limbs are lit (it isn't a matter of height). The knob is
+  that radius, not `STRENGTH.up`; not retuned.
 - Water reflections (§7): the lamps don't streak in the lakes and canals; the fly-over water at 18:30 still reads slate.
-- `MeshLambertMaterial` surfaces get no night light (only Standard and Physical are patched).
+- ~~`MeshLambertMaterial` surfaces get no night light~~ Fixed: `catchAll` now patches Lambert and Phong materials too (the six
+  real PointLights light them, so without it a light faded in around the gardener on OSM buildings, the far edge and the
+  massing that had no painted pool). Checked on the GPU at `?time=22`: 134 programs, none failed to link (no shader error),
+  37 Lambert materials patched; no Phong material is in the park's scene, so Phong is covered by the node tests only.
+- Phone frame rate at night: unmeasured (needs the iPhone; run `?bench=1&time=22` there).
 - Edge markers: 44 where the plan hoped for more (they only go where a path runs by water and no building or plot covers).
 - At 400 m the string trees read as a faint sparkle, not a glow.
 - The sampler headroom is 15 of 16 units: the next texture in the ground or tree shaders needs one freed first.
