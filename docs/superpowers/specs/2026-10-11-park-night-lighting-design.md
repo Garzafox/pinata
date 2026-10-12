@@ -252,31 +252,58 @@ still 12, so `?bench=1` alone is noon).
 ### Bench
 
 Two rigs. **Pane:** the desktop app's browser pane (the baseline's rig, 800×600, vsync-capped at ~72 Hz, so p95 14 ms is
-"every frame on time"). Only the noon run and the night meadow row finished unthrottled there: the pane is throttled to
-~1 fps whenever the session isn't on screen. **Chrome:** headless Chrome through `playwright-core` with Metal/GPU (the
-rig `scripts/parque/walk.mjs` uses), 800×600; run once with vsync (60 Hz cap) and once with `--disable-gpu-vsync
---disable-frame-rate-limit`, which shows the headroom the caps hide. Rows are fps / p95 ms (the phase names are the bench's).
+"every frame on time"). Only the noon run and the night meadow row finished unthrottled there: the pane drops to ~1 fps
+whenever the session isn't on screen. **Chrome:** headless Chrome through `playwright-core` with Metal/GPU (the rig
+`scripts/parque/walk.mjs` uses), 800×600, once with vsync (60 Hz cap) and then uncapped (`--disable-gpu-vsync
+--disable-frame-rate-limit`), which shows the headroom the cap hides. The scripts live in the session's scratchpad, not in the repo.
 
-| phase | baseline noon (pane, before night) | noon now (pane) | night meadow (pane) | Chrome 60 Hz: noon / night / night B | Chrome uncapped: noon / night / night B |
-|---|---|---|---|---|---|
-| meadow | 75 / 14 | 74 / 14 | 73 / 14 | 60 / 18 · 60 / 18 · 60 / 18 | 481 / 4 · 392 / 4 · 248 / 7 |
-| to Nave Lewis | 65 / 14 | 65 / 14 | – | 60 / 18 · 60 / 18 · 60 / 18 | 500 / 4 · 387 / 5 · 255 / 7 |
-| to the lake | 70 / 14 | 68 / 14 | – | 58 / 18 · 60 / 18 · 60 / 18 | 446 / 4 · 322 / 6 · 282 / 6 |
-| fly-over | 44 / 14 | 44 / 14 | – | 56 / 18 · 59 / 18 · 59 / 18 | 533 / 3 · 342 / 5 · 360 / 5 |
+**Pane, fps / p95 ms (baseline taken before any night code):**
 
-A second uncapped pair, same session: noon 305 / 6, 335 / 5, 340 / 5, 435 / 4; night 334 / 5, 355 / 5, 357 / 5, 446 / 4 (so
-run-to-run noise is about ±1.5 ms and a night run can come out ahead of a noon one).
+| phase | baseline noon | noon now | night, meadow only |
+|---|---|---|---|
+| meadow | 75 / 14 | 74 / 14 | 73 / 14 |
+| to Nave Lewis | 65 / 14 | 65 / 14 | not measured |
+| to the lake | 70 / 14 | 68 / 14 | not measured |
+| fly-over | 44 / 14 | 44 / 14 | not measured |
 
-Triangles and draw calls (night vs noon, any rig): meadow 167k / 65 vs 167k / 63, to Nave Lewis ~300k / 87 vs 294k / 85,
-to the lake ~300k / 90 vs 289k / 88, fly-over 146k / 61 vs 147k / 59. The night layers add 2 draws and a few thousand
-triangles (perf panel `night` row: lamps, halos, bulbs, 10–17k triangles in view).
+Noon now equals the baseline within the rig's resolution (fps within 2, p95 identical).
 
-**Verdict:** at 60 Hz night is the same as noon in every phase (p95 18 ms both, no frame over budget). In the pane the
-noon rows are within 1 fps / 0 ms of the baseline (budget 0.3 ms: pass) and the one night row it measured (meadow, walking
-with the real pool on) matches the baseline (73 fps, p95 14). Uncapped, night costs up to about +1 ms p95 over the first noon run (+0.5 to +1.0 ms
-on mean frame time, and none over the second noon run: inside the run-to-run noise); the +1 ms budget holds in the desktop
-fly-over and walk.
-Night B (3.1k lanterns) costs about the same as C. **Not measured:** night rows 2–4 in the pane (throttled), and a phone.
+**Chrome, 60 Hz:** noon, night and night B all run 56–60 fps with p95 18 ms in every phase. This only says the cap holds.
+
+**Chrome, uncapped, interleaved N C B N C B N C B N** (noon, night C, night B; 4 noon runs, 3 of each night look; per phase the
+median over those runs; mean frame ms = 1000 / fps; p95 / p99 / worst in ms):
+
+| phase | noon: mean, p95 / p99 / worst | night C | night B |
+|---|---|---|---|
+| meadow | 3.34, 6 / 8 / 127 | 3.55, 6 / 9 / 114 | 3.68, 7 / 9 / 240 |
+| to Nave Lewis | 3.16, 4 / 8 / 244 | 3.86, 6 / 9 / 253 | 3.52, 5 / 9 / 382 |
+| to the lake | 3.24, 4 / 8.5 / 283 | 3.47, 5 / 9 / 262 | 3.53, 5 / 9 / 312 |
+| fly-over | 2.93, 4 / 8.5 / 245 | 3.32, 5 / 9 / 338 | 3.51, 5 / 10 / 344 |
+
+- **Noise.** The noon runs alone span 2.50–4.35 ms in the meadow, 2.67–3.33 to Nave Lewis, 2.94–3.51 to the lake and
+  2.85–2.94 in the fly-over, and drift upward over the session (noon run 1 is the fastest, run 4 the slowest). The first night
+  run (C1) was +1.5 to +1.8 ms over its noon in all four phases, the others far less. The rig can't resolve ±1 ms; p95 and
+  p99 are whole milliseconds. Two earlier pairs (uncapped, same rig) read +0.5 to +1.0 ms mean in one and none in the other.
+- **Night C vs noon.** Point estimate, the median of three night runs against the mean of the two noon runs bracketing each:
+  fly-over +0.4 ms mean, lake +0.1, Nave Lewis +0.7, meadow −0.1 (the medians of the tables above give +0.4, +0.2, +0.7,
+  +0.2). p95 is one millisecond higher in three phases (4 to 5 or 6). Verdict: **at the +1 ms budget, within the rig's noise;
+  these runs show no cost above 1 ms mean, but the p95 step of 1 ms can't be told from the noise.**
+- **Night B vs C.** B is not cheaper: median mean +0.1 to +0.2 ms over C in the meadow, lake and fly-over (+0.2 in
+  the fly-over), −0.3 to Nave Lewis; in the earlier pair B was slower in three of four phases (meadow ~+1.5 ms). Treat the two as equal
+  within the noise, and B as no cheaper despite 3.1k bulbs against 12.9k.
+- **Frame spikes.** There are 100–400 ms worst frames in noon and night alike (the baseline's worst was 988–2,122 ms
+  from compiles in the pane), p99 is 8–9 ms at noon and 8–10 at night. So there's no claim of "no frame over budget": the worst
+  frames are not clearly worse at night (fly-over 245 vs 338 ms is the largest gap; the lake is better at night), but three or four
+  runs per look can't show it.
+- **Draw and triangle drift since the baseline.** Noon now has more than the pre-night baseline: meadow 157k / 58 to
+  167k / 63, Nave Lewis 287k / 79 to 294–296k / 85, lake 282k / 82 to 289–296k / 88, fly-over 152k / 56 to 153k / 60. That is
+  the night layers, which draw at noon by design (posts and globes, edge markers and the halo `Points` aren't switched
+  off by day): the perf panel's `night` row at noon reads 4 meshes / 9,632 triangles, which is the meadow's +9.5k
+  triangles and 4 of its +5 draws (one more draw unexplained). No other commit touched the park between the baseline and now
+  (`git log` of `parque/`, `edificios/`, `jardin/`, `cielo/`: only night commits); other sessions' uncommitted edits to
+  `Park.tsx`, `load.ts` and `trunks.ts` are the remaining candidate for the odd draw.
+- At night the same draws read 64–65 / 87 / 90 / 61 (C): about 2 more draws than noon, a few thousand triangles.
+- **Not measured:** night rows 2–4 in the pane (throttled), a phone, and a long soak.
 
 ### Counts (dev console)
 
@@ -292,12 +319,13 @@ as `?bulbs=B`. A was dropped.
 ### Uplit trees (Horno 3 and Nave Lewis forecourts)
 
 Verified at `?time=22` by flying to each of the six uplit trees (3 at the Horno 3 forecourt around (201, 529), 3 at Nave
-Lewis around (−37, 249)) and rendering each twice, with `STRENGTH.up` as shipped and at 0 (temporary edit, reverted).
-They are visibly lit: the trunks and low limbs read warm orange-brown against blue-black when off, up to roughly 2.5–3 m;
-the crown undersides stay dark (the uplight sits at 0.3 m and its glow fades with height, so the crowns above ~3 m get
-none). Mean luminance of the frame rises 1–4 units and single pixels by up to 125/255. Shots:
-`.superpowers/sdd/2026-10-11-park-night-lighting/shots/task10-uplit-tree{0,3,4}-*-off-vs-on.jpg` (left off, right on).
-If the crowns should catch light too, raise the spot's reach with height (`h`) rather than `STRENGTH.up`; not retuned here.
+Lewis around (−37, 249)) and rendering each at 7 m with `STRENGTH.up` as shipped and at 0 (a temporary edit, reverted).
+**Six of six** show warm light on the trunk and low limbs (orange-brown against blue-black when off), up to roughly 2.5–3 m;
+the frame's mean luminance rises 1–4 units, single pixels by up to 125 of 255. The two small trees (Horno 3's third and Nave
+Lewis's third) have crowns low enough to catch it too (pale lit undersides); the four mature trees' crowns stay dark.
+The design intended the crown undersides to catch the light; they don't (see Open). One 18 m view (tree 5) came out
+identical on and off, so only the 7 m views count. Shots: `.superpowers/sdd/2026-10-11-park-night-lighting/shots/task10-uplit-tree{0,1,2,3,4,5}-low-off-vs-on.jpg`
+(left off, right on) and two wide ones.
 
 ### Tests
 
@@ -308,9 +336,12 @@ outside Nave Lewis, then the known "gardener walked into the water" failure, whi
 
 ### Open
 
+- Uplit crowns don't catch the light: the spot sits at 0.3 m and its glow fades with height, so mature crowns (above ~3 m)
+  stay dark and only trunks and low limbs are lit. The lever is the spot's height reach, not `STRENGTH.up`; not retuned.
 - Water reflections (§7): the lamps don't streak in the lakes and canals; the fly-over water at 18:30 still reads slate.
 - `MeshLambertMaterial` surfaces get no night light (only Standard and Physical are patched).
 - Edge markers: 44 where the plan hoped for more (they only go where a path runs by water and no building or plot covers).
 - At 400 m the string trees read as a faint sparkle, not a glow.
 - The sampler headroom is 15 of 16 units: the next texture in the ground or tree shaders needs one freed first.
-- The pane can't bench at night when the session is off screen (throttled to ~1 fps); use the Chrome rig above for repeats.
+- The pane can't bench at night when the session is off screen (throttled to ~1 fps), and the Chrome rig's noise is ±1 ms: a
+  tighter budget check needs the pane on screen, or many more interleaved pairs.
