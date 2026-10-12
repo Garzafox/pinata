@@ -30,6 +30,7 @@ import { buildHipopotamo } from '../hipopotamo/hipopotamo'
 import { buildGente } from '../gente/gente'
 import { buildHumano } from '../humano/humano'
 import { buildIguana } from '../iguana/iguana'
+import { buildKomodo } from '../komodo/komodo'
 import { buildJabali } from '../jabali/jabali'
 import { buildTucan } from '../tucan/tucan'
 import { buildJaguar } from '../jaguar/jaguar'
@@ -145,6 +146,7 @@ export const bakers = {
   pulpo: { build: buildPulpo } satisfies Baker<Parameters<typeof buildPulpo>, ReturnType<typeof buildPulpo>>,
   pinguino: { build: buildPinguino } satisfies Baker<Parameters<typeof buildPinguino>, ReturnType<typeof buildPinguino>>,
   iguana: { build: buildIguana } satisfies Baker<Parameters<typeof buildIguana>, ReturnType<typeof buildIguana>>,
+  komodo: { build: buildKomodo } satisfies Baker<Parameters<typeof buildKomodo>, ReturnType<typeof buildKomodo>>,
   tucan: { build: buildTucan } satisfies Baker<Parameters<typeof buildTucan>, ReturnType<typeof buildTucan>>,
   cardenal: { build: buildCardenal } satisfies Baker<Parameters<typeof buildCardenal>, ReturnType<typeof buildCardenal>>,
   zorro: { build: buildZorro } satisfies Baker<Parameters<typeof buildZorro>, ReturnType<typeof buildZorro>>,
