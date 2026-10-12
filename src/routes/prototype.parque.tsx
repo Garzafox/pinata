@@ -7,6 +7,7 @@
 // ?lod=meshes the far trees as the old mesh levels instead of impostors · ?time=18.5 the hour it starts at (0–24, noon by
 // default; ?bench=1 always runs at noon) · ?speed=2 the gardener's pace (0.5–10×, 1 by default); both only the starting
 // values of the page's sliders · ?look=A|B|C the ground's look (its paths, plazas, avenues and water; A by default) ·
+// ?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default) ·
 // ?fauna=1 the wild piñatas (conejos, gallos, venados) and their debug panel · ?brain=fsm their state-machine brain
 // instead of utility scoring.
 import { createFileRoute } from '@tanstack/react-router'
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/prototype/parque')({
     time: z.coerce.number().min(0).max(24).catch(12),
     speed: z.coerce.number().min(0.5).max(10).catch(1),
     look: z.enum(['A', 'B', 'C']).catch('A'),
+    bulbs: z.enum(['C', 'B']).catch('C'),
     fauna: flag,
     brain: z.enum(['utility', 'fsm']).catch('utility'),
   }),
@@ -42,6 +44,6 @@ export const Route = createFileRoute('/prototype/parque')({
 })
 
 function Parque() {
-  const { flat, map, bench, trees, lod, time, speed, look, fauna, brain } = Route.useSearch()
-  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} lod={lod} time={time} speed={speed} look={look} fauna={fauna} brain={brain} />
+  const { flat, map, bench, trees, lod, time, speed, look, bulbs, fauna, brain } = Route.useSearch()
+  return <Park flat={flat ?? (isPhone() ? 'C' : 'B')} map={map} bench={bench} trees={trees} lod={lod} time={time} speed={speed} look={look} bulbs={bulbs} fauna={fauna} brain={brain} />
 }

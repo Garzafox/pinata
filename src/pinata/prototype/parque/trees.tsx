@@ -20,7 +20,7 @@ import type { ParkData } from './data/types'
 import type { Height } from './height'
 import { ImpostorTrees } from './impostorTrees'
 import type { Levels } from './levels'
-import type { TreeSet, TreeStyle } from './treeLevels'
+import type { KindLevels, TreeSet, TreeStyle } from './treeLevels'
 import { placeTrees } from './treePlace'
 
 /** the lines between the levels (m from the camera to the tree's middle), and how far past each a tree keeps its level */
@@ -140,7 +140,8 @@ function levelFor(d: number, prev: number) {
 
 export type TreeLod = 'impostors' | 'meshes'
 
-/** ?lod=impostors (the default): the full trees and impostors (impostorTrees.tsx); ?lod=meshes: the four mesh levels */
+/** ?lod=impostors (the default): the full trees and impostors (impostorTrees.tsx); ?lod=meshes: the four mesh levels
+ * (which don't hand out their kinds, so ?lod=meshes shows no string-light bulbs) */
 export function Trees({
   park,
   levels,
@@ -148,6 +149,7 @@ export function Trees({
   style,
   lod = 'impostors',
   onCasters,
+  onKinds,
 }: {
   park: ParkData
   levels: Levels
@@ -157,11 +159,13 @@ export function Trees({
   /** the trees casting real shadows (their indices), whenever they change: the ground's painted shadows give way to
    * theirs (groundMap.ts setCasters) */
   onCasters?: (trees: number[]) => void
+  /** the built full trees, once (impostors only): the string lights' bulbs are sampled on them */
+  onKinds?: (kinds: KindLevels[]) => void
 }) {
   return lod === 'meshes' ? (
     <MeshTrees park={park} levels={levels} height={height} style={style} onCasters={onCasters} />
   ) : (
-    <ImpostorTrees park={park} height={height} style={style} onCasters={onCasters} />
+    <ImpostorTrees park={park} height={height} style={style} onCasters={onCasters} onKinds={onKinds} />
   )
 }
 

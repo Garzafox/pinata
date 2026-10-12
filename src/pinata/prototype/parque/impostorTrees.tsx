@@ -18,7 +18,7 @@ import { HEIGHT, KINDS } from '../arboles/types'
 import type { ParkData } from './data/types'
 import type { Height } from './height'
 import { type Impostors, bakeImpostors, impostorMaterial, impostorQuad, withSwap } from './impostors'
-import type { TreeSet, TreeStyle } from './treeLevels'
+import type { KindLevels, TreeSet, TreeStyle } from './treeLevels'
 import { type Placed, girthOf, placeTrees } from './treePlace'
 
 /** a tree comes in full inside this (m from the camera to its foot) and goes back to its impostor past FULL_MAX + HYST;
@@ -176,10 +176,13 @@ function scales(park: ParkData) {
   })
 }
 
-export function ImpostorTrees({ park, height, style, onCasters }: { park: ParkData; height: Height; style: TreeStyle; onCasters?: (trees: number[]) => void }) {
+export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { park: ParkData; height: Height; style: TreeStyle; onCasters?: (trees: number[]) => void; onKinds?: (kinds: KindLevels[]) => void }) {
   // (the trees casting real shadows, to the ground's painted shadows: groundMap.ts setCasters)
   const casters = useRef(onCasters)
   casters.current = onCasters
+  // (the built full trees, for the string lights' bulbs: night/StringBulbs.tsx)
+  const kindsRef = useRef(onKinds)
+  kindsRef.current = onKinds
   const gl = useThree((st) => st.gl)
   const camera = useThree((st) => st.camera)
   const scene = useThree((st) => st.scene)
@@ -207,6 +210,7 @@ export function ImpostorTrees({ park, height, style, onCasters }: { park: ParkDa
               if (!alive) return st.dispose()
               built = st
               setSet(st)
+              kindsRef.current?.(st.kinds)
               if (import.meta.env.DEV) {
                 const b = st.baked!
                 console.info(

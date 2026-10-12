@@ -58,9 +58,11 @@ import { type Height, type Normal, heightFn, normalFn, parkHeight } from './heig
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
+import { DEFAULT_BULBS, type BulbKey } from './night/bulbs'
 import { Lamps } from './night/Lamps'
 import { LightPool } from './night/LightPool'
 import { NocheFrame } from './night/NocheFrame'
+import { StringBulbs } from './night/StringBulbs'
 import { lampCircles, useParkLightMap, useParkLights } from './night/useParkNight'
 import { A } from './looks/a'
 import { B } from './looks/b'
@@ -72,7 +74,7 @@ import { BuildingShadows } from './sunShadows'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
 import { GARDENER_R, trunkCircles } from './trunks'
-import type { TreeStyle } from './treeLevels'
+import type { KindLevels, TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import s from './Park.module.css'
 
@@ -105,6 +107,7 @@ export function Park({
   time = 12,
   speed = 1,
   look = 'A',
+  bulbs = DEFAULT_BULBS,
   fauna = false,
   brain = 'utility',
 }: {
@@ -119,6 +122,8 @@ export function Park({
   speed?: number
   /** the ground's look (paths, plazas, avenues, water) */
   look?: LookKey
+  /** the string lights on the trees at the Santa Lucía arrival at night (C: warm glowing crowns, B: multicolour lanterns) */
+  bulbs?: BulbKey
   /** the wild piñatas and their debug panel */
   fauna?: boolean
   /** how they decide */
@@ -127,7 +132,7 @@ export function Park({
   const loaded = useLoaded()
   if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
-  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} fauna={fauna} brain={brain} />
+  return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={bench ? 12 : time} speed={speed} groundLook={look} bulbs={bulbs} fauna={fauna} brain={brain} />
 }
 
 function Scene({
@@ -139,6 +144,7 @@ function Scene({
   time,
   speed,
   groundLook,
+  bulbs,
   fauna,
   brain,
 }: {
@@ -150,6 +156,7 @@ function Scene({
   time: number
   speed: number
   groundLook: LookKey
+  bulbs: BulbKey
   fauna: boolean
   brain: BrainKey
 }) {
@@ -159,6 +166,8 @@ function Scene({
   const night = useParkLights({ park, ground, height, landmarks })
   useParkLightMap(night, park.map, ground)
   const lamps = useMemo(() => lampCircles(night), [night])
+  // the built full trees, for the string lights' bulbs (null till the impostors have built them)
+  const [kinds, setKinds] = useState<KindLevels[] | null>(null)
   const zones = useMemo(
     () =>
       landmarks.flatMap((l) =>
@@ -272,7 +281,7 @@ function Scene({
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
         <Cielo follow={gardener} time={clock} look={look} />
         <Skyline shade={CIELO.uniforms.uShade} />
-        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} />
+        <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} onKinds={setKinds} />
         {landmarks.map((l) => (
           <Landmark key={l.id} def={l.def} origin={l.origin} centres={l.centres} onRig={onRig[l.id]} gardener={gardener} onSpotPrompt={setSpotPrompt} />
         ))}
@@ -290,6 +299,7 @@ function Scene({
         <ParkSun uniforms={leaf.uniforms} map={ground} />
         <NocheFrame />
         <Lamps lights={night} />
+        <StringBulbs lights={night} park={park} height={height} kinds={kinds} look={bulbs} />
         {!isPhone() && <LightPool lights={night} focus={gardener} />}
         <BuildingShadows />
         <NearPlane park={park} landmarks={landmarks} />
@@ -325,6 +335,7 @@ function Scene({
           Ground look: {groundLook} · {LOOKS.filter((k) => k !== groundLook).map((k) => `?look=${k}`).join(', ')}
         </p>
         <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
+        <p className={s.hint}>?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default)</p>
         <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
         {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space jumps (at a cabin: ride in)</p>}
         {prompt && zones.some((z) => z.inside) && <p className={s.where}>{prompt}</p>}
@@ -410,6 +421,7 @@ function World({
   lod,
   placed,
   onTap,
+  onKinds,
 }: {
   park: ParkData
   chunks: Chunk[]
@@ -423,6 +435,7 @@ function World({
   lod: TreeLod
   placed: readonly HeroKey[]
   onTap: (p: THREE.Vector3) => void
+  onKinds: (kinds: KindLevels[]) => void
 }) {
   const levels = useLevels(chunks)
   return (
@@ -430,7 +443,7 @@ function World({
       <Collar height={height} normal={normal} material={material} onTap={onTap} />
       <Terrain map={map} material={terrain} uniforms={uniforms} bounds={park.bounds} onTap={onTap} />
       <Buildings park={park} height={height} placed={placed} />
-      <Trees park={park} levels={levels} height={height} style={trees} lod={lod} onCasters={(l) => map.setCasters(l)} />
+      <Trees park={park} levels={levels} height={height} style={trees} lod={lod} onCasters={(l) => map.setCasters(l)} onKinds={onKinds} />
       <Edge park={park} height={height} />
     </>
   )
