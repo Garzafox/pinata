@@ -375,11 +375,15 @@ Defaults: `variants: 3`, `round: 1`, `bird: false`.
   neck, A heavier, A with streamers or a crest (the venado, garza, mono, gallina, pavorreal, camello, alce and flamenco
   in this history), and the user found A and C "too similar a model" again and again. The colours carry the fiesta
   look (any palette goes on any shape), so the shapes must differ as bodies: A the real animal; B a toy (a big head,
-  short legs, a round body); C a third body plan, a different real breed, subspecies or close species with its own
-  build (the toco toucan, the black swan, the red fox, the wild boar, the ghost crab), or a deliberately different
-  proportion family (long and lean against A's short and heavy). Never brief C as "A's shape with…". The test: on the
-  side-view comparison sheet at thumbnail size, every shape reads as a different model in silhouette (outline,
-  proportions, posture); if two read alike, the builder redoes one before the run pauses.
+  short legs, a round body); C a third body plan, a different real breed, subspecies, sex or build of the same animal
+  (the toco toucan, the black swan, the red fox, the wild boar, the ghost crab, the harpy eagle, the bumblebee), or a
+  deliberately different proportion family (long and lean against A's short and heavy). Never brief C as "A's shape
+  with…". The test: on the side-view comparison sheet at thumbnail size, every shape reads as a different model in
+  silhouette (outline, proportions, posture); if two read alike, the builder redoes one before the run pauses.
+  But C stays the animal the user named: in the fourth batch the user dropped every C that was a cousin species (the
+  muskox for the bisonte, the frigatebird for the bobo, the beaded lizard for the komodo, the eared quetzal, the giant
+  ground sloth, the mouse opossum) and said the platypus's echidna "looks like another animal" (it became its own
+  animal, the equidna).
 - **Shape and colours apart.** The user mostly takes one variant's shape in another's colours (the koi, cascabel,
   oso, xolo and pato picks), which used to cost a pass to see. So each variant's colours are a `palette` build
   argument of their own, defaulting to the variant: `?variant=B&palette=C` is B's shape in C's colours, and the
@@ -658,6 +662,19 @@ The notes below describe the old builder/verifier loop and are kept as history.
   walrus); libélula CA, CB, CC (the damselfly); cobra AA, AB, AC; delfín AA, AC. Every animal kept several pairings,
   and twice the C body plan was the only shape kept. Variant passes took 31–44 min and 0.34–0.45 M tokens each, final
   passes 5–14 min and 0.12–0.16 M.
+  A fourth batch of ten (2026-10-11: abeja, águila, komodo, quetzal, bobo de patas azules, tlacuache, perezoso,
+  bisonte, caracol, ornitorrinco), C briefed as a close species (bumblebee, harpy eagle, beaded lizard, eared quetzal,
+  frigatebird, mouse opossum, giant ground sloth, muskox, tree snail, echidna), chosen in `public/elegir4/`. Picks:
+  abeja CA (the bumblebee's body in the honeybee's colours); águila AA, CC; komodo AA, AC; quetzal AA; bobo AA, AB,
+  AC; tlacuache AA; perezoso and bisonte shapes A and B in every palette; ornitorrinco all nine with "CX looks like
+  another animal", so the echidna was split into its own animal (`/prototype/equidna`, its three palettes, a dig
+  clip) and the platypus kept A and B; caracol "corrections first: a bum beneath the shell, too long, walks weird" →
+  the shell sat down over a foot about 1.6 shells long, a steady glide, all nine pairings kept for the user's pick.
+  The user asked to spare their machine: `scripts/pinata/slot.mjs` caps shoot.mjs (3), tsc (2) and Node mesh builds
+  (2) machine-wide at nice 10, and shoot.mjs opens at most 4 pages per run (one builder opened 25 WebGL pages at once
+  and hit Chrome's context limit). Ten variant passes ran in ~55–64 min with no slowdown reported; final passes took
+  8–27 min and 0.14–0.24 M tokens. The scratchpad (renders, builder notes) was wiped while the session sat idle for
+  days; keep anything a later pass needs in the repo.
 
 ## 11. Review and capture
 
