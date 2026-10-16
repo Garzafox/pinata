@@ -33,12 +33,21 @@ export function pieceMatrix(field: Heightfield, p: Placed, out: THREE.Matrix4) {
 const UP = new THREE.Vector3(0, 1, 0)
 const ONE = new THREE.Vector3(1, 1, 1)
 
-/** An instanced mesh for the pieces: casts and takes shadows, never culled as a whole (its copies span the plot). */
+/**
+ * Holds everything the plot can show, in its own frame (the plot is centred on the origin): every tile corner at the
+ * highest the ground can be sculpted to (2.2 m; the Heightfield's bound is 2.3 m), a turned árbol (about 3 m tall,
+ * reaching 1.2 m from its trunk at any turn) on the corner tile (about 15.1 m from the sphere's centre, the farthest of
+ * anything on the plot), and the maíz (1.6 m). Fixed rather than measured, so instances moving never recompute it; set
+ * on each mesh, so the park culls the plot as one object, in the shadow passes too.
+ */
+export const PLOT_BOUND = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 16)
+
+/** An instanced mesh for the pieces: casts and takes shadows, culled as a whole by the plot's bound (its copies span the plot). */
 function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {
   const m = new THREE.InstancedMesh(geometry, material, count)
   m.castShadow = true
   m.receiveShadow = true
-  m.frustumCulled = false
+  m.boundingSphere = PLOT_BOUND.clone()
   m.count = 0
   return m
 }

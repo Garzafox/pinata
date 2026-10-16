@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { type Crop, growth } from '../mundo/crops'
 import { buildCards, crepeMaterial } from './crepe'
 import { PLOT, tileCentre } from './grid'
-import { flowerMeshes, putFlowers } from './pieces'
+import { PLOT_BOUND, flowerMeshes, putFlowers } from './pieces'
 import type { Heightfield } from './terrain'
 
 /** the most crops of one kind drawn (a tile each) */
@@ -23,7 +23,7 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cas
   const m = new THREE.InstancedMesh(geometry, material, CAP)
   m.castShadow = cast
   m.receiveShadow = true
-  m.frustumCulled = false
+  m.boundingSphere = PLOT_BOUND.clone()
   m.count = 0
   return m
 }
