@@ -170,7 +170,7 @@ function nopal(tunas = true): Built {
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.16]
   const max: V3 = [0.55, 1.32, 0.18]
-  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.018), { error: 0.004, weights: { normal: 4 } })
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.018), { error: 0.008, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, NOPAL_REGIONS, (p) => {
@@ -200,7 +200,7 @@ function comedero(): Built {
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.32]
   const max: V3 = [0.55, 0.62, 0.32]
-  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.016), { error: 0.004, weights: { normal: 4 } })
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.016), { error: 0.008, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, FEED_REGIONS, (p) => {
