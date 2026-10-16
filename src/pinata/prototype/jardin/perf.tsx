@@ -275,14 +275,14 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
               <thead>
                 <tr>
                   <th scope="colgroup" colSpan={4}>
-                    shadow map · {p.shadow.perSecond.toFixed(0)} redraws/s
+                    shadow map · {p.shadow.perSecond.toFixed(0)} redraws/s · triangles
                   </th>
                 </tr>
                 <tr>
                   <th scope="col">what</th>
                   <th scope="col">calls</th>
-                  <th scope="col">tris/s</th>
-                  <th scope="col">tris/redraw</th>
+                  <th scope="col">/s</th>
+                  <th scope="col">/redraw</th>
                 </tr>
               </thead>
               <tbody>
