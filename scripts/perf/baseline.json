@@ -107,7 +107,213 @@
       "since": "2026-10-15"
     }
   ],
-  "provenance": {},
-  "landmarks": {},
+  "provenance": {
+    "landmarks": {
+      "commit": "e77256fd8c5017e7c3bde8b4d7f73818c7edb7f5",
+      "dirty": 0,
+      "date": "2026-10-16",
+      "node": "v26.4.0",
+      "esbuild": "0.27.0"
+    }
+  },
+  "landmarks": {
+    "buildings": {
+      "horno3": {
+        "near": {
+          "triangles": 31479,
+          "meshes": 5
+        },
+        "far": 4079
+      },
+      "naveLewis": {
+        "near": {
+          "triangles": 15406,
+          "meshes": 12
+        },
+        "far": 4536
+      },
+      "arena": {
+        "near": {
+          "triangles": 6014,
+          "meshes": 14
+        },
+        "far": 1364
+      },
+      "chimeneas": {
+        "near": {
+          "triangles": 28154,
+          "meshes": 1
+        },
+        "far": 4042
+      },
+      "cintermex": {
+        "near": {
+          "triangles": 22555,
+          "meshes": 13
+        },
+        "far": 4200
+      },
+      "auditorio": {
+        "near": {
+          "triangles": 3416,
+          "meshes": 9
+        },
+        "far": 1762
+      },
+      "artes": {
+        "near": {
+          "triangles": 5066,
+          "meshes": 12
+        },
+        "far": 730
+      },
+      "papalote": {
+        "near": {
+          "triangles": 7364,
+          "meshes": 11
+        },
+        "far": 999
+      },
+      "prieto": {
+        "near": {
+          "triangles": 4552,
+          "meshes": 9
+        },
+        "far": 599
+      },
+      "naves": {
+        "near": {
+          "triangles": 6977,
+          "meshes": 8
+        },
+        "far": 936
+      },
+      "casaRosa": {
+        "near": {
+          "triangles": 7702,
+          "meshes": 7
+        },
+        "far": 424
+      },
+      "ninos": {
+        "near": {
+          "triangles": 3709,
+          "meshes": 8
+        },
+        "far": 345
+      },
+      "pista": {
+        "near": {
+          "triangles": 2756,
+          "meshes": 8
+        },
+        "far": 824
+      },
+      "oficinas": {
+        "near": {
+          "triangles": 5430,
+          "meshes": 4
+        },
+        "far": 1160
+      },
+      "salon": {
+        "near": {
+          "triangles": 2570,
+          "meshes": 13
+        },
+        "far": 823
+      },
+      "grua": {
+        "near": {
+          "triangles": 10958,
+          "meshes": 5
+        },
+        "far": 964
+      },
+      "accesos": {
+        "near": {
+          "triangles": 11742,
+          "meshes": 6
+        },
+        "far": 4372
+      }
+    },
+    "interiors": {
+      "arena": {
+        "triangles": 49818,
+        "meshes": 13,
+        "doors": 4
+      },
+      "artes": {
+        "triangles": 37068,
+        "meshes": 20,
+        "doors": 2
+      },
+      "auditorio": {
+        "triangles": 51396,
+        "meshes": 16,
+        "doors": 2
+      },
+      "cintermex": {
+        "triangles": 68489,
+        "meshes": 20,
+        "doors": 2
+      },
+      "horno3": {
+        "triangles": 33091,
+        "meshes": 22,
+        "doors": 4
+      },
+      "naveLewis": {
+        "triangles": 43388,
+        "meshes": 17,
+        "doors": 7
+      },
+      "papalote": {
+        "triangles": 55250,
+        "meshes": 27,
+        "doors": 2
+      },
+      "prieto": {
+        "triangles": 40041,
+        "meshes": 20,
+        "doors": 2
+      }
+    },
+    "worst": {
+      "desktop": {
+        "at": [
+          10,
+          470
+        ],
+        "draws": 131
+      },
+      "phone": {
+        "at": [
+          10,
+          470
+        ],
+        "draws": 131
+      }
+    },
+    "spots": {
+      "cluster": {
+        "at": [
+          10,
+          510
+        ],
+        "desktop": 131,
+        "phone": 131
+      },
+      "horno3": {
+        "at": [
+          150,
+          470
+        ],
+        "desktop": 91,
+        "phone": 91
+      }
+    }
+  },
   "views": {}
 }
