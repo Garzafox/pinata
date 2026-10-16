@@ -363,6 +363,22 @@ All of these share two caveats:
   - A Web Worker for the rest is the next step (effort M).
 - **Gain:** −0.8 to −1.5 s now. A worker would later take the remaining ~1.3 s off the main thread entirely.
 
+#### Restore the render target before awaiting the impostor compile
+`ground-water-shaders/impostor-bake-renders-park-offscreen`
+
+- **Now:** `parque/impostors.ts:423-427` runs `gl.setRenderTarget(scratch); const compiling = gl.compileAsync(scene, cam); await compiling; restore()`. While it awaits, R3F's frames render the whole park into `scratch` (the 1458×1092 atlas): 6 main-scene renders between 29.6 and 30.5 s after load, the first 750 ms. three keys programs by output colour space, so those off-screen renders compile linear variants of every on-screen material: 60 of 139 programs were linear, about 45 of them duplicates (both ground programs, humano-paint ×7, paper-tiles, every landmark kit material). `swatches.ts:127-128` and `edificios/impostor.ts:461-463` already restore before awaiting.
+- **Change:** call `restore()` (or `gl.setRenderTarget(was.target)`) right after `gl.compileAsync(scene, cam)` and before `await compiling`. The two bake passes rebind `scratch` and the atlas before each draw (`impostors.ts:442,448`), so nothing else changes.
+- **Gain:** about 45 fewer synchronous compiles and a ~0.75 s stall gone (desktop, warm cache; longer cold and on an iPhone) about 30 s after load, plus 6 frozen frames. Program count ~139 → ~95.
+- **Measure:** count `gl.info.programs` whose cacheKey contains `,srgb-linear,` after load; wrap `gl.render` to log main-scene renders while `gl.getRenderTarget() !== null` (`perf-review-2026-10-15/measure-runtime/flycompile.mjs` does both). The perf panel's worst frame around the bake.
+
+#### Show the loading line before route imports
+`gap-webkit-iphone-ledger/route-loading-line-before-imports`
+
+- **Now:** TanStack lazy-loads the route component, but no route sets `pendingComponent`, and the progress line lives in Park's `Loading` (`Park.tsx:146`), so it renders only after the component chunk and its ~780-module graph arrive. Time to the first "Cargando el parque…": 0.86 s on localhost, 5.25 s at a 10 ms round trip, 7.4–9.6 s at 30 ms. Until then the phone shows only the ☰ menu on an empty page.
+- **Change:** in `routes/prototype.parque.tsx` add `pendingMs: 0` and a `pendingComponent`: a ten-line "Cargando el parque… código · N s" paragraph with the same class and seconds counter as Park's `Loading`, importing nothing from three. Same for `/prototype/jardin`. Edit the route files in place (never rename or delete one).
+- **Gain:** the loading line appears within ~0.3–1 s on Wi-Fi instead of 5–10 s. Time to first frame is unchanged; this removes the longest blank-looking stretch on the phone.
+- **Measure:** `perf-review-2026-10-15/gap-webkit-iphone-ledger/run.mjs X --latency 30 --ffonly` (time of the first "Cargando" step); on the phone, a recording of the first 10 s at `http://<ip>:3004/prototype/parque`.
+
 #### Smaller load items
 
 | Item (ids) | Now | Change | Gain · caveat |
@@ -831,6 +847,21 @@ Also see [pool lights](#gate-the-pool-point-lights), [night patch before compile
 - **Now:** only `shoot.mjs` calls `acquire('shoot')`. These launch the heavy park scene with no slot and at normal priority: `parque/shots.mjs:23`, `motion.mjs:34`, `walk.mjs:13`, `edificios/shot.mjs:21`, `inside.mjs:20`, `park-inside.mjs:25`, `vestidor/shots.mjs:22`.
 - **Change:** add `await acquire('shoot'); setPriority(10)` to each. Leave `sheet.mjs` alone (static HTML, ~0.5 s). Add a `--solo` mode that takes every slot, for timing A/Bs.
 - **Gain:** Chromes are capped machine-wide, which protects the user's live tab. Timing numbers stop varying by 98% with whatever else is running.
+
+### Make the perf panel tell the truth
+`trees-flora/perf-panel-shadow-layer`, `scene-drawcalls-shadows/perf-panel-misattributes`, `measure-runtime/perf-panel-accuracy`, `gap-webkit-iphone-ledger/perf-panel-bytes-and-cpu-time`
+
+- **Now:**
+  - `PerfProbe` builds its rows from `scene.traverseVisible` (`jardin/perf.tsx:65-77`): every visible mesh × its instances, without testing `o.layers` against the camera. The trees' shadow-only copies on `SHADOW_LAYER` 12 (up to 96 instances) count as drawn every frame: by Horno 3 the panel showed trees 449k (62%) while the main pass drew ~155.6k; at a grove 745–752k against ~163k; at night 611k of which 599k were shadow-only. The night spec's "trees cost 611k of 789k (77%)" is this artefact.
+  - The totals (`perf.tsx:85-86`, `bench.tsx:81-82`) are the last `gl.render` only, and `gl.info` resets per render, so the sun-shade pass (27–55 calls, 70–127k triangles every ≤2 s) is never counted; a sample on a BuildingShadows frame (`Park.tsx:349` runs before the probe at `:372`) shows that pass instead of the frame.
+  - The "memory" row shows object counts (`198 geometries · 180 textures · 139 shaders`, `perf.tsx:148-151`), not bytes, although `docs/game-vision.md:153` calls it GPU memory. fps and frame ms are vsync-capped (60 / 16.7 while the GPU timer read 8.1 ms and CPU 2.8 ms), so headroom is invisible, and sync shader compiles (0.6–11.5 s stalls) never appear.
+- **Change:**
+  - Count where the draws happen: wrap `gl.renderBufferDirect` once and accumulate calls and triangles by perf tag and by pass (main, shadow inside `shadowMap.render`, sun-shade on layer 11, other); `gl.info.autoReset = false`, reset in a negative-priority `useFrame` at the start of each frame. Rows split per pass; a "trees (shadow)" row with triangles × redraws/s.
+  - GPU ms from `EXT_disjoint_timer_query_webgl2` around `gl.render` when available (desktop Chrome/ANGLE); CPU ms as time inside the R3F loop; a "compile stalls" figure (ms in `getProgramParameter`/`getProgramInfoLog` over the last 2 s, or new programs per frame).
+  - Every 2 s: bytes by tag for uploaded textures (w × h × bytes per texel × 4/3 when mipmapped, render targets reached through material uniforms and light shadow maps included) and geometry attribute byteLength; a WeakRef `trackCanvas()` exported from `jardin/quality.tsx` and used by `fx/map.ts`, `kit/sign.ts` and the interior prints. Show "GPU ≈ X MB · canvases Y MB · ≈ Z of ~1,500 MB". Measure the traversal's own cost (estimated 1–3 ms per 2 s).
+  - Lift the per-draw accounting from `perf-review-2026-10-15/scene-drawcalls-shadows/measure4.mjs` into `PerfProbe` and `ParkBench`; fix the panel's "drops while the camera moves" note (`perf.tsx:147`), which is false today.
+- **Gain:** no runtime gain. The breakdown the user reads becomes true (trees ~155–163k, not 449–750k), hidden passes show up, headroom and compile hitches become visible, and the phone's memory becomes a number to read against the ~1.5 GB limit. Every later phase is measured with this.
+- **Measure:** at (-8.7, 693.5) and by Horno 3, the rows should sum to the renderer's total; a "sun-shade" row should appear every ~2 s in the fly-over; the panel's GPU ms should match `measure-runtime` idle.gpuMs and its MB match `gap-webkit-iphone-ledger/run.mjs` totals within ~5%.
 
 ### Perf budget gate
 
