@@ -14,6 +14,8 @@ export class DayClock {
   rate = 0
   /** whole game days passed: one each time the running clock crosses midnight */
   day: number
+  /** how many times `set` has jumped the hour (a tween or the running clock don't count): Cielo's shadow stepping follows a jump at once */
+  jumps = 0
   private from = 0
   private to = 0
   private dur = 0
@@ -39,6 +41,7 @@ export class DayClock {
   set(hours: number) {
     this.dur = 0
     this.hours = ((hours % 24) + 24) % 24
+    this.jumps++
     this.emit()
   }
 

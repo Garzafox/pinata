@@ -12,6 +12,9 @@ import { MOON_R, domeGeometry, domeMaterial, moonGeometry, moonMaterial, starGeo
 import { newSkyState, skyAt } from './sky'
 import { CIELO, type NightLook } from './uniforms'
 
+/** true while the sky's clock moves the sun by itself (a running DayClock or a dusk/dawn tween); the park's frame pacer reads it */
+export const skyClock = { live: false }
+
 export interface CieloProps {
   /** the shadow patch goes with this (the gardener, or a fixed point) */
   follow: { pos: THREE.Vector3 }
@@ -96,6 +99,7 @@ export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shado
       time.update(dt)
       hours = time.hours
     } else hours = time
+    skyClock.live = time instanceof DayClock && (time.rate > 0 || time.animating)
     const s = skyAt(hours, u.uLook.value, props.state)
     u.uNight.value = s.night
     u.uShade.value.copy(s.shade)

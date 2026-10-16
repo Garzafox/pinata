@@ -48,3 +48,17 @@ test('dawn from the evening is the next day; from the small hours, the same one'
   d.dawn(1)
   assert.equal(d.day, 3)
 })
+
+test('only set() counts as a jump: the running clock and a transition move the hour without one', () => {
+  const c = new DayClock(8)
+  c.run()
+  c.update(10)
+  c.tween(17.5, 21.5, 4)
+  c.update(2)
+  c.update(2)
+  assert.equal(c.jumps, 0)
+  c.set(12)
+  assert.equal(c.jumps, 1)
+  c.set(12)
+  assert.equal(c.jumps, 2)
+})
