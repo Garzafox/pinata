@@ -488,6 +488,17 @@ try {
     near(Hh.heightFn(() => Hh.BANK)(300, 300), dry(300, 300), 1e-9, 'the roll at the bank\'s top')
     assert.ok(Hh.BANK >= 1 && Hh.BANK <= 2, `the bank eases over ${Hh.BANK} m`)
   })
+  await check('height: a pad past its ease leaves the ground as it was, a near one flattens it', () => {
+    const pad = { x0: 100, z0: 100, x1: 120, z1: 120, y: 5, ease: 18 }
+    const padded = Hh.heightFn(() => Infinity, [pad])
+    // past the rectangle grown by the ease (in x, in z; and its corner, in the box but past the ease): exactly the pad-less ground
+    for (const [x, z] of [[300, 300], [138.01, 110], [81.99, 110], [110, 138.01], [110, 81.99], [138, 138]]) assert.equal(padded(x, z), dry(x, z), `${x},${z}`)
+    // on it the ground is the pad's height; on its ease, between the pad and the ground
+    near(padded(110, 110), 5, 1e-4, 'on the pad')
+    const y = padded(130, 110)
+    assert.ok(Math.abs(y - dry(130, 110)) > 1e-3, `${y} vs ${dry(130, 110)} on the ease`)
+    assert.ok(y >= Math.min(5, dry(130, 110)) - 1e-9 && y <= Math.max(5, dry(130, 110)) + 1e-9, `${y} between the pad and the ground`)
+  })
   await check('chunks: levels by distance, and a few metres of hysteresis', () => {
     assert.equal(K.levelFor(89), 0)
     assert.equal(K.levelFor(92, 0), 0)
@@ -957,6 +968,27 @@ try {
     near(d[4 * g.w + 4], -5, 1e-6, 'inside, 5 m from the edge') // (9, 9)
     near(d[1 * g.w + 10], 1, 1e-6, 'outside, 1 m') // (21, 3)
     assert.ok(d[10 * g.w + 10] > 0, 'the hole is outside') // (21, 21)
+  })
+  await check("fields: polygonInside is polygonSdf's sign, cell for cell (holes outside, concave rings)", () => {
+    // (cell centres off the rings' integer edges: on an edge the SDF is ±0 and its sign says nothing)
+    const g = Fd.gridOver({ x0: 0.5, z0: 0.5, x1: 60.5, z1: 40.5 }, 2)
+    const outer = [[4, 4], [36, 4], [36, 36], [4, 36]]
+    const hole = [[16, 16], [24, 16], [24, 24], [16, 24]]
+    const channel = [[0, 15], [40, 15], [40, 5], [60, 5], [60, 35], [40, 35], [40, 25], [0, 25]]
+    for (const [name, rings] of [['a square with a hole', [outer, hole]], ['a channel into a pool', [channel]]]) {
+      const inside = Fd.polygonInside(g, rings)
+      const sdf = Fd.polygonSdf(g, rings, 16)
+      let ins = 0
+      for (let k = 0; k < sdf.length; k++) {
+        assert.equal(inside[k], sdf[k] < 0 ? 1 : 0, `${name}: cell ${k % g.w},${Math.floor(k / g.w)}`)
+        ins += inside[k]
+      }
+      assert.ok(ins > 0 && ins < sdf.length, `${name}: ${ins} of ${sdf.length} cells inside`)
+    }
+    const sq = Fd.polygonInside(g, [outer, hole])
+    assert.equal(sq[4 * g.w + 4], 1, 'inside') // (9.5, 9.5)
+    assert.equal(sq[10 * g.w + 10], 0, 'the hole is outside') // (21.5, 21.5)
+    assert.equal(sq[1 * g.w + 10], 0, 'outside') // (21.5, 3.5)
   })
   await check("fields: a channel's middle depth reaches every texel across it, and the shore's land beside it", () => {
     const g = Fd.gridOver({ x0: 0, z0: 0, x1: 60, z1: 40 }, 2)

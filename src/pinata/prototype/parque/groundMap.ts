@@ -36,6 +36,7 @@ import {
   heightGridBoxed,
   lineField,
   packBits,
+  polygonInside,
   polygonSdf,
   ridgeDepth,
 } from './fields'
@@ -583,9 +584,9 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   const hgrid = gridOnLattice(park.bounds, LEAF / PATCH, ROOT.x0, ROOT.z0)
   const heights = heightGridBoxed(hgrid, heightFn(shoreAt, pads))
   // walkable: the walk ring, less buildings (not the city's), water and avenues, a bit a metre. The ring by a scanline
-  // pass and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
+  // pass (its crossings only, no distances: a cell is in or out) and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
   const wg = gridOver(rect, 1)
-  const ring = polygonSdf(wg, [park.walk], 2)
+  const ring = polygonInside(wg, [park.walk])
   const built = new Uint8Array(wg.w * wg.h)
   for (const b of park.buildings) {
     if (b.city) continue
@@ -599,7 +600,7 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   const walk = packBits(
     (i, j) => {
       const k = j * wg.w + i
-      if (ring[k]! >= 0 || built[k]) return false
+      if (!ring[k] || built[k]) return false
       const x = wg.x0 + i + 0.5
       const z = wg.z0 + j + 0.5
       // the whole cell on land (its centre over half its diagonal from the water): the water is painted to the shore

@@ -46,6 +46,10 @@ export function heightFn(shore: Height, pads: readonly Pad[] = []): Height {
     let sw = 0
     let sy = 0
     for (const p of pads) {
+      // past its rectangle grown by its ease a pad can't reach, so the hypot is skipped (the margin keeps this reject
+      // strictly outside the `d >= ease` cut below: it can only skip less than that cut, never more)
+      const r = p.ease + 1e-3
+      if (x < p.x0 - r || x > p.x1 + r || z < p.z0 - r || z > p.z1 + r) continue
       const d = Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.z0 - z, 0, z - p.z1))
       if (d >= p.ease) continue
       const w = 1 - THREE.MathUtils.smoothstep(d, 0, p.ease)

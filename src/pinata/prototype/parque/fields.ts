@@ -104,25 +104,57 @@ export function lineField(g: Grid, lines: { line: XZ[]; half: number }[], range:
   return { dist, half }
 }
 
-/** signed distance (< 0 inside, even-odd over all rings, so holes and islands are outside), clamped to ± range */
-export function polygonSdf(g: Grid, rings: Ring[], range: number) {
+/** the rings' edges as (ax, az, bx, bz) quads in one Float32Array: the crossings below read these rounded coordinates */
+function ringSegs(rings: Ring[]) {
   const segs: number[] = []
   for (const r of rings) for (let k = 0; k < r.length; k++) segs.push(r[k]![0], r[k]![1], r[(k + 1) % r.length]![0], r[(k + 1) % r.length]![1])
-  const sa = new Float32Array(segs)
+  return new Float32Array(segs)
+}
+
+/** where the edges cross the row at z, sorted along x (into xs, emptied first) */
+function rowCrossings(sa: Float32Array, z: number, xs: number[]) {
+  xs.length = 0
+  const n = sa.length / 4
+  for (let s = 0; s < n; s++) {
+    const az = sa[s * 4 + 1]!
+    const bz = sa[s * 4 + 3]!
+    if (az > z !== bz > z) xs.push(sa[s * 4]! + ((z - az) / (bz - az)) * (sa[s * 4 + 2]! - sa[s * 4]!))
+  }
+  xs.sort((a, c) => a - c)
+}
+
+/**
+ * 1 inside, 0 outside (even-odd over all rings, so holes and islands are outside): polygonSdf's sign alone, from the
+ * same crossings, so cell for cell the same. For a caller that reads only the sign (the walk ring's 3 M cells at 1 m:
+ * their distances were ~0.5 s of the load; the crossings alone are a few tens of ms)
+ */
+export function polygonInside(g: Grid, rings: Ring[]) {
+  const sa = ringSegs(rings)
+  const out = new Uint8Array(g.w * g.h)
+  const xs: number[] = []
+  for (let j = 0; j < g.h; j++) {
+    const z = g.z0 + (j + 0.5) * g.cell
+    rowCrossings(sa, z, xs)
+    let c = 0
+    for (let i = 0; i < g.w; i++) {
+      const x = g.x0 + (i + 0.5) * g.cell
+      while (c < xs.length && xs[c]! < x) c++
+      out[j * g.w + i] = c % 2
+    }
+  }
+  return out
+}
+
+/** signed distance (< 0 inside, even-odd over all rings, so holes and islands are outside), clamped to ± range */
+export function polygonSdf(g: Grid, rings: Ring[], range: number) {
+  const sa = ringSegs(rings)
   const b = new Buckets(g, range, sa)
   const out = new Float32Array(g.w * g.h)
-  const n = sa.length / 4
   const xs: number[] = []
   for (let j = 0; j < g.h; j++) {
     const z = g.z0 + (j + 0.5) * g.cell
     // the row's crossings, for the inside test
-    xs.length = 0
-    for (let s = 0; s < n; s++) {
-      const az = sa[s * 4 + 1]!
-      const bz = sa[s * 4 + 3]!
-      if (az > z !== bz > z) xs.push(sa[s * 4]! + ((z - az) / (bz - az)) * (sa[s * 4 + 2]! - sa[s * 4]!))
-    }
-    xs.sort((a, c) => a - c)
+    rowCrossings(sa, z, xs)
     let c = 0
     for (let i = 0; i < g.w; i++) {
       const x = g.x0 + (i + 0.5) * g.cell
