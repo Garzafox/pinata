@@ -44,9 +44,11 @@ import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
  *  origin, so it's built only where it can be seen soon: a hidden interior was never drawn but cost a 50-150 ms task and its
  *  upload (Prieto's, from the garden's spawn). The drop is wide so that a stroll round the park doesn't build the same
  *  interior again and again: it's this, not the cache (./nearCache.ts), that spares the big ones (Horno 3's, Nave
- *  Lewis's, the Arena's are over the cache's budget and are disposed on the drop as ever) a rebuild */
+ *  Lewis's, the Arena's are over the cache's budget and are disposed on the drop as ever) a rebuild. On a phone it
+ *  stays 250 m: no interior fits the cache's 20 MB there (Papalote's, the smallest, is 23), so a wider drop would only
+ *  hold 50-70 MB interiors in memory farther out; the phone-memory work weighs it */
 const INTERIOR_NEAR = 100
-const INTERIOR_DROP = 600
+const INTERIOR_DROP = isPhone() ? 250 : 600
 const DOOR_NEAR = 40
 
 /** dropped near versions and interiors wait here (40 MB; 20 on a phone, short of memory) instead of being disposed: a
@@ -290,7 +292,7 @@ export function Landmark({
     const mats = new Set(near.meshes.filter((m) => hasFx(m.geometry)).map((m) => m.material))
     for (const m of near.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
     // (a version from the cache is patched again: addFade, addCuts and addSunShade skip a material that has theirs,
-    // patchFx returns for the same rig, and tagRest finds its aPart)
+    // patchFx returns for the same rig, and the rest geometries keep the aPart tagRest gave them, so hasFx passes them over)
     for (const m of near.meshes) {
       addFade(m.material, lod, 'near')
       if (cuts) addCuts(m.material, cuts)
