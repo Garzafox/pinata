@@ -12,16 +12,19 @@ import { GLASS, LIGHT, TINT, TINT_STRIDE } from './plan'
  *  and the lamp grid lines up wherever the building stands: its world position less uFxOrigin, where its frame sits) */
 export const NIGHT_VERTEX_PARS = /* glsl */ `
 uniform vec3 uFxOrigin;
+uniform float uNight;
 varying vec3 vFxPos;
 varying vec4 vFxLight;
 varying vec4 vFxInfo;
 varying float vFxGlass;
 `
 
-/** before <project_vertex> (with `position` and aPart / aRole in scope) */
+/** before <project_vertex> (with `position` and aPart / aRole in scope; the sky's uNight in scope too: NIGHT_VERTEX_PARS) */
 export const NIGHT_VERTEX = /* glsl */ `
 vFxPos = (modelMatrix * vec4(position, 1.0)).xyz - uFxOrigin;
-if (aPart < -0.5) {
+// (by day the three schedule fetches would feed nothing: fxNight returns at uNight < 0.2 before it reads them; the impostor
+// bake sets uNight to 1, so its glow layer still gets its switch-on times)
+if (aPart < -0.5 || uNight < 0.2) {
   vFxLight = vec4(0.0);
   vFxInfo = vec4(0.0, 1.0, -1.0, -1.0);
   vFxGlass = 0.0;
