@@ -110,6 +110,17 @@ export function flowerMeshes(plants = CAP) {
 
 export type FlowerMeshes = ReturnType<typeof flowerMeshes>
 
+/** frees the flower meshes' GPU side: their geometries, their instance buffers, and the two materials (shared by the parts) once each */
+export function disposeFlowerMeshes(f: FlowerMeshes) {
+  const materials = new Set<THREE.Material>()
+  for (const m of Object.values(f)) {
+    m.geometry.dispose()
+    materials.add(m.material as THREE.Material)
+    m.dispose()
+  }
+  materials.forEach((m) => m.dispose())
+}
+
 const flowerTmp = { local: new THREE.Matrix4(), out: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3() }
 
 /** one plant's five flowers, grown to `g` (0–1), standing at height `y0` in `base`'s frame, into the meshes from slot
@@ -135,8 +146,7 @@ export function putFlowers(f: FlowerMeshes, base: THREE.Matrix4, g: number, y0: 
 }
 
 /** Every pot's flowers, grown to where their pot's clock says: four instanced meshes for the lot. */
-function Flowers({ pots, field, clock, grow }: { pots: Placed[]; field: Heightfield; clock: React.RefObject<number>; grow: number }) {
-  const f = useMemo(() => flowerMeshes(), [])
+function Flowers({ f, pots, field, clock, grow }: { f: FlowerMeshes; pots: Placed[]; field: Heightfield; clock: React.RefObject<number>; grow: number }) {
   const seen = useRef({ pots: null as Placed[] | null, version: -1, growing: false })
   const pot = useMemo(() => new THREE.Matrix4(), [])
   useFrame(() => {
@@ -151,6 +161,8 @@ function Flowers({ pots, field, clock, grow }: { pots: Placed[]; field: Heightfi
     for (const p of pots) k = putFlowers(f, pieceMatrix(field, p, pot), growthOf(p, now, grow), POT_TOP - 0.01, k)
     for (const m of Object.values(f)) {
       m.count = k
+      // with no pots a mesh isn't drawn at all (three still sets its program up at count 0, compiling it)
+      m.visible = k > 0
       m.instanceMatrix.needsUpdate = true
     }
   })
@@ -180,10 +192,18 @@ export function Pieces({
   onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void
 }) {
   const byKind = useMemo(() => Object.fromEntries(KINDS.map((k) => [k, pieces.filter((p) => p.key === k)])) as Record<PropKey, Placed[]>, [pieces])
+  // built once: they outlive the last pot going out, so replanting doesn't build (and leak) another set; hidden until
+  // there are pots, so a garden without any compiles nothing for them
+  const flowers = useMemo(() => {
+    const f = flowerMeshes()
+    for (const m of Object.values(f)) m.visible = false
+    return f
+  }, [])
+  useEffect(() => () => disposeFlowerMeshes(flowers), [flowers])
   return (
     <group userData={{ perf: 'pieces' }}>
       {KINDS.map((k) => byKind[k].length > 0 && <Kind key={k} kind={k} list={byKind[k]} field={field} onPick={onPick} />)}
-      {byKind.maceta.length > 0 && <Flowers pots={byKind.maceta} field={field} clock={clock} grow={grow} />}
+      <Flowers f={flowers} pots={byKind.maceta} field={field} clock={clock} grow={grow} />
     </group>
   )
 }
