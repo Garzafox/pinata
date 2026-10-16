@@ -223,7 +223,8 @@
       },
       "over": "desk-noon",
       "what": "The Nave Lewis view at night draws 9 calls and ~51k triangles more than at noon.",
-      "why": "not the lamps: with no shadow-casting sun the tree judge (impostorTrees.tsx judgeTrees) centres its casting patch on the camera and keeps the trees round it full, 25 full trees in 9 draws seen from the 4 m view against 4 in 2 at noon, and the horizon takes 2 more draws",
+      "why": "measured at the 4 m view: trees +7 draws, horizon +2, 25 full trees in 9 draws against 4 in 2 at noon; the cause is probably the tree judge centring its casting patch on the camera when there is no sun (from reading judgeTrees in parque/impostorTrees.tsx, not isolated)",
+      "pending": "the user's word: the gate would otherwise fail a clean tree; probably a real night cost in parque/impostorTrees.tsx judgeTrees, not an allowance",
       "since": "2026-10-16"
     }
   ],

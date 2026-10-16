@@ -42,7 +42,8 @@
 //     `accepted` waives it for that view; desktop has no cap until the user says so (budgets.park.desktop is null,
 //     and the over-cap views are listed as info)
 //   - a night view with more draw calls than the same view at noon plus the `night-calls` allowance (6), or the
-//     allowance of that view's own `night-calls-<view>` entry in baseline.json `accepted`, where it has one
+//     allowance of that view's own `night-calls-<view>` entry in baseline.json `accepted`, where it has one (an entry
+//     with a `pending` field is a waiver awaiting the user's word, not an allowance: every run prints it as info)
 // FAIL, or WARN when the baseline isn't valid for the served tree (--strict: FAIL):
 //   - a median above the recorded one plus its tolerance (calls, triangles), on any profile and view; `accepted`
 //     entries waive caps only, never this
@@ -404,15 +405,29 @@ function provenanceOf() {
   }
 }
 
-/** the text of `path` as the server at `base` serves it with ?raw (Vite answers `export default <JSON string>`), or null */
+/** the body of `path` with ?raw, as bytes, or null (Vite transforms only modules under ?raw; json, images and text come back as they are) */
 async function fetchRaw(path) {
   try {
     const r = await fetch(`${base}${path}?raw`, { signal: AbortSignal.timeout(30000) })
-    const text = r.ok ? (await r.text()).trim() : ''
-    return text.startsWith('export default ') ? JSON.parse(text.slice('export default '.length).replace(/;$/, '')) : null
+    return r.ok ? Buffer.from(await r.arrayBuffer()) : null
   } catch {
     return null
   }
+}
+
+/** whether the ?raw body `got` is the file `mine`: a module Vite wrapped as `export default <JSON string>` holds the file's text, the rest is its bytes */
+function sameRaw(got, mine) {
+  if (!got) return false
+  const prefix = 'export default '
+  const text = got.toString('utf8').trim()
+  if (text.startsWith(prefix) && !mine.toString('utf8').startsWith(prefix)) {
+    try {
+      return JSON.parse(text.slice(prefix.length).replace(/;$/, '')) === mine.toString('utf8')
+    } catch {
+      return false
+    }
+  }
+  return got.equals(mine)
 }
 
 /**
@@ -434,11 +449,11 @@ async function differsFromTree() {
   for (const f of files) {
     let mine
     try {
-      mine = readFileSync(resolve(tree, f), 'utf8')
+      mine = readFileSync(resolve(tree, f))
     } catch {
       continue // deleted, or a directory of untracked files
     }
-    if ((await fetchRaw(`/${encodeURI(f)}`)) !== mine) return `${f} differs`
+    if (!sameRaw(await fetchRaw(`/${encodeURI(f)}`), mine)) return `${f} differs`
   }
   return null
 }
@@ -611,6 +626,7 @@ function check(measures, logs) {
       const night = nights.find((a) => a.view === view) ?? nights.find((a) => !a.view)
       const allow = night?.allow.calls ?? 0
       const noon = measures['desk-noon'][view]
+      if (noon && night?.pending && night.view === view && m.calls - noon.calls > (nights.find((a) => !a.view)?.allow.calls ?? 0)) info.push(`desk-night ${view}: +${m.calls - noon.calls} calls over noon, allowed by ${night.id}, pending the user's word`)
       if (noon && m.calls - noon.calls > allow) fails.push(`desk-night ${view}: ${m.calls} calls, ${m.calls - noon.calls} more than noon's ${noon.calls} (allowed ${allow}${night ? `: ${night.why}` : ''})`)
     }
   } else if (wantedProfiles.includes('desk-night') !== wantedProfiles.includes('desk-noon')) info.push('the night allowance compares desk-night with desk-noon: run both')
