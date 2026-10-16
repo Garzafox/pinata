@@ -19,6 +19,7 @@ import type { GardenerState } from '../jardin/gardener'
 import { type LedgerFrame, useDrawLedger } from '../jardin/ledger'
 import type { ParkData } from './data/types'
 import { centroid } from './geo'
+import { gating } from './CompileGate'
 import type { OrbitLike } from './Park'
 import s from './Park.module.css'
 
@@ -80,6 +81,12 @@ export function ParkBench({
     const b = st.current
     if (b.done) return
     if (!b.warm.done) {
+      // the loading line's frames draw nothing (CompileGate): they aren't the warm-up's 3 s under 100 ms
+      if (gating()) {
+        b.warm.t = 0
+        b.warm.recent = []
+        return
+      }
       // the same camera circling as the meadow phase, unmeasured, so the meadow row doesn't inherit the page's
       // cold-load / shader-compile stall
       b.warm.t += raw

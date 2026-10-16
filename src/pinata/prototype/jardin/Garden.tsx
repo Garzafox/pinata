@@ -12,6 +12,7 @@ import { Follow, Gardener, newGardener } from './gardener'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
+import { CompileGate, CompileLine } from '../parque/CompileGate'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { BlobShadows, type Quality, Resolution, ShadowMap, defaultQuality, isPhone } from './quality'
 import { EditMarks, ToolButtons, editTools, usePlotEditor, usePlotState } from './editor'
@@ -131,6 +132,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     return () => kinds.forEach((k) => document.removeEventListener(k, stop))
   }, [])
   const [benchReady, setBenchReady] = useState(false)
+  // the first frame's programs compiled behind the loading line (CompileGate); the bench starts after it
+  const [compiled, setCompiled] = useState(false)
   const benchOut = useRef<HTMLParagraphElement>(null)
   const clock = useRef(0)
   // the benchmark's garden: a mound with a cantera face, a pond, cempasúchil already in bloom, a tree, a nopal, feeders
@@ -234,6 +237,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   return (
     <>
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
+      <CompileLine what="el jardín" />
       <Canvas
         flat
         shadows
@@ -315,6 +319,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <Camera controls={controls} />
         <Follow state={gardener} explore={explore} controls={controls as never} />
         <Resolution max={quality.dpr} />
+        <CompileGate what="el jardín" onDone={() => setCompiled(true)} />
         <ShadowMap
           enabled={shadows}
           stamp={() => [piecesRef.current, field.version]}
@@ -324,7 +329,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <PerfProbe perf={perf} />
         {bench && (
           <BenchDriver
-            ready={benchReady}
+            ready={benchReady && compiled}
             flat={PATTERNS[flat].name}
             apply={(p) => {
               setShadows(p.shadows)
