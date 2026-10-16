@@ -20,8 +20,8 @@ import { BUILDINGS as GRUA_BUILDINGS, ORIGIN as GRUA_AT } from './grua/info'
 import { BUILDINGS as ACCESOS_BUILDINGS, ORIGIN as ACCESOS_AT } from './accesos/info'
 import type { FxSource } from './fx/plan'
 import { FX_SOURCES } from './fx/buildings'
-import { boundsOf, polyDist } from './kit/geometry'
-import { ROLES } from './kit/parts'
+import { boundsOf } from './kit/geometry'
+import { clamp, ROLES } from './kit/parts'
 import type { BuildingKey, BuildingVariant } from './types'
 import { BLUEPRINTS } from './walk/world'
 
@@ -313,7 +313,8 @@ export interface Footprint {
 /**
  * Where the landmark stands on the ground: every part that comes down to it (lower than 1.5 m), as its plan outline
  * (a deck's or slope's own outline, a vessel's circle, anything else its plan bounds), grown by `grow` m. Rasterised
- * once into a grid of `cell` m, so a lookup is one read.
+ * once into a grid of `cell` m, so a lookup is one read. Each ground shape is tested only over the cells of its own box
+ * (testing every shape at every cell of the plan was ~7 s of the park's load).
  */
 export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footprint {
   let x0 = Infinity
@@ -321,7 +322,7 @@ export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footp
   let x1 = -Infinity
   let z1 = -Infinity
   let radius = 0
-  const shapes: ((x: number, z: number) => boolean)[] = []
+  const shapes: { x0: number; z0: number; x1: number; z1: number; test: (x: number, z: number) => boolean }[] = []
   for (const p of parts) {
     const b = boundsOf(p)
     x0 = Math.min(x0, b.min[0])
@@ -332,14 +333,33 @@ export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footp
     if (b.min[1] > 1.5) continue
     if (p.kind === 'deck' || p.kind === 'slope') {
       const poly = p.outline
-      shapes.push((x, z) => polyDist(poly, x, z) <= grow)
+      const r2 = grow * grow
+      shapes.push({
+        x0: Math.min(...poly.map(([x]) => x)) - grow,
+        z0: Math.min(...poly.map(([, z]) => z)) - grow,
+        x1: Math.max(...poly.map(([x]) => x)) + grow,
+        z1: Math.max(...poly.map(([, z]) => z)) + grow,
+        test: (x, z) => nearPoly(poly, x, z, r2),
+      })
     } else if (p.kind === 'vessel') {
       const r = Math.max(...p.profile.map(([q]) => q)) + grow
-      shapes.push((x, z) => Math.hypot(x - p.at[0], z - p.at[2]) <= r)
+      shapes.push({
+        x0: p.at[0] - r,
+        z0: p.at[2] - r,
+        x1: p.at[0] + r,
+        z1: p.at[2] + r,
+        test: (x, z) => (x - p.at[0]) ** 2 + (z - p.at[2]) ** 2 <= r * r,
+      })
     } else {
       const [ax, , az] = b.min
       const [bx, , bz] = b.max
-      shapes.push((x, z) => x >= ax - grow && x <= bx + grow && z >= az - grow && z <= bz + grow)
+      shapes.push({
+        x0: ax - grow,
+        z0: az - grow,
+        x1: bx + grow,
+        z1: bz + grow,
+        test: (x, z) => x >= ax - grow && x <= bx + grow && z >= az - grow && z <= bz + grow,
+      })
     }
   }
   x0 -= grow
@@ -349,12 +369,17 @@ export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footp
   const w = Math.ceil((x1 - x0) / cell)
   const h = Math.ceil((z1 - z0) / cell)
   const mask = new Uint8Array(w * h)
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const x = x0 + (i + 0.5) * cell
-      const z = z0 + (j + 0.5) * cell
-      if (shapes.some((s) => s(x, z))) mask[j * w + i] = 1
-    }
+  for (const s of shapes) {
+    const i0 = Math.max(0, Math.floor((s.x0 - x0) / cell - 0.5))
+    const i1 = Math.min(w - 1, Math.ceil((s.x1 - x0) / cell - 0.5))
+    const j0 = Math.max(0, Math.floor((s.z0 - z0) / cell - 0.5))
+    const j1 = Math.min(h - 1, Math.ceil((s.z1 - z0) / cell - 0.5))
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * w + i
+        if (!mask[k] && s.test(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell)) mask[k] = 1
+      }
+  }
   return {
     x0,
     z0,
@@ -367,4 +392,21 @@ export function footprintOf(parts: readonly Part[], grow = 1.5, cell = 1): Footp
       return i >= 0 && j >= 0 && i < w && j < h && mask[j * w + i] === 1
     },
   }
+}
+
+/** whether (x, z) is inside a closed polygon or within √r2 of its outline (polyDist's walk, compared squared) */
+function nearPoly(poly: readonly V2[], x: number, z: number, r2: number) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]!
+    const [xj, zj] = poly[j]!
+    const ex = xi - xj
+    const ez = zi - zj
+    const t = clamp(((x - xj) * ex + (z - zj) * ez) / (ex * ex + ez * ez || 1), 0, 1)
+    const dx = x - xj - ex * t
+    const dz = z - zj - ez * t
+    if (dx * dx + dz * dz <= r2) return true
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
 }
