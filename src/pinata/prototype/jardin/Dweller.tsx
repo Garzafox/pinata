@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { FAR } from '../fauna/Fauna'
+import { FAR, NO_RAY, TapProxy } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { usePrecompile } from '../fauna/precompile'
@@ -172,8 +172,9 @@ export function Dweller({
     onSelect()
   }
   return (
-    <group ref={group} onClick={pick}>
-      <group ref={model} scale={info.scale}>
+    <group ref={group}>
+      <TapProxy kind={kind} scale={info.scale} owner={group} onClick={pick} />
+      <group ref={model} scale={info.scale} raycast={NO_RAY}>
         <species.Model anim={anim} sex={sex} />
       </group>
       <Html ref={box} position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>

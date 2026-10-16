@@ -15,6 +15,7 @@ import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
 import { WildModel } from './models'
 import { usePrecompile } from './precompile'
+import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
 import { TAME } from './trust.ts'
 import type { Wild } from './wild.ts'
@@ -31,6 +32,67 @@ const at = new THREE.Vector3()
 const HEARTS_NEAR = 12
 /** s since it was last hurt that it still counts as in a fight (its health bar shows) */
 const IN_FIGHT = 10
+
+/** nothing under this object is ever hit by a ray: a skinned piñata's raycast skins every vertex (tens of ms a ray) */
+export const NO_RAY = () => false
+
+const sphere = new THREE.Sphere()
+const hitAt = new THREE.Vector3()
+const hit = new THREE.Vector3()
+
+/** one sphere of a tap target: where it is over where the piñata stands (x ahead, y up, z to the side, m) and its radius */
+type TapBall = readonly [x: number, y: number, z: number, r: number]
+
+/**
+ * Where a tap on each kind lands: a few spheres fitted to its model over a dozen poses of its idle, walk and alert (the
+ * venado's doe and buck both), seen from eight sides, the ground shadow and the ajolote's hidden worm left out and the
+ * instanced pieces (gills, flaps) taken where each instance sits, so its head, ears, tail, gills or wings are in it where
+ * one sphere would miss them. Not the kind's HITBOX (hurt.ts): that is the body
+ * the bat meets, small by design, and for the monarca it sits above the model (the model hovers 0 to 0.9 m up, the
+ * HITBOX at 0.9), where a tap target has to be the shape that is drawn. They are looser than the model where it
+ * moves (ears, wings, a tail), but a tap on the ground beside a piñata still walks; legs below the knee, antler tines and a
+ * lowered head are left out.
+ */
+const TAP: Record<PinataKey, readonly TapBall[]> = {
+  conejo: [[0, 0.56, 0, 0.43], [0.24, 1.12, 0, 0.25], [0.16, 0.24, 0, 0.25], [0.4, 0.64, 0.08, 0.25], [0.16, 1.36, -0.32, 0.13], [0.32, 1.36, 0.24, 0.13]],
+  gallo: [[-0.16, 0.56, 0, 0.38], [-0.64, 0.4, -0.08, 0.2], [0.32, 0.88, 0.08, 0.2], [-0.64, 0.72, 0, 0.1], [0, 0.16, 0.08, 0.1]],
+  venado: [[-0.08, 0.96, -0.08, 0.5], [0.88, 1.76, 0, 0.33], [0.64, 1.28, 0, 0.25], [0.48, 0.64, 0, 0.2], [-0.64, 1.28, 0, 0.2], [-0.48, 0.56, 0.08, 0.2], [0.56, 1.04, 0, 0.2], [-0.56, 0.96, 0, 0.2]],
+  monarca: [[0, 0.72, -0.08, 0.33], [0.16, 0.96, 0.32, 0.13], [0.16, 0.96, -0.32, 0.1], [0.24, 0.48, 0, 0.1]],
+  cerdo: [[0.48, 0.32, 0.16, 0.43], [-0.4, 0.56, -0.08, 0.25], [-0.32, 0.24, 0, 0.2], [0.08, 0.56, -0.16, 0.13], [0.72, 0.56, -0.24, 0.13], [-0.08, 0.56, 0.16, 0.1]],
+  ajolote: [[0.16, 0.24, 0, 0.33], [-0.4, 0.16, 0, 0.2], [-0.8, 0.16, 0, 0.13], [0.48, 0.24, 0, 0.2], [0.16, 0.4, 0.32, 0.13], [0.16, 0.4, -0.32, 0.13]],
+  tortuga: [[0, 0.32, 0, 0.43], [0.64, 0.32, -0.08, 0.2], [-0.48, 0.24, 0, 0.2], [-0.32, 0.24, 0.24, 0.2]],
+}
+
+/**
+ * A piñata's tap target, one invisible object in place of its model: the click handler sits here, not on the group,
+ * because R3F raycasts a handler's whole subtree on pointerdown, pointerup and click and a SkinnedMesh skins every
+ * vertex for each ray (79 ms for the conejo). It is the kind's TAP spheres (above) times its size, tested one by one
+ * with the nearest hit kept, in the group's frame so they turn with its yaw. A group with its own raycast, not a mesh:
+ * nothing to draw, so no geometry, and no material for a compile to make a program of. Rays ignore `visible`, so it
+ * answers only while `owner` (the group that is switched off when the piñata is out of sight) is shown.
+ */
+export function TapProxy({ kind, scale, owner, onClick }: { kind: PinataKey; scale: number; owner: React.RefObject<THREE.Object3D | null>; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
+  const balls = TAP[kind]
+  const raycast = useMemo(
+    () =>
+      function (this: THREE.Object3D, rc: THREE.Raycaster, hits: THREE.Intersection[]) {
+        if (!owner.current?.visible) return
+        let nearest = Infinity
+        for (const [x, y, z, r] of balls) {
+          sphere.set(hitAt.set(x * scale, y * scale, z * scale).applyMatrix4(this.matrixWorld), r * scale)
+          if (!rc.ray.intersectSphere(sphere, hitAt)) continue
+          const distance = rc.ray.origin.distanceTo(hitAt)
+          if (distance < nearest && distance >= rc.near && distance <= rc.far) {
+            nearest = distance
+            hit.copy(hitAt)
+          }
+        }
+        if (nearest < Infinity) hits.push({ distance: nearest, point: hit.clone(), object: this })
+      },
+    [balls, scale, owner],
+  )
+  return <group raycast={raycast} onClick={onClick} />
+}
 
 /** a five-pointed paper star, flat, for a dazed piñata's halo */
 function starShape(r: number) {
@@ -156,8 +218,9 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     onSelect(wild.id)
   }
   return (
-    <group ref={group} onClick={pick}>
-      <group ref={body}>
+    <group ref={group}>
+      <TapProxy kind={wild.kind} scale={kind.scale} owner={group} onClick={pick} />
+      <group ref={body} raycast={NO_RAY}>
         <group scale={kind.scale}>
           <WildModel kind={wild.kind} sex={wild.sex} anim={anim} />
         </group>
