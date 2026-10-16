@@ -303,6 +303,19 @@ export function riggedFlaps(sets: FlapSet[]): THREE.InstancedMesh[] {
   })
 }
 
+/**
+ * Frees what riggedFlaps' meshes hold on the GPU. A mesh's geometry and material were always disposed, but not the
+ * InstancedMesh itself, and that is what frees its instance matrices and colours and its vertex arrays: each rig
+ * remount left a few of those behind for the page's life (about 2,000 GL buffer handles an hour on a tour).
+ */
+export function disposeRiggedFlaps(meshes: readonly THREE.InstancedMesh[]) {
+  for (const m of meshes) {
+    m.geometry.dispose()
+    ;(m.material as THREE.Material).dispose()
+    m.dispose()
+  }
+}
+
 export interface OutlineFlapSettings {
   /** flaps per unit² of surface (only those near the outline ever show) */
   density: number

@@ -11,7 +11,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, type Rgb, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, type Rgb, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -310,10 +310,7 @@ function FocaModel({ cfg, freeze, at, foca, variant, paper, flaps, wire, look, t
       teethMaterial.dispose()
       fish.geometry.dispose()
       fishMat.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     const catchProps = { ground, p0, q0, q1, grip: new THREE.Vector3(...foca.bite), fwd, up }
     return { group, bones, fish, catchProps, headAttach: attach[HEAD_BONE]!, dispose }

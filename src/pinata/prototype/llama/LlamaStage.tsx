@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeSpec, type EyeStyle } from '../paper/Eye'
-import { type Flap, type FlapLook, type OutlineFlapSettings, type Rgb, flapMesh, riggedFlaps, seeded } from '../paper/flaps'
+import { type Flap, type FlapLook, type OutlineFlapSettings, type Rgb, disposeRiggedFlaps, flapMesh, riggedFlaps, seeded } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -360,10 +360,7 @@ function LlamaModel({ cfg, freeze, at, grass: showGrass = true, llama, paper, fl
       skin.dispose()
       tongueGeo.dispose()
       tongueMat.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, tongue, dispose }
   }, [llama, paper, flaps, look, tileLook])

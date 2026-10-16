@@ -15,7 +15,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, paletteColors, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -409,10 +409,7 @@ function PulpoModel({ cfg, freeze, at, pulpo: m, paper, flaps, look, tileLook, a
       beak.dispose()
       crab.dispose()
       cloud.dispose()
-      for (const f of flapMeshes) {
-        f.geometry.dispose()
-        ;(f.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     const fronts = FRONT_ARMS.map((k) => {
       const arm = m.arms[k]!

@@ -13,7 +13,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
@@ -297,10 +297,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       collarMat.texture.dispose()
       ;(nose.material as THREE.Material).dispose()
       toothMat.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, lowerTeeth, dispose }
   }, [jaguar, paper, flaps, look, tileLook])

@@ -20,7 +20,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -435,10 +435,7 @@ function MedusaModel({ cfg, freeze, at, medusa: m, glass, paper, flaps, look, ti
     const dispose = () => {
       skin.dispose()
       shrimp.dispose()
-      for (const f of flapMeshes) {
-        f.geometry.dispose()
-        ;(f.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return {
       group,

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -427,10 +427,7 @@ function AbejaModel({ cfg, freeze, freezeClip, at, m, paper, flaps, look, tileLo
     const dispose = () => {
       skin.dispose()
       flower?.dispose()
-      for (const fm of flapMeshes) {
-        fm.geometry.dispose()
-        ;(fm.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { scene, group, root, head, abd: [a0, a1], legBones, mouth, antennae, wings, flower: flower?.group ?? null, dispose }
   }, [m, cfg, paper, flaps, look, tileLook])

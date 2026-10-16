@@ -7,7 +7,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -316,10 +316,7 @@ function PinguinoModel({ cfg, freeze, at, bird, paper, flaps, look, tileLook, an
     group.add(body, ...shells, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, flippers, headAttach: attach[HEAD_BONE]!, dispose }
   }, [bird, paper, flaps, look, tileLook, eyeScale, R])

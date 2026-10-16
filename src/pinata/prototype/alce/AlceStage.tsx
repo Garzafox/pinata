@@ -10,7 +10,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type Flap, type OutlineFlapSettings, type Rgb, flapMesh, riggedFlaps, seeded } from '../paper/flaps'
+import { type Flap, type OutlineFlapSettings, type Rgb, disposeRiggedFlaps, flapMesh, riggedFlaps, seeded } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -295,10 +295,7 @@ function AlceModel({ cfg, freeze, at, alce, paper, flaps, wire, look, tileLook, 
     const dispose = () => {
       skin.dispose()
       wireMaterial?.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
   }, [alce, paper, flaps, wire, look, tileLook])

@@ -11,7 +11,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -372,10 +372,7 @@ function JabaliModel({ cfg, variant, place, freeze, at, m, paper, flaps, wire, l
       skin.dispose()
       wireMaterial?.dispose()
       tuskMat?.dispose()
-      for (const fm of flapMeshes) {
-        fm.geometry.dispose()
-        ;(fm.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, hinges, bite, headAttach: attach[HEAD_BONE]!, dispose }
   }, [m, variant, paper, flaps, wire, look, tileLook])

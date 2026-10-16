@@ -11,7 +11,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, type Rgb, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, type Rgb, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -332,10 +332,7 @@ function GarzaModel({ cfg, freeze, at, garza, variant, paper, flaps, look, tileL
       skin.dispose()
       wingPaper.dispose()
       plumeMat.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, open, hand, headAttach: attach[HEAD_BONE]!, dispose }
   }, [garza, R, variant, eye.scale, paper, flaps, look, tileLook])

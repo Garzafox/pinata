@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
-import { riggedFlaps } from '../paper/flaps'
+import { disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import { BONES, handFrame } from '../humano/body'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import type { PaintedEyes } from '../humano/paint'
@@ -93,10 +93,7 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
       for (const o of objects) o.removeFromParent()
       for (const b of own) b.removeFromParent()
       if (skeleton !== r.skeleton) skeleton.dispose()
-      for (const f of flaps) {
-        f.geometry.dispose()
-        ;(f.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flaps)
     },
   }
 }

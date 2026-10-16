@@ -14,7 +14,7 @@ import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import { grassTuft } from '../paper/grass'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
@@ -314,10 +314,7 @@ function HipoModel({ cfg, place, freeze, at, e, stage, coat, paper, flaps, look,
       skin.dispose()
       cheekMaterial.dispose()
       teethMaterial.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
   }, [e, coat, paper, flaps, look, tileLook])
