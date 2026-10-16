@@ -265,7 +265,9 @@ Every landmark that you go into has an interior (2026-10-10, all eight but the c
   - `rooms`: boxes covering every room from its lowest floor to ~12 m over the roof, inside the exterior's walls. The
     walker drops each exterior solid whose middle falls in one; while the gardener is in one (and until the camera
     follows it out) the exterior's near version is cut away round them (`interior/cut.ts`, `ROOM_PAD` 1.2 m: notch the
-    boxes clear of porches and landings, or their paving goes too) and casts no shadow.
+    boxes clear of porches and landings, or their paving goes too) and casts no shadow. The boxes are uniforms
+    (`MAX_CUTS` 32, the counts too), so every landmark shares one cut program per material kind, and a near version
+    or interior is compiled off the frame (`compileAsync`) before it is shown.
   - `doors`: boxes at every real entrance, through the exterior's whole wall, starting just over the paving (~0.12 m).
     The exterior is always cut inside them (you see in), and the walker drops every collider but floors that reaches in
     (by bounds: a long diagonal hull reaching one goes whole; put its walkable top back as a sheet, as Horno 3's

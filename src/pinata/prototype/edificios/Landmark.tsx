@@ -51,6 +51,17 @@ import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
 const INTERIOR_NEAR = 100
 const INTERIOR_DROP = isPhone() ? 250 : 600
 const DOOR_NEAR = 40
+/** how long a precompile may take before its version is shown anyway (ms): compileAsync never resolves on a lost context */
+const COMPILE_WAIT = 3000
+
+/** `o`'s programs linked off the frame (three r186's compile walks invisible objects too, so a hidden group is covered),
+ *  or given up on after COMPILE_WAIT: a version shown only once this resolves compiles nothing on its fade frame. The
+ *  shadow depth programs aren't covered: the first shadow pass that has the version in it makes them, once per session */
+function compiled(gl: THREE.WebGLRenderer, o: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene) {
+  let t = 0
+  const wait = new Promise<void>((r) => void (t = window.setTimeout(r, COMPILE_WAIT)))
+  return Promise.race([gl.compileAsync(o, camera, scene).then(() => {}, () => {}), wait]).then(() => window.clearTimeout(t))
+}
 
 /** dropped near versions and interiors wait here (40 MB; 20 on a phone, short of memory) instead of being disposed: a
  *  rebuild is a main-thread task and makes fresh materials, which three links again though their sources are the same */
@@ -166,6 +177,9 @@ export function Landmark({
   const [inner, setInner] = useState<InteriorBuilt | null>(null)
   const interiorGroup = useRef<THREE.Group>(null)
   const [patched, setPatched] = useState<BuildingBuilt | null>(null)
+  // (the near version waiting for its programs to compile, and the interior whose programs have: see the effects below)
+  const pendingNear = useRef<BuildingBuilt | null>(null)
+  const innerReady = useRef<InteriorBuilt | null>(null)
   useEffect(() => {
     if (!withInterior) return
     let live = true
@@ -226,6 +240,18 @@ export function Landmark({
     },
     [inner, owner],
   )
+  // the interior's programs compiled off the frame before it can be drawn from a door (inside a room it's drawn at once,
+  // the exterior being cut round it)
+  useLayoutEffect(() => {
+    const g = interiorGroup.current
+    if (!inner || !g) return
+    let live = true
+    catchNoche(g, scene)
+    compiled(gl, g, camera, scene).then(() => {
+      if (live) innerReady.current = inner
+    })
+    return () => void (live = false)
+  }, [inner, gl, camera, scene])
 
   // the far version and the rig, from the blueprint
   useEffect(() => {
@@ -285,8 +311,9 @@ export function Landmark({
     }
   }, [base, canBake])
 
-  // the near version: its materials take the hand-over's dither, then the rig's effects
-  // (with an interior, once it's loaded: its doors' cut goes in ahead of the effects, which keep what came before them)
+  // the near version: its materials take the hand-over's dither, then the rig's effects; its programs are compiled off
+  // the frame before the fade can show it (with an interior, once it's loaded: its doors' cut goes in ahead of the
+  // effects, which keep what came before them)
   useLayoutEffect(() => {
     if (!near || (withInterior && !interior)) return
     const rig = base?.rig
@@ -300,8 +327,31 @@ export function Landmark({
       addSunShade(m.material)
     }
     if (rig) for (const m of mats) patchFx(m, rig)
-    setPatched(near)
-  }, [near, base, lod, withInterior, interior, cuts])
+    // the programs are compiled off the frame before the fade can show the version (the group holds its meshes and the
+    // rig's lamps, mounted in this same commit); a gardener or camera already in the rooms doesn't wait for them, the
+    // interior being drawn there at once with the exterior cut round it
+    const g = nearGroup.current
+    if (!g) return void setPatched(near)
+    pendingNear.current = near
+    catchNoche(g, scene)
+    let live = true
+    compiled(gl, g, camera, scene).then(() => {
+      if (live && pendingNear.current === near) {
+        pendingNear.current = null
+        setPatched(near)
+      }
+    })
+    const rooms = interior?.rooms ?? []
+    const p = gardener?.pos
+    if (rooms.some((b) => (p && inBox(b, p.x - at.x, p.y - at.y, p.z - at.z, 0.3)) || inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))) {
+      pendingNear.current = null
+      setPatched(near)
+    }
+    return () => {
+      live = false
+      if (pendingNear.current === near) pendingNear.current = null
+    }
+  }, [near, base, lod, withInterior, interior, cuts, gl, camera, scene, at, gardener])
   useEffect(
     () => () => {
       if (near) retire(owner, 'near', near)
@@ -457,6 +507,11 @@ export function Landmark({
       const gIn = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3))
       const cIn = rooms.some((b) => inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))
       const inside = gIn || (s.inside && cIn)
+      // (a gardener who walks, teleports or spawns into the rooms while the near version compiles doesn't wait for it)
+      if (near && pendingNear.current === near && (gIn || cIn)) {
+        pendingNear.current = null
+        setPatched(near)
+      }
       const doors = interior.doors ?? []
       // (the distance to the nearest door of the camera, in 3D so a camera high above one builds nothing, and of the
       // gardener, in plan, the nearer of the two; no doors: the camera's distance from the origin)
@@ -476,7 +531,8 @@ export function Landmark({
         setInner(null)
       }
       const nearDoor = (x: number, z: number) => doors.some((b) => Math.hypot(x - at.x - b.at[0], z - at.z - b.at[2]) < DOOR_NEAR)
-      const shown = !!inner && (inside || (!!g && nearDoor(g.x, g.z)) || nearDoor(camera.position.x, camera.position.z))
+      // (from a door only once its programs are compiled; inside, the exterior is cut round the rooms: drawn at once)
+      const shown = !!inner && (innerReady.current === inner || inside) && (inside || (!!g && nearDoor(g.x, g.z)) || nearDoor(camera.position.x, camera.position.z))
       if (interiorGroup.current) interiorGroup.current.visible = shown
       holes.current?.show(shown)
       if (inside !== s.inside) {
