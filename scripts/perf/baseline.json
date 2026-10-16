@@ -1,0 +1,113 @@
+{
+  "about": "The perf gates' budgets, tolerances, accepted exceptions and recorded baselines. Written by `node scripts/perf/landmarks.mjs --update` (budgets.landmark is read by it; `landmarks` and `provenance.landmarks` are its output) and, once it exists, `views.mjs --update` (`views`). Numbers in `landmarks` and `views` are never hand-edited.",
+  "policy": {
+    "timing": "advisory: no gate fails on frame or GPU time; timing is compared only in solo interleaved A/B runs (every shoot slot held)",
+    "hooks": "no pre-commit hook: the shared checkout holds other sessions' half-written files; run the gates before committing",
+    "provenance": "a baseline is valid for the tree in its provenance; re-record on the integrated branch"
+  },
+  "budgets": {
+    "landmark": {
+      "near": {
+        "L": 40000,
+        "N": 15000
+      },
+      "far": 6000,
+      "interior": {
+        "fail": 80000,
+        "warn": 60000
+      },
+      "interiorMeshesWarn": 30,
+      "worstSpotDraws": 2,
+      "source": "docs/pinata-buildings.md §1 (near budget per tier), §3.9 (interiors: 60k triangles, 30 meshes); docs/perf-review-2026-10-15.md, Layer-1 landmark gate"
+    },
+    "park": {
+      "phone-noon": {
+        "triangles": 300000,
+        "calls": 120
+      },
+      "desktop": null,
+      "source": "docs/pinata-buildings.md §3 Performance",
+      "note": "the doc says ~300k triangles / 120 calls / 60 fps on desktop; enforced on phone-noon only until the user confirms desktop (the horno3 view is ~304.7k there)"
+    },
+    "animal": {
+      "triangles": 25000,
+      "calls": 15,
+      "over": 0.1,
+      "source": ".claude/skills/pinata-animal/SKILL.md step 9 (Geometry budget)"
+    }
+  },
+  "tiers": {
+    "horno3": "L",
+    "naveLewis": "L",
+    "arena": "L",
+    "chimeneas": "L",
+    "cintermex": "L",
+    "auditorio": "L",
+    "artes": "L",
+    "papalote": "L",
+    "prieto": "L",
+    "naves": "N",
+    "casaRosa": "N",
+    "salon": "N",
+    "ninos": "N",
+    "pista": "N",
+    "oficinas": "N",
+    "grua": "N",
+    "accesos": "N"
+  },
+  "tierNotes": {
+    "horno3": "no tier line in its blueprint; L: the user's pick of Horno 3 L, the park's hero",
+    "salon": "blueprint says N/L; held to the N budget",
+    "accesos": "blueprint says N/P (~1k triangles a gate); held to the N budget",
+    "ninos": "anatomy says N/L-light; held to the N budget",
+    "oficinas": "anatomy says L by registration but built like an N; held to the N budget",
+    "grua": "anatomy says N/L; held to the N budget",
+    "pista": "no tier stated anywhere; N until the user says otherwise"
+  },
+  "tolerances": {
+    "landmarks": {
+      "triangles": 0,
+      "meshes": 0,
+      "why": "deterministic: md5-identical over 3 runs"
+    },
+    "views": {}
+  },
+  "accepted": [
+    {
+      "id": "horno3-whole-desktop",
+      "gate": "views",
+      "profiles": [
+        "desk-noon",
+        "desk-night"
+      ],
+      "view": "horno3",
+      "what": "Horno 3 stands whole on desktop (LandmarkDef.whole), near at every distance; its view is ~304.7k triangles on desktop, over the doc's desktop 300k if the user adopts it.",
+      "why": "the user's choice for the park's hero",
+      "since": "2026-10-15"
+    },
+    {
+      "id": "cintermex-interior",
+      "gate": "landmarks",
+      "key": "cintermex",
+      "metric": "interior",
+      "what": "Cintermex's interior is 68.5k triangles, over the 60k warning.",
+      "why": "the user's accepted real-scale stretch",
+      "since": "2026-10-15"
+    },
+    {
+      "id": "night-calls",
+      "gate": "views",
+      "profile": "desk-night",
+      "allow": {
+        "calls": 6
+      },
+      "over": "desk-noon",
+      "what": "The night views draw up to 6 calls more than the same view at noon.",
+      "why": "night lighting C: its lamps, string lights and light pool",
+      "since": "2026-10-15"
+    }
+  ],
+  "provenance": {},
+  "landmarks": {},
+  "views": {}
+}
