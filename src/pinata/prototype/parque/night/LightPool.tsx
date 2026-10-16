@@ -8,7 +8,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
 import { NOCHE } from './material'
-import { COLOR, COLOR_STORY, LAMP_H, LAMP_R, POOL, type ParkLight, STRENGTH, nocheGate, pointDistance, pointIntensity } from './noche'
+import { CASCADE, COLOR, COLOR_STORY, LAMP_H, LAMP_R, POOL, type ParkLight, STRENGTH, nocheGate, pointDistance, pointIntensity } from './noche'
 import { type Slot, assignSlots, nearestLamps, stepSlot } from './pool'
 
 const REACH = 30
@@ -34,7 +34,8 @@ export function LightPool({ lights, focus }: { lights: readonly ParkLight[]; foc
     t.current += dt
     if (t.current >= PICK) {
       t.current = 0
-      assignSlots(slots.current, night > 0 ? nearestLamps(lamps, focus.pos.x, focus.pos.z, REACH, POOL) : [])
+      // (no lamp is on below the cascade's start, so no slot is given before it)
+      assignSlots(slots.current, night > CASCADE.start ? nearestLamps(lamps, focus.pos.x, focus.pos.z, REACH, POOL) : [])
     }
     for (let i = 0; i < POOL; i++) {
       const s = slots.current[i]!

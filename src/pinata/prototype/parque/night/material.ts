@@ -81,7 +81,10 @@ const vec3 = (hex: number, k = 1) => {
 }
 const f = (x: number) => x.toFixed(4)
 
-/** ./noche.ts in GLSL, line for line: nocheOn, pool; then nocheLight(world position, world normal) → radiance, and nocheString(world position) → the crown glow */
+/** ./noche.ts in GLSL, line for line: nocheOn, nochePool; then noche(world position, world normal) → the painted light's
+ * radiance and the string lights' crown glow, from one fetch of the map and one of the heights. Nothing is lit below
+ * CASCADE.start (a light's `on` is never under it), so uNocheNight under that returns before any fetch, and the pool
+ * loop tests a lamp's reach (nochePool is 0 past it) before the maths */
 const NOCHE_GLSL = /* glsl */ `
 uniform sampler2D uNocheMap;
 uniform vec4 uNocheRect;
@@ -100,14 +103,20 @@ float nochePool(float d, float h, float r) {
   float x0 = 1.0 - pow(h / R, 4.0);
   return x * x * (h / r3) / (r3 * r3) * h * h / (x0 * x0);
 }
-vec3 nocheLight(vec3 w, vec3 n) {
+// light: the path, edge and uplight pools (the map's R, G, B); str: the string lights' crown glow (the map's A), kept
+// apart so it isn't just albedo-multiplied (the green crepe would turn mint): it goes up in the crowns (nothing on the
+// lawn under them) and APPLY mixes the albedo toward its grey before it takes it
+void noche(vec3 w, vec3 n, out vec3 light, out vec3 str) {
+  light = vec3(0.0);
+  str = vec3(0.0);
   vec2 uv = (w.xz - uNocheRect.xy) / uNocheRect.zw;
-  if (uNocheNight <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
+  if (uNocheNight <= ${f(CASCADE.start)} || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return;
   vec4 m = texture2D(uNocheMap, uv) * ${f(MAP_MAX)};
   float white = m.r;
   for (int i = 0; i < ${POOL}; i++) {
     vec4 p = uNochePool[i];
-    if (p.w > 0.0 && p.z > 0.0) white -= p.w * nochePool(distance(w.xz, p.xy), ${f(LAMP_H)}, p.z);
+    float d = distance(w.xz, p.xy);
+    if (p.w > 0.0 && p.z > 0.0 && d < p.z) white -= p.w * nochePool(d, ${f(LAMP_H)}, p.z);
   }
   float y = max(0.0, w.y - textureLod(uNocheHeight, (w.xz - uNocheHRect.xy) / uNocheHRect.zw, 0.0).r);
   float low = clamp(1.0 - y / ${f(2 * LAMP_H)}, 0.25, 1.0);
@@ -116,24 +125,13 @@ vec3 nocheLight(vec3 w, vec3 n) {
   float on = nocheOn(w.xz);
   float gate = smoothstep(on, on + 0.04, uNocheNight);
   vec3 cool = mix(${vec3(COLOR.path)}, ${vec3(COLOR_STORY.path)}, uNocheLook);
-  vec3 light = white * low * uNocheK.x * cool
+  vec3 lit = white * low * uNocheK.x * cool
     + m.g * low * uNocheK.y * ${vec3(COLOR.edge)}
     + m.b * down * upFade * uNocheK.z * ${vec3(COLOR.up)};
   // (white can dip below 0 by a lamp's foot while its real light is pooled: ./noche.ts handedWhite; APPLY clamps the sum
   // of three's light and this, so a dip only takes light away that is there)
-  return light * gate * mix(1.0, 0.75, uNocheLook);
-}
-// the string lights' crown glow (the map's A channel), kept apart from nocheLight so it isn't just albedo-multiplied (the
-// green crepe would turn mint): it goes up in the crowns (nothing on the lawn under them) and APPLY mixes the albedo
-// toward its grey before it takes it
-vec3 nocheString(vec3 w) {
-  vec2 uv = (w.xz - uNocheRect.xy) / uNocheRect.zw;
-  if (uNocheNight <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-  float y = max(0.0, w.y - textureLod(uNocheHeight, (w.xz - uNocheHRect.xy) / uNocheHRect.zw, 0.0).r);
-  float on = nocheOn(w.xz);
-  float gate = smoothstep(on, on + 0.04, uNocheNight);
-  float a = texture2D(uNocheMap, uv).a * ${f(MAP_MAX)};
-  return a * uNocheK.w * ${vec3(COLOR.string)} * (smoothstep(1.5, 4.0, y) + 0.1) * gate * mix(1.0, 0.75, uNocheLook);
+  light = lit * gate * mix(1.0, 0.75, uNocheLook);
+  str = m.a * uNocheK.w * ${vec3(COLOR.string)} * (smoothstep(1.5, 4.0, y) + 0.1) * gate * mix(1.0, 0.75, uNocheLook);
 }
 `
 
@@ -143,8 +141,10 @@ const APPLY = /* glsl */ `
   mat3 nocheR = transpose(mat3(viewMatrix));
   vec3 nocheW = nocheR * (-vViewPosition - viewMatrix[3].xyz);
   vec3 nocheN = normalize(nocheR * normal);
-  reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLight(nocheW, nocheN), vec3(0.0));
-  reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.45) * nocheString(nocheW);
+  vec3 nocheLit, nocheGlow;
+  noche(nocheW, nocheN, nocheLit, nocheGlow);
+  reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLit, vec3(0.0));
+  reflectedLight.directDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.45) * nocheGlow;
   #ifdef NOCHE_RIM
     float nocheFres = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
     float nocheBack = 0.4 + 0.6 * max(0.0, dot(nocheN, uNocheMoon));

@@ -5,6 +5,7 @@ import { CIELO } from '../cielo/uniforms.ts'
 // the unpatched chunk: its own module, which gatePointLights never touches (it patches THREE.ShaderChunk's copy)
 // @ts-expect-error three ships no types for its src/ chunks
 import original from 'three/src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js'
+import { CASCADE } from './night/noche.ts'
 import { NOCHE, catchAll, catchNoche, clearNoche, gatePointLights, nocheCatcher, nocheFragment, withNoche } from './night/material.ts'
 
 const src = 'uniform float uNight;\nvoid main() {\n#include <lights_fragment_end>\n}'
@@ -14,7 +15,7 @@ test("nocheFragment: adds the light after three lights, under the patch's own un
   assert.equal(f.match(/uniform float uNocheNight;/g)!.length, 1)
   assert.equal(f.match(/uniform float uNocheLook;/g)!.length, 1)
   assert.equal(f.match(/uniform float uNight;/g)!.length, 1)
-  assert.ok(f.lastIndexOf('nocheLight(') > f.indexOf('#include <lights_fragment_end>'))
+  assert.ok(f.lastIndexOf('noche(nocheW') > f.indexOf('#include <lights_fragment_end>'))
   assert.ok(!f.includes('#define NOCHE_RIM'))
   assert.ok(nocheFragment(src, true)!.includes('#define NOCHE_RIM'))
 })
@@ -104,11 +105,21 @@ test('nocheFragment: a pool slot of radius 0 is skipped (0/0 in nochePool would 
   assert.ok(nocheFragment(src, false)!.includes('p.w > 0.0 && p.z > 0.0'))
 })
 
+test('nocheFragment: nothing is lit below the cascade start (so the shader returns there), and a lamp is tested for reach before nochePool', () => {
+  const f = nocheFragment(src, false)!
+  assert.ok(f.includes(`uNocheNight <= ${CASCADE.start.toFixed(4)} ||`))
+  assert.ok(f.includes('d < p.z) white -= p.w * nochePool(d,'))
+  // one fetch of each texture for both terms
+  assert.equal(f.match(/texture2D\(uNocheMap/g)!.length, 1)
+  assert.equal(f.match(/textureLod\(uNocheHeight/g)!.length, 1)
+  assert.equal(f.match(/\bnoche\(nocheW/g)!.length, 1)
+})
+
 test('nocheFragment: the string glow is its own term, gated up in the crowns, with the albedo mixed toward grey', () => {
   const f = nocheFragment(src, false)!
-  assert.ok(f.includes('vec3 nocheString('))
+  assert.ok(f.includes('out vec3 str'))
   assert.ok(f.includes('smoothstep(1.5, 4.0'))
-  assert.ok(f.includes('nocheString(nocheW)'))
+  assert.ok(f.includes('* nocheGlow;'))
   assert.ok(f.includes('vec3(0.299, 0.587, 0.114)'))
 })
 
@@ -128,9 +139,9 @@ test('catchAll: patches Lambert and Phong materials, not Basic ones', () => {
   assert.ok(!(bas.material as THREE.Material).userData.noche)
 })
 
-test("nocheFragment: the light's total is clamped at 0 where it's added to three's, not inside nocheLight", () => {
+test("nocheFragment: the light's total is clamped at 0 where it's added to three's, not inside noche", () => {
   const f = nocheFragment(src, false)!
-  assert.ok(f.includes('reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLight(nocheW, nocheN), vec3(0.0));'))
+  assert.ok(f.includes('reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLit, vec3(0.0));'))
   assert.ok(!f.includes('return max(light'))
 })
 
