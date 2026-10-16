@@ -80,9 +80,10 @@ bool cutIn(int i) {
   return abs(l.x) <= uCutB[i].x * 0.5 + p && l.y >= -p && l.y <= uCutB[i].y + p && abs(l.z) <= uCutB[i].z * 0.5 + p;
 }
 void main() {
+  int cutN = uCutInside > 0.5 ? uCutN : uCutDoors;
   for (int i = 0; i < ${MAX_CUTS}; i++) {
-    if (i >= uCutN) break;
-    if ((i < uCutDoors || uCutInside > 0.5) && cutIn(i)) discard;
+    if (i >= cutN) break;
+    if (cutIn(i)) discard;
   }`,
     )
   }

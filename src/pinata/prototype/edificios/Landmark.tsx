@@ -250,7 +250,11 @@ export function Landmark({
     compiled(gl, g, camera, scene).then(() => {
       if (live) innerReady.current = inner
     })
-    return () => void (live = false)
+    // (not kept past its drop: the ref would keep a disposed interior's arrays alive)
+    return () => {
+      live = false
+      if (innerReady.current === inner) innerReady.current = null
+    }
   }, [inner, gl, camera, scene])
 
   // the far version and the rig, from the blueprint
@@ -328,8 +332,8 @@ export function Landmark({
     }
     if (rig) for (const m of mats) patchFx(m, rig)
     // the programs are compiled off the frame before the fade can show the version (the group holds its meshes and the
-    // rig's lamps, mounted in this same commit); a gardener or camera already in the rooms doesn't wait for them, the
-    // interior being drawn there at once with the exterior cut round it
+    // rig's lamps, mounted in this same commit); a gardener already in the rooms (or the camera, while it's inside) doesn't
+    // wait for them, the interior being drawn there at once with the exterior cut round it
     const g = nearGroup.current
     if (!g) return void setPatched(near)
     pendingNear.current = near
@@ -343,7 +347,13 @@ export function Landmark({
     })
     const rooms = interior?.rooms ?? []
     const p = gardener?.pos
-    if (rooms.some((b) => (p && inBox(b, p.x - at.x, p.y - at.y, p.z - at.z, 0.3)) || inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))) {
+    if (
+      rooms.some(
+        (b) =>
+          (p && inBox(b, p.x - at.x, p.y - at.y, p.z - at.z, 0.3)) ||
+          (st.current.inside && inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5)),
+      )
+    ) {
       pendingNear.current = null
       setPatched(near)
     }
@@ -507,8 +517,9 @@ export function Landmark({
       const gIn = !!g && rooms.some((b) => inBox(b, g.x - at.x, g.y - at.y, g.z - at.z, 0.3))
       const cIn = rooms.some((b) => inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))
       const inside = gIn || (s.inside && cIn)
-      // (a gardener who walks, teleports or spawns into the rooms while the near version compiles doesn't wait for it)
-      if (near && pendingNear.current === near && (gIn || cIn)) {
+      // (a gardener who walks, teleports or spawns into the rooms, or a camera that goes in, while the near version compiles
+      // doesn't wait for it; a camera only over the roof, inside a room's box, does: nothing is cut there)
+      if (near && pendingNear.current === near && inside) {
         pendingNear.current = null
         setPatched(near)
       }
