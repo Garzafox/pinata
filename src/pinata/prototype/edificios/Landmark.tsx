@@ -17,6 +17,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
 import { addSunShade, castSun } from '../parque/sunShade'
+import { disposeMeshes } from './dispose'
 import { addFade, addSwap } from './fade'
 import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
@@ -177,15 +178,7 @@ export function Landmark({
     if (w.requestIdleCallback && !now) w.requestIdleCallback(run, { timeout: 1000 })
     else setTimeout(run, 0)
   }
-  useEffect(
-    () => () => {
-      for (const m of inner?.meshes ?? []) {
-        m.geometry.dispose()
-        m.material.dispose()
-      }
-    },
-    [inner],
-  )
+  useEffect(() => () => disposeMeshes(inner?.meshes ?? []), [inner])
 
   // the far version and the rig, from the blueprint
   useEffect(() => {
@@ -260,15 +253,7 @@ export function Landmark({
     if (rig) for (const m of mats) patchFx(m, rig)
     setPatched(near)
   }, [near, base, lod, withInterior, interior, cuts])
-  useEffect(
-    () => () => {
-      for (const m of near?.meshes ?? []) {
-        m.geometry.dispose()
-        m.material.dispose()
-      }
-    },
-    [near],
-  )
+  useEffect(() => () => disposeMeshes(near?.meshes ?? []), [near])
   useEffect(() => {
     st.current.live = true
     return () => void (st.current.live = false)
@@ -364,17 +349,20 @@ export function Landmark({
     const d = Math.min(...sites.map((c) => camera.position.distanceTo(c)))
     const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : LOD.NEAR
     if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking))) build()
-    // (the near version built for the bake, not wanted here yet)
+    // (the near version built for the bake, not wanted here yet; `patched` goes with it, or React state keeps the dropped
+    // version, maps and all, alive)
     if (near && imp && s.dropAfterBake && s.f === 0 && s.force !== 'near') {
       s.dropAfterBake = false
       if (d > LOD.PREFETCH) {
         s.has = false
         setNear(null)
+        setPatched(null)
       }
     }
     if (near && !whole && s.f === 0 && d > LOD.DROP && s.force !== 'near') {
       s.has = false
       setNear(null)
+      setPatched(null)
       s.want = 0
     }
     // (the near version waits for its materials' patches: an interior's cut)

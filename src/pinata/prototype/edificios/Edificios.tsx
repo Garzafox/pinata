@@ -32,6 +32,7 @@ import { type DayClock, useDayClock } from '../cielo/clock'
 import { CIELO, type NightLook } from '../cielo/uniforms'
 import { Skyline } from '../parque/skyline'
 import { loadOutfit } from '../vestidor/outfit'
+import { disposeMeshes } from './dispose'
 import { FxLayer } from './fx/FxLayer'
 import { FX_SOURCES } from './fx/buildings'
 import { Intro, type IntroMode } from './fx/intro'
@@ -84,15 +85,7 @@ function useInterior(building: BuildingKey, inside: boolean) {
       .catch((e: Error) => live && setState({ interior: null, built: null, ms: 0, error: `The interior failed to load: ${e.message}` }))
     return () => void (live = false)
   }, [building, inside])
-  useEffect(
-    () => () => {
-      for (const m of state.built?.meshes ?? []) {
-        m.geometry.dispose()
-        m.material.dispose()
-      }
-    },
-    [state.built],
-  )
+  useEffect(() => () => disposeMeshes(state.built?.meshes ?? []), [state.built])
   return state
 }
 
@@ -134,15 +127,7 @@ function useVariant(building: BuildingKey, key: VariantKey) {
       .catch((e: Error) => live && setState({ variant: null, built: null, ms: 0, error: `Variant ${key} failed to load: ${e.message}` }))
     return () => void (live = false)
   }, [building, key])
-  useEffect(
-    () => () => {
-      for (const m of state.built?.meshes ?? []) {
-        m.geometry.dispose()
-        m.material.dispose()
-      }
-    },
-    [state.built],
-  )
+  useEffect(() => () => disposeMeshes(state.built?.meshes ?? []), [state.built])
   return state
 }
 
