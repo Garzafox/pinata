@@ -1,9 +1,8 @@
 // PROTOTYPE — the landmark effects put together: `createFxRig` builds, for one building, the schedule texture
 // (./assemble), the plaza lamps (./lamps) and the uniforms, and the paper map (./map) and gears (./gears) when an intro
-// first asks for them; `patchFx`
-// injects the assembly (vertex) and night (fragment) effects into any built-in lit material (Lambert, Phong, Standard,
-// Physical) through onBeforeCompile, on top of a variant's own onBeforeCompile; `rig.depthFor(material)` is the
-// matching customDepthMaterial, so the shadows follow the animation.
+// first asks for them; `patchFx` injects the assembly (vertex) and night (fragment) effects into any built-in lit
+// material (Lambert, Phong, Standard, Physical) through onBeforeCompile, on top of a variant's own onBeforeCompile;
+// `rig.depthFor(material)` is the matching customDepthMaterial, so the shadows follow the animation.
 //
 // For a custom ShaderMaterial, include the chunks yourself (FX_CHUNKS) and merge `fxUniforms(rig)` into its uniforms:
 //   vertex:   FX_CHUNKS.vertexPars at the top; FX_CHUNKS.vertexNormal where `vec3 objectNormal` is set (it turns it);
