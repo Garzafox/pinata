@@ -421,10 +421,12 @@ export async function bakeImpostors(
       scratch.scissor.set(0, 0, W, H)
       scratch.scissorTest = true
       gl.setRenderTarget(scratch)
+      // its parameters are taken now, for this target; left bound while it waits, the park's own
+      // frames would draw into it and compile linear variants of every material
       const compiling = gl.compileAsync(scene, cam).catch(() => {})
+      restore()
       stalls.push(performance.now() - t0)
       await compiling
-      restore()
       for (const [mode, target] of [
         [0, albedo],
         [1, normal],
