@@ -1,8 +1,8 @@
-// PROTOTYPE — the game-wide sky, a drop-in for the park's ParkLights (../parque/lights.tsx): the same `follow` and
-// `shadows` props, plus `time` (hours, or a DayClock from ./clock that animates it) and the night `look`. Draws the
-// gradient dome, a paper moon and a light star field, sets the background, the fog, the ambient and hemisphere light
-// and the one shadow-casting key light (the sun by day, the moon by night; its shadow patch follows `follow`), and
-// writes the shared uniforms (./uniforms CIELO) every frame, so any material referencing them darkens with the world.
+// PROTOTYPE — the game-wide sky, with a `follow` point for the shadow patch and a `shadows` switch, plus `time` (hours,
+// or a DayClock from ./clock that animates it) and the night `look`. Draws the gradient dome, a paper moon and a light
+// star field, sets the background, the fog, the ambient and hemisphere light and the one shadow-casting key light (the
+// sun by day, the moon by night; its shadow patch follows `follow`), and writes the shared uniforms (./uniforms CIELO)
+// every frame, so any material referencing them darkens with the world.
 // The state comes from the pure function in ./sky.ts. No allocation per frame.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
