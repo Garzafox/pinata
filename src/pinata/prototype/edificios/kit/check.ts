@@ -573,16 +573,36 @@ const RESTING: Kind[] = ['vessel', 'deck', 'box', 'hall', 'canopy', 'disc', 'slo
 /** what a truss's or a beam's end may meet (a column's head may carry a roof sheet) */
 const END_ON: Kind[] = ['deck', 'truss', 'beam', 'vessel', 'box', 'hall', 'wall', 'canopy', 'vault']
 
-let cache: { parts: Part[]; spec: BlueprintSpec; out: string[] } | undefined
+// one entry per parts array and spec: a single shared entry was evicted by every other landmark, so every call missed
+const cache = new WeakMap<Part[], WeakMap<BlueprintSpec, string[]>>()
+
+let unchecked = 0
+
+/**
+ * Runs a synchronous `build` with checkBlueprint switched off: the park's landmark and interior builds, where the check
+ * was 85-97% of a near build (accesos 373-571 ms). The stage pages, the `i` variants and blueprints.test.ts still check.
+ * Builds are synchronous, so the scope is exact.
+ */
+export function withoutChecks<T>(build: () => T): T {
+  unchecked++
+  try {
+    return build()
+  } finally {
+    unchecked--
+  }
+}
 
 /**
  * The blueprint's problems, each prefixed with its check: missing groups or parts, duplicate ids, groups the spec
  * doesn't declare, parts outside the site or under the ground (outside the spec's cuts, or under their floors), and
  * the connection checks above (support, rests, pipe-end, stair-end, member-end, walkway, sign, flags, hut, hall, water,
  * coplanar when asked, clip), the building's own rules, and the walker's headroom over every flight, walkway and landing.
+ * Inside withoutChecks it reports nothing, and caches nothing.
  */
 export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
-  if (cache?.parts === parts && cache.spec === spec) return cache.out
+  if (unchecked) return []
+  const hit = cache.get(parts)?.get(spec)
+  if (hit) return hit
   const out: string[] = []
   const ids = new Set<string>()
   for (const p of parts) {
@@ -860,6 +880,8 @@ export function checkBlueprint(parts: Part[], spec: BlueprintSpec): string[] {
   out.push(...railJoinProblems(parts))
   // headroom: every flight, walkway and landing clear from its floor to HEADROOM
   out.push(...headroomProblems(parts, bounds))
-  cache = { parts, spec, out }
+  let bySpec = cache.get(parts)
+  if (!bySpec) cache.set(parts, (bySpec = new WeakMap()))
+  bySpec.set(spec, out)
   return out
 }
