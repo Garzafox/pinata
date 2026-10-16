@@ -1,0 +1,185 @@
+medium/S ground-water-shaders/far-ground-skips-near-paper — Skip the near paper (leaf pattern, walls, soil, paving looks) wherever the ground has fully faded to its far colour
+medium/S ground-water-shaders/briznas-blade-early-out — Briznas: compute the flow noise's lattice corners once per pixel and reject unreachable blades before their noise and trig
+medium/S ground-water-shaders/pool-lights-cost-by-day — Six always-mounted pool PointLights add six full BRDF evaluations to every lit pixel, day and night
+medium/S ground-water-shaders/draw-ground-after-occluders — Draw the ground after the other opaque objects so hidden ground pixels are depth-rejected before the 2,700-line shader runs
+medium/S ground-water-shaders/impostor-bake-renders-park-offscreen — The tree-impostor bake keeps its scratch target bound while awaiting shader compiles, so the park renders off-screen and compiles ~45 duplicate programs
+low/S ground-water-shaders/painted-shadows-cheaper-lookups — Painted shadows: one hardware-PCF fetch for the buildings' map, and skip the 12-step crown march where no crown is in reach
+low/S ground-water-shaders/park-drag-resolution — The park never lowers its pixel ratio: add the jardín's drag-only regress
+low/S ground-water-shaders/noche-one-lookup — Night patch: nocheLight and nocheString fetch the same texels twice per lit pixel
+medium/S scene-drawcalls-shadows/shadow-redraws-follow-sun — With the game clock running, the real shadow map is redrawn about 17 times a second while standing still
+medium/S scene-drawcalls-shadows/near-version-compile-stall — A landmark's near version compiles its shaders on the frame it first fades in (a 240 ms hitch measured)
+medium/M scene-drawcalls-shadows/multi-site-landmarks-one-mesh — Accesos (10 gates over 2 km) and the chimneys (7 stacks) are each one object: never culled, always in the shadow pass, all switched to near at once
+medium/S scene-drawcalls-shadows/garden-plot-never-culled — The garden's pieces and crops are drawn in every frame and every shadow redraw anywhere in the park (frustumCulled = false)
+low/S scene-drawcalls-shadows/perf-panel-misattributes — The perf panel's breakdown overstates trees and landmarks about 3×, and never shows the building-shadow pass
+low/S scene-drawcalls-shadows/interiors-built-at-160m — Interiors are built (70–150 ms main-thread tasks, 33–55k tris each) whenever the camera passes within 160 m, but drawn only within 40 m of a door
+low/S scene-drawcalls-shadows/zones-never-sleep — A landmark zone's Rapier world, once woken, stays mounted for the session (23 worlds after one tour)
+low/S scene-drawcalls-shadows/sun-shade-pass-casters — The building painted-shadow pass draws every near version in full and redraws every 2 s even when nothing changed
+low/S scene-drawcalls-shadows/phone-shadow-map-size — Phones use the desktop's 2048² real shadow map (the building map is already 1024² there)
+medium/S scene-drawcalls-shadows/landmark-texture-leak — Dropping a near version or interior disposes its geometry and materials but not their canvas textures
+low/S scene-drawcalls-shadows/draw-call-trims — Small draw-call trims and dead code: skyline bands, halos by day, empty instanced meshes, unused ParkLights
+medium/S frame-cpu/idle-zone-walkers — Every woken landmark zone runs its Rapier character controller every frame, even when the gardener is far away
+medium/S frame-cpu/static-zone-worlds-step — Near a landmark, each zone's Rapier world steps every frame even though only Horno 3's cabins ever move
+high/S frame-cpu/runtime-blueprint-checks — Every landmark near/interior build in the park re-runs the blueprint validator (up to 571 ms), and its single-entry cache never hits
+medium/S frame-cpu/shadow-redraws-on-sun-drift — With the game clock running, the real shadow map is redrawn about 17 times a second for a sun that moves 0.25° per second
+medium/M frame-cpu/zone-wake-long-tasks — Waking a zone builds all its colliders and the piñatas' map in one main-thread task (up to about 200 ms), and woken zones are never released
+low/S frame-cpu/daypanel-layout-every-frame — The day panel replaces its clock text every frame while the game clock runs, forcing a HUD layout and paint each frame
+low/S frame-cpu/hidden-pinatas-still-pose — Wild piñatas hidden by distance or frustum still compute their pose, world matrices and eye tests every frame
+low/S frame-cpu/polling-rerenders — HUD panels and the garden's residents re-render on fixed timers whether or not anything changed; the jardín re-renders its whole Canvas tree twice a second
+low/S frame-cpu/jardin-confetti-idle — The jardín's confetti recomposes and uploads 220 instance matrices and issues a draw call every frame when nothing is flying
+high/S buildings/footprint-raster-per-shape — Landmark footprints take ~5.7 s to rasterise while the park loads; a per-shape raster gives the same mask about 12× faster
+high/S buildings/blueprint-check-in-runtime-build — checkBlueprint runs inside every near build in the park: it is 85–97% of each build and the source of the ~250–700 ms hitches
+medium/M buildings/split-site-landmarks-lod — Chimneys and gates switch to full detail as a whole when one site is near: ~31k triangles at home are stacks and gates 250 m–2 km away
+medium/M buildings/phone-impostor-budget — Phones bake 14 landmark impostors at a fixed 24 MB each: 324 MB of render targets, with no working memory guard on iOS
+medium/S buildings/fx-map-gears-not-in-park — Every park landmark builds and keeps the intro's 2048² paper-map canvas and gears, which the park never shows (~285 MB)
+medium/M buildings/landmark-near-draw-calls — 145 near meshes for 17 landmarks: 47 are 2-triangle sign quads, ~31 are polygon-offset layers, and some same-material sheets are split
+medium/S buildings/dispose-maps-on-drop — Dropping a near version or interior never frees its textures: signs and 2048×4096–5865 interior atlases stay in GPU memory
+medium/S buildings/shared-cut-programs-prewarm — Interior cuts compile a separate program set per building, and near versions and interiors compile and upload on their first visible frame
+medium/S buildings/spot-markers-instanced — Interior spot markers are one mesh per spot: 17–34 extra draw calls whenever an interior is shown
+medium/S buildings/dev-double-park-load — In dev the park's loader runs twice in parallel and does the full landmark placement both times
+low/M buildings/zone-wake-colliders — Zone walkers build their Rapier worlds 200 m before the zone: ~0.6 s of long tasks at home, with neighbours' colliders duplicated
+low/M buildings/sheet-attribute-packing — Sheets store 8 Float32 attributes per unindexed vertex (84 B); Float16 or normalised types would cut landmark geometry ~30–40%
+medium/S trees-flora/clock-driven-shadow-redraws — While the game clock runs, the shadow map (with ~574k triangles of tree shadow copies) is redrawn about 16 times a second
+medium/M trees-flora/tree-shadow-proxy — Shadow-only copies draw the full garden model for up to 96 trees; a shadow proxy built from the existing mid level cuts it by 89%
+medium/S trees-flora/perf-panel-shadow-layer — The perf panel's breakdown counts the shadow-only copies as drawn every frame, so 'trees' reads about 750k (78–80%)
+low/S trees-flora/full-trees-solid-material — Every steady full tree carries the swap's discard and alpha-to-coverage, and instances are drawn in index order, which defeats hidden-surface removal on Apple GPUs
+low/M trees-flora/prebake-tree-geometry — Every park load rebuilds the four trees on the main thread (473 ms in 4 long tasks on desktop); the piñata bake pipeline could ship them
+low/S trees-flora/impostor-shader-taps — Impostor fragments do 12 texture fetches and 3 per-frame basis computations each, all before the empty-pixel discard
+low/L trees-flora/offline-compressed-atlases — Impostor atlases are uncompressed RGBA8 and re-baked on every load (31.8 MB GPU, about 1 s); offline KTX2 would give 4× fewer bytes or 2× sharper impostors
+low/S trees-flora/region-grid-crop — Tile region 3D textures span padded boxes: 6.4 MB GPU plus 6.4 MB JS heap for 24 KB of compressible data
+medium/M pinata-models/precompile-pinata-shaders — Shader programs compile synchronously the first time a species appears and on every first portrait (about 85 ms per program measured; each species compiles twice in the park)
+high/L pinata-models/far-lod-shared-index — Far LOD: bake-time LOD index buffers that reuse LOD0's vertices, switched by distance in the park, plus far eyes, flaps and glints
+low/S pinata-models/conejo-eyes-front-detail — Conejo, ajolote and monarca eyes draw their hidden back halves at full detail (7.2k tris per conejo)
+medium/M pinata-models/bake-hypot-narrowband — Fresh bakes take 4–22 s: Math.hypot in the SDF hot loops and paint() filling the whole voxel volume
+low/S pinata-models/glint-into-merged-eye — Each eye's glint is its own unlit mesh: 2 extra draw calls per piñata
+low/S pinata-models/tile-detail-fade — Per-tile noise is applied where tiles are 1–2 px (far piñatas shimmer); fade it out by screen-space tile size
+low/S pinata-models/share-region-texture — Every piñata instance uploads its own copy of its species' 3D region texture, shadow canvas texture and eye geometry
+low/S pinata-models/flap-four-triangles — Paper flaps are 2×2-segment planes (8 tris); the width split only carries a vertex-colour rim
+low/S pinata-models/baked-geometry-dispose — Each stage instance disposes the species' shared memoized geometry on unmount, forcing re-uploads for all its siblings
+low/S pinata-models/bake-format-cheap-fixes — .bin format: two cheap fixes (u16 indices, flaps as typed arrays); meshopt codec and brotli not worth it while prototypes only run on the dev server
+medium/S bake-pipeline-devloop/bake-worker-imports-all-builders — Each bake worker job re-imports every builder (about 2 s) before building one model
+high/M bake-pipeline-devloop/route-tree-drags-builders — Constants imported in route validateSearch put 24 builders and 4 Stages into every page, on the client and in SSR
+medium/S bake-pipeline-devloop/shoot-fixed-settle-wait — shoot.mjs waits a fixed 3.5 s per page and silently shoots after a 180 s bake timeout
+low/S bake-pipeline-devloop/hmr-recheck-refetches-every-model — Every HMR update on the server makes every open page re-download and byte-compare all of its models, one at a time
+medium/M bake-pipeline-devloop/lazy-bakers-registry — The dev server evaluates every builder to compute one hash, and one broken builder blanks every model
+low/M bake-pipeline-devloop/bake-queue-priority-and-cap — Bake jobs share one FIFO queue per server with no priority, and each server runs 4 worker threads at normal priority
+low/M bake-pipeline-devloop/cross-port-bake-dedupe-atomic-write — Dev servers sharing the disk cache bake the same model twice and can read each other's half-written files
+medium/S bake-pipeline-devloop/shot-scripts-bypass-slots — Park, building and vestidor shot scripts open Chrome without a shoot slot or nice
+low/S bake-pipeline-devloop/self-check-reads-every-render — The builder self-check reads every render one by one (about 55–65k tokens per read-through)
+low/L code-dup-animals/stage-rig-kit — Replace the copy-pasted Stage scaffolding (rig build, eye portal and hide, frame loop, blob shadow, canvas shell) with one shared PinataRig/StageShell kit
+low/S code-dup-animals/shared-gpu-resources-per-kind — Park piñatas each upload their own copy of identical GPU data: region 3D texture per instance, and the shared baked body disposed from every Stage
+low/S code-dup-animals/eye-defaults-drift — Three garden/park animals predate the eye LOD settings (detail 0.5, front-only domes) the other 75 stages use
+low/M code-dup-animals/model-pure-helpers — Move the byte-identical model helpers (vector maths, hash, region grid lookup, skin packing, bounds, keyed/blink clocks) into a frozen paper/kit.ts
+low/S code-dup-animals/builder-template-after-kit — Point the builder loop at the kits and a slimmed burro instead of 'copy the burro / read the gallo'
+low/M code-dup-animals/mouth-groove-kit — Factor the mouth-groove machinery inside face() (line, resample and smooth, slit, jawShare, ink line, carve) into paper/mouth.ts
+low/M code-dup-animals/bird-kit — Extract the bird hardware copied into 19 bird and bill files (split beak, mouth pieces, mirrored and merged wing pieces, outline SDF, flank sampling, legIK and stride) into paper/bird.ts
+low/L code-dup-animals/rig-weights-paint-flaps-kit — Parametrise the near-identical skinner, paint-grid and silhouette-flap filters
+low/M code-dup-animals/route-search-base — One shared zod search base for the 84 animal routes (and fix the drifted ?wire/?cam/?target support)
+medium/S humans/within-tight-bounds — within() meshes the whole outfit envelope: the default gardener's mandil takes 38 s to bake, about 2 s with a tight bound
+low/S humans/vestidor-hash-pulls-all-gente — vestidor/build.ts imports mergedByKey from gente.ts, so every Frida or Leafos save makes all ~98 vestidor bakes cold
+low/M humans/gardener-shader-hitch — Gardener paints get one shader program per material instance and none are precompiled: about 170 ms stall on desktop when it appears, and a recompile on every Vestidor re-select
+low/S humans/shared-small-room-env — A full 6.3 MB PMREM room env per figure: 107 MB in the gente lineup, and an extra 6.3 MB in the park just for the gardener
+low/S humans/dressed-imports-gentestage — Dressed imports useRoomEnv from GenteStage, pulling 45 modules (548 KB of source: every gente paint and pose, six builders) into the park, jardín, vestidor and edificios pages
+low/S humans/frida-abc-one-bake — Frida A/B/C bake the same 90k-triangle figure three times (42–70 s each), and always mesh the Undress-only body
+low/M humans/per-character-bake-keys — One cache key for all 17 gente variants (and all 23 vestidor parts): any edit to one character rebakes every other
+low/S humans/merge-plain-rigid-pieces — Tiny single-colour rigid pieces each cost a draw call (the mandil's pocket tools: 4 draws for 530 triangles)
+low/L humans/npc-tier-before-npcs — Gente figures are 20–27k triangles, 11–24 draws and 8–19 programs each; Frida draws 70k triangles. NPCs (build step 5) need a lighter tier first
+high/S load-memory/footprint-stamp — footprintOf tests every ground shape at every 1 m cell of the plan: 5–7 s of the park's load
+high/S load-memory/strictmode-dead-load — In dev the park loads twice: StrictMode's discarded effect run never stops placeLandmarks
+high/S load-memory/fx-paper-map-unused — Every landmark's FX rig draws a 2048² intro paper map the park never shows: 17 canvases, 285 MB
+medium/S load-memory/check-blueprint-at-runtime — Every near build re-runs the blueprint validator (checkBlueprint): 1.1–2.4 s of hitches
+low/S load-memory/ground-map-cheap-fields — buildGroundMap is one 1.8–2.9 s task: compute only the walk ring's sign, box-reject pads, then move it off the main thread
+medium/M load-memory/near-build-queue — Near versions build in bursts at startup: 10 on desktop (5 only prefetched), 17 on phone, with 650–800 ms frame gaps
+low/S load-memory/lettering-textures-leak — Sign and print CanvasTextures are never disposed with their near version or interior, and their canvases stay alive after upload
+low/S load-memory/phone-impostor-budget — Phone: 14 landmark impostors at a fixed 24 MB each = 324 MB of GPU, densities from 0.97 to 5.02 px/m
+low/S load-memory/static-graph-trim — The park statically loads every garden piñata stage and the whole gente stage even without ?fauna=1
+low/S load-memory/landmark-module-waterfall — Landmark modules are imported one after another: 17 sequential blueprint imports, then fx, roles, farColor and interiors only after mount
+low/S load-memory/zone-wake-startup — Four zones wake at spawn, loading Rapier (2.24 MB with inlined WASM) and about 4,600 colliders in the first seconds
+low/M load-memory/tree-build-bake — The four garden trees are built from scratch in the browser on every park load (0.53–0.77 s of main-thread tasks during the first frames)
+high/S bundle-deploy-site/home-static-imports-prototypes — Home page statically downloads and runs every prototype route definition, plus three/R3F, before hydrating
+low/S bundle-deploy-site/dockerignore-build-context — .dockerignore misses docs/ (360 MB of tracked references), local bins and choosers; every docs-only or prototype-only push rebuilds the site
+high/S bundle-deploy-site/leafos-gitignored-asset-import — gente.ts → leafos imports a ripped model from a gitignored folder: the next Dokploy build breaks once it is committed
+low/S bundle-deploy-site/prerender-auto-discovers-prototypes — Prerender silently publishes all ~97 prototype pages (TanStack autoStaticPathsDiscovery defaults to true)
+low/S bundle-deploy-site/nginx-precompressed-brotli — Text assets are gzipped on the fly at level 1, with no Vary header and no brotli; precompress at build
+medium/M bundle-deploy-site/home-3d-drawcalls-shadows — Desktop home deck draws ~400 calls and ~330k triangles every frame, re-rendering a 2048² PCF shadow map even when idle
+low/S bundle-deploy-site/start-3d-fetch-before-hydration — Start downloading the 3D scene chunk while React hydrates, instead of after
+low/S bundle-deploy-site/inline-route-css — Render-blocking stylesheets on the home page (8 live, 6 of them prototype CSS); inline what remains
+low/S bundle-deploy-site/public-bins-choosers-disk — public/ holds 129 MB that production never serves: stale, partly redundant piñata bins and finished chooser pages
+low/S bundle-deploy-site/static-files-cache-og — Unhashed public files have no Cache-Control header, and og.png is a 281 KB PNG
+high/S measure-runtime/footprint-bbox-cull — footprintOf rasterises every cell against every ground part: ~9 s of the park's 14.3 s to first frame
+medium/S measure-runtime/near-version-compileasync — A landmark's near version is revealed before its programs compile: 0.6–2.4 s freezes while walking or flying
+medium/S measure-runtime/noche-patch-before-first-compile — The night patch reaches materials up to 0.5 s after their first draw, so every program compiles twice and precompiles are wasted
+medium/S measure-runtime/park-load-abort-stale-run — In dev, StrictMode runs the park's placeLandmarks twice to completion: the stale run is never aborted
+medium/S measure-runtime/landmark-program-variants — Door counts and role numbers compiled into shaders give every landmark its own ~59 KB programs: 10.8 s of cold compile
+medium/M measure-runtime/compile-behind-loading-screen — The first frames compile shaders synchronously on a visible, frozen canvas; use compileAsync behind the loading line
+medium/S measure-runtime/checkblueprint-out-of-runtime — checkBlueprint (a static blueprint test) runs in the browser on every near-version build
+medium/S measure-runtime/serialize-landmark-bakes — On phones, 14 landmark impostor bakes run at once: ~228 MB of 4× MSAA scratch on top of ~320 MB of atlases
+medium/S measure-runtime/perf-panel-accuracy — Perf panel counts shadow-only tree copies (50× too many at night) and cannot show GPU/CPU headroom or compile stalls
+medium/S measure-runtime/groundmap-off-main-thread — buildGroundMap is one 1.7 s main-thread task at the end of the park load
+low/M measure-runtime/lazy-species-modules — The park loads every piñata species and stage module even with fauna=false: 779 modules, ~12 MB of species source
+medium/S three-best-practices/noche-patch-before-first-compile — The night patch arrives after a material's first compile, so it compiles twice and throws away the compileAsync precompiles
+medium/M three-best-practices/precompile-stagger-share-landmark-programs — Landmark near versions compile on the frame they appear (23 programs in one 4.9 s frame); per-landmark GLSL literals multiply the program count
+medium/S three-best-practices/tap-raycast-proxy-colliders — Every tap raycasts every piñata's 20–35k-triangle skinned body three times, culled ones included
+low/S three-best-practices/share-pinata-gpu-resources — Each piñata instance uploads its own copy of its kind's 3D tile texture, and despawns dispose the shared body geometry
+medium/M three-best-practices/phone-impostor-memory-cap — On phones, 14 landmark impostors fill 24 MB each (324 MB measured), and Safari's missing deviceMemory means the guard never trips
+medium/M three-best-practices/pinata-far-lod-skinned — Far piñatas: mid and far skinned LOD levels with meshopt-simplified bodies sharing the skeleton, plus flat-tile paper
+low/S three-best-practices/portrait-studio-light-variant — Lotería portraits render in a studio scene with a different light set, so the first catch of each kind compiles a fresh set of programs on the frame
+low/S three-best-practices/park-adaptive-resolution — The park never lowers its resolution: nothing calls regress(), and there is no fps-driven step-down for phone heat throttling
+medium/S three-best-practices/builders-off-main-thread — Landmark near versions, interiors and tree levels are built on the main thread, 0.1–0.9 s each and ~10 at once at spawn
+low/M three-best-practices/bake-quantize-meshopt — Baked piñata/gente geometry ships as raw Float32 + gzip; quantizing it and using the meshopt codec cuts it ~65%
+medium/S repo-tests-hygiene/builder-agent-type-lean-tools — Builders spawn as 'general-purpose' and carry ~55k tokens of unused tool and skill overhead on every turn
+low/S repo-tests-hygiene/split-animals-doc-under-read-cap — docs/pinata-animals.md is over the Read cap: builders get the loop history and miss the Pitfalls
+low/S repo-tests-hygiene/dockerignore-docs-and-local-assets — Docker build context ships docs/ (95% of the repo) because .dockerignore omits it; a Leafos import also blocks a clean exclude
+low/S repo-tests-hygiene/reference-png-to-jpeg — 117 reference PNGs (97 MB) would be 29 MB as JPEG; building comparison shots keep adding 1–2.4 MB PNG revisions
+low/S repo-tests-hygiene/delete-stale-build-outputs — ~238 MB of stale, unreferenced build outputs and chooser pages in the worktree
+low/S repo-tests-hygiene/prune-dev-caches — Dev caches never shrink: 8 dead per-port Vite caches (200 MB) and a 367 MB bake cache full of abandoned argument sets
+low/S repo-tests-hygiene/builder-renders-jpeg-and-sheets-first — Builder renders are PNG and each one is opened individually: 11% of builder tokens, 3 GB of transcripts, MBs re-uploaded per turn
+medium/S repo-tests-hygiene/routetree-churn — Each new animal edits a 2.1k-line generated route tree and route boilerplate; builders poll it with sleeps
+low/S repo-tests-hygiene/agents-skills-copy-drift — .agents/skills is a byte-for-byte copy of .claude/skills that will drift
+low/S repo-tests-hygiene/git-maintenance-loose-objects — Shared .git has 24 MB of loose objects and a stray garbage file; nearly all of its 389 MB pack is reference images
+medium/S night-lighting/pool-lights-every-fragment — The 6 always-mounted PointLights run three's full per-light BRDF on every lit fragment, day and night (desktop)
+medium/S night-lighting/shadow-redraw-while-clock-runs — With the game clock running, the sun moves every frame, so the shadow map redraws ~15–20 times a second all day
+medium/S night-lighting/noche-patch-after-first-compile — NocheFrame patches new materials up to 0.5 s after their first render, so each new lit program compiles twice and briefly draws unlit at night
+low/S night-lighting/noche-shader-trim — The NOCHE patch runs in full from uNight > 0, although nothing lights before 0.25; it samples its two textures twice and loops the pool without a range test
+low/S night-lighting/night-layer-draw-calls — Night lamps cost 5 draws plus 2 shadow draws all day; posts and globes could be 2 instanced meshes, and the zero-size halo and bulb Points could be hidden by day
+low/S night-lighting/fx-night-vertex-fetch-by-day — The landmarks' night vertex code does 3 texelFetches per tagged vertex every frame, even by day when fxNight returns at once
+low/S garden/r3f-shadows-prop-forces-redraw — Bare `<Canvas shadows>` forces a full shadow-map redraw on every Garden or Park re-render (every 0.5 s at rest)
+low/S garden/instance-buffers-uploaded-at-full-capacity — Flowers and piece instance buffers re-upload their whole 400/2,000-slot capacity on every ground flush, and every frame while a pot grows
+medium/S garden/park-plot-never-frustum-culled — In the park, the garden plot's instanced meshes are drawn every frame (and into every shadow redraw) even when the plot is far off-screen
+low/M garden/piece-meshing-on-main-thread — Garden pieces are meshed and region-painted on the main thread at page load (0.3–1 s on desktop) in both the jardín and the park
+low/S garden/readgarden-allocations — readGarden allocates ~20k objects per call, twice a second in the jardín and always-on in the park
+low/M garden/garden-rerenders-scene-twice-a-second — The facts tick re-renders the whole Garden (Canvas subtree included) every 500 ms, and the perf panel re-renders its table through React
+low/S garden/visitor-first-appearance-hitch — All five visitor models load at startup while hidden, but their shaders compile on the first frame they appear (100–930 ms hitches)
+high/M garden/route-config-imports-pull-every-stage — About 28 route files import validateSearch constants from Stage or builder modules, so every page (jardín included) loads ~40 animal builders
+low/S garden/jardin-idle-draws — Idle confetti draws and uploads every frame, the water plane draws with no pond, and the horizon is 5 draws
+low/S garden/piece-and-flower-triangles — The nopal and comedero carry 3.5× the arbol's triangles, and every flower draws its hidden bud and head at scale 0.001
+low/S garden/flowers-remount-leak — Flowers rebuilds its meshes and material on every mount and never disposes them (leaks ~0.55 MB per remove-all/replant cycle)
+low/M gap-frame-pacing-energy/park-vsync-divisor-cap — Park (and jardín, edificios) render at the display's refresh: 120 fps on the MacBook's ProMotion panel. Add a vsync-divisor pacer capped at about 60
+low/M gap-frame-pacing-energy/park-idle-30fps — When the gardener stands still and nothing else moves, step the park down to ~30 fps and wake on input
+medium/S gap-frame-pacing-energy/home-scenes-offscreen-pause — Production home: the NameScene (phone) and the DeckScene (desktop) render every vsync for the whole visit, even when scrolled off-screen
+low/S gap-frame-pacing-energy/park-modal-pause — The bag, controls and resident sheet dim the park by 45%, but the game and canvas keep running at full rate behind them
+low/S gap-frame-pacing-energy/unfocused-window-step-down — The park beside VS Code or Claude (visible but unfocused) renders at full rate; drop to ~30 fps on blur
+low/S gap-frame-pacing-energy/stage-pages-native-rate — The other 96 prototype canvases (animal, human and building stages) also render at full refresh; install the pacer once for /prototype
+low/S gap-frame-pacing-energy/dotname-settled-uploads — DotName re-uploads every instance colour every frame after the intro has settled; with reduced motion it renders every vsync although nothing moves
+medium/S gap-webkit-iphone-ledger/fx-map-canvas-churn — Each landmark's paper map creates seven 2048² 2D canvases at load (1.9 GB in total), and how many stay live depends on garbage-collection timing: 392 MB to 2,010 MB
+medium/M gap-webkit-iphone-ledger/context-restore-rebake — After a WebGL context loss (an iOS app switch or a GPU-process memory kill) the park comes back broken: far landmarks vanish, impostor trees go dark, the ground goes dark
+medium/M gap-webkit-iphone-ledger/serialize-landmark-bakes — All landmarks build their near versions and bake impostors at the same time (Safari has no requestIdleCallback to stagger them): +286–346 MB of GPU memory and roughly +100 MB of heap at the peak
+medium/S gap-webkit-iphone-ledger/route-loading-line-before-imports — Over Wi-Fi the phone shows only the ☰ menu on an empty page for 5–10 s before 'Cargando el parque…' appears
+low/S gap-webkit-iphone-ledger/phone-lan-transport-and-urls — The phone loads the dev server over HTTP/1.1 uncompressed (808 requests, 61 MB, 69% of it inline source maps), and phone-lan.mjs lists no park pages
+low/M gap-webkit-iphone-ledger/perf-panel-bytes-and-cpu-time — The perf panel's 'memory' row shows object counts, not bytes, and has no GPU timing; on Safari the page has no other way to read either
+high/S gap-session-soak/r3f-portal-leak-retains-every-pinata — R3F 9.8.0 portal subscriptions keep every piñata ever spawned alive and stack a state snapshot per Canvas re-render
+high/S gap-session-soak/fx-intro-map-canvases-in-park — Every park landmark paints the intro's 2048² paper map, which the park never draws: 272 MB of canvases resident, ~1.6 GB churned at load
+medium/M gap-session-soak/landmark-near-interior-rebuild-churn — Near versions and interiors are rebuilt from scratch on every return (497 + 288 per hour), recompiling the same programs, while the dropped version stays in memory
+low/S gap-session-soak/dormant-zone-walkers-tick-every-frame — Every woken zone's walker runs its controller sweep every frame, however far away the gardener is
+low/S gap-session-soak/dev-html-label-roots-retained — Each wild piñata's <Html> label is its own ReactDOM root; in dev every root ever made stays alive with ~140 listeners
+low/S gap-session-soak/flap-instancedmesh-never-disposed — Piñata rigs dispose their flap meshes' geometry and material but never the InstancedMesh, so its instance GL buffers leak
+low/S gap-session-soak/readgarden-twice-a-second — The park re-reads the whole garden twice a second even when nothing changed, allocating ~1.5 MB per read
+medium/S gap-compositor-dom-overlays/hud-backdrop-blur-breaks-ca-delegation — The park HUD's backdrop-filter blur pushes every frame out of CoreAnimation and into a full Viz composite
+medium/S gap-compositor-dom-overlays/protonav-tab-blur-on-every-prototype-page — The 26×52 nav tab's blur alone forces the fallback on every /prototype page, including the stress benchmark
+low/S gap-compositor-dom-overlays/fauna-labels-drei-html-per-frame — 15 drei <Html> label wrappers are re-placed and restyled every frame, including unseen ones
+low/S gap-compositor-dom-overlays/stamina-ring-repaints-while-visible — Stamina ring: ~free while hidden, repaints its conic gradient every frame while visible
+medium/S gap-perf-budget-gate/l1-node-landmark-budget-gate — Layer 1: a 3-second, Node-only landmark budget check (near, far and interior triangles and meshes, plus the worst-spot total) that would have caught the 8-landmark placement at commit time
+medium/M gap-perf-budget-gate/l2-gl-counter-fixed-views — Layer 2: count draws at the WebGL call level in fixed park views across desktop, night and phone in parallel; counts are deterministic and a full run takes about 50 s
+medium/S gap-perf-budget-gate/animal-scene-gate-in-loop — Animals: measure each variant's stage scene from the GL calls (3.5 s per page) inside the builder loop, against the skill's 25k-triangle / 15-call aim
+medium/S gap-perf-budget-gate/worst-spot-not-benched — Neither the bench nor shots.mjs visits the densest landmark spot; add the layer-1 worst spot (Papalote / Niños / Horno 3 cluster) to the gate's views
+low/M gap-perf-budget-gate/timing-only-on-solo-rig — Frame-time and load-time metrics are too noisy to gate on the shared rig; make them advisory unless the run is solo, and make every Chrome launcher take a shoot slot
+low/M gap-perf-budget-gate/baseline-format-and-hooks — One stored baseline with provenance, budgets taken from the docs, noise-derived tolerances and an explicit 'accepted' list, so a recorded regression can't be committed silently

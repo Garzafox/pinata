@@ -149,6 +149,10 @@ to a resident shows its name.
 The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`), but in practice pixels,
 draw calls and shadows run out first.
 
+The 2026-10-15 performance review ([docs/perf-review-2026-10-15.md](perf-review-2026-10-15.md)) lists what to
+optimize next; progress on it is tracked on the GitHub project
+[Piñata performance](https://github.com/users/gggfox/projects/5).
+
 **Testing on a phone:** `pnpm test:phoneLAN` starts a dev server the phone can reach over the Wi-Fi (port 3004) and
 prints the addresses to open on it. The garden has a performance panel (P, or its × on a phone): fps, frame times,
 triangles, draw calls (shadow pass included), shadow-map redraws a second, pixel ratio, GPU memory, and a breakdown by
