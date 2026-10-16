@@ -1,5 +1,5 @@
 {
-  "about": "The perf gates' budgets, tolerances, accepted exceptions and recorded baselines. Written by `node scripts/perf/landmarks.mjs --update` (budgets.landmark is read by it; `landmarks` and `provenance.landmarks` are its output) and, once it exists, `views.mjs --update` (`views`). Numbers in `landmarks` and `views` are never hand-edited.",
+  "about": "The perf gates' budgets, tolerances, accepted exceptions and recorded baselines. Written by `node scripts/perf/landmarks.mjs --update` (budgets.landmark is read by it; `landmarks` and `provenance.landmarks` are its output) and `views.mjs --update` (`views`, `tolerances.views` and `provenance.views`). Numbers in `landmarks` and `views` are never hand-edited.",
   "policy": {
     "timing": "advisory: no gate fails on frame or GPU time; timing is compared only in solo interleaved A/B runs (every shoot slot held)",
     "hooks": "no pre-commit hook: the shared checkout holds other sessions' half-written files; run the gates before committing",
@@ -105,6 +105,19 @@
       "what": "The night views draw up to 6 calls more than the same view at noon.",
       "why": "night lighting C: its lamps, string lights and light pool",
       "since": "2026-10-15"
+    },
+    {
+      "id": "night-calls-naveLewis",
+      "gate": "views",
+      "profile": "desk-night",
+      "view": "naveLewis",
+      "allow": {
+        "calls": 9
+      },
+      "over": "desk-noon",
+      "what": "The Nave Lewis view at night draws 9 calls and ~51k triangles more than at noon.",
+      "why": "not the lamps: with no shadow-casting sun the tree judge (impostorTrees.tsx judgeTrees) centres its casting patch on the camera and keeps the trees round it full, 25 full trees in 9 draws seen from the 4 m view against 4 in 2 at noon, and the horizon takes 2 more draws",
+      "since": "2026-10-16"
     }
   ],
   "provenance": {
