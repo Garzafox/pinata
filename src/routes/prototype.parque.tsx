@@ -14,6 +14,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { isPhone } from '~/pinata/prototype/jardin/quality'
 import { Park } from '~/pinata/prototype/parque/Park'
+import { Pending } from '~/pinata/prototype/parque/Pending'
 
 const flag = z
   .union([z.boolean(), z.number(), z.string()])
@@ -41,6 +42,11 @@ export const Route = createFileRoute('/prototype/parque')({
   // the top, so the route tree (every page's) doesn't load the vestidor and three with it
   loader: () => void import('~/pinata/prototype/vestidor/fetchAhead').then((m) => m.preloadOutfit()),
   component: Parque,
+  // the "Cargando" line shows within a round trip on a phone, not after the 5–10 s the page's code takes to download;
+  // 0 ms because the page's own loading line follows in the same place, so there's no flash to guard against
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => <Pending what="el parque" />,
 })
 
 function Parque() {
