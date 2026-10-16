@@ -34,11 +34,14 @@ import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 
-/** a landmark's interior (./interior) is built when the camera comes this close (m), and dropped past INTERIOR_DROP;
- *  it's drawn only while the gardener is in its rooms or within DOOR_NEAR of a door, or the camera within DOOR_NEAR of
- *  one (from outside the exterior hides it but at its doors: walking by, it cost the park ~40k triangles for nothing) */
-const INTERIOR_NEAR = 160
-const INTERIOR_DROP = 400
+/** a landmark's interior (./interior) is built when the camera (m, in 3D) or the gardener (in plan) comes this close to
+ *  one of its doors, or is in its rooms, and dropped past INTERIOR_DROP from every door (a landmark with no doors:
+ *  from its origin); it's drawn only while the gardener is in its rooms or within DOOR_NEAR of a door, or the camera
+ *  within DOOR_NEAR of one (from outside the exterior hides it but at its doors). Measured from the doors, not the
+ *  origin, so it's built only where it can be seen soon: a hidden interior was never drawn but cost a 50-150 ms task and its
+ *  upload (Prieto's, from the garden's spawn) */
+const INTERIOR_NEAR = 100
+const INTERIOR_DROP = 250
 const DOOR_NEAR = 40
 
 interface Base {
@@ -119,11 +122,11 @@ export function Landmark({
   const farGroup = useRef<THREE.Group>(null)
   const nearGroup = useRef<THREE.Group>(null)
   const impGroup = useRef<THREE.Group>(null)
-  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false })
+  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
 
   // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
-  // draw), built when the camera comes near, drawn inside the landmark; while the camera is in one of its rooms the
-  // exterior's near version is cut away round them and casts no shadow into them
+  // draw), built when the camera or the gardener comes near one of its doors, drawn inside the landmark; while the
+  // camera is in one of its rooms the exterior's near version is cut away round them and casts no shadow into them
   const withInterior = !!gardener && hasInterior(def.key)
   const [interior, setInterior] = useState<BuildingInterior | null>(null)
   const [inner, setInner] = useState<InteriorBuilt | null>(null)
@@ -150,11 +153,11 @@ export function Landmark({
     }
   }, [interior, at])
   const cuts = useMemo(() => (interior?.rooms?.length || interior?.doors?.length ? interiorCuts(interior.doors ?? [], interior.rooms ?? []) : null), [interior])
-  const buildInterior = () => {
+  const buildInterior = (now = false) => {
     const s = st.current
     if (!interior || s.hasInterior || s.buildingInterior) return
     s.buildingInterior = true
-    setTimeout(() => {
+    const run = () => {
       if (!s.live) return
       try {
         const t0 = performance.now()
@@ -167,7 +170,12 @@ export function Landmark({
         console.warn(`[landmark ${def.key}] its interior failed to build: ${(e as Error).message}`)
       }
       s.buildingInterior = false
-    }, 0)
+    }
+    // (in idle time, so the build doesn't land in a frame; Safari has no requestIdleCallback; in a room it's needed
+    // now: no waiting for idle time)
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }
+    if (w.requestIdleCallback && !now) w.requestIdleCallback(run, { timeout: 1000 })
+    else setTimeout(run, 0)
   }
   useEffect(
     () => () => {
@@ -383,14 +391,8 @@ export function Landmark({
     if (impGroup.current) impGroup.current.visible = s.f < 1 && swap.value > 0 && !!imp
     if (nearGroup.current) nearGroup.current.visible = s.f > 0
     base?.rig?.lamps.update()
-    // the interior: built near, dropped far; the camera in a room cuts the exterior away round the rooms
+    // the interior: built near a door, dropped far; the camera in a room cuts the exterior away round the rooms
     if (interior) {
-      const di = camera.position.distanceTo(at)
-      if (!inner && di < INTERIOR_NEAR) buildInterior()
-      if (inner && di > INTERIOR_DROP) {
-        s.hasInterior = false
-        setInner(null)
-      }
       // (the gardener in the rooms, wherever the camera is: near a wall the follow camera swings out past it, and the
       // building stays cut open round the gardener, the doll's house; walking out at a door, it stays open until the
       // camera, lagging behind, is out too, or the view is the inside of the exterior's wall; outside, only the doors)
@@ -400,6 +402,22 @@ export function Landmark({
       const cIn = rooms.some((b) => inBox(b, camera.position.x - at.x, camera.position.y - at.y, camera.position.z - at.z, 0.5))
       const inside = gIn || (s.inside && cIn)
       const doors = interior.doors ?? []
+      // (the distance to the nearest door of the camera, in 3D so a camera high above one builds nothing, and of the
+      // gardener, in plan, the nearer of the two; no doors: the camera's distance from the origin)
+      let dd = Infinity
+      if (doors.length) {
+        for (const b of doors) {
+          dd = Math.min(dd, Math.hypot(camera.position.x - at.x - b.at[0], camera.position.y - at.y - b.at[1], camera.position.z - at.z - b.at[2]))
+          if (g) dd = Math.min(dd, Math.hypot(g.x - at.x - b.at[0], g.z - at.z - b.at[2]))
+        }
+      } else dd = camera.position.distanceTo(at)
+      s.door = dd
+      // (being in a room always builds it: flying in through a roof far from a door)
+      if (!inner && (dd < INTERIOR_NEAR || gIn || cIn)) buildInterior(gIn || cIn)
+      if (inner && dd > INTERIOR_DROP && !gIn && !cIn) {
+        s.hasInterior = false
+        setInner(null)
+      }
       const nearDoor = (x: number, z: number) => doors.some((b) => Math.hypot(x - at.x - b.at[0], z - at.z - b.at[2]) < DOOR_NEAR)
       const shown = !!inner && (inside || (!!g && nearDoor(g.x, g.z)) || nearDoor(camera.position.x, camera.position.z))
       if (interiorGroup.current) interiorGroup.current.visible = shown
@@ -431,7 +449,7 @@ export function Landmark({
         force: st.current.force,
         d: Math.round(camera.position.distanceTo(at)),
         origin: at.toArray(),
-        interior: interior ? { name: interior.name, built: !!inner, triangles: inner ? Math.round(inner.triangles) : 0, rooms: interior.rooms?.length ?? 0, doors: interior.doors?.length ?? 0, cameraInside: st.current.inside, spawn: interior.spawn } : null,
+        interior: interior ? { name: interior.name, built: !!inner, triangles: inner ? Math.round(inner.triangles) : 0, rooms: interior.rooms?.length ?? 0, doors: interior.doors?.length ?? 0, cameraInside: st.current.inside, door: Math.round(st.current.door), spawn: interior.spawn } : null,
       }),
       /** (dev) draw this level whatever the distance; null: back to the distances */
       show: (f: Force) => void (st.current.force = f),
