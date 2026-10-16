@@ -19,6 +19,7 @@ import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/
 import { type AnimControls, type AnimSpec, type AnimVariants, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -138,21 +139,6 @@ const VIEWS: Record<PavoView, ViewConfig> = {
     headYaw: -0.2,
   },
   display: { bg: SKY, cam: [5.8, 2.3, -3.6], target: [-0.4, 1.35, 0], fov: 34, pavo: AT_ORIGIN, fox: null, headYaw: -0.25 },
-}
-
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
 }
 
 /** The body paper (the tile mosaic with the bill's and face's ink, or the strip paper), the wings' (always the

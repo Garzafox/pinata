@@ -21,6 +21,7 @@ import { RELIEF, paletteColors, tileMaterial, type TileLook } from '../paper/til
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, type AnimVariants, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { FOX_OUTLINE } from '../burro/BurroStage'
 import {
@@ -137,21 +138,6 @@ const eyeStyle = (scale: number, palette: Palette): EyeStyle => {
 }
 /** the upper lid's turn over the eye (rad): at rest (the hood), and shut */
 const LID_TURN = { open: -0.04, shut: 1.4 }
-
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 /** The deepest mouth ink drawn flat, after the lights (the burro's): the open mouth's walls stretch across the gape, and
  * any shading on them reads as an object inside. */

@@ -16,6 +16,7 @@ import { RELIEF, tileMaterial, type TileLook, type Tiles } from '../paper/tileMa
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, type AnimVariants, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -179,22 +180,6 @@ const SAC_SUNK = 0.4
 const TONGUE = { rings: 18, sides: 8, w: 0.024, flat: 0.55, tip: 0.4, color: '#ee4a6c', lift: 0.007 }
 /** the fly: its body's length, and how it hovers (wobble, model units) */
 const FLY = { size: 0.028, wobble: 0.02 }
-
-/** Soft round shadow texture (radial falloff). */
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
 function ranaSkin(rana: Rana, palette: RanaVariant, paper: PaperMode, strips: StripLook, tiles: TileLook, eyeScale: number) {

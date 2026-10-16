@@ -19,6 +19,7 @@ import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   ATTACK_PEAK,
@@ -191,22 +192,6 @@ const JAGUAR_ANIM: AnimSpec = {
 
 const CLIPS = { walk: walkPose, idle: idlePose, attack: attackPose, eat: eatPose } as const
 export type JaguarClip = keyof typeof CLIPS
-
-/** Soft round shadow texture (radial falloff). */
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
 function jaguarSkin(jaguar: Jaguar, paper: PaperMode, strips: StripLook, tiles: TileLook) {
