@@ -1,5 +1,6 @@
 // PROTOTYPE — the landmark effects put together: `createFxRig` builds, for one building, the schedule texture
-// (./assemble), the paper map (./map), the gears (./gears), the plaza lamps (./lamps) and the uniforms; `patchFx`
+// (./assemble), the plaza lamps (./lamps) and the uniforms, and the paper map (./map) and gears (./gears) when an intro
+// first asks for them; `patchFx`
 // injects the assembly (vertex) and night (fragment) effects into any built-in lit material (Lambert, Phong, Standard,
 // Physical) through onBeforeCompile, on top of a variant's own onBeforeCompile; `rig.depthFor(material)` is the
 // matching customDepthMaterial, so the shadows follow the animation.
@@ -37,10 +38,11 @@ export interface FxRig {
   schedule: Schedule
   uniforms: FxUniforms
   roles: { glass: number; accent: number }
-  /** the paper map (shown during an intro) */
-  map: THREE.Mesh
-  /** the rise's gears */
-  gears: THREE.InstancedMesh
+  /** the paper map (shown during an intro). Built on first read, never after `dispose`: only an intro shows it, so the
+   *  park, which leaves intros out, never pays for its 2048² canvases */
+  readonly map: THREE.Mesh
+  /** the rise's gears. Built on first read like `map`, never after `dispose` */
+  readonly gears: THREE.InstancedMesh
   lamps: Lamps
   /** the depth material that follows the animation, for a mesh's customDepthMaterial */
   depthFor: (material: THREE.Material) => THREE.Material
@@ -172,17 +174,34 @@ export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource
     uFxOrigin: { value: new THREE.Vector3() },
   }
   const plan = { cx: s.center.x, cz: s.center.y, side: 2 * (s.radius + 25) }
-  const mapTex = mapTexture(geometries, (p) => stage(p) === 0, plan)
-  const map = mapMesh(mapTex, plan)
-  map.userData.perf = 'fx'
+  // built on first use (only the stage's FxLayer reads them): the park makes a rig for every landmark and never shows either
+  let mapTex: THREE.Texture | null = null
+  let map: THREE.Mesh | null = null
+  let gears: THREE.InstancedMesh | null = null
+  let disposed = false
   const roles = { glass: source.roles.indexOf('glass'), accent: source.roles.indexOf('accent') }
   const depth = new Map<THREE.Material, THREE.MeshDepthMaterial>()
   const rig: FxRig = {
     schedule: s,
     uniforms,
     roles,
-    map,
-    gears: null as unknown as THREE.InstancedMesh,
+    get map() {
+      if (!map) {
+        // a stray read (window.__fx.rig) after dispose would build a 2048² canvas that nothing frees
+        if (disposed) throw new Error('fx rig: map read after dispose')
+        mapTex = mapTexture(geometries, (p) => stage(p) === 0, plan)
+        map = mapMesh(mapTex, plan)
+        map.userData.perf = 'fx'
+      }
+      return map
+    },
+    get gears() {
+      if (!gears) {
+        if (disposed) throw new Error('fx rig: gears read after dispose')
+        gears = gearMesh(s, uniforms)
+      }
+      return gears
+    },
     lamps: lampSet,
     depthFor: (m) => {
       let d = depth.get(m)
@@ -195,17 +214,21 @@ export function createFxRig(geometries: THREE.BufferGeometry[], source: FxSource
       return d
     },
     dispose: () => {
+      disposed = true
       s.texture.dispose()
-      mapTex.dispose()
-      map.geometry.dispose()
-      ;(map.material as THREE.Material).dispose()
-      rig.gears.geometry.dispose()
-      ;(rig.gears.material as THREE.Material).dispose()
-      rig.gears.dispose()
+      mapTex?.dispose()
+      if (map) {
+        map.geometry.dispose()
+        ;(map.material as THREE.Material).dispose()
+      }
+      if (gears) {
+        gears.geometry.dispose()
+        ;(gears.material as THREE.Material).dispose()
+        gears.dispose()
+      }
       lampSet.dispose()
       for (const d of depth.values()) d.dispose()
     },
   }
-  rig.gears = gearMesh(s, uniforms)
   return rig
 }
