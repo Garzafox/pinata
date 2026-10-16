@@ -70,7 +70,114 @@
       "meshes": 0,
       "why": "deterministic: md5-identical over 3 runs"
     },
-    "views": {}
+    "views": {
+      "desk-noon": {
+        "meadow": {
+          "calls": 2,
+          "triangles": 4465,
+          "mb": 0.05
+        },
+        "naveLewis": {
+          "calls": 2,
+          "triangles": 4350,
+          "mb": 0.05
+        },
+        "lake": {
+          "calls": 2,
+          "triangles": 3576,
+          "mb": 0.05
+        },
+        "grove": {
+          "calls": 2,
+          "triangles": 5802,
+          "mb": 0.05
+        },
+        "cluster": {
+          "calls": 2,
+          "triangles": 4986,
+          "mb": 0.05
+        },
+        "horno3": {
+          "calls": 2,
+          "triangles": 6370,
+          "mb": 0.05
+        },
+        "flyOver": {
+          "calls": 2,
+          "triangles": 3339,
+          "mb": 0.05
+        }
+      },
+      "desk-night": {
+        "meadow": {
+          "calls": 2,
+          "triangles": 4465,
+          "mb": 0.05
+        },
+        "naveLewis": {
+          "calls": 2,
+          "triangles": 5371,
+          "mb": 0.05
+        },
+        "lake": {
+          "calls": 2,
+          "triangles": 3990,
+          "mb": 0.05
+        },
+        "grove": {
+          "calls": 2,
+          "triangles": 5844,
+          "mb": 0.05
+        },
+        "cluster": {
+          "calls": 2,
+          "triangles": 4986,
+          "mb": 0.05
+        },
+        "horno3": {
+          "calls": 2,
+          "triangles": 6933,
+          "mb": 0.05
+        },
+        "flyOver": {
+          "calls": 2,
+          "triangles": 3339,
+          "mb": 0.05
+        }
+      },
+      "phone-noon": {
+        "meadow": {
+          "calls": 2,
+          "triangles": 3337,
+          "mb": 0.05
+        },
+        "naveLewis": {
+          "calls": 2,
+          "triangles": 3187,
+          "mb": 0.05
+        },
+        "lake": {
+          "calls": 2,
+          "triangles": 3234,
+          "mb": 0.05
+        },
+        "grove": {
+          "calls": 2,
+          "triangles": 5323,
+          "mb": 0.05
+        },
+        "cluster": {
+          "calls": 2,
+          "triangles": 4605,
+          "mb": 0.05
+        },
+        "horno3": {
+          "calls": 2,
+          "triangles": 4923,
+          "mb": 0.05
+        }
+      }
+    }
   },
   "accepted": [
     {
@@ -127,6 +234,20 @@
       "date": "2026-10-16",
       "node": "v26.4.0",
       "esbuild": "0.27.0"
+    },
+    "views": {
+      "commit": "f8b71ae4b8ca9183d0cd2a3233b0f20472c40b5c",
+      "src": "a4183af74ffe05da8ff2a71bd006a43533158ea7",
+      "dirty": 0,
+      "base": "http://localhost:3206",
+      "runs": 3,
+      "chrome": "155.0.8059.84",
+      "viewports": {
+        "desk-noon": "1280×800@2x",
+        "desk-night": "1280×800@2x",
+        "phone-noon": "393×852@3x"
+      },
+      "date": "2026-10-16"
     }
   },
   "landmarks": {
@@ -328,5 +449,132 @@
       }
     }
   },
-  "views": {}
+  "views": {
+    "desk-noon": {
+      "meadow": {
+        "calls": 82,
+        "triangles": 223214,
+        "mb": 166.7,
+        "settled": true
+      },
+      "naveLewis": {
+        "calls": 78,
+        "triangles": 217489,
+        "mb": 167.1,
+        "settled": true
+      },
+      "lake": {
+        "calls": 58,
+        "triangles": 178773,
+        "mb": 169,
+        "settled": true
+      },
+      "grove": {
+        "calls": 67,
+        "triangles": 290083,
+        "mb": 172.7,
+        "settled": true
+      },
+      "cluster": {
+        "calls": 95,
+        "triangles": 249259,
+        "mb": 194.3,
+        "settled": true
+      },
+      "horno3": {
+        "calls": 71,
+        "triangles": 318464,
+        "mb": 196.5,
+        "settled": true
+      },
+      "flyOver": {
+        "calls": 58,
+        "triangles": 166924,
+        "mb": 196.9,
+        "settled": true
+      }
+    },
+    "desk-night": {
+      "meadow": {
+        "calls": 84,
+        "triangles": 223216,
+        "mb": 167,
+        "settled": true
+      },
+      "naveLewis": {
+        "calls": 87,
+        "triangles": 268524,
+        "mb": 167.4,
+        "settled": true
+      },
+      "lake": {
+        "calls": 62,
+        "triangles": 199478,
+        "mb": 168.7,
+        "settled": true
+      },
+      "grove": {
+        "calls": 69,
+        "triangles": 292194,
+        "mb": 173.3,
+        "settled": true
+      },
+      "cluster": {
+        "calls": 97,
+        "triangles": 249261,
+        "mb": 194.2,
+        "settled": true
+      },
+      "horno3": {
+        "calls": 73,
+        "triangles": 346644,
+        "mb": 197,
+        "settled": true
+      },
+      "flyOver": {
+        "calls": 60,
+        "triangles": 166926,
+        "mb": 197.1,
+        "settled": true
+      }
+    },
+    "phone-noon": {
+      "meadow": {
+        "calls": 67,
+        "triangles": 166821,
+        "mb": 536,
+        "settled": true
+      },
+      "naveLewis": {
+        "calls": 61,
+        "triangles": 159322,
+        "mb": 536,
+        "settled": true
+      },
+      "lake": {
+        "calls": 53,
+        "triangles": 161676,
+        "mb": 536,
+        "settled": true
+      },
+      "grove": {
+        "calls": 63,
+        "triangles": 266134,
+        "mb": 541.4,
+        "settled": true
+      },
+      "cluster": {
+        "calls": 84,
+        "triangles": 230232,
+        "mb": 562.7,
+        "settled": true
+      },
+      "horno3": {
+        "calls": 63,
+        "triangles": 246129,
+        "mb": 566.4,
+        "settled": true
+      }
+    }
+  }
 }
