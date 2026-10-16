@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { type Crop, growth } from '../mundo/crops'
 import { buildCards, crepeMaterial } from './crepe'
 import { PLOT, tileCentre } from './grid'
-import { PLOT_BOUND, flowerMeshes, putFlowers } from './pieces'
+import { PLOT_BOUND, flowerMeshes, flushInstances, putFlowers } from './pieces'
 import type { Heightfield } from './terrain'
 
 /** the most crops of one kind drawn (a tile each) */
@@ -112,11 +112,11 @@ export function Crops({ crops, field, clock }: { crops: readonly Crop[]; field: 
     }
     for (const k of Object.keys(n) as (keyof typeof n)[]) {
       m[k].count = n[k]
-      m[k].instanceMatrix.needsUpdate = true
+      flushInstances(m[k])
     }
     for (const f of Object.values(m.flowers)) {
       f.count = flowers
-      f.instanceMatrix.needsUpdate = true
+      flushInstances(f)
     }
   })
   return (

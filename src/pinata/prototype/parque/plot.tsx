@@ -121,7 +121,7 @@ export function PlotView({
         <planeGeometry args={[PLOT, PLOT]} />
         <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
       </mesh>
-      <Pieces pieces={pieces} field={pp.field} clock={clock} grow={POT_GROW_H} onPick={(p, e) => (edit ? edit.onPiece(p, e) : e.stopPropagation())} />
+      <Pieces pieces={pieces} field={pp.field} clock={clock} grow={POT_GROW_H} every={1} onPick={(p, e) => (edit ? edit.onPiece(p, e) : e.stopPropagation())} />
       <Crops crops={crops} field={pp.field} clock={clock} />
       {edit && <EditMarks ed={edit} field={pp.field} plot={pp.plot} active />}
     </group>

@@ -52,6 +52,16 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, cou
   return m
 }
 
+/** Sends the GPU the instances in use (`m.count` of them), not the whole buffer, and nothing at all while there are none
+ * (the CAP-slot buffer is sent whole when the mesh is first drawn, and later flushes follow the count). */
+export function flushInstances(m: THREE.InstancedMesh) {
+  if (m.count === 0) return
+  const a = m.instanceMatrix
+  a.clearUpdateRanges()
+  a.addUpdateRange(0, m.count * 16)
+  a.needsUpdate = true
+}
+
 /** Every copy of one kind of piece: one instanced mesh per part of it. */
 function Kind({ kind, list, field, onPick }: { kind: PropKey; list: Placed[]; field: Heightfield; onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void }) {
   const meshes = useMemo(() => prop(kind).meshes.map((m) => instanced(m.geometry, m.material, CAP)), [kind])
@@ -66,7 +76,7 @@ function Kind({ kind, list, field, onPick }: { kind: PropKey; list: Placed[]; fi
     })
     for (const m of meshes) {
       m.count = list.length
-      m.instanceMatrix.needsUpdate = true
+      flushInstances(m)
     }
   })
   useEffect(() => () => meshes.forEach((m) => m.dispose()), [meshes])
@@ -154,25 +164,28 @@ export function putFlowers(f: FlowerMeshes, base: THREE.Matrix4, g: number, y0: 
   return k
 }
 
-/** Every pot's flowers, grown to where their pot's clock says: four instanced meshes for the lot. */
-function Flowers({ f, pots, field, clock, grow }: { f: FlowerMeshes; pots: Placed[]; field: Heightfield; clock: React.RefObject<number>; grow: number }) {
-  const seen = useRef({ pots: null as Placed[] | null, version: -1, growing: false })
+/** Every pot's flowers, grown to where their pot's clock says: four instanced meshes for the lot. While pots grow it
+ * recomputes at most once per `every` seconds (0: every frame), and at once when the pots or the ground change. */
+function Flowers({ f, pots, field, clock, grow, every }: { f: FlowerMeshes; pots: Placed[]; field: Heightfield; clock: React.RefObject<number>; grow: number; every: number }) {
+  const seen = useRef({ pots: null as Placed[] | null, version: -1, growing: false, t: 0 })
   const pot = useMemo(() => new THREE.Matrix4(), [])
-  useFrame(() => {
+  useFrame((_, dt) => {
     const now = clock.current
     const growing = pots.some((p) => growthOf(p, now, grow) < 1)
     // grown flowers on still ground don't move: only recompute when something does (once more after the last grows,
-    // even if the clock jumped past its bloom)
+    // even if the clock jumped past its bloom); growing ones no oftener than `every`, for a clock too slow to show it
     const l = seen.current
-    if (!growing && !l.growing && l.pots === pots && l.version === field.version) return
-    seen.current = { pots, version: field.version, growing }
+    l.t += dt
+    const changed = l.pots !== pots || l.version !== field.version
+    if (!changed && (growing ? l.t < every : !l.growing)) return
+    seen.current = { pots, version: field.version, growing, t: 0 }
     let k = 0
     for (const p of pots) k = putFlowers(f, pieceMatrix(field, p, pot), growthOf(p, now, grow), POT_TOP - 0.01, k)
     for (const m of Object.values(f)) {
       m.count = k
       // with no pots a mesh isn't drawn at all (three still sets its program up at count 0, compiling it)
       m.visible = k > 0
-      m.instanceMatrix.needsUpdate = true
+      flushInstances(m)
     }
   })
   return (
@@ -192,12 +205,15 @@ export function Pieces({
   field,
   clock,
   grow = GROW_S,
+  every = 0,
   onPick,
 }: {
   pieces: readonly Placed[]
   field: Heightfield
   clock: React.RefObject<number>
   grow?: number
+  /** growing pots' flowers are recomputed at most this often (s); 0: every frame, for a clock fast enough to show it */
+  every?: number
   onPick: (p: Placed, e: ThreeEvent<MouseEvent>) => void
 }) {
   const byKind = useMemo(() => Object.fromEntries(KINDS.map((k) => [k, pieces.filter((p) => p.key === k)])) as Record<PropKey, Placed[]>, [pieces])
@@ -212,7 +228,7 @@ export function Pieces({
   return (
     <group userData={{ perf: 'pieces' }}>
       {KINDS.map((k) => byKind[k].length > 0 && <Kind key={k} kind={k} list={byKind[k]} field={field} onPick={onPick} />)}
-      <Flowers f={flowers} pots={byKind.maceta} field={field} clock={clock} grow={grow} />
+      <Flowers f={flowers} pots={byKind.maceta} field={field} clock={clock} grow={grow} every={every} />
     </group>
   )
 }
