@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { type Crop, growth } from '../mundo/crops'
 import { buildCards, crepeMaterial } from './crepe'
 import { PLOT, tileCentre } from './grid'
-import { PLOT_BOUND, flowerMeshes, flushInstances, putFlowers } from './pieces'
+import { PLOT_BOUND, flowerMeshes, flushFlowers, flushInstances, newFlowerCounts, putFlowers } from './pieces'
 import type { Heightfield } from './terrain'
 
 /** the most crops of one kind drawn (a tile each) */
@@ -86,7 +86,7 @@ export function Crops({ crops, field, clock }: { crops: readonly Crop[]; field: 
       mat.multiplyMatrices(base, loc.compose(v.set(0, y, 0), q.identity(), s.set(sxz, sy, sxz)))
       m[k].setMatrixAt(n[k]++, mat)
     }
-    let flowers = 0
+    const flowers = newFlowerCounts()
     for (const c of crops) {
       const x = tileCentre(c.tx)
       const z = tileCentre(c.tz)
@@ -108,16 +108,13 @@ export function Crops({ crops, field, clock }: { crops: readonly Crop[]; field: 
           mat.multiplyMatrices(base, loc.compose(v.set(0.05, 0.03 + h * 0.62, 0), q.setFromAxisAngle(tilt, -0.4), s.setScalar(e)))
           m.ears.setMatrixAt(n.ears++, mat)
         }
-      } else flowers = putFlowers(m.flowers, base, g, 0.03, flowers)
+      } else putFlowers(m.flowers, base, g, 0.03, flowers)
     }
     for (const k of Object.keys(n) as (keyof typeof n)[]) {
       m[k].count = n[k]
       flushInstances(m[k])
     }
-    for (const f of Object.values(m.flowers)) {
-      f.count = flowers
-      flushInstances(f)
-    }
+    flushFlowers(m.flowers, flowers)
   })
   return (
     <group userData={{ perf: 'pieces' }}>

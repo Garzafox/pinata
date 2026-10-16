@@ -142,26 +142,46 @@ export function disposeFlowerMeshes(f: FlowerMeshes) {
 
 const flowerTmp = { local: new THREE.Matrix4(), out: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3() }
 
-/** one plant's five flowers, grown to `g` (0–1), standing at height `y0` in `base`'s frame, into the meshes from slot
- * `k` on; the next free slot */
-export function putFlowers(f: FlowerMeshes, base: THREE.Matrix4, g: number, y0: number, k: number) {
+/** the scale a flower part has while it isn't there yet (a placeholder: a part still at it isn't put at all) */
+const HIDDEN = 0.001
+
+/** how many instances each flower mesh holds so far: a part that isn't showing yet takes no slot, so the counts differ */
+export interface FlowerCounts {
+  stems: number
+  leaves: number
+  buds: number
+  heads: number
+}
+export const newFlowerCounts = (): FlowerCounts => ({ stems: 0, leaves: 0, buds: 0, heads: 0 })
+
+/** one plant's five flowers, grown to `g` (0–1), standing at height `y0` in `base`'s frame, into each mesh after its
+ * `n` instances so far (counted on, and returned) */
+export function putFlowers(f: FlowerMeshes, base: THREE.Matrix4, g: number, y0: number, n: FlowerCounts) {
   const { local, out, q, v, s } = flowerTmp
-  const put = (mesh: THREE.InstancedMesh, x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number) => {
+  const put = (mesh: THREE.InstancedMesh, at: number, x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number) => {
     local.compose(v.set(x, y, z), q.setFromAxisAngle(UP, turn), s.set(sx, sy, sz))
-    mesh.setMatrixAt(k, out.multiplyMatrices(base, local))
+    mesh.setMatrixAt(at, out.multiplyMatrices(base, local))
   }
   FLOWERS.forEach(([x, z, h], i) => {
     const stemH = h * THREE.MathUtils.smoothstep(g, 0.05, 0.6)
-    const leafS = THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2 || 0.001
-    const budS = g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : 0.001
-    const headS = Math.max(0.001, THREE.MathUtils.smoothstep(g, 0.62, 1))
-    put(f.stems, x, y0, z, 0, 1, Math.max(stemH, 0.001), 1)
-    put(f.leaves, x, y0, z, 0, leafS, leafS, leafS)
-    put(f.buds, x, y0 + stemH, z, 0, budS, budS, budS)
-    put(f.heads, x, y0 + stemH + 0.04, z, i, headS, headS, headS)
-    k++
+    const leafS = THREE.MathUtils.smoothstep(g, 0, 0.3) * 1.2 || HIDDEN
+    const budS = g > 0.3 && g < 0.8 ? THREE.MathUtils.smoothstep(g, 0.3, 0.55) : HIDDEN
+    const headS = Math.max(HIDDEN, THREE.MathUtils.smoothstep(g, 0.62, 1))
+    // (the stem is always put: below g 0.05 it is a flat green disc, drawn)
+    put(f.stems, n.stems++, x, y0, z, 0, 1, Math.max(stemH, HIDDEN), 1)
+    if (leafS !== HIDDEN) put(f.leaves, n.leaves++, x, y0, z, 0, leafS, leafS, leafS)
+    if (budS !== HIDDEN) put(f.buds, n.buds++, x, y0 + stemH, z, 0, budS, budS, budS)
+    if (headS !== HIDDEN) put(f.heads, n.heads++, x, y0 + stemH + 0.04, z, i, headS, headS, headS)
   })
-  return k
+  return n
+}
+
+/** gives each flower mesh its own count and sends the instances in use */
+export function flushFlowers(f: FlowerMeshes, n: FlowerCounts) {
+  for (const part of Object.keys(f) as (keyof FlowerMeshes)[]) {
+    f[part].count = n[part]
+    flushInstances(f[part])
+  }
 }
 
 /** Every pot's flowers, grown to where their pot's clock says: four instanced meshes for the lot. While pots grow it
@@ -179,14 +199,12 @@ function Flowers({ f, pots, field, clock, grow, every }: { f: FlowerMeshes; pots
     const changed = l.pots !== pots || l.version !== field.version
     if (!changed && (growing ? l.t < every : !l.growing)) return
     seen.current = { pots, version: field.version, growing, t: 0 }
-    let k = 0
-    for (const p of pots) k = putFlowers(f, pieceMatrix(field, p, pot), growthOf(p, now, grow), POT_TOP - 0.01, k)
-    for (const m of Object.values(f)) {
-      m.count = k
-      // with no pots a mesh isn't drawn at all (three still sets its program up at count 0, compiling it)
-      m.visible = k > 0
-      flushInstances(m)
-    }
+    const n = newFlowerCounts()
+    for (const p of pots) putFlowers(f, pieceMatrix(field, p, pot), growthOf(p, now, grow), POT_TOP - 0.01, n)
+    flushFlowers(f, n)
+    // with no pots a mesh isn't drawn at all (three still sets its program up at count 0, compiling it); with pots it
+    // stays, even while it has nothing to show yet, so it never hides and compiles later
+    for (const m of Object.values(f)) m.visible = pots.length > 0
   })
   return (
     <>
