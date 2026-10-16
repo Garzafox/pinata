@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms.ts'
-import { NOCHE, catchAll, catchNoche, clearNoche, nocheCatcher, nocheFragment, withNoche } from './night/material.ts'
+// the unpatched chunk: its own module, which gatePointLights never touches (it patches THREE.ShaderChunk's copy)
+// @ts-expect-error three ships no types for its src/ chunks
+import original from 'three/src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js'
+import { NOCHE, catchAll, catchNoche, clearNoche, gatePointLights, nocheCatcher, nocheFragment, withNoche } from './night/material.ts'
 
 const src = 'uniform float uNight;\nvoid main() {\n#include <lights_fragment_end>\n}'
 
@@ -194,4 +197,28 @@ test('nocheCatcher: after the release nothing is patched, an earlier onBeforeRen
   assert.equal(called, 3)
   assert.ok((m.material as THREE.Material).userData.noche)
   again()
+})
+
+const POINTS = '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'
+const SPOTS = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )'
+const DIRS = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
+const GATE = 'if ( directLight.visible ) RE_Direct('
+// three's build strips the source chunk's comments and blank lines: compare what is left
+const squash = (glsl: string) => glsl.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, '')
+
+test('gatePointLights: RE_Direct is gated once, in the point block, and the blocks from the spot lights on are three\'s own', () => {
+  const c = THREE.ShaderChunk.lights_fragment_begin
+  assert.equal(c.split(GATE).length, 2)
+  const gate = c.indexOf(GATE)
+  assert.ok(gate > c.indexOf(POINTS) && gate < c.indexOf(SPOTS))
+  assert.ok(gate < c.indexOf(DIRS))
+  // keyLight (../groundMaterial.ts) and keyLoop (../sunShade.ts) rewrite the directional block: it must be three's own (compared without comments and whitespace, which three's build strips)
+  assert.equal(squash(c.slice(c.indexOf(SPOTS))), squash(original.slice(original.indexOf(SPOTS))))
+  assert.equal(squash(c.replace(GATE, 'RE_Direct(')), squash(original))
+})
+
+test('gatePointLights: a second call leaves the chunk as it is', () => {
+  const before = THREE.ShaderChunk.lights_fragment_begin
+  gatePointLights()
+  assert.equal(THREE.ShaderChunk.lights_fragment_begin, before)
 })

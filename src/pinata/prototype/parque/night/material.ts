@@ -6,10 +6,33 @@
 // (the portraits' too). A shader without three's lights_fragment_end is left as it is. catchAll walks a scene and puts
 // the patch on every standard, Lambert and Phong material it hasn't seen: nocheCatcher (./NocheFrame.tsx) runs it before
 // every render of the scene, so a material is patched before its first compile, and a precompile calls catchNoche on its
-// group first (a compileAsync runs before the render that would have caught it).
+// group first (a compileAsync runs before the render that would have caught it). Also here, because the park imports this
+// before anything compiles: gatePointLights, three's point loop skips RE_Direct for a light that adds nothing (the pool's
+// slots at intensity 0 are 6 lights of full GGX on every lit pixel by day otherwise).
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms.ts'
 import { CASCADE, COLOR, COLOR_STORY, LAMP_H, MAP_MAX, POOL, STRENGTH } from './noche.ts'
+
+const POINT_BLOCK = '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'
+const SPOT_BLOCK = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )'
+const POINT_RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'
+const POINT_GATE = `if ( directLight.visible ) ${POINT_RE}`
+
+/** three's point-light loop with `if ( directLight.visible )` before RE_Direct, in the point block only. Exact:
+ * getPointLightInfo sets visible = (colour != 0), false at intensity 0 and past the light's distance. The blocks after it
+ * (spot, directional, …) are untouched, so groundMaterial's keyLight and sunShade's keyLoop, which rewrite the directional
+ * block and keep what comes before it, take the gate along. Idempotent; throws if three's chunk changed */
+export function gatePointLights() {
+  const c = THREE.ShaderChunk.lights_fragment_begin
+  const a = c.indexOf(POINT_BLOCK)
+  const b = c.indexOf(SPOT_BLOCK)
+  if (a < 0 || b < 0 || b < a) throw new Error('three changed lights_fragment_begin: the point and spot lights\' blocks not found')
+  const block = c.slice(a, b)
+  if (block.includes(POINT_GATE)) return
+  if (block.split(POINT_RE).length !== 2) throw new Error('three changed lights_fragment_begin: the point lights\' RE_Direct call not found exactly once')
+  THREE.ShaderChunk.lights_fragment_begin = c.slice(0, a) + block.replace(POINT_RE, POINT_GATE) + c.slice(b)
+}
+gatePointLights()
 
 const tex = (data: Uint8Array | Float32Array, format: THREE.PixelFormat, type: THREE.TextureDataType) => {
   const t = new THREE.DataTexture(data, 1, 1, format, type)
