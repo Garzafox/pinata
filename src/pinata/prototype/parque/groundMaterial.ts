@@ -291,43 +291,45 @@ const SURFACES = /* glsl */ `
       leafN = N;
       far = leafCol;
     } else {
-      float dryK = smoothstep(0.3, 0.7, s.dry + jit);
-      leafCol = mix(leafCol, leafCol * PARK_STRAW, dryK);
+      // the far colour first, with the covers it and the near paper share; the near paper follows, where it shows
       far = mix(far, far * PARK_STRAW, s.dry);
-      float shadeK = smoothstep(0.35, 0.8, s.shade + jit);
-      leafCol = mix(leafCol, parkShaded(leafCol, P), shadeK);
       far = mix(far, far * 0.75, s.shade);
       // the beach: a band along every shore by the shore map, crisp by the pixel, the same near and far (the far
       // swatch is this very sand, baked); paths cross it
       float beach = parkCover(s.water - ${BEACH.toFixed(2)}, wWater);
-      if (beach > 0.0) {
-        leafCol = mix(leafCol, mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85), beach);
-        far = mix(far, mix(far, uPal[6], 0.85), beach);
-      }
+      if (beach > 0.0) far = mix(far, mix(far, uPal[6], 0.85), beach);
       // paving: paths and plazas, then avenues over them, each by its own edge; the look draws only where it shows
       float pave = max(parkStrip(s.pathC, s.pathH - jit, wLine.x), parkCover(s.area + jit, wArea));
       float road = parkStrip(s.roadC, s.roadH - jit, wLine.y);
-      #ifdef LOOK_EDGE
-      {
-        // the look's lawn just outside the nearest edge (a path's, a plaza's or an avenue's), under the paving
-        float dPave = min(s.path, s.area);
-        float dE = min(dPave, s.road) + jit;
-        float wE = s.road < dPave ? wLine.y : s.path < s.area ? wLine.x : wArea;
-        if (dE > 0.0 && dE < 1.0) leafCol *= lookEdge(P, dE, wE);
-      }
-      #endif
-      if (pave > 0.0) {
-        bool onPath = s.path < s.area;
-        vec3 nP = N;
-        vec3 cP = lookPath(P, (onPath ? s.path : s.area) + jit, onPath ? wLine.x : wArea, nP);
-        leafCol = mix(leafCol, cP, pave);
-        leafN = normalize(mix(leafN, nP, pave));
-      }
-      if (road > 0.0) {
-        vec3 nR = N;
-        vec3 cR = lookRoad(P, s.road + jit, s.roadH - jit, wLine.y, nR);
-        leafCol = mix(leafCol, cR, road);
-        leafN = normalize(mix(leafN, nR, road));
+      // (past the fade the near paper is thrown away: leafGround skips its own the same way)
+      if (fade < 1.0) {
+        float dryK = smoothstep(0.3, 0.7, s.dry + jit);
+        leafCol = mix(leafCol, leafCol * PARK_STRAW, dryK);
+        float shadeK = smoothstep(0.35, 0.8, s.shade + jit);
+        leafCol = mix(leafCol, parkShaded(leafCol, P), shadeK);
+        if (beach > 0.0) leafCol = mix(leafCol, mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85), beach);
+        #ifdef LOOK_EDGE
+        {
+          // the look's lawn just outside the nearest edge (a path's, a plaza's or an avenue's), under the paving
+          float dPave = min(s.path, s.area);
+          float dE = min(dPave, s.road) + jit;
+          float wE = s.road < dPave ? wLine.y : s.path < s.area ? wLine.x : wArea;
+          if (dE > 0.0 && dE < 1.0) leafCol *= lookEdge(P, dE, wE);
+        }
+        #endif
+        if (pave > 0.0) {
+          bool onPath = s.path < s.area;
+          vec3 nP = N;
+          vec3 cP = lookPath(P, (onPath ? s.path : s.area) + jit, onPath ? wLine.x : wArea, nP);
+          leafCol = mix(leafCol, cP, pave);
+          leafN = normalize(mix(leafN, nP, pave));
+        }
+        if (road > 0.0) {
+          vec3 nR = N;
+          vec3 cR = lookRoad(P, s.road + jit, s.roadH - jit, wLine.y, nR);
+          leafCol = mix(leafCol, cR, road);
+          leafN = normalize(mix(leafN, nR, road));
+        }
       }
       // far: the same edges (crisp at any distance: the cover is by the pixel), in the paving's average colours
       far = mix(far, LOOK_FAR_PATH, pave);

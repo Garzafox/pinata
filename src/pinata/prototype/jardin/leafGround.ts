@@ -78,24 +78,40 @@ export const PATTERNS: Record<PatternKey, { name: string; blurb: string; look: L
       float cs = uSize * 0.5;
       vec2 c0 = floor(P / cs);
       float best = -1.0;
+      // the flow noise's lattice corners round this point, read once: every blade's centre is within a cell of P, so
+      // nearly all of them fall in this lattice cell (lnoise answers the rest)
+      vec2 fi = floor(P * 0.12);
+      float n00 = lh(fi);
+      float n10 = lh(fi + vec2(1, 0));
+      float n01 = lh(fi + vec2(0, 1));
+      float n11 = lh(fi + vec2(1, 1));
       for (int dj = -1; dj <= 1; dj++)
         for (int di = -1; di <= 1; di++)
           for (int k = 0; k < 2; k++) {
             vec2 id = c0 + vec2(float(di), float(dj)) + float(k) * 0.37;
             float h = lh(id);
+            // (a blade that can't win or can't reach this point is dropped before its noise and trig)
+            if (h <= best) continue;
             float h2 = lh(id + 17.3);
             vec2 centre = (floor(id) + vec2(h, h2)) * cs;
-            float a = lnoise(centre * 0.12) * 6.2832 + (h - 0.5) * 0.8;
-            vec2 ax = vec2(cos(a), sin(a));
-            vec2 ay = vec2(-ax.y, ax.x);
             vec2 d = P - centre;
-            vec2 local = vec2(dot(d, ax), dot(d, ay));
             float halfL = cs * (0.7 + h2 * 0.3);
             float halfW = cs * 0.17 * (0.8 + h * 0.4);
+            if (dot(d, d) >= halfL * halfL + halfW * halfW) continue;
+            vec2 fp = centre * 0.12;
+            float flow;
+            if (floor(fp) == fi) {
+              vec2 f = fract(fp); vec2 u = f * f * (3.0 - 2.0 * f);
+              flow = mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
+            } else flow = lnoise(fp);
+            float a = flow * 6.2832 + (h - 0.5) * 0.8;
+            vec2 ax = vec2(cos(a), sin(a));
+            vec2 ay = vec2(-ax.y, ax.x);
+            vec2 local = vec2(dot(d, ax), dot(d, ay));
             float t = local.x / halfL;
             if (abs(t) >= 1.0) continue;
             float w = halfW * pow(1.0 - t * t, uShape);
-            if (abs(local.y) >= w || h <= best) continue;
+            if (abs(local.y) >= w) continue;
             best = h;
             float q = local.y / w;
             T.hit = true; T.centre = centre; T.h = h;
@@ -338,29 +354,33 @@ export function leafMaterial(flat: FlatKey) {
         float fade = smoothstep(uFade.x, uFade.y, distance(cameraPosition, vWPos));
         vec3 far = mix(uPal[1], uPal[0], lnoise(P * 0.4)) * 0.97;
         vec3 N = vWN;
-        float steepness = 1.0 - N.y + (lnoise(P * 1.7) - 0.5) * 0.08;
-        bool alongX = abs(N.x) > abs(N.z);
-        vec2 Q = alongX ? vWPos.zy : vWPos.xy;
-        // the flat pattern everywhere first
-        Tile T = patternFlat(P);
+        Tile T = noTile();
         vec3 leafCol = uPal[7];
         vec3 leafN = N;
-        if (T.hit) {
-          leafCol = leafGreen(T.centre, T.h) * (0.88 + T.h * 0.24) * T.shade;
-          vec2 s = T.slope * uRelief * (1.0 - fade);
-          leafN = normalize(N + vec3(s.x, 0.0, s.y));
+        // past the fade's far end all the near paper is thrown away (the colour is 'far', the normal N): skip it
+        if (fade < 1.0) {
+          float steepness = 1.0 - N.y + (lnoise(P * 1.7) - 0.5) * 0.08;
+          bool alongX = abs(N.x) > abs(N.z);
+          vec2 Q = alongX ? vWPos.zy : vWPos.xy;
+          // the flat pattern everywhere first
+          T = patternFlat(P);
+          if (T.hit) {
+            leafCol = leafGreen(T.centre, T.h) * (0.88 + T.h * 0.24) * T.shade;
+            vec2 s = T.slope * uRelief * (1.0 - fade);
+            leafN = normalize(N + vec3(s.x, 0.0, s.y));
+          }
+          // then the walls
+          ${WALLS}
+          // dug ground: paper soil, and no leaves
+          float soilK = smoothstep(0.03, 0.1, vDug);
+          if (soilK > 0.0) {
+            leafCol = mix(leafCol, soilAt(P, 0.0), soilK);
+            leafN = normalize(mix(leafN, N, soilK));
+          }
+          // water's edge: sand, then earth under the pond
+          if (vWPos.y < uWater + 0.16) leafCol = mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85);
+          if (vWPos.y < uWater + 0.02) leafCol = uPal[5] * (0.85 + T.h * 0.3);
         }
-        // then the walls
-        ${WALLS}
-        // dug ground: paper soil, and no leaves
-        float soilK = smoothstep(0.03, 0.1, vDug);
-        if (soilK > 0.0) {
-          leafCol = mix(leafCol, soilAt(P, 0.0), soilK);
-          leafN = normalize(mix(leafN, N, soilK));
-        }
-        // water's edge: sand, then earth under the pond
-        if (vWPos.y < uWater + 0.16) leafCol = mix(leafCol, uPal[6] * (0.9 + T.h * 0.2), 0.85);
-        if (vWPos.y < uWater + 0.02) leafCol = uPal[5] * (0.85 + T.h * 0.3);
         diffuseColor.rgb = mix(leafCol, far, fade);
         leafN = normalize(mix(leafN, N, fade));`,
       )
