@@ -41,8 +41,9 @@ const BUILD_SCHEMA = {
     variants: { type: 'array', items: { type: 'object', properties: { variant: { type: 'string' }, idea: { type: 'string' } }, required: ['variant', 'idea'] }, description: 'variant pass: each variant and the idea it tries, one line; empty on the final pass' },
     summary: { type: 'string', description: 'what changed this pass (files, parts, key constants), 3-8 lines' },
     knownIssues: { type: 'array', items: { type: 'string' } },
+    perf: { type: 'array', items: { type: 'object', properties: { variant: { type: 'string', description: 'the letter (A, B…), as in variants; the picked letter on the final pass' }, triangles: { type: 'number' }, calls: { type: 'number' }, verdict: { type: 'string', enum: ['ok', 'warn', 'fail'] } }, required: ['variant', 'triangles', 'calls', 'verdict'] }, description: 'the animal gate (scripts/perf/animals.mjs) per variant; one entry on the final pass' },
   },
-  required: ['images', 'sheets', 'variants', 'summary', 'knownIssues'],
+  required: ['images', 'sheets', 'variants', 'summary', 'knownIssues', 'perf'],
 }
 
 const SETUP = `
@@ -60,6 +61,7 @@ const SETUP = `
 - Code: TypeScript strict with noUncheckedIndexedAccess (\`pnpm exec tsc --noEmit -p .\` must pass), CSS Modules only (no Tailwind, ever), match the existing files' style and comment density, files clearly marked PROTOTYPE.
 - Renders: scratch dir ${A.scratch} (create it). Shoot with \`node scripts/pinata/shoot.mjs ${A.route} <out-prefix> <name>:<view>[+query]:full|x,y,w,h|walk ...\` (frozen full views, 3× close-up clips, a 4-frame walk strip; exits 1 on page errors; extra query params after +, comma-separated, e.g. side+variant=B or threequarter+variant=B,palette=C) and combine with \`node scripts/pinata/sheet.mjs <out.png> <columns> <cell-width> <image> ...\`.
 - The user's machine: other builders run in parallel and the user is working on it. Run every type-check as \`node scripts/pinata/slot.mjs tsc pnpm exec tsc --noEmit -p .\` and any Node script that builds a mesh as \`node scripts/pinata/slot.mjs node node <script>\` (they wait for a free slot and run at low priority); shoot.mjs takes a slot by itself. Never run several shoot.mjs or tsc at once in the background, never start your own browser or server; batch your shots into few shoot.mjs calls (one call takes many shots) and type-check when a step is done, not after every edit.
+- The animal gate: after the renders, run \`node scripts/perf/animals.mjs ${A.route}${kind === 'variants' ? ' ' + LETTERS.map((v) => 'variant=' + v).join(' ') : ''}\`${kind === 'variants' ? '' : ' (no query: the final pass has one version)'} (GL counts of each page against 25k triangles / 15 calls; it takes a shoot slot itself, so don't wrap it). A FAIL (above 27.5k triangles or 16.5 calls) is reported, not hidden: list it in knownIssues with the counts${kind === 'variants' ? " and, if you can, trim it first (the skill's geometry budget)" : "; on this final pass don't trim the picked look unless the notes ask, just report it"}.
 - Time matters: make the changes the feedback asks for, don't re-polish parts nobody flagged, and don't re-render close-ups nobody needs.
 `
 
@@ -112,13 +114,13 @@ ${directions.map((d) => '   - ' + d).join('\n')}
 2. Render, for EACH variant, every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${ROUND}-<V>-<view>.png, a face close-up to ${A.scratch}/round${ROUND}-<V>-close-face.png and the mouth open mid-eat (?clip=eat) to ${A.scratch}/round${ROUND}-<V>-close-eat.png. Then comparison sheets with sheet.mjs, variants side by side in order (${LETTERS.length} columns): ${A.scratch}/round${ROUND}-cmp-<view>.png per view and ${A.scratch}/round${ROUND}-cmp-face.png. A mix grid of the threequarter view, ${A.scratch}/round${ROUND}-cmp-mix.png: ${LETTERS.length} columns (the shapes) × ${LETTERS.length} rows (the palettes), each cell ?variant=<shape>&palette=<palette>.${BIRD ? ` The flap: for each variant, the wings fully open mid-flap (?clip=flap with ?freeze=1&at=<s> at the widest stroke) from the front and the side, to ${A.scratch}/round${ROUND}-<V>-flap-<view>.png, and a sheet of them side by side, ${A.scratch}/round${ROUND}-cmp-flap.png.` : ''} One walk strip for variant ${LETTERS[0]} is enough: ${A.scratch}/round${ROUND}-${LETTERS[0]}-walk.png.
 3. The type-check (through slot.mjs) passes; no page errors in the renders.
 4. Append what you did and why to ${A.scratch}/builder-notes.md (pass ${ROUND} section, short; one line per variant).
-Return the images (sheets first), the sheets, each variant's idea in one plain line the user can choose by (say what its shape tries and what its colours try, since they can be picked apart), a short summary and known issues.`
+Return the images (sheets first), the sheets, each variant's idea in one plain line the user can choose by (say what its shape tries and what its colours try, since they can be picked apart), a short summary, known issues and perf (the animal gate's triangles, calls and verdict per variant).`
   : `## Deliverables this pass (the FINAL pass)
 1. Make the changes the user's notes ask for, and nothing nobody asked for.
 2. Render every view (${A.views.join(', ')}) with ?freeze=1 to ${A.scratch}/round${ROUND}-<view>.png; a face close-up (${A.scratch}/round${ROUND}-close-face.png) and the mouth open mid-eat (?clip=eat, ${A.scratch}/round${ROUND}-close-eat.png);${BIRD ? ` the wings fully open mid-flap from the front and the side (?clip=flap, ${A.scratch}/round${ROUND}-flap-<view>.png);` : ''} close-ups of anything the notes mention, as ${A.scratch}/round${ROUND}-close-<what>.png; a 4-frame walk strip of the animated (not frozen) side view, ${A.scratch}/round${ROUND}-walk.png. Then one contact sheet of the views and the face, ${A.scratch}/round${ROUND}-sheet.png.
 3. The type-check (through slot.mjs) passes; no page errors in the renders; no \`variant\` or \`palette\` switch left in the code or the route.
 4. Append what you did and why to ${A.scratch}/builder-notes.md (pass ${ROUND} section, short).
-Return the image list, the contact sheet in sheets, variants empty, a short summary and known issues.`
+Return the image list, the contact sheet in sheets, variants empty, a short summary, known issues and perf (the animal gate's one entry).`
 
 phase('Build')
 const build = await agent(
@@ -132,7 +134,10 @@ ${deliverables}`,
 if (!build) return { failed: true, round: ROUND }
 
 if (kind === 'variants') {
-  const links = build.variants.map((v) => ({ variant: v.variant, idea: v.idea, url: `${BASE}?variant=${v.variant}` }))
+  const links = build.variants.map((v) => {
+    const p = build.perf.find((x) => x.variant.replace(/^variant=/, '') === v.variant)
+    return { variant: v.variant, idea: v.idea, url: `${BASE}?variant=${v.variant}`, triangles: p?.triangles, calls: p?.calls }
+  })
   // any shape in any variant's colours: ?variant=<shape>&palette=<colours>
   const mixUrl = `${BASE}?variant=<shape>&palette=<colours>`
   log(`pass ${ROUND}: ${links.length} variants ready for the user to pick`)
@@ -144,6 +149,7 @@ if (kind === 'variants') {
     sheets: build.sheets,
     summary: build.summary,
     knownIssues: build.knownIssues,
+    perf: build.perf,
     // relaunch with { ...args, ...resumeArgs, pick: { variant, palette?, notes } } once the user has picked
     // (add directions to the relaunch only when the user asks for another set of options)
     resumeArgs: { round: ROUND + 1, directions: [] },
@@ -154,9 +160,10 @@ log(`pass ${ROUND}: collapsed to ${PICKED}, done`)
 return {
   done: true,
   round: ROUND,
-  links: [{ variant: A.pick.variant, url: BASE }],
+  links: [{ variant: A.pick.variant, url: BASE, triangles: build.perf[0]?.triangles, calls: build.perf[0]?.calls }],
   sheets: build.sheets,
   summary: build.summary,
   knownIssues: build.knownIssues,
+  perf: build.perf,
   build,
 }

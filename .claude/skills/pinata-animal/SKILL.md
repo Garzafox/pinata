@@ -60,6 +60,8 @@ changing anything; this file is the short version.
    - A model built at a scale (`VACA_SCALE`) meshes at `MESH_H` × that scale, or it doubles its cells; and a mouth slit
      stays at least 1.5 mesher cells high, or the lips fuse into a curtain when it opens.
    - Small props (a bell): few segments, and parts merged per material.
+   - The gate: `node scripts/perf/animals.mjs /prototype/<name> variant=A variant=B …` (or `--all`) counts the GL draws of each
+     page, as `<SceneStats>` does, and FAILs above 27.5k triangles or 16.5 draw calls (budget +10%).
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc; `bird: true`
     for a bird, so every variant gets a flap render).
@@ -67,7 +69,7 @@ changing anything; this file is the short version.
     - The builder makes 2–3 genuinely different variants (`?variant=A|B|C`), checks its own renders, and the run
       **pauses** (`paused: true`) with `links` (one live URL per variant, e.g.
       `http://localhost:3003/prototype/<name>?variant=B`, each with its one-line idea), comparison `sheets` and
-      `knownIssues`.
+      `knownIssues`; the run also returns each variant's gate counts (`perf`, with `triangles` and `calls` on each link).
     - **Three different bodies, not one body three times**: A the real animal, B a toy (big head, short legs, round
       body), C a third body plan that is still the SAME animal (another breed, subspecies, sex or build of it, or a
       clearly different proportion family). Never brief C as "A's shape with…" (prouder, a longer neck, streamers):
