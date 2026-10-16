@@ -280,6 +280,9 @@ export function fetchBaked<K extends BakerName>(name: K, ...args: Parameters<Bui
 // they unmount (`conejo.body.dispose()`): every despawn or portrait made the surviving instances upload the buffers
 // again (the conejo's ~1.6 MB). So a model's geometries get a no-op `dispose` the first time a view holds the model, and
 // are really freed once no view holds it (after a grace, see ./share.ts). The geometries stay the same objects.
+// Like the shadow texture, this keeps each renderer that drew them reachable (three's 'dispose' listeners) until the
+// model's last holder lets go: on a stage page that is one old renderer per view switch, until the page leaves the
+// animal; the park and the garden have a single renderer.
 
 /** the BufferGeometries a baked value holds: through arrays and plain objects, and an Object3D's meshes (not into a geometry) */
 function geometriesOf(value: unknown, out = new Set<THREE.BufferGeometry>(), seen = new Set<unknown>()) {
