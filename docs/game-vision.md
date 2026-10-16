@@ -155,9 +155,10 @@ optimize next; progress on it is tracked on the GitHub project
 
 **Testing on a phone:** `pnpm test:phoneLAN` starts a dev server the phone can reach over the Wi-Fi (port 3004) and
 prints the addresses to open on it. The garden has a performance panel (P, or its × on a phone): fps, frame times,
-triangles, draw calls (shadow pass included), shadow-map redraws a second, pixel ratio, GPU memory, and a breakdown by
-what's drawn. `?bench=1` runs a benchmark by itself (a busy garden, the camera orbiting it, each setting timed including
-sculpting) and ends on results to copy.
+GPU and CPU ms (where the browser can time them), triangles and draw calls per pass (the frame's own camera, the shadow
+map, the buildings' shadows), shader-compile stalls, pixel ratio, memory in MB (GPU, canvases, against the phone's
+~1.5 GB), and a breakdown by what's drawn. `?bench=1` runs a benchmark by itself (a busy garden, the camera orbiting it,
+each setting timed including sculpting) and ends on results to copy.
 
 **What the phone taught us** (iPhone, September 2026):
 

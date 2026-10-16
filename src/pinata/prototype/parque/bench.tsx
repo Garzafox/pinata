@@ -6,10 +6,17 @@
 //   to Nave Lewis  the gardener carried at a run from the garden to the north side of Nave Lewis
 //   to the lake    from there to Lago Aceración's west shore
 //   fly-over       14 s circling the whole park from 200 m up
-// Each phase records fps, the 95th-percentile frame time, and average triangles and draw calls.
+//   cluster        the gardener set down at (10, 510), the densest stretch of trees: 3 s unmeasured while the near
+//                  versions build, then 8 s circling it as in meadow. Last, because its near versions stay built and
+//                  would make the fly-over before it draw more; this way the four older rows stay comparable
+// Each phase records fps, the 95th-percentile frame time, average triangles and draw calls (the frame's own camera plus
+// its shadow map, as the flora skill's caps count them), the draw calls of the hidden passes (the buildings' sun-shade
+// map and anything else), and the median GPU ms where the browser can time it. The counts come from the draw ledger
+// (jardin/ledger.ts), not `gl.info`, which holds only the last `render()` of a frame.
 import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { GardenerState } from '../jardin/gardener'
+import { type LedgerFrame, useDrawLedger } from '../jardin/ledger'
 import type { ParkData } from './data/types'
 import { centroid } from './geo'
 import type { OrbitLike } from './Park'
@@ -23,9 +30,16 @@ export interface ParkBenchRow {
   worst: number
   triangles: number
   calls: number
+  /** draw calls of the passes the totals above leave out (sun-shade, other) */
+  hidden: number
+  /** median ms a frame took on the GPU; null without a timer query (Safari, phones) */
+  gpu: number | null
 }
-const PHASES = ['meadow', 'to Nave Lewis', 'to the lake', 'fly-over'] as const
+const PHASES = ['meadow', 'to Nave Lewis', 'to the lake', 'fly-over', 'cluster'] as const
 const RUN = 4.2
+/** the cluster of trees the gardener is set down at */
+const CLUSTER = [10, 510] as const
+const median = (a: number[]) => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1]! : null)
 
 export function ParkBench({
   park,
@@ -40,7 +54,7 @@ export function ParkBench({
   setFly: (f: boolean) => void
   onDone: (rows: ParkBenchRow[]) => void
 }) {
-  const gl = useThree((st) => st.gl)
+  const ledger = useDrawLedger()
   const camera = useThree((st) => st.camera)
   const route = useMemo(() => {
     const lewis = centroid(park.buildings.find((b) => b.hero === 'naveLewis')!.ring)
@@ -54,6 +68,10 @@ export function ParkBench({
     frames: [] as number[],
     tris: 0,
     calls: 0,
+    hidden: 0,
+    booked: 0,
+    gpu: [] as number[],
+    seen: null as LedgerFrame | null,
     rows: [] as ParkBenchRow[],
     done: false,
     warm: { t: 0, recent: [] as { ms: number; at: number }[], done: false },
@@ -76,12 +94,22 @@ export function ParkBench({
       return
     }
     b.t += raw
-    if (b.t > 0.5) {
-      b.frames.push(raw * 1000)
-      b.tris += gl.info.render.triangles
-      b.calls += gl.info.render.calls
-    }
     const phase = PHASES[b.phase]!
+    // (the cluster's first seconds are the near versions building after the teleport)
+    if (b.t > (phase === 'cluster' ? 3 : 0.5)) {
+      b.frames.push(raw * 1000)
+      // the frame the ledger booked as this one began; a frame it skipped (nothing drawn) is not counted twice
+      const f = ledger.last
+      if (f && f !== b.seen) {
+        b.seen = f
+        b.booked++
+        b.tris += f.passes.main.triangles + f.passes.shadow.triangles
+        b.calls += f.passes.main.calls + f.passes.shadow.calls
+        b.hidden += f.passes['sun-shade'].calls + f.passes.other.calls
+        // (a query's result arrives a few frames late: the same value can ride on several frames)
+        if (f.gpuMs !== null && f.gpuMs !== b.gpu.at(-1)) b.gpu.push(f.gpuMs)
+      }
+    }
     const c = controls.current
     let over = false
     if (phase === 'meadow') {
@@ -90,6 +118,12 @@ export function ParkBench({
       c?.target.set(p.x, p.y + 1.1, p.z)
       c?.update()
       over = b.t > 8
+    } else if (phase === 'cluster') {
+      const p = gardener.pos
+      camera.position.set(p.x + Math.cos(b.t * 0.6) * 8, p.y + 4, p.z + Math.sin(b.t * 0.6) * 8)
+      c?.target.set(p.x, p.y + 1.1, p.z)
+      c?.update()
+      over = b.t > 11
     } else if (phase === 'fly-over') {
       const cx = (park.map.x0 + park.map.x1) / 2
       const cz = (park.map.z0 + park.map.z1) / 2
@@ -107,6 +141,8 @@ export function ParkBench({
     }
     if (!over) return
     const n = Math.max(1, b.frames.length)
+    // (the counts are summed over the frames the ledger booked, which can be fewer than the frames timed)
+    const booked = Math.max(1, b.booked)
     const sorted = b.frames.slice().sort((x, y) => x - y)
     b.rows.push({
       phase,
@@ -114,14 +150,22 @@ export function ParkBench({
       p95: Math.round(sorted[Math.floor(n * 0.95)] ?? 0),
       p99: Math.round(sorted[Math.floor(n * 0.99)] ?? 0),
       worst: Math.round(sorted.at(-1) ?? 0),
-      triangles: Math.round(b.tris / n),
-      calls: Math.round(b.calls / n),
+      triangles: Math.round(b.tris / booked),
+      calls: Math.round(b.calls / booked),
+      hidden: Math.round(b.hidden / booked),
+      gpu: median(b.gpu),
     })
-    Object.assign(b, { t: 0, frames: [], tris: 0, calls: 0 })
+    Object.assign(b, { t: 0, frames: [], tris: 0, calls: 0, hidden: 0, booked: 0, gpu: [] })
     b.phase++
     if (b.phase === PHASES.length) {
       b.done = true
       onDone(b.rows)
+    } else if (PHASES[b.phase] === 'cluster') {
+      // back to the gardener's camera, then down to the trees (the height is left to the gardener's own grounding,
+      // which settles it in the unmeasured seconds)
+      setFly(false)
+      gardener.pos.set(CLUSTER[0], gardener.pos.y, CLUSTER[1])
+      gardener.goal = null
     } else if (PHASES[b.phase] === 'fly-over') setFly(true)
   })
   return null
@@ -129,10 +173,10 @@ export function ParkBench({
 
 export function ParkBenchResults({ rows }: { rows: ParkBenchRow[] }) {
   const table = [
-    'phase           fps   p95 ms   p99 ms   worst ms   triangles   draw calls',
+    'phase           fps   p95 ms   p99 ms   worst ms   triangles   draw calls   hidden calls   gpu ms',
     ...rows.map(
       (r) =>
-        `${r.phase.padEnd(15)} ${String(r.fps).padStart(3)}   ${String(r.p95).padStart(6)}   ${String(r.p99).padStart(6)}   ${String(r.worst).padStart(8)}   ${r.triangles.toLocaleString('en-US').padStart(9)}   ${String(r.calls).padStart(10)}`,
+        `${r.phase.padEnd(15)} ${String(r.fps).padStart(3)}   ${String(r.p95).padStart(6)}   ${String(r.p99).padStart(6)}   ${String(r.worst).padStart(8)}   ${r.triangles.toLocaleString('en-US').padStart(9)}   ${String(r.calls).padStart(10)}   ${String(r.hidden).padStart(12)}   ${(r.gpu === null ? '—' : r.gpu.toFixed(1)).padStart(6)}`,
     ),
     '',
     `${navigator.userAgent}`,
