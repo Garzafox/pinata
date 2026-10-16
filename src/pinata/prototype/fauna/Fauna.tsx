@@ -10,7 +10,7 @@ import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { isFood } from '../mundo/items'
-import type { AnimControls } from '../paper/AnimPanel'
+import type { Hideable } from '../paper/hidden'
 import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
 import { WildModel } from './models'
@@ -23,9 +23,12 @@ import s from './Fauna.module.css'
 
 /** m from the camera beyond which a wild piñata isn't drawn (its models switch off frustum culling, so they'd all draw) */
 export const FAR = 60
+/** m past FAR (and the view grown by 1.5× + 2 m round a piñata) in which one not shown still poses, so its pose is current when it shows */
+export const WARM = 8
 const frustum = new THREE.Frustum()
 const m4 = new THREE.Matrix4()
 const ball = new THREE.Sphere()
+const wide = new THREE.Sphere()
 const at = new THREE.Vector3()
 
 /** within this many metres of the gardener, holding food shows a piñata's heart meter */
@@ -177,7 +180,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const shown = useRef('')
   // the model's programs are made while it's hidden; the body group holds only the model (Stars and the label are shared)
   const ready = usePrecompile(body)
-  const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
+  const anim = useMemo<Hideable>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
   useFrame(({ camera }) => {
     const g = group.current
     if (!g) return
@@ -185,7 +188,13 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     // off-screen or far: not drawn, label included (drei's Html doesn't follow its parent's visibility)
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     ball.set(at.set(wild.x, g.position.y + kind.labelAt / 2, wild.z), kind.labelAt)
-    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball) && ready()
+    // the stage's frame runs before this one or after it, by when its model loaded, and has acted on last frame's
+    // `hidden` either way by now: a model that skipped its pose isn't shown until it has been posed
+    const posed = !anim.hidden
+    const dist = camera.position.distanceTo(g.position)
+    // the pose is kept up in a wider ring than the one shown, so it is current by the time the camera turns to it
+    anim.hidden = !(dist <= FAR + WARM && frustum.intersectsSphere(wide.set(ball.center, ball.radius * 1.5 + 2)))
+    const seen = posed && dist <= FAR && frustum.intersectsSphere(ball) && ready()
     g.visible = seen
     if (tag.current) tag.current.style.display = seen && (label || selected) ? '' : 'none'
     // the heart meter: its trust, while you hold food near it or it's selected
@@ -200,12 +209,15 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
       life.current.toggleAttribute('data-low', health <= kind.catching.dazeAt)
     }
     if (lifeFill.current) lifeFill.current.style.width = `${Math.max(0, Math.min(100, health * 100))}%`
+    // what it plays is kept current while it poses, shown or not, so the first frame shown is the right one
+    if (!anim.hidden) {
+      anim.clip = kind.clips[wild.state]
+      anim.speed = wild.frozen > 0 ? 0 : wild.state === 'run' ? kind.runClipSpeed : 1
+    }
     if (!seen) return
     g.rotation.y = wild.yaw
     // hit: squashed and still for the hit-stop
     body.current?.scale.set(wild.frozen > 0 ? 1.1 : 1, wild.frozen > 0 ? 0.88 : 1, wild.frozen > 0 ? 1.1 : 1)
-    anim.clip = kind.clips[wild.state]
-    anim.speed = wild.frozen > 0 ? 0 : wild.state === 'run' ? kind.runClipSpeed : 1
     // a tame one says so
     const text = wild.dazed > 0 ? `Nv ${wild.level} · 💫 dazed` : `Nv ${wild.level} · ${INTENT_ICON[wild.intent]} ${wild.intent}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
     if (tag.current && (text !== shown.current || !tag.current.textContent)) {

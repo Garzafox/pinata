@@ -15,6 +15,7 @@ import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { isHidden } from '../paper/hidden'
 import { useBaked } from '../paper/bake'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -366,6 +367,7 @@ function MonarcaModel({
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     advance(anim, dt)
+    if (isHidden(anim)) return
     const v = anim.values
     const amount = {
       wings: v.wings ?? 1,

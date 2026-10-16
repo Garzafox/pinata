@@ -7,12 +7,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { FAR, NO_RAY, TapProxy } from '../fauna/Fauna'
+import { FAR, NO_RAY, TapProxy, WARM } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { usePrecompile } from '../fauna/precompile'
 import type { Mood } from '../mundo/dwellers'
-import type { AnimControls } from '../paper/AnimPanel'
+import type { Hideable } from '../paper/hidden'
 import type { Facts } from './facts'
 import type { GardenerState } from './gardener'
 import { DWELLERS, type Want, met } from './species'
@@ -26,6 +26,7 @@ const NEAR = 3
 const frustum = new THREE.Frustum()
 const m4 = new THREE.Matrix4()
 const ball = new THREE.Sphere()
+const wide = new THREE.Sphere()
 const at = new THREE.Vector3()
 const FACE: Record<Mood, string> = { feliz: '😊', bien: '🙂', triste: '😢' }
 
@@ -101,7 +102,7 @@ export function Dweller({
   const species = DWELLERS[kind]
   const info = PINATAS[kind]
   const group = useRef<THREE.Group>(null)
-  const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: species.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [species])
+  const anim = useMemo<Hideable>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: species.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [species])
   const world = useMemo(() => wanderWorld(species, field, blocked, facts, ground), [species, field, blocked, facts, ground])
   const m = useMemo(() => {
     const w = newWalker()
@@ -154,12 +155,18 @@ export function Dweller({
     // it still goes about, so `where` (and E) stay right
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     ball.set(at.set(m.pos.x, w.y + (species.chipAt * info.scale) / 2, m.pos.z), species.chipAt * info.scale)
-    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball) && ready()
+    // the model's frame runs before this one or after it, by when it loaded, and has acted on last frame's `hidden`
+    // either way by now: one that skipped its pose isn't shown until it has been posed; the pose is kept up in a wider
+    // ring than the one shown
+    const posed = !anim.hidden
+    const dist = camera.position.distanceTo(g.position)
+    anim.hidden = !(dist <= FAR + WARM && frustum.intersectsSphere(wide.set(ball.center, ball.radius * 1.5 + 2)))
+    const seen = posed && dist <= FAR && frustum.intersectsSphere(ball) && ready()
     g.visible = seen
     if (box.current) box.current.style.display = seen ? '' : 'none'
     anim.playing = seen
+    if (!anim.hidden) anim.clip = w.clip
     if (!seen) return
-    anim.clip = w.clip
     const close = Math.hypot(gardener.pos.x - m.pos.x, gardener.pos.z - m.pos.z) < NEAR
     if (close !== near) setNear(close)
   })

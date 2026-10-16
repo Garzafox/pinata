@@ -14,6 +14,7 @@ import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { isHidden } from '../paper/hidden'
 import { useBaked } from '../paper/bake'
 import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
@@ -406,6 +407,7 @@ function AjoloteModel({
   useFrame((state, dt) => {
     // animation time and amounts from the panel (paused, scrubbed or sped up)
     advance(anim, dt)
+    if (isHidden(anim)) return
     const v = anim.values
     const amount = { legs: v.legs ?? 1, body: v.body ?? 1, tail: v.tail ?? 1, head: v.head ?? 1, gills: v.gills ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
