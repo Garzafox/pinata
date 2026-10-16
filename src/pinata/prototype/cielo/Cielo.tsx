@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { DayClock } from './clock'
 import { MOON_R, domeGeometry, domeMaterial, moonGeometry, moonMaterial, starGeometry, starMaterial } from './dome'
 import { newSkyState, skyAt } from './sky'
+import { stepTo } from './step'
 import { CIELO, type NightLook } from './uniforms'
 
 /** true while the sky's clock moves the sun by itself (a running DayClock or a dusk/dawn tween); the park's frame pacer reads it */
@@ -42,6 +43,12 @@ export interface CieloProps {
   fogFar?: number
 }
 
+/** where the key light stands (./step: it follows the sun in steps, so the shadow map isn't redrawn for every sliver) and
+ *  what the last frame saw, to tell a drift from a change that must show at once */
+function newLit() {
+  return { applied: new THREE.Vector3(), clock: null as DayClock | null, jumps: 0, animating: false, sun: true }
+}
+
 export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shadowSize = 30, shadowMapSize = shadowMapFromUrl(), fogNear = 160, fogFar = 1300 }: CieloProps) {
   const scene = useThree((st) => st.scene)
   const camera = useThree((st) => st.camera)
@@ -59,7 +66,7 @@ export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shado
       o.raycast = () => {}
       o.userData.perf = 'horizon'
     }
-    return { dome, stars, moon, background: new THREE.Color(), fog: new THREE.Fog(0xffffff, fogNear, fogFar), state: newSkyState() }
+    return { dome, stars, moon, background: new THREE.Color(), fog: new THREE.Fog(0xffffff, fogNear, fogFar), state: newSkyState(), lit: newLit() }
   }, [])
   useEffect(() => {
     props.fog.near = fogNear
@@ -149,10 +156,24 @@ export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shado
     }
     const l = key.current
     if (l) {
+      // the light's direction waits for the sun to turn a step, but follows at once while a tween runs, the frame it
+      // ends (the clock is still then, so the light would stay short by up to a step), after a jump of the hour, when
+      // the clock changes and when the sun and moon swap
+      const lit = props.lit
+      const sun = s.lightDir.equals(s.sunDir)
+      let force = !(time instanceof DayClock) || time !== lit.clock || sun !== lit.sun
+      if (time instanceof DayClock) {
+        force ||= time.animating || lit.animating || time.jumps !== lit.jumps
+        lit.clock = time
+        lit.jumps = time.jumps
+        lit.animating = time.animating
+      } else lit.clock = null
+      lit.sun = sun
+      stepTo(lit.applied, s.lightDir, force)
       const x = Math.round(follow.pos.x / 4) * 4
       const z = Math.round(follow.pos.z / 4) * 4
       const dist = Math.max(50, shadowSize * 1.8)
-      l.position.set(x, 0, z).addScaledVector(s.lightDir, dist)
+      l.position.set(x, 0, z).addScaledVector(lit.applied, dist)
       l.target.position.set(x, 0, z)
       l.target.updateMatrixWorld()
       l.color.copy(s.lightColor)
