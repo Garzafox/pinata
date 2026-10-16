@@ -3,6 +3,7 @@
 // prints (../../kit/sign.ts, whose word boards are drawn into it). Each print is a quad placed in the building's frame
 // (`face`), 4 cm or more proud of what it hangs on, its material pulled forward in depth so it never z-fights.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 import { signTexture } from '../../kit/sign'
 
@@ -296,7 +297,7 @@ export type PrintKey =
 
 /** paints the atlas */
 export function paintPrints(): Prints {
-  const cv = document.createElement('canvas')
+  const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
   cv.width = SIZE
   cv.height = SIZE
   const g = cv.getContext('2d')!

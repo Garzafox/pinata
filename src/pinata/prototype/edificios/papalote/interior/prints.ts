@@ -4,6 +4,7 @@
 // an underwater scene (a pliosaur among fish under the light from the surface: the Monstruo de Aramberri's sea), its
 // own canvas at the IMAX's 1.43 : 1.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 import { signTexture } from '../../kit/sign'
 
@@ -47,7 +48,7 @@ export function printAtlas(prints: Print[]) {
     return r
   })
   const H = THREE.MathUtils.ceilPowerOfTwo(y + row)
-  const atlas = document.createElement('canvas')
+  const atlas = trackCanvas(document.createElement('canvas'), 'interior prints')
   atlas.width = W
   atlas.height = H
   const g = atlas.getContext('2d')!
@@ -91,7 +92,7 @@ export function printAtlas(prints: Print[]) {
 export function screenTexture() {
   const W = 1024
   const H = 716
-  const cv = document.createElement('canvas')
+  const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
   cv.width = W
   cv.height = H
   const g = cv.getContext('2d')!

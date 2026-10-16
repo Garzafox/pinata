@@ -5,6 +5,7 @@
 // its board or wall, drawn with a polygon offset so it never fights it. The cells are packed (tallest first) and drawn
 // when the quads are taken, so `take()` comes before `material()`.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 
 export interface Print {
@@ -30,7 +31,7 @@ const FONT = (px: number) => `800 ${px}px "Helvetica Neue", Helvetica, Arial, sa
 
 /** an atlas of prints and the quads that show them */
 export class Prints {
-  private cv = document.createElement('canvas')
+  private cv = trackCanvas(document.createElement('canvas'), 'interior prints')
   private g: CanvasRenderingContext2D
   private cells = new Map<string, Cell>()
   private quads: { c: Cell; q: [V3, number, number][]; n: V3 }[] = []

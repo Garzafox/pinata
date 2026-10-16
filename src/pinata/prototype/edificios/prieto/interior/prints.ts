@@ -5,6 +5,7 @@
 // signTexture); the pictures are drawn here. Each print is a quad 5 cm proud of what it hangs on, pulled toward the
 // camera in depth (polygon offset): never flush with its wall.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import { signTexture } from '../../kit/sign'
 import type { V3 } from '../../kit/parts'
 import type { Frame } from '../info'
@@ -314,7 +315,7 @@ export class Prints {
   readonly texture: THREE.CanvasTexture
 
   constructor() {
-    const cv = document.createElement('canvas')
+    const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
     cv.width = SIZE
     cv.height = SIZE
     const g = cv.getContext('2d')!

@@ -4,6 +4,7 @@
 // padded cell, and each placement is a quad mapping it. Cut-outs (the papel picado's holes) are its transparent pixels,
 // dropped by alphaTest. The quads sit 4 cm proud of what they're printed on, with a polygon offset.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 
 export type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void
@@ -110,7 +111,7 @@ export class Prints {
       shelf = Math.max(shelf, e.h + 2 * PAD)
     }
     const H = y + shelf
-    const cv = document.createElement('canvas')
+    const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
     cv.width = ATLAS_W
     cv.height = Math.max(8, H)
     const g = cv.getContext('2d')!

@@ -4,6 +4,7 @@
 // board, big dark lowercase letters, the raised ³, the museum's little stack-of-bars logo and a thin cream keyline. The
 // options print any landmark's: letters alone on a clear face (over glass), centred, underlined, on any board colour.
 import * as THREE from 'three'
+import { trackCanvas } from '../../jardin/canvases'
 
 export interface SignPrint {
   text: string
@@ -26,7 +27,7 @@ export interface SignPrint {
 export function signTexture({ text, size, board = '#f08a24', ink = '#231c19', line = '#f7e9d2', logo = true, underline = false, scale = 0.78 }: SignPrint, px = 128) {
   const W = Math.round(size[0] * px)
   const H = Math.round(size[1] * px)
-  const cv = document.createElement('canvas')
+  const cv = trackCanvas(document.createElement('canvas'), 'signs')
   cv.width = W
   cv.height = H
   const g = cv.getContext('2d')!

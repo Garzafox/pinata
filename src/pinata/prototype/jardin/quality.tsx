@@ -10,6 +10,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type Heightfield, SPAN, hills } from './terrain'
 
+/** how the perf panel learns of a canvas (kept in canvases.ts, which Node can load) */
+export { trackCanvas } from './canvases'
+
 export interface Quality {
   /** the highest pixel ratio the canvas may use */
   dpr: number

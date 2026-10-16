@@ -3,6 +3,7 @@
 // (kit signTexture), the timeline frieze, the sepia photo walls, the show's screen. Each print is a plane `out` metres
 // proud of its board, pulled forward in depth too (a polygon offset), so it never z-fights what it hangs on.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import { type SignPrint, signTexture } from '../../kit/sign'
 
 export interface Print {
@@ -28,7 +29,7 @@ export const BACKED = 0.09
 
 /** the prints on one atlas, as one mesh's geometry and its texture */
 export function printsGeometry(items: Placed[]) {
-  const cv = document.createElement('canvas')
+  const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
   cv.width = ATLAS
   cv.height = ATLAS
   const g = cv.getContext('2d')!

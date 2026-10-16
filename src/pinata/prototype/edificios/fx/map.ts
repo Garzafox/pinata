@@ -4,6 +4,7 @@
 // pale wash with a fine line, everything standing as a hatched wash with a bold ink outline, over a survey grid, with a
 // compass rose and a deckled edge.
 import * as THREE from 'three'
+import { trackCanvas } from '../../jardin/canvases'
 import { FX_PART } from './tag'
 
 export interface Plan {
@@ -53,7 +54,7 @@ export function rasterize(ctx: CanvasRenderingContext2D, geometries: THREE.Buffe
 }
 
 function canvas(size: number) {
-  const c = document.createElement('canvas')
+  const c = trackCanvas(document.createElement('canvas'), 'fx maps')
   c.width = c.height = size
   return c
 }

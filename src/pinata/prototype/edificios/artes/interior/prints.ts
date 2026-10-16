@@ -6,6 +6,7 @@
 // paintings, the Taller's canvases half done, the signs (the kit's sign print's lettering: bold, centred, on a board), a
 // Lotería card, the dulcería's menu, the photo booth's strip. Each painter fills its own rectangle.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 
 type G = CanvasRenderingContext2D
@@ -37,7 +38,7 @@ export class Atlas {
   private y = 0
   private row = 0
   constructor(readonly W = 2048, readonly H = 2048) {
-    this.cv = document.createElement('canvas')
+    this.cv = trackCanvas(document.createElement('canvas'), 'interior prints')
     this.cv.width = W
     this.cv.height = H
     this.g = this.cv.getContext('2d')!

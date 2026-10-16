@@ -4,6 +4,7 @@
 // sign prints (../../kit/sign.ts): a canvas, mipmapped, sharp from across the bowl. A print is registered once (`add`,
 // shelf-packed as it comes) and laid on any number of quads (`quad`), each taking its rectangle's UVs.
 import * as THREE from 'three'
+import { trackCanvas } from '../../../jardin/canvases'
 import type { V3 } from '../../kit/parts'
 
 const SIZE = 2048
@@ -49,7 +50,7 @@ export class Atlas {
       row = Math.max(row, r.h)
     }
     this.height = 2 ** Math.ceil(Math.log2(Math.max(256, cy + row)))
-    const cv = document.createElement('canvas')
+    const cv = trackCanvas(document.createElement('canvas'), 'interior prints')
     cv.width = SIZE
     cv.height = this.height
     const g = cv.getContext('2d')!
