@@ -22,6 +22,7 @@ import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import { hasFx } from './fx/tag'
 import { IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorBox, impostorFits, impostorMaterial } from './impostor'
+import { withoutChecks } from './kit/check'
 import type { V3 } from './kit/parts'
 import { LOD, type LandmarkDef, impostorsWanted } from './landmarks'
 import type { BuildingBuilt, Spin } from './types'
@@ -157,7 +158,8 @@ export function Landmark({
       if (!s.live) return
       try {
         const t0 = performance.now()
-        const built = interior.build()
+        // (its blueprint is checked on its stage and in blueprints.test.ts, not on every interior build in the park)
+        const built = withoutChecks(() => interior.build())
         if (import.meta.env.DEV) console.info(`[landmark ${def.key}] interior: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
         s.hasInterior = true
         setInner(built)
@@ -331,7 +333,8 @@ export function Landmark({
           if (!s.live) return
           const t0 = performance.now()
           try {
-            const built = variant.build()
+            // (its blueprint is checked on its stage and in blueprints.test.ts, not on every near build in the park)
+            const built = withoutChecks(() => variant.build())
             if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
             s.has = true
             setNear(built)

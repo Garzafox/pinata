@@ -146,7 +146,7 @@ kit. Round 1 once imported a tree variant's noise, which broke when that variant
   `tsc` finds the switches and maps, but not the check's lists: a kind missing from them is silently skipped by those rules.
 - **The header comment** states the orientation chosen and the evidence for it.
 
-`checkBlueprint` must report **zero problems**. Its rules, each born from a user report:
+`checkBlueprint` must report **zero problems**. The park's builds skip it (`withoutChecks`, `kit/check.ts`); it runs on the stage pages and in `node --test src/pinata/prototype/edificios/blueprints.test.ts`, which checks every exterior and interior. Its rules, each born from a user report:
 
 | Rule | What it checks |
 |---|---|
@@ -329,7 +329,7 @@ Every landmark that you go into has an interior (2026-10-10, all eight but the c
 ## 6. Checks before you show anything
 
 - `npx tsc --noEmit 2>&1 | grep -E "edificios|parque|cielo|jardin"` prints nothing, and the page logs no errors.
-- `checkBlueprint` reports 0 problems (tiers N and L).
+- `checkBlueprint` reports 0 problems (tiers N and L): on the stage's console and in `node --test src/pinata/prototype/edificios/blueprints.test.ts`. The park skips it, so a quiet park console proves nothing.
 - Look at **every** screenshot yourself: the four views and matched reference angles; for tier L, also the joints up close and the night looks.
 - **Flicker test:** 3 frames from 250–300 m with small camera nudges, zoomed with a narrow FOV, **and 3 from 400 m straight down** once it's in the park (the ground layers, §3.8). They must match.
 - **Phones:** a phone-emulated park camera follows the gardener and can't be placed. Check the phone path through the landmark's logs (its impostor bake) and `window.__landmarks.<key>.show('far')` on desktop.

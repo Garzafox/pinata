@@ -8,7 +8,7 @@ import type { BuildingInterior, InteriorBox, Spot } from '../../interior/types'
 import type { V3 } from '../../kit/parts'
 import { ACROSS, ALONG, park, yawX } from '../info'
 import { HOLES, L1, L2, L3, MA, MS, PARTS, THEATRE, U, checkBlueprint, rowBand } from './blueprint'
-import { build } from './build'
+import { build as buildInterior } from './build'
 import { FLOOR, P, YAW } from './frame'
 
 const at = (u: number, v: number, y: number): V3 => U(u, y, v)
@@ -88,8 +88,6 @@ const spots: Spot[] = [
   { id: 'butaca', kind: 'seat', at: at(rowBand(5).a1 - 0.9, -7.7, rowBand(5).y), label: 'Butaca IMAX', does: "Take your seat and watch the Megapantalla's film" },
 ]
 
-for (const p of checkBlueprint(PARTS)) console.warn(`[papalote interior] blueprint: ${p}`)
-
 export default {
   name: 'Papalote Museo del Niño',
   blurb: 'Toca, juega y aprende: three levels down round a 15 m atrium under the green roof, the Megapantalla sunk under its nave',
@@ -109,7 +107,10 @@ export default {
     drone: { cam: [-7.8, 150, -10.99], target: [-7.8, 0, -11] },
   },
   spots,
-  build,
+  build: () => {
+    for (const p of checkBlueprint(PARTS)) console.warn(`[papalote interior] blueprint: ${p}`)
+    return buildInterior()
+  },
 } satisfies BuildingInterior
 
 export { THEATRE }
