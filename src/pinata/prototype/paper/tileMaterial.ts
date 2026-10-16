@@ -12,6 +12,7 @@
 //   so they stay glued to the paper while bones move.
 import * as THREE from 'three'
 import type { V3 } from './sdf'
+import { refcount } from './share'
 
 /** Band regions on a vox-sized 3D grid (one byte per voxel, an index into the paper's colours). */
 export interface Tiles {
@@ -76,16 +77,34 @@ export const RELIEF = { relief: 0.5, lift: 0.35, bevel: 0.12, lipShadow: 0.15 } 
 
 // ── shared with the other paper looks (./stripPaper.ts) ─────────────────────────────────────────────────────────
 
-/** The band regions as a nearest-sampled 3D texture (one byte per voxel). */
+/** The shared region textures, by tile grid: every instance of a model passes the same `tiles` object (baked models are memoised). */
+const regionTextures = new WeakMap<Tiles, { tex: THREE.Data3DTexture; holders: ReturnType<typeof refcount> }>()
+
+/**
+ * The band regions as a nearest-sampled 3D texture (one byte per voxel). Every call for the same tile grid gets the same
+ * texture and counts as a holder: a texture per call cost each instance its own GPU upload (the conejo's is 2.61 MB).
+ * Its dispose is the holder's release, so the callers' `texture.dispose()` stay as they are; the last release frees it
+ * after a short grace (see ./share.ts).
+ */
 export function regionTexture(tiles: Tiles) {
-  const tex = new THREE.Data3DTexture(tiles.data, ...tiles.dims)
-  tex.format = THREE.RedFormat
-  tex.type = THREE.UnsignedByteType
-  tex.minFilter = THREE.NearestFilter
-  tex.magFilter = THREE.NearestFilter
-  tex.unpackAlignment = 1
-  tex.needsUpdate = true
-  return tex
+  let entry = regionTextures.get(tiles)
+  if (!entry) {
+    const tex = new THREE.Data3DTexture(tiles.data, ...tiles.dims)
+    tex.format = THREE.RedFormat
+    tex.type = THREE.UnsignedByteType
+    tex.minFilter = THREE.NearestFilter
+    tex.magFilter = THREE.NearestFilter
+    tex.unpackAlignment = 1
+    tex.needsUpdate = true
+    const holders = refcount(() => {
+      regionTextures.delete(tiles)
+      THREE.Texture.prototype.dispose.call(tex)
+    })
+    tex.dispose = holders.release
+    regionTextures.set(tiles, (entry = { tex, holders }))
+  }
+  entry.holders.acquire()
+  return entry.tex
 }
 
 /** The paper's region colours, linear. */

@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import type { BakerName, bakers } from './bakers'
 import { bakedFile } from './bakeKey'
+import { refcount } from './share'
 
 // ── the format: a JSON skeleton with the typed arrays after it, raw ─────────────────────────────────────────────
 // 'PNB2', the skeleton's byte length (u32), the skeleton (UTF-8), then every typed array, each at a multiple of 8
@@ -274,6 +275,41 @@ export function fetchBaked<K extends BakerName>(name: K, ...args: Parameters<Bui
   return load(name, args, false)
 }
 
+// ── the models' geometries are shared ───────────────────────────────────────────────────────────────────────────
+// A model is built once per page and every instance of it draws the same geometries, but the stages dispose theirs when
+// they unmount (`conejo.body.dispose()`): every despawn or portrait made the surviving instances upload the buffers
+// again (the conejo's ~1.6 MB). So a model's geometries get a no-op `dispose` the first time a view holds the model, and
+// are really freed once no view holds it (after a grace, see ./share.ts). The geometries stay the same objects.
+
+/** the BufferGeometries a baked value holds: through arrays and plain objects, and an Object3D's meshes (not into a geometry) */
+function geometriesOf(value: unknown, out = new Set<THREE.BufferGeometry>(), seen = new Set<unknown>()) {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return out
+  seen.add(value)
+  if (value instanceof THREE.BufferGeometry) out.add(value)
+  else if (value instanceof THREE.Object3D) value.traverse((c) => (c as THREE.Mesh).geometry && out.add((c as THREE.Mesh).geometry))
+  else if (Array.isArray(value)) for (const v of value) geometriesOf(v, out, seen)
+  else if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+    for (const v of Object.values(value)) geometriesOf(v, out, seen)
+  return out
+}
+
+const holding = new WeakMap<object, ReturnType<typeof refcount>>()
+
+/** a view starts holding `value`'s geometries; the returned function lets go */
+function hold(value: unknown) {
+  if (typeof value !== 'object' || value === null) return undefined
+  let holders = holding.get(value)
+  if (!holders) {
+    const geometries = [...geometriesOf(value)]
+    for (const g of geometries) g.dispose = () => {}
+    // (held again after this, three uploads them again from the arrays the geometries keep)
+    holders = refcount(() => geometries.forEach((g) => THREE.BufferGeometry.prototype.dispose.call(g)))
+    holding.set(value, holders)
+  }
+  holders.acquire()
+  return holders.release
+}
+
 /**
  * Model `name` built with `args` (as its builder in ./bakers.ts takes them): fetched pre-built (from the dev server, or
  * a build's static file) when possible, else built here. Returns null until it's ready. Results are memoized per page,
@@ -311,5 +347,9 @@ export function useBaked<K extends BakerName>(name: K, ...args: Parameters<Build
     // args are captured by `key`; `generation` re-reads the memo after a swap
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, generation])
+  // held for as long as the view shows it, keyed by `state.value` rather than what's returned: for the render after the
+  // key changes this returns null while the old model is still the one on screen
+  const held = state?.value
+  useEffect(() => (held === undefined ? undefined : hold(held)), [held])
   return state?.key === key ? state.value : null
 }
