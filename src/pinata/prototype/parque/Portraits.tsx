@@ -46,13 +46,25 @@ function Sitting({ card, onDone }: { card: Card; onDone: () => void }) {
   useEffect(() => () => target.dispose(), [target])
   const anim = useMemo<AnimControls>(() => ({ playing: false, speed: 0, time: 0, clip: kind.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
   const frames = useRef(0)
-  const taken = useRef(false)
+  // settling (the model's parts arrive) -> compiling (its programs, for the target) -> compiled (drawn on the next frame) -> taken
+  const state = useRef<'settling' | 'compiling' | 'compiled' | 'taken'>('settling')
   useFrame(() => {
-    if (taken.current) return
-    let meshes = 0
-    scene.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++))
-    if (!meshes || ++frames.current < SETTLE) return
-    taken.current = true
+    if (state.current === 'settling') {
+      let meshes = 0
+      scene.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++))
+      if (!meshes || ++frames.current < SETTLE) return
+      state.current = 'compiling'
+      // with the target bound: a program is keyed on it (no tone mapping, linear output for a render target), so
+      // compiling for the screen would make the wrong variant, and the card's draw would compile again
+      const bound = gl.getRenderTarget()
+      gl.setRenderTarget(target)
+      const compiled = gl.compileAsync(scene, camera)
+      gl.setRenderTarget(bound)
+      void compiled.catch(() => {}).finally(() => void (state.current = 'compiled'))
+      return
+    }
+    if (state.current !== 'compiled') return
+    state.current = 'taken'
     const was = gl.getRenderTarget()
     const clear = gl.getClearAlpha()
     gl.setClearAlpha(0)

@@ -14,6 +14,7 @@ import type { AnimControls } from '../paper/AnimPanel'
 import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
 import { WildModel } from './models'
+import { usePrecompile } from './precompile'
 import type { FaunaSim } from './sim.ts'
 import { TAME } from './trust.ts'
 import type { Wild } from './wild.ts'
@@ -112,6 +113,8 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const lifeFill = useRef<HTMLSpanElement>(null)
   const body = useRef<THREE.Group>(null)
   const shown = useRef('')
+  // the model's programs are made while it's hidden; the body group holds only the model (Stars and the label are shared)
+  const ready = usePrecompile(body)
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
   useFrame(({ camera }) => {
     const g = group.current
@@ -120,7 +123,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     // off-screen or far: not drawn, label included (drei's Html doesn't follow its parent's visibility)
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     ball.set(at.set(wild.x, g.position.y + kind.labelAt / 2, wild.z), kind.labelAt)
-    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball)
+    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball) && ready()
     g.visible = seen
     if (tag.current) tag.current.style.display = seen && (label || selected) ? '' : 'none'
     // the heart meter: its trust, while you hold food near it or it's selected

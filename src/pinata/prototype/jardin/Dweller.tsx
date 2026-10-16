@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { FAR } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
+import { usePrecompile } from '../fauna/precompile'
 import type { Mood } from '../mundo/dwellers'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { Facts } from './facts'
@@ -113,6 +114,9 @@ export function Dweller({
   const out = useRef<THREE.Vector3 | null>(null)
   const [near, setNear] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  // its programs are made while it's hidden, so the first one of a kind shows without a hitch
+  const model = useRef<THREE.Group>(null)
+  const ready = usePrecompile(model)
   useEffect(() => () => void where.delete(id), [where, id])
 
   useFrame(({ camera }, raw) => {
@@ -150,7 +154,7 @@ export function Dweller({
     // it still goes about, so `where` (and E) stay right
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     ball.set(at.set(m.pos.x, w.y + (species.chipAt * info.scale) / 2, m.pos.z), species.chipAt * info.scale)
-    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball)
+    const seen = camera.position.distanceTo(g.position) <= FAR && frustum.intersectsSphere(ball) && ready()
     g.visible = seen
     if (box.current) box.current.style.display = seen ? '' : 'none'
     anim.playing = seen
@@ -169,7 +173,7 @@ export function Dweller({
   }
   return (
     <group ref={group} onClick={pick}>
-      <group scale={info.scale}>
+      <group ref={model} scale={info.scale}>
         <species.Model anim={anim} sex={sex} />
       </group>
       <Html ref={box} position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>

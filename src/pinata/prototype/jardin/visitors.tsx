@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
+import { usePrecompile } from '../fauna/precompile'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { Facts } from './facts'
 import type { GardenerState } from './gardener'
@@ -59,6 +60,10 @@ export function Visitor({
 }) {
   const [near, setNear] = useState(false)
   const group = useRef<THREE.Group>(null)
+  const model = useRef<THREE.Group>(null)
+  // its programs are made while it's away, so its first arrival draws nothing new; the chips wait for it too (Html doesn't follow visibility)
+  const ready = usePrecompile(model)
+  const [shown, setShown] = useState(false)
   const anim = useMemo<AnimControls>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: species.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [species])
   const st = useRef({ ...newWalker(), phase: 'away' as Phase, visitLeft: 0, cooldown: 1 + Math.random() * 3 })
   const world = useMemo(() => wanderWorld(species, field, blocked, facts), [species, field, blocked, facts])
@@ -89,7 +94,8 @@ export function Visitor({
       }
       return
     }
-    g.visible = true
+    g.visible = ready()
+    if (!shown && g.visible) setShown(true)
 
     if (m.phase === 'visiting') {
       if (allMet(species, f)) {
@@ -122,15 +128,17 @@ export function Visitor({
   }
   return (
     <group ref={group} visible={false} onClick={pick}>
-      <species.Model anim={anim} />
-      {phase === 'resident' && near && (
+      <group ref={model}>
+        <species.Model anim={anim} />
+      </group>
+      {shown && phase === 'resident' && near && (
         <Html position={[0, species.chipAt, 0]} center zIndexRange={[5, 0]}>
           <button type="button" className={s.chip2} onClick={onSelect}>
             {species.icon} {species.name} ♥
           </button>
         </Html>
       )}
-      {phase === 'visiting' && f && (
+      {shown && phase === 'visiting' && f && (
         <Html position={[0, species.chipAt, 0]} center zIndexRange={[5, 0]}>
           <button type="button" className={s.chip2} onClick={onSelect} aria-label={`${species.name}: what it wants`}>
             {species.wants.map((w) => (
