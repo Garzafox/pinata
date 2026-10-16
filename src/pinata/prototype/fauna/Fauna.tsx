@@ -33,6 +33,8 @@ const at = new THREE.Vector3()
 
 /** within this many metres of the gardener, holding food shows a piñata's heart meter */
 const HEARTS_NEAR = 12
+/** s a label stays mounted after it last had something to show, so one that flickers in and out of sight isn't rebuilt each time */
+export const LABEL_HOLD = 1
 /** s since it was last hurt that it still counts as in a fight (its health bar shows) */
 const IN_FIGHT = 10
 
@@ -178,10 +180,15 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const lifeFill = useRef<HTMLSpanElement>(null)
   const body = useRef<THREE.Group>(null)
   const shown = useRef('')
+  // the label (drei's Html: a DOM element and, in dev, a React root of its own, placed again every frame) exists only
+  // while there is something on it, and a second after
+  const [html, setHtml] = useState(false)
+  const lastShown = useRef(-Infinity)
+  const mounted = useRef(false)
   // the model's programs are made while it's hidden; the body group holds only the model (Stars and the label are shared)
   const ready = usePrecompile(body)
   const anim = useMemo<Hideable>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
-  useFrame(({ camera }) => {
+  useFrame(({ camera, clock }) => {
     const g = group.current
     if (!g) return
     g.position.set(wild.x, ground(wild.x, wild.z), wild.z)
@@ -196,19 +203,28 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     anim.hidden = !(dist <= FAR + WARM && frustum.intersectsSphere(wide.set(ball.center, ball.radius * 1.5 + 2)))
     const seen = posed && dist <= FAR && frustum.intersectsSphere(ball) && ready()
     g.visible = seen
-    if (tag.current) tag.current.style.display = seen && (label || selected) ? '' : 'none'
+    const showTag = seen && (label || selected)
+    if (tag.current) tag.current.style.display = showTag ? '' : 'none'
     // the heart meter: its trust, while you hold food near it or it's selected
     const hand = sim.hand
     const holding = !!hand && hand !== 'bat' && isFood(hand) && Math.hypot(gardener.pos.x - wild.x, gardener.pos.z - wild.z) < HEARTS_NEAR
-    if (hearts.current) hearts.current.style.display = seen && wild.trust > 0 && (selected || holding) ? '' : 'none'
+    const showHearts = seen && wild.trust > 0 && (selected || holding)
+    if (hearts.current) hearts.current.style.display = showHearts ? '' : 'none'
     if (fill.current) fill.current.style.width = `${Math.min(100, wild.trust)}%`
     // in a fight: its health, red once under the daze line
     const health = wild.hp / wild.genes.body.health
+    const showLife = seen && (wild.sinceHurt < IN_FIGHT || wild.dazed > 0)
     if (life.current) {
-      life.current.style.display = seen && (wild.sinceHurt < IN_FIGHT || wild.dazed > 0) ? '' : 'none'
+      life.current.style.display = showLife ? '' : 'none'
       life.current.toggleAttribute('data-low', health <= kind.catching.dazeAt)
     }
     if (lifeFill.current) lifeFill.current.style.width = `${Math.max(0, Math.min(100, health * 100))}%`
+    if (showTag || showHearts || showLife) lastShown.current = clock.elapsedTime
+    const keep = clock.elapsedTime - lastShown.current < LABEL_HOLD
+    if (keep !== mounted.current) {
+      mounted.current = keep
+      setHtml(keep)
+    }
     // what it plays is kept current while it poses, shown or not, so the first frame shown is the right one
     if (!anim.hidden) {
       anim.clip = kind.clips[wild.state]
@@ -238,18 +254,20 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
         </group>
       </group>
       <Stars wild={wild} at={kind.labelAt * 0.8} />
-      <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
-        <span className={s.stack}>
-          <span ref={tag} className={selected ? s.tagOn : s.tag} />
-          <span ref={hearts} className={s.hearts} style={{ display: 'none' }}>
-            <span ref={fill} />
+      {html && (
+        <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
+          <span className={s.stack}>
+            <span ref={tag} className={selected ? s.tagOn : s.tag} />
+            <span ref={hearts} className={s.hearts} style={{ display: 'none' }}>
+              <span ref={fill} />
+            </span>
+            <span ref={life} className={s.life} style={{ display: 'none' }}>
+              <span ref={lifeFill} />
+              <span className={s.dazeMark} style={{ left: `${kind.catching.dazeAt * 100}%` }} />
+            </span>
           </span>
-          <span ref={life} className={s.life} style={{ display: 'none' }}>
-            <span ref={lifeFill} />
-            <span className={s.dazeMark} style={{ left: `${kind.catching.dazeAt * 100}%` }} />
-          </span>
-        </span>
-      </Html>
+        </Html>
+      )}
     </group>
   )
 }

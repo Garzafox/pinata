@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { FAR, NO_RAY, TapProxy, WARM } from '../fauna/Fauna'
+import { FAR, LABEL_HOLD, NO_RAY, TapProxy, WARM } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { usePrecompile } from '../fauna/precompile'
@@ -115,12 +115,17 @@ export function Dweller({
   const out = useRef<THREE.Vector3 | null>(null)
   const [near, setNear] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  // the chip (drei's Html: a DOM element and, in dev, a React root of its own, placed again every frame) exists only
+  // while it is seen, and a second after
+  const [html, setHtml] = useState(false)
+  const lastSeen = useRef(-Infinity)
+  const mounted = useRef(false)
   // its programs are made while it's hidden, so the first one of a kind shows without a hitch
   const model = useRef<THREE.Group>(null)
   const ready = usePrecompile(model)
   useEffect(() => () => void where.delete(id), [where, id])
 
-  useFrame(({ camera }, raw) => {
+  useFrame(({ camera, clock }, raw) => {
     const dt = Math.min(raw, 0.1)
     const g = group.current
     if (!g) return
@@ -165,6 +170,12 @@ export function Dweller({
     g.visible = seen
     if (box.current) box.current.style.display = seen ? '' : 'none'
     anim.playing = seen
+    if (seen) lastSeen.current = clock.elapsedTime
+    const keep = clock.elapsedTime - lastSeen.current < LABEL_HOLD
+    if (keep !== mounted.current) {
+      mounted.current = keep
+      setHtml(keep)
+    }
     if (!anim.hidden) anim.clip = w.clip
     if (!seen) return
     const close = Math.hypot(gardener.pos.x - m.pos.x, gardener.pos.z - m.pos.z) < NEAR
@@ -184,28 +195,30 @@ export function Dweller({
       <group ref={model} scale={info.scale} raycast={NO_RAY}>
         <species.Model anim={anim} sex={sex} />
       </group>
-      <Html ref={box} position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>
-        <button ref={chip} type="button" className={s.chip2} aria-label={`${info.name}: ${role === 'visitor' ? 'what it wants' : 'how it is'}`}>
-          {role === 'visitor' ? (
-            f &&
-            species.wants.map((w) => (
-              <span key={w.label} className={s.want} data-met={met(w, f)}>
-                {w.icon}
-              </span>
-            ))
-          ) : (
-            <>
-              <span>{asleep ? '💤' : FACE[mood]}</span>
-              {(near || selected) &&
-                lacking.map((w) => (
-                  <span key={w.label} className={s.want} data-met={false}>
-                    {w.icon}
-                  </span>
-                ))}
-            </>
-          )}
-        </button>
-      </Html>
+      {html && (
+        <Html ref={box} position={[0, species.chipAt * info.scale, 0]} center zIndexRange={[5, 0]}>
+          <button ref={chip} type="button" className={s.chip2} aria-label={`${info.name}: ${role === 'visitor' ? 'what it wants' : 'how it is'}`}>
+            {role === 'visitor' ? (
+              f &&
+              species.wants.map((w) => (
+                <span key={w.label} className={s.want} data-met={met(w, f)}>
+                  {w.icon}
+                </span>
+              ))
+            ) : (
+              <>
+                <span>{asleep ? '💤' : FACE[mood]}</span>
+                {(near || selected) &&
+                  lacking.map((w) => (
+                    <span key={w.label} className={s.want} data-met={false}>
+                      {w.icon}
+                    </span>
+                  ))}
+              </>
+            )}
+          </button>
+        </Html>
+      )}
     </group>
   )
 }
