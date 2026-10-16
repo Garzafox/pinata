@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms.ts'
-import { NOCHE, catchAll, clearNoche, nocheFragment, withNoche } from './night/material.ts'
+import { NOCHE, catchAll, catchNoche, clearNoche, nocheCatcher, nocheFragment, withNoche } from './night/material.ts'
 
 const src = 'uniform float uNight;\nvoid main() {\n#include <lights_fragment_end>\n}'
 
@@ -129,4 +129,69 @@ test("nocheFragment: the light's total is clamped at 0 where it's added to three
   const f = nocheFragment(src, false)!
   assert.ok(f.includes('reflectedLight.directDiffuse = max(reflectedLight.directDiffuse + diffuseColor.rgb * nocheLight(nocheW, nocheN), vec3(0.0));'))
   assert.ok(!f.includes('return max(light'))
+})
+
+const render = (scene: THREE.Scene) =>
+  scene.onBeforeRender({} as THREE.WebGLRenderer, scene, new THREE.PerspectiveCamera(), new THREE.BufferGeometry(), new THREE.Material(), null as never)
+const lit = () => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial())
+
+test('catchNoche: does nothing in a scene without a catcher', () => {
+  const scene = new THREE.Scene()
+  const m = lit()
+  scene.add(m)
+  catchNoche(m, scene)
+  assert.ok(!(m.material as THREE.Material).userData.noche)
+})
+
+test('nocheCatcher: patches what is added after it, before the render, and points the moon at the key light', () => {
+  const scene = new THREE.Scene()
+  const release = nocheCatcher(scene)
+  const m = lit()
+  const sun = new THREE.DirectionalLight()
+  sun.castShadow = true
+  sun.position.set(0, 3, 4)
+  scene.add(m, sun, sun.target)
+  render(scene)
+  assert.ok((m.material as THREE.Material).userData.noche)
+  assert.ok((m.material as THREE.Material).customProgramCacheKey().endsWith('-noche'))
+  assert.ok(NOCHE.uniforms.uNocheMoon.value.distanceTo(new THREE.Vector3(0, 0.6, 0.8)) < 1e-6)
+  release()
+})
+
+test('catchNoche: the rim only under a perf: trees group', () => {
+  const scene = new THREE.Scene()
+  const release = nocheCatcher(scene)
+  const trees = new THREE.Group()
+  trees.userData.perf = 'trees'
+  const a = lit()
+  trees.add(a)
+  const b = lit()
+  scene.add(trees, b)
+  catchNoche(trees, scene)
+  catchNoche(b, scene)
+  assert.ok((a.material as THREE.Material).customProgramCacheKey().endsWith('-noche-rim'))
+  assert.ok((b.material as THREE.Material).customProgramCacheKey().endsWith('-noche'))
+  release()
+})
+
+test('nocheCatcher: after the release nothing is patched, an earlier onBeforeRender still runs, and a second use works again', () => {
+  const scene = new THREE.Scene()
+  let called = 0
+  scene.onBeforeRender = () => void called++
+  const release = nocheCatcher(scene)
+  render(scene)
+  assert.equal(called, 1)
+  release()
+  const m = lit()
+  scene.add(m)
+  render(scene)
+  assert.equal(called, 2)
+  assert.ok(!(m.material as THREE.Material).userData.noche)
+  catchNoche(m, scene)
+  assert.ok(!(m.material as THREE.Material).userData.noche)
+  const again = nocheCatcher(scene)
+  render(scene)
+  assert.equal(called, 3)
+  assert.ok((m.material as THREE.Material).userData.noche)
+  again()
 })

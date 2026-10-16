@@ -233,7 +233,8 @@ These replace the sections they name. The plan (`docs/superpowers/plans/2026-10-
    `GroundMap`'s existing height texture. The map is painted on the CPU at load (≈1,300 small stamps; testable in node),
    not on the GPU.
 3. **Who reads the map (§3):** every `MeshStandardMaterial` / `MeshPhysicalMaterial` in the scene. They're patched by
-   one catcher (`NocheFrame`) that walks the scene twice a second, rather than per file. Landmark walls near a path
+   one catcher (`NocheFrame`) that walks the scene before every render, rather than per file, so a material is patched
+   before its first compile; a precompile catches its group first (`catchNoche`). Landmark walls near a path
    lamp catch its light too. Tree meshes (under a `perf: 'trees'` group) also get the moon rim.
 4. **The real pool takes path lamps only (§4).** Uplights stay painted.
 5. **Bulbs are one `Points` layer at every distance (§5c).** They're depth-tested against full trees and impostors

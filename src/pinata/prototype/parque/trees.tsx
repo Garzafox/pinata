@@ -20,6 +20,7 @@ import type { ParkData } from './data/types'
 import type { Height } from './height'
 import { ImpostorTrees } from './impostorTrees'
 import type { Levels } from './levels'
+import { catchNoche } from './night/material'
 import type { KindLevels, TreeSet, TreeStyle } from './treeLevels'
 import { placeTrees } from './treePlace'
 
@@ -214,6 +215,7 @@ function MeshTrees({ park, levels, height, style, onCasters }: { park: ParkData;
     if (!r || !g) return
     let live = true
     r.all.forEach((m) => (m.visible = true))
+    catchNoche(g, scene)
     gl.compileAsync(g, camera, scene)
       .catch(() => {})
       .finally(() => live && r.all.forEach((m) => (m.visible = m.count > 0)))

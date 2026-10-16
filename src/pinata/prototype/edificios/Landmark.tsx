@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
+import { catchNoche } from '../parque/night/material'
 import { addSunShade, castSun } from '../parque/sunShade'
 import { disposeMeshes } from './dispose'
 import { addFade, addSwap } from './fade'
@@ -338,6 +339,7 @@ export function Landmark({
             `[landmark ${def.key}] impostor: ${plan.frames.length} frames in ${plan.frames.at(-1)!.ring + 1} rings, atlas ${plan.size.join('×')} (normal, glows ${plan.size.map((x) => x / 2).join('×')}), ${plan.density.toFixed(2)} px/m at the horizon, ${(baked.bytes / 2 ** 20).toFixed(1)} MB; baked in ${Math.round(performance.now() - t0)} ms over ${baked.stalls.length} steps, main thread ${baked.stalls.reduce((a, b) => a + b, 0).toFixed(0)} ms (worst ${Math.max(...baked.stalls).toFixed(1)})`,
           )
         // its program made ready ahead (with the page's lights and fog), so swapping it in doesn't stall a frame
+        catchNoche(mesh, scene)
         return gl
           .compileAsync(mesh, camera, scene)
           .catch(() => {})

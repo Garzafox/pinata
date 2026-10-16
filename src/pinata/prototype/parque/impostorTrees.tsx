@@ -18,6 +18,7 @@ import { HEIGHT, KINDS } from '../arboles/types'
 import type { ParkData } from './data/types'
 import type { Height } from './height'
 import { type Impostors, bakeImpostors, impostorMaterial, impostorQuad, withSwap } from './impostors'
+import { catchNoche } from './night/material'
 import type { KindLevels, TreeSet, TreeStyle } from './treeLevels'
 import { type Placed, girthOf, placeTrees } from './treePlace'
 
@@ -254,6 +255,7 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
     if (!r || !g) return
     let live = true
     r.all.forEach((m) => (m.visible = true))
+    catchNoche(g, scene)
     gl.compileAsync(g, camera, scene)
       .catch(() => {})
       .finally(() => live && r.all.forEach((m) => (m.visible = m.count > 0)))

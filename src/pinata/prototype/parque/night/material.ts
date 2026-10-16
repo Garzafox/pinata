@@ -4,7 +4,9 @@
 // less the real pool's share (./LightPool.tsx), and, on a material flagged userData.nocheRim (the trees), a cool moon
 // rim. The world position and normal come from three's own viewMatrix and vViewPosition, so it's right for any camera
 // (the portraits' too). A shader without three's lights_fragment_end is left as it is. catchAll walks a scene and puts
-// the patch on every standard, Lambert and Phong material it hasn't seen (./NocheFrame.tsx runs it twice a second).
+// the patch on every standard, Lambert and Phong material it hasn't seen: nocheCatcher (./NocheFrame.tsx) runs it before
+// every render of the scene, so a material is patched before its first compile, and a precompile calls catchNoche on its
+// group first (a compileAsync runs before the render that would have caught it).
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms.ts'
 import { CASCADE, COLOR, COLOR_STORY, LAMP_H, MAP_MAX, POOL, STRENGTH } from './noche.ts'
@@ -164,7 +166,9 @@ export function withNoche<M extends THREE.Material>(m: M): M {
 }
 
 /** walks o: the night patch on every standard, Lambert or Phong material not yet seen (the real pool's lamps light Lambert and Phong surfaces too) (with the rim under a `perf: 'trees'` group), and
- * the first shadow-casting directional light into `found` */
+ * the first shadow-casting directional light into `found`. Run before every render of the scene by nocheCatcher, and by
+ * catchNoche before a precompile: a material has to carry the patch before its first compile, or its plain program is
+ * compiled and thrown away */
 export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THREE.DirectionalLight | null }) {
   const inTrees = trees || o.userData.perf === 'trees'
   if (!found.light && (o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) found.light = o as THREE.DirectionalLight
@@ -181,4 +185,47 @@ export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THRE
         withNoche(m)
       }
   for (const c of o.children) catchAll(c, inTrees, found)
+}
+
+/** scenes with a catcher: how many NocheFrames hold it, and the key light of the last walk */
+const catchers = new WeakMap<THREE.Object3D, { users: number; found: { light: THREE.DirectionalLight | null } }>()
+
+/** the night patch kept on everything `scene` draws: before each render of it, catchAll walks it (about 0.05 ms over
+ * ~400 objects) and the moon is pointed at the key light, so a material is patched before its first compile. Returns the
+ * release. The wrapper on scene.onBeforeRender goes on once and is never taken off (it does nothing at 0 users): under
+ * StrictMode's mount, unmount, mount, putting `prev` back could drop ../terrain.tsx's wrapper or leave a stale one. It
+ * relies on being installed (NocheFrame's layout effect) before terrain's passive wrap, whose cleanup restores its own
+ * `prev`, which then is this one; a catcher installed after terrain's wrap would be dropped by terrain's cleanup. */
+export function nocheCatcher(scene: THREE.Scene): () => void {
+  let c = catchers.get(scene)
+  if (!c) {
+    const own = { users: 0, found: { light: null as THREE.DirectionalLight | null } }
+    catchers.set(scene, (c = own))
+    const prev = scene.onBeforeRender
+    scene.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Scene['onBeforeRender']>) {
+      prev.apply(this, args)
+      if (own.users === 0) return
+      own.found.light = null
+      catchAll(scene, false, own.found)
+      const l = own.found.light as THREE.DirectionalLight | null
+      if (l) NOCHE.uniforms.uNocheMoon.value.subVectors(l.position, l.target.position).normalize()
+    }
+  }
+  const held = c
+  held.users++
+  let open = true
+  return () => {
+    if (open) held.users--
+    open = false
+  }
+}
+
+/** the patch on `o` and what is under it right now, ahead of a compileAsync of it: a precompile runs before the render
+ * that would catch it. Only in a scene with a catcher (the park's, the arboles page's): the jardín, the stages and the
+ * portraits stay unpatched */
+export function catchNoche(o: THREE.Object3D, scene: THREE.Object3D) {
+  if (!catchers.get(scene)?.users) return
+  let trees = false
+  for (let p = o.parent; p && !trees; p = p.parent) trees = p.userData.perf === 'trees'
+  catchAll(o, trees, { light: null })
 }
