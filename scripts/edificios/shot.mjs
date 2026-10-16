@@ -9,6 +9,8 @@
 //        → 3 frames nudged a little each, cropped to the middle: they must match (anything that changes is z-fighting)
 // query: extra search params, e.g. '&t=22&look=photo' for night.
 import { chromium } from 'playwright-core'
+import { setPriority } from 'node:os'
+import { acquire } from '../pinata/slot.mjs'
 
 const [mode, b, variant, out, ...rest] = process.argv.slice(2)
 if (!['views', 'cam', 'flicker'].includes(mode) || !out) {
@@ -18,6 +20,10 @@ if (!['views', 'cam', 'flicker'].includes(mode) || !out) {
 const nums = rest.filter((a) => !a.startsWith('&')).map(Number)
 const query = rest.find((a) => a.startsWith('&')) ?? ''
 
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text().slice(0, 300)))

@@ -15,10 +15,16 @@
 // Exits 1 on any page error or console error.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
+import { setPriority } from 'node:os'
+import { acquire } from '../pinata/slot.mjs'
 
 const BASE = process.env.PINATA_URL ?? 'http://localhost:3003'
 const [out, mode = 'default'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
 let errors = 0
 

@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { acquire } from '../pinata/slot.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:3003'
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
@@ -31,6 +32,10 @@ const dt = Number(arg('dt', '0.25'))
 const out = process.env.OUT ?? path.join(os.tmpdir(), 'parque-motion')
 fs.mkdirSync(out, { recursive: true })
 
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+os.setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text().slice(0, 2000)))

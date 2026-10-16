@@ -9,6 +9,8 @@
 //     and the page's errors, and saves <out.png> at the end. A hot reload (another session's edit) turns walk mode off:
 //     the step says so, and G is pressed again
 import { chromium } from 'playwright-core'
+import { setPriority } from 'node:os'
+import { acquire } from '../pinata/slot.mjs'
 
 const [b, out, ...rest] = process.argv.slice(2)
 const query = rest.find((a) => a.startsWith('&')) ?? ''
@@ -17,6 +19,10 @@ if (!b || !out) {
   console.log('usage: inside.mjs <building> <out.png> [w:2500 d:400 e shot:x.png …]')
   process.exit(1)
 }
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 300)))

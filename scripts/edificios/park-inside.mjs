@@ -14,6 +14,8 @@
 //   → after each step: the gardener (building frame), whether the zone's walker has it, whether the camera is in a
 //     room (the exterior cut away), the interior's state, and the HUD's prompts; the page's errors
 import { chromium } from 'playwright-core'
+import { setPriority } from 'node:os'
+import { acquire } from '../pinata/slot.mjs'
 
 const [b, out, ...rest] = process.argv.slice(2)
 if (!b || !out) {
@@ -22,6 +24,10 @@ if (!b || !out) {
 }
 const query = rest.find((a) => a.startsWith('&')) ?? ''
 const steps = rest.filter((a) => !a.startsWith('&'))
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.on('pageerror', (e) => console.log('pageerror:', e.message.slice(0, 300)))

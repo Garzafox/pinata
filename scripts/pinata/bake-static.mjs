@@ -59,6 +59,11 @@ function sourceConstants(dir) {
 
 async function collect() {
   const { chromium } = await import('playwright-core')
+  const { acquire } = await import('./slot.mjs')
+  const { setPriority } = await import('node:os')
+  // one of a few machine-wide shoot slots (slot.mjs), at low priority (Chrome inherits it); `bake` is Node-only
+  await acquire('shoot')
+  setPriority(10)
   const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
   /** key → { name, args, from: [page?view] } */
   const found = new Map()
