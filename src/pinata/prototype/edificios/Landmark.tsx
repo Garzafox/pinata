@@ -9,7 +9,8 @@
 // landmark lights up at night whichever is drawn; the impostor carries the rig's night glow baked (per look, by the
 // sky's uNight). The intros are left out (a later "landmark discovered" moment). The near version casts and takes
 // shadows, the others don't; near and far both cast and take the buildings' painted shadows (../parque/sunShade.ts: the
-// sun's view of the buildings, for shadows from any height, where the real ones cover a 60 m patch). Everything is built when first needed and disposed when dropped or unmounted. A near mesh
+// sun's view of the buildings, for shadows from any height, where the real ones cover a 60 m patch). Everything is built when first needed; a dropped near version or interior waits in a size-capped cache for the next visit
+// (./nearCache.ts) and is disposed when evicted or unmounted, the rest when dropped or unmounted. A near mesh
 // with a `spin` (the spin contract, ./types.ts: Nave Lewis's globe) turns about its pivot, held at rest while an intro
 // plays; the far version and the impostor keep it at rest (a sculpture a few metres across, past 250 m, on a phone).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -34,16 +35,43 @@ import { ParkInterior } from './interior/ParkInterior'
 import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
+import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
 
 /** a landmark's interior (./interior) is built when the camera (m, in 3D) or the gardener (in plan) comes this close to
  *  one of its doors, or is in its rooms, and dropped past INTERIOR_DROP from every door (a landmark with no doors:
  *  from its origin); it's drawn only while the gardener is in its rooms or within DOOR_NEAR of a door, or the camera
  *  within DOOR_NEAR of one (from outside the exterior hides it but at its doors). Measured from the doors, not the
  *  origin, so it's built only where it can be seen soon: a hidden interior was never drawn but cost a 50-150 ms task and its
- *  upload (Prieto's, from the garden's spawn) */
+ *  upload (Prieto's, from the garden's spawn). The drop is wide so that a stroll round the park doesn't build the same
+ *  interior again and again: it's this, not the cache (./nearCache.ts), that spares the big ones (Horno 3's, Nave
+ *  Lewis's, the Arena's are over the cache's budget and are disposed on the drop as ever) a rebuild */
 const INTERIOR_NEAR = 100
-const INTERIOR_DROP = 250
+const INTERIOR_DROP = 600
 const DOOR_NEAR = 40
+
+/** dropped near versions and interiors wait here (40 MB; 20 on a phone, short of memory) instead of being disposed: a
+ *  rebuild is a main-thread task and makes fresh materials, which three links again though their sources are the same */
+const nearCache = new NearCache((isPhone() ? 20 : 40) * 2 ** 20, import.meta.env.DEV ? (m) => console.info(m) : undefined)
+if (import.meta.env.DEV) {
+  nearCache.expose()
+  // (a hot reload of this module makes a cache of its own: the old one's versions would never be disposed)
+  import.meta.hot?.dispose(() => nearCache.clear())
+}
+/** what a built version was made from (the variant module, the interior), the cache's key */
+const madeFrom = new WeakMap<object, object>()
+/** built versions dropped for want of the camera, as opposed to unmounted: when React commits the drop their effect
+ *  cleanup keeps them in the cache. Marked there and then, not put in the cache at once: until the commit they're still
+ *  drawn, and another landmark's keep() could evict them in between */
+const dropping = new WeakSet<object>()
+
+/** a built version leaves the page: kept for the next visit if it was dropped (its geometries' GPU buffers go, the CPU
+ *  arrays stay for the re-upload; its materials and maps stay, so their programs stay linked), else disposed */
+function retire(owner: CacheOwner, kind: CacheKind, built: BuildingBuilt) {
+  const key = madeFrom.get(built)
+  if (!key || !dropping.delete(built)) return disposeMeshes(built.meshes)
+  for (const m of built.meshes) m.geometry.dispose()
+  nearCache.keep(owner, kind, key, built)
+}
 
 interface Base {
   far: THREE.Mesh
@@ -117,6 +145,8 @@ export function Landmark({
   const canBake = useMemo(() => phone && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, phone, def])
   // (a landmark spread over sites measures its LOD from the nearest one)
   const sites = useMemo(() => (centres ?? [origin]).map((c) => new THREE.Vector3(...c)), [centres, origin])
+  // (who keeps this landmark's versions in the cache)
+  const owner = useRef<CacheOwner>({ key: def.key }).current
   const [base, setBase] = useState<Base | null>(null)
   const [near, setNear] = useState<BuildingBuilt | null>(null)
   const [imp, setImp] = useState<Imp | null>(null)
@@ -162,8 +192,17 @@ export function Landmark({
       if (!s.live) return
       try {
         const t0 = performance.now()
+        const hit = nearCache.take<InteriorBuilt>(owner, 'interior', interior)
+        if (hit) {
+          if (import.meta.env.DEV) console.info(`[landmark ${def.key}] interior: from the cache, ${Math.round(hit.triangles)} triangles`)
+          s.hasInterior = true
+          setInner(hit)
+          s.buildingInterior = false
+          return
+        }
         // (its blueprint is checked on its stage and in blueprints.test.ts, not on every interior build in the park)
         const built = withoutChecks(() => interior.build())
+        madeFrom.set(built, interior)
         if (import.meta.env.DEV) console.info(`[landmark ${def.key}] interior: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
         s.hasInterior = true
         setInner(built)
@@ -178,7 +217,12 @@ export function Landmark({
     if (w.requestIdleCallback && !now) w.requestIdleCallback(run, { timeout: 1000 })
     else setTimeout(run, 0)
   }
-  useEffect(() => () => disposeMeshes(inner?.meshes ?? []), [inner])
+  useEffect(
+    () => () => {
+      if (inner) retire(owner, 'interior', inner)
+    },
+    [inner, owner],
+  )
 
   // the far version and the rig, from the blueprint
   useEffect(() => {
@@ -245,6 +289,8 @@ export function Landmark({
     const rig = base?.rig
     const mats = new Set(near.meshes.filter((m) => hasFx(m.geometry)).map((m) => m.material))
     for (const m of near.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
+    // (a version from the cache is patched again: addFade, addCuts and addSunShade skip a material that has theirs,
+    // patchFx returns for the same rig, and tagRest finds its aPart)
     for (const m of near.meshes) {
       addFade(m.material, lod, 'near')
       if (cuts) addCuts(m.material, cuts)
@@ -253,11 +299,18 @@ export function Landmark({
     if (rig) for (const m of mats) patchFx(m, rig)
     setPatched(near)
   }, [near, base, lod, withInterior, interior, cuts])
-  useEffect(() => () => disposeMeshes(near?.meshes ?? []), [near])
+  useEffect(
+    () => () => {
+      if (near) retire(owner, 'near', near)
+    },
+    [near, owner],
+  )
   useEffect(() => {
     st.current.live = true
     return () => void (st.current.live = false)
   }, [])
+  // (declared after the effects that retire a version, whose cleanups run first on an unmount: what they keep goes too)
+  useEffect(() => () => nearCache.forget(owner), [owner])
 
   // the impostor, baked once from the near version (with the rig's night on it)
   useEffect(() => {
@@ -325,9 +378,18 @@ export function Landmark({
         setTimeout(() => {
           if (!s.live) return
           const t0 = performance.now()
+          const hit = nearCache.take<BuildingBuilt>(owner, 'near', variant)
+          if (hit) {
+            if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: from the cache, ${Math.round(hit.triangles)} triangles`)
+            s.has = true
+            setNear(hit)
+            s.building = false
+            return
+          }
           try {
             // (its blueprint is checked on its stage and in blueprints.test.ts, not on every near build in the park)
             const built = withoutChecks(() => variant.build())
+            madeFrom.set(built, variant)
             if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
             s.has = true
             setNear(built)
@@ -355,12 +417,14 @@ export function Landmark({
       s.dropAfterBake = false
       if (d > LOD.PREFETCH) {
         s.has = false
+        dropping.add(near)
         setNear(null)
         setPatched(null)
       }
     }
     if (near && !whole && s.f === 0 && d > LOD.DROP && s.force !== 'near') {
       s.has = false
+      dropping.add(near)
       setNear(null)
       setPatched(null)
       s.want = 0
@@ -404,6 +468,7 @@ export function Landmark({
       if (!inner && (dd < INTERIOR_NEAR || gIn || cIn)) buildInterior(gIn || cIn)
       if (inner && dd > INTERIOR_DROP && !gIn && !cIn) {
         s.hasInterior = false
+        dropping.add(inner)
         setInner(null)
       }
       const nearDoor = (x: number, z: number) => doors.some((b) => Math.hypot(x - at.x - b.at[0], z - at.z - b.at[2]) < DOOR_NEAR)
