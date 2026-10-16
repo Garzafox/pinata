@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { BULB_LOOKS, mergeBulbs, sampleBulbs } from './night/bulbs.ts'
+import { CIELO } from '../cielo/uniforms.ts'
+import { BULB_LOOKS, gateByDay, mergeBulbs, sampleBulbs } from './night/bulbs.ts'
+import { CASCADE } from './night/noche.ts'
 
 const crown = () => ({ geometry: new THREE.SphereGeometry(3, 48, 24).translate(0, 5, 0), material: new THREE.MeshStandardMaterial() })
 const trunk = () => {
@@ -36,4 +38,30 @@ test('mergeBulbs: keeps every bulb in order', () => {
   const m = mergeBulbs([a, b])
   assert.equal(m.count, a.count + b.count)
   assert.deepEqual(Array.from(m.positions.slice(a.count * 3, a.count * 3 + 3)), Array.from(b.positions.slice(0, 3)))
+})
+
+test('gateByDay: drawn until it has been drawn once (so it compiles), then hidden until the cascade is near', () => {
+  const was = CIELO.uniforms.uNight.value
+  try {
+    const layer = new THREE.Points()
+    const update = gateByDay(layer)
+    gateByDay(layer) // (a useMemo run twice by StrictMode: the second call's onAfterRender is the one in place)
+    CIELO.uniforms.uNight.value = 0
+    update()
+    assert.equal(layer.visible, true, 'never hidden before its first draw')
+    layer.onAfterRender({} as never, {} as never, {} as never, {} as never, {} as never, {} as never)
+    update()
+    assert.equal(layer.visible, false, 'hidden by day once drawn')
+    CIELO.uniforms.uNight.value = CASCADE.start - 0.02
+    update()
+    assert.equal(layer.visible, false)
+    CIELO.uniforms.uNight.value = CASCADE.start - 0.01
+    update()
+    assert.equal(layer.visible, true, 'back just before the first light can switch on')
+    CIELO.uniforms.uNight.value = 1
+    update()
+    assert.equal(layer.visible, true)
+  } finally {
+    CIELO.uniforms.uNight.value = was
+  }
 })

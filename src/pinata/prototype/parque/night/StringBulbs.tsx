@@ -4,13 +4,14 @@
 // full trees and impostors use), all in one Points layer drawn at every distance, depth-tested against full trees and
 // impostors alike. Their crowns' warm glow is the light map's A channel (./useParkNight.ts). The park's trees can't be
 // chopped yet (groundMap.setTree has no caller), so the bulbs never need hiding.
+import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { ParkData } from '../data/types'
 import type { Height } from '../height'
 import type { KindLevels } from '../treeLevels'
 import { placeTrees } from '../treePlace'
-import { BULB_LOOKS, type BulbKey, type Bulbs, bulbPoints, mergeBulbs, sampleBulbs } from './bulbs'
+import { BULB_LOOKS, type BulbKey, type Bulbs, bulbPoints, gateByDay, mergeBulbs, sampleBulbs } from './bulbs'
 import { NOCHE } from './material'
 import { type ParkLight, STRENGTH } from './noche'
 import { useBulbScale } from './useBulbScale'
@@ -45,5 +46,8 @@ export function StringBulbs({ lights, park, height, kinds, look }: { lights: rea
     }
   }, [points, L])
   useBulbScale(points)
+  // (by day every bulb is size 0: not drawn until the cascade is near)
+  const gate = useMemo(() => (points ? gateByDay(points) : null), [points])
+  useFrame(() => gate?.())
   return points ? <primitive object={points} /> : null
 }

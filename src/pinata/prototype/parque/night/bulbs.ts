@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms.ts'
 import { isTiled } from '../treePaper.ts'
+import { CASCADE } from './noche.ts'
 
 export type BulbKey = 'C' | 'B'
 /** the look the park (and the stage) use unless asked for another */
@@ -212,4 +213,20 @@ export function bulbPoints(b: Bulbs, look: BulbLook, on: Float32Array): THREE.Po
   p.raycast = () => {}
   p.userData.perf = 'night'
   return p
+}
+
+/** layers that have been drawn once (kept outside gateByDay's closure: a component's useMemo may run its factory twice,
+ *  and the second call's onAfterRender must set what the first call's update reads) */
+const DRAWN = new WeakSet<THREE.Object3D>()
+
+/** a layer of lights that all switch on at CASCADE.start or later (size 0 before: nothing to see) stops being drawn by
+ *  day. Only once it has been drawn, though: compileAsync skips what isn't visible, and a layer first drawn at dusk
+ *  would compile its program in the middle of the cascade. Returns the per-frame update (run it in a useFrame). */
+export function gateByDay(layer: THREE.Object3D): () => void {
+  layer.onAfterRender = () => {
+    DRAWN.add(layer)
+  }
+  return () => {
+    layer.visible = !DRAWN.has(layer) || CIELO.uniforms.uNight.value >= CASCADE.start - 0.01
+  }
 }

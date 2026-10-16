@@ -1,11 +1,12 @@
 // PROTOTYPE — the park's lamps (./lights.ts `path` and `edge`): within NEAR m of the camera, a slim dark-steel post with a
 // matte white globe (a path lamp) or a short post with a warm cap (an edge marker), four InstancedMeshes refilled as the
-// camera moves REFILL m; everywhere, a halo a light (one Points draw, a few px, into the fog), so the paths sparkle from
-// the sky. The globes and caps light with the cascade (each its `on`), flickering as they come on.
+// camera moves REFILL m; everywhere, a halo a light (one Points draw, a few px, into the fog; not drawn by day), so the
+// paths sparkle from the sky. The globes and caps light with the cascade (each its `on`), flickering as they come on.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
+import { gateByDay } from './bulbs'
 import { COLOR, EDGE_H, LAMP_H, type ParkLight } from './noche'
 
 const NEAR = 250
@@ -81,7 +82,7 @@ function buildLamps(lights: readonly ParkLight[]) {
     mesh.raycast = () => {}
     return { ...s, mesh, on }
   })
-  // the halos: every light, all the time
+  // the halos: every light, all night
   const all = [...path, ...edge]
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap((l) => [l.x, l.y + (l.kind === 'path' ? LAMP_H + 0.1 : EDGE_H + 0.05), l.z]), 3))
@@ -98,6 +99,8 @@ function buildLamps(lights: readonly ParkLight[]) {
   const m = new THREE.Matrix4()
   return {
     group,
+    // the halos are size 0 by day: not drawn until the cascade is near (see gateByDay)
+    gate: gateByDay(halos),
     refill(x: number, z: number) {
       for (const s of sets) {
         let k = 0
@@ -126,6 +129,7 @@ export function Lamps({ lights }: { lights: readonly ParkLight[] }) {
   useEffect(() => () => built.dispose(), [built])
   const at = useRef(new THREE.Vector3(Infinity, 0, 0))
   useFrame(() => {
+    built.gate()
     if (camera.position.distanceTo(at.current) < REFILL) return
     at.current.copy(camera.position)
     built.refill(camera.position.x, camera.position.z)
