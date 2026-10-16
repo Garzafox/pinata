@@ -6,7 +6,7 @@
 }
 
 .panel {
-  --panel-bg: rgb(255 255 255 / 0.92);
+  --panel-bg: rgb(255 255 255 / 0.94);
   --panel-ink: #2b1d16;
   --panel-muted: #7a6a60;
   --panel-line: rgb(43 29 22 / 0.14);
@@ -22,7 +22,6 @@
   border: 1px solid var(--panel-line);
   border-radius: 12px;
   background: var(--panel-bg);
-  backdrop-filter: blur(8px);
   box-shadow: 0 6px 24px rgb(43 29 22 / 0.12);
   color: var(--panel-ink);
   font: 500 12px/1.3 system-ui, sans-serif;

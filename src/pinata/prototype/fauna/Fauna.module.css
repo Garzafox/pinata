@@ -11,8 +11,7 @@
   overflow: auto;
   padding: 9px 11px;
   border-radius: 10px;
-  background: rgb(20 16 14 / 0.86);
-  backdrop-filter: blur(6px);
+  background: rgb(20 16 14 / 0.93);
   color: #f4efe8;
   font: 500 11px/1.35 ui-monospace, monospace;
 }

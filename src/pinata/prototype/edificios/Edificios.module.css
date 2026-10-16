@@ -18,8 +18,7 @@
   max-width: min(380px, calc(100vw - 24px));
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgb(255 248 238 / 0.9);
-  backdrop-filter: blur(6px);
+  background: rgb(255 248 238 / 0.94);
 }
 
 .hud strong {
