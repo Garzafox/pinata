@@ -584,7 +584,8 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
   const hgrid = gridOnLattice(park.bounds, LEAF / PATCH, ROOT.x0, ROOT.z0)
   const heights = heightGridBoxed(hgrid, heightFn(shoreAt, pads))
   // walkable: the walk ring, less buildings (not the city's), water and avenues, a bit a metre. The ring by a scanline
-  // pass (its crossings only, no distances: a cell is in or out) and the buildings stamped over their own boxes only (a test of every building at every cell is 1.5 G checks)
+  // pass (its crossings only, no distances: a cell is in or out) and the buildings stamped over their own boxes only (a
+  // test of every building at every cell is 1.5 G checks)
   const wg = gridOver(rect, 1)
   const ring = polygonInside(wg, [park.walk])
   const built = new Uint8Array(wg.w * wg.h)

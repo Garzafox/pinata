@@ -124,9 +124,10 @@ function rowCrossings(sa: Float32Array, z: number, xs: number[]) {
 }
 
 /**
- * 1 inside, 0 outside (even-odd over all rings, so holes and islands are outside): polygonSdf's sign alone, from the
- * same crossings, so cell for cell the same. For a caller that reads only the sign (the walk ring's 3 M cells at 1 m:
- * their distances were ~0.5 s of the load; the crossings alone are a few tens of ms)
+ * 1 inside, 0 outside (even-odd over all rings, so holes and islands are outside): polygonSdf's parity from the same
+ * crossings, so the same cells as its `< 0` except a centre exactly on an edge (its SDF is -0 there, counted in here).
+ * For a caller that reads only the sign (the walk ring's 3 M cells at 1 m: their distances were ~0.5 s of the load; the
+ * crossings alone are a few tens of ms)
  */
 export function polygonInside(g: Grid, rings: Ring[]) {
   const sa = ringSegs(rings)
