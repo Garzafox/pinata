@@ -77,6 +77,9 @@ const EYE: EyeStyle = {
   irisColor: '#3a1c10',
   slide: 1.2,
   converge: 0.3,
+  // seated in its socket: half the segments and only the domes' front halves (the gallo's and venado's), the same look
+  detail: 0.5,
+  front: true,
 }
 /** an eye shows while its facing · the direction to the camera is above this (set high on a round head, the far eye
  * still shows over the crown from above) */

@@ -74,6 +74,9 @@ const EYE: EyeStyle = {
   // a full slide toward the head's front: from the front the pupils look ahead, not out to the sides
   slide: 1.05,
   converge: 0,
+  // seated in its socket: half the segments and only the domes' front halves (the gallo's and venado's), the same look
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (the burro's). */

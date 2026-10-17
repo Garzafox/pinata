@@ -78,6 +78,9 @@ const EYE: EyeStyle = {
   innerTube: 0,
   irisColor: '#1c0a14',
   slide: 0.25,
+  // seated in its socket: half the segments and only the domes' front halves (the gallo's and venado's), the same look
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only — the burro's: a sparse, aligned fringe (see FLAP_KEEP). */
