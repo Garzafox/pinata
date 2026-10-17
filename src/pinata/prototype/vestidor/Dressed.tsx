@@ -195,13 +195,14 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
   const skinMat = useMemo(skinMaterial, [])
   useEffect(() => () => skinMat.dispose(), [skinMat])
   // each look's painted materials, made when first worn (or compiled, at the gate below) and kept, with the looks whose
-  // programs are compiled (and the fringes' flaps made for that, see the gate): all start again with a new room env (a
-  // lost context), and the materials go with the figure
+  // programs are compiled (and the fringes' flaps made for that, see the gate) and whether the skin's is: all start
+  // again with a new room env (a lost context), and the materials go with the figure
   const looks = useMemo(() => {
     const painted = new Map<string, Painted>()
     return {
       painted,
       compiled: new Set<string>(),
+      skin: false,
       flaps: new Map<string, THREE.InstancedMesh[]>(),
       paintedFor(key: string) {
         let p = painted.get(key)
@@ -217,6 +218,7 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
       looks.flaps.clear()
       // a disposed material has lost its program
       looks.compiled.clear()
+      looks.skin = false
     },
     [looks],
   )
@@ -240,43 +242,62 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
       if (!live) return
       const parts = new Map<string, Fragment>()
       got.forEach((g, i) => g.status === 'fulfilled' && parts.set(keys[i]!, g.value))
-      // a look worn for the first time is compiled before the outfit swaps in, so the swap itself draws with programs
-      // that exist: its pieces on hidden throwaway meshes (skinned to the rig's skeleton, as drawn) in a group that's
-      // never in the scene, the old outfit drawn whole meanwhile (and `pending` true). A fringe's flaps have a material
-      // per mount, and a program lives only while some material holds it: the ones made here (one parent each, as
-      // attach lays them out, so the same program) are kept for the look, or each swap would link it again.
+      // a look worn for the first time (and the skin, the first outfit's) is compiled before the outfit swaps in, so the
+      // swap itself draws with programs that exist: its pieces on hidden throwaway meshes (skinned to the rig's skeleton,
+      // as drawn) in a group that's never in the scene, the old outfit drawn whole meanwhile (and `pending` true). A
+      // fringe's flaps have a material per mount, and a program lives only while some material holds it: the ones made
+      // here (one parent each, as attach lays them out, so the same program) are kept for the look, or each swap would
+      // link it again.
       const fresh = [...parts].filter(([k]) => !looks.compiled.has(k))
-      if (fresh.length) {
+      const skinFresh = sk.status === 'fulfilled' && !looks.skin
+      if (fresh.length || skinFresh) {
         const group = new THREE.Group()
-        for (const [k, frag] of fresh) {
-          const mats = looks.paintedFor(k).mats
-          for (const p of frag.pieces) {
-            const mat = mats[p.key]
-            if (!mat) continue
-            const m = new THREE.SkinnedMesh(p.geo, mat)
-            m.bind(r.skeleton, new THREE.Matrix4())
-            group.add(m)
+        let timer: ReturnType<typeof setTimeout> | undefined
+        // a fault in this preparation (a part with no look yet) must not leave the outfit pending for good with the
+        // error swallowed: the outfit swaps in uncompiled, and the fault shows again where it always did, in Part's render
+        try {
+          // the skin is not a look: its pieces take its material, bound as Skin binds them (this compiles, it makes no
+          // material)
+          if (skinFresh)
+            for (const p of sk.value.pieces) {
+              const m = new THREE.SkinnedMesh(p.geo, skinMat)
+              m.bind(r.skeleton, new THREE.Matrix4())
+              group.add(m)
+            }
+          for (const [k, frag] of fresh) {
+            const mats = looks.paintedFor(k).mats
+            for (const p of frag.pieces) {
+              const mat = mats[p.key]
+              if (!mat) continue
+              const m = new THREE.SkinnedMesh(p.geo, mat)
+              m.bind(r.skeleton, new THREE.Matrix4())
+              group.add(m)
+            }
+            if (frag.fringes.length && !looks.flaps.has(k)) {
+              const flaps = riggedFlaps(
+                frag.fringes.map((f) => {
+                  const at = new THREE.Group()
+                  group.add(at)
+                  return { flaps: f.flaps, look: f.look, parent: at }
+                }),
+              )
+              group.add(...flaps)
+              looks.flaps.set(k, flaps)
+            }
           }
-          if (frag.fringes.length && !looks.flaps.has(k)) {
-            const flaps = riggedFlaps(
-              frag.fringes.map((f) => {
-                const at = new THREE.Group()
-                group.add(at)
-                return { flaps: f.flaps, look: f.look, parent: at }
-              }),
-            )
-            group.add(...flaps)
-            looks.flaps.set(k, flaps)
-          }
+          // the park's night patch has to be on before the first compile (a no-op elsewhere)
+          catchNoche(group, scene)
+          await Promise.race([gl.compileAsync(group, camera, scene).catch(() => {}), new Promise((done) => (timer = setTimeout(done, COMPILE_DEADLINE)))])
+        } catch (e) {
+          if (import.meta.env.DEV) console.warn('Dressed: precompile failed, the outfit swaps in uncompiled', e)
+        } finally {
+          clearTimeout(timer)
+          // the meshes only; the materials and geometries are the look's and the fragment's (the flaps stay with the look)
+          group.clear()
         }
-        // the park's night patch has to be on before the first compile (a no-op elsewhere)
-        catchNoche(group, scene)
-        let timer: ReturnType<typeof setTimeout>
-        await Promise.race([gl.compileAsync(group, camera, scene).catch(() => {}), new Promise((done) => (timer = setTimeout(done, COMPILE_DEADLINE)))])
-        clearTimeout(timer!)
-        // the meshes only; the materials and geometries are the look's and the fragment's (the flaps stay with the look)
-        group.clear()
         for (const [k] of fresh) looks.compiled.add(k)
+        // only a skin that was in this compile; set after the finally so a fault still marks it and the gate doesn't retry
+        if (skinFresh) looks.skin = true
         if (!live) return
       }
       setDrawn({ outfit, parts, skin: sk!.status === 'fulfilled' ? sk!.value : undefined })
@@ -284,7 +305,7 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
     return () => {
       live = false
     }
-  }, [outfit, looks, r, gl, camera, scene])
+  }, [outfit, looks, r, skinMat, gl, camera, scene])
   // until the first outfit is drawn, the pose and body shape follow the one asked for (with nothing on the bones)
   const shown = drawn?.outfit ?? outfit
   // loading: nothing is drawn yet, or a slot asked for isn't (colours and the body shape load nothing, so they never are)
