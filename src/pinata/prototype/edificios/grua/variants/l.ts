@@ -5,9 +5,9 @@
 // (chords, ties, braces, all bars with depth), the walkway and the platforms a see-through grating (the grating paper
 // below) in frames of edge bars, every railing ending in posts, the stair's treads and rails, the trolley and the cab,
 // the trucks on their pads; the plaza's big pale slabs on their own depth layer, the wall and its coping, the bench.
-// Five sheets, no prints.
+// Five sheets (the steel and the paper one mesh), no prints.
 import { mosaicMaterial } from '../../kit/mosaic'
-import { Sheet } from '../../kit/sheet'
+import { Sheet, buildTogether } from '../../kit/sheet'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
 import { PARTS, checkBlueprint } from '../blueprint'
 import { U } from '../info'
@@ -53,10 +53,12 @@ function build(): BuildingBuilt {
   const ground = Object.assign(mosaicMaterial(), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
-  for (const [sheet, material] of [[s.steel, mosaicMaterial()], [s.grating, gratingPaper()], [s.paper, mosaicMaterial()], [s.glass, mosaicMaterial({ mirror: true })], [s.ground, ground]] as const) {
-    if (!sheet.triangles) continue
-    meshes.push({ geometry: sheet.build(), material })
-    triangles += sheet.triangles
+  // (the lattice's steelwork and the paper share the house paper: one mesh)
+  for (const [sheets, material] of [[[s.steel, s.paper], mosaicMaterial()], [[s.grating], gratingPaper()], [[s.glass], mosaicMaterial({ mirror: true })], [[s.ground], ground]] as const) {
+    const geometry = buildTogether(...sheets)
+    if (!geometry) continue
+    meshes.push({ geometry, material })
+    triangles += sheets.reduce((n, sh) => n + sh.triangles, 0)
   }
   return { meshes, triangles }
 }

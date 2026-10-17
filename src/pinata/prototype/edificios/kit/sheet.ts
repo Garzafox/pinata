@@ -4,6 +4,7 @@
 // sheet, and each sheet is one mesh (one draw call). Every vertex also carries the landmark effects' tags
 // (../fx/tag.ts): the part it belongs to and its role (`tag`, `role`).
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FX_PART, FX_ROLE, checkTag, tagAttribute } from '../fx/tag'
 import { ROLES, type Role, type V3 } from './parts'
 import type { Paint } from './paint'
@@ -174,4 +175,20 @@ export class Sheet {
     g.computeBoundingSphere()
     return g
   }
+}
+
+/**
+ * Sheets that share one material, built as one geometry (one draw call instead of one each). Their attributes and types
+ * are the same by construction, so the merge can't come back null; the sheets' normals are per face, so the merged
+ * ones are the same. Not for the layered sheets (a polygonOffset a layer, or a different side or paper): those are
+ * separate materials by design. Returns null when none has a triangle.
+ */
+export function buildTogether(...sheets: Sheet[]) {
+  const built = sheets.filter((s) => s.triangles).map((s) => s.build())
+  if (built.length < 2) return built[0] ?? null
+  const merged = mergeGeometries(built)
+  if (!merged) throw new Error('sheets with the same material did not merge: their attributes differ')
+  for (const g of built) g.dispose()
+  merged.computeBoundingSphere()
+  return merged
 }

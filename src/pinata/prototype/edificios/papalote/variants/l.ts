@@ -6,11 +6,11 @@
 // the grey yard; the white parapets, fin and vents; the skylights' mirror glass under white space-frame members on a
 // triangle grid, on pale stone rims with steel railings; the plazas' concrete squares, the Juegos round's pink paving,
 // blue ring and red drum; the rills and their red rails. The logos are crisp prints (./l/logo). Ten sheets (the house
-// mosaic, the straight grid, the roof sheets, the lawn, four ground layers, the mirror glass) plus the prints: lean, and
+// mosaic and the lawn as one mesh, the straight grid, the roof sheets, four ground layers, the mirror glass) plus the prints: lean, and
 // clean far away, where every tile fades to flat colour.
 import * as THREE from 'three'
 import { mosaicMaterial } from '../../kit/mosaic'
-import { Sheet } from '../../kit/sheet'
+import { Sheet, buildTogether } from '../../kit/sheet'
 import type { BuildingBuilt, BuildingVariant } from '../../types'
 import { PARTS, checkBlueprint } from '../blueprint'
 import { type Sheets, stylePart } from './l/kinds'
@@ -29,24 +29,25 @@ function build(): BuildingBuilt {
   const layer = (k: number) => Object.assign(mosaicMaterial(), { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -4 * k })
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
-  const sheets: [Sheet, THREE.Material][] = [
-    [s.paper, mosaicMaterial()],
+  const sheets: [Sheet[], THREE.Material][] = [
+    // the naves' and the lawn's sheets share the house paper: one mesh
+    [[s.paper, s.lawn], mosaicMaterial()],
     // white concrete and the space frame on the straight grid (the staggered rows made smooth concrete read as stone)
-    [s.panels, mosaicMaterial({ grid: true })],
+    [[s.panels], mosaicMaterial({ grid: true })],
     // the roof sheets are closed slabs: front faces only
-    [s.roof, Object.assign(mosaicMaterial(), { side: THREE.FrontSide })],
-    [s.lawn, mosaicMaterial()],
-    [s.ground1, layer(1)],
-    [s.ground2, layer(2)],
-    [s.ground3, layer(3)],
-    [s.rill, layer(4)],
+    [[s.roof], Object.assign(mosaicMaterial(), { side: THREE.FrontSide })],
+    [[s.ground1], layer(1)],
+    [[s.ground2], layer(2)],
+    [[s.ground3], layer(3)],
+    [[s.rill], layer(4)],
     // glass with nothing modelled behind it (the windows, the monitors, the skylights): the kit's mirror paper
-    [s.glass, mosaicMaterial({ mirror: true })],
+    [[s.glass], mosaicMaterial({ mirror: true })],
   ]
-  for (const [sheet, material] of sheets) {
-    if (!sheet.triangles) continue
-    meshes.push({ geometry: sheet.build(), material })
-    triangles += sheet.triangles
+  for (const [group, material] of sheets) {
+    const geometry = buildTogether(...group)
+    if (!geometry) continue
+    meshes.push({ geometry, material })
+    triangles += group.reduce((n, sh) => n + sh.triangles, 0)
   }
   for (const m of s.extra) {
     meshes.push(m)
