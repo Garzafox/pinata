@@ -21,7 +21,7 @@ import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
 import { glEpoch, useGlEpoch } from '../parque/epoch'
 import { catchNoche } from '../parque/night/material'
-import { addSunShade, castSun } from '../parque/sunShade'
+import { addSunShade, castSun, markSunShade } from '../parque/sunShade'
 import { disposeMeshes } from './dispose'
 import { addFade, addSiteFade, addSwap } from './fade'
 import { buildFar, farMaterial } from './far'
@@ -57,6 +57,9 @@ import { SITE_SLOTS, drawSites, layOutBySite, siteOfParts } from './sites'
 const INTERIOR_NEAR = 100
 const INTERIOR_DROP = isPhone() ? 250 : 600
 const DOOR_NEAR = 40
+/** a turning near mesh (Nave Lewis's globe) is in the painted shadows' map as it stood, so the map is drawn again this
+ *  often (s) while it's shown: a turn in 50 s, so 14° between draws */
+const SPIN_SHADE = 2
 
 /** `o`'s programs linked off the frame (three r186's compile walks invisible objects too, so a hidden group is covered),
  *  or given up on after COMPILE_WAIT: a version shown only once this resolves compiles nothing on its fade frame. The
@@ -189,7 +192,7 @@ export function Landmark({
   // (the GL epoch: a lost context that comes back empties the impostor's atlases, see the effect before the bake)
   const epoch = useGlEpoch()
   const seenEpoch = useRef(epoch)
-  const st = useRef({ gen: 0, f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, mask: -1, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
+  const st = useRef({ gen: 0, f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, mask: -1, showFar: false, showNear: false, spun: 0, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
 
   // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
   // draw), built when the camera or the gardener comes near one of its doors, drawn inside the landmark; while the
@@ -324,6 +327,18 @@ export function Landmark({
   useEffect(() => {
     if (base?.rig) base.rig.uniforms.uFxOrigin.value.copy(at)
   }, [base, at])
+  // the painted shadows' map is drawn again when what the casters draw changes (../parque/sunShade.ts), not on a timer:
+  // the far mesh made, the near version mounted while it's shown (one that mounts hidden shows with its group, in the
+  // frame loop below), and this landmark gone
+  useEffect(() => {
+    if (base) markSunShade()
+  }, [base])
+  useEffect(() => {
+    if (near && nearGroup.current?.visible) markSunShade()
+  }, [near])
+  useEffect(() => markSunShade, [])
+  // (a turning mesh: the globe)
+  const spins = useMemo(() => !!near?.meshes.some((m) => m.spin), [near])
 
   // once the page has settled: the near version, to bake the impostor from
   useEffect(() => {
@@ -606,6 +621,7 @@ export function Landmark({
       if (near && mask !== s.mask) {
         s.mask = mask
         for (const m of near.meshes) drawSites(m.geometry, mask)
+        markSunShade()
       }
     } else {
       if (s.force) s.want = s.force === 'near' && ready ? 1 : 0
@@ -618,9 +634,23 @@ export function Landmark({
     // the far version hands over to the impostor once it's baked
     const sw = s.force === 'far' ? 0 : s.force === 'impostor' ? 1 : imp ? 1 : 0
     swap.value = s.force ? sw : sw > swap.value ? Math.min(sw, swap.value + dt / LOD.SWAP) : Math.max(sw, swap.value - dt / LOD.SWAP)
-    if (farGroup.current) farGroup.current.visible = fLow < 1 && swap.value < 1
+    const showFar = fLow < 1 && swap.value < 1
+    const showNear = s.f > 0
+    if (farGroup.current) farGroup.current.visible = showFar
     if (impGroup.current) impGroup.current.visible = fLow < 1 && swap.value > 0 && !!imp
-    if (nearGroup.current) nearGroup.current.visible = s.f > 0
+    if (nearGroup.current) nearGroup.current.visible = showNear
+    // the painted shadows' map (the casters' depth pass ignores a fade's dither, and the impostor casts nothing): what it
+    // draws changes only when the far or the near version is shown or hidden, at a fade's start and at its end, and with
+    // the site runs above; while the globe turns, every SPIN_SHADE s
+    if (showFar !== s.showFar || showNear !== s.showNear) {
+      s.showFar = showFar
+      s.showNear = showNear
+      markSunShade()
+    }
+    if (spins && showNear && (s.spun += dt) >= SPIN_SHADE) {
+      s.spun = 0
+      markSunShade()
+    }
     base?.rig?.lamps.update()
     // the interior: built near a door, dropped far; the camera in a room cuts the exterior away round the rooms
     if (interior) {

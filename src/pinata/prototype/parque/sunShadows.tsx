@@ -2,15 +2,16 @@
 // up to date each frame: the key light (the scene's shadow-casting directional light, looked up once a second, as
 // sun.tsx does), how strong its painted shadows are (as the ground's: gone under 2°, full by 12°, half by night), its
 // real shadow patch as three is about to draw it, and the square the map covers. The map is redrawn only when the sun
-// has turned a little, the square has stepped on, or a couple of seconds have gone by (a landmark's level swapped), or
-// the WebGL context came back (./epoch.ts: the map was lost with it).
+// has turned a little, the square has stepped on, what the casters draw has changed (markSunShade in ./sunShade.ts: a
+// landmark's level or site swapped, a version mounted, the globe's turn), or the WebGL context came back (./epoch.ts: the
+// map was lost with it).
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms'
 import { isPhone } from '../jardin/quality'
 import { useGlEpoch } from './epoch'
-import { SHADE_EMPTY, SUN_CASTERS, SUN_SHADE } from './sunShade'
+import { SHADE_EMPTY, SUN_CASTERS, SUN_SHADE, takeSunShadeDirty } from './sunShade'
 
 const DEG = Math.PI / 180
 const smooth = (a: number, b: number, x: number) => {
@@ -25,8 +26,7 @@ const STEP = 100
 /** the tallest caster (m: the city's tallest tower is 180 m), and the lowest sun the depth range reaches it at */
 const TOP = 200
 const LOW_SUN = 8 * DEG
-/** redrawn at least this often (s), and when the sun turns more than this (cos of ~0.15°) */
-const EVERY = 2
+/** redrawn when the sun turns more than this (cos of ~0.15°) */
 const TURN = Math.cos(0.15 * DEG)
 
 export function BuildingShadows() {
@@ -63,7 +63,6 @@ export function BuildingShadows() {
   const st = useRef({
     light: null as THREE.DirectionalLight | null,
     looked: 1,
-    since: Infinity,
     key: new THREE.Vector3(),
     side: 0,
     centre: new THREE.Vector3(Infinity, 0, 0),
@@ -81,14 +80,12 @@ export function BuildingShadows() {
   useEffect(() => {
     if (epoch === seen.current) return
     seen.current = epoch
-    st.current.since = Infinity
     st.current.side = 0
   }, [epoch])
 
   useFrame((_, dt) => {
     const s = st.current
     s.looked += dt
-    s.since += dt
     if (s.looked > 1 || !s.light) {
       s.looked = 0
       s.light = null
@@ -129,9 +126,11 @@ export function BuildingShadows() {
     s.want.set(p.x + (fwd.x / flat) * ahead, 0, p.z + (fwd.z / flat) * ahead)
     const moved = s.centre.distanceTo(s.want) > side / 16
     const turned = s.key.dot(key) < TURN
-    if (!(moved || turned || side !== s.side || s.since > EVERY)) return
+    // (not on a timer: redrawing every 2 s whether or not a landmark had changed cost 27-55 calls and 70-127k triangles
+    // each time, standing still; the landmarks say when they change what they draw, so a swap shows within a frame)
+    const changed = takeSunShadeDirty()
+    if (!(moved || turned || side !== s.side || changed)) return
     if (moved || side !== s.side) s.centre.copy(s.want)
-    s.since = 0
     s.side = side
     s.key.copy(key)
 

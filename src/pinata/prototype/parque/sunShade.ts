@@ -24,6 +24,22 @@ export const SUN_CASTERS = 11
 /** puts a caster on the sun's layer (as a mesh's onUpdate, or on an object made by hand) */
 export const castSun = (o: THREE.Object3D) => void o.layers.enable(SUN_CASTERS)
 
+// The casters' map is redrawn when the sun or the view moves on, and when what the casters draw has changed: whoever
+// changes it (a landmark showing or hiding a level or a site, a version mounted or dropped; the park's prisms mounting)
+// calls `markSunShade`, and <BuildingShadows> reads and clears the flag once a frame. The pass is depth only and ignores a
+// fade's dither, so nothing between a fade's ends changes the map.
+let dirty = true
+
+/** what the casters draw has changed: the next frame draws the map again */
+export const markSunShade = () => void (dirty = true)
+
+/** whether it has since the last call (and clears it) */
+export function takeSunShadeDirty() {
+  const was = dirty
+  dirty = false
+  return was
+}
+
 /** a map standing in until the first draw (and with none mounted): depth 1 everywhere, nothing in shadow */
 export const SHADE_EMPTY = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 SHADE_EMPTY.needsUpdate = true

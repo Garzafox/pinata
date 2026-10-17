@@ -10,7 +10,7 @@ import type { HeroKey, ParkData } from './data/types'
 import type { Ring } from './geo'
 import type { Height } from './height'
 import { prism } from './shapes'
-import { addSunShade, castSun } from './sunShade'
+import { addSunShade, castSun, markSunShade } from './sunShade'
 
 export function Buildings({ park, height, placed = [] }: { park: ParkData; height: Height; placed?: readonly HeroKey[] }) {
   const { own, heroes, city, chimneys } = useMemo(() => {
@@ -35,6 +35,8 @@ export function Buildings({ park, height, placed = [] }: { park: ParkData; heigh
     addSunShade(chimneys.material as THREE.Material)
     return { own, heroes, city, chimneys }
   }, [park, height, placed])
+  // (the painted shadows are redrawn when the casters change: these are new ones)
+  useEffect(markSunShade, [own, heroes, city, chimneys])
   useEffect(
     () => () => {
       own.dispose()
