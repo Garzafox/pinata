@@ -1,7 +1,9 @@
 // PROTOTYPE — a finished landmark placed in a bigger world (the park): its chosen style in full (the near version) within
 // reach of the camera, and beyond it an impostor baked from that same near version (./impostor.ts: the building as it
 // looks, tiles, lattices, rails and all, out to the fog). The near version is built once shortly after the page settles
-// to bake it from (a few dozen frames, no hitch), and dropped again if the camera is still far off. Until the impostor
+// to bake it from (a few dozen frames, no hitch), and dropped again if the camera is still far off. Every landmark's
+// near builds and bakes go through the page's two queues (./queue.ts): one build per idle slice and one bake at a time,
+// the nearest landmark first, so the first seconds don't hold the main thread nor 14 scratch targets at once. Until the impostor
 // is ready (and on a phone short of memory, or with ?impostor=0) the geometric far version (./far.ts, from the
 // blueprint, a few thousand triangles in one draw call) stands in, at the old, longer near range. Near and far are
 // swapped at ./landmarks LOD's distances with hysteresis and a short screen-door dither (./fade.ts); the far version
@@ -13,7 +15,7 @@
 // (./nearCache.ts) and is disposed when evicted or unmounted, the rest when dropped or unmounted. A near mesh
 // with a `spin` (the spin contract, ./types.ts: Nave Lewis's globe) turns about its pivot, held at rest while an intro
 // plays; the far version and the impostor keep it at rest (a sculpture a few metres across, past 250 m, on a phone).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
@@ -24,7 +26,7 @@ import { addFade, addSwap } from './fade'
 import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import { hasFx } from './fx/tag'
-import { IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorBox, impostorFits, impostorMaterial } from './impostor'
+import { COMPILE_WAIT, IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorBox, impostorFits, impostorMaterial } from './impostor'
 import { withoutChecks } from './kit/check'
 import type { V3 } from './kit/parts'
 import { LOD, type LandmarkDef, impostorsWanted } from './landmarks'
@@ -37,6 +39,7 @@ import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
+import { queueBake, queueBuild } from './queue'
 
 /** a landmark's interior (./interior) is built when the camera (m, in 3D) or the gardener (in plan) comes this close to
  *  one of its doors, or is in its rooms, and dropped past INTERIOR_DROP from every door (a landmark with no doors:
@@ -51,8 +54,6 @@ import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
 const INTERIOR_NEAR = 100
 const INTERIOR_DROP = isPhone() ? 250 : 600
 const DOOR_NEAR = 40
-/** how long a precompile may take before its version is shown anyway (ms): compileAsync never resolves on a lost context */
-const COMPILE_WAIT = 3000
 
 /** `o`'s programs linked off the frame (three r186's compile walks invisible objects too, so a hidden group is covered),
  *  or given up on after COMPILE_WAIT: a version shown only once this resolves compiles nothing on its fade frame. The
@@ -159,6 +160,8 @@ export function Landmark({
   const canBake = useMemo(() => phone && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, phone, def])
   // (a landmark spread over sites measures its LOD from the nearest one)
   const sites = useMemo(() => (centres ?? [origin]).map((c) => new THREE.Vector3(...c)), [centres, origin])
+  /** the camera's distance to the nearest site (m): the queues' priority, and the LOD's distance */
+  const nearest = useCallback(() => Math.min(...sites.map((c) => camera.position.distanceTo(c))), [sites, camera])
   // (who keeps this landmark's versions in the cache)
   const owner = useRef<CacheOwner>({ key: def.key }).current
   const [base, setBase] = useState<Base | null>(null)
@@ -381,7 +384,12 @@ export function Landmark({
     if (!near || !base?.rig || !canBake || s.baking || s.baked || imp) return
     s.baking = true
     const t0 = performance.now()
-    bakeLandmarkImpostor(gl, near.meshes, { alive: () => s.live })
+    // (one bake at a time, the nearest landmark's first: see ./queue.ts)
+    queueBake({
+      priority: nearest,
+      alive: () => s.live,
+      run: (lane) => bakeLandmarkImpostor(gl, near.meshes, { alive: () => s.live && !lane.abandoned() }),
+    })
       .then((baked) => {
         s.baking = false
         if (!baked) return
@@ -400,25 +408,23 @@ export function Landmark({
           )
         // its program made ready ahead (with the page's lights and fog), so swapping it in doesn't stall a frame
         catchNoche(mesh, scene)
-        return gl
-          .compileAsync(mesh, camera, scene)
-          .catch(() => {})
-          .then(() => {
-            if (!s.live) {
-              mesh.geometry.dispose()
-              material.dispose()
-              baked.dispose()
-              return
-            }
-            s.dropAfterBake = true
-            setImp({ mesh, baked })
-          })
+        // (given up on after COMPILE_WAIT: a lost context never resolves it)
+        return compiled(gl, mesh, camera, scene).then(() => {
+          if (!s.live) {
+            mesh.geometry.dispose()
+            material.dispose()
+            baked.dispose()
+            return
+          }
+          s.dropAfterBake = true
+          setImp({ mesh, baked })
+        })
       })
       .catch((e: Error) => {
         s.baking = false
         console.warn(`[landmark ${def.key}] the impostor failed: ${e.message}`)
       })
-  }, [near, base, canBake, gl, scene, camera, coverage, lod, swap, def, imp])
+  }, [near, base, canBake, gl, scene, camera, coverage, lod, swap, def, imp, nearest])
   useEffect(() => {
     if (imp?.dead) return void setImp(null)
     return () => {
@@ -438,30 +444,34 @@ export function Landmark({
     def
       .variant()
       .then((variant) => {
-        // (off the frame that asked)
-        setTimeout(() => {
-          if (!s.live) return
-          const t0 = performance.now()
-          const hit = nearCache.take<BuildingBuilt>(owner, 'near', variant)
-          if (hit) {
-            if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: from the cache, ${Math.round(hit.triangles)} triangles`)
-            s.has = true
-            setNear(hit)
+        // (queued, off the frame that asked: one near build per idle slice for the whole page, nearest first; a desktop's
+        // `whole` landmark, Horno 3, stands in full from the first view, and a dev `force` is looked at now: they don't wait)
+        queueBuild({
+          priority: () => (whole || s.force === 'near' ? -Infinity : nearest()),
+          alive: () => s.live,
+          run: () => {
+            const t0 = performance.now()
+            const hit = nearCache.take<BuildingBuilt>(owner, 'near', variant)
+            if (hit) {
+              if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: from the cache, ${Math.round(hit.triangles)} triangles`)
+              s.has = true
+              setNear(hit)
+              s.building = false
+              return
+            }
+            try {
+              // (its blueprint is checked on its stage and in blueprints.test.ts, not on every near build in the park)
+              const built = withoutChecks(() => variant.build())
+              madeFrom.set(built, variant)
+              if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
+              s.has = true
+              setNear(built)
+            } catch (e) {
+              console.warn(`[landmark ${def.key}] the near version failed: ${(e as Error).message}`)
+            }
             s.building = false
-            return
-          }
-          try {
-            // (its blueprint is checked on its stage and in blueprints.test.ts, not on every near build in the park)
-            const built = withoutChecks(() => variant.build())
-            madeFrom.set(built, variant)
-            if (import.meta.env.DEV) console.info(`[landmark ${def.key}] near: ${Math.round(built.triangles)} triangles in ${built.meshes.length} meshes, built in ${Math.round(performance.now() - t0)} ms`)
-            s.has = true
-            setNear(built)
-          } catch (e) {
-            console.warn(`[landmark ${def.key}] the near version failed: ${(e as Error).message}`)
-          }
-          s.building = false
-        }, 0)
+          },
+        })
       })
       .catch((e: Error) => {
         s.building = false
@@ -472,7 +482,7 @@ export function Landmark({
   useFrame((_, raw) => {
     const s = st.current
     const dt = Math.min(raw, 0.1)
-    const d = Math.min(...sites.map((c) => camera.position.distanceTo(c)))
+    const d = nearest()
     const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : LOD.NEAR
     if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking))) build()
     // (the near version built for the bake, not wanted here yet; `patched` goes with it, or React state keeps the dropped

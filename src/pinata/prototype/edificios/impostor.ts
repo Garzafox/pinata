@@ -86,6 +86,9 @@ const MISS = 0.35
 const CROSS = 2.5
 /** the multisampled scratch's height (px): shelves are baked in strips of about this */
 const STRIP = 256
+/** how long a compile may take before its result is shown (or the bake goes on) anyway, ms: compileAsync never resolves
+ *  on a lost context, and a bake waiting for it would hold the landmarks' bake queue (./queue.ts) for good */
+export const COMPILE_WAIT = 3000
 
 // ── the plan ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -462,7 +465,9 @@ export async function bakeLandmarkImpostor(gl: THREE.WebGLRenderer, meshes: read
   const compiling = Promise.all([gl.compileAsync(scenes[0]!.scene, scenes[0]!.cam), gl.compileAsync(copyScene, copyCam)]).catch(() => {})
   restore()
   stalls.push(performance.now() - t0)
-  await compiling
+  let giveUp = 0
+  await Promise.race([compiling, new Promise<void>((r) => void (giveUp = window.setTimeout(r, COMPILE_WAIT)))])
+  window.clearTimeout(giveUp)
   const night = CIELO.uniforms.uNight
   const look = CIELO.uniforms.uLook
   try {
