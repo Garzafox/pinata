@@ -54,8 +54,9 @@ export interface Spin {
 
 export interface BuildingBuilt {
   /** the parts, drawn as they are; built at the origin (the building's centre), ground at y = 0, north −z, east +x;
-   *  a mesh with `spin` turns (the spin contract above) */
-  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material; spin?: Spin }[]
+   *  a mesh with `spin` turns (the spin contract above); `shadow: false` makes one cast no shadow, real or painted (a
+   *  printed sign: kit/sign.ts sets it); left out, the park decides from the geometry (./shadow.ts) */
+  meshes: { geometry: THREE.BufferGeometry; material: THREE.Material; spin?: Spin; shadow?: boolean }[]
   triangles: number
 }
 

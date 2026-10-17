@@ -40,6 +40,7 @@ import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
+import { castsShadow } from './shadow'
 import { queueBake, queueBuild, resetBakes } from './queue'
 import { SITE_SLOTS, drawSites, layOutBySite, siteOfParts } from './sites'
 
@@ -663,8 +664,9 @@ export function Landmark({
       if (inside !== s.inside) {
         s.inside = inside
         if (cuts) cuts.inside.value = inside ? 1 : 0
-        // (no exterior shadow over the rooms while inside: the interior is lit as it is on the stage)
-        nearGroup.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = !inside)))
+        // (no exterior shadow over the rooms while inside: the interior is lit as it is on the stage; the meshes that cast
+        // none, see ./shadow.ts, stay as they were)
+        nearGroup.current?.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = !inside && !o.userData.shadowless)))
       }
     }
     // the turning meshes hold at rest while an intro plays (the rig's mode), and pick up from there
@@ -702,6 +704,8 @@ export function Landmark({
 
   // (a mesh drawn in groups has a material array: its one material, whichever group)
   const drawn = useMemo(() => (sited && near ? near.meshes.map((m) => [m.material]) : null), [sited, near])
+  // (the signs' prints and the sheets laid on the ground cast no shadow, real or painted: ./shadow.ts)
+  const casts = useMemo(() => near?.meshes.map(castsShadow) ?? [], [near])
   return (
     <group position={at} userData={{ perf: 'landmark' }}>
       <group ref={farGroup}>{base && <primitive object={base.far} />}</group>
@@ -715,7 +719,16 @@ export function Landmark({
               <mesh geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
             </Spinning>
           ) : (
-            <mesh key={k} geometry={m.geometry} material={drawn?.[k] ?? m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
+            <mesh
+              key={k}
+              geometry={m.geometry}
+              material={drawn?.[k] ?? m.material}
+              castShadow={casts[k]}
+              receiveShadow
+              raycast={() => null}
+              onUpdate={casts[k] ? castSun : undefined}
+              userData={casts[k] ? undefined : { shadowless: true }}
+            />
           ),
         )}
         {near && base?.rig?.lamps.group && <primitive object={base.rig.lamps.group} />}

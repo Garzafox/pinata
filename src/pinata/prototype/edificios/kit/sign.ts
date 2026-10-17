@@ -90,5 +90,6 @@ export function signFace(s: SignPrint & { at: [number, number, number]; yaw: num
     map: signTexture(s), roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     ...(clear ? { transparent: true, alphaTest: 0.35 } : {}),
   })
-  return { geometry, material }
+  // (a print on a wall casts no shadow of its own: the wall's covers it)
+  return { geometry, material, shadow: false }
 }
