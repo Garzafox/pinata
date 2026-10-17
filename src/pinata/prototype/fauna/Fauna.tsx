@@ -11,6 +11,7 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { isFood } from '../mundo/items'
 import type { Hideable } from '../paper/hidden'
+import { fadeTiles } from '../paper/tileFade'
 import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
@@ -187,11 +188,10 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const lastShown = useRef(-Infinity)
   const mounted = useRef(false)
   const anim = useMemo<Hideable>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
-  // its level by distance, and its tile paper patched for it, before the programs are made (the frames run in this order);
-  // the body group holds only the model (Stars and the label are shared)
+  // its level by distance; the body group holds only the model (Stars and the label are shared)
   usePinataLod(body, wild.kind, anim)
-  // the model's programs are made while it's hidden
-  const ready = usePrecompile(body)
+  // the model's programs are made while it's hidden, its tile paper patched for the levels first (tileFade)
+  const ready = usePrecompile(body, fadeTiles)
   useFrame(({ camera, clock }) => {
     const g = group.current
     if (!g) return

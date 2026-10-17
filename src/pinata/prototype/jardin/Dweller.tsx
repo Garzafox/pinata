@@ -14,6 +14,7 @@ import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { usePrecompile } from '../fauna/precompile'
 import type { Mood } from '../mundo/dwellers'
 import type { Hideable } from '../paper/hidden'
+import { fadeTiles } from '../paper/tileFade'
 import type { Facts } from './facts'
 import type { GardenerState } from './gardener'
 import { DWELLERS, type Want, met } from './species'
@@ -121,11 +122,11 @@ export function Dweller({
   const [html, setHtml] = useState(false)
   const lastSeen = useRef(-Infinity)
   const mounted = useRef(false)
-  // its level by distance, and its tile paper patched for it, before its programs are made (the frames run in this order);
-  // they are made while it's hidden, so the first one of a kind shows without a hitch
+  // its level by distance; its programs are made while it's hidden (its tile paper patched for the levels first, tileFade),
+  // so the first one of a kind shows without a hitch
   const model = useRef<THREE.Group>(null)
   usePinataLod(model, kind, anim)
-  const ready = usePrecompile(model)
+  const ready = usePrecompile(model, fadeTiles)
   useEffect(() => () => void where.delete(id), [where, id])
 
   useFrame(({ camera, clock }, raw) => {

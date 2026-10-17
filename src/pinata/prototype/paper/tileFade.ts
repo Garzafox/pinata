@@ -25,10 +25,26 @@ const swap = (src: string, from: string, to: string, missing: string[]) => {
 /** a faded material's own tile height (model units), read off its uniforms: `userData.tileFade.tileH` */
 export const tileHeightOf = (m: THREE.Material) => (m.userData.tileFade as { tileH: number } | undefined)?.tileH
 
+/** a faded material's programs with and without the fade, for the dev door's 'today' (fauna/lod.ts) */
+const programs = new WeakMap<THREE.Material, { plain: Pick<THREE.Material, 'onBeforeCompile' | 'customProgramCacheKey'>; faded: Pick<THREE.Material, 'onBeforeCompile' | 'customProgramCacheKey'> }>()
+
+/** dev only: a faded material back as it was built (`on` false) or faded again; it compiles the other program once. Needs
+ * fadeTiles to have patched it; anything else is left alone. */
+export function setTileFade(m: THREE.Material, on: boolean) {
+  const p = programs.get(m)
+  if (!p) return
+  const to = on ? p.faded : p.plain
+  if (m.onBeforeCompile === to.onBeforeCompile) return
+  m.onBeforeCompile = to.onBeforeCompile
+  m.customProgramCacheKey = to.customProgramCacheKey
+  m.needsUpdate = true
+}
+
 /**
  * Fades a tile-mosaic material's per-tile detail to the tile's average by the tile's size on screen (see above); anything
  * else is handed back as it is. The material's own onBeforeCompile (the conejo's open mouth, the flat mouths) runs first,
- * and its program key gets '-fade'. Call it before the material's first compile, or it compiles twice.
+ * and its program key gets '-fade'. Call it before the material's first compile, or it compiles twice (usePrecompile's
+ * `prepare`, fauna/precompile.ts).
  */
 export function fadeTiles<M extends THREE.Material>(m: M): M {
   if (m.userData.tileFade || !isTiled(m)) return m
@@ -44,6 +60,7 @@ export function fadeTiles<M extends THREE.Material>(m: M): M {
   }
   if (!stand.uniforms.uTile) return m
   m.userData.tileFade = { tileH: stand.uniforms.uTile.value.y }
+  const plain = { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey }
   m.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer)
     // a stand-in shader: nothing to patch
@@ -81,6 +98,7 @@ export function fadeTiles<M extends THREE.Material>(m: M): M {
     shader.fragmentShader = f
   }
   m.customProgramCacheKey = () => `${key()}-fade`
+  if (import.meta.env.DEV) programs.set(m, { plain, faded: { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey } })
   m.needsUpdate = true
   return m
 }

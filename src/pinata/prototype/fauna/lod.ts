@@ -17,7 +17,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { LodGroup } from '../paper/lods'
 import type { Hideable } from '../paper/hidden'
-import { K_PX, fadeTiles, tileHeightOf } from '../paper/tileFade'
+import { K_PX, setTileFade, tileHeightOf } from '../paper/tileFade'
 import type { PinataKey } from './pinatas'
 
 /** m from the camera before which a piñata is always at full detail */
@@ -47,10 +47,14 @@ interface Part {
 
 /** one piñata's level, for the dev door */
 interface Live {
+  /** the same piñata for as long as it lives, whatever moves (the shot script follows one) */
+  id: number
   kind: PinataKey
   level: number
   /** m from the camera, -1 while it isn't being drawn at a level (hidden) */
   dist: number
+  /** the outline flaps' size, 1 as built, 0 hidden */
+  flaps: number
   pos: THREE.Vector3
   /** the model's turn about y (rad) */
   yaw: number
@@ -92,25 +96,39 @@ function levelsOf(src: THREE.BufferGeometry): THREE.BufferGeometry[] {
 }
 
 const live = new Set<Live>()
+let nextId = 1
 
 /** dev only: `window.__pinataLod.force` = 0, 1 or 2 pins every piñata's level (the fades snap instead of easing), null lets
- * distance decide; `solo` = a kind hides every other kind's model (one in front of another spoils a shot); `list()` says
- * where each is, for the shot script (scripts/pinata/lod-shots.mjs) */
+ * distance decide; `snap` makes the flaps' fade take its target at once with the level left to distance (a frozen world has
+ * no time to ease in); `flaps` pins the flaps' size; `today` draws the piñatas as they were before the levels (level 0, the tiles whole, the glints and
+ * the flaps as built), for the side-by-side; `solo` = a kind hides every other kind's model (one in front of another spoils
+ * a shot); `only` = one piñata's id; `list()` says where each is, for the shot script (scripts/pinata/lod-shots.mjs) */
 const door = {
   force: null as 0 | 1 | 2 | null,
+  snap: false,
+  /** 0 or 1 pins the outline flaps hidden or shown whatever the level (the pop-alone pairs of the shot script) */
+  flaps: null as 0 | 1 | null,
+  today: false,
   solo: null as PinataKey | null,
-  list: () => [...live].filter((l) => l.dist >= 0).map((l) => ({ kind: l.kind, level: l.level, dist: l.dist, pos: l.pos.toArray(), yaw: l.yaw })),
+  /** only the piñata with this id is drawn (null: all), to count one's triangles */
+  only: null as number | null,
+  list: () => [...live].filter((l) => l.dist >= 0).map((l) => ({ id: l.id, kind: l.kind, level: l.level, dist: l.dist, flaps: l.flaps, pos: l.pos.toArray(), yaw: l.yaw })),
 }
 if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __pinataLod: typeof door }).__pinataLod = door
 
 const materialsOf = (o: THREE.Mesh): THREE.Material[] => (Array.isArray(o.material) ? o.material : [o.material])
+/** a part's source level `level` (1, 2) to draw: the last it has when it was baked with fewer, the source itself with none */
+const levelFor = (src: THREE.BufferGeometry, level: number) => {
+  const set = levelsOf(src)
+  return set[Math.min(level, set.length) - 1] ?? src
+}
 const camPos = new THREE.Vector3()
 const from = new THREE.Vector3()
 
 /**
- * Draws the piñata under `ref` at the level its distance calls for (see above). Call it BEFORE usePrecompile: the hook
- * patches the tile materials as they arrive (their program changes with the fade, which has to be in before the first
- * compile or each kind compiles twice), and same-priority frames run in the order they were subscribed in. `anim.hidden`
+ * Draws the piñata under `ref` at the level its distance calls for (see above). The tile materials are patched by
+ * usePrecompile(ref, fadeTiles), which does it before their first compile (the program changes with the fade, or each kind
+ * would compile twice); this hook gathers them by their `userData.tileFade` as they arrive. `anim.hidden`
  * (paper/hidden.ts) skips the choice; the scan for what the model is made of goes on while it settles, like precompile's.
  */
 export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: PinataKey, anim: Hideable): void {
@@ -127,7 +145,8 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     quiet: 0,
     mountedAt: -1,
     checked: 0,
-    live: { kind, level: 0, dist: -1, pos: new THREE.Vector3(), yaw: 0 } as Live,
+    today: false,
+    live: { id: nextId++, kind, level: 0, dist: -1, flaps: 1, pos: new THREE.Vector3(), yaw: 0 } as Live,
   })
   useEffect(() => {
     const l = st.current.live
@@ -138,7 +157,7 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     const s = st.current
     const group = ref.current
     if (!group) return
-    if (import.meta.env.DEV) group.visible = door.solo === null || door.solo === kind
+    if (import.meta.env.DEV) group.visible = (door.solo === null || door.solo === kind) && (door.only === null || door.only === s.live.id)
     const now = performance.now()
     if (s.mountedAt < 0) s.mountedAt = now
     // what the model is made of, as it arrives
@@ -161,10 +180,15 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
           fresh = true
         }
         for (const m of materialsOf(mesh)) {
+          // (the tile patch is put on by usePrecompile, a frame after the material is first seen: gathered when it shows)
+          if (m.userData.tileFade && !s.tiles.includes(m)) {
+            s.tiles.push(m)
+            if (s.today) setTileFade(m, false)
+            fresh = true
+          }
           if (s.seen.has(m)) continue
           s.seen.add(m)
           fresh = true
-          if (fadeTiles(m).userData.tileFade) s.tiles.push(m)
           if (m.userData.glint) s.glints.push(m.userData.glint as { value: number })
         }
       })
@@ -183,19 +207,35 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     const dist = cam.getWorldPosition(camPos).distanceTo(from)
     // px per m at 1 m, at the canvas's largest pixel ratio (viewport.initialDpr: the Canvas's `dpr` clamp)
     const px = (size.height * viewport.initialDpr) / 2 / Math.tan((cam.fov * Math.PI) / 360)
-    const scale = s.parts[0]!.mesh.matrixWorld.getMaxScaleOnAxis()
-    let level = door.force
+    // the side-by-side's 'today': level 0, the tiles whole (their program is swapped back, which compiles once)
+    if (door.today !== s.today) {
+      s.today = door.today
+      for (const m of s.tiles) setTileFade(m, !s.today)
+    }
+    let level = s.today ? 0 : door.force
     if (level === null) {
-      const err = (i: number) => Math.max(...s.parts.map((p) => (p.src.userData.lodErrors as number[])[i] ?? 0)) * scale * px
-      const tile = Math.max(0, ...s.tiles.map((m) => tileHeightOf(m) ?? 0)) * scale * px
-      const mid = Math.max(MID_FROM, err(0) / MID_PX)
-      const far = Math.max(mid, err(1) / FAR_PX, tile / K_PX[0])
+      // the errors and the tile's height are in model units: each part's own scale takes them to metres (a part under a
+      // group of another scale), the largest of them decides
+      let e0 = 0
+      let e1 = 0
+      let k = 0
+      for (const p of s.parts) {
+        const sc = p.mesh.matrixWorld.getMaxScaleOnAxis()
+        const errs = (p.src.userData.lodErrors as number[] | undefined) ?? []
+        e0 = Math.max(e0, (errs[0] ?? 0) * sc)
+        e1 = Math.max(e1, (errs[Math.min(1, errs.length - 1)] ?? 0) * sc)
+        k = Math.max(k, sc)
+      }
+      let th = 0
+      for (const m of s.tiles) th = Math.max(th, tileHeightOf(m) ?? 0)
+      const mid = Math.max(MID_FROM, (e0 * px) / MID_PX)
+      const far = Math.max(mid, (e1 * px) / FAR_PX, (th * k * px) / K_PX[0])
       level = dist >= far * (s.level >= 2 ? BACK : 1) ? 2 : dist >= mid * (s.level >= 1 ? BACK : 1) ? 1 : 0
     }
     s.level = level
     if (s.applied !== level) {
       s.applied = level
-      for (const p of s.parts) p.mesh.geometry = level === 0 ? p.src : levelsOf(p.src)[level - 1]!
+      for (const p of s.parts) p.mesh.geometry = level === 0 ? p.src : levelFor(p.src, level)
     }
     const l = s.live
     l.level = level
@@ -203,15 +243,17 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     l.pos.copy(from)
     l.yaw = Math.atan2(-e[2]!, e[0]!)
     // the glints fade out with distance, the outline flaps shrink away once the piñata is far (and are hidden: a draw less)
-    const glint = 1 - THREE.MathUtils.smoothstep(dist, GLINT[0], GLINT[1])
+    const glint = s.today ? 1 : 1 - THREE.MathUtils.smoothstep(dist, GLINT[0], GLINT[1])
     for (const g of s.glints) g.value = glint
-    s.flapsOff = door.force !== null ? level === 2 : level === 2 && dist >= FLAPS_FROM * (s.flapsOff ? BACK : 1)
-    const target = s.flapsOff ? 0 : 1
+    const hard = door.force !== null || door.snap || door.flaps !== null || s.today
+    s.flapsOff = !s.today && (door.force !== null ? level === 2 : level === 2 && dist >= FLAPS_FROM * (s.flapsOff ? BACK : 1))
+    const target = door.flaps ?? (s.flapsOff ? 0 : 1)
     const was = s.fade
-    s.fade = door.force !== null ? target : was + Math.sign(target - was) * Math.min(Math.abs(target - was), Math.min(dt, 0.1) / FLAPS_SECS)
+    s.fade = hard ? target : was + Math.sign(target - was) * Math.min(Math.abs(target - was), Math.min(dt, 0.1) / FLAPS_SECS)
     for (const f of s.flaps) {
       ;(f.userData.flapFade as { value: number }).value = s.fade
       f.visible = s.fade > 0
     }
+    l.flaps = s.fade
   })
 }

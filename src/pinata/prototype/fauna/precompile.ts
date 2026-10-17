@@ -29,10 +29,13 @@ function materialsOf(o: THREE.Object3D): THREE.Material[] {
  * frames; or DEADLINE ms after its first mesh; or GIVE_UP ms after mount if it never gets one. Materials that arrive
  * after the latch are still compiled but never hide the piñata again, so it can't flicker.
  *
+ * `prepare` runs on each new material before the night patch and the compile, so a change to its program (tileFade's) is
+ * in the program being compiled: made on a timer of its own, it could land a frame later and throw that compile away.
+ *
  * three's compile() walks invisible objects, so a model hidden by its owner is compiled all the same. A program already
  * linked resolves on its first check, so the later instances of a kind latch within SETTLE frames.
  */
-export function usePrecompile(ref: React.RefObject<THREE.Object3D | null>): () => boolean {
+export function usePrecompile(ref: React.RefObject<THREE.Object3D | null>, prepare?: (m: THREE.Material) => void): () => boolean {
   const gl = useThree((s) => s.gl)
   const st = useRef({ seen: new WeakSet<THREE.Material>(), drop: [] as (() => void)[], pending: 0, firstMesh: null as number | null, quiet: 0, latched: false, mountedAt: -1, checked: 0 })
   const ready = useRef(() => st.current.latched).current
@@ -54,6 +57,7 @@ export function usePrecompile(ref: React.RefObject<THREE.Object3D | null>): () =
         if (!s.seen.has(m)) {
           s.seen.add(m)
           fresh = true
+          prepare?.(m)
           // a disposed material that is used again (StrictMode's effect cycle does it in dev) has lost its program
           if (!s.latched) {
             const lost = () => s.seen.delete(m)
