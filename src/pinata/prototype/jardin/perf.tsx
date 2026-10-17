@@ -323,7 +323,7 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
                   setTick((t) => t + 1)
                 }}
               />{' '}
-              30 fps when unfocused
+              ~30 fps when unfocused
             </label>
           )}
         </>
