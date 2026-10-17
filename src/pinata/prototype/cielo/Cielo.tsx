@@ -15,6 +15,16 @@ import { CIELO, type NightLook } from './uniforms'
 /** true while the sky's clock moves the sun by itself (a running DayClock or a dusk/dawn tween); the park's frame pacer reads it */
 export const skyClock = { live: false }
 
+/** the shadow map's resolution when the caller names none: 2048, or ?shadow=<px> (1024, 1536, 2048 or 4096). Phones draw the
+ *  desktop's 2048² map, ~33.5 MB with its unused colour target; 1536 saves 14–25 MB, but thin casters (lamp posts, rails) may
+ *  crawl at dusk, so it stays opt-in until the phone shots are approved */
+const SHADOW_SIZES = [1024, 1536, 2048, 4096]
+function shadowMapFromUrl() {
+  if (typeof location === 'undefined') return 2048
+  const px = Number(new URLSearchParams(location.search).get('shadow'))
+  return SHADOW_SIZES.includes(px) ? px : 2048
+}
+
 export interface CieloProps {
   /** the shadow patch goes with this (the gardener, or a fixed point) */
   follow: { pos: THREE.Vector3 }
@@ -25,14 +35,14 @@ export interface CieloProps {
   /** the half-size of the shadow patch round `follow`, metres (the park's 30 by default): a stage can widen it to take in a
    *  whole landmark */
   shadowSize?: number
-  /** the shadow map's resolution (2048 by default; a wide patch wants 4096 to stay sharp) */
+  /** the shadow map's resolution (2048 by default, or ?shadow=; a wide patch wants 4096 to stay sharp) */
   shadowMapSize?: number
   /** the fog's near and far, metres (the park's by default) */
   fogNear?: number
   fogFar?: number
 }
 
-export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shadowSize = 30, shadowMapSize = 2048, fogNear = 160, fogFar = 1300 }: CieloProps) {
+export function Cielo({ follow, shadows = true, time = 12, look = 'photo', shadowSize = 30, shadowMapSize = shadowMapFromUrl(), fogNear = 160, fogFar = 1300 }: CieloProps) {
   const scene = useThree((st) => st.scene)
   const camera = useThree((st) => st.camera)
   const gl = useThree((st) => st.gl)
