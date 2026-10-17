@@ -61,6 +61,57 @@ export function estimateHz(intervals: readonly number[]): number {
   return RATES.find((r) => Math.abs(hz - r) / r < 0.04) ?? Math.round(hz)
 }
 
+const RING = 60
+
+/**
+ * Keeps the refresh rate up to date from the rAF intervals, which are vsync intervals in every mode (the pacer's own rAF
+ * fires on every vsync, drawn or not). The ring is the last RING intervals; once a second of them has gone by the rate is
+ * estimated again. The first estimate is adopted as it is, a change only when two in a row agree, so one busy second (a
+ * landmark build, a compile) doesn't flip it, and a window dragged from a 120 Hz panel to a 75 Hz monitor follows in
+ * about two seconds instead of staying capped at 37.5 fps.
+ */
+export class HzTracker {
+  private readonly ring: number[] = []
+  private head = 0
+  private acc = 0
+  private seen = 0
+  private candidate = 0
+  private current = 0
+  /** the adopted rate; 0 until the first second of vsyncs has been measured */
+  get hz() {
+    return this.current
+  }
+  /** one rAF interval in ms; true when the adopted rate changed */
+  push(ms: number): boolean {
+    if (!(ms > 0) || !Number.isFinite(ms)) return false
+    if (this.ring.length < RING) this.ring.push(ms)
+    else {
+      this.ring[this.head] = ms
+      this.head = (this.head + 1) % RING
+    }
+    this.acc += ms
+    this.seen++
+    if (this.acc < 1000 || this.seen < RING / 3) return false
+    this.acc = 0
+    const hz = estimateHz(this.ring)
+    if (!this.current) {
+      this.current = hz
+      return true
+    }
+    if (hz === this.current) {
+      this.candidate = 0
+      return false
+    }
+    if (hz !== this.candidate) {
+      this.candidate = hz
+      return false
+    }
+    this.current = hz
+    this.candidate = 0
+    return true
+  }
+}
+
 /** idle once nothing has happened for `after` ms; a running clock or tween (or the bench) keeps it awake */
 export class Idler {
   private last: number

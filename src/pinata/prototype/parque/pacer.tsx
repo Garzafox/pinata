@@ -10,11 +10,11 @@
 // the next frame a delta of "now" and setFrameloop zeroes elapsedTime, so neither is used: see enterManual and
 // leaveManual in pace.ts. advance() writes the timestamp it is given over the clock's elapsedTime and the delta is the
 // difference, which is why the timestamp is the clock's elapsedTime plus the real time since the last drawn frame.
-import { advance, invalidate, useFrame, useThree } from '@react-three/fiber'
+import { advance, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { skyClock } from '../cielo/Cielo'
-import { Every, Idler, type PaceMode, enterManual, estimateHz, leaveManual, loadUnfocused, manualTime, pacing, plan } from './pace'
+import { Every, HzTracker, Idler, type PaceMode, enterManual, leaveManual, loadUnfocused, manualTime, pacing, plan } from './pace'
 
 export { pacing } from './pace'
 
@@ -24,7 +24,6 @@ interface PacerDoor {
   state?: { hz: number; n: number; mode: string }
 }
 
-const MEASURE_MS = 1000
 /** a camera that moved less than this (summed over position, rotation and zoom) is standing still: the orbit's damping coast ends in dust */
 const MOVED = 1e-5
 const WAKE: (keyof WindowEventMap)[] = ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'resize', 'focus']
@@ -47,16 +46,23 @@ export function Pacer() {
 
     const idler = new Idler(performance.now())
     const every = new Every()
-    const intervals: number[] = []
+    const tracker = new HzTracker()
     let hz = 0
     let manual = false
     let n = 1
     let lastDrawn = 0
     let lastTick = 0
-    let t0 = 0
+    let shownMode: PaceMode | '' = ''
+    let shownN = 0
+    let shownHz = 0
     let raf = 0
 
+    // every vsync evaluates, so this writes only when the mode, n or the rate changed
     const publish = (mode: PaceMode) => {
+      if (mode === shownMode && n === shownN && hz === shownHz) return
+      shownMode = mode
+      shownN = n
+      shownHz = hz
       pacing.mode = mode
       pacing.fps = hz / n
       if (dev) dev.state = { hz, n, mode }
@@ -74,10 +80,9 @@ export function Pacer() {
     const leave = () => {
       if (!manual) return
       manual = false
-      const st = get()
+      // the clock first: set() itself restarts R3F's loop, through its store subscription, and its first frame reads the clock
+      leaveManual(get().clock, lastDrawn)
       set({ frameloop: 'always' })
-      leaveManual(st.clock, lastDrawn)
-      invalidate(st)
     }
     /** the mode for this vsync; enters or leaves the manual frames when it needs to */
     const evaluate = (now: number) => {
@@ -90,22 +95,18 @@ export function Pacer() {
     }
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      if (!hz) {
-        // the refresh rate, from the first second of vsyncs
-        if (lastTick) intervals.push(now - lastTick)
-        lastTick = now
-        t0 ||= now
-        if (now - t0 >= MEASURE_MS) {
-          hz = estimateHz(intervals)
-          publish('full')
-        }
-        return
-      }
+      // the refresh rate, measured on every vsync of the session: a window moves between screens
+      if (lastTick) tracker.push(now - lastTick)
+      lastTick = now
+      hz = tracker.hz
+      if (!hz) return
       evaluate(now)
       if (manual && every.tick(n)) {
         const st = get()
-        advance(manualTime(st.clock.elapsedTime, now, lastDrawn), true, st)
+        const t = manualTime(st.clock.elapsedTime, now, lastDrawn)
+        // before advance(): a camera that moves in this frame wakes the loop from inside it, and leave() needs this frame's time
         lastDrawn = now
+        advance(t, true, st)
       }
     }
     raf = requestAnimationFrame(tick)

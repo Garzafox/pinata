@@ -106,6 +106,7 @@ export function PerfProbe({ perf }: { perf: PerfRef }) {
     if (pacing.mode !== mode.current) {
       mode.current = pacing.mode
       f.length = 0
+      since.current = 0
       return
     }
     f.push(ms)
@@ -184,7 +185,7 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
       </button>
     )
   const phone = isPhone()
-  // (a cap or the idle rate is the reason for a low fps, so it is named instead of marked: 25 · idle)
+  // (a cap or the idle rate is the reason for a low fps, so it is named and judged against its own target: 25 · idle is fine, 40 · capped is red)
   const paced = pacing.mounted && pacing.mode !== 'full'
   const used = p && p.gpuBytes !== null ? p.gpuBytes + (p.canvasBytes ?? 0) + (p.heapBytes ?? 0) : null
   return (
@@ -199,7 +200,7 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
         <>
           <dl>
             <dt>fps</dt>
-            <dd data-bad={p.fps < 50 && !paced}>
+            <dd data-bad={paced ? p.fps < pacing.fps * 0.85 : p.fps < 50}>
               {fmt(p.fps)}
               {paced && ` · ${pacing.mode}`}
             </dd>
