@@ -19,15 +19,27 @@ export const SPOT_COLOURS: Record<SpotKind, string> = {
 }
 
 export function SpotMarkers({ spots, show, gardener, active, onPrompt }: { spots: readonly Spot[]; show: boolean; gardener: GardenerState; active: boolean; onPrompt: (text: string) => void }) {
-  const geo = useMemo(() => new THREE.OctahedronGeometry(0.22, 0).scale(1, 1.5, 1), [])
-  const mats = useMemo(() => Object.fromEntries(Object.entries(SPOT_COLOURS).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c })])) as unknown as Record<SpotKind, THREE.Material>, [])
+  /** one draw call for every marker (17-34 meshes before): a per-instance colour, a matrix turned each frame */
+  const markers = useMemo(() => {
+    const geo = new THREE.OctahedronGeometry(0.22, 0).scale(1, 1.5, 1)
+    // white base: the instance colour multiplies it, and `new THREE.Color(hex)` is what the per-kind materials took
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(spots.length, 1))
+    m.count = spots.length
+    spots.forEach((s, i) => m.setColorAt(i, new THREE.Color(SPOT_COLOURS[s.kind])))
+    // the instances sit all over the interior and the bounds are the one diamond's: never cull them
+    m.frustumCulled = false
+    return m
+  }, [spots])
   useEffect(
     () => () => {
-      geo.dispose()
-      for (const m of Object.values(mats)) m.dispose()
+      markers.geometry.dispose()
+      ;(markers.material as THREE.Material).dispose()
+      // the InstancedMesh itself frees its instance matrices and colours (see disposeRiggedFlaps)
+      markers.dispose()
     },
-    [geo, mats],
+    [markers],
   )
+  const turn = useMemo(() => new THREE.Object3D(), [])
   const group = useRef<THREE.Group>(null)
   const near = useRef<Spot | null>(null)
   const shown = useRef('')
@@ -35,7 +47,15 @@ export function SpotMarkers({ spots, show, gardener, active, onPrompt }: { spots
   const used = useRef('')
   useFrame(({ clock }) => {
     const g = group.current
-    if (g) g.children.forEach((m, i) => (m.rotation.y = clock.elapsedTime * 1.5 + i))
+    if (g?.visible) {
+      spots.forEach((s, i) => {
+        turn.position.set(s.at[0], s.at[1] + 2.3, s.at[2])
+        turn.rotation.y = clock.elapsedTime * 1.5 + i
+        turn.updateMatrix()
+        markers.setMatrixAt(i, turn.matrix)
+      })
+      markers.instanceMatrix.needsUpdate = true
+    }
     let best: Spot | null = null
     let bd = Infinity
     if (active)
@@ -64,9 +84,7 @@ export function SpotMarkers({ spots, show, gardener, active, onPrompt }: { spots
   }, [])
   return (
     <group ref={group} visible={show} userData={{ perf: 'spots' }}>
-      {spots.map((s) => (
-        <mesh key={s.id} geometry={geo} material={mats[s.kind]} position={[s.at[0], s.at[1] + 2.3, s.at[2]]} />
-      ))}
+      <primitive object={markers} />
     </group>
   )
 }
