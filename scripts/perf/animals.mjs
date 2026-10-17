@@ -94,7 +94,8 @@ async function count({ route, query }) {
   let seen = 0
   p.on('request', (r) => r.url().includes('__pinata/bake') && (pending++, seen++))
   p.on('requestfinished', (r) => r.url().includes('__pinata/bake') && pending--)
-  p.on('requestfailed', (r) => r.url().includes('__pinata/bake') && (errors.push('bake failed'), pending--))
+  // a recheck after a hot update that got its 304 comes through as failed (net::ERR_ABORTED): not an error
+  p.on('requestfailed', (r) => r.url().includes('__pinata/bake') && (pending--, r.headers()['if-none-match'] || errors.push('bake failed')))
   try {
     await p.addInitScript({ path: GLCOUNT })
     const res = await p.goto(`${BASE}${route}?view=side&freeze=1${query ? '&' + query : ''}`)

@@ -62,13 +62,17 @@ let errors = 0
  */
 async function open(query, scale) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: scale })
+  // the dev server builds a shot's bakes after a browsing page's and before prefetches (scripts/pinata-bake-plugin.ts).
+  // On the bake requests only: on a cross-origin fetch the header would force a CORS preflight
+  await p.route('**/__pinata/bake*', (r) => r.continue({ headers: { ...r.request().headers(), 'x-pinata-bake-priority': 'shoot' } }))
   p.on('pageerror', (e) => (errors++, console.log(query, 'pageerror', e.message)))
   p.on('console', (m) => m.type() === 'error' && (errors++, console.log(query, 'console', m.text().slice(0, 400))))
   let pending = 0
   let seen = 0
   p.on('request', (r) => r.url().includes('__pinata/bake') && (pending++, seen++))
   p.on('requestfinished', (r) => r.url().includes('__pinata/bake') && pending--)
-  p.on('requestfailed', (r) => r.url().includes('__pinata/bake') && (errors++, pending--))
+  // a recheck after a hot update that got its 304 comes through as failed (net::ERR_ABORTED): not an error
+  p.on('requestfailed', (r) => r.url().includes('__pinata/bake') && (pending--, r.headers()['if-none-match'] || errors++))
   await p.addInitScript({ path: GLCOUNT })
   await p.goto(`${BASE}${route}?${query}`)
   // the first load after an edit rebuilds the model on the server (seconds, up to ~20 s for a fine mesh)

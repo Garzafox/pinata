@@ -4,7 +4,8 @@
 // top × bottom, and each dress, × each pair of shoes or barefoot). A bake is cached on disk per arguments and per the
 // sources its builder runs (scripts/pinata-bake-plugin.ts), so an edit to a part, the body or the kit makes them cold
 // again: run this after one. Loads the vestidor modules through Vite, as ./check.mjs does, and asks for each request
-// exactly as the page does (../../src/pinata/prototype/paper/bake.ts: the same args JSON, so the same cache entry).
+// exactly as the page does (../../src/pinata/prototype/paper/bake.ts: the same args JSON, so the same cache entry), but
+// at prefetch priority, so a page someone is browsing meanwhile has its own bakes built first.
 // usage (the dev server running on :3003, or PINATA_URL):
 //   node scripts/vestidor/warm.mjs              3 at a time
 //   node scripts/vestidor/warm.mjs --width 2
@@ -59,7 +60,7 @@ let next = 0
 async function worker() {
   while (next < reqs.length) {
     const argsJson = reqs[next++]
-    const url = `${BASE}/__pinata/bake?name=vestidor&args=${encodeURIComponent(argsJson)}`
+    const url = `${BASE}/__pinata/bake?name=vestidor&args=${encodeURIComponent(argsJson)}&prio=prefetch`
     const t = Date.now()
     let error = null
     try {
