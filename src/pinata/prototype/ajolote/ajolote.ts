@@ -22,6 +22,7 @@
 //             root, longest past the middle, curling back toward the tip, magenta → coral → yellow; see Filament).
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
@@ -1255,6 +1256,16 @@ const FOOT_Y = 0.05
 const FOOT_BIAS = 0.35
 const SPINE_BONES = [1, 2, 4, 5, 6]
 
+/** The simplified body with its mid and far levels (see paper/lods.ts). The mid level pins what buildAjolote's `lock` did
+ * (the smile's ink and the shaded mouth), read back from the body's own attributes. */
+function withLods(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const { ink, inkLine, shade } = geo.attributes as Record<string, THREE.BufferAttribute>
+  const lock = new Uint8Array(geo.attributes.position!.count)
+  for (let i = 0; i < lock.length; i++)
+    lock[i] = ink!.getX(i) < INK_KEEP || Math.hypot(inkLine!.getX(i), inkLine!.getY(i), inkLine!.getZ(i)) < INK_KEEP || shade!.getX(i) < 0.999 ? 1 : 0
+  return addLods(geo, LODS, lock)
+}
+
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
 export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null = null): Ajolote {
   const core = coreParts()
@@ -1326,7 +1337,7 @@ export function buildAjolote(eyeScale: number, flapSettings: OutlineFlapSettings
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.12 }, ...mouth.map((p) => ({ p, r: 0.04 }))]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: gillFilaments() }
+  return { body: simplify ? withLods(simplifyMesh(body, simplify, lock)) : body, tiles, eyes, flaps, cards: gillFilaments() }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

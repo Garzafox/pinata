@@ -22,6 +22,7 @@
 //             tassel of fixed paper cards on the tail's tip.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, TileFrame, Tiles } from '../paper/tileMaterial'
@@ -1418,6 +1419,23 @@ function frameOf(parts: Part[]) {
   }
 }
 
+/** The simplified body with its mid and far levels (see paper/lods.ts). The mid level pins what buildCerdo's `lock` did
+ * (the belt's edge, the ink features), read back from the body's own attributes: the belt's tile frames change across
+ * its edge, and a triangle spanning it would interpolate them. Not the shaded ears and nostrils, which `lock` pins as
+ * well: their shade is a soft gradient, and pinned they kept the mid level at 13k triangles, not 10k. */
+function withLods(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const { position, ink, inkLine, skinIndex, skinWeight } = geo.attributes as Record<string, THREE.BufferAttribute>
+  const lock = new Uint8Array(position!.count)
+  for (let i = 0; i < lock.length; i++) {
+    let root = 0
+    for (let k = 0; k < 4; k++) if (skinIndex!.getComponent(i, k) === 0) root += skinWeight!.getComponent(i, k)
+    const beltEdge = root > 0.5 && Math.abs(BELT.from - position!.getX(i) - BELT_FRAME.back) < BELT_FRAME.keep
+    const line = Math.hypot(inkLine!.getX(i), inkLine!.getY(i), inkLine!.getZ(i)) + Math.min(0, inkLine!.getW(i))
+    lock[i] = beltEdge || ink!.getX(i) < INK_KEEP || line < INK_KEEP ? 1 : 0
+  }
+  return addLods(geo, LODS, lock)
+}
+
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
 export function buildCerdo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Cerdo {
   const parts = bodyParts()
@@ -1523,7 +1541,7 @@ export function buildCerdo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose, r: 0.16 }, ...mouth.map((p) => ({ p, r: 0.04 })), { p: TAIL_ROOT, r: 0.1 }]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyMesh(body, simplify, lock) : body, tiles, eyes, flaps, cards: paperCards() }
+  return { body: simplify ? withLods(simplifyMesh(body, simplify, lock)) : body, tiles, eyes, flaps, cards: paperCards() }
 }
 
 // ── pose ────────────────────────────────────────────────────────────────────

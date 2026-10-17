@@ -28,6 +28,7 @@
 //             dome, a little livelier round the rim, on the tail; none on the face, the cream parts, legs or nails.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type V3, ellipsoid, gradient, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
@@ -1668,6 +1669,13 @@ function materialGroups(geo: THREE.BufferGeometry) {
   geo.deleteAttribute('group')
 }
 
+/** The mid level's lock (see paper/lods.ts): the mouth's ink line keeps its vertices. (The rest of the lock, the face's
+ * ink, nostrils and nails, isn't in the attributes; the face's and the nails' material groups keep their borders.) */
+function lineLock(geo: THREE.BufferGeometry): Uint8Array {
+  const line = geo.attributes.inkLine as THREE.BufferAttribute
+  return Uint8Array.from({ length: line.count }, (_, i) => (Math.hypot(line.getX(i), line.getY(i), line.getZ(i)) < INK_KEEP ? 1 : 0))
+}
+
 /** `simplify`: null keeps the mesher's full grid (for comparison, ?mesh=full). */
 export function buildTortuga(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Tortuga {
   const P = bodyParts()
@@ -1728,6 +1736,7 @@ export function buildTortuga(eyeScale: number, flapSettings: OutlineFlapSettings
   // the face's triangles draw with the face's ink, the nails' in plain charcoal, the rest with the seams' ink
   materialGroups(final)
   if (final !== body) body.deleteAttribute('group')
+  if (simplify) addLods(final, LODS, lineLock(final))
   // the lower jaw: its own solid, rigid on the jaw bone
   const jawF = F.jaw(plain)
   const corners = [0, 1].flatMap((i) => [0, 1].flatMap((j) => [0, 1].map((l) => hat([i ? 0.24 : F.corner - 0.14, j ? 0.0 : -0.2, l ? 0.14 : -0.14]))))
@@ -1739,6 +1748,7 @@ export function buildTortuga(eyeScale: number, flapSettings: OutlineFlapSettings
   const jaw = simplify ? simplifyMesh(jaw0, simplify, jl) : jaw0
   jaw.deleteAttribute('group')
   if (jaw !== jaw0) jaw0.deleteAttribute('group')
+  if (simplify) addLods(jaw, LODS, lineLock(jaw))
   // skinned between the jaw bone and the head: its back bends open (see jawShare)
   const jp = jaw.attributes.position as THREE.BufferAttribute
   const jw: number[] = []

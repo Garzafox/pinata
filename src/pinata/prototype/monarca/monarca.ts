@@ -22,6 +22,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
@@ -42,6 +43,11 @@ export const MESH_SIMPLIFY: SimplifySettings = { error: 0.004, weights: { normal
 /** The wings' (whenever the body is simplified): their faces are nearly flat, so a looser fit, and the veins' ink
  * weighs 3, so the triangles line up along each ink edge instead of pinning every vertex near it; 70k → ~4.7k each. */
 const WING_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 1.5, ink: 3 } }
+/** The wings' mid and far levels (see paper/lods.ts): the veins' ink still weighs, or the orange and black blur into brown. */
+const WING_LODS: readonly SimplifySettings[] = [
+  { error: LODS[0].error, weights: { normal: 1.5, ink: 2 } },
+  { error: LODS[1].error, weights: { normal: 1, ink: 1 } },
+]
 /** the wings' underside, which faces away from the key light, lifted this much so its pale orange stays orange (the
  * tile material's `shade`) */
 const UNDER_LIFT = 2.1
@@ -1280,16 +1286,18 @@ export function buildMonarca(eyeScale: number, flapSettings: OutlineFlapSettings
   b.min[1] = Math.min(b.min[1]!, -0.36)
   const mesh = surfaceNets(carve(plain), b.min, b.max, MESH_H)
   plainPaper(mesh)
-  const pos = mesh.attributes.position as THREE.BufferAttribute
-  const lock = new Uint8Array(pos.count)
-  for (let i = 0; i < pos.count; i++) {
-    const p: V3 = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    // the fine mesh is kept round the waist's cut between the body's and the abdomen's paper frames, so the triangles
-    // spanning it stay small
-    lock[i] = (Math.abs(abdAxial(p) - ABD_SPLIT) < 0.02 && legs.dist(...p) > 0.02) ? 1 : 0
+  // the fine mesh is kept round the waist's cut between the body's and the abdomen's paper frames, so the triangles
+  // spanning it stay small
+  const waist = (geo: THREE.BufferGeometry) => {
+    const at = geo.attributes.position as THREE.BufferAttribute
+    return Uint8Array.from({ length: at.count }, (_, i) => {
+      const p: V3 = [at.getX(i), at.getY(i), at.getZ(i)]
+      return Math.abs(abdAxial(p) - ABD_SPLIT) < 0.02 && legs.dist(...p) > 0.02 ? 1 : 0
+    })
   }
-  const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify, lock) : mesh, plainPaper(proboscisGeometry())])
+  const body = mergeGeometries([simplify ? simplifyMesh(mesh, simplify, waist(mesh)) : mesh, plainPaper(proboscisGeometry())])
   addSkin(body, legs)
+  if (simplify) addLods(body, LODS, waist(body))
 
   const wl = wingPart(wm, 1)
   const wb = wingBounds(1)
@@ -1312,6 +1320,7 @@ export function buildMonarca(eyeScale: number, flapSettings: OutlineFlapSettings
   const wbias = left.attributes.planeBias as THREE.BufferAttribute
   for (let i = 0; i < wbias.count; i++) wbias.setY(i, WING_PLANE_BIAS)
   const wings: [THREE.BufferGeometry, THREE.BufferGeometry] = [left, mirrorZ(left)]
+  if (simplify) for (const w of wings) addLods(w, WING_LODS)
 
   const ant = antennae.map((a) => antennaGeometry(a.root, a.n, a.side)) as [THREE.BufferGeometry, THREE.BufferGeometry]
 

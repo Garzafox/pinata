@@ -20,6 +20,7 @@
 //             the pom-pom tail's fluff.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
@@ -839,6 +840,11 @@ const NOSE_H = 0.0026
  * normals weigh heavily (it's glossy: a bent normal shows as a wobble in the highlight) and so do the nostrils'
  * vertex colours, so their dark edge stays where it was. */
 const NOSE_SIMPLIFY: SimplifySettings = { error: 0.0004, weights: { normal: 8, color: 4 } }
+/** The nose's mid and far levels (see paper/lods.ts): at a fraction of LODS' errors: the piece is small, and its nostrils' dark edge is vertex colour. */
+const NOSE_LODS: readonly SimplifySettings[] = [
+  { error: 0.002, weights: { normal: 4, color: 4 } },
+  { error: 0.005, weights: { normal: 2, color: 2 } },
+]
 /** sRGB: the nose (a warm pink), and the inside of its nostrils */
 const NOSE_RGB: Rgb = [0xf0, 0x6e, 0x9a]
 const NOSTRIL_RGB: Rgb = [0x7a, 0x1c, 0x3c]
@@ -1168,6 +1174,15 @@ function bounds(parts: Part[], pad: number): { min: V3; max: V3 } {
   return { min, max }
 }
 
+/** The simplified body with its mid and far levels (see paper/lods.ts). The mid level pins what buildConejo's `lock` did
+ * (the mouth's ink and the lips), read back from the body's own attributes, so the row that opens stays even there too. */
+function withLods(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const { inkLine, lip } = geo.attributes as Record<string, THREE.BufferAttribute>
+  const lock = new Uint8Array(geo.attributes.position!.count)
+  for (let i = 0; i < lock.length; i++) lock[i] = Math.hypot(inkLine!.getX(i), inkLine!.getY(i), inkLine!.getZ(i)) < INK_KEEP || lip!.getX(i) < LIP.reach ? 1 : 0
+  return addLods(geo, LODS, lock)
+}
+
 export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings, simplify: SimplifySettings | null): Conejo {
   const parts = bodyParts()
   const { field: plain, crease } = bodyField(parts)
@@ -1222,10 +1237,10 @@ export function buildConejo(eyeScale: number, flapSettings: OutlineFlapSettings,
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: nose.p, r: 0.1 }, ...mouth.map((p) => ({ p, r: 0.04 })), { p: TAIL_C, r: 0.17 }]
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid, crease)
   return {
-    body: simplify ? simplifyMesh(body, simplify, lock) : body,
+    body: simplify ? withLods(simplifyMesh(body, simplify, lock)) : body,
     tiles,
     eyes,
-    nose: simplify ? { ...nose, geometry: simplifyMesh(nose.geometry, NOSE_SIMPLIFY) } : nose,
+    nose: simplify ? { ...nose, geometry: addLods(simplifyMesh(nose.geometry, NOSE_SIMPLIFY), NOSE_LODS) } : nose,
     flaps,
     cards: paperCards(),
     // between the lips, a little inside them, just to the left of the middle

@@ -7,14 +7,16 @@
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import type { BakerName, bakers } from './bakers'
-import { bakedFile } from './bakeKey'
-import { refcount } from './share'
+import { bakedFile } from './bakeKey.ts'
+import { refcount } from './share.ts'
 
 // ── the format: a JSON skeleton with the typed arrays after it, raw ─────────────────────────────────────────────
-// 'PNB2', the skeleton's byte length (u32), the skeleton (UTF-8), then every typed array, each at a multiple of 8
+// 'PNB3', the skeleton's byte length (u32), the skeleton (UTF-8), then every typed array, each at a multiple of 8
 // bytes from the start of that section so the page reads them in place. It used to be JSON with base64 arrays: a third
 // bigger, and the servers compressed it far worse (the tile grid alone, 1.6 MB of mostly zeros, is 21 KB gzipped
 // as bytes). The dev server and the static files both send it gzipped; the browser inflates it natively.
+// PNB3 adds to a geometry the lighter index levels it may carry (paper/lods.ts: userData.lods, lodErrors, lodGroups).
+// PNB2 bytes (the models baked before, in caches and static files nobody has rebuilt) read the same, without levels.
 type TypedArray = Float32Array | Uint32Array | Uint16Array | Uint8Array | Int32Array | Int16Array | Int8Array
 const TYPED = { Float32Array, Uint32Array, Uint16Array, Uint8Array, Int32Array, Int16Array, Int8Array } as const
 type TypedName = keyof typeof TYPED
@@ -22,7 +24,8 @@ type TypedName = keyof typeof TYPED
 type EncArray = { $ta: TypedName; at: number; n: number }
 type EncAttr = EncArray & { itemSize: number; normalized: boolean }
 
-const MAGIC = 0x32424e50 // 'PNB2', little-endian
+const MAGIC = 0x33424e50 // 'PNB3', little-endian
+const MAGIC_V2 = 0x32424e50 // 'PNB2'
 const align8 = (n: number) => (n + 7) & ~7
 
 /**
@@ -80,7 +83,8 @@ export function serialize(v: unknown): Uint8Array {
     if (v instanceof THREE.BufferGeometry) {
       const attributes: Record<string, unknown> = {}
       for (const [k, a] of Object.entries(v.attributes)) attributes[k] = attr(compactSkin(k, a as THREE.BufferAttribute))
-      return { $geo: { attributes, index: v.index ? attr(v.index) : null, groups: v.groups } }
+      const { lods, lodErrors, lodGroups } = v.userData
+      return { $geo: { attributes, index: v.index ? attr(v.index) : null, groups: v.groups, lods: (lods as TypedArray[] | undefined)?.map(put), lodErrors, lodGroups } }
     }
     if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return put(v as TypedArray)
     if (Array.isArray(v)) return v.map(walk)
@@ -105,7 +109,8 @@ export function serialize(v: unknown): Uint8Array {
 /** What `serialize` was given, with its typed arrays reading `buf` in place. */
 export function deserialize(buf: ArrayBuffer): unknown {
   const head = new DataView(buf)
-  if (buf.byteLength < 8 || head.getUint32(0, true) !== MAGIC) throw new Error('not a baked piñata')
+  const magic = buf.byteLength < 8 ? 0 : head.getUint32(0, true)
+  if (magic !== MAGIC && magic !== MAGIC_V2) throw new Error('not a baked piñata')
   const len = head.getUint32(4, true)
   const base = align8(8 + len)
   const arr = (a: EncArray) => new TYPED[a.$ta](buf, base + a.at, a.n)
@@ -115,11 +120,21 @@ export function deserialize(buf: ArrayBuffer): unknown {
     if (v && typeof v === 'object') {
       const o = v as Record<string, unknown>
       if ('$geo' in o) {
-        const g = o.$geo as { attributes: Record<string, EncAttr>; index: EncAttr | null; groups: THREE.BufferGeometry['groups'] }
+        const g = o.$geo as {
+          attributes: Record<string, EncAttr>
+          index: EncAttr | null
+          groups: THREE.BufferGeometry['groups']
+          lods?: EncArray[]
+          lodErrors?: number[]
+          lodGroups?: THREE.BufferGeometry['groups'][]
+        }
         const geo = new THREE.BufferGeometry()
         for (const [k, a] of Object.entries(g.attributes)) geo.setAttribute(k, attr(a))
         if (g.index) geo.setIndex(attr(g.index))
         for (const grp of g.groups) geo.addGroup(grp.start, grp.count, grp.materialIndex)
+        if (g.lods) geo.userData.lods = g.lods.map(arr)
+        if (g.lodErrors) geo.userData.lodErrors = g.lodErrors
+        if (g.lodGroups) geo.userData.lodGroups = g.lodGroups
         geo.computeBoundingSphere()
         return geo
       }
