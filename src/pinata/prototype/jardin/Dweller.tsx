@@ -9,6 +9,7 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { FAR, LABEL_HOLD, NO_RAY, TapProxy, WARM } from '../fauna/Fauna'
 import type { Sex } from '../fauna/kinds'
+import { usePinataLod } from '../fauna/lod'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { usePrecompile } from '../fauna/precompile'
 import type { Mood } from '../mundo/dwellers'
@@ -120,8 +121,10 @@ export function Dweller({
   const [html, setHtml] = useState(false)
   const lastSeen = useRef(-Infinity)
   const mounted = useRef(false)
-  // its programs are made while it's hidden, so the first one of a kind shows without a hitch
+  // its level by distance, and its tile paper patched for it, before its programs are made (the frames run in this order);
+  // they are made while it's hidden, so the first one of a kind shows without a hitch
   const model = useRef<THREE.Group>(null)
+  usePinataLod(model, kind, anim)
   const ready = usePrecompile(model)
   useEffect(() => () => void where.delete(id), [where, id])
 

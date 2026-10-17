@@ -13,6 +13,7 @@ import { isFood } from '../mundo/items'
 import type { Hideable } from '../paper/hidden'
 import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
+import { usePinataLod } from './lod'
 import { WildModel } from './models'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
@@ -185,9 +186,12 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const [html, setHtml] = useState(false)
   const lastShown = useRef(-Infinity)
   const mounted = useRef(false)
-  // the model's programs are made while it's hidden; the body group holds only the model (Stars and the label are shared)
-  const ready = usePrecompile(body)
   const anim = useMemo<Hideable>(() => ({ playing: true, speed: 1, time: Math.random() * 5, clip: kind.clips.idle, values: {}, stats: { triangles: 0, calls: 0 }, wire: false }), [kind])
+  // its level by distance, and its tile paper patched for it, before the programs are made (the frames run in this order);
+  // the body group holds only the model (Stars and the label are shared)
+  usePinataLod(body, wild.kind, anim)
+  // the model's programs are made while it's hidden
+  const ready = usePrecompile(body)
   useFrame(({ camera, clock }) => {
     const g = group.current
     if (!g) return

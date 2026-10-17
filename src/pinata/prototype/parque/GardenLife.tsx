@@ -9,11 +9,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { DayClock } from '../cielo/clock'
+import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { Dweller } from '../jardin/Dweller'
 import type { GardenerState } from '../jardin/gardener'
 import { asleepAt } from '../mundo/dwellers'
 import { type FaunaGame, VISITOR, residentMet } from './faunaGame'
 import type { ParkPlot } from './plot'
+
+/** dev only: `?dwellers=monarca,cerdo,ajolote,tortuga` lets those kinds live in the garden (not saved), for the LOD shots
+ * (scripts/pinata/lod-shots.mjs): only the conejo, gallo and venado are wild, the rest come from a saved garden */
+const extraKinds = (): PinataKey[] =>
+  import.meta.env.DEV && typeof window !== 'undefined'
+    ? (new URLSearchParams(window.location.search).get('dwellers')?.split(',') ?? []).filter((k): k is PinataKey => k in PINATAS)
+    : []
 
 export function GardenDwellers({
   game,
@@ -72,6 +80,8 @@ export function GardenDwellers({
             {...common}
           />
         ))}
+      {ready &&
+        extraKinds().map((kind, i) => <Dweller key={`dev-${kind}`} id={-1 - i} kind={kind} sex="hembra" role="resident" onSelect={() => undefined} {...common} />)}
       {ready && here && (
         <Dweller
           key={`v${here.at}`}
