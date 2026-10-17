@@ -116,7 +116,7 @@ export function Arboles({ variant, pieces = false, action = 'alive', time, light
   })
   return (
     <div className={s.page}>
-      <Canvas flat shadows camera={{ position: [0, 6.5, 27], fov: 42, near: 0.1, far: 1500 }}>
+      <Canvas flat shadows="percentage" camera={{ position: [0, 6.5, 27], fov: 42, near: 0.1, far: 1500 }}>
         {time === undefined ? <Lights shadows /> : <Cielo follow={STAGE} time={clock} look={night ?? 'photo'} />}
         {time !== undefined && <NocheFrame />}
         {lights && loaded && <StageNight trees={loaded.trees} spots={SPOT} look={lights} />}

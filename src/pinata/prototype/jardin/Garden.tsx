@@ -240,7 +240,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
       <CompileLine what="el jardín" />
       <Canvas
         flat
-        shadows
+        shadows="percentage"
         frameloop={vestidorOpen ? 'never' : 'always'}
         gl={{ antialias: smoothEdges() }}
         dpr={[1, quality.dpr]}
