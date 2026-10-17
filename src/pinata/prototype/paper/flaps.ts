@@ -100,7 +100,8 @@ const OUTLINE_VERTEX = {
     attribute vec3 aN;
     attribute vec3 aDir;
     attribute vec4 aParams; // lift, spin, scale, tilt
-    uniform vec3 uSil;`,
+    uniform vec3 uSil;
+    uniform float uFade;`,
   // the flap's frame, in view space
   frame: `
     vec4 fRoot = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -108,6 +109,7 @@ const OUTLINE_VERTEX = {
     vec3 fN = normalize(mat3(modelViewMatrix) * aN);
     float fFacing = abs(dot(fN, fV));
     float fSc = aParams.z * (1.0 - smoothstep(uSil.x, uSil.y, fFacing));
+    fSc *= uFade;
     vec3 fOut = fN - fV * dot(fN, fV);
     fOut = dot(fOut, fOut) < 1e-8 ? vec3(1.0, 0.0, 0.0) : normalize(fOut);
     vec3 fT = mat3(modelViewMatrix) * aDir;
@@ -159,6 +161,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   // matrix too (a macro is never expanded inside itself, so the attribute stays reachable); and the outline and
   // silhouette frames turn the flap's rest-pose normal and direction by it
   const boneUniform = rig ? { value: rig.matrices } : null
+  // every flap's size, scaled: 1 is as built; the far LOD fades the flaps out through it rather than toggling them
+  const fade = { value: 1 }
   const rigHead = rig
     ? `
     attribute float aBone;
@@ -169,6 +173,7 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   /** the flap's placement in the vertex shader (`lit`: a lit material, which also turns its normal) */
   const place = (shader: THREE.WebGLProgramParametersWithUniforms, lit: boolean) => {
     if (boneUniform) shader.uniforms.uBones = boneUniform
+    shader.uniforms.uFade = fade
     if (outline) {
       const o = sil ?? { lo: 0.25, hi: 0.5, min: 0 }
       shader.uniforms.uSil = { value: new THREE.Vector3(o.lo, o.hi, o.min) }
@@ -184,7 +189,9 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
       return
     }
     if (!sil) {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${rigHead}`)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${rigHead}\nuniform float uFade;`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= uFade;')
       return
     }
     shader.uniforms.uSil = { value: new THREE.Vector3(sil.lo, sil.hi, sil.min) }
@@ -193,7 +200,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
         '#include <common>',
         `#include <common>${rigHead}
         attribute vec3 aN;
-        uniform vec3 uSil;`,
+        uniform vec3 uSil;
+        uniform float uFade;`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -203,7 +211,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
           vec3 nv = normalize(${restMV} * aN);
           float facing = abs(dot(nv, normalize(-root.xyz)));
           transformed *= mix(1.0, uSil.z, smoothstep(uSil.x, uSil.y, facing));
-        }`,
+        }
+        transformed *= uFade;`,
       )
   }
   material.onBeforeCompile = (shader) => {
@@ -230,6 +239,9 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   material.addEventListener('dispose', () => wireMaterial.dispose())
   const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, flaps.length))
   mesh.userData.wireMaterial = wireMaterial
+  // what the far LOD drives: the size uniform's object (see `fade`) and how the flaps are placed
+  mesh.userData.flapFade = fade
+  mesh.userData.flapMode = outline ? 'outline' : 'surface'
   const x = new THREE.Vector3()
   const y = new THREE.Vector3()
   const z = new THREE.Vector3()
