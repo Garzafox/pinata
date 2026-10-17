@@ -362,14 +362,18 @@ export async function bakeLandmarkImpostor(gl: THREE.WebGLRenderer, meshes: read
   const table = new THREE.DataTexture(data, frames.length, 4, THREE.RGBAFormat, THREE.FloatType)
   table.needsUpdate = true
 
-  const atlas = (w: number, h: number, srgb: boolean) =>
-    new THREE.WebGLRenderTarget(w, h, {
+  const atlas = (w: number, h: number, srgb: boolean) => {
+    const t = new THREE.WebGLRenderTarget(w, h, {
       colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace,
       depthBuffer: false,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
     })
+    // (the perf panel's own line for them, jardin/ledger.ts)
+    t.texture.userData.perf = 'impostors'
+    return t
+  }
   const albedo = atlas(W, H, true)
   const normal = atlas(W / 2, H / 2, false)
   const glow: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [atlas(W / 2, H / 2, false), atlas(W / 2, H / 2, false)]

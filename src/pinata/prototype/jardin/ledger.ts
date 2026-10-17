@@ -248,10 +248,13 @@ function sampleBytes(gl: THREE.WebGLRenderer, scene: THREE.Scene, drawn: WeakSet
     }
   }
 
-  /** a render target's colour textures, depth texture or depth renderbuffer, and its multisample buffers */
+  /** a render target's colour textures, depth texture or depth renderbuffer, and its multisample buffers. A target whose
+   *  texture carries a `userData.perf` of its own is booked under that tag, not the mesh's that reaches it: the landmarks'
+   *  impostor atlases are 'impostors', the panel's own line, while the mesh that draws them stays a 'landmark' */
   const target = (tag: string, rt: Target) => {
     if (rts.has(rt) || !gl.properties.has(rt)) return
     rts.add(rt)
+    tag = ((rt as THREE.WebGLRenderTarget).texture.userData.perf as string | undefined) ?? tag
     const samples = Math.max(0, rt.samples ?? 0)
     const cube = 'isWebGLCubeRenderTarget' in rt
     for (const t of ((rt as THREE.WebGLRenderTarget).textures ?? [rt.texture]) as THREE.Texture[]) {

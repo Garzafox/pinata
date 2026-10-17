@@ -45,6 +45,8 @@ export interface PerfStats {
   /** bytes of geometry, textures and render targets on the GPU, of the canvases, of the JS heap; null before the first sample.
    * The heap is in the memory total only where the browser reports it (Chrome), and the panel names it there. */
   gpuBytes: number | null
+  /** of the GPU bytes, the landmarks' impostor atlases (baked on phones; 0 where there are none) */
+  impostorBytes: number
   canvasBytes: number | null
   heapBytes: number | null
   sampleMs: number
@@ -145,6 +147,7 @@ export function PerfProbe({ perf }: { perf: PerfRef }) {
       textures: gl.info.memory.textures,
       programs: gl.info.programs?.length ?? 0,
       gpuBytes: st.sampled ? st.bytes.geometry + st.bytes.textures + st.bytes.targets : null,
+      impostorBytes: st.bytes.byTag.impostors ?? 0,
       canvasBytes: st.sampled ? st.canvases.bytes : null,
       heapBytes: st.heap,
       sampleMs: st.sampleMs,
@@ -253,7 +256,7 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
                 'measuring…'
               ) : (
                 <>
-                  GPU ≈ {fmtMb(p.gpuBytes)} MB · canvases {fmtMb(p.canvasBytes ?? 0)} MB
+                  GPU ≈ {fmtMb(p.gpuBytes)} MB{p.impostorBytes > 0 && ` (impostors ${fmtMb(p.impostorBytes)})`} · canvases {fmtMb(p.canvasBytes ?? 0)} MB
                   <br />≈ {fmtMb(used ?? 0)} of ~1,500 MB
                   {p.heapBytes !== null && ` (JS heap ${fmtMb(p.heapBytes)})`}
                 </>
