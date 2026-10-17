@@ -274,6 +274,193 @@ function forBake(m: THREE.Material) {
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
 
+/** each frame's scale into its cell (`cw` × `ch` px), after which its rect grows, along the axis with room to spare, to
+ * the cell's (in place: the Impostor keeps them); and the largest scale, for the camera's depth */
+function fitFrames(frames: THREE.Vector4[], [cw, ch]: [number, number]) {
+  let top = 0
+  const scales = frames.map((f) => {
+    const sc = Math.min(cw / (2 * f.z * (1 + MARGIN)), ch / (2 * f.w * (1 + MARGIN)))
+    f.z = cw / (2 * sc * (1 + MARGIN))
+    f.w = ch / (2 * sc * (1 + MARGIN))
+    top = Math.max(top, sc)
+    return sc
+  })
+  return { scales, top }
+}
+
+interface Pass {
+  input: { kind: TreeKind; built: TreeBuilt; scale: number; girth: number }[]
+  fits: ReturnType<typeof fit>[]
+  /** px per frame, per kind */
+  sizes: [number, number][]
+  scales: ReturnType<typeof fitFrames>[]
+  /** what the bake draws with in place of each tree material: a copy of it as it was before the park patched it */
+  stand: Map<THREE.Material, THREE.Material>
+}
+
+/**
+ * Draws every kind's albedo and normals into the given targets (one pair per kind), a pass per frame, so the page never
+ * stalls long; false if the page moved on, or the context was lost, first. Everything it makes besides the targets (the
+ * multisampled scratch target, the copy's shader and quad, the trees' bake patches) it lets go of again, so the first
+ * bake and each re-bake after a restore are the same run.
+ */
+async function drawAtlases(
+  gl: THREE.WebGLRenderer,
+  { input, fits, sizes, scales, stand }: Pass,
+  targets: { albedo: THREE.WebGLRenderTarget; normal: THREE.WebGLRenderTarget }[],
+  alive: () => boolean,
+  stalls: number[],
+) {
+  const maxW = Math.max(...sizes.map((s) => s[0] * GRID))
+  const maxH = Math.max(...sizes.map((s) => s[1] * GRID))
+  const scratch = new THREE.WebGLRenderTarget(maxW, maxH, {
+    samples: 4,
+    colorSpace: THREE.SRGBColorSpace,
+    depthBuffer: true,
+    generateMipmaps: false,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  })
+  const copyMat = new THREE.ShaderMaterial({
+    uniforms: { src: { value: null }, scale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D src;\nuniform vec2 scale;\nvarying vec2 vUv;\nvoid main() { gl_FragColor = texture(src, vUv * scale); }',
+    depthTest: false,
+    depthWrite: false,
+  })
+  const copyScene = new THREE.Scene()
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat)
+  quad.frustumCulled = false
+  copyScene.add(quad)
+  const copyCam = new THREE.OrthographicCamera()
+  const was = { target: gl.getRenderTarget(), clear: gl.getClearColor(new THREE.Color()), alpha: gl.getClearAlpha(), autoClear: gl.autoClear }
+  const restore = () => {
+    gl.setRenderTarget(was.target)
+    gl.setClearColor(was.clear, was.alpha)
+    gl.autoClear = was.autoClear
+  }
+  // a context lost in the middle never settles three's compileAsync: the wait is raced against the loss, so the trees'
+  // bake patches (below) come off again instead of staying on materials the park draws with. A run that starts on a
+  // context already lost (a queued re-bake after a further loss, the first bake under one) hears no event: it starts
+  // from the context's own state, so it ends at once instead of waiting for a compile that never settles
+  let lost = gl.getContext().isContextLost()
+  let wake = () => {}
+  const loss = new Promise<void>((r) => (wake = r))
+  const onLost = () => {
+    lost = true
+    wake()
+  }
+  gl.domElement.addEventListener('webglcontextlost', onLost)
+  if (lost) wake()
+  const live = () => alive() && !lost
+
+  const d = new THREE.Vector3()
+  const r = new THREE.Vector3()
+  const u = new THREE.Vector3()
+  const basis = new THREE.Matrix4()
+  const m4 = new THREE.Matrix4()
+  try {
+    if (!live()) return false
+    // the scratch target and the copy's shader made ready ahead, off the passes
+    gl.initRenderTarget(scratch)
+    await Promise.race([gl.compileAsync(copyScene, copyCam).catch(() => {}), loss])
+    if (!live()) return false
+    let t0 = performance.now()
+    for (const [k, { built }] of input.entries()) {
+      const { centre, frames, radius } = fits[k]!
+      const [cw, ch] = sizes[k]!
+      const W = cw * GRID
+      const H = ch * GRID
+      const { albedo, normal } = targets[k]!
+      // one scene, all GRID² frames: a copy of the tree per frame, turned so that frame's view looks down −z and scaled
+      // (evenly, so the materials' normals and their leans and tilts come out as they are) so its rect and margin fit its
+      // cell of one orthographic view over the whole atlas, a unit a px
+      const scene = new THREE.Scene()
+      for (let i = 0; i < GRID; i++)
+        for (let j = 0; j < GRID; j++) {
+          hemiDir(i / (GRID - 1), j / (GRID - 1), d)
+          frameBasis(d, r, u)
+          // local → frame: x along r, y along u, z along d (toward the camera)
+          basis.makeBasis(r, u, d).transpose()
+          const f = frames[i + j * GRID]!
+          const sc = scales[k]!.scales[i + j * GRID]!
+          m4.makeTranslation((i + 0.5) * cw, (j + 0.5) * ch, 0)
+            .multiply(new THREE.Matrix4().makeScale(sc, sc, sc))
+            .multiply(new THREE.Matrix4().makeTranslation(-f.x, -f.y, 0))
+            .multiply(basis)
+            .multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z))
+          for (const part of built.meshes) {
+            const mesh = new THREE.Mesh(part.geometry, stand.get(part.material)!)
+            mesh.matrixAutoUpdate = false
+            mesh.matrix.copy(m4)
+            mesh.matrixWorld.copy(m4)
+            mesh.frustumCulled = false
+            scene.add(mesh)
+          }
+        }
+      scene.matrixWorldAutoUpdate = false
+      const camZ = radius * scales[k]!.top + 1
+      const cam = new THREE.OrthographicCamera(0, GRID * cw, GRID * ch, 0, 0.01, camZ * 2)
+      cam.position.set(0, 0, camZ)
+      cam.updateMatrixWorld()
+      const mats = [...new Set(built.meshes.map((m) => m.material))]
+      for (const m of mats) bakeScale(parkPaper(m))?.set(input[k]!.girth, input[k]!.scale, input[k]!.girth)
+      const undo = mats.map((m) => forBake(stand.get(m)!))
+      try {
+        scratch.viewport.set(0, 0, W, H)
+        scratch.scissor.set(0, 0, W, H)
+        scratch.scissorTest = true
+        gl.setRenderTarget(scratch)
+        // its parameters are taken now, for this target; left bound while it waits, the park's own
+        // frames would draw into it and compile linear variants of every material
+        const compiling = gl.compileAsync(scene, cam).catch(() => {})
+        restore()
+        stalls.push(performance.now() - t0)
+        await Promise.race([compiling, loss])
+        for (const [mode, target] of [
+          [0, albedo],
+          [1, normal],
+        ] as const) {
+          await nextFrame()
+          if (!live()) throw new Error('stopped')
+          t0 = performance.now()
+          BAKE.value = mode
+          BAKE_DEPTH.value.set(camZ, radius)
+          gl.autoClear = false
+          gl.setClearColor(0x000000, 0)
+          // the bake scene has no lights: keep the park's pending shadow redraw for the park
+          const shadows = gl.shadowMap.needsUpdate
+          gl.shadowMap.needsUpdate = false
+          gl.setRenderTarget(scratch)
+          gl.clear(true, true, false)
+          gl.render(scene, cam)
+          gl.shadowMap.needsUpdate = shadows
+          copyMat.uniforms.src!.value = scratch.texture
+          ;(copyMat.uniforms.scale!.value as THREE.Vector2).set(W / maxW, H / maxH)
+          gl.setRenderTarget(target)
+          gl.render(copyScene, copyCam)
+          restore()
+          stalls.push(performance.now() - t0)
+        }
+        await nextFrame()
+        t0 = performance.now()
+      } catch {
+        restore()
+        undo.forEach((f) => f())
+        return false
+      }
+      undo.forEach((f) => f())
+    }
+    return true
+  } finally {
+    gl.domElement.removeEventListener('webglcontextlost', onLost)
+    stand.forEach((m) => m.dispose())
+    scratch.dispose()
+    copyMat.dispose()
+    quad.geometry.dispose()
+  }
+}
+
 /**
  * Bakes the four kinds' atlases, a pass per frame (albedo, then normals, per kind), so the page never stalls long.
  * `scale` per kind: the park's typical tree over the garden's, its height and its girth (treePlace.ts girthOf);
@@ -281,6 +468,9 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
  * kinds (encino, anacahuita: the groves, where the full trees are drawn in closest) get more px per metre than the few
  * big sabinos. The tile-mosaic wood is drawn with the park's patch (treePaper.ts) at the typical tree's scale, so its
  * tiles and grout come out as the full trees' do.
+ * A lost WebGL context takes the atlases with it, and the park's materials hold on to their textures: when the context
+ * comes back the same render targets (three allocates them anew at the first pass) are drawn again from the same
+ * trees, which the tree set keeps until it disposes these, so the impostors light up without anyone rebuilding them.
  */
 export async function bakeImpostors(
   gl: THREE.WebGLRenderer,
@@ -304,166 +494,67 @@ export async function bakeImpostors(
     h = Math.floor(h / over)
     return [w, h] as [number, number]
   })
-  const maxW = Math.max(...sizes.map((s) => s[0] * GRID))
-  const maxH = Math.max(...sizes.map((s) => s[1] * GRID))
-  const scratch = new THREE.WebGLRenderTarget(maxW, maxH, {
-    samples: 4,
-    colorSpace: THREE.SRGBColorSpace,
-    depthBuffer: true,
-    generateMipmaps: false,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-  })
-  const copyMat = new THREE.ShaderMaterial({
-    uniforms: { src: { value: null }, scale: { value: new THREE.Vector2(1, 1) } },
-    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D src;\nuniform vec2 scale;\nvarying vec2 vUv;\nvoid main() { gl_FragColor = texture(src, vUv * scale); }',
-    depthTest: false,
-    depthWrite: false,
-  })
-  const copyScene = new THREE.Scene()
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat)
-  quad.frustumCulled = false
-  copyScene.add(quad)
-  const copyCam = new THREE.OrthographicCamera()
-  const kinds: Impostor[] = []
-  const dropAll = () => {
-    scratch.dispose()
-    copyMat.dispose()
-    quad.geometry.dispose()
-  }
-  const dispose = () => kinds.forEach((k) => (k.albedo.dispose(), k.normal.dispose()))
-  const was = { target: gl.getRenderTarget(), clear: gl.getClearColor(new THREE.Color()), alpha: gl.getClearAlpha(), autoClear: gl.autoClear }
-  const restore = () => {
-    gl.setRenderTarget(was.target)
-    gl.setClearColor(was.clear, was.alpha)
-    gl.autoClear = was.autoClear
-  }
-
-  const d = new THREE.Vector3()
-  const r = new THREE.Vector3()
-  const u = new THREE.Vector3()
-  const basis = new THREE.Matrix4()
-  const m4 = new THREE.Matrix4()
-  const stalls: number[] = []
-  // the scratch target and the copy's shader made ready ahead, off the passes
-  gl.initRenderTarget(scratch)
-  await gl.compileAsync(copyScene, copyCam).catch(() => {})
-  if (!alive()) {
-    dropAll()
-    return null
-  }
-  let t0 = performance.now()
-  for (const [k, { kind, built }] of input.entries()) {
-    const { centre, half, frames } = fits[k]!
-    const [fw, fh] = sizes[k]!
-    const W = fw * GRID
-    const H = fh * GRID
-    // one scene, all GRID² frames: a copy of the tree per frame, turned so that frame's view looks down −z and scaled
-    // (evenly, so the materials' normals and their leans and tilts come out as they are) so its rect and margin fit its
-    // cell of one orthographic view over the whole atlas, a unit a px; the frame's rect then grows, along the axis with
-    // room to spare, to the cell's
-    const cw = fw
-    const ch = fh
-    const radius = fits[k]!.radius
-    const scene = new THREE.Scene()
-    let top = 0
-    for (let i = 0; i < GRID; i++)
-      for (let j = 0; j < GRID; j++) {
-        hemiDir(i / (GRID - 1), j / (GRID - 1), d)
-        frameBasis(d, r, u)
-        // local → frame: x along r, y along u, z along d (toward the camera)
-        basis.makeBasis(r, u, d).transpose()
-        const f = frames[i + j * GRID]!
-        const sc = Math.min(cw / (2 * f.z * (1 + MARGIN)), ch / (2 * f.w * (1 + MARGIN)))
-        f.z = cw / (2 * sc * (1 + MARGIN))
-        f.w = ch / (2 * sc * (1 + MARGIN))
-        top = Math.max(top, sc)
-        m4.makeTranslation((i + 0.5) * cw, (j + 0.5) * ch, 0)
-          .multiply(new THREE.Matrix4().makeScale(sc, sc, sc))
-          .multiply(new THREE.Matrix4().makeTranslation(-f.x, -f.y, 0))
-          .multiply(basis)
-          .multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z))
-        for (const part of built.meshes) {
-          const mesh = new THREE.Mesh(part.geometry, part.material)
-          mesh.matrixAutoUpdate = false
-          mesh.matrix.copy(m4)
-          mesh.matrixWorld.copy(m4)
-          mesh.frustumCulled = false
-          scene.add(mesh)
-        }
+  // the bake draws copies of the tree materials, made now, while they are as the bake wants them (the park's patch on the
+  // tile mosaic, nothing else): once the park has patched the originals (the swap's blending, its alpha, its fade) they
+  // would not bake the same atlas, and the bake's own patch would show on the trees the park is drawing meanwhile
+  const stand = new Map<THREE.Material, THREE.Material>()
+  for (const { built } of input)
+    for (const { material: m } of built.meshes)
+      if (!stand.has(m)) {
+        const c = parkPaper(m).clone()
+        // (a copy keeps neither the shader's patches nor the uniforms the park's patch reads)
+        c.onBeforeCompile = m.onBeforeCompile
+        c.customProgramCacheKey = m.customProgramCacheKey
+        c.userData = m.userData
+        stand.set(m, c)
       }
-    scene.matrixWorldAutoUpdate = false
-    const camZ = radius * top + 1
-    const cam = new THREE.OrthographicCamera(0, GRID * cw, GRID * ch, 0, 0.01, camZ * 2)
-    cam.position.set(0, 0, camZ)
-    cam.updateMatrixWorld()
-    const mats = [...new Set(built.meshes.map((m) => m.material))]
-    for (const m of mats) bakeScale(parkPaper(m))?.set(input[k]!.girth, input[k]!.scale, input[k]!.girth)
-    const undo = mats.map(forBake)
-    const albedo = new THREE.WebGLRenderTarget(W, H, {
+  const pass: Pass = { input, fits, sizes, scales: fits.map((f, k) => fitFrames(f.frames, sizes[k]!)), stand }
+  const kinds: Impostor[] = input.map(({ kind }, k) => {
+    const { centre, half, frames, radius } = fits[k]!
+    const [fw, fh] = sizes[k]!
+    const albedo = new THREE.WebGLRenderTarget(fw * GRID, fh * GRID, {
       colorSpace: THREE.SRGBColorSpace,
       depthBuffer: false,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
     })
-    const normal = new THREE.WebGLRenderTarget(W, H, {
+    const normal = new THREE.WebGLRenderTarget(fw * GRID, fh * GRID, {
       depthBuffer: false,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
     })
     const bytes = (albedo.width * albedo.height + normal.width * normal.height) * 4 * (4 / 3)
-    kinds.push({ kind, centre, half, frames, radius, frame: [fw, fh], albedo, normal, bytes })
-    try {
-      scratch.viewport.set(0, 0, W, H)
-      scratch.scissor.set(0, 0, W, H)
-      scratch.scissorTest = true
-      gl.setRenderTarget(scratch)
-      // its parameters are taken now, for this target; left bound while it waits, the park's own
-      // frames would draw into it and compile linear variants of every material
-      const compiling = gl.compileAsync(scene, cam).catch(() => {})
-      restore()
-      stalls.push(performance.now() - t0)
-      await compiling
-      for (const [mode, target] of [
-        [0, albedo],
-        [1, normal],
-      ] as const) {
-        await nextFrame()
-        if (!alive()) throw new Error('stopped')
-        t0 = performance.now()
-        BAKE.value = mode
-        BAKE_DEPTH.value.set(camZ, radius)
-        gl.autoClear = false
-        gl.setClearColor(0x000000, 0)
-        // the bake scene has no lights: keep the park's pending shadow redraw for the park
-        const shadows = gl.shadowMap.needsUpdate
-        gl.shadowMap.needsUpdate = false
-        gl.setRenderTarget(scratch)
-        gl.clear(true, true, false)
-        gl.render(scene, cam)
-        gl.shadowMap.needsUpdate = shadows
-        copyMat.uniforms.src!.value = scratch.texture
-        ;(copyMat.uniforms.scale!.value as THREE.Vector2).set(W / maxW, H / maxH)
-        gl.setRenderTarget(target)
-        gl.render(copyScene, copyCam)
-        restore()
-        stalls.push(performance.now() - t0)
-      }
-      await nextFrame()
-      t0 = performance.now()
-    } catch {
-      restore()
-      undo.forEach((f) => f())
-      dropAll()
-      dispose()
-      return null
-    }
-    undo.forEach((f) => f())
+    return { kind, centre, half, frames, radius, frame: [fw, fh], albedo, normal, bytes }
+  })
+  let run = 0
+  let gone = false
+  let last: Promise<unknown> = Promise.resolve()
+  const restored = () => {
+    // each restore is its own run: a second loss in the middle of a re-bake leaves that one to the next, which waits
+    // for it to unwind (it takes its patches off the trees' materials as it stops)
+    const mine = ++run
+    const current = () => alive() && !gone && mine === run
+    last = last.then(() => current() && drawAtlases(gl, pass, kinds, current, [])).catch(() => {})
   }
-  dropAll()
+  const dispose = () => {
+    gone = true
+    gl.domElement.removeEventListener('webglcontextrestored', restored)
+    kinds.forEach((k) => (k.albedo.dispose(), k.normal.dispose()))
+  }
+  // the restore is heard from before the first draw: a context lost during it (the load's memory peak is when a phone's
+  // GPU process is most likely to go) queues its re-bake behind that draw, and the set is kept, its targets empty until
+  // then, rather than the park having no trees until a reload
+  const stalls: number[] = []
+  const first = drawAtlases(gl, pass, kinds, alive, stalls)
+  last = first.catch(() => {})
+  gl.domElement.addEventListener('webglcontextrestored', restored)
+  const drawn = await first.catch((e) => (dispose(), Promise.reject(e)))
+  if (!drawn && !alive()) {
+    dispose()
+    return null
+  }
   const bytes = kinds.reduce((a, k) => a + k.bytes, 0)
   return { kinds, bytes, stalls: stalls.map(Math.round), dispose }
 }
