@@ -55,6 +55,10 @@ export function Terrain({
       const m = new THREE.InstancedMesh(geo, material, n)
       m.count = 0
       m.frustumCulled = false
+      // after the other opaque objects, so what stands in front of the ground has written its depth first and the
+      // ground shader never runs under it (the material's one-step polygon offset keeps the ties with what is laid
+      // flush on it going to that, as when the ground was drawn first)
+      m.renderOrder = 1
       m.receiveShadow = true
       m.userData.perf = 'ground'
       return m
@@ -154,5 +158,6 @@ export function Collar({ height, normal, material, onTap }: { height: Height; no
   const collar = useMemo(() => collarGeometry(height, normal), [height, normal])
   useEffect(() => () => collar.dispose(), [collar])
   const tap = useMemo(() => tapped(onTap), [onTap])
-  return <mesh geometry={collar} material={material} receiveShadow onClick={tap} userData={{ perf: 'ground' }} />
+  // renderOrder 1: drawn after the other opaque objects (see made())
+  return <mesh geometry={collar} material={material} receiveShadow renderOrder={1} onClick={tap} userData={{ perf: 'ground' }} />
 }

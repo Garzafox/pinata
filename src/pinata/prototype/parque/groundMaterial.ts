@@ -527,6 +527,9 @@ export function parkGroundMaterial(flat: FlatKey, map: GroundMap, look: Look): P
     if (kind === 'terrain') m.defines = { PARK_TERRAIN: '' }
     m.customProgramCacheKey = () => `parque-ground-${kind}-${flat}-${look.name}`
     if (kind !== 'bake') m.onBeforeRender = sunMatrix
+    // the ground is drawn after the other opaque objects (terrain.tsx), so what stands in front of it has written its depth
+    // first; one depth step back, so it still loses every exact tie to what was laid flush on it, as it did drawn first
+    if (kind !== 'bake') Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 1 })
     return m
   }
   const ground = make('ground')

@@ -85,7 +85,13 @@ function smoothEdges() {
 
 export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: FlatKey) => void; bench?: { onDone: (rows: BenchRow[]) => void } }) {
   const field = useMemo(() => new Heightfield(), [])
-  const leaf = useMemo(() => leafMaterial(flat), [flat])
+  const leaf = useMemo(() => {
+    const l = leafMaterial(flat)
+    // the ground is drawn after the other opaque objects; one depth step back, it still loses every exact tie to what is
+    // laid flush on it, as it did drawn first (the park's ground material does the same)
+    Object.assign(l.material, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 1 })
+    return l
+  }, [flat])
   const skirt = useMemo(skirtGeometry, [])
   const [look, setLook] = useState<GroundLook>(() => groundLook(flat))
   const [grass, setGrass] = useState(0.7)
@@ -250,6 +256,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           geometry={skirt}
           material={leaf.material}
           receiveShadow
+          // after the other opaque objects, so what stands in front has written its depth first
+          renderOrder={1}
           // exploring, the land beyond the plot can be walked to as well
           raycast={explore ? THREE.Mesh.prototype.raycast : () => null}
           onClick={(e) => explore && walkTo(e)}
@@ -259,6 +267,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           geometry={field.geometry}
           material={leaf.material}
           receiveShadow
+          renderOrder={1}
           userData={{ perf: 'ground' }}
           onPointerMove={(e) => {
             walkers[2]!.set(e.point.x, e.point.z, 0.45, 0.8)

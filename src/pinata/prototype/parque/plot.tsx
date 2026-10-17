@@ -112,6 +112,8 @@ export function PlotView({
         geometry={pp.field.geometry}
         material={material}
         receiveShadow
+        // after the other opaque objects, like the terrain's (terrain.tsx)
+        renderOrder={1}
         userData={{ perf: 'ground' }}
         onPointerMove={edit?.onPointerMove}
         onPointerOut={edit?.onPointerOut}
