@@ -14,7 +14,8 @@
 // A WebGL context that is lost and comes back (an app switch on a phone) makes three compile every program again: the
 // park mounts the gate again, keyed by the GL epoch (./epoch.ts), with `again` for its words, and it goes the same way,
 // as soon as a pass finds no new program or after the same deadline; the bakes that follow (the landmarks' impostors,
-// 25-35 s on a phone) are not behind it: <RebakeLine> says so, on top of a park that keeps drawing.
+// 25-35 s on a phone) are not behind it: <RebakeLine> says so for that restore's rebuilds alone, on top of a park that
+// keeps drawing.
 // The line is made by the gate only once R3F has measured the canvas and mounted its children, a few frames after the
 // page's own line, and the bare page shows in between; a page that can render <CompileLine> beside its <Canvas> has the
 // line up in the same commit that mounts the canvas, and the gate leaves it to that (the jardín does; the park's Scene
@@ -157,10 +158,13 @@ function Gate({ what, again, onDone }: { what: string; again?: boolean; onDone: 
 /** how long the queue must stay quiet before the line goes (ms): a near build hands over to its bake a frame later */
 const QUIET = 1500
 
-/** After a lost context that came back (mount it from the epoch's first bump on): while the landmarks' queue (the near
- *  builds and impostor bakes of ../edificios/queue.ts) has work, a small line at the foot of the page, as DOM like the
- *  gate's, and no more than that: the park keeps drawing, with the far versions standing in, for the 25-35 s a phone's
- *  bakes take. The words tick their seconds while it shows. */
+/** After a lost context that came back (mount it from the epoch's bump on, keyed by it, so a later restore arms it
+ *  again): while the landmarks' queue (the near builds and impostor bakes of ../edificios/queue.ts) has work, a small
+ *  line at the foot of the page, as DOM like the gate's, and no more than that: the park keeps drawing, with the far
+ *  versions standing in, for the 25-35 s a phone's bakes take. The words tick their seconds while it shows. It is for
+ *  this restore's rebuilds only: once the queue has been quiet for QUIET (from the mount on, so a desktop with nothing
+ *  to rebuild never shows it) it goes for good, and the near builds of a player walking up to a landmark don't bring it
+ *  back. */
 export function RebakeLine({ what }: { what: string }) {
   const gl = useThree((st) => st.gl)
   useEffect(() => {
@@ -169,13 +173,22 @@ export function RebakeLine({ what }: { what: string }) {
     let p: HTMLParagraphElement | null = null
     let tick = 0
     let quiet = 0
+    let over = false
+    let off = () => {}
     const hide = () => {
       clearInterval(tick)
       p?.remove()
       p = null
       quiet = 0
     }
+    // (the queue stayed quiet: this restore's work is done, whatever it queues from now on is ordinary)
+    const finish = () => {
+      over = true
+      hide()
+      off()
+    }
     const sync = () => {
+      if (over) return
       if (busy()) {
         clearTimeout(quiet)
         quiet = 0
@@ -188,11 +201,12 @@ export function RebakeLine({ what }: { what: string }) {
         say()
         host.appendChild(line)
         tick = window.setInterval(say, 1000)
-      } else if (p && !quiet) quiet = window.setTimeout(hide, QUIET)
+      } else if (!quiet) quiet = window.setTimeout(finish, QUIET)
     }
-    const off = subscribe(sync)
+    off = subscribe(sync)
     sync()
     return () => {
+      over = true
       off()
       clearTimeout(quiet)
       hide()

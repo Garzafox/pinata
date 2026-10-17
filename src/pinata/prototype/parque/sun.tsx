@@ -5,12 +5,12 @@
 // the edges are: gone as it sets (under 2°, full by 12°), and at night half as strong (the moon's light is faint
 // anyway), the edges' rim not at all. The casters' mask (groundMap.ts) follows the shadow patch and is redrawn here
 // when it or the casting trees change; a tree taken away or put back has its crown map's patch uploaded here, before
-// the frame is drawn; and a lost WebGL context that comes back gets its crown map made again (its other GPU state follows
-// the epoch, ./epoch.ts), the CompileGate again for the programs three compiles anew, and, while the landmarks bake again,
-// the small line that says so. It also mounts the park's
-// CompileGate (./CompileGate.tsx) and, once that is done, the frame pacer (./pacer.tsx: every n-th vsync on a 120 Hz
-// screen, about 30 fps when idle or unfocused), being a child of the Canvas that is always there (Park.tsx, their
-// natural place beside NocheFrame, carries other edits).
+// the frame is drawn; and a lost WebGL context that comes back gets its crown map made again (its other GPU state
+// follows the epoch, ./epoch.ts). ParkSun also mounts the park's CompileGate (./CompileGate.tsx) and, once that is
+// done, the frame pacer (./pacer.tsx: every n-th vsync on a 120 Hz screen, about 30 fps when idle or unfocused), being
+// a child of the Canvas that is always there (Park.tsx, their natural place beside NocheFrame, carries other edits).
+// A restore mounts the gate again, keyed by the epoch, for the programs three compiles anew, and a small line for that
+// restore's rebuilds (the landmarks baking again), which goes for good when they are done.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -82,13 +82,13 @@ export function ParkSun({ uniforms, map }: { uniforms: ParkGroundUniforms; map: 
   // the pacer starts when the gate is done, so the warm-up and its refresh-rate measure aren't paced
   const [compiled, setCompiled] = useState(false)
   // a lost context that comes back (./epoch.ts): three compiles every program again, so the gate again, for that alone
-  // (the rebakes after it show their own line, the park drawing meanwhile)
+  // (the rebakes after it show their own line, the park drawing meanwhile, armed for this restore only)
   const epoch = useGlEpoch()
   // the park's first frame compiles behind the loading line; mounted here, beside the key light the first frame is lit by
   return (
     <>
       <CompileGate key={epoch} what="el parque" again={epoch > 0} onDone={() => setCompiled(true)} />
-      {epoch > 0 && <RebakeLine what="los edificios" />}
+      {epoch > 0 && <RebakeLine key={`rebake-${epoch}`} what="los edificios" />}
       {compiled && <Pacer />}
     </>
   )

@@ -405,8 +405,10 @@ export function Landmark({
     s.dropAfterBake = false
     if (canBake) s.idle = true
     setImp(null)
+    // (its atlases are empty: the far version stands in at once, with no hand-over to fade)
+    swap.value = 0
     // (a version still waiting for its programs compiles them again with the first draw; its promise is raced, see compiled())
-  }, [epoch, gl, canBake])
+  }, [epoch, gl, canBake, swap])
 
   // the impostor, baked once from the near version (with the rig's night on it)
   useEffect(() => {
