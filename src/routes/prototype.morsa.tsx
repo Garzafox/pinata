@@ -15,12 +15,12 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/morsa/morsa'
+import type { VARIANTS } from '~/pinata/prototype/morsa/morsa'
 import { MorsaStage } from '~/pinata/prototype/morsa/MorsaStage'
 
 export const Route = createFileRoute('/prototype/morsa')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('CA'),
+    variant: z.enum(['CA', 'CB', 'CC'] as const satisfies typeof VARIANTS).catch('CA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

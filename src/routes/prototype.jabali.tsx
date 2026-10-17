@@ -14,7 +14,7 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/jabali/jabali'
+import type { VARIANTS } from '~/pinata/prototype/jabali/jabali'
 import { JabaliStage } from '~/pinata/prototype/jabali/JabaliStage'
 
 const v3 = (s: string | undefined): [number, number, number] | undefined => {
@@ -26,7 +26,7 @@ const v3 = (s: string | undefined): [number, number, number] | undefined => {
 export const Route = createFileRoute('/prototype/jabali')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'family']).catch('threequarter'),
-    variant: z.enum(VARIANTS).catch('AC'),
+    variant: z.enum(['AC', 'AB', 'BC', 'BB', 'CC', 'CB'] as const satisfies typeof VARIANTS).catch('AC'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

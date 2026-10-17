@@ -14,12 +14,12 @@
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/tucan/tucan'
+import type { VARIANTS } from '~/pinata/prototype/tucan/tucan'
 import { TucanStage } from '~/pinata/prototype/tucan/TucanStage'
 
 export const Route = createFileRoute('/prototype/tucan')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('CC'),
+    variant: z.enum(['CC', 'AC', 'BC'] as const satisfies typeof VARIANTS).catch('CC'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'low', 'face']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

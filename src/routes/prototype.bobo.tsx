@@ -19,12 +19,12 @@
 import { useMemo } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/bobo/bobo'
+import type { VARIANTS } from '~/pinata/prototype/bobo/bobo'
 import { BoboStage } from '~/pinata/prototype/bobo/BoboStage'
 
 export const Route = createFileRoute('/prototype/bobo')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'AC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

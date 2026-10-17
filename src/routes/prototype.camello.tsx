@@ -20,13 +20,16 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
-import { CAMELLO_VIEWS, CamelloStage } from '~/pinata/prototype/camello/CamelloStage'
+import type { CAMELLO_VIEWS } from '~/pinata/prototype/camello/CamelloStage'
+import { CamelloStage } from '~/pinata/prototype/camello/CamelloStage'
 
 export const Route = createFileRoute('/prototype/camello')({
   validateSearch: z.object({
     variant: z.enum(['A', 'B', 'C']).catch('A'),
     stage: z.enum(['adulto', 'cria']).catch('adulto'),
-    view: z.enum(CAMELLO_VIEWS).catch('threequarter'),
+    view: z.enum(
+      ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'mouth'] as const satisfies typeof CAMELLO_VIEWS,
+    ).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

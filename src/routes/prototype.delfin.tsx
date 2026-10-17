@@ -13,12 +13,12 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/delfin/delfin'
+import type { VARIANTS } from '~/pinata/prototype/delfin/delfin'
 import { DelfinStage } from '~/pinata/prototype/delfin/DelfinStage'
 
 export const Route = createFileRoute('/prototype/delfin')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'face']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

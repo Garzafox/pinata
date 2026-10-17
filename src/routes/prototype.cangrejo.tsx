@@ -16,11 +16,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { CangrejoStage } from '~/pinata/prototype/cangrejo/CangrejoStage'
-import { VARIANTS } from '~/pinata/prototype/cangrejo/cangrejo'
+import type { VARIANTS } from '~/pinata/prototype/cangrejo/cangrejo'
 
 export const Route = createFileRoute('/prototype/cangrejo')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AC'),
+    variant: z.enum(['AC', 'BC', 'CC'] as const satisfies typeof VARIANTS).catch('AC'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'face', 'top']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     at: z.coerce.number().optional().catch(undefined),

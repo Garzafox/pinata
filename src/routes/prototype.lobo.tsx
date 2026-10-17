@@ -13,12 +13,12 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/lobo/lobo'
+import type { VARIANTS } from '~/pinata/prototype/lobo/lobo'
 import { LoboStage } from '~/pinata/prototype/lobo/LoboStage'
 
 export const Route = createFileRoute('/prototype/lobo')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('CA'),
+    variant: z.enum(['CA', 'CB', 'CC'] as const satisfies typeof VARIANTS).catch('CA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

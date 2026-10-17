@@ -15,12 +15,12 @@
 // clip at that time instead.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/alce/alce'
+import type { VARIANTS } from '~/pinata/prototype/alce/alce'
 import { AlceStage } from '~/pinata/prototype/alce/AlceStage'
 
 export const Route = createFileRoute('/prototype/alce')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('CC'),
+    variant: z.enum(['CC', 'AC', 'BC'] as const satisfies typeof VARIANTS).catch('CC'),
     view: z.enum(['side', 'threequarter', 'front', 'back', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

@@ -14,7 +14,7 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/tapir/tapir'
+import type { VARIANTS } from '~/pinata/prototype/tapir/tapir'
 import { TapirStage } from '~/pinata/prototype/tapir/TapirStage'
 
 const v3 = (s: string | undefined): [number, number, number] | undefined => {
@@ -26,7 +26,7 @@ const v3 = (s: string | undefined): [number, number, number] | undefined => {
 export const Route = createFileRoute('/prototype/tapir')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'AC'] as const satisfies typeof VARIANTS).catch('AA'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

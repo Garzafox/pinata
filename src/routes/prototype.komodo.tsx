@@ -14,13 +14,13 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/komodo/komodo'
+import type { VARIANTS } from '~/pinata/prototype/komodo/komodo'
 import { KomodoStage } from '~/pinata/prototype/komodo/KomodoStage'
 
 export const Route = createFileRoute('/prototype/komodo')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'face']).catch('threequarter'),
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AC'] as const satisfies typeof VARIANTS).catch('AA'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

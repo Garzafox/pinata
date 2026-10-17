@@ -15,12 +15,12 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/hormiguero/hormiguero'
+import type { VARIANTS } from '~/pinata/prototype/hormiguero/hormiguero'
 import { HormigueroStage } from '~/pinata/prototype/hormiguero/HormigueroStage'
 
 export const Route = createFileRoute('/prototype/hormiguero')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'AC', 'BA', 'BB', 'BC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

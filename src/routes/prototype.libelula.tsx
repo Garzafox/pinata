@@ -17,12 +17,12 @@
 import { useCallback } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS, type Variant } from '~/pinata/prototype/libelula/libelula'
+import type { VARIANTS, Variant } from '~/pinata/prototype/libelula/libelula'
 import { LibelulaStage } from '~/pinata/prototype/libelula/LibelulaStage'
 
 export const Route = createFileRoute('/prototype/libelula')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('CA'),
+    variant: z.enum(['CA', 'CB', 'CC'] as const satisfies typeof VARIANTS).catch('CA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

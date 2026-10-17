@@ -13,8 +13,11 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/linterna/linterna'
+import type { VARIANTS as BUILDER_VARIANTS } from '~/pinata/prototype/linterna/linterna'
 import { LinternaStage } from '~/pinata/prototype/linterna/LinternaStage'
+
+/** the builder's variants, spelled out so the route tree needs no builder; tsc fails here when they drift */
+const VARIANTS = ['A', 'B', 'C'] as const satisfies typeof BUILDER_VARIANTS
 
 export const Route = createFileRoute('/prototype/linterna')({
   validateSearch: z.object({

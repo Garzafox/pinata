@@ -16,12 +16,12 @@
 // clip at that time instead.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/foca/foca'
+import type { VARIANTS } from '~/pinata/prototype/foca/foca'
 import { FocaStage } from '~/pinata/prototype/foca/FocaStage'
 
 export const Route = createFileRoute('/prototype/foca')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'AC', 'BA', 'BB', 'BC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'back', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

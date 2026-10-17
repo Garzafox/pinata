@@ -15,13 +15,13 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/iguana/iguana'
+import type { VARIANTS } from '~/pinata/prototype/iguana/iguana'
 import { IguanaStage } from '~/pinata/prototype/iguana/IguanaStage'
 
 export const Route = createFileRoute('/prototype/iguana')({
   validateSearch: z.object({
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'face']).catch('threequarter'),
-    variant: z.enum(VARIANTS).catch('CC'),
+    variant: z.enum(['CC', 'AB', 'BB', 'CB', 'BC', 'AC'] as const satisfies typeof VARIANTS).catch('CC'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

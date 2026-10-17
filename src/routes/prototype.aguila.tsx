@@ -13,12 +13,12 @@
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/aguila/aguila'
+import type { VARIANTS } from '~/pinata/prototype/aguila/aguila'
 import { AguilaStage } from '~/pinata/prototype/aguila/AguilaStage'
 
 export const Route = createFileRoute('/prototype/aguila')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'CC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'low']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

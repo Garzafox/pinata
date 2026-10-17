@@ -14,12 +14,12 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/cobra/cobra'
+import type { VARIANTS } from '~/pinata/prototype/cobra/cobra'
 import { CobraStage } from '~/pinata/prototype/cobra/CobraStage'
 
 export const Route = createFileRoute('/prototype/cobra')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'AC'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'back', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

@@ -18,12 +18,12 @@
 import { useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/cisne/cisne'
+import type { VARIANTS } from '~/pinata/prototype/cisne/cisne'
 import { CisneStage } from '~/pinata/prototype/cisne/CisneStage'
 
 export const Route = createFileRoute('/prototype/cisne')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('BA'),
+    variant: z.enum(['BA', 'BB', 'BC'] as const satisfies typeof VARIANTS).catch('BA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

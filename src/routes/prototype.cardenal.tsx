@@ -15,12 +15,12 @@
 // ?freeze=1 holds a clean standing pose for deterministic screenshots; with ?at=<s> it holds the clip at that time instead.
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/cardenal/cardenal'
+import type { VARIANTS } from '~/pinata/prototype/cardenal/cardenal'
 import { CardenalStage } from '~/pinata/prototype/cardenal/CardenalStage'
 
 export const Route = createFileRoute('/prototype/cardenal')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AD'),
+    variant: z.enum(['AD', 'CD'] as const satisfies typeof VARIANTS).catch('AD'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'low']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

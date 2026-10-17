@@ -16,12 +16,12 @@
 // ?cam=x,y,z and ?target=x,y,z override the view's camera (any angle, for close-ups).
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { RATA_VARIANTS } from '~/pinata/prototype/rata/rata'
+import type { RATA_VARIANTS } from '~/pinata/prototype/rata/rata'
 import { RataStage } from '~/pinata/prototype/rata/RataStage'
 
 export const Route = createFileRoute('/prototype/rata')({
   validateSearch: z.object({
-    variant: z.enum(RATA_VARIANTS).catch('BA'),
+    variant: z.enum(['BA', 'BB', 'BC', 'CA', 'CB', 'CC'] as const satisfies typeof RATA_VARIANTS).catch('BA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

@@ -15,12 +15,12 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
-import { VARIANTS } from '~/pinata/prototype/zorro/zorro'
+import type { VARIANTS } from '~/pinata/prototype/zorro/zorro'
 import { ZorroStage } from '~/pinata/prototype/zorro/ZorroStage'
 
 export const Route = createFileRoute('/prototype/zorro')({
   validateSearch: z.object({
-    variant: z.enum(VARIANTS).catch('AA'),
+    variant: z.enum(['AA', 'AB', 'CA', 'CB'] as const satisfies typeof VARIANTS).catch('AA'),
     view: z.enum(['side', 'threequarter', 'front', 'withfox', 'family']).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),

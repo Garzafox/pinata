@@ -62,6 +62,10 @@ changing anything; this file is the short version.
    - Small props (a bell): few segments, and parts merged per material.
    - The gate: `node scripts/perf/animals.mjs /prototype/<name> variant=A variant=B …` (or `--all`) counts the GL draws of each
      page, as `<SceneStats>` does, and FAILs above 27.5k triangles or 16.5 draw calls (budget +10%).
+   - validateSearch takes literals only: inline `variant`, `palette`, `view` and `clip` as
+     `z.enum([...] as const satisfies typeof VARIANTS)` with `import type`; never a value import from the builder or
+     the Stage, which would put the builder, three and R3F in every page's route tree; `node scripts/routes/eager.mjs`
+     checks it.
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc; `bird: true`
     for a bird, so every variant gets a flap render).
