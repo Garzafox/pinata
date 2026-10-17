@@ -2,12 +2,14 @@
 // up to date each frame: the key light (the scene's shadow-casting directional light, looked up once a second, as
 // sun.tsx does), how strong its painted shadows are (as the ground's: gone under 2°, full by 12°, half by night), its
 // real shadow patch as three is about to draw it, and the square the map covers. The map is redrawn only when the sun
-// has turned a little, the square has stepped on, or a couple of seconds have gone by (a landmark's level swapped).
+// has turned a little, the square has stepped on, or a couple of seconds have gone by (a landmark's level swapped), or
+// the WebGL context came back (./epoch.ts: the map was lost with it).
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms'
 import { isPhone } from '../jardin/quality'
+import { useGlEpoch } from './epoch'
 import { SHADE_EMPTY, SUN_CASTERS, SUN_SHADE } from './sunShade'
 
 const DEG = Math.PI / 180
@@ -71,6 +73,17 @@ export function BuildingShadows() {
     y: new THREE.Vector3(),
     bias: new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1),
   })
+
+  // a lost context that came back: the target's contents (and its depth texture's) are gone, so the next frame draws it
+  // afresh whatever the sun and the camera did (three has made the target again, the uniform still points at it)
+  const epoch = useGlEpoch()
+  const seen = useRef(epoch)
+  useEffect(() => {
+    if (epoch === seen.current) return
+    seen.current = epoch
+    st.current.since = Infinity
+    st.current.side = 0
+  }, [epoch])
 
   useFrame((_, dt) => {
     const s = st.current

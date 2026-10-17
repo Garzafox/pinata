@@ -5,7 +5,9 @@
 // the edges are: gone as it sets (under 2°, full by 12°), and at night half as strong (the moon's light is faint
 // anyway), the edges' rim not at all. The casters' mask (groundMap.ts) follows the shadow patch and is redrawn here
 // when it or the casting trees change; a tree taken away or put back has its crown map's patch uploaded here, before
-// the frame is drawn; and a lost WebGL context that comes back gets its crown map made again. It also mounts the park's
+// the frame is drawn; and a lost WebGL context that comes back gets its crown map made again (its other GPU state follows
+// the epoch, ./epoch.ts), the CompileGate again for the programs three compiles anew, and, while the landmarks bake again,
+// the small line that says so. It also mounts the park's
 // CompileGate (./CompileGate.tsx) and, once that is done, the frame pacer (./pacer.tsx: every n-th vsync on a 120 Hz
 // screen, about 30 fps when idle or unfocused), being a child of the Canvas that is always there (Park.tsx, their
 // natural place beside NocheFrame, carries other edits).
@@ -15,7 +17,8 @@ import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms'
 import type { ParkGroundUniforms } from './groundMaterial'
 import type { GroundMap } from './groundMap'
-import { CompileGate } from './CompileGate'
+import { CompileGate, RebakeLine } from './CompileGate'
+import { useGlEpoch } from './epoch'
 import { Pacer } from './pacer'
 
 const DEG = Math.PI / 180
@@ -78,10 +81,14 @@ export function ParkSun({ uniforms, map }: { uniforms: ParkGroundUniforms; map: 
   })
   // the pacer starts when the gate is done, so the warm-up and its refresh-rate measure aren't paced
   const [compiled, setCompiled] = useState(false)
+  // a lost context that comes back (./epoch.ts): three compiles every program again, so the gate again, for that alone
+  // (the rebakes after it show their own line, the park drawing meanwhile)
+  const epoch = useGlEpoch()
   // the park's first frame compiles behind the loading line; mounted here, beside the key light the first frame is lit by
   return (
     <>
-      <CompileGate what="el parque" onDone={() => setCompiled(true)} />
+      <CompileGate key={epoch} what="el parque" again={epoch > 0} onDone={() => setCompiled(true)} />
+      {epoch > 0 && <RebakeLine what="los edificios" />}
       {compiled && <Pacer />}
     </>
   )

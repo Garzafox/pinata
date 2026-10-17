@@ -58,6 +58,11 @@ export const BAKE_TIMEOUT = 60000
 export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {
   const timeout = opts.bakeTimeout ?? BAKE_TIMEOUT
   const warn = opts.warn ?? (() => {})
+  // who wants to know when `busy()` may have changed (the loading line after a context restore)
+  const watchers = new Set<() => void>()
+  const changed = () => {
+    for (const fn of [...watchers]) fn()
+  }
 
   // ── builds
   const builds: BuildJob[] = []
@@ -80,6 +85,7 @@ export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {
       }
     }
     if (builds.length) ask()
+    changed()
   }
   const ask = () => {
     if (sliceAsked) return
@@ -100,6 +106,7 @@ export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {
     }
     builds.push(job)
     ask()
+    changed()
   }
 
   // ── bakes
@@ -110,6 +117,10 @@ export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {
   const bakes: { job: BakeJob<unknown>; done: (v: unknown) => void; fail: (e: unknown) => void }[] = []
   let running: Running | null = null
   const pump = () => {
+    pumpNext()
+    changed()
+  }
+  const pumpNext = () => {
     if (running) return
     for (let i = bakes.length - 1; i >= 0; i--) {
       if (bakes[i]!.job.alive()) continue
@@ -177,7 +188,15 @@ export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {
     pump()
   }
 
-  return { queueBuild, queueBake, resetBakes, pending: () => ({ builds: builds.length, bakes: bakes.length, baking: running !== null }) }
+  /** true while a near build or a bake is waiting or running: what a context restore leaves to redo */
+  const busy = () => builds.length > 0 || bakes.length > 0 || running !== null
+  /** `fn` whenever busy() may have changed; returns the way to stop */
+  const subscribe = (fn: () => void) => {
+    watchers.add(fn)
+    return () => void watchers.delete(fn)
+  }
+
+  return { queueBuild, queueBake, resetBakes, busy, subscribe, pending: () => ({ builds: builds.length, bakes: bakes.length, baking: running !== null }) }
 }
 
 // ── the page's own
@@ -203,4 +222,4 @@ const page = createQueues(browser, {
   warn: (msg) => console.warn(`[landmarks] ${msg}`),
 })
 
-export const { queueBuild, queueBake, resetBakes } = page
+export const { queueBuild, queueBake, resetBakes, busy, subscribe } = page

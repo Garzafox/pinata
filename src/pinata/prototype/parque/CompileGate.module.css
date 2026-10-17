@@ -14,3 +14,21 @@
   /* above drei's Html labels, whose default zIndexRange tops out at 16777271 */
   z-index: 16777272;
 }
+
+/* the line while the landmarks bake again after a lost context: a small pill, the park drawing behind it, nothing to wait for */
+.rebake {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: #f6e7d6;
+  font: inherit;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 16777272;
+}

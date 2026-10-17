@@ -19,6 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isPhone } from '../jardin/quality'
+import { glEpoch, useGlEpoch } from '../parque/epoch'
 import { catchNoche } from '../parque/night/material'
 import { addSunShade, castSun } from '../parque/sunShade'
 import { disposeMeshes } from './dispose'
@@ -39,7 +40,7 @@ import { type HoleSlot, holeSlot } from './interior/holes'
 import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
-import { queueBake, queueBuild } from './queue'
+import { queueBake, queueBuild, resetBakes } from './queue'
 
 /** a landmark's interior (./interior) is built when the camera (m, in 3D) or the gardener (in plan) comes this close to
  *  one of its doors, or is in its rooms, and dropped past INTERIOR_DROP from every door (a landmark with no doors:
@@ -103,6 +104,10 @@ interface Imp {
 }
 
 const noPrompt = () => {}
+
+/** the epoch each canvas's lane was last reset for (once per restore, however many landmarks notice it: a second reset
+ *  after another landmark's new bake had started would abandon that one) */
+const lanesReset = new WeakMap<THREE.WebGLRenderer, number>()
 
 /** (dev) which level to draw whatever the distance, for comparisons from one spot */
 type Force = 'near' | 'impostor' | 'far' | null
@@ -170,7 +175,10 @@ export function Landmark({
   const farGroup = useRef<THREE.Group>(null)
   const nearGroup = useRef<THREE.Group>(null)
   const impGroup = useRef<THREE.Group>(null)
-  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
+  // (the GL epoch: a lost context that comes back empties the impostor's atlases, see the effect before the bake)
+  const epoch = useGlEpoch()
+  const seenEpoch = useRef(epoch)
+  const st = useRef({ gen: 0, f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
 
   // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
   // draw), built when the camera or the gardener comes near one of its doors, drawn inside the landmark; while the
@@ -378,28 +386,56 @@ export function Landmark({
   // (declared after the effects that retire a version, whose cleanups run first on an unmount: what they keep goes too)
   useEffect(() => () => nearCache.forget(owner), [owner])
 
+  // a lost context that came back: the impostor's atlases lived on the GPU only and are empty, so it goes (the effect
+  // below it disposes it) and the far version stands in; the landmark builds its near version again through the queue
+  // (s.idle, as on load: it may have been dropped after the bake, or be waiting in the cache) and bakes from it; a bake
+  // begun before the loss is stale (s.gen), and the lane's own is let go: a lost context never settles a compileAsync
+  useEffect(() => {
+    if (epoch === seenEpoch.current) return
+    seenEpoch.current = epoch
+    const s = st.current
+    if (lanesReset.get(gl) !== epoch) {
+      lanesReset.set(gl, epoch)
+      resetBakes()
+    }
+    s.gen++
+    s.baking = false
+    s.baked = false
+    s.noImpostor = false
+    s.dropAfterBake = false
+    if (canBake) s.idle = true
+    setImp(null)
+    // (a version still waiting for its programs compiles them again with the first draw; its promise is raced, see compiled())
+  }, [epoch, gl, canBake])
+
   // the impostor, baked once from the near version (with the rig's night on it)
   useEffect(() => {
     const s = st.current
     if (!near || !base?.rig || !canBake || s.baking || s.baked || s.noImpostor || imp) return
     s.baking = true
+    const gen = ++s.gen
+    const epochAtStart = glEpoch(gl)
+    // (lost: its context went since, so whatever it holds is empty and the reset effect has asked for another bake)
+    const lost = () => s.gen !== gen || glEpoch(gl) !== epochAtStart
+    const stale = () => !s.live || lost()
     let t0 = 0
     // (one bake at a time, the nearest landmark's first: see ./queue.ts)
     queueBake({
       priority: nearest,
-      alive: () => s.live,
+      alive: () => !stale(),
       run: (lane) => {
         // (from its own start: not the wait for its turn)
         t0 = performance.now()
-        return bakeLandmarkImpostor(gl, near.meshes, { alive: () => s.live && !lane.abandoned() })
+        return bakeLandmarkImpostor(gl, near.meshes, { alive: () => !stale() && !lane.abandoned() })
       },
     })
       .then((baked) => {
+        if (lost()) return baked?.dispose()
         s.baking = false
         if (!baked) {
           // (the lane gave up on it, the bake threw, or, with a ceiling, there was no room: not asked again on this mount, or a
           // landmark past DROP would build its near version, fail, drop it and build it again for good; the near version built
-          // for it goes. The context-restore epoch, once there is one, clears the flag)
+          // for it goes. The context-restore epoch clears the flag, see the effect above)
           if (s.live) {
             s.noImpostor = true
             s.dropAfterBake = true
@@ -423,7 +459,7 @@ export function Landmark({
         catchNoche(mesh, scene)
         // (given up on after COMPILE_WAIT: a lost context never resolves it)
         return compiled(gl, mesh, camera, scene).then(() => {
-          if (!s.live) {
+          if (stale()) {
             mesh.geometry.dispose()
             material.dispose()
             baked.dispose()
@@ -434,6 +470,7 @@ export function Landmark({
         })
       })
       .catch((e: Error) => {
+        if (lost()) return
         s.baking = false
         if (s.live) {
           s.noImpostor = true
@@ -441,7 +478,7 @@ export function Landmark({
         }
         console.warn(`[landmark ${def.key}] the impostor failed: ${e.message}`)
       })
-  }, [near, base, canBake, gl, scene, camera, coverage, lod, swap, def, imp, nearest])
+  }, [near, base, canBake, gl, scene, camera, coverage, lod, swap, def, imp, nearest, epoch])
   useEffect(() => {
     if (imp?.dead) return void setImp(null)
     return () => {

@@ -237,3 +237,36 @@ test('bakes: resetBakes abandons the running job at once, requeues nothing, and 
   assert.equal(f.timers(), 0)
   q.resetBakes() // (nothing running: no-op)
 })
+
+test('busy: true while a build or a bake waits or runs, and subscribers hear each change', async () => {
+  const f = fake()
+  const q = createQueues(f.sched)
+  const seen: boolean[] = []
+  const off = q.subscribe(() => seen.push(q.busy()))
+  assert.equal(q.busy(), false)
+  q.queueBuild(job([], 'b', 10))
+  assert.equal(q.busy(), true, 'a build is waiting')
+  f.slice()
+  assert.equal(q.busy(), false)
+  let release: (v: string) => void = () => {}
+  const p = q.queueBake({ priority: () => 1, alive: () => true, run: () => new Promise<string>((r) => (release = r)) })
+  assert.equal(q.busy(), true, 'a bake is running')
+  release('x')
+  await p
+  assert.equal(q.busy(), false)
+  assert.equal(seen.at(-1), false, 'the last news is that it went quiet')
+  assert.ok(seen.includes(true))
+  off()
+  const n = seen.length
+  q.queueBuild(job([], 'c', 10))
+  assert.equal(seen.length, n, 'no news after unsubscribing')
+})
+
+test('busy: a reset with nothing waiting leaves it quiet', () => {
+  const f = fake()
+  const q = createQueues(f.sched)
+  q.queueBake({ priority: () => 1, alive: () => true, run: () => new Promise<string>(() => {}) })
+  assert.equal(q.busy(), true)
+  q.resetBakes()
+  assert.equal(q.busy(), false)
+})

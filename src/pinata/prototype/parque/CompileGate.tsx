@@ -11,6 +11,10 @@
 // map included, for the shadow and depth programs compileAsync doesn't cover — still behind the line. After 10 s for
 // all the passes (a lost context waits it out) the warm frame takes whatever is left synchronously. Then the line goes
 // and R3F draws again. What mounts later (trees, near versions, piñatas) is compiled by its own precompile, not here.
+// A WebGL context that is lost and comes back (an app switch on a phone) makes three compile every program again: the
+// park mounts the gate again, keyed by the GL epoch (./epoch.ts), with `again` for its words, and it goes the same way,
+// as soon as a pass finds no new program or after the same deadline; the bakes that follow (the landmarks' impostors,
+// 25-35 s on a phone) are not behind it: <RebakeLine> says so, on top of a park that keeps drawing.
 // The line is made by the gate only once R3F has measured the canvas and mounted its children, a few frames after the
 // page's own line, and the bare page shows in between; a page that can render <CompileLine> beside its <Canvas> has the
 // line up in the same commit that mounts the canvas, and the gate leaves it to that (the jardín does; the park's Scene
@@ -19,6 +23,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
+import { busy, subscribe } from '../edificios/queue'
 import { catchNoche } from './night/material'
 import g from './CompileGate.module.css'
 
@@ -62,12 +67,13 @@ function Line({ what }: { what: string }) {
   )
 }
 
-export function CompileGate({ what, onDone }: { what: string; onDone?: () => void }) {
+export function CompileGate({ what, again, onDone }: { what: string; /** after a lost context: the words say it's coming back, not loading */ again?: boolean; onDone?: () => void }) {
   const [done, setDone] = useState(false)
   if (done) return null
   return (
     <Gate
       what={what}
+      again={again}
       onDone={() => {
         setDone(true)
         finished++
@@ -78,7 +84,7 @@ export function CompileGate({ what, onDone }: { what: string; onDone?: () => voi
   )
 }
 
-function Gate({ what, onDone }: { what: string; onDone: () => void }) {
+function Gate({ what, again, onDone }: { what: string; again?: boolean; onDone: () => void }) {
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
   const camera = useThree((st) => st.camera)
@@ -97,7 +103,7 @@ function Gate({ what, onDone }: { what: string; onDone: () => void }) {
     const p = document.createElement('p')
     p.className = g.gate
     const t0 = performance.now()
-    const say = () => (p.textContent = `Cargando ${what}… compilando · ${Math.round((performance.now() - t0) / 1000)} s`)
+    const say = () => (p.textContent = `${again ? 'Recuperando' : 'Cargando'} ${what}… compilando · ${Math.round((performance.now() - t0) / 1000)} s`)
     say()
     host.appendChild(p)
     const tick = setInterval(say, 1000)
@@ -105,7 +111,7 @@ function Gate({ what, onDone }: { what: string; onDone: () => void }) {
       clearInterval(tick)
       p.remove()
     }
-  }, [gl, what])
+  }, [gl, what, again])
   useEffect(() => {
     // (StrictMode runs this twice in dev: only the live run finishes)
     let live = true
@@ -145,5 +151,52 @@ function Gate({ what, onDone }: { what: string; onDone: () => void }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, scene, camera])
+  return null
+}
+
+/** how long the queue must stay quiet before the line goes (ms): a near build hands over to its bake a frame later */
+const QUIET = 1500
+
+/** After a lost context that came back (mount it from the epoch's first bump on): while the landmarks' queue (the near
+ *  builds and impostor bakes of ../edificios/queue.ts) has work, a small line at the foot of the page, as DOM like the
+ *  gate's, and no more than that: the park keeps drawing, with the far versions standing in, for the 25-35 s a phone's
+ *  bakes take. The words tick their seconds while it shows. */
+export function RebakeLine({ what }: { what: string }) {
+  const gl = useThree((st) => st.gl)
+  useEffect(() => {
+    const host = gl.domElement.parentElement
+    if (!host) return
+    let p: HTMLParagraphElement | null = null
+    let tick = 0
+    let quiet = 0
+    const hide = () => {
+      clearInterval(tick)
+      p?.remove()
+      p = null
+      quiet = 0
+    }
+    const sync = () => {
+      if (busy()) {
+        clearTimeout(quiet)
+        quiet = 0
+        if (p) return
+        const line = (p = document.createElement('p'))
+        line.className = g.rebake
+        line.setAttribute('role', 'status')
+        const t0 = performance.now()
+        const say = () => (line.textContent = `Rehaciendo ${what}… ${Math.round((performance.now() - t0) / 1000)} s`)
+        say()
+        host.appendChild(line)
+        tick = window.setInterval(say, 1000)
+      } else if (p && !quiet) quiet = window.setTimeout(hide, QUIET)
+    }
+    const off = subscribe(sync)
+    sync()
+    return () => {
+      off()
+      clearTimeout(quiet)
+      hide()
+    }
+  }, [gl, what])
   return null
 }
