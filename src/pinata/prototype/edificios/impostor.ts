@@ -28,11 +28,14 @@
 //           and eased between the looks by uLook. On a multisampled canvas the edge is alpha-to-coverage; without,
 //           cut at half.
 //   memory  every atlas's px from one density (px per metre at the horizon ring, the rest by their ring's share) that
-//           fills BUDGET (mips included) at MAX_SIDE px wide.
+//           fills BUDGET (mips included) at MAX_SIDE px wide, but no denser than PHONE_DENSITY on a phone (a small building
+//           would otherwise be baked at 5 px/m, finer than the screen can tell at 250 m), and all the atlases together
+//           within CEILING (the last ones to bake get the room that is left, or none).
 //   bake    the landmark's meshes are drawn with cloned materials (the originals are never touched), a strip of shelves
 //           at a time into a small multisampled target, one strip and one layer a frame, so the page never stalls.
 import * as THREE from 'three'
 import { CIELO, CIELO_GLSL } from '../cielo/uniforms'
+import { isPhone } from '../jardin/quality'
 import { frameBasis } from '../parque/impostors'
 import { NIGHT_EMISSIVE } from './fx/night'
 
@@ -58,6 +61,21 @@ export const RINGS: readonly Ring[] = [
 ]
 /** all the atlases' GPU memory, mips included (bytes) */
 export const BUDGET = 24 * 2 ** 20
+/** the densest a phone's atlas is baked (px per metre at the horizon ring). The budget fills a small building whatever
+ *  its size: Niños came to 5.02 px/m, the pista 4.55 and the Casa Rosa 3.34, against Cintermex's 0.97, and the three
+ *  held 69 MB of the 324 (now 47). The buildings under 3.2 keep what they have; not lower, since a 1.8 px/m Horno 3 was
+ *  too soft (Landmark.tsx, 409c758) */
+export const PHONE_DENSITY = 3.2
+/** all the landmarks' atlases together (bytes): a guard for the next landmark, which would otherwise take 24 MB more on
+ *  a phone that is already near its limit. Today's 14 come to 301 MB under the density cap (324 without), and the ceiling
+ *  leaves them all what they have, with a little to spare for an edited building: not the 250 or 160 that would make
+ *  the last ones to bake softer */
+export const CEILING = 320 * 2 ** 20
+/** a bake with less room than this under the ceiling doesn't happen (the far version stays): the atlas would be too soft to use */
+const MIN_ROOM = 8 * 2 ** 20
+/** the atlases baked and not yet disposed (bytes). Bakes run one at a time (./queue.ts), so what a bake finds here is what
+ *  the others took */
+let bakedBytes = 0
 /** the albedo atlas's width (the others are half) */
 const MAX_SIDE = 2048
 /** each frame's empty border (px at full size), so the mips have room; frames sit on a grid of ALIGN px */
@@ -168,8 +186,9 @@ function pack(rects: { ring: number; hx: number; hy: number }[], rho: number, W:
   return { rects: out, height: y + row }
 }
 
-/** the frames, fitted to the building from each direction, at the density that fills the budget */
-export function planImpostor(meshes: readonly { geometry: THREE.BufferGeometry }[], budget = BUDGET, maxSide = MAX_SIDE): Plan {
+/** the frames, fitted to the building from each direction, at the density that fills the budget (or `maxDensity`, px per
+ *  metre at the horizon ring, if that is less: the atlas is then smaller than the budget) */
+export function planImpostor(meshes: readonly { geometry: THREE.BufferGeometry }[], budget = BUDGET, maxSide = MAX_SIDE, maxDensity = Infinity): Plan {
   const { pts, box, centre, radius } = pointsOf(meshes)
   const rects: { ring: number; d: THREE.Vector3; r: THREE.Vector3; u: THREE.Vector3; cx: number; cy: number; hx: number; hy: number; depth: [number, number] }[] = []
   RINGS.forEach((ring, k) => {
@@ -214,7 +233,7 @@ export function planImpostor(meshes: readonly { geometry: THREE.BufferGeometry }
     if (fits(mid)) lo = mid
     else hi = mid
   }
-  const rho = lo
+  const rho = Math.min(lo, maxDensity)
   const packed = pack(rects, rho, W)
   const H = Math.ceil(packed.height / 8) * 8
   const frames: Frame[] = rects.map((f, i) => {
@@ -247,8 +266,11 @@ export interface LandmarkImpostor {
 export interface BakeOptions {
   /** stop (the page moved on) */
   alive: () => boolean
+  /** the atlases' bytes; default the least of BUDGET and what is left under CEILING */
   budget?: number
   maxSide?: number
+  /** px per metre at the horizon ring, at most; default PHONE_DENSITY on a phone, none elsewhere */
+  maxDensity?: number
 }
 
 /** the layers, in the order they're baked */
@@ -347,7 +369,9 @@ export async function bakeLandmarkImpostor(gl: THREE.WebGLRenderer, meshes: read
   const start = performance.now()
   let t0 = start
   const stalls: number[] = []
-  const plan = planImpostor(meshes, o.budget, o.maxSide)
+  const budget = o.budget ?? Math.min(BUDGET, CEILING - bakedBytes)
+  if (budget < MIN_ROOM) return null
+  const plan = planImpostor(meshes, budget, o.maxSide, o.maxDensity ?? (isPhone() ? PHONE_DENSITY : Infinity))
   const [W, H] = plan.size
   const { frames, centre, radius } = plan
 
@@ -526,7 +550,14 @@ export async function bakeLandmarkImpostor(gl: THREE.WebGLRenderer, meshes: read
   }
   dropAll()
   const bytes = plan.bytes
-  return { plan, frames: table, albedo, normal, glow, bytes, stalls: stalls.map((x) => Math.round(x * 10) / 10), ms: Math.round(performance.now() - start), dispose }
+  bakedBytes += bytes
+  let held = true
+  const release = () => {
+    dispose()
+    if (held) bakedBytes -= bytes
+    held = false
+  }
+  return { plan, frames: table, albedo, normal, glow, bytes, stalls: stalls.map((x) => Math.round(x * 10) / 10), ms: Math.round(performance.now() - start), dispose: release }
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────────
