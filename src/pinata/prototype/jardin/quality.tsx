@@ -20,15 +20,43 @@ export interface Quality {
 export const isPhone = () => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches
 export const defaultQuality = (): Quality => ({ dpr: isPhone() ? 1.5 : 2 })
 
+/** the bit of the camera controls (both pages' OrbitControls) that <Resolution> listens to */
+type Moves = { addEventListener: (type: string, fn: () => void) => void; removeEventListener: (type: string, fn: () => void) => void }
+
 /**
  * The canvas's pixel ratio: `max` (never above the screen's own), times R3F's performance factor, which drops while the
- * camera moves (OrbitControls' `regress`) and comes back when it stops. Takes the place of drei's <AdaptiveDpr>, which
- * always returns to the ratio the canvas started with rather than to the cap chosen here.
+ * camera is dragged (and eases on for 400 ms after the player lets go) and comes back when it stops. Takes the place of
+ * drei's <AdaptiveDpr>, which always returns to the ratio the canvas started with rather than to the cap chosen here.
+ * Only a camera the player is moving drops it: the follow camera changes every frame of a walk, and OrbitControls' own
+ * `regress` kept the page blurred the whole way (1b2cba5), so the controls' 'change' counts only during a drag.
  */
 export function Resolution({ max }: { max: number }) {
   const setDpr = useThree((st) => st.setDpr)
   const current = useThree((st) => st.performance.current)
+  const regress = useThree((st) => st.performance.regress)
+  const controls = useThree((st) => st.controls) as unknown as Moves | null
   useEffect(() => setDpr(Math.min(max, window.devicePixelRatio) * current), [setDpr, max, current])
+  useEffect(() => {
+    if (!controls) return
+    let dragging = false
+    let released = -Infinity
+    const start = () => void (dragging = true)
+    const change = () => {
+      if (dragging || performance.now() - released < 400) regress()
+    }
+    const end = () => {
+      dragging = false
+      released = performance.now()
+    }
+    controls.addEventListener('start', start)
+    controls.addEventListener('change', change)
+    controls.addEventListener('end', end)
+    return () => {
+      controls.removeEventListener('start', start)
+      controls.removeEventListener('change', change)
+      controls.removeEventListener('end', end)
+    }
+  }, [controls, regress])
   return null
 }
 
