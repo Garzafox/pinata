@@ -118,7 +118,7 @@ try {
     'pinatero.estrella': { slot: 'mask', keys: ['cone', 'olla', 'streamer'], fringes: ['chin', 'collar'] },
     'pinatero.camisa': { slot: 'top', keys: ['shirt', 'sleeve'] },
     'pinatero.pantalon': { slot: 'bottom', keys: ['pants'] },
-    'pinatero.mandil': { slot: 'extra', keys: ['apron', 'bristle', 'ferrule', 'scissors', 'strings', 'wood'] },
+    'pinatero.mandil': { slot: 'extra', keys: ['apron', 'ferrule', 'strings', 'tools'] },
     'pinatero.huaraches': { slot: 'shoes', keys: ['sole'] },
     'curandera.sol': { slot: 'mask', keys: ['hair', 'mask', 'moon', 'ribbon'] },
     'curandera.blusa': { slot: 'top', keys: ['blouse', 'sleeve'] },
@@ -307,6 +307,26 @@ try {
       for (const k of pieceKeys(f)) assert.ok(mats[k], `no material for piece ${k}`)
     })
   }
+  await check('look pinatero.mandil: the pocket tools carry their colour and roughness per vertex, through a program the night patch also takes', async () => {
+    const THREE = await import('three')
+    const tools = B.buildVestidor({ part: 'pinatero.mandil' }).pieces.find((p) => p.key === 'tools').geo
+    const { color, roughnessAt } = tools.attributes
+    assert.ok(color && roughnessAt, 'the merged piece lost an attribute')
+    assert.equal(color.count, roughnessAt.count)
+    // the brush's wood comes first: its colour as the material would have made it (linear), and each tool's roughness
+    const wood = new THREE.Color('#9a6a3c')
+    assert.ok([wood.r, wood.g, wood.b].every((c, i) => Math.abs(c - color.array[i]) < 1e-6), 'the wood is not the material colour')
+    assert.deepEqual([...new Set(roughnessAt.array)].map((r) => r.toFixed(1)).sort(), ['0.4', '0.6', '0.8'])
+    const { mats } = LOOKS['pinatero.mandil'].paint(null, colorUniforms(PARTS['pinatero.mandil'].colors))
+    const { withNoche } = await load('/src/pinata/prototype/parque/night/material.ts')
+    const m = withNoche(mats.tools)
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
+    m.onBeforeCompile(shader, null)
+    assert.match(shader.vertexShader, /vRough = roughnessAt/)
+    assert.match(shader.fragmentShader, /roughnessFactor \*= vRough/)
+    assert.ok('uNocheMap' in shader.uniforms, 'the night patch did not take')
+    assert.equal(m.customProgramCacheKey(), 'vestidor-tools-noche')
+  })
   await check('paint: every replaced literal is really in its spec (no silent no-op)', async () => {
     const { REPLACED } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
     // withColors records a miss here instead of throwing, so this reports them all

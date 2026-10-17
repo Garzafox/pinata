@@ -185,22 +185,35 @@ function mandil(K: Kit, fit: Fit = DEFAULT_FIT) {
     ties.push(squashed(tube('tail', tail, [0.011, 0.012, 0.011], 0.008), tail[1]!, [1, 0, 0], 0.4))
   }
   lean(K, 0.005, () => K.cloth('strings', meshOf(ties, { h: 0.0068 }), ['pelvis', 'spine']))
-  // in the pocket: a paste brush (bristles up) and scissors (the handles show)
+  // in the pocket: a paste brush (bristles up) and scissors (the handles show). The wood, the bristles and the scissors
+  // are one draw, each vertex carrying its colour and roughness (paint/pinatero.ts's 'tools'); the ferrule is metal with
+  // the room's reflection, so it keeps a material of its own
   const pf = fieldWith([pocket])
   const pTop = hitSurface(pf, [0.4, POCKET_Y + 0.035, -0.05], [-1, 0, 0]).p
   const brushAt: V3 = add(pTop, [-0.014, -0.045, 0.012])
   const brushDir = norm([0.12, 1, 0.1])
-  K.rigid('wood', placed(new THREE.CylinderGeometry(0.008, 0.009, 0.08, 12), brushAt, brushDir), 'chest')
+  K.rigid('tools', tinted(placed(new THREE.CylinderGeometry(0.008, 0.009, 0.08, 12), brushAt, brushDir), '#9a6a3c', 0.6), 'chest')
   K.rigid('ferrule', placed(new THREE.CylinderGeometry(0.014, 0.0095, 0.026, 16), add(brushAt, brushDir, 0.05), brushDir), 'chest')
-  K.rigid('bristle', meshOf([squashed(ellipsoid('bristle', add(brushAt, brushDir, 0.078), [0.016, 0.03, 0.016], 0, [[1, 0, 0], brushDir, [0, 0, 1]]), add(brushAt, brushDir, 0.078), [1, 0, 0], 0.55)], { h: 0.0025 }), 'chest')
+  K.rigid('tools', tinted(meshOf([squashed(ellipsoid('bristle', add(brushAt, brushDir, 0.078), [0.016, 0.03, 0.016], 0, [[1, 0, 0], brushDir, [0, 0, 1]]), add(brushAt, brushDir, 0.078), [1, 0, 0], 0.55)], { h: 0.0025 }), '#efe6cf', 0.8), 'chest')
   const scissorsAt: V3 = add(pTop, [-0.016, 0.004, -0.028])
   for (const k of [-1, 1]) {
     const ring = new THREE.TorusGeometry(0.015, 0.0042, 5, 14)
     ring.rotateY(Math.PI / 2)
     ring.rotateX(k * 0.35)
     ring.translate(...add(scissorsAt, [0, 0.016, k * 0.015]))
-    K.rigid('scissors', ring, 'chest')
+    K.rigid('tools', tinted(ring, '#ff7a14', 0.4), 'chest')
   }
+}
+
+/** `geo` with a colour (linear, as a material's `color` would be) and a roughness on every vertex, to share a draw with other plain pieces */
+function tinted(geo: THREE.BufferGeometry, color: string, roughness: number) {
+  const n = geo.attributes.position!.count
+  const c = new THREE.Color(color)
+  const rgb = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3)
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
+  geo.setAttribute('roughnessAt', new THREE.Float32BufferAttribute(new Float32Array(n).fill(roughness), 1))
+  return geo
 }
 
 /** huaraches: a leather sole, woven straps on the foot's own surface */

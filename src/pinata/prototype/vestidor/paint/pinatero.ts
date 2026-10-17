@@ -7,6 +7,26 @@ import { POCKET_Y } from '../parts/pinatero'
 import { type ColorUniforms, plainFrom, withColors, withEdits } from './colors'
 import type { PartLook } from './index'
 
+/**
+ * the pocket's wood, bristles and scissors in one draw (../parts/pinatero.ts `tinted`): the colour is the vertices', and
+ * so is the roughness (`roughnessAt`, not `roughness`: the fragment shader's uniform has that name), through a varying
+ * into three's own roughnessFactor (the material's `roughness` stays 1). The rest is what plainMaterial makes of them: no
+ * metal, the room's light at 0.6
+ */
+function toolsMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: null, envMapIntensity: 0.6 })
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float roughnessAt;\nvarying float vRough;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = roughnessAt;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRough;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vRough;')
+  }
+  m.customProgramCacheKey = () => 'vestidor-tools'
+  return m
+}
+
 export const PINATERO_LOOKS: Record<string, PartLook> = {
   'pinatero.estrella': {
     paint(env, u) {
@@ -57,10 +77,8 @@ export const PINATERO_LOOKS: Record<string, PartLook> = {
         mats: {
           apron: paintMaterial(apron, env),
           strings: paintMaterial(withColors('mandil strings', STRINGS, [['vec3(0.74, 0.3, 0.2)', 'uSecondary']], u), env),
-          wood: plainMaterial('#9a6a3c', 0.6),
+          tools: toolsMaterial(),
           ferrule: plainMaterial('#c9c9c4', 0.3, 0.9, env, 1),
-          bristle: plainMaterial('#efe6cf', 0.8),
-          scissors: plainMaterial('#ff7a14', 0.4),
         },
         eyes: null,
       }
