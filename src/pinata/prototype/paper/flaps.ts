@@ -78,21 +78,38 @@ export function sampleSurface(geo: THREE.BufferGeometry, density: number, rand: 
 
 function flapGeometry(look: FlapLook) {
   const { width: w, length: l } = look
-  const g = new THREE.PlaneGeometry(w, l, 2, 2)
+  // 2 columns × 3 rows of vertices (4 triangles): nothing varies across the width (the curl and the shade go by k
+  // alone, the rim is per pixel: see RIM), so the middle column only added triangles
+  const g = new THREE.PlaneGeometry(w, l, 1, 2)
   g.translate(0, -l / 2, 0)
   const pos = g.attributes.position as THREE.BufferAttribute
   const colors = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
     const k = -pos.getY(i) / l // 0 root … 1 tip
     pos.setZ(i, k * k * l * look.curl)
-    // the free edge catches the light; the rim is a touch darker, like the body tiles' edges
-    const rim = Math.abs(pos.getX(i)) > w * 0.25 || k > 0.75 ? 0.88 : 1
-    const shade = (0.84 + 0.26 * k) * rim
+    // the free edge catches the light (the rim, a touch darker like the body tiles' edges, is per pixel: see RIM)
+    const shade = 0.84 + 0.26 * k
     colors.set([shade, shade, shade], i * 3)
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   g.computeVertexNormals()
   return g
+}
+
+// The flap's rim, per pixel from the plane's uv (u across, v 1 at the root and 0 at the tip: k along the length is
+// 1 - v): 0.88 along both sides and across the tip, 1 in the middle of the root half, blended between, as the old
+// 3×3 vertex grid made it (half the triangles now). Left out, every flap would come out a shade lighter than before.
+const RIM = {
+  head: `
+    varying float vFlapU;
+    varying float vFlapK;`,
+  vertex: `
+    vFlapU = uv.x;
+    vFlapK = 1.0 - uv.y;`,
+  fragment: `
+    float flapA = abs(2.0 * vFlapU - 1.0);
+    float flapT = clamp(2.0 * vFlapK - 1.0, 0.0, 1.0);
+    diffuseColor.rgb *= 1.0 - 0.12 * (1.0 - (1.0 - flapA) * (1.0 - flapT));`,
 }
 
 const OUTLINE_VERTEX = {
@@ -222,6 +239,12 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
       THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
     )
     place(shader, true)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${RIM.head}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${RIM.vertex}`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${RIM.head}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${RIM.fragment}`)
   }
   const key = (outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps') + (rig ? `-rig${rig.matrices.length}` : '')
   material.customProgramCacheKey = () => key
