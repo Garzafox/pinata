@@ -43,6 +43,12 @@ export function Confetti({ c: { mesh, parts } }: { c: ConfettiHandle }) {
   const one = useMemo(() => new THREE.Vector3(1, 1, 1), [])
   const zero = useMemo(() => new THREE.Vector3(0, 0, 0), [])
   useFrame((_, raw) => {
+    // nothing in the air: no draw at all (a visible mesh keeps its program), and no matrices to write or upload
+    if (!parts.some((q) => q.life > 0)) {
+      mesh.count = 0
+      return
+    }
+    mesh.count = PIECES
     const dt = Math.min(raw, 0.05)
     parts.forEach((q, i) => {
       if (q.life > 0) {

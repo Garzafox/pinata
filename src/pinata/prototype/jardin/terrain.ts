@@ -256,6 +256,31 @@ export class Heightfield {
     col.needsUpdate = true
   }
 
+  /** the `version` `wet` last worked out its answer for, and that answer */
+  private wetAt = -1
+  private wetNow = false
+
+  /**
+   * Whether any of the plot's ground reaches the water plane (a vertex at the water line counts: the plane's depth test
+   * ties with it and draws), so a plane over dry ground can stay undrawn. Worked out again when the mesh changes
+   * (`version`); while sculpted changes are `pending`, from the heights themselves, which are ahead of the mesh.
+   */
+  wet() {
+    if (!this.pending && this.wetAt === this.version) return this.wetNow
+    let wet = false
+    for (let j = 0; j < V && !wet; j++)
+      for (let i = 0; i < V; i++)
+        if (this.h[j * V + i]! <= WATER + 1e-4 && inPlot(i * RES - HALF, j * RES - HALF)) {
+          wet = true
+          break
+        }
+    if (!this.pending) {
+      this.wetAt = this.version
+      this.wetNow = wet
+    }
+    return wet
+  }
+
   /** square metres of the plot under water */
   pondArea() {
     let n = 0

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
+import { DebugHandle, Hint, Horizon, Lights, Wanderer, Water, useHotkeys } from './common'
 import { Follow, Gardener, newGardener } from './gardener'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
@@ -271,10 +271,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           onPointerDown={ed.onPointerDown}
           onClick={(e) => (explore ? walkTo(e) : ed.onClick(e))}
         />
-        <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null} receiveShadow userData={{ perf: 'water' }}>
-          <planeGeometry args={[PLOT, PLOT]} />
-          <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
-        </mesh>
+        <Water field={field} />
         <Grass field={field} density={grass} />
         <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} userData={{ perf: 'fx' }} />
         <Pieces

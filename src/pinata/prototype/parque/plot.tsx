@@ -8,6 +8,7 @@
 import { useMemo } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
+import { Water } from '../jardin/common'
 import { Crops } from '../jardin/crops'
 import { EditMarks, type PlotEditor, type ToolDef, editTools, usePlotState } from '../jardin/editor'
 import { tileCentre } from '../jardin/grid'
@@ -117,10 +118,7 @@ export function PlotView({
         onPointerDown={edit?.onPointerDown}
         onClick={(e: ThreeEvent<MouseEvent>) => (edit ? edit.onClick(e) : e.delta <= 4 && onTap(e.point.clone()))}
       />
-      <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null} receiveShadow userData={{ perf: 'water' }}>
-        <planeGeometry args={[PLOT, PLOT]} />
-        <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
-      </mesh>
+      <Water field={pp.field} />
       <Pieces pieces={pieces} field={pp.field} clock={clock} grow={POT_GROW_H} every={1} onPick={(p, e) => (edit ? edit.onPiece(p, e) : e.stopPropagation())} />
       <Crops crops={crops} field={pp.field} clock={clock} />
       {edit && <EditMarks ed={edit} field={pp.field} plot={pp.plot} active />}
