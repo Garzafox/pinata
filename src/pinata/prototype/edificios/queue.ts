@@ -1,7 +1,8 @@
 // PROTOTYPE — the landmarks' two queues, one for the whole page. Every Landmark used to build its near version on its own
 // (ten builds within 1.4 s of the first frame on a desktop, frame gaps of 683, 383 and 333 ms) and, on a phone, bake its
 // impostor on its own: 14 bakes in flight at once, each with a 4× multisampled scratch target of its own, so the GPU's
-// 536 MB settled became 786-883 MB at the peak, in a WebContent process whose limit is 1.5 GB. Now:
+// 536 MB settled became 786-883 MB at the peak (the review's figures; measured here, 524 → 854-873 MB), in a WebContent
+// process whose limit is 1.5 GB. Now:
 //
 //   builds  one near build per idle slice (requestIdleCallback with a timeout; Safari has none, so one per frame, after
 //           the paint), the job whose priority() is lowest at that moment first (the camera's distance to the nearest
@@ -49,8 +50,9 @@ export interface QueueOptions {
   warn?: (msg: string) => void
 }
 
-/** the longest a bake may take, ms. The slowest measured (a desktop, with 14 sharing the GPU) was 6 s; alone each takes
- *  1.4-4 s here, and a phone's GPU is a few times slower: three times the worst, rounded up */
+/** the longest a bake may take, ms. Alone one takes about 0.6 s on this desktop and up to 6 s with all 14 sharing the GPU;
+ *  a real phone needs 25-35 s for all 14, one after another. 60 s is well past any one bake there, and still frees the lane
+ *  from a lost context within a minute */
 export const BAKE_TIMEOUT = 60000
 
 export function createQueues(sched: Scheduler, opts: QueueOptions = {}) {

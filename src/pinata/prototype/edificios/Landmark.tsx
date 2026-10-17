@@ -170,7 +170,7 @@ export function Landmark({
   const farGroup = useRef<THREE.Group>(null)
   const nearGroup = useRef<THREE.Group>(null)
   const impGroup = useRef<THREE.Group>(null)
-  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
+  const st = useRef({ f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
 
   // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
   // draw), built when the camera or the gardener comes near one of its doors, drawn inside the landmark; while the
@@ -381,18 +381,31 @@ export function Landmark({
   // the impostor, baked once from the near version (with the rig's night on it)
   useEffect(() => {
     const s = st.current
-    if (!near || !base?.rig || !canBake || s.baking || s.baked || imp) return
+    if (!near || !base?.rig || !canBake || s.baking || s.baked || s.noImpostor || imp) return
     s.baking = true
-    const t0 = performance.now()
+    let t0 = 0
     // (one bake at a time, the nearest landmark's first: see ./queue.ts)
     queueBake({
       priority: nearest,
       alive: () => s.live,
-      run: (lane) => bakeLandmarkImpostor(gl, near.meshes, { alive: () => s.live && !lane.abandoned() }),
+      run: (lane) => {
+        // (from its own start: not the wait for its turn)
+        t0 = performance.now()
+        return bakeLandmarkImpostor(gl, near.meshes, { alive: () => s.live && !lane.abandoned() })
+      },
     })
       .then((baked) => {
         s.baking = false
-        if (!baked) return
+        if (!baked) {
+          // (the lane gave up on it, the bake threw, or, with a ceiling, there was no room: not asked again on this mount, or a
+          // landmark past DROP would build its near version, fail, drop it and build it again for good; the near version built
+          // for it goes. The context-restore epoch, once there is one, clears the flag)
+          if (s.live) {
+            s.noImpostor = true
+            s.dropAfterBake = true
+          }
+          return
+        }
         if (!s.live) return baked.dispose()
         s.baked = true
         const material = impostorMaterial(baked, coverage, isPhone())
@@ -422,6 +435,10 @@ export function Landmark({
       })
       .catch((e: Error) => {
         s.baking = false
+        if (s.live) {
+          s.noImpostor = true
+          s.dropAfterBake = true
+        }
         console.warn(`[landmark ${def.key}] the impostor failed: ${e.message}`)
       })
   }, [near, base, canBake, gl, scene, camera, coverage, lod, swap, def, imp, nearest])
@@ -484,10 +501,10 @@ export function Landmark({
     const dt = Math.min(raw, 0.1)
     const d = nearest()
     const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : LOD.NEAR
-    if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking))) build()
+    if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking && !s.noImpostor))) build()
     // (the near version built for the bake, not wanted here yet; `patched` goes with it, or React state keeps the dropped
     // version, maps and all, alive)
-    if (near && imp && s.dropAfterBake && s.f === 0 && s.force !== 'near') {
+    if (near && (imp || s.noImpostor) && s.dropAfterBake && s.f === 0 && s.force !== 'near') {
       s.dropAfterBake = false
       if (d > LOD.PREFETCH) {
         s.has = false
@@ -496,7 +513,9 @@ export function Landmark({
         setPatched(null)
       }
     }
-    if (near && !whole && s.f === 0 && d > LOD.DROP && s.force !== 'near') {
+    // (not the version a queued bake waits on: it would be disposed, then uploaded again by the bake outside the cache's
+    // accounting; dropAfterBake lets it go once the bake is done)
+    if (near && !whole && !s.baking && s.f === 0 && d > LOD.DROP && s.force !== 'near') {
       s.has = false
       dropping.add(near)
       setNear(null)
