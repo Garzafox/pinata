@@ -23,14 +23,14 @@ import { glEpoch, useGlEpoch } from '../parque/epoch'
 import { catchNoche } from '../parque/night/material'
 import { addSunShade, castSun } from '../parque/sunShade'
 import { disposeMeshes } from './dispose'
-import { addFade, addSwap } from './fade'
+import { addFade, addSiteFade, addSwap } from './fade'
 import { buildFar, farMaterial } from './far'
 import { type FxRig, createFxRig, patchFx, tagRest } from './fx/patch'
 import { hasFx } from './fx/tag'
 import { COMPILE_WAIT, IMPOSTOR_TUNING, type LandmarkImpostor, bakeLandmarkImpostor, impostorBox, impostorFits, impostorMaterial } from './impostor'
 import { withoutChecks } from './kit/check'
 import type { V3 } from './kit/parts'
-import { LOD, type LandmarkDef, impostorsWanted } from './landmarks'
+import { LOD, type LandmarkDef, impostorsWanted, lodRanges } from './landmarks'
 import type { BuildingBuilt, Spin } from './types'
 import type { GardenerState } from '../jardin/gardener'
 import { addCuts, interiorCuts } from './interior/cut'
@@ -41,6 +41,7 @@ import { hasInterior, loadInterior } from './interior/registry'
 import type { BuildingInterior, InteriorBuilt } from './interior/types'
 import { type CacheKind, type CacheOwner, NearCache } from './nearCache'
 import { queueBake, queueBuild, resetBakes } from './queue'
+import { SITE_SLOTS, drawSites, layOutBySite, siteOfParts } from './sites'
 
 /** a landmark's interior (./interior) is built when the camera (m, in 3D) or the gardener (in plan) comes this close to
  *  one of its doors, or is in its rooms, and dropped past INTERIOR_DROP from every door (a landmark with no doors:
@@ -94,6 +95,8 @@ interface Base {
   stubs: THREE.BufferGeometry[]
   rig: FxRig | null
   triangles: number
+  /** a landmark spread over sites: each part's site (./sites.ts) */
+  siteOf: Uint8Array | null
 }
 
 interface Imp {
@@ -151,6 +154,13 @@ export function Landmark({
   const gl = useThree((st) => st.gl)
   const scene = useThree((st) => st.scene)
   const lod = useMemo(() => ({ value: 0 }), [])
+  // a landmark spread over sites hands over per site (the chimneys, the gates): each site's own `lod` and wanted level
+  // (the slots after the sites stay 1, the first for the near version's parts that belong to no site), the near version's draws
+  // restricted to the sites that are showing it (./sites.ts), the far version one mesh with each site dithered alone
+  const sited = !!def.sites
+  const siteLod = useMemo(() => ({ value: Array.from({ length: SITE_SLOTS }, (_, k): number => (k < (def.sites?.length ?? 0) ? 0 : 1)) }), [def])
+  const siteWant = useMemo(() => (def.sites ?? []).map((): number => 0), [def])
+  const ranges = useMemo(() => lodRanges(def), [def])
   const swap = useMemo(() => ({ value: 0 }), [])
   const spinClock = useMemo<SpinClock>(() => ({ t: 0 }), [])
   const at = useMemo(() => new THREE.Vector3(...origin), [origin])
@@ -163,7 +173,7 @@ export function Landmark({
   const phone = useMemo(() => isPhone(), [])
   const whole = !phone && def.whole === true
   const canBake = useMemo(() => phone && def.impostor !== false && impostorsWanted() && impostorFits(gl, true), [gl, phone, def])
-  // (a landmark spread over sites measures its LOD from the nearest one)
+  // (a landmark spread over sites builds and drops its near version by the nearest site, and hands over per site)
   const sites = useMemo(() => (centres ?? [origin]).map((c) => new THREE.Vector3(...c)), [centres, origin])
   /** the camera's distance to the nearest site (m): the queues' priority, and the LOD's distance */
   const nearest = useCallback(() => Math.min(...sites.map((c) => camera.position.distanceTo(c))), [sites, camera])
@@ -178,7 +188,7 @@ export function Landmark({
   // (the GL epoch: a lost context that comes back empties the impostor's atlases, see the effect before the bake)
   const epoch = useGlEpoch()
   const seenEpoch = useRef(epoch)
-  const st = useRef({ gen: 0, f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
+  const st = useRef({ gen: 0, f: 0, want: 0, building: false, has: false, live: true, idle: false, baking: false, baked: false, noImpostor: false, dropAfterBake: false, force: null as Force, mask: -1, inside: false, buildingInterior: false, hasInterior: false, door: 0 })
 
   // the interior (./interior): loaded at once (its doors are cut into the near version's materials before they first
   // draw), built when the camera or the gardener comes near one of its doors, drawn inside the landmark; while the
@@ -275,9 +285,11 @@ export function Landmark({
       .then(([parts, source, roles, color]) => {
         if (!live) return
         const t0 = performance.now()
-        const built = buildFar(parts, { roles, color })
+        const siteOf = def.sites ? siteOfParts(parts, def.sites) : null
+        const built = buildFar(parts, { roles, color, siteOf: siteOf ?? undefined })
         const material = farMaterial()
-        addFade(material, lod, 'far')
+        if (siteOf) addSiteFade(material, siteLod, 'far')
+        else addFade(material, lod, 'far')
         addSwap(material, swap, 'out')
         addSunShade(material)
         let rig: FxRig | null = null
@@ -293,11 +305,11 @@ export function Landmark({
         castSun(far)
         far.userData.perf = 'landmark'
         if (import.meta.env.DEV) console.info(`[landmark ${def.key}] far: ${built.triangles} triangles (${built.stubs.length} small parts dropped), rig in ${Math.round(performance.now() - t0)} ms`)
-        setBase({ far, stubs: built.stubs, rig, triangles: built.triangles })
+        setBase({ far, stubs: built.stubs, rig, triangles: built.triangles, siteOf })
       })
       .catch((e: Error) => console.warn(`[landmark ${def.key}] ${e.message}`))
     return () => void (live = false)
-  }, [def, lod, swap, at])
+  }, [def, lod, siteLod, swap, at])
   useEffect(() => {
     onRig?.(base?.rig ?? null)
     return () => {
@@ -330,14 +342,20 @@ export function Landmark({
   // the frame before the fade can show it (with an interior, once it's loaded: its doors' cut goes in ahead of the
   // effects, which keep what came before them)
   useLayoutEffect(() => {
-    if (!near || (withInterior && !interior)) return
+    // (a landmark spread over sites lays its near meshes out by site once it knows which part is whose)
+    if (!near || (withInterior && !interior) || (sited && !base)) return
     const rig = base?.rig
     const mats = new Set(near.meshes.filter((m) => hasFx(m.geometry)).map((m) => m.material))
     for (const m of near.meshes) if (!hasFx(m.geometry) && mats.has(m.material)) tagRest(m.geometry)
     // (a version from the cache is patched again: addFade, addCuts and addSunShade skip a material that has theirs,
     // patchFx returns for the same rig, and the rest geometries keep the aPart tagRest gave them, so hasFx passes them over)
     for (const m of near.meshes) {
-      addFade(m.material, lod, 'near')
+      if (base?.siteOf) {
+        // (sorted once per geometry: a version from the cache was, and keeps its runs; the groups follow in the frame loop)
+        layOutBySite(m.geometry, base.siteOf, def.sites!.length)
+        addSiteFade(m.material, siteLod, 'near')
+        st.current.mask = -1
+      } else addFade(m.material, lod, 'near')
       if (cuts) addCuts(m.material, cuts)
       addSunShade(m.material)
     }
@@ -372,7 +390,7 @@ export function Landmark({
       live = false
       if (pendingNear.current === near) pendingNear.current = null
     }
-  }, [near, base, lod, withInterior, interior, cuts, gl, camera, scene, at, gardener])
+  }, [near, base, def, sited, lod, siteLod, withInterior, interior, cuts, gl, camera, scene, at, gardener])
   useEffect(
     () => () => {
       if (near) retire(owner, 'near', near)
@@ -539,13 +557,13 @@ export function Landmark({
     const s = st.current
     const dt = Math.min(raw, 0.1)
     const d = nearest()
-    const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : LOD.NEAR
-    if (!near && (whole || d < LOD.PREFETCH || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking && !s.noImpostor))) build()
+    const range = whole ? Infinity : imp ? LOD.NEAR_IMPOSTOR : ranges.near
+    if (!near && (whole || d < ranges.prefetch || s.force === 'near' || (s.idle && canBake && !s.baked && !s.baking && !s.noImpostor))) build()
     // (the near version built for the bake, not wanted here yet; `patched` goes with it, or React state keeps the dropped
     // version, maps and all, alive)
     if (near && (imp || s.noImpostor) && s.dropAfterBake && s.f === 0 && s.force !== 'near') {
       s.dropAfterBake = false
-      if (d > LOD.PREFETCH) {
+      if (d > ranges.prefetch) {
         s.has = false
         dropping.add(near)
         setNear(null)
@@ -554,7 +572,7 @@ export function Landmark({
     }
     // (not the version a queued bake waits on: it would be disposed, then uploaded again by the bake outside the cache's
     // accounting; dropAfterBake lets it go once the bake is done)
-    if (near && !whole && !s.baking && s.f === 0 && d > LOD.DROP && s.force !== 'near') {
+    if (near && !whole && !s.baking && s.f === 0 && d > ranges.drop && s.force !== 'near') {
       s.has = false
       dropping.add(near)
       setNear(null)
@@ -563,16 +581,44 @@ export function Landmark({
     }
     // (the near version waits for its materials' patches: an interior's cut)
     const ready = !!near && patched === near
-    if (s.force) s.want = s.force === 'near' && ready ? 1 : 0
-    else if (ready && d < range) s.want = 1
-    else if (!near || d > range + LOD.HYST) s.want = 0
-    s.f = s.want > s.f ? Math.min(s.want, s.f + dt / LOD.FADE) : Math.max(s.want, s.f - dt / LOD.FADE)
+    // (the lowest level of any site: the far version is drawn while some site isn't fully near)
+    let fLow = 1
+    if (sited) {
+      // each site on its own distance, with its own hysteresis; s.f and s.want are the highest of them
+      const f = siteLod.value
+      let mask = 0
+      s.f = 0
+      s.want = 0
+      for (let k = 0; k < sites.length; k++) {
+        const dk = camera.position.distanceTo(sites[k]!)
+        if (s.force) siteWant[k] = s.force === 'near' && ready ? 1 : 0
+        else if (ready && dk < range) siteWant[k] = 1
+        else if (!near || dk > range + LOD.HYST) siteWant[k] = 0
+        const w = siteWant[k]!
+        f[k] = w > f[k]! ? Math.min(w, f[k]! + dt / LOD.FADE) : Math.max(w, f[k]! - dt / LOD.FADE)
+        if (f[k]! > 0) mask |= 1 << k
+        s.f = Math.max(s.f, f[k]!)
+        s.want = Math.max(s.want, w)
+        fLow = Math.min(fLow, f[k]!)
+      }
+      // (the near meshes draw the runs of the sites showing it, whichever are fading in or out: one call a stretch)
+      if (near && mask !== s.mask) {
+        s.mask = mask
+        for (const m of near.meshes) drawSites(m.geometry, mask)
+      }
+    } else {
+      if (s.force) s.want = s.force === 'near' && ready ? 1 : 0
+      else if (ready && d < range) s.want = 1
+      else if (!near || d > range + LOD.HYST) s.want = 0
+      s.f = s.want > s.f ? Math.min(s.want, s.f + dt / LOD.FADE) : Math.max(s.want, s.f - dt / LOD.FADE)
+      fLow = s.f
+    }
     lod.value = s.f
     // the far version hands over to the impostor once it's baked
     const sw = s.force === 'far' ? 0 : s.force === 'impostor' ? 1 : imp ? 1 : 0
     swap.value = s.force ? sw : sw > swap.value ? Math.min(sw, swap.value + dt / LOD.SWAP) : Math.max(sw, swap.value - dt / LOD.SWAP)
-    if (farGroup.current) farGroup.current.visible = s.f < 1 && swap.value < 1
-    if (impGroup.current) impGroup.current.visible = s.f < 1 && swap.value > 0 && !!imp
+    if (farGroup.current) farGroup.current.visible = fLow < 1 && swap.value < 1
+    if (impGroup.current) impGroup.current.visible = fLow < 1 && swap.value > 0 && !!imp
     if (nearGroup.current) nearGroup.current.visible = s.f > 0
     base?.rig?.lamps.update()
     // the interior: built near a door, dropped far; the camera in a room cuts the exterior away round the rooms
@@ -633,6 +679,9 @@ export function Landmark({
       state: () => ({
         f: st.current.f,
         want: st.current.want,
+        // (a landmark spread over sites: each site's level, wanted level and distance, and the near mesh's draw groups)
+        sites: sited ? sites.map((c, k) => ({ f: +siteLod.value[k]!.toFixed(2), want: siteWant[k], d: Math.round(camera.position.distanceTo(c)) })) : null,
+        groups: sited && near ? near.meshes.map((m) => m.geometry.groups.length) : null,
         near: !!near,
         nearTriangles: near ? Math.round(near.triangles) : 0,
         farTriangles: base?.triangles ?? 0,
@@ -649,8 +698,10 @@ export function Landmark({
       tuning: IMPOSTOR_TUNING,
       rig: base?.rig ?? null,
     }
-  }, [def, near, base, imp, camera, at, swap, interior, inner])
+  }, [def, near, base, imp, camera, at, swap, interior, inner, sited, sites, siteLod, siteWant])
 
+  // (a mesh drawn in groups has a material array: its one material, whichever group)
+  const drawn = useMemo(() => (sited && near ? near.meshes.map((m) => [m.material]) : null), [sited, near])
   return (
     <group position={at} userData={{ perf: 'landmark' }}>
       <group ref={farGroup}>{base && <primitive object={base.far} />}</group>
@@ -664,7 +715,7 @@ export function Landmark({
               <mesh geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
             </Spinning>
           ) : (
-            <mesh key={k} geometry={m.geometry} material={m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
+            <mesh key={k} geometry={m.geometry} material={drawn?.[k] ?? m.material} castShadow receiveShadow raycast={() => null} onUpdate={castSun} />
           ),
         )}
         {near && base?.rig?.lamps.group && <primitive object={base.rig.lamps.group} />}

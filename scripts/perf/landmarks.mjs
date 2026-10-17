@@ -24,7 +24,10 @@
 //
 // The worst spot is a model of Landmark.tsx's LOD, not a render: over the park's map on a 10 m grid, the landmark draws
 // at a spot are, per landmark, its near meshes if it stands whole (desktop) or its nearest LOD point is within
-// LOD.NEAR + LOD.HYST, else the one far mesh (or impostor box), plus an interior's meshes within DOOR_NEAR of a door.
+// LOD.NEAR + LOD.HYST (its own `near` if the def has one), else the one far mesh (or impostor box), plus an interior's meshes
+// within DOOR_NEAR of a door. A landmark spread over sites does it per site (Landmark.tsx, ./sites.ts): each near mesh
+// is laid out by site, and draws one group for each stretch of neighbouring sites that are near, with the far mesh
+// besides while any site is not.
 // It is a regression detector against its own baseline, not an absolute draw count. Not counted: the fx lamps and
 // gears, the paper map, the sun-shade passes, trees and ground; the bench stays the only source of frame times.
 //
@@ -102,7 +105,8 @@ const entry = /* ts */ `
 import './shim'
 import * as K from '${E}/kit/check'
 import { buildFar } from '${E}/far'
-import { LANDMARKS, LOD, footprintOf } from '${E}/landmarks'
+import { LANDMARKS, LOD, footprintOf, lodRanges } from '${E}/landmarks'
+import { layOutBySite, siteOfParts } from '${E}/sites'
 import { centroid } from '${P}/geo'
 ${interiorKeys.map((k, i) => `import I${i} from '${E}/${k}/interior/index'`).join('\n')}
 
@@ -135,8 +139,12 @@ export async function measure() {
       for (let x = Math.ceil(f.x0 / ${LOD_STEP}) * ${LOD_STEP}; x < f.x1; x += ${LOD_STEP})
         for (let z = Math.ceil(f.z0 / ${LOD_STEP}) * ${LOD_STEP}; z < f.z1; z += ${LOD_STEP}) if (f.covers(x, z)) points.push([x, z])
     } else points.push([0, 0])
+    // (a landmark spread over sites: the triangles each near mesh has per site, in the order the real layout puts them)
+    const siteTris = def.sites ? near.meshes.map((m: any) => layOutBySite(m.geometry, siteOfParts(parts, def.sites), def.sites.length).map((r: any) => (r ? r.count / 3 : 0))) : null
     buildings[key] = {
       near: { triangles: Math.round(near.triangles), meshes: near.meshes.length },
+      range: lodRanges(def).near,
+      siteTris,
       far: Math.round(far.triangles),
       at: def.at ?? null,
       whole: def.whole === true,
@@ -217,13 +225,36 @@ async function main() {
     return { key, meshes: i.meshes, doors: l ? i.doors.map(([x, z]) => [l.at[0] + x, l.at[1] + z]) : [] }
   })
 
+  const k = (n) => n.toLocaleString('en-US')
+
   // ── the draws at a spot ──────────────────────────────────────────────────────────────────────────────────────────
   const drawsAt = (x, z, phone) => {
     const parts = []
     let total = 0
     for (const l of lands) {
       // (a phone bakes the impostor, so its near range is the impostor's; desktop never does)
-      const range = (phone && l.impostor ? LOD.NEAR_IMPOSTOR : LOD.NEAR) + LOD.HYST
+      const range = (phone && l.impostor ? LOD.NEAR_IMPOSTOR : l.range) + LOD.HYST
+      if (l.siteTris) {
+        // (per site: the groups of each near mesh, one for every stretch of neighbouring near sites, and the far mesh while
+        // a site is far; the last slot is for parts of no site, which are always drawn)
+        const on = l.points.map(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < range * range)
+        const far = on.includes(false)
+        let draws = far ? 1 : 0
+        let triangles = far ? l.far : 0
+        for (const tris of l.siteTris) {
+          let open = false
+          tris.forEach((t, k) => {
+            if (!t) return
+            const drawn = k >= on.length || on[k]
+            if (drawn && !open) draws++
+            if (drawn) triangles += t
+            open = drawn
+          })
+        }
+        total += draws
+        parts.push({ key: l.key, draws, near: on.includes(true), sites: on.filter(Boolean).length, of: on.length, triangles })
+        continue
+      }
       let near = !phone && l.whole
       for (let i = 0; !near && i < l.points.length; i++) near = (l.points[i][0] - x) ** 2 + (l.points[i][1] - z) ** 2 < range * range
       const n = near ? l.near.meshes : 1
@@ -237,7 +268,8 @@ async function main() {
       }
     return { draws: total, parts }
   }
-  const describe = (r) => [...r.parts.filter((p) => p.near).map((p) => `${p.key} ${p.draws}`), `${r.parts.filter((p) => !p.near).length} far`].join(', ')
+  const describe = (r) =>
+    [...r.parts.filter((p) => p.near).map((p) => (p.of ? `${p.key} ${p.draws} (${p.sites}/${p.of} sites near, ${k(Math.round(p.triangles))} triangles)` : `${p.key} ${p.draws}`)), `${r.parts.filter((p) => !p.near).length} far`].join(', ')
   const worst = {}
   const map = park.map
   for (const profile of ['desktop', 'phone']) {
@@ -264,7 +296,6 @@ async function main() {
   }
 
   // ── the table ────────────────────────────────────────────────────────────────────────────────────────────────────
-  const k = (n) => n.toLocaleString('en-US')
   for (const l of lands) {
     const i = measures.interiors[l.key]
     out(`  ${l.key.padEnd(10)} ${baseline.tiers?.[l.key] ?? '?'}  near ${k(l.near.triangles).padStart(7)} / ${String(l.near.meshes).padStart(2)} meshes   far ${k(l.far).padStart(6)}   ${i ? `interior ${k(i.triangles).padStart(7)} / ${String(i.meshes).padStart(2)} meshes, ${i.doors} doors` : ''}`)

@@ -40,6 +40,9 @@ export interface LandmarkDef {
   /** a landmark spread over sites (the chimneys): each site's groups. The park gives each its own pad, clearing and
    *  zone, in the landmark's one frame */
   sites?: readonly (readonly Group[])[]
+  /** the near version's range in m where LOD.NEAR is too short for it (the chimneys: tall, and seen from the garden
+   *  450 m off); its prefetch and drop follow (`lodRanges`). A landmark spread over sites hands over per site at it */
+  near?: number
   /** true: on desktop the near version stands at every distance instead of handing over to the far version past
    *  LOD.NEAR (Horno 3: the park's hero, seen from everywhere, its tiles and lattices wanted sharp) */
   whole?: true
@@ -103,6 +106,7 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
     farColor: () => import('./chimeneas/variants/b/far').then((m) => m.farColor),
     at: CHIMENEAS_AT,
     sites: [['C1'], ['C2'], ['C3'], ['C4'], ['C5'], ['C6'], ['C7', 'H1']],
+    near: 450,
     impostor: false,
     replaces: 'chimney',
   },
@@ -294,6 +298,14 @@ export const LANDMARKS: Record<BuildingKey, LandmarkDef> = {
  *  once, IDLE ms after the page settles, to bake the impostor from, and dropped again if the camera is past PREFETCH;
  *  the far version hands over to the impostor in SWAP s. */
 export const LOD = { NEAR: 250, NEAR_IMPOSTOR: 250, HYST: 25, PREFETCH: 420, DROP: 760, FADE: 0.45, IDLE: 300, SWAP: 0.8 }
+
+/** a landmark's near range, and the prefetch and drop that follow from it: the LOD's own where the near range is
+ *  LOD.NEAR, else a hysteresis and ~100 m past it before the version is built, ~250 m more before it's dropped */
+export function lodRanges(def: Pick<LandmarkDef, 'near'>) {
+  const near = def.near ?? LOD.NEAR
+  const prefetch = Math.max(LOD.PREFETCH, near + LOD.HYST + 100)
+  return { near, prefetch, drop: Math.max(LOD.DROP, prefetch + 250) }
+}
 
 /** the page may bake impostors (?impostor=0: the geometric far version only) */
 export const impostorsWanted = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('impostor') !== '0'

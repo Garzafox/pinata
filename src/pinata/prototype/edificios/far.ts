@@ -9,14 +9,16 @@
 //   slope    its plane, coarse                                      canopy  one card (and its posts)
 //   stair, flags, rock, anything under `minSize`: dropped
 // Every vertex is tagged for the landmark effects (./fx/tag.ts: aPart, aRole), so the far version lights up at night
-// with the near one's rig. `stubs` are the dropped parts as plain boxes, never drawn: with the far mesh they give the
-// rig every part's extent (build a rig from `[geometry, ...stubs]` and the near version's parts light the same way).
+// with the near one's rig (and, for a landmark spread over sites, with its site, ./sites.ts: each hands over on its
+// own). `stubs` are the dropped parts as plain boxes, never drawn: with the far mesh they give the rig every part's
+// extent (build a rig from `[geometry, ...stubs]` and the near version's parts light the same way).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tagPart } from './fx/tag'
 import { boundsOf, planeY, vesselAxes } from './kit/geometry'
 import { piecesOf, trussMembers, vaultPieces, vesselLathe } from './kit/massing'
 import type { Part, Role, V3 } from './kit/parts'
+import { tagSite } from './sites'
 
 export interface FarOptions {
   /** the roles' order (the aRole index) */
@@ -27,6 +29,9 @@ export interface FarOptions {
   minSize?: number
   /** pipes thinner than this (m, radius) are dropped */
   minPipe?: number
+  /** a landmark spread over sites: each part's site (./sites.ts siteOfParts), tagged on every vertex (`aSite`) for the
+   *  per-site dither; the one mesh stays one draw call */
+  siteOf?: Uint8Array
 }
 
 export interface FarBuilt {
@@ -214,7 +219,9 @@ export function buildFar(parts: readonly Part[], opts: FarOptions): FarBuilt {
       const c = new Float32Array(n * 3)
       for (let k = 0; k < n; k++) col.toArray(c, k * 3)
       g0.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
-      list.push(tagPart(g0, i, opts.roles.indexOf(piece.role)))
+      tagPart(g0, i, opts.roles.indexOf(piece.role))
+      if (opts.siteOf) tagSite(g0, opts.siteOf[i]!)
+      list.push(g0)
     }
   })
   const geometry = list.length ? mergeGeometries(list) : new THREE.BufferGeometry()
