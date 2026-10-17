@@ -27,7 +27,7 @@
 //   meshes.push({ geometry: water.build(), material: waterMaterial({ spots: [{ at: [x, z], color: '#58e0ff' }] }) })
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
-import { FX_PART, FX_ROLE } from '../fx/tag'
+import { FX_PART, FX_ROLE, checkTag, tagAttribute } from '../fx/tag'
 import { PAINTED_SKY } from './foil'
 import { ROLES, type Role, type V2, type V3 } from './parts'
 
@@ -122,7 +122,7 @@ export class Water {
 
   /** the part (its index in PARTS) and role the next pieces belong to */
   tag(part: number, role: Role) {
-    this.part = part
+    this.part = checkTag(part)
     return this.role(role)
   }
 
@@ -268,8 +268,8 @@ export class Water {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3))
     g.setAttribute('water', new THREE.Float32BufferAttribute(this.wat, 4))
-    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
-    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
+    g.setAttribute(FX_PART, tagAttribute(this.parts))
+    g.setAttribute(FX_ROLE, tagAttribute(this.roles))
     g.computeBoundingSphere()
     return g
   }

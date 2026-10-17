@@ -4,11 +4,13 @@
 // sheet, and each sheet is one mesh (one draw call). Every vertex also carries the landmark effects' tags
 // (../fx/tag.ts): the part it belongs to and its role (`tag`, `role`).
 import * as THREE from 'three'
-import { FX_PART, FX_ROLE } from '../fx/tag'
+import { FX_PART, FX_ROLE, checkTag, tagAttribute } from '../fx/tag'
 import { ROLES, type Role, type V3 } from './parts'
 import type { Paint } from './paint'
 
 const lin = (hex: string) => new THREE.Color(hex)
+/** a linear channel as a normalised Uint16 (the attribute decodes it to within 7.6e-6: the same 8-bit colour) */
+const u16 = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 65535)
 
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -20,25 +22,30 @@ export const norm = (a: V3): V3 => mul(a, 1 / (len(a) || 1))
 export const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
 export class Sheet {
-  private pos: number[] = []
-  private col: number[] = []
-  private alt: number[] = []
-  private mos: number[] = []
-  private frm: number[] = []
-  private parts: number[] = []
-  private roles: number[] = []
+  // (typed arrays that double when full, not number[] pushes: a number[] holds every value as an 8-byte double, twice the
+  // Float32 and four times the Int16 it ends as; `cap` is in vertices)
+  private n = 0
+  private cap = 0
+  private pos = new Float32Array(0)
+  private col = new Uint16Array(0)
+  private alt = new Float32Array(0)
+  private mos = new Float32Array(0)
+  private frm = new Float32Array(0)
+  private parts = new Int16Array(0)
+  private roles = new Int16Array(0)
   private part = -1
   private roleIx = 0
   /** vertices laid before any `tag` (should stay 0) */
   untagged = 0
-  private paint: { c: THREE.Color; a: THREE.Color; share: number; m: [number, number, number, number]; f: [number, number] } | null = null
+  private paint: { c: [number, number, number]; a: THREE.Color; share: number; m: [number, number, number, number]; f: [number, number] } | null = null
 
   /** The paper the next faces are painted in. `yaw` squares the tile grid to a turned building (its rows then run
    * along its walls); `lock` keeps the tiles on one plane (0 x, 1 y, 2 z, in that turned frame): a roof's rows run
    * along the ridge instead of flipping between planes where the slope is near 45°. */
   use(p: Paint, yaw = 0, lock = -1) {
+    const c = lin(p.color)
     this.paint = {
-      c: lin(p.color),
+      c: [u16(c.r), u16(c.g), u16(c.b)],
       a: lin(p.alt ?? p.color),
       share: p.alt ? (p.share ?? 0.4) : 0,
       m: [p.tile[0], p.tile[1], p.spread ?? 0.08, p.gap ?? 0.75],
@@ -49,7 +56,7 @@ export class Sheet {
 
   /** the part (its index in PARTS) and role the next faces belong to */
   tag(part: number, role: Role) {
-    this.part = part
+    this.part = checkTag(part)
     return this.role(role)
   }
 
@@ -63,16 +70,39 @@ export class Sheet {
     return ROLES[this.roleIx]!
   }
 
+  private grow() {
+    this.cap = Math.max(1024, this.cap * 2)
+    const more = <T extends Float32Array | Uint16Array | Int16Array>(a: T, size: number) => {
+      const b = new (a.constructor as new (n: number) => T)(this.cap * size)
+      b.set(a)
+      return b
+    }
+    this.pos = more(this.pos, 3)
+    this.col = more(this.col, 3)
+    this.alt = more(this.alt, 4)
+    this.mos = more(this.mos, 4)
+    this.frm = more(this.frm, 2)
+    this.parts = more(this.parts, 1)
+    this.roles = more(this.roles, 1)
+  }
+
   private vert(p: V3) {
     const s = this.paint!
     if (this.part < 0) this.untagged++
-    this.parts.push(this.part)
-    this.roles.push(this.roleIx)
-    this.pos.push(p[0], p[1], p[2])
-    this.col.push(s.c.r, s.c.g, s.c.b)
-    this.alt.push(s.a.r, s.a.g, s.a.b, s.share)
-    this.mos.push(...s.m)
-    this.frm.push(...s.f)
+    if (this.n === this.cap) this.grow()
+    const i = this.n++
+    this.parts[i] = this.part
+    this.roles[i] = this.roleIx
+    this.pos[i * 3] = p[0]
+    this.pos[i * 3 + 1] = p[1]
+    this.pos[i * 3 + 2] = p[2]
+    this.col.set(s.c, i * 3)
+    this.alt[i * 4] = s.a.r
+    this.alt[i * 4 + 1] = s.a.g
+    this.alt[i * 4 + 2] = s.a.b
+    this.alt[i * 4 + 3] = s.share
+    this.mos.set(s.m, i * 4)
+    this.frm.set(s.f, i * 2)
   }
 
   tri(a: V3, b: V3, c: V3) {
@@ -125,18 +155,21 @@ export class Sheet {
   }
 
   get triangles() {
-    return this.pos.length / 9
+    return this.n / 3
   }
 
   build() {
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
-    g.setAttribute('alt', new THREE.Float32BufferAttribute(this.alt, 4))
-    g.setAttribute('mosaic', new THREE.Float32BufferAttribute(this.mos, 4))
-    g.setAttribute('tileFrame', new THREE.Float32BufferAttribute(this.frm, 2))
-    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
-    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
+    const n = this.n
+    // (position, alt, mosaic and tileFrame stay Float32: the tile hash and each tile's colour pick read them to the bit, so
+    // a half float would reshuffle the mosaic. The colour is the exact packing: 16 bits a channel, normalised)
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3))
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, n * 3), 3, true))
+    g.setAttribute('alt', new THREE.BufferAttribute(this.alt.slice(0, n * 4), 4))
+    g.setAttribute('mosaic', new THREE.BufferAttribute(this.mos.slice(0, n * 4), 4))
+    g.setAttribute('tileFrame', new THREE.BufferAttribute(this.frm.slice(0, n * 2), 2))
+    g.setAttribute(FX_PART, tagAttribute(this.parts.slice(0, n)))
+    g.setAttribute(FX_ROLE, tagAttribute(this.roles.slice(0, n)))
     g.computeVertexNormals()
     g.computeBoundingSphere()
     return g

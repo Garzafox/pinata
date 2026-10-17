@@ -8,7 +8,7 @@
 // and Tris, a flat triangle list for the crowns' mesh, tagged for the landmark effects (aPart, aRole). (The Domo's
 // mirror steel and the pools' water are the kit's: ../../../kit/foil, ../../../kit/water.)
 import * as THREE from 'three'
-import { FX_PART, FX_ROLE } from '../../../fx/tag'
+import { FX_PART, FX_ROLE, checkTag, tagAttribute } from '../../../fx/tag'
 import { mosaicMaterial } from '../../../kit/mosaic'
 import { ROLES, type Role, type V3 } from '../../../kit/parts'
 
@@ -120,7 +120,7 @@ export class Tris {
   }
 
   tag(part: number, role: Role) {
-    this.part = part
+    this.part = checkTag(part)
     return this.role(role)
   }
 
@@ -153,8 +153,8 @@ export class Tris {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     for (const [k, e] of Object.entries(this.ext)) g.setAttribute(k, new THREE.Float32BufferAttribute(e.data, e.size))
-    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
-    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
+    g.setAttribute(FX_PART, tagAttribute(this.parts))
+    g.setAttribute(FX_ROLE, tagAttribute(this.roles))
     g.computeVertexNormals()
     g.computeBoundingSphere()
     return g

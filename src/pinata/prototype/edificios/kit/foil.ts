@@ -17,7 +17,7 @@
 //   meshes.push({ geometry: foil.build(), material: foilMaterial() })
 import * as THREE from 'three'
 import { CIELO } from '../../cielo/uniforms'
-import { FX_PART, FX_ROLE } from '../fx/tag'
+import { FX_PART, FX_ROLE, checkTag, tagAttribute } from '../fx/tag'
 import { vesselAxes } from './geometry'
 import { piecesOf } from './massing'
 import { ROLES, type Role, type V3, type Vessel } from './parts'
@@ -47,7 +47,7 @@ export class Foil {
 
   /** the part (its index in PARTS) and role the next triangles belong to */
   tag(part: number, role: Role) {
-    this.part = part
+    this.part = checkTag(part)
     return this.role(role)
   }
 
@@ -147,8 +147,8 @@ export class Foil {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
     g.setAttribute('foil', new THREE.Float32BufferAttribute(this.foil, 2))
-    g.setAttribute(FX_PART, new THREE.Float32BufferAttribute(this.parts, 1))
-    g.setAttribute(FX_ROLE, new THREE.Float32BufferAttribute(this.roles, 1))
+    g.setAttribute(FX_PART, tagAttribute(this.parts))
+    g.setAttribute(FX_ROLE, tagAttribute(this.roles))
     g.computeBoundingSphere()
     return g
   }
