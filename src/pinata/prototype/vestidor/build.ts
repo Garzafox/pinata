@@ -2,7 +2,7 @@
 // into a Fragment, its pieces merged by key (one mesh per material); an extra asked for `over` a bottom or dress that
 // declares what to clear (../contract.ts's `clear`) is built fitted to it. Node-safe.
 import { Kit } from '../humano/body'
-import { mergedByKey } from '../gente/gente'
+import { mergedByKey } from '../humano/merge'
 import { type Fragment, type PartDef, fitOver } from './contract'
 import { PARTS } from './parts'
 import { buildSkin } from './skin'
