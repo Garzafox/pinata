@@ -17,7 +17,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { LodGroup } from '../paper/lods'
 import type { Hideable } from '../paper/hidden'
-import { K_PX, setTileFade, tileHeightOf } from '../paper/tileFade'
+import { K_PX, fadeTiles, setTileFade, tileHeightOf } from '../paper/tileFade'
 import type { PinataKey } from './pinatas'
 
 /** m from the camera before which a piñata is always at full detail */
@@ -128,7 +128,7 @@ const from = new THREE.Vector3()
 /**
  * Draws the piñata under `ref` at the level its distance calls for (see above). The tile materials are patched by
  * usePrecompile(ref, fadeTiles), which does it before their first compile (the program changes with the fade, or each kind
- * would compile twice); this hook gathers them by their `userData.tileFade` as they arrive. `anim.hidden`
+ * would compile twice); this hook gathers them by their `userData.tileFade` as they arrive, and fades one that came late. `anim.hidden`
  * (paper/hidden.ts) skips the choice; the scan for what the model is made of goes on while it settles, like precompile's.
  */
 export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: PinataKey, anim: Hideable): void {
@@ -146,6 +146,7 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     mountedAt: -1,
     checked: 0,
     today: false,
+    doorHid: false,
     live: { id: nextId++, kind, level: 0, dist: -1, flaps: 1, pos: new THREE.Vector3(), yaw: 0 } as Live,
   })
   useEffect(() => {
@@ -157,7 +158,12 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     const s = st.current
     const group = ref.current
     if (!group) return
-    if (import.meta.env.DEV) group.visible = (door.solo === null || door.solo === kind) && (door.only === null || door.only === s.live.id)
+    // (the dev door writes the group's visibility only while it is in use, and once more to give it back)
+    if (import.meta.env.DEV && (door.solo !== null || door.only !== null || s.doorHid)) {
+      const shown = (door.solo === null || door.solo === kind) && (door.only === null || door.only === s.live.id)
+      group.visible = shown
+      s.doorHid = !shown
+    }
     const now = performance.now()
     if (s.mountedAt < 0) s.mountedAt = now
     // what the model is made of, as it arrives
@@ -180,7 +186,11 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
           fresh = true
         }
         for (const m of materialsOf(mesh)) {
-          // (the tile patch is put on by usePrecompile, a frame after the material is first seen: gathered when it shows)
+          // (the tile patch is put on by usePrecompile before the first compile. A material that comes late can be drawn
+          // first, since the park's night catcher patches on every render and precompile looks every LATE s: it is faded
+          // here, which compiles it once more but loses nothing. The stand-in run reaches the night wrapper with no
+          // fragment shader, which it leaves alone)
+          if (!s.seen.has(m)) fadeTiles(m)
           if (m.userData.tileFade && !s.tiles.includes(m)) {
             s.tiles.push(m)
             if (s.today) setTileFade(m, false)

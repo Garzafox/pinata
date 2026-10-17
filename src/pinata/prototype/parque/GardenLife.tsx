@@ -81,7 +81,8 @@ export function GardenDwellers({
           />
         ))}
       {ready &&
-        extraKinds().map((kind, i) => <Dweller key={`dev-${kind}`} id={-1 - i} kind={kind} sex="hembra" role="resident" onSelect={() => undefined} {...common} />)}
+        // (ids from -100: -1 is VISITOR, and a dev dweller sharing it would overwrite the visitor's place in `where`)
+        extraKinds().map((kind, i) => <Dweller key={`dev-${kind}`} id={-100 - i} kind={kind} sex="hembra" role="resident" onSelect={() => undefined} {...common} />)}
       {ready && here && (
         <Dweller
           key={`v${here.at}`}

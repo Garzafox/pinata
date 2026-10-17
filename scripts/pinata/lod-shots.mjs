@@ -11,7 +11,8 @@
 // in a saved garden; a dev-only door in parque/GardenLife.tsx (`?dwellers=monarca,cerdo,ajolote,tortuga`) lets them live in
 // the garden without one, and the kinds are looked up through `window.__pinataLod.list()`. The world is frozen
 // (`__jardin.setFrameloop('never')`, then `advance(t)` with t = the clock's time: delta 0, nothing moves), the camera put at
-// the distance 1.6 m up and aimed at the piñata, from the side that nothing stands on (a ray from it to the piñata). Output:
+// the distance 1.6 m up and aimed at the piñata, from the bearing (of 8) where hiding the piñata changes the most pixels, i.e. the
+// side that shows it most (a ray can't see the instanced plants; see bestBearing). Output:
 //   <out>/shots/<kind>-d<m>-today.png          the piñata as it is today (no levels, tiles whole), same pose and camera
 //   <out>/shots/<kind>-d<m>-L<level>.png       the actual-size crops (320×240 css px at 2×)
 //   <out>/shots/<kind>-d<m>-{today,L<level>}-x3.png   the 30 and 45 m crops (100×75 css px), ×3 nearest-neighbour

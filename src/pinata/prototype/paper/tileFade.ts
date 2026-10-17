@@ -44,7 +44,8 @@ export function setTileFade(m: THREE.Material, on: boolean) {
  * Fades a tile-mosaic material's per-tile detail to the tile's average by the tile's size on screen (see above); anything
  * else is handed back as it is. The material's own onBeforeCompile (the conejo's open mouth, the flat mouths) runs first,
  * and its program key gets '-fade'. Call it before the material's first compile, or it compiles twice (usePrecompile's
- * `prepare`, fauna/precompile.ts).
+ * `prepare`, fauna/precompile.ts). A late part the park's night patch got to first (parque/night/material.ts) is wrapped
+ * outside it: the stand-in has no fragment shader, which that patch leaves alone, and the real compile runs both.
  */
 export function fadeTiles<M extends THREE.Material>(m: M): M {
   if (m.userData.tileFade || !isTiled(m)) return m
