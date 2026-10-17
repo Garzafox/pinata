@@ -6,15 +6,17 @@
 // anyway), the edges' rim not at all. The casters' mask (groundMap.ts) follows the shadow patch and is redrawn here
 // when it or the casting trees change; a tree taken away or put back has its crown map's patch uploaded here, before
 // the frame is drawn; and a lost WebGL context that comes back gets its crown map made again. It also mounts the park's
-// CompileGate (./CompileGate.tsx), being a child of the Canvas that is always there (Park.tsx, its natural place beside
-// NocheFrame, carries other edits).
+// CompileGate (./CompileGate.tsx) and, once that is done, the frame pacer (./pacer.tsx: every n-th vsync on a 120 Hz
+// screen, about 30 fps when idle or unfocused), being a child of the Canvas that is always there (Park.tsx, their
+// natural place beside NocheFrame, carries other edits).
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CIELO } from '../cielo/uniforms'
 import type { ParkGroundUniforms } from './groundMaterial'
 import type { GroundMap } from './groundMap'
 import { CompileGate } from './CompileGate'
+import { Pacer } from './pacer'
 
 const DEG = Math.PI / 180
 const smooth = (a: number, b: number, x: number) => {
@@ -74,6 +76,13 @@ export function ParkSun({ uniforms, map }: { uniforms: ParkGroundUniforms; map: 
       uniforms.uCastRect.value.set(k.x0, k.z0, side, side)
     }
   })
+  // the pacer starts when the gate is done, so the warm-up and its refresh-rate measure aren't paced
+  const [compiled, setCompiled] = useState(false)
   // the park's first frame compiles behind the loading line; mounted here, beside the key light the first frame is lit by
-  return <CompileGate what="el parque" />
+  return (
+    <>
+      <CompileGate what="el parque" onDone={() => setCompiled(true)} />
+      {compiled && <Pacer />}
+    </>
+  )
 }

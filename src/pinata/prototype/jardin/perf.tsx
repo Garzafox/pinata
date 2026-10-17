@@ -10,6 +10,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import s from './Perf.module.css'
 import { type PerfApi, type Totals, perfApi, useDrawLedger } from './ledger'
 import { isPhone, shadowStats } from './quality'
+import { pacing, setUnfocused } from '../parque/pace'
 
 export type PerfTag = 'ground' | 'grass' | 'water' | 'pieces' | 'piñatas' | 'fauna' | 'fx' | 'horizon'
 
@@ -79,6 +80,7 @@ export function PerfProbe({ perf }: { perf: PerfRef }) {
   const last = useRef(performance.now())
   const since = useRef(0)
   const redraws = useRef(shadowStats.redraws)
+  const mode = useRef(pacing.mode)
   // the bytes sample walks the scene, so it waits for the panel to be showing
   useEffect(() => {
     ledger.wantSample = () => perf.open !== false
@@ -100,6 +102,12 @@ export function PerfProbe({ perf }: { perf: PerfRef }) {
     const ms = now - last.current
     last.current = now
     const f = frames.current
+    // the frame pacer changed the rate (parque/pacer.tsx): the window starts again, so the fps is the new rate's, not a blend
+    if (pacing.mode !== mode.current) {
+      mode.current = pacing.mode
+      f.length = 0
+      return
+    }
     f.push(ms)
     if (f.length > 120) f.shift()
     since.current += ms
@@ -176,6 +184,8 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
       </button>
     )
   const phone = isPhone()
+  // (a cap or the idle rate is the reason for a low fps, so it is named instead of marked: 25 · idle)
+  const paced = pacing.mounted && pacing.mode !== 'full'
   const used = p && p.gpuBytes !== null ? p.gpuBytes + (p.canvasBytes ?? 0) + (p.heapBytes ?? 0) : null
   return (
     <section className={s.perf} aria-label="Performance">
@@ -189,7 +199,10 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
         <>
           <dl>
             <dt>fps</dt>
-            <dd data-bad={p.fps < 50}>{fmt(p.fps)}</dd>
+            <dd data-bad={p.fps < 50 && !paced}>
+              {fmt(p.fps)}
+              {paced && ` · ${pacing.mode}`}
+            </dd>
             <dt>frame</dt>
             <dd>
               {p.msAvg.toFixed(1)} ms · worst {p.msWorst.toFixed(1)}
@@ -298,6 +311,20 @@ export function PerfPanel({ perf, startOpen = true }: { perf: PerfRef; startOpen
             </table>
           )}
           <p className={s.note}>Rows: draws booked in the pass they were drawn in. Budget for an iPhone 14 Pro: ~500k–1M triangles.</p>
+          {/* (the park's pacer only: the jardín and the vestidor draw every vsync) */}
+          {pacing.mounted && (
+            <label className={s.note}>
+              <input
+                type="checkbox"
+                checked={pacing.unfocused}
+                onChange={(e) => {
+                  setUnfocused(e.target.checked)
+                  setTick((t) => t + 1)
+                }}
+              />{' '}
+              30 fps when unfocused
+            </label>
+          )}
         </>
       ) : (
         <p className={s.note}>measuring…</p>
