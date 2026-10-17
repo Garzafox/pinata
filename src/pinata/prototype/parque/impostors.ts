@@ -723,9 +723,11 @@ export function impostorMaterial(im: Impostor, coverage: boolean) {
         vec2 impQ1 = impStep(vC1, vQ1, impV);
         vec2 impQ2 = impStep(vC2, vQ2, impV);
         vec4 impA = impW.x * impTap(uAlbedo, vC0, impQ0) + impW.y * impTap(uAlbedo, vC1, impQ1) + impW.z * impTap(uAlbedo, vC2, impQ2);
-        vec4 impN = impW.x * impTap(uNormals, vC0, impQ0) + impW.y * impTap(uNormals, vC1, impQ1) + impW.z * impTap(uNormals, vC2, impQ2);
         float impSwap = impFade(vFade);
         if (impSwap <= 0.0 || impA.a < 0.02) discard;
+        // the normals only for the pixels that stay: most of a crown's quad is empty air, and its three fetches would
+        // go to the bin
+        vec4 impN = impW.x * impTap(uNormals, vC0, impQ0) + impW.y * impTap(uNormals, vC1, impQ1) + impW.z * impTap(uNormals, vC2, impQ2);
         diffuseColor.rgb = impA.rgb / impA.a;
         // the cut-out's edge: soft where the atlas is minified (its mips' partial coverage is the tree's fine wisps), crisp
         // (a pixel's anti-aliasing) where it's magnified, so a near impostor's wide half-covered patches don't turn
