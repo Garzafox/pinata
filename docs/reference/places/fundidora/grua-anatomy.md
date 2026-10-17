@@ -177,7 +177,7 @@ crane is the furnace's machinery, 150 m off.
 - **Cost:** 10,958 triangles near (with the north-east platform and its stair; 9,464 in round 3, 9,668 in round 1), 5
   meshes. Flicker test clean from 250 m (narrow and 20°
   FOV) and 400 m up.
-- **Shots:** `images/grua/L-w01-photo-render.png` (w01 beside the render from its fitted viewpoint),
+- **Shots:** `images/grua/L-w01-photo-render.jpg` (w01 beside the render from its fitted viewpoint),
   `L-w01-north-end.png` (the user's marked spot, photo | render), `L-w01-overlay.png` (the two blended),
   `L-north-end.png` (the end frame from the north-east, the platform under it), `L-ne-platform.png` (the north-east
   stair from inside the frame), `L-oblique-250m.png`, `L-night.png`; `L-stair-east.png` and

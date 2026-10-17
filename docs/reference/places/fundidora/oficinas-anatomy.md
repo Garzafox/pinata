@@ -18,8 +18,8 @@ and camera position tried, with the back wall's white posts coming out 9.8–9.9
 of columns along it; the east end comes out at 12–18, kept at 14). The satellite's and w01's cream sheet stops at ~16 m:
 past it the same roof is grey galvanised sheet (w01's and the satellite's flat grey on that arm), so L paints it grey.
 The third-base arm's tower moved to 38 m along its arm (w03's right mast; nothing stands at 17 m there). Seven columns a
-row on the first-base arm now (95 parts). Shots: `images/oficinas/L-w03-photo-vs-render.png`,
-`L-w01-photo-vs-render.png`, `L-stands-under-roof.png`, `L-offices-solar.png`.
+row on the first-base arm now (95 parts). Shots: `images/oficinas/L-w03-photo-vs-render.jpg`,
+`L-w01-photo-vs-render.jpg`, `L-stands-under-roof.png`, `L-offices-solar.png`.
 
 Confidence tags: **[OSM]** measured from OpenStreetMap / `park.json` (±1–3 m); **[SAT]** read off the satellite crop;
 **[PHOTO]** read off a photo; **[SRC]** stated by a cited source; **[MAP]** the official map's hotspots; **[?]** a guess.

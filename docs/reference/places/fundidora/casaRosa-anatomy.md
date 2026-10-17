@@ -184,7 +184,7 @@ as built, then the entrance rebuilt (below). 6,576 triangles near; checkBlueprin
   where no roof lies over it), the skylight's mirror glass, grey plant.
 - **Grounds:** the gravel plaza and the Casa Rosa's walk and patio on one depth layer, the brick apron on a second; the
   round brick well with a stone coping and a dark floor.
-- Shots: `images/casaRosa/L-photo-vs-render-w01.png` (w01 | render), `L-archivo-plaza.png`, `L-casa-south-porch.png`,
+- Shots: `images/casaRosa/L-photo-vs-render-w01.jpg` (w01 | render), `L-archivo-plaza.png`, `L-casa-south-porch.png`,
   `L-casa-hips.png`.
 
 ## Round 3 (the user's marks, 2026-10-10)
@@ -216,8 +216,8 @@ from the west, mirrored; the pair is now re-shot from the east, as the photo). F
 
 New rule `pipesMeet` (seeded breaks: hopper 10 cm off the wall, drain hopper moved, shoe lifted 5 cm, pipe 8 cm nearer
 the wall, pipe stopped 0.4 m short: each fired). checkBlueprint 0, 79 parts; **6,576 → 7,538 triangles**; flicker clean
-at 250 m oblique and 400 m from above. Shots: `L-photo-vs-render-w01.png` (camera park-frame (44.46, 4.2, −21.68) →
-(33.79, 3.4, −9.29), fov 60, landmark frame: Archivo u 6.5, v −26 → u 0, v −11), `L-round3-marks.png` (each spot:
+at 250 m oblique and 400 m from above. Shots: `L-photo-vs-render-w01.jpg` (camera park-frame (44.46, 4.2, −21.68) →
+(33.79, 3.4, −9.29), fov 60, landmark frame: Archivo u 6.5, v −26 → u 0, v −11), `L-round3-marks.jpg` (each spot:
 photo crop | render).
 
 Then (the user said yes to what w01/w02 show beyond the marks): a sash window in each of the bay's flanks beside the

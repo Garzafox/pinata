@@ -27,7 +27,7 @@ a photo; **[SAT]** read off the satellite crop; **[?]** a guess.
 |---|---|---|---|
 | `w01-ninos-entrance-commons.jpg` | Wikimedia Commons, "Fachada Conarte.jpg", WendyAvilesR, 2022-12-09, CC BY-SA 4.0: <https://commons.wikimedia.org/wiki/File:Fachada_Conarte.jpg> (the 960 px thumbnail of 3024 × 4032) | 254,101 B | Ground, straight at **Niños' west gable**, looking **east-south-east**: Horno 3's furnace stands behind the gable's right (south-east) corner, and the Muscera's white wall with arched windows is at the right edge. It shows pale grey brick; a plain gable with a thin moulding and a brown eave; "NIÑOS CONARTE" and four coloured shapes high on the gable; a **two-storey glazed box in a yellow frame** (~5.4 m wide, ~6.6 m tall, ~1.5 m deep) a little north of the gable's middle; a **yellow louvre panel** either side (the south one ~5.5 × 4.4 m); a CONARTE banner; and the Papalote's paving (concrete squares in terracotta bands) and red bollard rails in front. |
 | `satellite-esri-z19-north-up.jpg` | Esri World Imagery z19 tiles (GETs to `server.arcgisonline.com`), stitched | 354,237 B | A 160 m square centred on park (60, 478), north up, 0.269 m/px before the 2× upscale. Overlays: OSM buildings (red), the park's paths at their width (blue), the neighbours' paving (green: the Papalote's plaza and the Centro de las Artes' aprons and yard), this landmark's paving (magenta), and ticks every 10 m (yellow every 50 m). It's calibrated by fitting the five nearest OSM footprints' corners to park.json's rings (worst residual 0.17 m); the ground (the Juegos round, the paths) falls within ~1 m. **The imagery leans:** roofs sit ~5 m east and ~1–2 m north of their walls (an 8–10 m roof), as the artes anatomy found. |
-| `massing-drone.png` | the stage, variant I | | Top: the satellite crop of the drone's exact window (x 2.3…115.8, z 440.5…511.5, the same overlays). Bottom: the massing from a camera 160 m straight up, fov 25, north up. |
+| `massing-drone.jpg` | the stage, variant I | | Top: the satellite crop of the drone's exact window (x 2.3…115.8, z 440.5…511.5, the same overlays). Bottom: the massing from a camera 160 m straight up, fov 25, north up. |
 
 ### Shared with the neighbours (not copied)
 
@@ -221,8 +221,8 @@ test is clean from 250 m oblique and from 400 m straight down. The night plan is
 - **The signs** are canvas prints (`l/prints.ts`): NIÑOS CONARTE with its five marks, and muscera in pink with a yellow
   edge.
 
-Shots: `images/ninos/L-west-gable-photo-render.png` (w01 | render), `L-south-side-photo-render.png` (u10 | render),
-`L-from-northwest.png`, `L-aerial-from-southeast.png`.
+Shots: `images/ninos/L-west-gable-photo-render.jpg` (w01 | render), `L-south-side-photo-render.jpg` (u10 | render),
+`L-from-northwest.jpg`, `L-aerial-from-southeast.png`.
 
 ## 10. Round 3 (the user's marks)
 
@@ -253,9 +253,9 @@ eave line across, the sign inside); ours had the round-1 step in its right (sout
 - **3,707 → 3,649 triangles** near (massing 564 → 632); checkBlueprint 0; tsc clean; flicker clean at 250 m oblique
   and 400 m from above over the gable and the monitor's west end; the gardener sent at it from eight sides: never
   inside a part.
-- **Shots:** `L-west-gable-photo-render.png` (w01 | the stage's first view, the user's camera: a clean triangle),
-  `L-west-gable-low-eye-photo-render.png` (w01 | a level 1.5 m eye 14 m out, w01's position; the stage's orbit can't
-  look up), `L-south-side-photo-render.png` (u10 | render, the monitor's band starting a bay in), `L-from-northwest.png`,
+- **Shots:** `L-west-gable-photo-render.jpg` (w01 | the stage's first view, the user's camera: a clean triangle),
+  `L-west-gable-low-eye-photo-render.jpg` (w01 | a level 1.5 m eye 14 m out, w01's position; the stage's orbit can't
+  look up), `L-south-side-photo-render.jpg` (u10 | render, the monitor's band starting a bay in), `L-from-northwest.jpg`,
   `L-aerial-from-southeast.png`, `L-night.png`.
 - **For the user:** from w01's low eye the entrance's fascia (6.6 m) hides the sign's row of shapes; in w01 the frame's
   top is at about the eave line (~6.0 m), well under the shapes. Lowering the frame ~0.6 m would match; left as is,

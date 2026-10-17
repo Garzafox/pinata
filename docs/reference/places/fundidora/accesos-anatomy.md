@@ -27,7 +27,7 @@ at the end). The open questions keep the blueprint's defaults.
 | `w05-corten-block-pal-norte-queue-reforma-2024.jpg` | Reforma, [Arman largas filas para entrar a Pa'l Norte](https://www.elnorte.com/arman-largas-filas-para-entrar-a-pa-l-norte/ar2781647) (2024, 960×640) | A gate on Av. Madero, with the yellow pedestrian bridge. | A tall **corten block** (about 5–6 m) with the canopy's dark soffit beside it. |
 | `w06-acceso4-remodel-proposal-render-behance.jpg` | Behance, [Parque Fundidora – Casetas de acceso](https://www.behance.net/gallery/189867687/Parque-Fundidora-Casetas-de-acceso) (1200×675). El Norte used it for "Licita / Remodelará accesos Parque Fundidora". | Acceso 4 from Av. Madero. | **A proposal, not what stands.** A brick box carries the PARQUE FUNDIDORA logo, an arched black portal canopy stands in front of it, and there is a totem "ACCESO 4". It keeps the arch. Nothing in the photos up to 2025 shows it built. |
 | `satellite-esri-z19-gates-north-up.jpg` | Esri World Imagery z19, resampled into park coordinates. There is one 60 × 60 m crop per gate, centred on its OSM ring, with 5 m ticks. The OSM rings are red, the fence magenta, the paths cyan and the roads orange. | North up. | The plans (see the next section). |
-| `massing-drone.png` | Each satellite crop next to the massing's drone view, straight down at the same 60 m scale. | North up. | The layout check. |
+| `massing-drone.jpg` | Each satellite crop next to the massing's drone view, straight down at the same 60 m scale. | North up. | The layout check. |
 
 **Not used:** a Posta photo of a gate under a black "PARQUE FUNDIDORA" fascia beside a corten tower carries the
 "POSTIA" mark, which Posta uses for its AI images. Milenio's "imagen generada" was dropped for the same reason.
@@ -164,8 +164,8 @@ standard gate and 772 for A9.
 - **A9** has pale roofs on the grid paper, on posts tucked under them. Its slatted roof is dark steel, with slats every
   0.9 m lapped into their beams. Its deck is pale concrete with black rails.
 
-Shots: `images/accesos/L-photo-render-under-canopy.png` (w02 beside the render),
-`L-photo-render-street-totem.png` (w01 beside the render), `L-above-lattice.png` and `L-a9-street.png`.
+Shots: `images/accesos/L-photo-render-under-canopy.jpg` (w02 beside the render),
+`L-photo-render-street-totem.jpg` (w01 beside the render), `L-above-lattice.jpg` and `L-a9-street.png`.
 
 **Still open:** whether the diagonal lattice runs under the panels or over them. From below, w02 shows only the ribs and
 a purlin. A daylight photo looking up at a canopy, or one of the roof from the Puente Verde, would settle it.
