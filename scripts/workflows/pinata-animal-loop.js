@@ -9,7 +9,8 @@ export const meta = {
 
 // args: { animal, repo, route, routeFile, views[], scratch, refs[] (reference image paths: approved sibling renders,
 //   real-animal photos, game references), brief, lessons[], variants = 3, directions[]?, task?, pick?, round = 1,
-//   bird = false (a bird: every variant gets the flap clip and a flap render) }
+//   bird = false (a bird: every variant gets the flap clip and a flap render),
+//   lean = true (the pinata-builder agent type, .claude/agents; false falls back to general-purpose) }
 //   — see docs/pinata-animals.md
 //
 // No verifier: the user judges. One launch is one build pass:
@@ -53,7 +54,7 @@ const SETUP = `
 - The full process and its pitfalls: docs/pinata-animals.md — read it first.
 - Template to follow: the burro, src/pinata/prototype/burro/ (burro.ts builds one continuous SDF body with ../paper/sdf.ts — ellipsoid, tube, squashed, smin — carves the face, meshes it with surface nets, paints a region grid per part for the colour bands and gives eye specs; BurroStage.tsx rigs it with bones, animates it with clips and the animation panel, adds Eye (../paper/Eye.tsx), outline flaps (../paper/flaps.ts) and the paper material; src/routes/prototype.burro.tsx is the route). For a bird, also the gallo (src/pinata/prototype/gallo/: a beak that opens, hinged wing pieces, the flap clip); for a swimmer, the tiburón. Models are baked on the dev server: register the builder in src/pinata/prototype/paper/bakers.ts and load it with useBaked (../paper/bake.ts), like the burro. After an edit the first page load rebuilds (seconds); scripts/pinata/shoot.mjs waits for the /__pinata/bake requests to finish.
 - Paper: the default look is ?paper=relief (tileMaterial with RELIEF, the tile mosaic with per-tile relief normals), outline flaps on by default, same as the other animals. Support ?paper=tiles|relief|strips and ?knobs= like the burro route. Bare regions (hooves, nose, mouth inside) get plain colour.
-- Route: ${A.route} (a TanStack file route, src/routes/${A.routeFile}, ssr: false, like prototype.burro.tsx), with ?view=${A.views.join('|')} and ?freeze=1 for a fixed pose for screenshots. Canvas gl={{ alpha: false }} with a scene background. Eyes attached through a portal must be keyed by the rig (see the burro) and hidden only per-frame when facing well away from the live camera.
+- Route: ${A.route} (a TanStack file route, src/routes/${A.routeFile}, ssr: false, like prototype.burro.tsx), with ?view=${A.views.join('|')} and ?freeze=1 for a fixed pose for screenshots. validateSearch takes literals only, \`z.enum(['A', 'B', 'C'] as const satisfies typeof VARIANTS)\` with \`import type\`, never a value import from the builder or the Stage in validateSearch (the Stage import for \`component\` stays; the router splits it out) (\`node scripts/routes/eager.mjs\` checks it). Canvas gl={{ alpha: false }} with a scene background. Eyes attached through a portal must be keyed by the rig (see the burro) and hidden only per-frame when facing well away from the live camera.
 - Animation panel (required): wire paper/AnimPanel.tsx like burro/BurroStage.tsx — an AnimSpec with a way of moving (walk, swim, slither, fly), an idle, an eat clip, a flap clip for a bird, and one clip that suits the animal, one slider per motion, useAnimControls(spec, { hidden: freeze, clip }), advance() in useFrame, <SceneStats> in the Canvas, the panel after it, ?clip= on the route, and the animal added to PINATAS.
 - Eat clip (required, easy to miss): the mouth visibly OPENS. A jaw bone weighted to the lower lip and chin, a dark mouth interior behind the lips so the gap reads as open; head dips, jaw opens wide, a few chews, back up. A mouth groove that never parts fails. The camera sees through the gap of an open mouth where the real animal has no cheeks (never a dark wall filling it), and teeth stay seated under the lips, never poking through them.
 - Birds (required for every bird, flightless ones too): a flap clip where the wings visibly lift off the flanks, open, beat a few strokes and fold back. A wing sculpted into the body can't move, so build each wing as rigid pieces meshed on their own, hinged at the shoulder and split at the wrist (src/pinata/prototype/gallo/gallo.ts: wingPieces, wingRig, flapPose; the pato too). Wings that never leave the body fail.
@@ -75,8 +76,10 @@ ${A.lessons.map((l) => '- ' + l).join('\n')}
 
 const SELF_CHECK = `
 ## Check your own renders (no one else checks them before the user does)
-Open every render you made with the Read tool and fix, before you finish: floating or detached parts, holes, torn
-seams, lumps, broken bands, missing eyes, anything boxy, a mouth that doesn't visibly open in the eat clip,${BIRD ? ' wings that stay on the body in the flap clip,' : ''} the wrong
+Open every sheet first (${kind === 'final' ? 'the contact sheet' : `the comparison sheets, the mix sheet${BIRD ? ', the flap sheet' : ''}`}), then at full resolution the face and eat close-ups${kind === 'final' ? `, every close-up of something the notes mention${BIRD ? ', the flap renders' : ''}` : ''} and the walk strip:
+those are required. Open a single full view only where a sheet shows something to look at closer. Fix, before you finish:
+floating or detached parts, holes, torn seams, lumps, broken bands, missing eyes, anything boxy, a mouth that doesn't visibly
+open in the eat clip,${BIRD ? ' wings that stay on the body in the flap clip,' : ''} the wrong
 animal at a glance. List anything you couldn't fix in knownIssues; the user sees that list next to the links.`
 
 let feedback
@@ -129,7 +132,7 @@ ${SETUP}${BRIEF}${feedback}
 ${SELF_CHECK}
 
 ${deliverables}`,
-  { label: `build r${ROUND}${kind === 'variants' ? ' variants' : ' final'}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: 'general-purpose' },
+  { label: `build r${ROUND}${kind === 'variants' ? ' variants' : ' final'}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: A.lean === false ? 'general-purpose' : 'pinata-builder' },
 )
 if (!build) return { failed: true, round: ROUND }
 
