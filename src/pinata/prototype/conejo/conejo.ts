@@ -33,8 +33,10 @@ export const TILE_H = 0.025
 export const VOX = 0.01
 /** Mesher cell size. */
 const MESH_H = 0.01
-/** The body's simplification (see the burro's MESH_SIMPLIFY). */
-export const MESH_SIMPLIFY: SimplifySettings = { error: 0.002, weights: { normal: 8, planeBias: 4 } }
+/** The body's simplification (see the burro's MESH_SIMPLIFY): the surface moves at most 0.006 (0.002 kept 35.5k triangles,
+ * twice the other animals'; at 0.006 it's 20.3k, and side by side the face, the ω mouth and the open lips look the same),
+ * the normals still weigh 8. The mouth's pinned vertices are few (a few hundred), so the error is what sets the count. */
+export const MESH_SIMPLIFY: SimplifySettings = { error: 0.006, weights: { normal: 8, planeBias: 4 } }
 /** Vertices this close to an ink feature keep the fine mesh's spacing. */
 const INK_KEEP = 0.03
 
