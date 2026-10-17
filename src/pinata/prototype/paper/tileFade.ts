@@ -22,6 +22,9 @@ const swap = (src: string, from: string, to: string, missing: string[]) => {
   return src.replace(from, to)
 }
 
+/** materials whose shader the patch could not rewrite: left as built, and not patched again */
+const broken = new WeakSet<THREE.Material>()
+
 /** a faded material's own tile height (model units), read off its uniforms: `userData.tileFade.tileH` */
 export const tileHeightOf = (m: THREE.Material) => (m.userData.tileFade as { tileH: number } | undefined)?.tileH
 
@@ -48,7 +51,7 @@ export function setTileFade(m: THREE.Material, on: boolean) {
  * outside it: the stand-in has no fragment shader, which that patch leaves alone, and the real compile runs both.
  */
 export function fadeTiles<M extends THREE.Material>(m: M): M {
-  if (m.userData.tileFade || !isTiled(m)) return m
+  if (m.userData.tileFade || broken.has(m) || !isTiled(m)) return m
   const base = m.onBeforeCompile.bind(m)
   const key = m.customProgramCacheKey.bind(m)
   // the tile height is created inside tileMaterial's onBeforeCompile: caught by running it on a stand-in shader
@@ -95,7 +98,13 @@ export function fadeTiles<M extends THREE.Material>(m: M): M {
     }
     f = swap(f, '* uLook.z * (1.0 - inkMask)', '* uLook.z * fadeK * (1.0 - inkMask)', missing)
     if (missing.length && import.meta.env.DEV) console.warn(`fadeTiles: tileMaterial changed, not found:\n${missing.join('\n')}`)
-    if (missing.length) return
+    if (missing.length) {
+      // (the shader stays as built, so the material is not faded: without this fauna/lod.ts, which gates the far level on
+      // tileHeightOf, would draw the far mesh under the full per-tile noise)
+      delete m.userData.tileFade
+      broken.add(m)
+      return
+    }
     shader.fragmentShader = f
   }
   m.customProgramCacheKey = () => `${key()}-fade`

@@ -81,14 +81,25 @@ function install() {
       c.update()
       J.camera.updateMatrixWorld()
     },
+    /**
+     * The world frozen at noon, as ?time=12 would give without the game (its day runs while the world does). The Time
+     * slider is found by its label (the day panel's 'Time' row; the phone's panel is hidden, and the first range input
+     * on the page is not always it), else the clock (`window.__cielo`) is set directly. One frame later the clock's hour
+     * is read back: returns it, so the caller can log an error when it isn't about 12.
+     */
     freeze() {
-      // (the game's day runs while the world does: noon, as ?time=12 would give without the game)
-      const t = document.querySelector('input[type=range]')
+      const row = [...document.querySelectorAll('span')].find((e) => e.textContent?.trim() === 'Time')?.parentElement
+      const t = row?.querySelector('input[type=range]')
       if (t) {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(t, '12')
         t.dispatchEvent(new Event('input', { bubbles: true }))
       }
+      const clock = window.__cielo
+      // (the slider's input event sets the clock; without a slider, or when the clock didn't take it, it is set here)
+      if (clock && Math.abs(clock.hours - 12) > 0.01) clock.set(12)
+      J.advance(J.clock.elapsedTime)
       J.setFrameloop('never')
+      return clock ? { hours: clock.hours, slider: !!t } : null
     },
     /** the frame again with the camera where it was aimed (the phone's Follow moves it a little in every frame) */
     render() {
@@ -317,6 +328,13 @@ async function bestBearing(page, t, kind, dists) {
   return best.bearing
 }
 
+/** the world frozen at noon (see __shots.freeze); an error when the game's clock is not about 12 afterwards */
+async function freeze(page, what) {
+  const got = await page.evaluate(() => window.__shots.freeze())
+  if (!got || Math.abs(got.hours - 12) > 0.5) (errors++, console.log(`${what}: the clock is at ${got ? got.hours.toFixed(2) : 'unknown (no window.__cielo)'}, not noon`))
+  return got
+}
+
 /** a settled frame: a few frames at delta 0, so every hook has seen the new camera and the new level */
 const settle = (page) => page.evaluate(() => window.__shots.step(5))
 
@@ -338,7 +356,7 @@ async function desk(page) {
       continue
     }
     // (it has moved since it was found: frozen, it is where it stays)
-    await page.evaluate(() => window.__shots.freeze())
+    await freeze(page, `${name} desk`)
     const t = (await where(page, kind, found.pos)) ?? found
     const list = []
     const big = []
@@ -412,7 +430,8 @@ async function walk(page) {
       continue
     }
     const id = t0.id
-    await page.evaluate(() => (window.__shots.freeze(), window.__shots.today(false)))
+    await freeze(page, `${kind} walk`)
+    await page.evaluate(() => window.__shots.today(false))
     const t = (await page.evaluate((id) => window.__shots.byId(id), id)) ?? t0
     const bearing = await bestBearing(page, t, kind, [20, 40])
     await page.evaluate(() => (window.__shots.force(null), window.__shots.snap(true)))
@@ -526,7 +545,7 @@ async function phoneSet(page) {
       await sleep(600)
       const now = (await where(page, kind, t.pos)) ?? t
       await page.evaluate(({ t, d, b }) => window.__shots.aim(t.pos, t.yaw, d, b), { t: now, d, b: bearing })
-      await page.evaluate(() => window.__shots.freeze())
+      await freeze(page, `phone ${kind} ${d} m`)
       for (const col of COLUMNS) {
         await setColumn(page, col)
         await settle(page)

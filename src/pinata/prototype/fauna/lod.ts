@@ -171,9 +171,12 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
     if (!settled || now - s.checked >= (now - s.mountedAt > WATCH ? SLOW : LATE) * 1000) {
       s.checked = now
       let fresh = false
+      const meshes = new Set<THREE.Mesh>()
+      const mats = new Set<THREE.Material>()
       group.traverse((o) => {
         if (!(o as THREE.Mesh).isMesh) return
         const mesh = o as THREE.Mesh
+        meshes.add(mesh)
         if (mesh.userData.flapFade && mesh.userData.flapMode === 'outline' && !s.seen.has(mesh)) {
           s.seen.add(mesh)
           s.flaps.push(mesh as THREE.InstancedMesh)
@@ -186,6 +189,7 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
           fresh = true
         }
         for (const m of materialsOf(mesh)) {
+          mats.add(m)
           // (the tile patch is put on by usePrecompile before the first compile. A material that comes late can be drawn
           // first, since the park's night catcher patches on every render and precompile looks every LATE s: it is faded
           // here, which compiles it once more but loses nothing. The stand-in run reaches the night wrapper with no
@@ -202,12 +206,16 @@ export function usePinataLod(ref: React.RefObject<THREE.Object3D | null>, kind: 
           if (m.userData.glint) s.glints.push(m.userData.glint as { value: number })
         }
       })
-      // (parts that left the model, a rig rebuilt in dev, are let go)
       if (fresh) s.quiet = 0
       else if (s.quiet < SETTLE) s.quiet++
-      if (s.parts.some((p) => !p.mesh.parent)) {
-        s.parts = s.parts.filter((p) => p.mesh.parent)
-        s.flaps = s.flaps.filter((f) => f.parent)
+      // (what left the model is let go: a rig rebuilt in dev leaves its old meshes under the old rig's group, still
+      // parented, so it is what this scan found under `group` that stays, not `parent`)
+      if (s.parts.some((p) => !meshes.has(p.mesh)) || s.flaps.some((f) => !meshes.has(f)) || s.tiles.some((m) => !mats.has(m))) {
+        s.parts = s.parts.filter((p) => meshes.has(p.mesh))
+        s.flaps = s.flaps.filter((f) => meshes.has(f))
+        s.tiles = s.tiles.filter((m) => mats.has(m))
+        const glints = new Set([...mats].map((m) => m.userData.glint as { value: number } | undefined))
+        s.glints = s.glints.filter((g) => glints.has(g))
       }
     }
     if (anim.hidden || !(camera as THREE.PerspectiveCamera).isPerspectiveCamera || !s.parts.length) return void (s.live.dist = -1)
