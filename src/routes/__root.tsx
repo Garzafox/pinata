@@ -12,6 +12,7 @@ import { m } from '~/paraglide/messages.js'
 import { getLocale, locales, localizeHref } from '~/paraglide/runtime.js'
 import { person } from '~/content/profile'
 import { ogImage, origin, pageUrl, personSchema } from '~/content/site'
+import { umami } from '~/analytics'
 
 const preload = (href: string) => ({ rel: 'preload', as: 'font', type: 'font/woff2', href, crossOrigin: 'anonymous' as const })
 
@@ -57,6 +58,10 @@ export const Route = createRootRoute({
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
       { rel: 'manifest', href: '/site.webmanifest' },
     ],
+    // analytics only in production builds; data-domains also skips preview deploys
+    scripts: import.meta.env.PROD
+      ? [{ src: umami.src, defer: true, 'data-website-id': umami.websiteId, 'data-domains': umami.domains }]
+      : [],
   }),
   shellComponent: RootDocument,
   component: Outlet,
