@@ -18,10 +18,10 @@ export default defineConfig({
   plugins: [
     paraglideVitePlugin(paraglide),
     tanstackStart({
-      // The whole site is two static pages; nginx serves them (see Dockerfile). Auto-discovery defaults to true and
+      // The whole site is four static pages (home and privacy notice, in two languages); nginx serves them (see Dockerfile). Auto-discovery defaults to true and
       // prerendered every static route too, prototypes included (without their baked models), so only `pages` counts.
       prerender: { enabled: true, crawlLinks: false, failOnError: true, autoStaticPathsDiscovery: false },
-      pages: [{ path: '/' }, { path: '/es/' }],
+      pages: [{ path: '/' }, { path: '/es/' }, { path: '/privacy/' }, { path: '/es/privacy/' }],
       // Route CSS goes into the prerendered HTML as <style>: one round trip less before first paint. Experimental in
       // start-plugin-core, and build-only, so the dev servers are unaffected.
       server: { build: { inlineCss: true } },

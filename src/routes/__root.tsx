@@ -15,7 +15,15 @@ import { umami } from '~/analytics'
 const preload = (href: string) => ({ rel: 'preload', as: 'font', type: 'font/woff2', href, crossOrigin: 'anonymous' as const })
 
 export const Route = createRootRoute({
-  head: () => ({
+  // `matches` gives the page's path without the locale prefix, so each page gets its own canonical URL. The router
+  // drops the trailing slash, but nginx serves each page at the path with the slash.
+  head: ({ matches }) => headFor((matches.at(-1)?.pathname ?? '/').replace(/\/?$/, '/')),
+  shellComponent: RootDocument,
+  component: RootLayout,
+  notFoundComponent: NotFound,
+})
+
+const headFor = (path: string) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -26,7 +34,7 @@ export const Route = createRootRoute({
       { property: 'og:site_name', content: person.name },
       { property: 'og:title', content: m.meta_title() },
       { property: 'og:description', content: m.og_description() },
-      { property: 'og:url', content: pageUrl() },
+      { property: 'og:url', content: pageUrl(path) },
       { property: 'og:type', content: 'profile' },
       { property: 'profile:first_name', content: 'Gerardo' },
       { property: 'profile:last_name', content: 'Galán Garzafox' },
@@ -45,10 +53,10 @@ export const Route = createRootRoute({
       { 'script:ld+json': personSchema() },
     ],
     links: [
-      { rel: 'canonical', href: pageUrl() },
+      { rel: 'canonical', href: pageUrl(path) },
       // each language points search engines at the other
-      ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: `${origin}${localizeHref('/', { locale })}` })),
-      { rel: 'alternate', hrefLang: 'x-default', href: `${origin}/` },
+      ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: `${origin}${localizeHref(path, { locale })}` })),
+      { rel: 'alternate', hrefLang: 'x-default', href: `${origin}${localizeHref(path, { locale: 'en' })}` },
       // the display and body face of the site (src/site/fonts.css)
       preload('/site/fonts/afacad-flux-latin.woff2'),
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
@@ -60,10 +68,6 @@ export const Route = createRootRoute({
     scripts: import.meta.env.PROD
       ? [{ src: umami.src, defer: true, 'data-website-id': umami.websiteId, 'data-domains': umami.domains }]
       : [],
-  }),
-  shellComponent: RootDocument,
-  component: RootLayout,
-  notFoundComponent: NotFound,
 })
 
 // the prototypes' nav drawer (src/pinata/prototype/nav), loaded only on /prototype pages; the hub at /prototype is the
