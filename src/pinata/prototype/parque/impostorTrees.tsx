@@ -23,6 +23,7 @@ import type { Height } from './height'
 import { type Impostors, bakeImpostors, impostorMaterial, impostorQuad, withSwap } from './impostors'
 import { catchNoche } from './night/material'
 import type { KindLevels, TreeSet, TreeStyle } from './treeLevels'
+import { nearShare, withNear } from './treeNear'
 import { type Placed, girthOf, placeTrees } from './treePlace'
 
 /** a tree comes in full inside this (m from the camera to its foot) and goes back to its impostor past FULL_MAX + HYST;
@@ -85,6 +86,8 @@ interface Rig {
   fslot: Int32Array
   /** the value each impostor's `fade` was last written with */
   impFade: Float32Array
+  /** each tree's share for the camera (treeNear.ts): 1 whole, less as the camera comes into it */
+  near: Float32Array
   /** dev: `only` 'full' draws every tree it can full (no distance limit), 'impostors' none; `tree` ≥ 0 draws that tree
    * alone; `pin` holds a tree full or impostor; `freeze` (0–1) holds every swap at that point */
   debug: { only: 'full' | 'impostors' | null; tree: number; pin: { tree: number; full: boolean } | null; freeze: number | null }
@@ -190,6 +193,7 @@ function rig(set: TreeSet<Impostors>, park: ParkData, height: Height, coverage: 
     since: new Float32Array(n),
       fslot: new Int32Array(n).fill(-1),
     impFade: new Float32Array(n).fill(1),
+    near: new Float32Array(n).fill(1),
     debug: { only: null, tree: -1, pin: null, freeze: null },
   }
 }
@@ -359,7 +363,33 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       judgeTrees(r, j.clock, first)
     }
     if (r.swapping.size && fadeTrees(r, j.clock)) drawTrees(r, j.clock)
+    nearTrees(r, j.clock)
   })
+
+  /** each frame: the full trees the camera is in or close to thin out (treeNear.ts), so it never looks out from inside a
+   *  crown */
+  function nearTrees(r: Rig, now: number) {
+    const { spheres } = r.placed
+    const { x: px, y: py, z: pz } = camera.position
+    const touched = tmp.touched
+    touched.clear()
+    for (const f of r.full) {
+      const fa = f.fade.array as Float32Array
+      for (let i = 0; i < f.drawn.length; i++) {
+        const t = f.drawn[i]!
+        const d = Math.hypot(spheres[t * 4]! - px, spheres[t * 4 + 1]! - py, spheres[t * 4 + 2]! - pz)
+        const near = nearShare(d, spheres[t * 4 + 3]!)
+        if (near === r.near[t]) continue
+        r.near[t] = near
+        fa[i] = withNear(r.swapping.has(t) ? (r.isFull[t] ? 0 : 2) + progress(r, t, now) : 1, near)
+        touched.add(f.fade)
+      }
+    }
+    for (const a of touched) {
+      a.clearUpdateRanges()
+      a.needsUpdate = true
+    }
+  }
 
   /** the trees casting real shadows, when the sun's patch has moved (it steps on with the gardener) or turned: every tree
    * whose crown is in the patch (in the light's frame, as the shadow map is drawn), the nearest its target first, at most
@@ -512,7 +542,7 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       list.forEach((t, i) => {
         ma.set(r.placed.mats.subarray(t * 16, t * 16 + 16), i * 16)
         ca.set(r.placed.tints.subarray(t * 3, t * 3 + 3), i * 3)
-        fa[i] = swapping.has(t) ? (isFull[t] ? 0 : 2) + progress(r, t, now) : 1
+        fa[i] = withNear(swapping.has(t) ? (isFull[t] ? 0 : 2) + progress(r, t, now) : 1, r.near[t]!)
         r.fslot[t] = i
       })
       for (const a of [f.matrix, f.color, f.fade]) {
@@ -557,7 +587,7 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       if (at >= 0) {
         const f = r.full[kind[t]!]!
         if (f.drawn[at] === t) {
-          ;(f.fade.array as Float32Array)[at] = (full ? 0 : 2) + p
+          ;(f.fade.array as Float32Array)[at] = withNear((full ? 0 : 2) + p, r.near[t]!)
           touched.add(f.fade)
         }
       }
