@@ -22,3 +22,6 @@ docs/reference/humans/Ladybug_3D/
 docs/reference/humans/VP/
 # local git worktrees
 .worktrees/
+# pnpm check:site output
+.site-check
+.lighthouseci
