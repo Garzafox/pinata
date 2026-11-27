@@ -25,11 +25,11 @@ export interface EyeStyle {
    * them is inside the head (the eyeball's back, sunk in its socket) or inside the dome behind (the iris's, the
    * pupil's, the glint's), so for an eye seated in a socket it looks the same with half their triangles */
   front?: boolean
-  /** draw the eye merged (default true; false = one mesh per part, as before): everything lit that doesn't move on its
-   * own (rims, eyeball, and the iris, pupil and lids unless a stage animates them through `irisRef` / `lidRef`) built
-   * into one geometry with each part's colour and roughness per vertex, and the unlit glint on its own. An eye nobody
-   * animates is 2 draw calls instead of 6–8; an animated iris adds 1 (it moves as a group), animated lids stay as they
-   * were. Eyes with spokes or a lid texture always draw per part. Looks the same either way. */
+  /** draw the eye merged (default true; false = one mesh per part, as before): everything that doesn't move on its
+   * own (rims, eyeball, glint, and the iris, pupil and lids unless a stage animates them through `irisRef` / `lidRef`)
+   * built into one geometry with each part's colour and roughness per vertex, the unlit glint marked per vertex. An
+   * eye nobody animates is 1 draw call instead of 6–8; an animated iris adds 1 (it moves as a group), animated lids
+   * stay as they were. Eyes with spokes or a lid texture always draw per part. Looks the same either way. */
   merge?: boolean
   /** seat the eye on a raised mound */
   mound: boolean
@@ -267,14 +267,16 @@ function Lid({
   )
 }
 
-/** a geometry with every vertex coloured `color` (linear, for vertexColors) and given `roughness`, moved by `m` */
-function tinted(g: THREE.BufferGeometry, color: string, roughness: number, m: THREE.Matrix4) {
+/** a geometry with every vertex coloured `color` (linear, for vertexColors) and given `roughness`, moved by `m`; `unlit`
+ * marks the glint (see mergedMaterial: mergeGeometries wants every part to carry the same attributes) */
+function tinted(g: THREE.BufferGeometry, color: string, roughness: number, m: THREE.Matrix4, unlit = 0) {
   const c = new THREE.Color(color)
   const n = g.attributes.position!.count
   const col = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3)
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.setAttribute('rough', new THREE.BufferAttribute(new Float32Array(n).fill(roughness), 1))
+  g.setAttribute('unlit', new THREE.BufferAttribute(new Float32Array(n).fill(unlit), 1))
   return g.applyMatrix4(m)
 }
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
@@ -283,17 +285,24 @@ const domeGeo = (r: number, columns: number, rows: number, front = false) =>
   front ? new THREE.SphereGeometry(r, Math.max(3, Math.round(columns / 2)), rows, 0, Math.PI) : new THREE.SphereGeometry(r, columns, rows)
 
 /** The merged eye's material: vertex colours, and each vertex's own roughness (attribute `rough`), so the merged parts
- * shine as they did with a material each. One per eye (the scene has a handful). */
+ * shine as they did with a material each. One per eye (the scene has a handful). The glint's vertices (`unlit` 1) end
+ * up white whatever the light, as a MeshBasicMaterial's would: set after opaque_fragment, which is after the park's
+ * night light (it goes in at lights_fragment_end) and before tone mapping, colour space and fog. Its `uGlint` (kept
+ * on `userData.glint`, 1 = white) fades it back into the iris colour for a far eye, one draw call all the same. */
 function mergedMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true })
+  const glint = { value: 1 }
+  m.userData.glint = glint
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlint = glint
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float rough;\nvarying float vRough;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough;')
+      .replace('#include <common>', '#include <common>\nattribute float rough;\nattribute float unlit;\nvarying float vRough;\nvarying float vUnlit;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough;\nvUnlit = unlit;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vRough;')
+      .replace('#include <common>', '#include <common>\nvarying float vRough;\nvarying float vUnlit;\nuniform float uGlint;')
       // (the roughness chunk is an include, expanded after this hook: replace the include itself)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  if (vUnlit > 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uGlint);')
   }
   m.customProgramCacheKey = () => 'pinata-merged-eye'
   return m
@@ -333,10 +342,18 @@ function MergedEye({
       fixed.push(tinted(new THREE.TorusGeometry(0.0585, 0.0035, seg(8, d), seg(40, d, 28)), style.rimColors?.[1] ?? '#f2d2cf', 0.8, at(0, 0, 0.024)))
     }
     fixed.push(tinted(domeGeo(EYEBALL, seg(32, d, 12), 16, style.front), style.ball ?? '#ffffff', 0.5, at(0, 0, 0, 1, 1, 0.5)))
-    // the iris and pupil (in the iris group's own space: a moving iris is its own mesh, a still one joins the rest)
+    // the iris, pupil and glint (in the iris group's own space: a moving iris is its own mesh, a still one joins the
+    // rest). The glint is unlit; fully faded (see mergedMaterial) it is the iris's own colour
     const irisParts = [
       tinted(domeGeo(ir, seg(32, d, 12), 16, style.front), style.irisColor ?? '#5b2410', 0.45, at(0, 0, 0, 1, 1, 0.35)),
       tinted(domeGeo(ir * (style.pupil ?? 0.5), seg(24, d, 10), 12, style.front), '#0c0605', 0.4, at(0, 0, style.pupilLift ?? 0.009, 1, style.pupilAspect ?? 1, 0.35)),
+      tinted(
+        domeGeo(ir * 0.2, seg(12, d, 6), 8, style.front),
+        style.irisColor ?? '#5b2410',
+        0.45,
+        at(ir * (style.glint?.[0] ?? 0.32), ir * (style.glint?.[1] ?? 0.36), 0.017),
+        1,
+      ),
     ]
     const irisAt = at(ix, iy, 0.024)
     if (!movingIris) fixed.push(...irisParts.map((g) => g.applyMatrix4(irisAt)))
@@ -363,31 +380,23 @@ function MergedEye({
     const irisLit = movingIris ? mergeGeometries(irisParts)! : null
     fixed.forEach((g) => g.dispose())
     irisParts.forEach((g) => g.dispose())
-    // the glint: unlit, in the iris group's space when the iris moves, else placed with it
-    const glint = domeGeo(ir * 0.2, seg(12, d, 6), 8, style.front).applyMatrix4(at(ir * (style.glint?.[0] ?? 0.32), ir * (style.glint?.[1] ?? 0.36), 0.017))
-    if (!movingIris) glint.applyMatrix4(irisAt)
-    return { lit, irisLit, glint, material: mergedMaterial(), glintMaterial: new THREE.MeshBasicMaterial({ color: '#ffffff' }), ir }
+    return { lit, irisLit, material: mergedMaterial(), ir }
   }, [style, iris, inner, movingIris, movingLids])
   useEffect(
     () => () => {
       built.lit.dispose()
       built.irisLit?.dispose()
-      built.glint.dispose()
       built.material.dispose()
-      built.glintMaterial.dispose()
     },
     [built],
   )
   return (
     <group position={p} quaternion={quaternion} scale={style.scale}>
       <mesh geometry={built.lit} material={built.material} />
-      {movingIris ? (
+      {movingIris && (
         <group position={[iris[0], iris[1], 0.024]} ref={irisRef}>
           <mesh geometry={built.irisLit!} material={built.material} />
-          <mesh geometry={built.glint} material={built.glintMaterial} />
         </group>
-      ) : (
-        <mesh geometry={built.glint} material={built.glintMaterial} />
       )}
       {movingLids && style.lid && <Lid ir={built.ir} irisY={iris[1]} lid={style.lid} inner={inner} lidRef={lidRef} detail={style.detail} />}
       {movingLids && style.lowerLid && <Lid ir={built.ir} irisY={-iris[1]} lid={style.lowerLid} inner={inner} lower lidRef={lidRef} detail={style.detail} />}

@@ -15,6 +15,7 @@ import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
 import { type Humano, type HumanoVariant, VARIANTS } from './humano'
+import { humanVariants } from './humans'
 import { materialsFor } from './paint'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from './pose'
 import s from './Humano.module.css'
@@ -247,7 +248,12 @@ function VariantBar({ variant, view, anim }: { variant: HumanoVariant; view: Hum
 
 export function HumanoStage({ variant, view, bar = true, freeze = false, clip, wire = false }: { variant: HumanoVariant; view: HumanoView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
   const cfg = VIEWS[view]
-  const { controls: anim, panel } = useAnimControls(HUMANO_ANIM, { hidden: freeze || !bar, clip })
+  const navigate = useNavigate()
+  // the panel's Variant picker lists every human; A, B or C swaps in place, keeping the view and the clip
+  const variants = humanVariants(`humano:${variant}`, () => anim.clip, (v) =>
+    navigate({ to: '/prototype/humano', search: { variant: v as HumanoVariant, view, clip: anim.clip in CLIPS ? (anim.clip as HumanoClip) : undefined }, replace: true }),
+  )
+  const { controls: anim, panel } = useAnimControls(HUMANO_ANIM, { hidden: freeze || !bar, clip, variants })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
   const foxCfg = useMemo(() => {

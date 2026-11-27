@@ -52,20 +52,38 @@ export interface PaperedOpts {
 export function papered(f: Field, o: PaperedOpts): { mesh: Mesh; fine: THREE.BufferGeometry } {
   const fine = surfaceNets(f, o.min, o.max, o.h)
   const geometry = simplifyMesh(fine, { error: o.error, weights: { normal: o.normalW ?? 1.5 } })
-  const dims: V3 = [
+  // the grid spans the padded box on the mesher's lattice, but only the cells round the fine mesh's vertices are ever
+  // painted (0.3-2.4%): the rest were 97-99% of the bytes. Crop it to the vertices' box plus 2 cells, aligned to that
+  // lattice, so every cell keeps its centre and its value and the shader's lookup lands on the same ones; the cells
+  // beyond the paint are 0 at the crop's edge too, so a lookup that clamps there still reads what it used to
+  const full: V3 = [
     Math.ceil((o.max[0] - o.min[0]) / o.vox) + 1,
     Math.ceil((o.max[1] - o.min[1]) / o.vox) + 1,
     Math.ceil((o.max[2] - o.min[2]) / o.vox) + 1,
   ]
-  const data = new Uint8Array(dims[0] * dims[1] * dims[2])
-  // only the cells the surface passes through (and their neighbours) are ever looked up: paint round the fine mesh's
-  // vertices rather than testing the whole box
-  const done = new Uint8Array(data.length)
   const vp = fine.attributes.position!.array as Float32Array
+  const lo: V3 = [Infinity, Infinity, Infinity]
+  const hi: V3 = [-Infinity, -Infinity, -Infinity]
+  for (let v = 0; v < vp.length; v += 3)
+    for (let a = 0; a < 3; a++) {
+      const c = Math.floor((vp[v + a]! - o.min[a]!) / o.vox)
+      if (c < lo[a]!) lo[a] = c
+      if (c > hi[a]!) hi[a] = c
+    }
+  const i0: V3 = [0, 0, 0]
+  const dims: V3 = [1, 1, 1]
+  for (let a = 0; a < 3; a++) {
+    i0[a] = Math.max(0, lo[a]! - 2)
+    dims[a] = Math.min(full[a]! - 1, hi[a]! + 2) - i0[a]! + 1
+  }
+  const min: V3 = [o.min[0] + i0[0] * o.vox, o.min[1] + i0[1] * o.vox, o.min[2] + i0[2] * o.vox]
+  const data = new Uint8Array(dims[0] * dims[1] * dims[2])
+  // paint the cell of each vertex and its neighbours rather than testing the whole box
+  const done = new Uint8Array(data.length)
   for (let v = 0; v < vp.length; v += 3) {
-    const ci = Math.floor((vp[v]! - o.min[0]) / o.vox)
-    const cj = Math.floor((vp[v + 1]! - o.min[1]) / o.vox)
-    const ck = Math.floor((vp[v + 2]! - o.min[2]) / o.vox)
+    const ci = Math.floor((vp[v]! - o.min[0]) / o.vox) - i0[0]
+    const cj = Math.floor((vp[v + 1]! - o.min[1]) / o.vox) - i0[1]
+    const ck = Math.floor((vp[v + 2]! - o.min[2]) / o.vox) - i0[2]
     for (let dk = -1; dk <= 1; dk++)
       for (let dj = -1; dj <= 1; dj++)
         for (let di = -1; di <= 1; di++) {
@@ -76,10 +94,11 @@ export function papered(f: Field, o: PaperedOpts): { mesh: Mesh; fine: THREE.Buf
           const c = i + dims[0] * (j + dims[1] * k)
           if (done[c]) continue
           done[c] = 1
-          data[c] = o.regionOf([o.min[0] + (i + 0.5) * o.vox, o.min[1] + (j + 0.5) * o.vox, o.min[2] + (k + 0.5) * o.vox])
+          // the centre worked out from the full grid's origin, so rounding asks regionOf about the very same point
+          data[c] = o.regionOf([o.min[0] + (i0[0] + i + 0.5) * o.vox, o.min[1] + (i0[1] + j + 0.5) * o.vox, o.min[2] + (i0[2] + k + 0.5) * o.vox])
         }
   }
-  const tiles: Tiles = { data, min: o.min, dims }
+  const tiles: Tiles = { data, min, dims }
   const material = tileMaterial(tiles, LOOK, { colors: o.colors.map(hex), tileW: o.tileW, tileH: o.tileH, vox: o.vox }).material
   return { mesh: { geometry, material }, fine }
 }

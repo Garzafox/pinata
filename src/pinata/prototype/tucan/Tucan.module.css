@@ -1,0 +1,5 @@
+/* PROTOTYPE — el tucán page (see TucanStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}

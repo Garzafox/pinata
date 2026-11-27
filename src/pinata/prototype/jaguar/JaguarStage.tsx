@@ -13,12 +13,13 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle, type LidRef } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   ATTACK_PEAK,
@@ -192,22 +193,6 @@ const JAGUAR_ANIM: AnimSpec = {
 const CLIPS = { walk: walkPose, idle: idlePose, attack: attackPose, eat: eatPose } as const
 export type JaguarClip = keyof typeof CLIPS
 
-/** Soft round shadow texture (radial falloff). */
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
 function jaguarSkin(jaguar: Jaguar, paper: PaperMode, strips: StripLook, tiles: TileLook) {
   if (paper === 'strips') {
@@ -312,10 +297,7 @@ function JaguarModel({ cfg, freeze, jaguar, paper, flaps, look, tileLook, anim }
       collarMat.texture.dispose()
       ;(nose.material as THREE.Material).dispose()
       toothMat.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, lowerTeeth, dispose }
   }, [jaguar, paper, flaps, look, tileLook])

@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { BENCH_PHASES, BenchResults, type BenchRow } from '~/pinata/prototype/jardin/bench'
 import { Garden } from '~/pinata/prototype/jardin/Garden'
 import { isPhone } from '~/pinata/prototype/jardin/quality'
+import { Pending } from '~/pinata/prototype/parque/Pending'
 
 const flag = z
   .union([z.boolean(), z.number(), z.string()])
@@ -22,7 +23,16 @@ export const Route = createFileRoute('/prototype/jardin')({
   validateSearch: z.object({ flat: z.enum(['B', 'C']).optional().catch(undefined), bench: flag }),
   head: () => ({ meta: [{ title: 'Jardín — prototype' }] }),
   ssr: false,
+  // the gardener's parts start loading now, while the page builds its world (see preloadOutfit); imported here, not at
+  // the top, so the route tree (every page's) doesn't load the vestidor and three with it
+  loader: () => void import('~/pinata/prototype/vestidor/fetchAhead').then((m) => m.preloadOutfit()),
   component: Jardin,
+  // the "Cargando" line shows within a round trip on a phone, not after the 5–10 s the page's code takes to download;
+  // 0 ms: the garden has no loading line of its own, its scene replaces this one, so there's no flash to hold it
+  // against
+  pendingMs: 0,
+  pendingMinMs: 0,
+  pendingComponent: () => <Pending what="el jardín" />,
 })
 
 /** the benchmark's flat patterns, in the order it runs them */

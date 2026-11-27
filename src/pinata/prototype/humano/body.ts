@@ -82,9 +82,14 @@ export function cut(part: Part, at: V3, n: V3): Part {
   return { ...part, dist: (x, y, z) => Math.max(part.dist(x, y, z), (x - at[0]) * nx + (y - at[1]) * ny + (z - at[2]) * nz) }
 }
 
-/** `part` where it's also inside `region` (a bib, a strap). */
+/**
+ * `part` where it's also inside `region` (a bib, a strap). The result lies inside both, so it keeps the bounding sphere of
+ * whichever is smaller (the mandil's panel: the region's 0.45 m, not the body outline's 1.33 m, which sampled a 0.6 × 0.3 m
+ * apron over a 2.7 m cube): a region's sphere must hold everything inside it, or meshOf clips the cloth at its box.
+ */
 export function within(part: Part, region: Part): Part {
-  return { ...part, dist: (x, y, z) => Math.max(part.dist(x, y, z), region.dist(x, y, z)) }
+  const t = region.br < part.br ? region : part
+  return { ...part, bc: t.bc, br: t.br, dist: (x, y, z) => Math.max(part.dist(x, y, z), region.dist(x, y, z)) }
 }
 
 /** `part` grown outward by d (cloth over a limb). */
@@ -131,9 +136,8 @@ export interface MeshOpts {
   bumps?: (x: number, y: number, z: number) => number
 }
 
-/** The blended parts (minus holes), meshed. */
-export function meshOf(parts: Part[], { h, holes = [], holeK = 0.008, bumps }: MeshOpts): THREE.BufferGeometry {
-  const f = fieldWith(parts, holes, holeK, bumps)
+/** The box meshOf samples: the parts' spheres and three cells of margin. */
+export function meshBox(parts: Part[], h: number): { lo: V3; hi: V3 } {
   const lo: V3 = [Infinity, Infinity, Infinity]
   const hi: V3 = [-Infinity, -Infinity, -Infinity]
   for (const p of parts)
@@ -141,7 +145,16 @@ export function meshOf(parts: Part[], { h, holes = [], holeK = 0.008, bumps }: M
       lo[i] = Math.min(lo[i]!, p.bc[i]! - p.br - 3 * h)
       hi[i] = Math.max(hi[i]!, p.bc[i]! + p.br + 3 * h)
     }
-  return surfaceNets(f, lo, hi, h)
+  return { lo, hi }
+}
+
+/** The blended parts (minus holes), meshed. The box it sampled stays in the geometry's userData, for the Vestidor's check. */
+export function meshOf(parts: Part[], { h, holes = [], holeK = 0.008, bumps }: MeshOpts): THREE.BufferGeometry {
+  const f = fieldWith(parts, holes, holeK, bumps)
+  const { lo, hi } = meshBox(parts, h)
+  const geo = surfaceNets(f, lo, hi, h)
+  geo.userData.box = { lo, hi, h }
+  return geo
 }
 
 export function fieldWith(parts: Part[], holes: Part[] = [], holeK = 0.008, bumps?: (x: number, y: number, z: number) => number): Field {

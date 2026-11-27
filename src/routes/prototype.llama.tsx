@@ -12,11 +12,14 @@
 // (e.g. ?clip=eat&freeze=1&at=2.42&view=mouth: a bite, the mouth open). ?grass=0 hides the eat clip's grass.
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { LLAMA_VIEWS, LlamaStage } from '~/pinata/prototype/llama/LlamaStage'
+import type { LLAMA_VIEWS } from '~/pinata/prototype/llama/LlamaStage'
+import { LlamaStage } from '~/pinata/prototype/llama/LlamaStage'
 
 export const Route = createFileRoute('/prototype/llama')({
   validateSearch: z.object({
-    view: z.enum(LLAMA_VIEWS).catch('threequarter'),
+    view: z.enum(
+      ['side', 'threequarter', 'front', 'withfox', 'face', 'facefront', 'ears', 'feet', 'top', 'mouth', 'mouthfront', 'mouthside'] as const satisfies typeof LLAMA_VIEWS,
+    ).catch('threequarter'),
     freeze: z.coerce.boolean().optional().catch(undefined),
     paper: z.enum(['tiles', 'relief', 'strips']).catch('relief'),
     flaps: z.coerce.boolean().optional().catch(undefined),

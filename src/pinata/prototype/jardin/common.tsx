@@ -5,13 +5,31 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import { BurroPinata } from '../burro/BurroStage'
-import { hills } from './terrain'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { type Heightfield, PLOT, WATER, hills } from './terrain'
 
 export const SKY = '#f6d9c4'
 
-/** The Cerro de la Silla to the east-southeast (its saddle between two horns) and Horno 3 as a far silhouette. */
+/** a copy of `geo` moved by `m`, every vertex coloured `color` (so parts of different colours can share one draw) */
+function baked(geo: THREE.BufferGeometry, color: string, m: THREE.Matrix4) {
+  const g = geo.clone().applyMatrix4(m)
+  const c = new THREE.Color(color)
+  const n = g.attributes.position!.count
+  const rgb = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) c.toArray(rgb, i * 3)
+  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3))
+  return g
+}
+const place = (x: number, y: number, z: number, sx = 1, sy = 1, rz = 0) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new THREE.Vector3(sx, sy, 1))
+
+/**
+ * The Cerro de la Silla to the east-southeast (its saddle between two horns) and Horno 3 as a far silhouette. Each is
+ * one draw: the parts' transforms and colours are baked into one geometry (nothing here moves, and idle frames drew
+ * five meshes for it).
+ */
 export function Horizon({ distance = 420, horno = true }: { distance?: number; horno?: boolean }) {
-  const silla = useMemo(() => {
+  const parts = useMemo(() => {
     const s = new THREE.Shape()
     const pts: [number, number][] = [
       [-1, 0], [-0.8, 0.12], [-0.62, 0.3], [-0.5, 0.52], [-0.42, 0.62], [-0.36, 0.5], [-0.22, 0.4], [-0.05, 0.36],
@@ -19,35 +37,70 @@ export function Horizon({ distance = 420, horno = true }: { distance?: number; h
     ]
     s.moveTo(pts[0]![0], pts[0]![1])
     for (const [x, y] of pts.slice(1)) s.lineTo(x, y)
-    return new THREE.ShapeGeometry(s)
-  }, [])
-  const k = distance / 420
+    const shape = new THREE.ShapeGeometry(s)
+    const k = distance / 420
+    // east-southeast: the camera starts looking roughly that way
+    const silla = mergeGeometries([
+      baked(shape, '#b98aa6', place(distance * 0.2, -4, -distance, 380 * k, 190 * k)),
+      baked(shape, '#c9a2b4', place(-distance * 0.7, -4, -distance * 1.05, 300 * k, 70 * k)),
+    ])!
+    shape.dispose()
+    let silueta: THREE.BufferGeometry | null = null
+    if (horno) {
+      const x = -70
+      const y = hills(-70, -110) - 3
+      const z = -110
+      const chimney = new THREE.CylinderGeometry(5, 6.5, 40, 12)
+      const stack = new THREE.CylinderGeometry(1.2, 1.4, 44, 8)
+      const beam = new THREE.BoxGeometry(2, 36, 2)
+      silueta = mergeGeometries([
+        baked(chimney, '#6b5a5a', place(x, y + 20, z)),
+        baked(stack, '#5a4a4a', place(x + 9, y + 22, z + 3)),
+        baked(beam, '#7a6060', place(x - 8, y + 15, z - 2, 1, 1, 0.9)),
+      ])
+      for (const g of [chimney, stack, beam]) g.dispose()
+    }
+    return { silla, silueta }
+  }, [distance, horno])
+  useEffect(() => () => void (parts.silla.dispose(), parts.silueta?.dispose()), [parts])
   return (
     <group userData={{ perf: 'horizon' }}>
-      {/* east-southeast: the camera starts looking roughly that way */}
-      <mesh geometry={silla} position={[distance * 0.2, -4, -distance]} scale={[380 * k, 190 * k, 1]}>
-        <meshBasicMaterial color="#b98aa6" fog={false} />
+      <mesh geometry={parts.silla}>
+        <meshBasicMaterial vertexColors fog={false} />
       </mesh>
-      <mesh geometry={silla} position={[-distance * 0.7, -4, -distance * 1.05]} scale={[300 * k, 70 * k, 1]}>
-        <meshBasicMaterial color="#c9a2b4" fog={false} />
-      </mesh>
-      {horno && (
-        <group position={[-70, hills(-70, -110) - 3, -110]}>
-          <mesh position={[0, 20, 0]}>
-            <cylinderGeometry args={[5, 6.5, 40, 12]} />
-            <meshLambertMaterial color="#6b5a5a" />
-          </mesh>
-          <mesh position={[9, 22, 3]}>
-            <cylinderGeometry args={[1.2, 1.4, 44, 8]} />
-            <meshLambertMaterial color="#5a4a4a" />
-          </mesh>
-          <mesh position={[-8, 15, -2]} rotation-z={0.9}>
-            <boxGeometry args={[2, 36, 2]} />
-            <meshLambertMaterial color="#7a6060" />
-          </mesh>
-        </group>
+      {parts.silueta && (
+        <mesh geometry={parts.silueta}>
+          <meshLambertMaterial vertexColors />
+        </mesh>
       )}
     </group>
+  )
+}
+
+/**
+ * The jardín's water: a plane over the plot at the water line. Where no ground reaches it (`field.wet()`) it would only
+ * be depth-tested away behind the ground, so it isn't drawn at all; but not before it has been drawn once, so the
+ * program it needs is already compiled the moment a pond is dug.
+ */
+export function Water({ field }: { field: Heightfield }) {
+  const mesh = useRef<THREE.Mesh>(null)
+  const drawn = useRef(false)
+  useFrame(() => {
+    if (mesh.current) mesh.current.visible = !drawn.current || field.wet()
+  })
+  return (
+    <mesh
+      ref={mesh}
+      rotation-x={-Math.PI / 2}
+      position={[0, WATER, 0]}
+      raycast={() => null}
+      receiveShadow
+      onAfterRender={() => void (drawn.current = true)}
+      userData={{ perf: 'water' }}
+    >
+      <planeGeometry args={[PLOT, PLOT]} />
+      <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
+    </mesh>
   )
 }
 
@@ -215,6 +268,8 @@ export function useHotkeys(onKey: (key: string) => void) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
+      // B toggles editing: held down, its key repeat would toggle it on and off
+      if (e.repeat && e.key.toLowerCase() === 'b') return
       cb.current(e.key.toLowerCase())
     }
     addEventListener('keydown', h)

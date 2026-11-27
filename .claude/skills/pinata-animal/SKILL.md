@@ -39,8 +39,10 @@ changing anything; this file is the short version.
    | snakes (cascabel) | slither instead of walk, and a coil |
 
    Two of them are easy to miss, and failing either fails the step:
-   - **Eat: the mouth visibly opens.** A jaw bone weighted to the lower lip and chin and a dark interior behind the
+   - **Eat: the mouth visibly opens** (except the colibrí: it sips with its beak shut, no tongue). A jaw bone weighted to the lower lip and chin and a dark interior behind the
      lips; the camera sees through the gap where the real animal has no cheeks, and teeth never poke through the lips.
+     The opening is the drawn mouth itself: never a second opening beside a mouth line painted on the face (the
+     conejo's ω).
    - **Flap: the wings leave the body.** They lift off the flanks, open, beat and fold back, so plan them at step 2 as
      rigid hinged pieces (the gallo's `wingPieces`, `wingRig`, `flapPose`); a wing sculpted into the body can't move.
 
@@ -58,6 +60,12 @@ changing anything; this file is the short version.
    - A model built at a scale (`VACA_SCALE`) meshes at `MESH_H` × that scale, or it doubles its cells; and a mouth slit
      stays at least 1.5 mesher cells high, or the lips fuse into a curtain when it opens.
    - Small props (a bell): few segments, and parts merged per material.
+   - The gate: `node scripts/perf/animals.mjs /prototype/<name> variant=A variant=B …` (or `--all`) counts the GL draws of each
+     page, as `<SceneStats>` does, and FAILs above 27.5k triangles or 16.5 draw calls (budget +10%).
+   - validateSearch takes literals only: inline `variant`, `palette`, `view` and `clip` as
+     `z.enum([...] as const satisfies typeof VARIANTS)` with `import type`; never a value import from the builder or
+     the Stage, which would put the builder, three and R3F in every page's route tree; `node scripts/routes/eager.mjs`
+     checks it.
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
     `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc; `bird: true`
     for a bird, so every variant gets a flap render).
@@ -65,9 +73,20 @@ changing anything; this file is the short version.
     - The builder makes 2–3 genuinely different variants (`?variant=A|B|C`), checks its own renders, and the run
       **pauses** (`paused: true`) with `links` (one live URL per variant, e.g.
       `http://localhost:3003/prototype/<name>?variant=B`, each with its one-line idea), comparison `sheets` and
-      `knownIssues`.
+      `knownIssues`; the run also returns each variant's gate counts (`perf`, with `triangles` and `calls` on each link).
+    - **Three different bodies, not one body three times**: A the real animal, B a toy (big head, short legs, round
+      body), C a third body plan that is still the SAME animal (another breed, subspecies, sex or build of it, or a
+      clearly different proportion family). Never brief C as "A's shape with…" (prouder, a longer neck, streamers):
+      the user found A and C too similar on most animals. Never brief C as a cousin species either: the user dropped
+      every C that was another animal (muskox for the bison, frigatebird for the booby, echidna for the platypus:
+      "looks like another animal") and kept the ones that still read as it (harpy eagle, bumblebee). The fiesta look
+      belongs to the palette, which fits any shape. Each shape must read as a different model in silhouette on the
+      side-view sheet at thumbnail size.
     - Shape and colours are separate (`?palette=`): `?variant=B&palette=C` shows B's shape in C's colours, and the
       mix sheet shows every pairing. The user usually picks this way (koi, cascabel, oso, xolo, pato).
+    - Every switch the user chooses with (`?variant=`, `?palette=`, `?stage=`) also has a menu in the animation
+      panel: the user picks in the panel, and a URL-only option reads as missing ("I don't see all the colours", the lobo).
+    - "Corrections first (leaning X)" is not a pick: keep every shape and palette until the user says keep.
     - **Send the user the options**: every link as a clickable markdown link with its idea, the sheets (SendUserFile)
       including the mix sheet, the known issues, and a note that any shape opens in another variant's colours;
       `PushNotification` if they're away. Then stop and wait: don't pick, score or rank the variants for them.

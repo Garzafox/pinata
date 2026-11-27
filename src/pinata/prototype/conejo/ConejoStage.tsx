@@ -1,4 +1,4 @@
-// PROTOTYPE — el conejo on a plain stage (?view=side|threequarter|front|withfox, ?clip=hop|walk|idle, ?freeze=1, ?at=<s>), with the animation panel.
+// PROTOTYPE — el conejo on a plain stage (?view=side|threequarter|front|withfox, ?clip=hop|walk|idle|eat, ?freeze=1, ?at=<s>), with the animation panel.
 // Same paper, lights and eye as the fox, the colibrí and the burro so they read as one world; `withfox` sits it next to the fox.
 // ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
 // ?flaps=1|0 turns the silhouette flaps and the pom-pom's cards on or off (default: on, except with strips).
@@ -8,15 +8,19 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { isHidden } from '../paper/hidden'
 import { useBaked } from '../paper/bake'
+import { grassTuft } from '../paper/grass'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
+  BLADE_DIR,
   BONE_PARENT,
   BONE_PIVOT,
   BONES,
@@ -24,11 +28,14 @@ import {
   type Conejo,
   FROZEN,
   HEAD_BONE,
+  JAW_BONE,
   MESH_SIMPLIFY,
   MOUTH_INK,
   REGIONS,
   TAIL_BONE,
+  TUFT,
   applyPose,
+  eatPose,
   hopPose,
   idlePose,
   walkPose,
@@ -67,6 +74,9 @@ const EYE: EyeStyle = {
   // a full slide toward the head's front: from the front the pupils look ahead, not out to the sides
   slide: 1.05,
   converge: 0,
+  // seated in its socket: half the segments and only the domes' front halves (the gallo's and venado's), the same look
+  detail: 0.5,
+  front: true,
 }
 
 /** Square, tile-sized paper flaps at the silhouette only (the burro's). */
@@ -103,19 +113,44 @@ const VIEWS: Record<ConejoView, ViewConfig> = {
   },
 }
 
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
+const _dir = new THREE.Vector3()
+
+/** the open mouth: its dark and the plum rim round it */
+const LIP_DARK = '#0c0407'
+const LIP_RIM = '#5a243c'
+/**
+ * The open mouth, drawn flat after the lights: where the body's `lip` attribute (0 on the row of triangles the jaw
+ * stretches open, else the distance to the mouth's line) is under a threshold that rises with `open` (0 … 1), near
+ * black, with a thin plum rim. At 0 nothing shows, so the shut face is the carved face with its ω alone.
+ */
+function lipInk(material: THREE.Material) {
+  const open = { value: 0 }
+  const compile = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    shader.uniforms.uLipOpen = open
+    shader.uniforms.uLipDark = { value: new THREE.Color(LIP_DARK) }
+    shader.uniforms.uLipRim = { value: new THREE.Color(LIP_RIM) }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n        attribute float lip;\n        varying float vLip;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n        vLip = lip;`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n        varying float vLip;\n        uniform float uLipOpen;\n        uniform vec3 uLipDark;\n        uniform vec3 uLipRim;`)
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+      if (uLipOpen > 0.0) {
+        float aa = fwidth(vLip) * 0.75 + 1e-5;
+        float core = uLipOpen * 0.004;
+        float rim = core + uLipOpen * 0.003;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uLipRim, 1.0 - smoothstep(rim - aa, rim + aa, vLip));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uLipDark, 1.0 - smoothstep(core - aa, core + aa, vLip));
+      }`,
+      )
+  }
+  const key = material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey = () => `${key()}-lip`
+  return open
 }
 
 /** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
@@ -123,10 +158,12 @@ function conejoSkin(conejo: Conejo, paper: PaperMode, strips: StripLook, tiles: 
   if (paper === 'strips') {
     const keepOff = conejo.eyes.map((e) => ({ p: e.p, r: 0.085 * EYE.scale }))
     const p = stripPaper(conejo.tiles, strips, CONEJO_PAPER(), { keepOff, bare: BARE })
-    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+    return { lipOpen: { value: 0 }, material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
   }
   const { material, texture } = tileMaterial(conejo.tiles, tiles, CONEJO_PAPER(), { bare: BARE, ink: MOUTH_INK, shade: true, bias: true, line: true })
+  const lipOpen = lipInk(material)
   return {
+    lipOpen,
     material: material as THREE.Material,
     shells: [] as THREE.Material[],
     dispose: () => {
@@ -136,13 +173,14 @@ function conejoSkin(conejo: Conejo, paper: PaperMode, strips: StripLook, tiles: 
   }
 }
 
-/** The animation panel: which clip, and how much of each motion (see hopPose / walkPose / idlePose). */
+/** The animation panel: which clip, and how much of each motion (see hopPose / walkPose / idlePose / eatPose). */
 const CONEJO_ANIM: AnimSpec = {
   pinata: 'conejo',
   clips: [
     { key: 'hop', label: 'Hop' },
     { key: 'walk', label: 'Walk' },
     { key: 'idle', label: 'Idle' },
+    { key: 'eat', label: 'Eat' },
   ],
   duration: 6,
   channels: [
@@ -151,11 +189,33 @@ const CONEJO_ANIM: AnimSpec = {
     { key: 'ears', label: 'Ears', value: 1 },
     { key: 'tail', label: 'Tail', value: 1 },
     { key: 'bob', label: 'Body', value: 1 },
-    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['hop', 'walk'] },
+    { key: 'mouth', label: 'Mouth', value: 1, only: ['eat'] },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['hop', 'walk', 'eat'] },
   ],
 }
 
-const CLIPS = { hop: hopPose, walk: walkPose, idle: idlePose } as const
+const CLIPS = { hop: hopPose, walk: walkPose, idle: idlePose, eat: eatPose } as const
+
+/** the blade of grass it chews: its length out of the mouth, and the grass's green */
+const BLADE = { len: 0.24, w: 0.012, color: '#3cb44a' }
+/** A thin tapered paper blade along +x from 0 to 1 (scaled to BLADE.len), its face across z. */
+function bladeGeometry() {
+  const pos: number[] = []
+  const n = 5
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    const w = BLADE.w * (1 - 0.85 * t)
+    // flat to the side (the side view sees its face), curling a little outward
+    pos.push(t, -w, 0.03 * t * t, t, w, 0.03 * t * t)
+  }
+  const idx: number[] = []
+  for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2)
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
 
 export type ConejoMesh = 'simple' | 'full'
 
@@ -218,6 +278,16 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
     // the nose piece rides the head
     const noseMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })
     attach[HEAD_BONE]!.add(new THREE.Mesh(conejo.nose.geometry, noseMaterial))
+    // the blade of grass it chews rides the jaw, sliding in along itself as it's eaten (the part inside is hidden in
+    // the head)
+    const bladeGeo = bladeGeometry()
+    const bladeMaterial = new THREE.MeshStandardMaterial({ color: BLADE.color, roughness: 1, flatShading: true, side: THREE.DoubleSide })
+    const blade = new THREE.Mesh(bladeGeo, bladeMaterial)
+    blade.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...BLADE_DIR))
+    // (along its length only: its width and curl are in model units)
+    blade.scale.set(BLADE.len, 1, 1)
+    blade.visible = false
+    attach[JAW_BONE]!.add(blade)
     // every bone's flaps and cards in one mesh per look, each riding its bone
     const flapMeshes = flaps
       ? riggedFlaps(
@@ -237,12 +307,11 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
       skin.dispose()
       wireMaterial?.dispose()
       noseMaterial.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      bladeGeo.dispose()
+      bladeMaterial.dispose()
+      disposeRiggedFlaps(flapMeshes)
     }
-    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, blade, lipOpen: skin.lipOpen, dispose }
   }, [conejo, paper, flaps, wire, look, tileLook])
   useEffect(() => () => rig.dispose(), [rig])
   useEffect(
@@ -280,14 +349,25 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
     })
   }
 
+  // the grass it eats, shown for the eat clip only
+  const tuft = useMemo(() => grassTuft(TUFT), [])
+  useEffect(() => () => tuft.dispose(), [tuft])
+
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     advance(anim, dt)
+    if (isHidden(anim)) return
     const v = anim.values
-    const amount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const amount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1, mouth: v.mouth ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'hop'
+    tuft.mesh.visible = !freeze && clip === 'eat'
     const pose = freeze ? { ...FROZEN, headYaw: cfg.headYaw } : CLIPS[clip](at ?? anim.time, cfg.headYaw, amount)
     applyPose(rig.bones, pose)
+    // the open mouth's dark, in as the jaw drops
+    rig.lipOpen.value = Math.min(1, Math.max(0, (pose.jaw ?? 0) / 0.05))
+    const out = pose.blade ?? 0
+    rig.blade.visible = out > 0.01
+    rig.blade.position.set(...conejo.bladeRoot).addScaledVector(_dir.set(...BLADE_DIR), -BLADE.len * (1 - out))
     rig.group.updateMatrixWorld()
     updateEyes(state.camera)
     if (shadow.current) {
@@ -303,6 +383,7 @@ function ConejoModel({ cfg, freeze, conejo, paper, flaps, wire, look, tileLook, 
   return (
     <group position={cfg.conejo.pos} rotation-y={cfg.conejo.yaw}>
       <primitive object={rig.group} />
+      <primitive object={tuft.mesh} />
       {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig would otherwise strand the eyes */}
       <Fragment key={rig.group.uuid}>
         {createPortal(
@@ -353,7 +434,7 @@ export function ConejoStage({
   mesh?: ConejoMesh
   wire?: boolean
   knobs?: string
-  /** the animation to start with (hop | walk | idle) */
+  /** the animation to start with (hop | walk | idle | eat) */
   clip?: string
   /** hold the clip at this time (s): a motion frame for screenshots */
   at?: number

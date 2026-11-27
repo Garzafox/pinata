@@ -3,27 +3,31 @@
 // (./l/mosaic), small busy tiles on the tower (rust-orange members patched with rust-brown, rust-brown decks with deep
 // fascias, yellow-ish rails; charcoal vessels and pipes with rusty plates, proud rust hoops and flanges) and big calm
 // tiles on the museum (louvre boards in three greys, pale ribs, a lighter roof, a blue-grey office with its window
-// band and solar panels). The "horno³" board is a crisp print; H's fiesta banners hang by the door. Four sheets (one
-// mesh each: steelwork, museum, ground, glass) share one material, plus the board: lean, and legible far away, where
+// band and solar panels). The "horno³" board is a crisp print; H's fiesta banners hang by the door. Four sheets (steelwork,
+// museum, ground and glass; the first three one mesh, as they share the paper) plus the board: lean, and legible far away, where
 // every tile fades to flat colour.
 import type { BuildingBuilt, BuildingVariant } from '../../types'
-import { PARTS, checkBlueprint } from '../blueprint'
+import { checkBlueprint } from '../../kit/check'
+import { PARTS, SPEC } from '../blueprint'
 import { type Sheets, stylePart } from './l/kinds'
 import { mosaicMaterial } from './l/mosaic'
-import { Sheet } from './l/sheet'
+import { Sheet, buildTogether } from './l/sheet'
 
 function build(): BuildingBuilt {
-  for (const p of checkBlueprint(PARTS)) console.warn(`[horno3 L] blueprint: ${p}`)
+  for (const p of checkBlueprint(PARTS, SPEC)) console.warn(`[horno3 L] blueprint: ${p}`)
   const s: Sheets = { steel: new Sheet(), hall: new Sheet(), ground: new Sheet(), glass: new Sheet(), extra: [] }
-  for (const p of PARTS) stylePart(s, p)
+  PARTS.forEach((p, i) => stylePart(s, p, i))
+  for (const [k, sh] of Object.entries(s)) if (sh instanceof Sheet && sh.untagged) console.warn(`[horno3 L] ${sh.untagged} untagged vertices on the ${k} sheet`)
   const paper = mosaicMaterial()
   const glass = mosaicMaterial({ glass: true })
   const meshes: BuildingBuilt['meshes'] = []
   let triangles = 0
-  for (const [sheet, material] of [[s.steel, paper], [s.hall, paper], [s.ground, paper], [s.glass, glass]] as const) {
-    if (!sheet.triangles) continue
-    meshes.push({ geometry: sheet.build(), material })
-    triangles += sheet.triangles
+  // (the steelwork, the museum and the ground share the paper, so they are one mesh: one draw call, not three)
+  for (const [sheets, material] of [[[s.steel, s.hall, s.ground], paper], [[s.glass], glass]] as const) {
+    const geometry = buildTogether(...sheets)
+    if (!geometry) continue
+    meshes.push({ geometry, material })
+    triangles += sheets.reduce((n, sh) => n + sh.triangles, 0)
   }
   for (const m of s.extra) {
     meshes.push(m)

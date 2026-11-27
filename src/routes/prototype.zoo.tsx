@@ -19,11 +19,8 @@ export const Route = createFileRoute('/prototype/zoo')({
     clip: z.enum(['move', 'idle', 'show']).catch('move'),
     anim: flag(true),
     flaps: flag(true),
-    focus: z
-      .string()
-      .refine((v) => CAST_KEYS.includes(v))
-      .optional()
-      .catch(undefined),
+    // the cast's keys live in the Stage (three, R3F), so the component checks them; here any string passes
+    focus: z.string().optional().catch(undefined),
   }),
   head: () => ({ meta: [{ title: 'Zoo — prototype' }] }),
   ssr: false,
@@ -33,5 +30,7 @@ export const Route = createFileRoute('/prototype/zoo')({
 function Zoo() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  return <ZooStage settings={search} onChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })} />
+  // an unknown key is no focus, as before the check moved here
+  const focus = search.focus && CAST_KEYS.includes(search.focus) ? search.focus : undefined
+  return <ZooStage settings={{ ...search, focus }} onChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })} />
 }

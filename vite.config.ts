@@ -18,9 +18,19 @@ export default defineConfig({
   plugins: [
     paraglideVitePlugin(paraglide),
     tanstackStart({
-      // The whole site is two static pages; nginx serves them (see Dockerfile).
-      prerender: { enabled: true, crawlLinks: false, failOnError: true },
+      // The whole site is two static pages; nginx serves them (see Dockerfile). Auto-discovery defaults to true and
+      // prerendered every static route too, prototypes included (without their baked models), so only `pages` counts.
+      prerender: { enabled: true, crawlLinks: false, failOnError: true, autoStaticPathsDiscovery: false },
       pages: [{ path: '/' }, { path: '/es/' }],
+      // Route CSS goes into the prerendered HTML as <style>: one round trip less before first paint. Experimental in
+      // start-plugin-core, and build-only, so the dev servers are unaffected.
+      server: { build: { inlineCss: true } },
+      // Production is the two site pages; the prototypes stay on the dev servers. With the route tree whole, every
+      // prototype route's validateSearch, zod and builder constants land in the entry graph of the home page (98 chunks,
+      // 849 KB gz before hydration), so the Dockerfile sets SITE_ONLY and the generator skips `prototype.*` files. Never
+      // set it in the shared checkout: the generator rewrites src/routeTree.gen.ts and every prototype page on the dev
+      // servers then 404s.
+      router: { routeFileIgnorePattern: process.env.SITE_ONLY ? '^prototype\\.' : undefined },
     }),
     viteReact(),
     pinataBake(),

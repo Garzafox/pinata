@@ -1,0 +1,34 @@
+/* PROTOTYPE — the loading line the canvas keeps up while its first programs compile. It paints its own opaque
+   background (the body behind every route's pending line and the park's own "Cargando el parque…", so the screen reads
+   as one line that carries on) and its own colour: the canvas's page behind it is transparent and peach, and
+   Park.module.css's .loading has no background, so borrowing it would leave the words unreadable. */
+.gate {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: var(--tinta);
+  color: #f6e7d6;
+  font: inherit;
+  /* above drei's Html labels, whose default zIndexRange tops out at 16777271 */
+  z-index: 16777272;
+}
+
+/* the line while the landmarks bake again after a lost context: a small pill, the park drawing behind it, nothing to wait for */
+.rebake {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: #f6e7d6;
+  font: inherit;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 16777272;
+}

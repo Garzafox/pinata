@@ -32,7 +32,7 @@ try {
     assert.ok(C.torsoUnion(0.02).dist(0, 1.05, 0) < 0)
   })
   const B = await load('/src/pinata/prototype/vestidor/build.ts')
-  const { BONES } = await load('/src/pinata/prototype/humano/body.ts')
+  const { BONES, Kit } = await load('/src/pinata/prototype/humano/body.ts')
   const skinned = (frag) =>
     frag.pieces.every((p) => {
       const idx = p.geo.attributes.skinIndex?.array
@@ -118,7 +118,7 @@ try {
     'pinatero.estrella': { slot: 'mask', keys: ['cone', 'olla', 'streamer'], fringes: ['chin', 'collar'] },
     'pinatero.camisa': { slot: 'top', keys: ['shirt', 'sleeve'] },
     'pinatero.pantalon': { slot: 'bottom', keys: ['pants'] },
-    'pinatero.mandil': { slot: 'extra', keys: ['apron', 'bristle', 'ferrule', 'scissors', 'strings', 'wood'] },
+    'pinatero.mandil': { slot: 'extra', keys: ['apron', 'ferrule', 'strings', 'tools'] },
     'pinatero.huaraches': { slot: 'shoes', keys: ['sole'] },
     'curandera.sol': { slot: 'mask', keys: ['hair', 'mask', 'moon', 'ribbon'] },
     'curandera.blusa': { slot: 'top', keys: ['blouse', 'sleeve'] },
@@ -139,15 +139,62 @@ try {
     'viejito.calzon': { slot: 'bottom', keys: ['pants'] },
     'viejito.sarape': { slot: 'extra', keys: ['sarape'], fringes: ['sarapeEnds'] },
   }
+  // every meshed geometry the parts build, with the box meshOf sampled for it (body.ts keeps it in userData.box): the
+  // within check below reads these rather than meshing the parts a second time
+  const meshed = []
+  let building = ''
+  const push = Kit.prototype.push
+  Kit.prototype.push = function (key, geo) {
+    if (geo.userData.box) meshed.push({ part: building, key, geo })
+    return push.call(this, key, geo)
+  }
   for (const [key, want] of Object.entries(EXPECT)) {
     await check(`part ${key}: builds its pieces, skinned`, () => {
       assert.equal(PARTS[key]?.slot, want.slot)
+      building = key
       const f = B.buildVestidor({ part: key })
       assert.deepEqual(pieceKeys(f), want.keys)
       if (want.fringes) assert.deepEqual(f.fringes.map((x) => x.key).sort(), want.fringes)
       assert.ok(skinned(f))
     })
   }
+  await check('within: the smaller sphere bounds the result and nothing is clipped', async () => {
+    Kit.prototype.push = push
+    const { within, rbox, meshBox } = await load('/src/pinata/prototype/humano/body.ts')
+    const { ellipsoid } = await load('/src/pinata/prototype/paper/sdf.ts')
+    // (a) the result lies inside both, so it takes the smaller sphere whichever side it is on, and the field is the same
+    const big = ellipsoid('big', [0, 1, 0], [0.5, 0.9, 0.4], 0)
+    const small = rbox('small', [0.1, 1, 0], [0.05, 0.05, 0.05], 0.01, 0)
+    for (const [a, b, want] of [[big, small, small], [small, big, small]]) {
+      const w = within(a, b)
+      assert.equal(w.br, want.br)
+      assert.deepEqual(w.bc, want.bc)
+      assert.equal(w.name, a.name)
+      for (const p of [[0.1, 1, 0], [0.12, 1.03, 0.01], [0.3, 1, 0], [0, 0.4, 0.1]]) assert.equal(w.dist(...p), Math.max(a.dist(...p), b.dist(...p)))
+    }
+    // (b) a region's sphere that doesn't hold what's inside it clips the cloth at the box: no vertex of any piece the
+    // parts meshed lies within one cell of the faces of the box it was sampled over (a healthy mesh keeps 3 cells off)
+    assert.ok(meshed.length > 0, 'the check saw no meshed piece')
+    const clipped = []
+    let checked = 0
+    for (const { part, key, geo } of meshed) {
+      const { lo, hi, h } = geo.userData.box
+      const pos = geo.attributes.position
+      let margin = Infinity
+      for (let i = 0; i < pos.count; i++)
+        for (let k = 0; k < 3; k++) margin = Math.min(margin, pos.array[i * 3 + k] - lo[k], hi[k] - pos.array[i * 3 + k])
+      // a vertex a cell or more outside its box (a clipped mesh's edge cells reach half a cell out): the piece was moved
+      // after it was meshed (a placed fang), so the box isn't its own now
+      if (margin < -h) continue
+      checked++
+      if (margin < h) clipped.push(`${part} ${key} (${(margin / h).toFixed(2)} cells from the box)`)
+    }
+    assert.deepEqual(clipped, [])
+    assert.ok(checked > meshed.length / 2, `only ${checked} of ${meshed.length} pieces still sit in their box`)
+    // and meshOf's box follows it: the small region's own, not the ellipsoid's
+    const box = meshBox([within(big, small)], 0.01)
+    assert.ok(box.hi[0] - box.lo[0] < 0.3, `box ${(box.hi[0] - box.lo[0]).toFixed(2)} m wide`)
+  })
   for (const [key, piece] of [['pinatero.camisa', 'shirt'], ['luchador.camiseta', 'tee'], ['alebrijero.camisa', 'shirt']])
     await check(`part ${key}: tucked in (nothing below the top hem)`, async () => {
       const { TOP_HEM_Y } = C
@@ -192,11 +239,12 @@ try {
         const cell = cellOf(Math.round(v[1] * 100), Math.round(v[2] * 100))
         if (!(front.get(cell)?.[0] >= v[0])) front.set(cell, v)
       }
-      // inside the outline only: a rim's bevel runs down through the cloth's own thickness
+      // inside the outline only (all eight neighbours there: where a strap leaves the bib, a cell with a free corner holds
+      // whichever vertex the grid left on its slope): a rim's bevel runs down through the cloth's own thickness
       let w = -Infinity
       for (const v of front.values()) {
         const [y, z] = [Math.round(v[1] * 100), Math.round(v[2] * 100)]
-        if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => front.has(cellOf(y + a, z + b)))) w = Math.max(w, -under.dist(...v))
+        if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].every(([a, b]) => front.has(cellOf(y + a, z + b)))) w = Math.max(w, -under.dist(...v))
       }
       assert.ok(w <= 0.002, `sinks ${(w * 1000).toFixed(1)} mm under it`)
     })
@@ -259,6 +307,26 @@ try {
       for (const k of pieceKeys(f)) assert.ok(mats[k], `no material for piece ${k}`)
     })
   }
+  await check('look pinatero.mandil: the pocket tools carry their colour and roughness per vertex, through a program the night patch also takes', async () => {
+    const THREE = await import('three')
+    const tools = B.buildVestidor({ part: 'pinatero.mandil' }).pieces.find((p) => p.key === 'tools').geo
+    const { color, roughnessAt } = tools.attributes
+    assert.ok(color && roughnessAt, 'the merged piece lost an attribute')
+    assert.equal(color.count, roughnessAt.count)
+    // the brush's wood comes first: its colour as the material would have made it (linear), and each tool's roughness
+    const wood = new THREE.Color('#9a6a3c')
+    assert.ok([wood.r, wood.g, wood.b].every((c, i) => Math.abs(c - color.array[i]) < 1e-6), 'the wood is not the material colour')
+    assert.deepEqual([...new Set(roughnessAt.array)].map((r) => r.toFixed(1)).sort(), ['0.4', '0.6', '0.8'])
+    const { mats } = LOOKS['pinatero.mandil'].paint(null, colorUniforms(PARTS['pinatero.mandil'].colors))
+    const { withNoche } = await load('/src/pinata/prototype/parque/night/material.ts')
+    const m = withNoche(mats.tools)
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }
+    m.onBeforeCompile(shader, null)
+    assert.match(shader.vertexShader, /vRough = roughnessAt/)
+    assert.match(shader.fragmentShader, /roughnessFactor \*= vRough/)
+    assert.ok('uNocheMap' in shader.uniforms, 'the night patch did not take')
+    assert.equal(m.customProgramCacheKey(), 'vestidor-tools-noche')
+  })
   await check('paint: every replaced literal is really in its spec (no silent no-op)', async () => {
     const { REPLACED } = await load('/src/pinata/prototype/vestidor/paint/colors.ts')
     // withColors records a miss here instead of throwing, so this reports them all

@@ -4,7 +4,12 @@
 // ?mesh=simple|full · ?flaps=1|0 · ?anim=1|0 · ?dpr=1|2
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
-import { COUNTS, SPECIES, type Species, type StressSettings, StressStage } from '~/pinata/prototype/stress/StressStage'
+import type { COUNTS as STAGE_COUNTS, SPECIES as STAGE_SPECIES, Species, StressSettings } from '~/pinata/prototype/stress/StressStage'
+import { StressStage } from '~/pinata/prototype/stress/StressStage'
+
+// spelled out here so the route tree needs no Stage (and so no three); tsc fails here when the Stage's lists drift
+const COUNTS = [1, 4, 9, 16, 25, 36, 50, 75, 100] as const satisfies typeof STAGE_COUNTS
+const SPECIES = ['fox', 'burro', 'colibri', 'ajolote'] as const satisfies typeof STAGE_SPECIES
 
 /** a switch: the router keeps it as a boolean once set, but a typed URL says 1 or 0 */
 const flag = (fallback: boolean) =>

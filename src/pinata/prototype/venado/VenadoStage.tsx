@@ -10,13 +10,15 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { isHidden } from '../paper/hidden'
 import { useBaked } from '../paper/bake'
 import { grassTuft } from '../paper/grass'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -119,22 +121,6 @@ const VIEWS: Record<VenadoView, ViewConfig> = {
     fox: [-1.9, 0, -0.5],
     headYaw: -0.2,
   },
-}
-
-/** Soft round shadow texture (radial falloff). */
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
 }
 
 function venadoSkin(venado: Venado, paper: PaperMode, strips: StripLook, tiles: TileLook) {
@@ -254,10 +240,7 @@ function VenadoModel({ cfg, freeze, at, venado, lidOpen, paper, flaps, wire, loo
     const dispose = () => {
       skin.dispose()
       wireMaterial?.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
   }, [venado, paper, flaps, wire, look, tileLook])
@@ -302,6 +285,7 @@ function VenadoModel({ cfg, freeze, at, venado, lidOpen, paper, flaps, wire, loo
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     advance(anim, dt)
+    if (isHidden(anim)) return
     const v = anim.values
     const amount: VenadoAmount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
     const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
@@ -357,6 +341,13 @@ function FoxShadow() {
       <meshBasicMaterial map={tex} transparent opacity={0.22} depthWrite={false} color="#2c2440" />
     </mesh>
   )
+}
+
+/** the venado as a piece of a bigger scene (the park's wild piñatas): no page, no panel, its clip driven by `anim` */
+export function VenadoPinata({ sex, at, yaw, cam, anim, flaps, mesh }: { sex: VenadoSex; at: V3; yaw: number; cam: V3; anim: AnimControls; flaps: boolean; mesh: VenadoMesh }) {
+  const cfg = useMemo<ViewConfig>(() => ({ ...VIEWS.threequarter, cam, venado: { pos: at, yaw }, headYaw: 0 }), [at, yaw, cam])
+  const tileLook = useMemo(() => ({ ...PAPER, ...RELIEF }), [])
+  return <VenadoBody cfg={cfg} sex={sex} freeze={false} paper="relief" flaps={flaps} mesh={mesh} wire={false} look={FOX_STRIPS} tileLook={tileLook} anim={anim} />
 }
 
 /** the fox keeps its own (the colibrí's) silhouette flaps */

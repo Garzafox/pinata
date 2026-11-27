@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import s from './Perf.module.css'
+import { useDrawLedger } from './ledger'
 
 export interface BenchPhase {
   name: string
@@ -61,6 +62,8 @@ export function BenchDriver({
   const camera = useThree((st) => st.camera)
   const controls = useThree((st) => st.controls) as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null
   const gl = useThree((st) => st.gl)
+  // (the renderer's own counters hold only the last render() of a frame, and the ledger turns their auto-reset off)
+  const ledger = useDrawLedger()
   const run = useRef({ t: 0, angle: 0, phase: -1, phaseT: 0, frames: [] as number[], rows: [] as BenchRow[], last: performance.now(), done: false, tris: 0, calls: 0 })
   useFrame((_, dt) => {
     const r = run.current
@@ -86,8 +89,8 @@ export function BenchDriver({
     r.phaseT += Math.min(dt, 0.1)
     if (r.phaseT > WARM_S) {
       r.frames.push(ms)
-      r.tris = Math.max(r.tris, gl.info.render.triangles)
-      r.calls = Math.max(r.calls, gl.info.render.calls)
+      r.tris = Math.max(r.tris, ledger.last?.triangles ?? 0)
+      r.calls = Math.max(r.calls, ledger.last?.calls ?? 0)
     }
     if (out.current) out.current.textContent = `${flat} · ${p.name} · ${r.phase + 1}/${BENCH_PHASES.length} · ${Math.max(0, Math.ceil(WARM_S + MEASURE_S - r.phaseT))} s`
     if (r.phaseT < WARM_S + MEASURE_S) return

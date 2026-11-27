@@ -10,7 +10,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { PretztailStage } from '~/pinata/prototype/pretztail/PretztailStage'
-import { FOX_CLIPS } from '~/pinata/prototype/pretztail/fox'
+import type { FOX_CLIPS } from '~/pinata/prototype/pretztail/fox'
 
 export const Route = createFileRoute('/prototype/pretztail')({
   validateSearch: z.object({
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/prototype/pretztail')({
     cam: z.string().optional().catch(undefined),
     freeze: z.coerce.boolean().optional().catch(undefined),
     t: z.coerce.number().optional().catch(undefined),
-    clip: z.enum(FOX_CLIPS).optional().catch(undefined),
+    clip: z.enum(['idle', 'walk', 'run', 'float', 'hop', 'eat'] as const satisfies typeof FOX_CLIPS).optional().catch(undefined),
     mesh: z.enum(['simple', 'full']).catch('simple'),
   }),
   head: () => ({ meta: [{ title: 'Pretztail — prototype' }] }),

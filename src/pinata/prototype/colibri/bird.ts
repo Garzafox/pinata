@@ -682,6 +682,8 @@ export interface BirdPose {
   sweep: number
   elev: number
   twist: number
+  /** the whole bird darting forward along its beak (model units, + = toward the tip) */
+  reach?: number
 }
 
 /** A fixed, pleasing mid-stroke pose: wings raised and spread. */
@@ -764,6 +766,43 @@ export function perchPose(t: number, a: HoverAmount = HOVER): Omit<BirdPose, 'he
     sweep: -1.25 + 0.3 * shuffle,
     elev: -0.05 + 0.35 * shuffle,
     twist: 0.35,
+  }
+}
+
+/** One visit to the flower (s): see eatPose. */
+export const SIP = 5.2
+/** the beak's direction's angle (rad, about z): the bird darts in and out along it */
+export const BEAK_ANGLE = Math.atan2(BEAK_DIR[1], BEAK_DIR[0])
+/** the flower's mouth, in the bird's rest space: the beak's tip is at it with `reach` = 0, and the sip pushes the beak
+ * SIP_IN into it (the corolla is FLOWER_TUBE long) */
+export const FLOWER_MOUTH: V3 = add(BEAK_ROOT, BEAK_DIR, BEAK_LEN + 0.03)
+export const FLOWER_TUBE = 0.5
+const SIP_IN = 0.3
+const BACK_OFF = -0.32
+
+/**
+ * Feeding at a paper flower, hovering the whole time (the wings keep their figure eight): the bird hangs back off the
+ * flower, darts in until the beak is deep in the corolla (0.9–1.35 s), sips there with little pumping pushes (to
+ * 3.3 s), backs out and hovers, glancing about, before the next visit. The beak never opens (the colibrí is the
+ * exception to the eat clip's open mouth: the user wants no gape and no tongue), and the head stays on the flower.
+ */
+export function eatPose(t: number, a: HoverAmount = HOVER): BirdPose {
+  const u = t % SIP
+  const hover = hoverPose(u, { ...a, bob: a.bob * 0.35 })
+  const inAt = smooth(0.9, 1.35, u) * (1 - smooth(3.3, 3.8, u))
+  // pumping while in: pushes of a few cm, three a second
+  const sipping = smooth(1.35, 1.6, u) * (1 - smooth(3.1, 3.3, u))
+  const pump = sipping * 0.035 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 3 * (u - 1.35)))
+  // backed off, a quick glance aside and back
+  const glance = smooth(4.1, 4.2, u) * (1 - smooth(4.75, 4.85, u))
+  return {
+    ...hover,
+    // settling level while it sips, so the beak goes straight in
+    pitch: hover.pitch * (1 - inAt),
+    bob: hover.bob * (1 - 0.8 * inAt),
+    headYaw: 0.28 * glance,
+    headPitch: 0.04 * glance,
+    reach: BACK_OFF + (SIP_IN - BACK_OFF) * inAt - pump,
   }
 }
 

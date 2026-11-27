@@ -78,16 +78,17 @@ export function sampleSurface(geo: THREE.BufferGeometry, density: number, rand: 
 
 function flapGeometry(look: FlapLook) {
   const { width: w, length: l } = look
-  const g = new THREE.PlaneGeometry(w, l, 2, 2)
+  // 2 columns × 3 rows of vertices (4 triangles): nothing varies across the width (the curl and the shade go by k
+  // alone, the rim is per pixel: see RIM), so the middle column only added triangles
+  const g = new THREE.PlaneGeometry(w, l, 1, 2)
   g.translate(0, -l / 2, 0)
   const pos = g.attributes.position as THREE.BufferAttribute
   const colors = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
     const k = -pos.getY(i) / l // 0 root … 1 tip
     pos.setZ(i, k * k * l * look.curl)
-    // the free edge catches the light; the rim is a touch darker, like the body tiles' edges
-    const rim = Math.abs(pos.getX(i)) > w * 0.25 || k > 0.75 ? 0.88 : 1
-    const shade = (0.84 + 0.26 * k) * rim
+    // the free edge catches the light (the rim, a touch darker like the body tiles' edges, is per pixel: see RIM)
+    const shade = 0.84 + 0.26 * k
     colors.set([shade, shade, shade], i * 3)
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
@@ -95,12 +96,29 @@ function flapGeometry(look: FlapLook) {
   return g
 }
 
+// The flap's rim, per pixel from the plane's uv (u across, v 1 at the root and 0 at the tip: k along the length is
+// 1 - v): 0.88 along both sides and across the tip, 1 in the middle of the root half, blended between, as the old
+// 3×3 vertex grid made it (half the triangles now). Left out, every flap would come out a shade lighter than before.
+const RIM = {
+  head: `
+    varying float vFlapU;
+    varying float vFlapK;`,
+  vertex: `
+    vFlapU = uv.x;
+    vFlapK = 1.0 - uv.y;`,
+  fragment: `
+    float flapA = abs(2.0 * vFlapU - 1.0);
+    float flapT = clamp(2.0 * vFlapK - 1.0, 0.0, 1.0);
+    diffuseColor.rgb *= 1.0 - 0.12 * (1.0 - (1.0 - flapA) * (1.0 - flapT));`,
+}
+
 const OUTLINE_VERTEX = {
   head: `
     attribute vec3 aN;
     attribute vec3 aDir;
     attribute vec4 aParams; // lift, spin, scale, tilt
-    uniform vec3 uSil;`,
+    uniform vec3 uSil;
+    uniform float uFade;`,
   // the flap's frame, in view space
   frame: `
     vec4 fRoot = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -108,6 +126,7 @@ const OUTLINE_VERTEX = {
     vec3 fN = normalize(mat3(modelViewMatrix) * aN);
     float fFacing = abs(dot(fN, fV));
     float fSc = aParams.z * (1.0 - smoothstep(uSil.x, uSil.y, fFacing));
+    fSc *= uFade;
     vec3 fOut = fN - fV * dot(fN, fV);
     fOut = dot(fOut, fOut) < 1e-8 ? vec3(1.0, 0.0, 0.0) : normalize(fOut);
     vec3 fT = mat3(modelViewMatrix) * aDir;
@@ -159,6 +178,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   // matrix too (a macro is never expanded inside itself, so the attribute stays reachable); and the outline and
   // silhouette frames turn the flap's rest-pose normal and direction by it
   const boneUniform = rig ? { value: rig.matrices } : null
+  // every flap's size, scaled: 1 is as built; the far LOD fades the flaps out through it rather than toggling them
+  const fade = { value: 1 }
   const rigHead = rig
     ? `
     attribute float aBone;
@@ -169,6 +190,7 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   /** the flap's placement in the vertex shader (`lit`: a lit material, which also turns its normal) */
   const place = (shader: THREE.WebGLProgramParametersWithUniforms, lit: boolean) => {
     if (boneUniform) shader.uniforms.uBones = boneUniform
+    shader.uniforms.uFade = fade
     if (outline) {
       const o = sil ?? { lo: 0.25, hi: 0.5, min: 0 }
       shader.uniforms.uSil = { value: new THREE.Vector3(o.lo, o.hi, o.min) }
@@ -184,7 +206,9 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
       return
     }
     if (!sil) {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${rigHead}`)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${rigHead}\nuniform float uFade;`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= uFade;')
       return
     }
     shader.uniforms.uSil = { value: new THREE.Vector3(sil.lo, sil.hi, sil.min) }
@@ -193,7 +217,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
         '#include <common>',
         `#include <common>${rigHead}
         attribute vec3 aN;
-        uniform vec3 uSil;`,
+        uniform vec3 uSil;
+        uniform float uFade;`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -203,7 +228,8 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
           vec3 nv = normalize(${restMV} * aN);
           float facing = abs(dot(nv, normalize(-root.xyz)));
           transformed *= mix(1.0, uSil.z, smoothstep(uSil.x, uSil.y, facing));
-        }`,
+        }
+        transformed *= uFade;`,
       )
   }
   material.onBeforeCompile = (shader) => {
@@ -213,6 +239,12 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
       THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
     )
     place(shader, true)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${RIM.head}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${RIM.vertex}`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${RIM.head}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${RIM.fragment}`)
   }
   const key = (outline ? 'paper-flaps-outline' : sil ? 'paper-flaps-sil' : 'paper-flaps') + (rig ? `-rig${rig.matrices.length}` : '')
   material.customProgramCacheKey = () => key
@@ -230,6 +262,9 @@ export function flapMesh(flaps: Flap[], look: FlapLook, rig: FlapRig | null = nu
   material.addEventListener('dispose', () => wireMaterial.dispose())
   const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, flaps.length))
   mesh.userData.wireMaterial = wireMaterial
+  // what the far LOD drives: the size uniform's object (see `fade`) and how the flaps are placed
+  mesh.userData.flapFade = fade
+  mesh.userData.flapMode = outline ? 'outline' : 'surface'
   const x = new THREE.Vector3()
   const y = new THREE.Vector3()
   const z = new THREE.Vector3()
@@ -301,6 +336,19 @@ export function riggedFlaps(sets: FlapSet[]): THREE.InstancedMesh[] {
     }
     return mesh
   })
+}
+
+/**
+ * Frees what riggedFlaps' meshes hold on the GPU. A mesh's geometry and material were always disposed, but not the
+ * InstancedMesh itself, and that is what frees its instance matrices and colours and its vertex arrays: each rig
+ * remount left a few of those behind for the page's life (about 2,000 GL buffer handles an hour on a tour).
+ */
+export function disposeRiggedFlaps(meshes: readonly THREE.InstancedMesh[]) {
+  for (const m of meshes) {
+    m.geometry.dispose()
+    ;(m.material as THREE.Material).dispose()
+    m.dispose()
+  }
 }
 
 export interface OutlineFlapSettings {

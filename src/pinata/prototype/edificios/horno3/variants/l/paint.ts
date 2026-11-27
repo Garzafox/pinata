@@ -2,20 +2,10 @@
 // colour a share of the tiles take (two rusts, two charcoals, two greens), the tile's size in metres, how much each
 // tile's value drifts (only a touch, and mostly darker, so nothing reads as a light blotch) and how dark the gaps
 // between tiles are. The tower is small busy tiles in rust and charcoal; the museum is big calm tiles in a few greys.
-// Reusable for any landmark: a building is a handful of named papers.
+// Reusable for any landmark: a building is a handful of named papers (the Paint type is the kit's, ../../../kit/paint).
+import type { Paint } from '../../../kit/paint'
 
-export interface Paint {
-  color: string
-  /** a second colour, taken by `share` of the tiles (chosen per tile) */
-  alt?: string
-  share?: number
-  /** tile width and height (rows run horizontally on walls), metres */
-  tile: [number, number]
-  /** per-tile value drift (0.08 = about −10%…+6%) */
-  spread?: number
-  /** the gap between tiles: 1 = none, 0.6 = a dark line */
-  gap?: number
-}
+export type { Paint } from '../../../kit/paint'
 
 const TOWER = { tile: [0.9, 0.62] as [number, number], spread: 0.1, gap: 0.7 }
 const HALL = { tile: [2.6, 0.95] as [number, number], spread: 0.05, gap: 0.86 }
@@ -60,7 +50,7 @@ export const PAINT = {
   green: { tile: [1.3, 1.3], color: '#8cbc5a', alt: '#7aa94c', share: 0.45, spread: 0.05, gap: 0.85 },
   white: { tile: [1.6, 1.2], color: '#eeeae0', alt: '#e4dfd4', share: 0.3, spread: 0.03, gap: 0.9 },
   rock: { tile: [0.7, 0.5], color: '#8e857a', alt: '#7c7369', share: 0.4, spread: 0.06, gap: 0.75 },
-  // glass (its own see-through mesh): the gaps are the mullions
+  // glass (its own glossy mesh, see-through up close, solid far off): the gaps are the mullions
   glass: { tile: [1.6, 2.4], color: '#a9c7d1', spread: 0.04, gap: 0.3 },
   skylight: { tile: [1.4, 1.4], color: '#c3d3c9', spread: 0.04, gap: 0.45 },
 } satisfies Record<string, Paint>

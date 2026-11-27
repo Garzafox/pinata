@@ -1,15 +1,20 @@
 // PROTOTYPE tooling — Parque Fundidora in headless Chrome: walks the gardener (W held for 2 s must move it), walks it into
-// Nave Lewis (it must never end up inside), then flies (F) and screenshots fixed viewpoints: the meadow toward Horno 3, the
+// Nave Lewis (it must never end up inside) and into Lago Aceración (it must never set foot in the water), then flies (F) and screenshots fixed viewpoints: the meadow toward Horno 3, the
 // lake, gate A3 from inside, and high over the park. With --bench it first runs ?bench=1 and prints its results.
 // usage: node scripts/parque/walk.mjs [http://localhost:3003] [--bench]   (screenshots → $OUT, default the OS temp folder)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { acquire } from '../pinata/slot.mjs'
 
 const base = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:3003'
 const out = process.env.OUT ?? path.join(os.tmpdir(), 'parque-shots')
 fs.mkdirSync(out, { recursive: true })
+// one of a few machine-wide shoot slots (pinata/slot.mjs), at low priority (Chrome inherits it): parallel builders
+// queue here instead of opening ten browsers at once
+await acquire('shoot')
+os.setPriority(10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
@@ -64,6 +69,31 @@ const wall = await page.evaluate(async () => {
 console.log(`sent into Nave Lewis: ended at ${wall.at.map((v) => v.toFixed(1)).join(', ')}, ${wall.inside ? 'INSIDE' : 'outside'} the footprint`)
 if (wall.inside) {
   console.log('FAIL: the gardener walked into Nave Lewis')
+  failed = true
+}
+
+// into the lake: stand the gardener 6 m off Lago Aceración's shore, south of its middle, send it at the middle for 8 s,
+// and it must never set foot in the water (the shore map's distance under it stays ≥ 0 all the way)
+const lakeWalk = await page.evaluate(async () => {
+  const p = window.__park
+  const m = window.__groundMap
+  const g = window.__gardener
+  const lake = p.water.filter((w) => w.name === 'Lago Aceración').sort((a, b) => b.ring.length - a.ring.length)[0].ring
+  const [lx, lz] = lake.reduce((s, q) => [s[0] + q[0] / lake.length, s[1] + q[1] / lake.length], [0, 0])
+  let z = lz
+  while (m.shore(lx, z) < 6) z += 1
+  g.pos.set(lx, m.heightAt(lx, z), z)
+  g.goal = g.pos.clone().set(lx, 0, lz)
+  let wettest = Infinity
+  for (let t = 0; t < 80; t++) {
+    await new Promise((r) => setTimeout(r, 100))
+    wettest = Math.min(wettest, m.shore(g.pos.x, g.pos.z))
+  }
+  return { at: [g.pos.x, g.pos.z], wettest }
+})
+console.log(`sent into the lake: ended at ${lakeWalk.at.map((v) => v.toFixed(1)).join(', ')}, never nearer the water than ${lakeWalk.wettest.toFixed(2)} m`)
+if (lakeWalk.wettest < 0) {
+  console.log('FAIL: the gardener walked into the water')
   failed = true
 }
 

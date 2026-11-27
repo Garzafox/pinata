@@ -50,27 +50,45 @@ own. Sources to credit are listed in [`credits.md`](credits.md).
 - **The home garden** (Viva Piñata, Stardew Valley). A plot on park land with no attractions. You shape the ground,
   plant and build, and some piñatas come to you when you meet their needs: they visit, say what they want, and move in.
 - **Search and catch** (Pokémon, Palworld). Other piñatas won't come to the garden; they live out in the park and have to
-  be found and caught. Catching uses **cards** instead of Pokéballs: tarot, or Lotería (open, §7).
+  be found and caught, by feeding them or fighting them, and a Lotería **card** seals the catch ([`pinata-logic-and-behaviour.md`](pinata-logic-and-behaviour.md)).
 - **Companions** (Palworld). Your piñatas help you, fight alongside you and work the garden. Fights are real time, not
   turn-based.
-- **The card arena** (Hearthstone). Once you have enough cards, they become a deck for PvP in an arena. Arena Monterrey
-  sits right next to Fundidora.
-- **Night** (Call of Duty Zombies). Sour, evil piñatas come out at night, and corrupted areas around the map are there to
-  be explored.
+- **Habitats.** Each kind of wild piñata lives somewhere of its own: the lake, the woodland, a desert garden, the ice
+  rink, the dinosaur museum. New habitats bring new kinds to find.
+- **The town** (Animal Crossing, Stardew Valley). The buildings can be entered, and NPC humans live and work in them:
+  vendors, neighbours, the museum's staff. It's where garden objects come from, alongside harvests and catches.
+- **Night** (Call of Duty Zombies). Piñatas turned bad by spicy candy come out at night, and corrupted areas around the
+  map are there to be explored and **won back**.
+- **The card arena** (Hearthstone). Once you have enough cards, they become a deck for battles in an arena, first
+  against an AI, then against other players. Arena Monterrey sits right next to Fundidora.
+- **Multiplayer.** Visiting each other's gardens, trading cards and piñatas, and PvP in the arena.
 
 ## 4. Build order
 
 Each step should be playable before the next starts. The character builder, flora, buildings and physics aren't steps of
-their own: each gets built when a step needs it (flora and building pieces in step 2, physics in step 3).
+their own: each gets built when a step needs it (flora and building pieces in step 2, physics in step 3's fighting).
 
 | Step | What | Status |
 | --- | --- | --- |
 | 1 | **Walk the park**: the gardener, a camera, one area of Fundidora from the real map, its landmarks on the horizon | the real park walkable at 1:1 (/prototype/parque: the NW meadow plot, OSM paths, water, buildings, satellite trees, placeholders for looks); next: the look rounds, then riding the caballo |
-| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves | prototyping (§5): five piñatas; next: saving, a day |
-| 3 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started |
-| 4 | **Card catching**: rarer piñatas out in the park, caught with cards | not started |
-| 5 | **Night**: sour piñatas and corrupted zones | not started |
-| 6 | **The card arena**: PvP with the cards you've collected (needs online multiplayer, a project of its own) | not started |
+| 2 | **Garden and attract**: shape a plot, plant and build, meet a piñata's needs and it moves in; progress saves. Then **growing the garden**: expanding the plot, more objects to place, and a house | prototyping (§5): the garden in the park, edited, saved and grown; piñatas living in it, sent from the deck or visitors that move in; the gardener's levels unlock the garden kinds, and wild piñatas raid ripe crops — part 2b of [pinata-logic-and-behaviour.md](pinata-logic-and-behaviour.md); next: growing the garden (expansion, objects, a house) |
+| 3 | **Card catching**: rarer piñatas out in the park, caught with cards | prototyping: wild conejos, gallos and venados you can feed by hand or by throwing, tame and catch into a Lotería deck ([pinata-logic-and-behaviour.md](pinata-logic-and-behaviour.md)); the bat (part 3, Gallo 1a: dazing, carding and bursting the gallo); next: the gallo fighting back (Gallo 1b: hearts, the dodge, fainting) |
+| 4 | **Companions**: piñatas that follow you, work the garden and fight with you in real time | not started; tame piñatas already follow you, and step 3's fighting gives them moves |
+| 5 | **Habitats**: more wild kinds, each in a habitat of its own (the lake, the woodland, a desert garden, the ice rink, the dinosaur museum) | not started |
+| 6 | **Interiors and NPC humans**: enterable buildings (your house, a shop, a museum) with townspeople and vendors living and working in them | not started |
+| 7 | **Night and corruption**: piñatas turned bad by spicy candy, corrupted zones, and winning a zone back | not started |
+| 8 | **The card arena vs an AI**: the Lotería deck's battle rules, played against an AI opponent | not started |
+| 9 | **Multiplayer**: visiting gardens, trading cards and piñatas, PvP in the arena (needs a server, a project of its own) | not started |
+
+Multiplayer comes after the arena, as a step of its own: a card game needs an AI opponent anyway (for playing alone and
+for testing its rules), the rules can be settled offline before a server is involved, and multiplayer reaches past the
+arena into saves, visits and trading, so it's added once what it connects is stable. Until then the single-player state
+is kept easy to move to a server (the save is already a few keyed, JSON-shaped records).
+
+Some steps lean on each other. Garden objects need a source (shops, crafting, harvests or catches): if it's shops, part
+of step 6 comes before growing the garden, so the first objects come from harvests and catches. Some habitats are
+interiors (the dinosaur museum), so steps 5 and 6 overlap. Each new step gets its own grilling round before its plan,
+as the catching parts did.
 
 The stack stays what the piñatas are built in: the browser, React Three Fiber, the procedural paper pipeline.
 
@@ -131,11 +149,16 @@ to a resident shows its name.
 The target is a phone: an iPhone 14 Pro draws around 500k–1M triangles (`docs/metrics.md`), but in practice pixels,
 draw calls and shadows run out first.
 
+The 2026-10-15 performance review ([docs/perf-review-2026-10-15.md](perf-review-2026-10-15.md)) lists what to
+optimize next; progress on it is tracked on the GitHub project
+[Piñata performance](https://github.com/users/gggfox/projects/5).
+
 **Testing on a phone:** `pnpm test:phoneLAN` starts a dev server the phone can reach over the Wi-Fi (port 3004) and
 prints the addresses to open on it. The garden has a performance panel (P, or its × on a phone): fps, frame times,
-triangles, draw calls (shadow pass included), shadow-map redraws a second, pixel ratio, GPU memory, and a breakdown by
-what's drawn. `?bench=1` runs a benchmark by itself (a busy garden, the camera orbiting it, each setting timed including
-sculpting) and ends on results to copy.
+GPU and CPU ms (where the browser can time them), triangles and draw calls per pass (the frame's own camera, the shadow
+map, the buildings' shadows), shader-compile stalls, pixel ratio, memory in MB (GPU, canvases, against the phone's
+~1.5 GB), and a breakdown by what's drawn. `?bench=1` runs a benchmark by itself (a busy garden, the camera orbiting it,
+each setting timed including sculpting) and ends on results to copy.
 
 **What the phone taught us** (iPhone, September 2026):
 
@@ -155,9 +178,17 @@ sculpting) and ends on results to copy.
 
 ## 7. Open questions
 
-- **Tarot or Lotería** for the catching cards, or a deck of its own mixing both. Many of the piñatas are already Lotería
-  cards (el gallo, el venado, el pescado, la calavera…).
+- ~~Tarot or Lotería~~: **Lotería**, decided 2026-09-29 (it may become a deck of our own in Lotería's look if the arena
+  needs more structure). Food from the garden is one link between the loops. See
+  [`pinata-logic-and-behaviour.md`](pinata-logic-and-behaviour.md).
 - **Where the home plot is**: Zona Oriente, the north-west meadow, or the south woodland (§2).
 - **How the loops connect**: what the garden gives you for going out, what catching needs from the garden, what the
   night threatens.
-- **Saving**, and later, what the arena needs from a server.
+- ~~Saving~~: in the browser (IndexedDB), built with catching's part 2a; later, what multiplayer needs from a server.
+- **Where garden objects come from**: shops (NPC vendors), crafting, harvests, catches, or a mix (step 2's growing the
+  garden, step 6).
+- **How interiors work**: a separate scene loaded on the way in, or rooms inside the park itself (step 6; the Arena's
+  inside waits on it).
+- **How a corrupted zone is won back**: beating its sour piñatas, planting sweet flora, bringing candy, a companion's
+  ability, or a mix (step 7).
+- **The house**: where it stands on the plot, whether it's built from pieces like the garden, and what's inside.

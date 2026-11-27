@@ -1,0 +1,432 @@
+// PROTOTYPE — el rinoceronte (the white rhino in the 'Piedra' colours) on a plain stage
+// (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|charge, ?freeze=1, ?at=<s>: with freeze, the clip held
+// at that time; ?cam=x,y,z and ?target=x,y,z: any camera; ";" separates too, for the shoot script), with the animation
+// panel.
+// Same paper, lights and eye as the fox, the vaca and the elefante so they read as one world; `withfox` stands it next
+// to the fox.
+// ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
+// ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
+// The eat clip's grass is a paper tuft (../paper/grass.ts) where the build's forward kinematics put the lower lip,
+// shown only for that clip.
+import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { Canvas, createPortal, useFrame } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import { Eye, type EyeStyle } from '../paper/Eye'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
+import { grassTuft } from '../paper/grass'
+import type { V3 } from '../paper/sdf'
+import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
+import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
+import {
+  BARE_REGIONS,
+  BONE_PARENT,
+  BONES,
+  CHARGE,
+  EAT,
+  FROZEN,
+  HEAD_BONE,
+  IDLE,
+  MESH_SIMPLIFY,
+  MOUTH_INK,
+  REGIONS,
+  type RinoAmount,
+  type RinoPose,
+  type Rinoceronte,
+  applyPose,
+  blinkAt,
+  chargePose,
+  eatPose,
+  idlePose,
+  walkPose,
+} from './rinoceronte'
+import s from './Rinoceronte.module.css'
+
+export type RinoView = 'side' | 'threequarter' | 'front' | 'withfox'
+
+interface ViewConfig {
+  bg: string
+  cam: V3
+  target: V3
+  fov: number
+  /** where the rinoceronte stands (world) and its heading (rad about y; 0 = horn toward +x) */
+  at: { pos: V3; yaw: number }
+  /** the fox's position next to it, or null */
+  fox: V3 | null
+  /** the frozen pose's head turn for this camera (+ = toward the rinoceronte's left) */
+  headYaw: number
+}
+
+const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
+/** no paper on the toenails (the mouth and nostrils are ink: see MOUTH_INK) */
+const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+
+const hex = (c: [number, number, number]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+
+/**
+ * Small, calm eyes set back on the head's sides: a dark brown iris filling most of the eyeball, one slim rim a shade
+ * darker than the skin, looking ahead, a level upper lid in the skin's colour that hoods the iris's top a little (cool,
+ * a bit stern) and comes down to blink. Half the segments, front halves only, merged.
+ */
+const eyeStyle = (scale: number, skin: string, rim: string): EyeStyle => ({
+  scale,
+  mound: false,
+  iris: 0.8,
+  pupil: 0.5,
+  lid: { color: skin, cover: 0.24, depth: 1 },
+  rim: 'pink',
+  gaze: 'forward',
+  rimColors: [rim, '#5a4a50'],
+  rimTube: 0.0026,
+  rimRadius: 0.056,
+  innerTube: 0,
+  irisColor: '#3a2416',
+  slide: 0.5,
+  converge: 0.2,
+  detail: 0.5,
+  front: true,
+})
+/** the upper lid's turn over the eye (rad): at rest (the hood), and shut */
+const LID_TURN = { open: -0.04, shut: 1.4 }
+
+/** Square, tile-sized paper flaps at the silhouette only, lying close and straight (few kept, see FLAP_KEEP). */
+const OUTLINE: OutlineFlapSettings = {
+  density: 500,
+  lift: 0.3,
+  liftJitter: 0.06,
+  spinJitter: 0.1,
+  tilt: [0.55, 1.0],
+  look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
+}
+
+/** an eye shows while its facing · the direction to the camera is above this (low: the eyes sit on the head's sides
+ * and still show past the face from the front and three-quarter views) */
+const EYE_HIDE = -0.2
+
+const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
+/** a warm pale savanna straw the paper reads against */
+const STRAW = '#efe7d6'
+
+const VIEWS: Record<RinoView, ViewConfig> = {
+  side: { bg: STRAW, cam: [0.4, 1.0, 8.6], target: [0.4, 0.78, 0], fov: 30, at: AT_ORIGIN, fox: null, headYaw: 0.1 },
+  threequarter: { bg: STRAW, cam: [5.4, 2.6, -5.2], target: [0.35, 0.72, 0], fov: 30, at: AT_ORIGIN, fox: null, headYaw: -0.12 },
+  front: { bg: STRAW, cam: [9.4, 1.35, 0], target: [0, 0.78, 0], fov: 21, at: AT_ORIGIN, fox: null, headYaw: 0 },
+  withfox: {
+    bg: '#e9e5d3',
+    // near eye level, so their heights compare honestly
+    cam: [-0.3, 1.3, -9.6],
+    target: [-0.5, 0.82, -0.5],
+    fov: 38,
+    at: { pos: [0.7, 0, -0.5], yaw: 0 },
+    // beside the rinoceronte's hindquarters, at the same depth, both facing the same way
+    fox: [-2.0, 0, -0.5],
+    headYaw: -0.12,
+  },
+}
+
+/**
+ * The deepest band of MOUTH_INK (the back of the open mouth) drawn flat, after the lights: when the jaw drops, that
+ * part of the skin stretches into sheets across the mouth, and any shading on them (even near black) reads as a shape
+ * in there (the burro's).
+ */
+function flatMouth(material: THREE.Material) {
+  const deepest = MOUTH_INK.length - 1
+  const compile = material.onBeforeCompile.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `#include <opaque_fragment>
+      {
+        float aa = fwidth(vInk) * 0.75 + 1e-5;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uInkColor[${deepest}], 1.0 - smoothstep(uInkBelow[${deepest}] - aa, uInkBelow[${deepest}] + aa, vInk));
+      }`,
+    )
+  }
+  const key = material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey = () => `${key()}-flatmouth`
+}
+
+/** The body paper: the tile mosaic (flat or with relief), or the strip paper with its shells. */
+function rinoSkin(e: Rinoceronte, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+  if (paper === 'strips') {
+    const keepOff = e.eyes.map((q) => ({ p: q.p, r: 0.085 * e.eyeScale }))
+    const p = stripPaper(e.tiles, strips, e.paper, { keepOff, bare: BARE })
+    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: p.dispose }
+  }
+  const { material, texture } = tileMaterial(e.tiles, tiles, e.paper, { bare: BARE, ink: MOUTH_INK, shade: true })
+  flatMouth(material)
+  return {
+    material: material as THREE.Material,
+    shells: [] as THREE.Material[],
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose / chargePose). */
+const RINO_ANIM: AnimSpec = {
+  pinata: 'rinoceronte',
+  clips: [
+    { key: 'walk', label: 'Walk' },
+    { key: 'idle', label: 'Idle (snort)' },
+    { key: 'eat', label: 'Eat grass' },
+    { key: 'charge', label: 'Charge' },
+  ],
+  duration: 7,
+  channels: [
+    { key: 'legs', label: 'Legs', value: 1 },
+    { key: 'head', label: 'Head & jaw', value: 1 },
+    { key: 'ears', label: 'Ears', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'bob', label: 'Body bob', value: 1 },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5, only: ['walk', 'eat', 'charge'] },
+  ],
+}
+
+export type RinoMesh = 'simple' | 'full'
+
+interface ModelProps {
+  cfg: ViewConfig
+  freeze: boolean
+  at?: number
+  paper: PaperMode
+  flaps: boolean
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+}
+
+function RinoBody({ mesh, ...props }: ModelProps & { mesh: RinoMesh }) {
+  const baked = useBaked('rinoceronte', OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  return baked ? <RinoModel {...props} e={baked} /> : null
+}
+
+function RinoModel({ cfg, freeze, at, e, paper, flaps, look, tileLook, anim }: ModelProps & { e: Rinoceronte }) {
+  const eye = useMemo(() => eyeStyle(e.eyeScale, hex(e.colors.body), hex(e.colors.body.map((c) => c * 0.5) as [number, number, number])), [e])
+  const clips = useMemo(
+    () =>
+      ({
+        walk: (t, y, a) => walkPose(t, y, a),
+        idle: (t, y, a) => idlePose(t, y, a),
+        eat: (t, y, a) => eatPose(t, y, a, e.graze),
+        charge: (t, y, a) => chargePose(t, y, a),
+      }) satisfies Record<string, (t: number, headYaw: number, a: RinoAmount | undefined) => RinoPose>,
+    [e],
+  )
+  const rig = useMemo(() => {
+    const skin = rinoSkin(e, paper, look, tileLook)
+    const pv = e.pivots
+    // the bones, each at its pivot relative to its parent's
+    const bones = BONES.map(() => new THREE.Bone())
+    bones.forEach((b, i) => {
+      const parent = BONE_PARENT[i]!
+      const p = pv[i]!
+      const pp: V3 = parent < 0 ? [0, 0, 0] : pv[parent]!
+      b.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2])
+      if (parent >= 0) bones[parent]!.add(b)
+    })
+    const body = new THREE.SkinnedMesh(e.body, skin.material)
+    body.add(bones[0]!)
+    const skeleton = new THREE.Skeleton(bones)
+    body.bind(skeleton)
+    body.frustumCulled = false
+    const shells = skin.shells.map((m) => {
+      const sm = new THREE.SkinnedMesh(e.body, m)
+      sm.bind(skeleton, body.bindMatrix)
+      sm.frustumCulled = false
+      return sm
+    })
+    // things riding on a bone are placed in rest-pose coordinates under an offset group
+    const attach = bones.map((bone, i) => {
+      const g = new THREE.Group()
+      const p = pv[i]!
+      g.position.set(-p[0], -p[1], -p[2])
+      bone.add(g)
+      return g
+    })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: e.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
+    const group = new THREE.Group()
+    group.add(body, ...shells, ...flapMeshes)
+    applyPose(bones, FROZEN, e)
+    const dispose = () => {
+      skin.dispose()
+      disposeRiggedFlaps(flapMeshes)
+    }
+    return { group, bones, headAttach: attach[HEAD_BONE]!, dispose }
+  }, [e, paper, flaps, look, tileLook])
+  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(() => () => e.body.dispose(), [e])
+
+  // the camera in the rinoceronte's rest space, so the eyes can look at it
+  const camLocal = useMemo(() => {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(...cfg.at.pos), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cfg.at.yaw), new THREE.Vector3(1, 1, 1))
+    return new THREE.Vector3(...cfg.cam).applyMatrix4(m.invert())
+  }, [cfg])
+
+  // An eye turned away from the camera is behind the head's curve; hide it, every frame against the live camera.
+  const eyeGroups = useRef<(THREE.Group | null)[]>([])
+  // the upper lids' pose groups (see LidRef), turned down over the eyes to blink
+  const lidGroups = useRef<(THREE.Group | null)[]>([])
+  const eyeWorld = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
+  const updateEyes = (camera: THREE.Camera) => {
+    e.eyes.forEach((q, i) => {
+      const g = eyeGroups.current[i]
+      if (!g) return
+      const w = eyeWorld
+      rig.headAttach.getWorldQuaternion(w.q)
+      w.n.set(...q.n).applyQuaternion(w.q)
+      w.p.set(...q.p).applyMatrix4(rig.headAttach.matrixWorld)
+      w.to.copy(camera.position).sub(w.p).normalize()
+      g.visible = w.to.dot(w.n) > EYE_HIDE
+    })
+  }
+  const lidOpen = LID_TURN.open
+  const updateLids = (shut: number) => {
+    for (const lid of lidGroups.current) if (lid) lid.rotation.x = lidOpen + (LID_TURN.shut - lidOpen) * shut
+  }
+
+  // the eat clip's grass: a tuft where the graze brings the lower lip
+  const tuft = useMemo(() => grassTuft({ x: e.graze.tuft[0], h: e.graze.tuft[1] }), [e])
+  useEffect(() => () => tuft.dispose(), [tuft])
+
+  const shadow = useRef<THREE.Mesh>(null)
+  useFrame((state, dt) => {
+    advance(anim, dt)
+    const v = anim.values
+    const amount: RinoAmount = { legs: v.legs ?? 1, head: v.head ?? 1, ears: v.ears ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const clip = anim.clip in clips ? (anim.clip as keyof typeof clips) : 'walk'
+    const fn = clips[clip]
+    // frozen: the standing pose, or the clip held at ?at= (key poses for screenshots)
+    const time = freeze ? (at ?? 0) : anim.time
+    const pose = freeze && at === undefined ? { ...FROZEN, headYaw: cfg.headYaw } : fn(time, cfg.headYaw, freeze ? undefined : amount)
+    applyPose(rig.bones, pose, e)
+    rig.group.updateMatrixWorld()
+    updateEyes(state.camera)
+    // blinking in every clip (and at ?at=, so a blink can be framed); the frozen standing pose keeps them open
+    updateLids(freeze && at === undefined ? 0 : blinkAt(time))
+    // the grass only grows for the eat clip
+    tuft.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
+    if (shadow.current) {
+      const k = 1 + pose.bob * 2 - pose.rear * 0.15
+      shadow.current.scale.set(k, k, k)
+    }
+  })
+
+  const shadowTex = useMemo(() => shadowTexture(), [])
+  useEffect(() => () => shadowTex.dispose(), [shadowTex])
+
+  return (
+    <group position={cfg.at.pos} rotation-y={cfg.at.yaw}>
+      <primitive object={rig.group} />
+      <primitive object={tuft.mesh} />
+      {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs) would
+          otherwise leave the eyes on the old, detached head */}
+      <Fragment key={rig.group.uuid}>
+        {createPortal(
+          e.eyes.map((q, i) => (
+            <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
+              <Eye e={q} cam={camLocal} style={eye} lidRef={(which, g) => void (which === 'upper' && (lidGroups.current[i] = g))} />
+            </group>
+          )),
+          rig.headAttach,
+        )}
+      </Fragment>
+      <mesh ref={shadow} position={[0.25, 0.003, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[3.9, 1.6]} />
+        <meshBasicMaterial map={shadowTex} transparent opacity={0.24} depthWrite={false} color="#2c2440" />
+      </mesh>
+    </group>
+  )
+}
+
+/** A soft round shadow under the fox. */
+function FoxShadow() {
+  const tex = useMemo(() => shadowTexture(), [])
+  useEffect(() => () => tex.dispose(), [tex])
+  return (
+    <mesh position={[-0.25, 0.003, 0]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[1.9, 0.75]} />
+      <meshBasicMaterial map={tex} transparent opacity={0.22} depthWrite={false} color="#2c2440" />
+    </mesh>
+  )
+}
+
+/** the fox keeps its own (the colibrí's) silhouette flaps */
+const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, density: 700, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
+
+export function RinoceronteStage({
+  view,
+  freeze,
+  paper,
+  flaps,
+  mesh = 'simple',
+  knobs,
+  clip,
+  at,
+  cam,
+  target,
+}: {
+  view: RinoView
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  mesh?: RinoMesh
+  knobs?: string
+  /** the animation to start with (walk | idle | eat | charge) */
+  clip?: string
+  /** with freeze: hold the clip at this time (s) instead of the standing pose */
+  at?: number
+  /** the view's camera and its target, overridden ("x,y,z") */
+  cam?: string
+  target?: string
+}) {
+  const cfg = useMemo(() => {
+    const v = (str: string | undefined) => {
+      const n = str?.split(/[,;]/).map(Number)
+      return n?.length === 3 && n.every(Number.isFinite) ? (n as V3) : null
+    }
+    return { ...VIEWS[view], cam: v(cam) ?? VIEWS[view].cam, target: v(target) ?? VIEWS[view].target }
+  }, [view, cam, target])
+  // frozen (screenshots): no panel, the standing pose
+  const { controls: anim, panel } = useAnimControls(RINO_ANIM, { hidden: freeze, clip })
+  const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
+  const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
+  // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
+  const foxCfg = useMemo(() => {
+    const fat = cfg.fox ?? [0, 0, 0]
+    const fcam: [number, number, number] = [cfg.cam[0] - fat[0], cfg.cam[1] - fat[1], cfg.cam[2] - fat[2]]
+    return withPaper({ ...FOX_VIEWS.threequarter, cam: fcam }, paper, knobs)
+  }, [cfg, paper, knobs])
+  const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
+  return (
+    <div className={s.page} style={{ background: cfg.bg }}>
+      <Canvas key={`${view}-${paper}-${knobs}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 80 }}>
+        <color attach="background" args={[cfg.bg]} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={['#ffffff', '#eadfcf', 0.7]} />
+        <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
+        <RinoBody cfg={cfg} freeze={freeze} at={at} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        {cfg.fox && (
+          <group position={cfg.fox}>
+            <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
+            <FoxShadow />
+          </group>
+        )}
+        <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
+      </Canvas>
+      {panel}
+    </div>
+  )
+}
+
+export { CHARGE, EAT, IDLE }

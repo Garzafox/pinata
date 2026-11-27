@@ -1,0 +1,363 @@
+/* PROTOTYPE — the gardener's hands on screen: the chip and the E / R / G buttons at the bottom middle (the day panel is
+   bottom left, the perf panel bottom right), the message above them, and the inventory over a dimmed page. */
+.hands {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  /* above the day panel (10), the piñatas' panel (11) and the perf panel (12) */
+  z-index: 13;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+}
+
+/* on a phone or a tablet the day panel reaches about 300 px in from the left and the row is 310-400 px wide, centred, so
+   below 1024 px they would overlap: the hands sit above the panel (it is about 130 px high) */
+@media (max-width: 1024px) {
+  .hands {
+    bottom: 140px;
+  }
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.said {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.75);
+  color: #f4efe8;
+  font: 600 12px system-ui, sans-serif;
+}
+
+.chip,
+.act {
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 248 238 / 0.94);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  color: #2b2118;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 170px;
+  padding: 8px 14px;
+}
+
+.act {
+  width: 40px;
+  height: 40px;
+}
+
+.icon {
+  font-size: 20px;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(20 16 14 / 0.45);
+}
+
+.inventory {
+  display: grid;
+  gap: 10px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fbf4e8;
+  color: #2b2118;
+  font: 500 13px system-ui, sans-serif;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tabs button {
+  padding: 6px 12px;
+  border: 1px solid #d9c8ad;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed='true'] {
+  background: #b8322a;
+  border-color: #b8322a;
+  color: #fff;
+}
+
+.close {
+  margin-left: auto;
+  font-size: 18px !important;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.item {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid #e3d4bb;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.item[aria-pressed='true'] {
+  border-color: #b8322a;
+  box-shadow: 0 0 0 2px #b8322a;
+}
+
+.item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  aspect-ratio: 3 / 4;
+  padding: 6px;
+  border: 5px solid #b8322a;
+  border-radius: 6px;
+  background: #f6ecd8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.number {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font: 700 13px Georgia, serif;
+}
+
+.noPortrait {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+}
+
+.name {
+  padding: 2px 0;
+  border-top: 1px solid #b8322a;
+  font: 700 12px Georgia, serif;
+  text-align: center;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.details p {
+  margin: 0 0 6px;
+}
+
+.gene {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+/* a resident's wants: ✓ had, ○ lacking */
+.wants {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.wants li[data-met='false'] {
+  color: #b8322a;
+}
+
+/* the gardener's level: its number and a thin bar of the way to the next, over the chip */
+.level {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: min(220px, 70vw);
+  color: #f4efe8;
+  font: 700 11px system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+.levelBar {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(20 16 14 / 0.55);
+  overflow: hidden;
+}
+
+.levelBar > span {
+  display: block;
+  height: 100%;
+  background: #f2c94c;
+}
+
+/* the level in the inventory's tabs */
+.levelTag {
+  margin-left: auto;
+  font: 700 12px system-ui, sans-serif;
+  align-self: center;
+}
+
+/* the bat's swing on a touch screen (held for a smash; a mouse swings it on the page): the right thumb's big target,
+   above the row at the right edge; not shown with a mouse */
+.swing {
+  position: fixed;
+  right: 16px;
+  bottom: 200px;
+  z-index: 13;
+  display: none;
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  background: #d7263d;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  color: #fff;
+  font-size: 26px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .swing {
+    display: block;
+  }
+
+  /* the bat's hint stays clear of the swing button at the right */
+  .batHint {
+    max-width: 200px;
+  }
+}
+
+/* a narrow phone: the chip gives up width so the row (E, the chip, R, G, the bat) fits */
+@media (max-width: 420px) {
+  .chip {
+    min-width: 120px;
+  }
+}
+
+.swing:active {
+  transform: scale(0.94);
+}
+
+/* the controls: every key and button, as a two-column list */
+.controls {
+  display: grid;
+  gap: 10px;
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fbf4e8;
+  color: #2b2118;
+  font: 500 13px system-ui, sans-serif;
+}
+
+.controls header {
+  align-items: center;
+  font-size: 15px;
+}
+
+.controls dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.controls dl > div {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 10px;
+}
+
+.controls dt {
+  font-weight: 700;
+  color: #8a2a22;
+}
+
+.controls dd {
+  margin: 0;
+}
+
+/* with the bat in hand: how to swing it, and the charge filling under it (gold when full: let go for the smash) */
+.batHint {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 10px 6px;
+  border-radius: 10px;
+  background: rgb(20 16 14 / 0.6);
+  color: #f4efe8;
+  font: 600 12px system-ui, sans-serif;
+  text-align: center;
+}
+
+.charge {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.charge > span {
+  display: block;
+  height: 100%;
+  background: #f0a35e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.charge > span[data-full='true'] {
+  background: #ffd23f;
+}

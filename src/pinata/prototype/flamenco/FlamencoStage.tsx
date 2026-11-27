@@ -1,0 +1,501 @@
+// PROTOTYPE — el flamenco on a plain stage (?view=side|threequarter|front|withfox, ?clip=walk|idle|eat|flap|marcha,
+// ?freeze=1, ?at=<s>: with freeze, the clip held at that time; ?cam=x,y,z and ?target=x,y,z: a camera of its own), with
+// the animation panel. ?variant=CC|AC|BC picks one of the three kept variants (a shape in the fiesta colours), each
+// baked on its own, also picked in the panel's Variant menu (see ./flamenco.ts).
+// Same paper, lights and eye as the fox and the garza so they read as one world; `withfox` stands it next to the fox.
+// ?paper=relief (default: the tile mosaic with per-tile relief) | tiles (flat mosaic) | strips (../paper/stripPaper.ts);
+// ?flaps=1|0 turns the silhouette flaps on or off (default: on, except with strips).
+// ?mesh=simple (default: the thinned body, see MESH_SIMPLIFY) | full (the mesher's whole grid).
+import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { Canvas, createPortal, useFrame } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import { Eye, type EyeStyle } from '../paper/Eye'
+import { type OutlineFlapSettings, type Rgb, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
+import type { V3 } from '../paper/sdf'
+import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
+import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
+import { type AnimControls, type AnimSpec, type AnimVariants, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
+import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
+import {
+  BARE_REGIONS,
+  BODY_BONE,
+  BONE_PARENT,
+  BONES,
+  type Flamenco,
+  type FlamencoAmount,
+  type FlamencoPose,
+  type FlamencoRig,
+  type FlamencoShape,
+  type FlamencoVariant,
+  HEAD_BONE,
+  MESH_SIMPLIFY,
+  PALETTE,
+  REGIONS,
+  WATER_Y,
+  WING_BONES,
+  applyPose,
+  blinkAt,
+  eatPose,
+  flamencoInk,
+  flamencoPaper,
+  flapPose,
+  idlePose,
+  marchaPose,
+  restPose,
+  shapeOf,
+  walkPose,
+  wingPose,
+} from './flamenco'
+import s from './Flamenco.module.css'
+
+export type FlamencoView = 'side' | 'threequarter' | 'front' | 'withfox'
+
+interface ViewConfig {
+  bg: string
+  cam: V3
+  target: V3
+  fov: number
+  /** where the flamenco stands (world) and its heading (rad about y; 0 = bill toward +x) */
+  flamenco: { pos: V3; yaw: number }
+  /** the fox's position next to it, or null */
+  fox: V3 | null
+  /** the frozen pose's head turn for this camera */
+  headYaw: number
+}
+
+const PAPER: TileLook = { shingle: 0.7, value: 0.2, tilt: 0.25, roughness: 1 }
+/** no paper on the bill (its colour, black tip, nostril, gape and mouth are ink: see flamencoInk) */
+const BARE = BARE_REGIONS.map((r) => REGIONS.indexOf(r))
+
+const hex = (c: Rgb) => `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}`
+
+/** the eye's size per shape: small (the real bird's eye is small for its head); the toy's bigger */
+const EYE_SCALE: Record<FlamencoShape, number> = { A: 0.42, B: 0.62, C: 0.42 }
+
+/** The three kept variants (the user's picks: every shape in the fiesta colours): the panel's names. */
+export const FLAMENCO_VARIANTS: { key: FlamencoVariant; label: string }[] = [
+  { key: 'CC', label: 'Flamenco de fiesta (CC)' },
+  { key: 'AC', label: 'Flamenco real, alebrije (AC)' },
+  { key: 'BC', label: 'Flamenco juguete, alebrije (BC)' },
+]
+
+/**
+ * Small eyes flush in their sockets: a pale yellow iris filling the eye, a small black pupil, a slim dark rim, looking
+ * ahead with a small slide; an upper lid in the head's colour tucked up out of sight at rest that comes down to blink.
+ * Half the segments, front halves only, merged.
+ */
+const eyeStyle = (shape: FlamencoShape): EyeStyle => {
+  const P = PALETTE.colors
+  return {
+    scale: EYE_SCALE[shape],
+    mound: false,
+    iris: 0.88,
+    pupil: shape === 'B' ? 0.5 : 0.38,
+    pupilLift: 0.012,
+    ball: '#f4ecc8',
+    lid: { color: hex(P.neck), cover: 0.12, depth: 1 },
+    rim: 'pink',
+    gaze: 'forward',
+    rimColors: ['#3a2a2e', '#6c5a5c'],
+    rimTube: 0.0026,
+    rimRadius: 0.058,
+    innerTube: 0,
+    irisColor: '#f2e070',
+    slide: 0.4,
+    converge: 0.25,
+    detail: 0.5,
+    front: true,
+  }
+}
+/** the upper lid's turn over the eye (rad): at rest (turned up out of sight), and shut */
+const LID_TURN = { open: -0.45, shut: 1.4 }
+
+/** Square, tile-sized paper flaps at the silhouette only, lying close (kept only on the back's wing edges and the tail:
+ * see FLAP_KEEP in ./flamenco.ts). */
+const OUTLINE: OutlineFlapSettings = {
+  density: 700,
+  lift: 0.3,
+  liftJitter: 0.06,
+  spinJitter: 0.1,
+  tilt: [0.55, 1.0],
+  look: { mode: 'outline', width: 0.03, length: 0.034, curl: 0.12, silhouette: { lo: 0.18, hi: 0.34, min: 0 } },
+}
+
+/** an eye shows while its facing · the direction to the camera is above this: the eyes are turned a little forward,
+ * so the far one still shows past the bill from the front and some way round */
+const EYE_HIDE = -0.2
+
+const AT_ORIGIN = { pos: [0, 0, 0] as V3, yaw: 0 }
+
+const viewsFor = (sky: string): Record<FlamencoView, ViewConfig> => ({
+  side: { bg: sky, cam: [0.25, 1.19, 7.0], target: [0.15, 1.12, 0], fov: 30, flamenco: AT_ORIGIN, fox: null, headYaw: 0 },
+  threequarter: { bg: sky, cam: [4.12, 2.44, -4.62], target: [0.08, 1.1, 0], fov: 30, flamenco: AT_ORIGIN, fox: null, headYaw: -0.12 },
+  front: { bg: sky, cam: [6.75, 1.38, 0], target: [0, 1.12, 0], fov: 30, flamenco: AT_ORIGIN, fox: null, headYaw: 0 },
+  withfox: {
+    bg: '#8ec9f0',
+    cam: [2.9, 2.5, -6.8],
+    target: [-0.5, 1.0, -0.9],
+    fov: 40,
+    // a little nearer the camera than the fox, so the two read at their real sizes
+    flamenco: { pos: [0.5, 0, -0.3], yaw: 0 },
+    fox: [-1.6, 0, -1.45],
+    headYaw: -0.2,
+  },
+})
+
+/** The body paper: the tile mosaic (flat or with relief), or the strip paper. */
+function flamencoSkin(flamenco: Flamenco, eyeScale: number, paper: PaperMode, strips: StripLook, tiles: TileLook) {
+  const colors = flamencoPaper()
+  if (paper === 'strips') {
+    const keepOff = flamenco.eyes.map((e) => ({ p: e.p, r: 0.085 * eyeScale }))
+    const p = stripPaper(flamenco.tiles, strips, colors, { keepOff, bare: BARE })
+    return { material: p.base as THREE.Material, shells: p.shells as THREE.Material[], dispose: () => p.dispose() }
+  }
+  const { material, texture } = tileMaterial(flamenco.tiles, tiles, colors, { bare: BARE, ink: flamencoInk(), shade: true, line: true })
+  return {
+    material: material as THREE.Material,
+    shells: [] as THREE.Material[],
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+/** The wings' paper: always the tile mosaic (they are rigid pieces of their own, see FlamencoWings in ./flamenco.ts). */
+function wingSkin(flamenco: Flamenco, tiles: TileLook) {
+  const { material, texture } = tileMaterial(flamenco.wings.tiles, tiles, flamencoPaper(), { bare: BARE, shade: true })
+  return {
+    material: material as THREE.Material,
+    dispose: () => {
+      material.dispose()
+      texture.dispose()
+    },
+  }
+}
+
+/** The animation panel: which clip, and how much of each motion (see walkPose / idlePose / eatPose / flapPose /
+ * marchaPose). */
+const FLAMENCO_ANIM: AnimSpec = {
+  pinata: 'flamenco',
+  clips: [
+    { key: 'walk', label: 'Walk (high-stepping)' },
+    { key: 'idle', label: 'Idle (one leg, head tucked)' },
+    { key: 'eat', label: 'Eat (filter-feeding)' },
+    { key: 'flap', label: 'Flap wings' },
+    { key: 'marcha', label: 'Marcha (head-flag display)' },
+  ],
+  duration: 8.4,
+  channels: [
+    { key: 'legs', label: 'Legs', value: 1, only: ['walk', 'idle', 'flap', 'marcha'] },
+    { key: 'head', label: 'Head & neck', value: 1 },
+    { key: 'wings', label: 'Wings', value: 1 },
+    { key: 'tail', label: 'Tail', value: 1 },
+    { key: 'bob', label: 'Body (roll, bob)', value: 1 },
+    { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
+  ],
+}
+
+const CLIPS = { walk: walkPose, idle: idlePose, eat: eatPose, flap: flapPose, marcha: marchaPose } as const
+
+export type FlamencoMesh = 'simple' | 'full'
+
+interface BodyProps {
+  cfg: ViewConfig
+  freeze: boolean
+  at?: number
+  paper: PaperMode
+  flaps: boolean
+  look: StripLook
+  tileLook: TileLook
+  anim: AnimControls
+}
+
+function FlamencoBody({ mesh, variant, ...props }: BodyProps & { mesh: FlamencoMesh; variant: FlamencoVariant }) {
+  const baked = useBaked('flamenco', variant, EYE_SCALE[shapeOf(variant)], OUTLINE, mesh === 'full' ? null : MESH_SIMPLIFY)
+  // (another variant picked: the last model stays up until the new one has baked)
+  const last = useRef<{ flamenco: Flamenco; variant: FlamencoVariant } | null>(null)
+  if (baked && last.current?.flamenco !== baked) last.current = { flamenco: baked, variant }
+  const shown = last.current
+  return shown ? <FlamencoModel {...props} flamenco={shown.flamenco} variant={shown.variant} /> : null
+}
+
+function FlamencoModel({ cfg, freeze, at, flamenco, variant, paper, flaps, look, tileLook, anim }: BodyProps & { flamenco: Flamenco; variant: FlamencoVariant }) {
+  const R: FlamencoRig = flamenco.rig
+  const shape = shapeOf(variant)
+  const eye = useMemo(() => eyeStyle(shape), [shape])
+  const rig = useMemo(() => {
+    const skin = flamencoSkin(flamenco, eye.scale, paper, look, tileLook)
+    const pivots = R.pivots
+    // the bones, each at its pivot relative to its parent's
+    const bones = BONES.map(() => new THREE.Bone())
+    bones.forEach((b, i) => {
+      const parent = BONE_PARENT[i]!
+      const pv = pivots[i]!
+      const pp: V3 = parent < 0 ? [0, 0, 0] : pivots[parent]!
+      b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2])
+      if (parent >= 0) bones[parent]!.add(b)
+    })
+    const body = new THREE.SkinnedMesh(flamenco.body, skin.material)
+    body.add(bones[0]!)
+    const skeleton = new THREE.Skeleton(bones)
+    body.bind(skeleton)
+    body.frustumCulled = false
+    const shells = skin.shells.map((m) => {
+      const sm = new THREE.SkinnedMesh(flamenco.body, m)
+      sm.bind(skeleton, body.bindMatrix)
+      sm.frustumCulled = false
+      return sm
+    })
+    // the streamers (shape C): flat ribbons in plain colour, riding the tail bone
+    const streamerMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 })
+    const streamers = new THREE.SkinnedMesh(flamenco.streamers, streamerMat)
+    streamers.bind(skeleton, body.bindMatrix)
+    streamers.frustumCulled = false
+    streamers.visible = (flamenco.streamers.index?.count ?? 0) > 0
+    // things riding on a bone are placed in rest-pose coordinates under an offset group
+    const attach = bones.map((bone, i) => {
+      const g = new THREE.Group()
+      const pv = pivots[i]!
+      g.position.set(-pv[0], -pv[1], -pv[2])
+      bone.add(g)
+      return g
+    })
+    // every bone's flaps in one mesh, each riding its bone
+    const flapMeshes = flaps ? riggedFlaps(bones.map((_, i) => ({ flaps: flamenco.flaps[i]!, look: OUTLINE.look, parent: attach[i]! }))) : []
+    // the wings, one mesh: each folded plate rides its wing bone (in rest-pose coordinates, about the bone's pivot); each
+    // open wing a bone of its own on the body at the shoulder (its pieces in the open frame, the midsurface on openY),
+    // its hand a bone on it at the wrist (see wingPose)
+    const wingPaper = wingSkin(flamenco, tileLook)
+    const oy = flamenco.wings.openY
+    const open: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()]
+    const hand: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()]
+    open.forEach((o, i) => {
+      bones[BODY_BONE]!.add(o)
+      o.add(hand[i]!)
+    })
+    const tr = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z)
+    const wingBones = WING_BONES.map((n) => (n === 'openL' ? open[0] : n === 'openR' ? open[1] : n === 'handL' ? hand[0] : n === 'handR' ? hand[1] : bones[BONES.indexOf(n)]!))
+    const inverses = WING_BONES.map((n) => {
+      if (n === 'wingL' || n === 'wingR') {
+        const pv = pivots[BONES.indexOf(n)]!
+        return tr(-pv[0], -pv[1], -pv[2])
+      }
+      if (n === 'openL' || n === 'openR') return tr(0, -oy, 0)
+      return tr(0, -oy, n === 'handL' ? -R.wrist : R.wrist)
+    })
+    const wings = new THREE.SkinnedMesh(flamenco.wings.geo, wingPaper.material)
+    // (bound as is: each vertex lands at its bone's world matrix × its inverse, i.e. rides the bone from its rest place)
+    wings.bind(new THREE.Skeleton(wingBones, inverses), new THREE.Matrix4())
+    wings.frustumCulled = false
+    const group = new THREE.Group()
+    group.add(body, wings, streamers, ...shells, ...flapMeshes)
+    const dispose = () => {
+      skin.dispose()
+      wingPaper.dispose()
+      streamerMat.dispose()
+      disposeRiggedFlaps(flapMeshes)
+    }
+    return { group, bones, open, hand, headAttach: attach[HEAD_BONE]!, dispose }
+  }, [flamenco, R, eye.scale, paper, flaps, look, tileLook])
+  useEffect(() => () => rig.dispose(), [rig])
+  useEffect(
+    () => () => {
+      flamenco.body.dispose()
+      flamenco.streamers.dispose()
+    },
+    [flamenco],
+  )
+
+  // the camera in the flamenco's rest space (the eyes look forward, but Eye takes it)
+  const camLocal = useMemo(() => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(...cfg.flamenco.pos),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cfg.flamenco.yaw),
+      new THREE.Vector3(1, 1, 1),
+    )
+    return new THREE.Vector3(...cfg.cam).applyMatrix4(m.invert())
+  }, [cfg])
+
+  // An eye turned well away from the camera is behind the head; hide it (and its lid with it), every frame against
+  // the live camera, so orbiting and head turns never leave an eye missing.
+  const eyeGroups = useRef<(THREE.Group | null)[]>([])
+  // the upper lids' pose groups (see LidRef), turned down over the eyes to blink
+  const lidGroups = useRef<(THREE.Group | null)[]>([])
+  const eyeWorld = useMemo(() => ({ p: new THREE.Vector3(), n: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion() }), [])
+  const updateEyes = (camera: THREE.Camera) => {
+    flamenco.eyes.forEach((e, i) => {
+      const g = eyeGroups.current[i]
+      if (!g) return
+      const w = eyeWorld
+      rig.headAttach.getWorldQuaternion(w.q)
+      w.n.set(...e.n).applyQuaternion(w.q)
+      w.p.set(...e.p).applyMatrix4(rig.headAttach.matrixWorld)
+      w.to.copy(camera.position).sub(w.p).normalize()
+      g.visible = w.to.dot(w.n) > EYE_HIDE
+    })
+  }
+  const updateLids = (shut: number) => {
+    for (const lid of lidGroups.current) if (lid) lid.rotation.x = LID_TURN.open + (LID_TURN.shut - LID_TURN.open) * shut
+  }
+
+  // the puddle, for the eat clip only: a disc of shallow water where the inverted bill skims, placed by putting the
+  // feeding pose on the rig
+  const puddle = useMemo(() => {
+    applyPose(rig.bones, eatPose(3.0, 0, { legs: 1, head: 1, wings: 1, tail: 1, bob: 1, rate: 1 }, R), R)
+    rig.group.updateMatrixWorld(true)
+    const toGroup = new THREE.Matrix4().copy(rig.group.matrixWorld).invert()
+    const head = new THREE.Matrix4().multiplyMatrices(toGroup, rig.headAttach.matrixWorld)
+    const skim = new THREE.Vector3(...R.bill.skim).applyMatrix4(head)
+    const disc = new THREE.CircleGeometry(0.42, 40)
+    const dp = disc.attributes.position as THREE.BufferAttribute
+    const dc = new Float32Array(dp.count * 3)
+    const deep = new THREE.Color('#5c9fd0')
+    const edge = new THREE.Color('#a6d2ee')
+    for (let i = 0; i < dp.count; i++) {
+      const c = deep.clone().lerp(edge, Math.hypot(dp.getX(i), dp.getY(i)) / 0.42)
+      dc.set([c.r, c.g, c.b], i * 3)
+    }
+    disc.setAttribute('color', new THREE.BufferAttribute(dc, 3))
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 })
+    const mesh = new THREE.Mesh(disc, mat)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(skim.x, WATER_Y - 0.026, 0)
+    return {
+      mesh,
+      dispose: () => {
+        disc.dispose()
+        mat.dispose()
+      },
+    }
+  }, [rig, R])
+  useEffect(() => () => puddle.dispose(), [puddle])
+
+  const shadow = useRef<THREE.Mesh>(null)
+  useFrame((state, dt) => {
+    advance(anim, dt)
+    const v = anim.values
+    const amount: FlamencoAmount = { legs: v.legs ?? 1, head: v.head ?? 1, wings: v.wings ?? 1, tail: v.tail ?? 1, bob: v.bob ?? 1, rate: v.rate ?? 1 }
+    const clip = anim.clip in CLIPS ? (anim.clip as keyof typeof CLIPS) : 'walk'
+    const time = freeze ? (at ?? 0) : anim.time
+    let pose: FlamencoPose
+    if (freeze) pose = at === undefined ? { ...restPose(R), headYaw: cfg.headYaw } : CLIPS[clip](at, cfg.headYaw, { ...amount, rate: 1 }, R)
+    else pose = CLIPS[clip](anim.time, cfg.headYaw, amount, R)
+    applyPose(rig.bones, pose, R)
+    wingPose(rig.bones, rig.open, rig.hand, pose, R)
+    rig.group.updateMatrixWorld()
+    updateEyes(state.camera)
+    // blinking in every clip (and at ?at=, so a blink can be framed); the frozen standing pose keeps them open
+    updateLids(freeze && at === undefined ? 0 : blinkAt(time))
+    puddle.mesh.visible = clip === 'eat' && !(freeze && at === undefined)
+    if (shadow.current) {
+      const k = 1 + Math.min(0, pose.bob) * 1.5 - Math.max(0, pose.bob) * 2
+      shadow.current.scale.set(k, k, k)
+    }
+  })
+
+  const shadowTex = useMemo(() => shadowTexture(), [])
+  useEffect(() => () => shadowTex.dispose(), [shadowTex])
+
+  return (
+    <group position={cfg.flamenco.pos} rotation-y={cfg.flamenco.yaw}>
+      <primitive object={rig.group} />
+      <primitive object={puddle.mesh} />
+      {/* keyed by the rig: a portal keeps its first container, so a rebuilt rig (a hot reload, new knobs, another
+          pairing) would otherwise leave the eyes on the old, detached head */}
+      <Fragment key={rig.group.uuid}>
+        {createPortal(
+          flamenco.eyes.map((e, i) => (
+            <group key={i} ref={(g) => void (eyeGroups.current[i] = g)}>
+              <Eye e={e} cam={camLocal} style={eye} lidRef={(which, g) => void (which === 'upper' && (lidGroups.current[i] = g))} />
+            </group>
+          )),
+          rig.headAttach,
+        )}
+      </Fragment>
+      <mesh ref={shadow} position={[-0.02, 0.003, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[1.6, 1.0]} />
+        <meshBasicMaterial map={shadowTex} transparent opacity={0.22} depthWrite={false} color="#2c2440" />
+      </mesh>
+    </group>
+  )
+}
+
+/** the fox keeps its own (the colibrí's) silhouette flaps */
+const FOX_OUTLINE: OutlineFlapSettings = { ...OUTLINE, lift: 0.46, liftJitter: 0.12, spinJitter: 0.25 }
+
+export function FlamencoStage({
+  view,
+  variant,
+  onVariant,
+  freeze,
+  paper,
+  flaps,
+  mesh = 'simple',
+  knobs,
+  clip,
+  at,
+  cam,
+  target,
+}: {
+  view: FlamencoView
+  /** one of the three kept variants (a shape in the fiesta colours) */
+  variant: FlamencoVariant
+  /** a variant picked in the panel (the route puts it in ?variant=) */
+  onVariant: (v: FlamencoVariant) => void
+  freeze: boolean
+  paper: PaperMode
+  flaps?: boolean
+  mesh?: FlamencoMesh
+  knobs?: string
+  /** the animation to start with (walk | idle | eat | flap | marcha) */
+  clip?: string
+  /** with freeze: hold the clip at this time (s) instead of the standing pose */
+  at?: number
+  /** the view's camera and its target, overridden */
+  cam?: V3
+  target?: V3
+}) {
+  const cfg = useMemo(() => {
+    const base = viewsFor(PALETTE.sky)[view]
+    return { ...base, cam: cam ?? base.cam, target: target ?? base.target }
+  }, [view, cam, target])
+  const variants = useMemo<AnimVariants>(
+    () => ({ options: FLAMENCO_VARIANTS, value: variant, onChange: (k) => onVariant(k as FlamencoVariant) }),
+    [variant, onVariant],
+  )
+  // frozen (screenshots): no panel, the standing pose
+  const { controls: anim, panel } = useAnimControls(FLAMENCO_ANIM, { hidden: freeze, clip, variants })
+  const look = useMemo(() => withKnobs(FOX_STRIPS, knobs), [knobs])
+  const tileLook = useMemo(() => withKnobs(paper === 'relief' ? { ...PAPER, ...RELIEF } : PAPER, knobs), [paper, knobs])
+  // the fox in its three-quarter pose; its eyes look at this stage's camera (in the fox's own space)
+  const foxCfg = useMemo(() => {
+    const f = cfg.fox ?? [0, 0, 0]
+    const c: [number, number, number] = [cfg.cam[0] - f[0], cfg.cam[1] - f[1], cfg.cam[2] - f[2]]
+    return withPaper({ ...FOX_VIEWS.threequarter, cam: c }, paper, knobs)
+  }, [cfg, paper, knobs])
+  const showFlaps = flaps ?? (paper !== 'strips' || look.flaps)
+  return (
+    <div className={s.page} style={{ background: cfg.bg }}>
+      {/* (not keyed by the variant: a variant picked in the panel swaps the model inside the running canvas) */}
+      <Canvas key={`${view}-${paper}-${knobs}-${cfg.cam.join(',')}`} flat dpr={[1, 2]} gl={{ alpha: false }} camera={{ position: cfg.cam, fov: cfg.fov, near: 0.05, far: 50 }}>
+        <color attach="background" args={[cfg.bg]} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={['#ffffff', '#ffc8a8', 0.7]} />
+        <directionalLight position={[cfg.cam[0] + 2, cfg.cam[1] + 4, cfg.cam[2] + 1]} intensity={2.1} />
+        <FlamencoBody cfg={cfg} freeze={freeze} at={at} variant={variant} paper={paper} flaps={showFlaps} mesh={mesh} look={look} tileLook={tileLook} anim={anim} />
+        {cfg.fox && (
+          <group position={cfg.fox}>
+            <Fox view="threequarter" cfg={foxCfg} outline={FOX_OUTLINE} paper={paper} flaps={showFlaps} />
+          </group>
+        )}
+        <OrbitControls target={cfg.target} enableDamping />
+        <SceneStats controls={anim} />
+      </Canvas>
+      {panel}
+    </div>
+  )
+}

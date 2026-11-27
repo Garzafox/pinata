@@ -8,12 +8,13 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import { useBaked } from '../paper/bake'
+import { shadowTexture } from '../paper/shadow'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
   BARE_REGIONS,
@@ -107,21 +108,6 @@ const views = (bg: string): Record<XexookView, ViewConfig> => ({
   // at the fox's depth, side by side, so the scale reads
   withfox: { bg, cam: [2.1, 2.4, -6.1], target: [-0.45, 0.55, -1.3], fov: 39, at: { pos: [0.35, 0, -1.3], yaw: 0 }, fox: [-2.05, 0, -1.35] },
 })
-
-function shadowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  grad.addColorStop(0, 'rgba(0,0,0,1)')
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.5)')
-  grad.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 /** The deepest band of MOUTH_INK (the clam's hollows, the throats) drawn flat, after the lights (the burro's). */
 function flatMouth(material: THREE.Material) {
@@ -453,10 +439,7 @@ function XexookModel({ cfg, freeze, at, model, paper, flaps, look, tileLook, ani
     })
     const dispose = () => {
       skin.dispose()
-      for (const m of flapMeshes) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     // where each head holds its fish once snapped up: the builder's bite frame (rest pose), riding the jaw
     const bites = model.bites.map((b) => {

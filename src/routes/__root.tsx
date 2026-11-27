@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { Suspense, lazy, type ReactNode } from 'react'
+import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from '@tanstack/react-router'
 // self-hosted: no render-blocking request to Google Fonts
 import '@fontsource/alfa-slab-one/latin-400.css'
 import '@fontsource/karla/latin-400.css'
@@ -64,9 +64,28 @@ export const Route = createRootRoute({
       : [],
   }),
   shellComponent: RootDocument,
-  component: Outlet,
+  component: RootLayout,
   notFoundComponent: NotFound,
 })
+
+// the prototypes' nav drawer (src/pinata/prototype/nav), loaded only on /prototype pages; the hub at /prototype is the
+// same list as a page, so it has none. Mounted here rather than in a /prototype layout route, which would retype every
+// prototype page's search params.
+const ProtoNav = lazy(() => import('~/pinata/prototype/nav/ProtoNav').then((m) => ({ default: m.ProtoNav })))
+
+function RootLayout() {
+  const proto = useRouterState({ select: (st) => /^\/prototype\/[^/]/.test(st.location.pathname) })
+  return (
+    <>
+      <Outlet />
+      {proto && (
+        <Suspense fallback={null}>
+          <ProtoNav />
+        </Suspense>
+      )}
+    </>
+  )
+}
 
 function NotFound() {
   return (

@@ -2,26 +2,37 @@
 // ../paper/bake.ts), all skinned to one skeleton built here from BONES; each part painted with its colours (uniforms,
 // so recolouring needs no rebuild); posed each frame from the shared clips (../humano/pose.ts) with the bottom's
 // stride; a part's own bones (a cape's) moved by the part itself; the painted eyes of the mask, if it has them,
-// glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). Parts
-// appear one by one as each is fetched (baked, cached), not all at once, the first time; after that a changed outfit is
-// one visual unit: the one drawn stays whole until every part and the skin of the new one has loaded, then all of it
-// swaps in one commit, so nothing vanishes (or shows the wrong skin under it) during a switch.
+// glancing and blinking; scaled to the body shape, the mask kept its own shape (a child's relatively bigger). An outfit
+// is one visual unit: nothing of the first one is drawn until every part and its skin have loaded (fetched baked,
+// cached), then all of it appears in one commit, never a body without its head; after that the one drawn stays whole
+// until every part and the skin of the new one has loaded, then all of it swaps in one commit, so nothing vanishes (or
+// shows the wrong skin under it) during a switch. A part's painted materials are made once and kept for the page's life
+// (a look chosen again costs nothing), and a look met for the first time has its programs compiled before the outfit
+// swaps in (at the same gate, behind hidden throwaway meshes), not on the frame that draws it.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type AnimControls, advance } from '../paper/AnimPanel'
-import { preloadBaked, useBaked } from '../paper/bake'
-import { riggedFlaps } from '../paper/flaps'
+import { useBaked } from '../paper/bake'
+import { disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import { BONES, handFrame } from '../humano/body'
 import { CLIPS, FROZEN, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
 import type { PaintedEyes } from '../humano/paint'
-import { useRoomEnv } from '../gente/GenteStage'
+import { useRoomEnv } from '../humano/roomEnv'
+import { catchNoche } from '../parque/night/material'
 import type { Fragment, PartBone } from './contract'
 import { REST } from './motion'
+import { preloadOutfit } from './fetchAhead'
 import { BODIES, type Outfit, colorsOf, partRequest, skinRequest, strideOf, worn } from './outfit'
 import { PARTS } from './parts'
 import { type ColorUniforms, colorUniforms, setColors } from './paint/colors'
-import { LOOKS, skinMaterial } from './paint'
+import { LOOKS, type PartLook, skinMaterial } from './paint'
+
+/** a part's materials, painted: kept per look by Dressed */
+type Painted = ReturnType<PartLook['paint']>
+
+/** ms a first-time look may take to compile before its outfit swaps in anyway (fauna/precompile.ts's DEADLINE) */
+const COMPILE_DEADLINE = 1000
 
 const eul = new THREE.Euler()
 
@@ -91,10 +102,7 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
       for (const o of objects) o.removeFromParent()
       for (const b of own) b.removeFromParent()
       if (skeleton !== r.skeleton) skeleton.dispose()
-      for (const f of flaps) {
-        f.geometry.dispose()
-        ;(f.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flaps)
     },
   }
 }
@@ -105,7 +113,7 @@ function attach(r: ReturnType<typeof rig>, frag: Fragment, mats: Record<string, 
  * fragment, its look, its colours, its bones) attached until the new one's fragment has loaded, then swaps them in one
  * effect run: a switch never leaves the slot empty while the new part is fetched (or baked, the first time: seconds).
  */
-function Part({ r, partKey, request, ready, uniforms, eyes, env, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; request: { part: string; over?: string }; ready: Fragment | undefined; uniforms: Map<string, ColorUniforms>; eyes: { current: PaintedEyes | null }; env: ReturnType<typeof useRoomEnv>; anim: AnimControls; freeze: boolean; stride: number }) {
+function Part({ r, partKey, request, ready, uniforms, paintedFor, eyes, anim, freeze, stride }: { r: ReturnType<typeof rig>; partKey: string; request: { part: string; over?: string }; ready: Fragment | undefined; uniforms: Map<string, ColorUniforms>; paintedFor: (key: string) => Painted; eyes: { current: PaintedEyes | null }; anim: AnimControls; freeze: boolean; stride: number }) {
   // `ready` is the fragment Dressed waited for, so the swap lands in the same commit as the other slots' and the skin's
   // (useBaked gives null for a render after its key changes, even when the memo has it); useBaked's own value wins
   // when it has one, as it's the one a hot update rebakes. `request` is the part as the outfit wears it (an extra fitted
@@ -116,7 +124,9 @@ function Part({ r, partKey, request, ready, uniforms, eyes, env, anim, freeze, s
   if (frag && frag !== shown?.frag) setShown({ key: partKey, frag })
   const key = shown?.key
   const colors = key ? uniforms.get(key)! : null
-  const painted = useMemo(() => (key && colors ? LOOKS[key]!.paint(env, colors) : null), [key, env, colors])
+  // the look's materials, the same ones every time it's worn (programs are per material: painted afresh on each swap, a
+  // look met again compiled again); they're Dressed's to dispose
+  const painted = key ? paintedFor(key) : null
   // what's attached now, for the frame: its own bones and the moves that turn them (the shown part's, not the chosen one's)
   const own = useRef<{ bones: THREE.Bone[]; moves: PartBone[] }>({ bones: [], moves: [] })
   useFrame(() => {
@@ -146,21 +156,17 @@ function Part({ r, partKey, request, ready, uniforms, eyes, env, anim, freeze, s
       if (eyes.current === painted.eyes) eyes.current = null
     }
   }, [r, shown, painted, eyes])
-  // declared after the attaching effect, so a replaced part's materials are disposed after it's detached
-  useEffect(() => () => void (painted && Object.values(painted.mats).forEach((m) => m.dispose())), [painted])
   return null
 }
 
 /** the bare skin for the outfit's sleeve and hems; the variant shown stays attached until the next one has loaded */
-function Skin({ r, sleeve, legsFrom, legsTo, ready }: { r: ReturnType<typeof rig>; sleeve: number | null; legsFrom: number; legsTo: number | null; ready: Fragment | undefined }) {
+function Skin({ r, mat, sleeve, legsFrom, legsTo, ready }: { r: ReturnType<typeof rig>; mat: THREE.Material; sleeve: number | null; legsFrom: number; legsTo: number | null; ready: Fragment | undefined }) {
   // `ready` as in Part
   const frag = useBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } }) ?? ready ?? null
   const [shown, setShown] = useState<Fragment | null>(null)
   if (frag && frag !== shown) setShown(frag)
-  const mat = useMemo(skinMaterial, [])
   // the old variant is detached by this effect's cleanup and the new one attached by its setup, in one run
   useEffect(() => (shown ? attach(r, shown, { skin: mat }).detach : undefined), [r, shown, mat])
-  useEffect(() => () => mat.dispose(), [mat])
   return null
 }
 
@@ -169,7 +175,7 @@ const SLOTS = ['bottom', 'dress', 'top', 'shoes', 'extra', 'mask'] as const
 
 /**
  * `onPending` (the Vestidor's, to show that a click is loading): called with true when the outfit asked for wears other
- * parts than the one drawn, and with false once it's drawn (and once at first, with false)
+ * parts than the one drawn — at first, until the first outfit is drawn, as nothing is — and with false once it's drawn
  */
 export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: Outfit; anim: AnimControls; freeze?: boolean; onPending?: (pending: boolean) => void }) {
   const r = useMemo(rig, [])
@@ -184,32 +190,126 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
     if (u) setColors(u, c)
     else uniforms.set(k, colorUniforms(c))
   }
-  // the outfit drawn, and the fragments it was waited for with: at first the one asked for (its parts appear as they
-  // arrive); after a change, the new one only once all its parts and its skin have loaded (a newer change wins over
-  // one still loading). The body shape goes with it (a random outfit changes both); colours follow the asked-for outfit
-  // at once, as recolouring loads nothing.
-  const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment }>(() => ({ outfit, parts: new Map() }))
+  // the skin's material, made before any look's: opaque draws are sorted by material id, and the skin's has always been
+  // the oldest (made as Skin mounted, before its parts'), so a pixel where it and a part tie on depth goes the same way
+  const skinMat = useMemo(skinMaterial, [])
+  useEffect(() => () => skinMat.dispose(), [skinMat])
+  // each look's painted materials, made when first worn (or compiled, at the gate below) and kept, with the looks whose
+  // programs are compiled (and the fringes' flaps made for that, see the gate) and whether the skin's is: all start
+  // again with a new room env (a lost context), and the materials go with the figure
+  const looks = useMemo(() => {
+    const painted = new Map<string, Painted>()
+    return {
+      painted,
+      compiled: new Set<string>(),
+      skin: false,
+      flaps: new Map<string, THREE.InstancedMesh[]>(),
+      paintedFor(key: string) {
+        let p = painted.get(key)
+        if (!p) painted.set(key, (p = LOOKS[key]!.paint(env, uniforms.get(key)!)))
+        return p
+      },
+    }
+  }, [env, uniforms])
+  useEffect(
+    () => () => {
+      looks.painted.forEach((p) => Object.values(p.mats).forEach((m) => m.dispose()))
+      looks.flaps.forEach((f) => disposeRiggedFlaps(f))
+      looks.flaps.clear()
+      // a disposed material has lost its program
+      looks.compiled.clear()
+      looks.skin = false
+    },
+    [looks],
+  )
+  const gl = useThree((st) => st.gl)
+  const camera = useThree((st) => st.camera)
+  const scene = useThree((st) => st.scene)
+  // the outfit drawn, and the fragments it was waited for with: none at first, and the one asked for only once all its
+  // parts and its skin have loaded, the first as every later one (a newer change wins over one still loading). Not
+  // what's complete meanwhile: which parts come first is the order the dev server happens to finish them in, so the
+  // figure built itself up in a different order each time (a body with no head, the headless first frames on a cold
+  // bake), and a switch's gate is the same wait. The body shape goes with it (a random outfit changes both); colours
+  // follow the asked-for outfit at once, as recolouring loads nothing.
+  const [drawn, setDrawn] = useState<{ outfit: Outfit; parts: Map<string, Fragment>; skin?: Fragment } | null>(null)
   useEffect(() => {
     let live = true
-    const keys = worn(outfit)
-    const { sleeve, legsFrom, legsTo } = skinRequest(outfit)
-    // in Skin's order, so the request (and its memo key) is the one Skin makes
-    const skinP = preloadBaked('vestidor', { skin: { sleeve, legsFrom, legsTo } })
+    // found in the memo if the page preloaded it (or fetched it ahead)
+    const { keys, skin: skinP, parts: partsP } = preloadOutfit(outfit)
     // a part that fails to load (not even built here) doesn't hold the outfit back forever: the rest swaps in, and that
     // slot keeps drawing the part it had (its Part has no new fragment to show), or stays empty if it had none
-    void Promise.allSettled([skinP, ...keys.map((k) => preloadBaked('vestidor', partRequest(outfit, k)))]).then(([sk, ...got]) => {
+    void Promise.allSettled([skinP, ...partsP]).then(async ([sk, ...got]) => {
       if (!live) return
       const parts = new Map<string, Fragment>()
       got.forEach((g, i) => g.status === 'fulfilled' && parts.set(keys[i]!, g.value))
+      // a look worn for the first time (and the skin, the first outfit's) is compiled before the outfit swaps in, so the
+      // swap itself draws with programs that exist: its pieces on hidden throwaway meshes (skinned to the rig's skeleton,
+      // as drawn) in a group that's never in the scene, the old outfit drawn whole meanwhile (and `pending` true). A
+      // fringe's flaps have a material per mount, and a program lives only while some material holds it: the ones made
+      // here (one parent each, as attach lays them out, so the same program) are kept for the look, or each swap would
+      // link it again.
+      const fresh = [...parts].filter(([k]) => !looks.compiled.has(k))
+      const skinFresh = sk.status === 'fulfilled' && !looks.skin
+      if (fresh.length || skinFresh) {
+        const group = new THREE.Group()
+        let timer: ReturnType<typeof setTimeout> | undefined
+        // a fault in this preparation (a part with no look yet) must not leave the outfit pending for good with the
+        // error swallowed: the outfit swaps in uncompiled, and the fault shows again where it always did, in Part's render
+        try {
+          // the skin is not a look: its pieces take its material, bound as Skin binds them (this compiles, it makes no
+          // material)
+          if (skinFresh)
+            for (const p of sk.value.pieces) {
+              const m = new THREE.SkinnedMesh(p.geo, skinMat)
+              m.bind(r.skeleton, new THREE.Matrix4())
+              group.add(m)
+            }
+          for (const [k, frag] of fresh) {
+            const mats = looks.paintedFor(k).mats
+            for (const p of frag.pieces) {
+              const mat = mats[p.key]
+              if (!mat) continue
+              const m = new THREE.SkinnedMesh(p.geo, mat)
+              m.bind(r.skeleton, new THREE.Matrix4())
+              group.add(m)
+            }
+            if (frag.fringes.length && !looks.flaps.has(k)) {
+              const flaps = riggedFlaps(
+                frag.fringes.map((f) => {
+                  const at = new THREE.Group()
+                  group.add(at)
+                  return { flaps: f.flaps, look: f.look, parent: at }
+                }),
+              )
+              group.add(...flaps)
+              looks.flaps.set(k, flaps)
+            }
+          }
+          // the park's night patch has to be on before the first compile (a no-op elsewhere)
+          catchNoche(group, scene)
+          await Promise.race([gl.compileAsync(group, camera, scene).catch(() => {}), new Promise((done) => (timer = setTimeout(done, COMPILE_DEADLINE)))])
+        } catch (e) {
+          if (import.meta.env.DEV) console.warn('Dressed: precompile failed, the outfit swaps in uncompiled', e)
+        } finally {
+          clearTimeout(timer)
+          // the meshes only; the materials and geometries are the look's and the fragment's (the flaps stay with the look)
+          group.clear()
+        }
+        for (const [k] of fresh) looks.compiled.add(k)
+        // only a skin that was in this compile; set after the finally so a fault still marks it and the gate doesn't retry
+        if (skinFresh) looks.skin = true
+        if (!live) return
+      }
       setDrawn({ outfit, parts, skin: sk!.status === 'fulfilled' ? sk!.value : undefined })
     })
     return () => {
       live = false
     }
-  }, [outfit])
-  const shown = drawn.outfit
-  // loading: a slot asked for isn't drawn yet (colours and the body shape load nothing, so they never are)
-  const pending = SLOTS.some((slot) => outfit[slot] !== shown[slot])
+  }, [outfit, looks, r, skinMat, gl, camera, scene])
+  // until the first outfit is drawn, the pose and body shape follow the one asked for (with nothing on the bones)
+  const shown = drawn?.outfit ?? outfit
+  // loading: nothing is drawn yet, or a slot asked for isn't (colours and the body shape load nothing, so they never are)
+  const pending = !drawn || SLOTS.some((slot) => outfit[slot] !== shown[slot])
   useEffect(() => onPending?.(pending), [pending, onPending])
   const skin = skinRequest(shown)
   const body = BODIES[shown.body]
@@ -232,11 +332,11 @@ export function Dressed({ outfit, anim, freeze = false, onPending }: { outfit: O
   return (
     <>
       <primitive object={r.g} />
-      <Skin r={r} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} ready={drawn.skin} />
-      {SLOTS.map((slot) => {
+      {drawn && <Skin r={r} mat={skinMat} sleeve={skin.sleeve} legsFrom={skin.legsFrom} legsTo={skin.legsTo} ready={drawn.skin} />}
+      {drawn && SLOTS.map((slot) => {
         const k = shown[slot]
         // a slot the drawn outfit leaves empty unmounts (its part detached) in the commit that swaps the rest in
-        return k ? <Part key={slot} r={r} partKey={k} request={partRequest(shown, k)} ready={drawn.parts.get(k)} uniforms={uniforms} eyes={eyes} env={env} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null
+        return k ? <Part key={slot} r={r} partKey={k} request={partRequest(shown, k)} ready={drawn.parts.get(k)} uniforms={uniforms} paintedFor={looks.paintedFor} eyes={eyes} anim={anim} freeze={freeze} stride={strideOf(shown)} /> : null
       })}
     </>
   )

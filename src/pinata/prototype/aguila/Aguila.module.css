@@ -1,0 +1,5 @@
+/* PROTOTYPE — el águila page (see AguilaStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}

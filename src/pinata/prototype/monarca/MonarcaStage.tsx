@@ -10,11 +10,12 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type FlapLook, type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type FlapLook, type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
+import { isHidden } from '../paper/hidden'
 import { useBaked } from '../paper/bake'
 import { FOX_STRIPS, FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import {
@@ -76,6 +77,9 @@ const EYE: EyeStyle = {
   irisColor: '#3a1c10',
   slide: 1.2,
   converge: 0.3,
+  // seated in its socket: half the segments and only the domes' front halves (the gallo's and venado's), the same look
+  detail: 0.5,
+  front: true,
 }
 /** an eye shows while its facing · the direction to the camera is above this (set high on a round head, the far eye
  * still shows over the crown from above) */
@@ -322,10 +326,7 @@ function MonarcaModel({
     const dispose = () => {
       skin.dispose()
       antennaMaterial.dispose()
-      for (const fm of flapMeshes) {
-        fm.geometry.dispose()
-        ;(fm.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
     }
     return { group, head, abdomen, waist, wings, antennae, headAttach, dispose }
   }, [m, cfg, paper, flaps, look, tileLook])
@@ -369,6 +370,7 @@ function MonarcaModel({
   const shadow = useRef<THREE.Mesh>(null)
   useFrame((state, dt) => {
     advance(anim, dt)
+    if (isHidden(anim)) return
     const v = anim.values
     const amount = {
       wings: v.wings ?? 1,

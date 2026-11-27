@@ -253,6 +253,17 @@ tassel, wing tabs.
   paper worm, strikes with a wide gape (0.65 rad) while the worm is sucked in head first like a noodle (each bead
   along its own share of the slurp, toward a point inside the mouth that rides the head), then swallows in three
   small gulps.
+  **The colibrí is the exception** (the user): it eats without opening its beak or showing a tongue. It hovers at a
+  paper trumpet flower (`colibri/flower.ts`), darts in until the beak is deep in the corolla, pumps, backs out and
+  glances about; the bird and flower slide back together while it eats so the side view frames both. (A version that
+  opened the beak, split into two mandibles on a jaw, and licked it with tongue flicks was rejected.)
+  The conejo's mouth opens along the ω's lower edge with nothing carved: the jaw takes the head under that line in a hard
+  step, the vertices either side of it are snapped onto it (`snapLips`, so the lips part along the ω's own curve), and
+  the one stretched row is inked flat dark as the jaw opens (the `lip` attribute, the stage's `lipInk`), so shut the
+  face is exactly the approved one. What failed first: a slit cut under the whisker pads over the chin opened as **a
+  second mouth** under the shut ω (the user: "the bunny has 2 mouths"); a slit cut along the ω tore the muzzle's few
+  mesher cells into shards and stepped rims. It chews sitting up with a grass blade that slides into its mouth a little
+  per chew; the blade is scaled along its length only (scaled whole, it was a hairline).
 - **Birds flap** (required for every bird, flightless and ground birds included, easy to miss): a `flap` clip where
   the wings lift off the flanks, open, beat a few strokes (the body bobbing to them) and fold back; the walk, idle and
   eat should stir the wings a little too. A wing sculpted into the body can't do it, so the wings are rigid hinged
@@ -360,6 +371,19 @@ Defaults: `variants: 3`, `round: 1`, `bird: false`.
   per variant (and the wings open mid-flap for a bird), makes side-by-side comparison sheets, and fixes whatever its
   own renders show broken. The run **pauses** (`paused: true`) with `links` (`{ variant, idea, url }`, the URL being
   `http://localhost:3003<route>?variant=<V>`), `mixUrl`, `sheets` and `knownIssues`.
+- **Three shapes, not one shape three times.** C used to be "A plus something": A carried prouder, A with a longer
+  neck, A heavier, A with streamers or a crest (the venado, garza, mono, gallina, pavorreal, camello, alce and flamenco
+  in this history), and the user found A and C "too similar a model" again and again. The colours carry the fiesta
+  look (any palette goes on any shape), so the shapes must differ as bodies: A the real animal; B a toy (a big head,
+  short legs, a round body); C a third body plan, a different real breed, subspecies, sex or build of the same animal
+  (the toco toucan, the black swan, the red fox, the wild boar, the ghost crab, the harpy eagle, the bumblebee), or a
+  deliberately different proportion family (long and lean against A's short and heavy). Never brief C as "A's shape
+  with…". The test: on the side-view comparison sheet at thumbnail size, every shape reads as a different model in
+  silhouette (outline, proportions, posture); if two read alike, the builder redoes one before the run pauses.
+  But C stays the animal the user named: in the fourth batch the user dropped every C that was a cousin species (the
+  muskox for the bisonte, the frigatebird for the bobo, the beaded lizard for the komodo, the eared quetzal, the giant
+  ground sloth, the mouse opossum) and said the platypus's echidna "looks like another animal" (it became its own
+  animal, the equidna).
 - **Shape and colours apart.** The user mostly takes one variant's shape in another's colours (the koi, cascabel,
   oso, xolo and pato picks), which used to cost a pass to see. So each variant's colours are a `palette` build
   argument of their own, defaulting to the variant: `?variant=B&palette=C` is B's shape in C's colours, and the
@@ -484,6 +508,161 @@ The notes below describe the old builder/verifier loop and are kept as history.
   C's body and asked for more belly → final pass (A's whole head, ears, trunk and jaw on C's torso; a belly volume of
   its own, bottom 0.94 → 0.78, with a rounded light patch). A 7-bone trunk curls grass to the opening mouth; ears on
   hinged pieces; a trumpet clip. About 0.66 M tokens, ~63 min of loop.
+  Avestruz (a common ostrich, crown 2.77 ≈ 1.45× the fox) in 2 passes: variants A Avestruz real (the photo's
+  proportions, Clásico charcoal and white), B Avestruz juguete (plumper, head 1.3×, shorter thicker neck and legs,
+  Masai hot pink), C Avestruz de plumas (A's neck and legs under fuller plumage: big skirts, a fanned tail, a neck
+  ruff, Alebrije cobalt and marigold) → the user took C's shape in B's colours; "the neck deforms" (the peck pinched
+  and kinked it at the base, the collar squashed, the body tipped 37°) and "the legs are too smooth" (bare legs in
+  plain colour) → final pass (five neck bones with soft blends, the collar held by one bone, the peck tipping 20° on
+  bent hocks; the legs papered with relief, a drumstick into a knobbly hock, scute rows down the shank). About
+  0.71 M tokens, ~68 min of loop.
+  Garza (a great blue heron, a bird: `bird: true`) in 2 passes: variants A Garza morena (the real proportions, crown
+  2.3, slate with rust neck and thighs, a black crown stripe), B Garcita (a toy: crown 1.94, a bigger head, a shorter
+  thicker neck, egret white), C Garza de fiesta (A made taller, crown 2.5, a double nape plume, a full bib, 9 lacy
+  aigrettes, alebrije colours) → from the mix grid the user kept C's shape in all three palettes as permanent variants
+  (CA morena, CB blanca, CC fiesta, the medusa's way) → final pass. A 5-bone neck posed by each segment's absolute
+  angle (the head glides level), the bill split along its gape, a paper fish caught, tossed and swallowed head first
+  (`strikeFit` aims the strike by forward kinematics), an open wing swapped in for the flap, an `acecho` stalk-and-strike
+  clip. About 0.56 M tokens, ~60 min of loop.
+  Mono araña (a Geoffroy's spider monkey, from the gorila's primate recipe: a 12-bone tail chain, arm IK) in 2
+  passes: variants A Geoffroy clásico (the real slim build, the longest arms, a high question-mark tail; rufous with
+  black limbs and cap, cream spectacles), B Monito juguete (a 1.3× head, a tight tail spiral; a black coat with a tan
+  eye ring), C Mono de fiesta (A with a crest of paper cards and an open tail loop; alebrije colours) → the user kept
+  A's shape in all three palettes as permanent variants (AA Geoffroy, AB Negro, AC Alebrije, the panel's Variant
+  menu) and C's crest as an optional switch on any of them (`?crest=1`, the panel's Crest toggle; its own mesh
+  shown or hidden per frame, so it never rebakes). Clips: walk, idle, eat (a paper fig to an open O), hang by the
+  tail from a paper branch. Scene ~11.6k triangles, 9 draw calls. About 0.57 M tokens, ~59 min of loop.
+  Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
+  pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
+  shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
+  Canguro de fiesta (A as a mother, a pouch with a joey peeking; a turquoise alebrije) → the user couldn't choose
+  between B and B in C's colours and kept both as permanent colour schemes (`?scheme=lavanda|alebrije`, the panel's
+  Variant menu) → final pass (B only, the pouch and joey deleted, the alebrije collar made continuous). Leg IK from a
+  toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
+  (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
+  of loop.
+  Gallina (the hen, the gallo's partner, built from a copy of the gallo: its split beak, hinged wing pieces and eyes,
+  with the head parts drawn in the gallo's head units and moved into the hen's) in 2 passes: variants A Gallina
+  criolla (a real backyard hen, chestnut with a gold-laced cape), B Gallinita juguete (a round toy, cream with
+  turquoise and fuchsia bands), C Gallina pinta de fiesta (A heavier and lower with a fuller upright tail, charcoal
+  with cream bars) → from the mix grid the user kept C's shape in A's and in B's colours as permanent variants (CA
+  default, CB; the panel's Variant menu, the medusa's pattern) → final pass (C's shape only, palette C and its bars
+  deleted, CA's cream breast and belly made one region under a level tile row, no rust line between them). Clips
+  walk, idle, eat (pecks at paper grain, the beak opening as a V), flap, and scratch (each foot rakes twice, a step
+  back, a peck). Scene ~15k triangles, 10 draw calls. About 0.55 M tokens, ~62 min of loop.
+  Pavorreal (an Indian peafowl, a bird, with a fifth `display` view of the fan) in 2 passes: variants A Pavo real (the
+  real build, crest top ~1.8, a 34-feather train in 3 rows opening to a ~205° fan), B Pavito (a toy: a 1.5× head, a
+  short neck and legs, 17 broad paddle feathers), C Pavo de fiesta (A with a longer neck, a train of 39 crepe
+  streamers with papel-picado rosettes; alebrije colours) → the user kept A's shape in all three palettes as permanent
+  variants (`?variant=real|dulce|fiesta`, the panel's Variant menu), every one on A's train → final pass. The train is
+  one skinned mesh of flat cards, two bones per feather (root, mid), its ocelli per-fragment ink in each feather's own
+  coordinates (`trainPaper.ts`); the display fans it about the rump with a basis quaternion per feather, then rattles
+  it. Clips walk (head-bob), idle, eat (pecks grain, the bill split along its gape), flap and display. Scene ~22–24k
+  triangles, 9–15 draw calls. About 0.68 M tokens, ~69 min of loop.
+  Jirafa (a giraffe, the tallest piñata: ossicone tips 3.46, withers ≈ 2.0) in 2 passes: variants A Jirafa clásica
+  (the real build: the back sloping from the withers, the neck at ~56°; caramel reticulated patches), B Jirafita (a
+  toy calf: a bigger head, eyes and ossicones, a shorter neck and legs; marigold and honey on butter cream), C Jirafa
+  de fiesta (A with a longer neck and a curled-card mane; jagged alebrije patches on lilac) → from the mix grid the
+  user kept A's shape in all three palettes as permanent coats (`?variant=A|B|C`, the panel's Variant menu), then
+  asked for "jirafitas as well as baby options that grow into adults": B's shape became the cría, built at its real
+  size (0.55 of the adult), with a joven between (`?stage=cria|joven|adulta`, the panel's Stage menu, each stage in
+  every coat) and a `grow` clip that pops cría → joven → adulta with paper confetti. The coat is a Voronoi network
+  from a seeded Poisson scatter on the mesh (gaps in absolute units, cream lines two tile rows). Clips walk (a pace:
+  same-side legs together, a big neck bob), idle, eat (an acacia branch placed by FK at the mouth's reach) and drink
+  (the fore legs splay until the hooves reach the ground, then the neck bends to a puddle). Scene ~18.7k triangles,
+  7 draw calls. About 0.76 M tokens, ~80 min of loop.
+  Rinoceronte (a white rhino, withers ≈ 1.5, front horn tip ≈ 1.4) in 2 passes: variants A Rinoceronte blanco (the
+  real build: a hump over the shoulders, a long low head with a wide square lip, a long front horn and a small back
+  one; Piedra stone grey with terracotta, marigold and turquoise neck-fold bands, cuffs and horn rings), B Rinocerito
+  (a toy calf, a 1.26× head, horn buds; dusty rose), C Rinoceronte armado (the Indian rhino's plates, rims overhanging
+  with an undercut from a `plated()` field, studs, one thick horn; deep teal) → the user picked A as it was, shape and
+  colours, no notes → final pass (B and C deleted; `plated()` kept for A's neck folds and shoulder fold). Clips walk,
+  idle (ear flicks, tail swish, a snort and head toss), eat (the lip on the tuft by FK, three bites at 0.42 rad, then
+  chewing) and charge (head down, a trot-gallop, an upward toss). Scene ~25.3k triangles, 6 draw calls. About 0.54 M
+  tokens, ~39 min of loop.
+  Camello (a dromedary, the llama's camelid head and slit mouth on a jirafa-style body) in 2 passes: variants A
+  Dromedario (the real build: a short deep barrel, one soft dome hump, the deep U-neck, long legs on broad two-toed
+  pads; caramel), B Camellito (a toy young camel: a 1.3× head, a small round hump, shorter thicker legs; butter cream
+  with pastels), C Camello de fiesta (A carried prouder; chocolate with an alebrije saddle blanket and tassels) → "I
+  like A and B as a baby camel with all the color variants": A is the adult and B the cría built at its real size
+  (0.66 of B's build, ≈ 0.58 of the adult's height; `?stage=adulto|cria`, the panel's Stage menu, no grow clip), every
+  palette a permanent coat on both (`?variant=A|B|C`, the panel's Variant menu), C's shape deleted. Grown 1.12 over
+  the brief (hump ≈ 2.13) to read bigger than the fox. Clips walk (a pace with a side roll), idle (cud chewing with a
+  sideways grind), eat (a thorny twig placed by FK, the jaw open 0.4 rad), kneel (the cush: fore knees first, rises
+  hind end first). Scene ~15.5k triangles, 7 draw calls. About 0.70 M tokens, ~40 min of loop.
+  Toro (the vaca's bull, built from a copy of the vaca: its slit mouth, jaw, graze and build scale, `TORO_SCALE` 1.65)
+  in 2 passes: variants A Toro de lidia (the real fighting bull: a morrillo hump, a deep short barrel heavy in front,
+  a lean rear, lyre horns ≈ 1.7× the poll; blue-charcoal negro with a cream muzzle ring and a divisa rosette), B
+  Torito juguete (a toy: a 1.25× head, stubby horns, short thick legs; colorado terracotta with a brass nose ring), C
+  Torito de fiesta (A taller in the hump, horns ≈ 1.9× the poll, crepe streamers off the crest and a streamer tail;
+  alebrije cobalt) → "I like C with all the color variants": C's shape only, every palette a permanent variant
+  (`?variant=negro|colorado|alebrije`, default alebrije, the panel's Variant menu), the rosette moved to the left
+  flank behind the streamers. Clips walk, idle (a head toss), eat (graze), escarbar (paws three times head low, a
+  snort, the tail lashing). Scene ~23k triangles, 11 draw calls. About 0.59 M tokens, ~66 min of loop.
+  Hipopótamo (a common hippo, the elefante's barrel and feet with the tortuga's jaw as a solid of its own) in 3
+  passes: variants A Hipopótamo real (the photos' proportions, withers 1.3, nose–rump 2.9; slate lavender with pink),
+  B Hipopotamito (a toy calf: a big domed head, a short round muzzle; bubblegum pink and lilac), C de fiesta (A
+  heavier with bigger lip pads; a cobalt alebrije with chevrons) → before picking, "fix the eyes they look bad in all
+  of them" (see Eyes in the pitfalls) → a pass on the eyes alone → "Keep A and B as baby hippo, keep A and C color
+  variants": the jirafa's way, `?stage=adulto|cria` (A the adult, B the cría rebuilt at its real size, `CRIA_SIZE`
+  0.68) × `?variant=real|fiesta` (palettes A and C; the chevrons whole and fewer on the calf), both in the panel, and
+  `?view=family` stands the two side by side. Clips walk, idle, eat (grazes a tuft, the reach solved per stage), yawn
+  (jaw 1.15 rad, tusks seated in the lip pads when shut). Scene ~17.8k (adult) / 12.9k (cría) triangles, 9–12 draw
+  calls. About 1.0 M tokens, ~75 min of builders.
+  A batch of ten (2026-10-10/11: paloma, pulpo, ardilla, zopilote, loro, iguana, mapache, pingüino, alacrán,
+  armadillo), ten loops launched at once on the one dev server, each builder fetching its own reference photos first;
+  the user chose in a temporary chooser page (`public/elegir/`, never committed: every sheet, the variant links, a
+  shape × colours grid, "pick one / keep several / more options" and notes, copied back as one message). Picks:
+  paloma AB, BB, CB (every shape in B's pastel lavender); pulpo CB, AA, BA, CA, BB, AB (three shapes × two coats);
+  ardilla C's plume tail in B's caramel; zopilote CB (the king vulture's head) and AB in B's slate lavender, AB's head
+  paint lightened to match B's pink-grey on A's slimmer, more shaded neck; loro C (a scarlet-macaw guacamaya); iguana
+  CC, AB, BB, CB, BC, AC; mapache CB (a pastel bandana) and AB; pingüino C's king-tall body in A's Humboldt colours
+  (the breast band re-seated from the throat, it had slid down to the flippers on the taller chest); alacrán AA and
+  CA; armadillo CB (the three-banded bolita), AB, BB. "Keep several" became one permanent `?variant=<shape><colours>`
+  per animal in the panel's Variant menu, with the unused shapes and palettes deleted. Variant passes took 35–48 min
+  and 0.39–0.45 M tokens each, final passes 4–9 min and 0.13–0.19 M. With ten builders on one server some bakes
+  timed out and left blank ~8 KB frames in the sheets (the armadillo's A): check a sheet's cells before sending it.
+  Other sessions' uncommitted lines sat in the shared files (bakers.ts, PINATAS, routeTree.gen.ts), so each animal was
+  committed from a detached worktree at HEAD with only its own lines filtered in.
+  A second batch of ten (2026-10-11: cangrejo, tucán, cabra, lobo, alce, cisne, flamenco, cardenal, jabalí, zorro,
+  the zorro a fresh redo of the first fox with pretztail left as it was), chosen in the same chooser page. Picks:
+  tucán, alce and flamenco AC, BC, CC; cabra all nine (both switches kept, the panel's Shape and Colours menus);
+  cardenal AD, CD (the builder's extra female palette D only); jabalí AC, BC, CC with AB, BB, CB as crías and zorro
+  AA, CA with AB, CB as kits ("make XB variants baby variants", read as every palette-B pairing becomes a baby of its
+  shape, each its own build at 0.56-0.62 of its adult, `?view=family`); cangrejo "more options from AB, CB" → a
+  second round added a ghost crab → AC, BC, CC in lilac; cisne leaned AA, CA, then "more S in the neck" twice and
+  "I don't see the rest of the colours" → BA, BB, BC (the black swan's build in white, pink and black); lobo "stomach
+  and legs too thin" → too thick ("the same size as the chest") → between the two → "I don't see all the colours"
+  twice → CA, CB, CC. Lessons: (1) the user found A and C "too similar a model" on many animals, C having been
+  briefed as "A with a tweak", so step 10 now asks for three body plans; (2) "corrections first (leaning X)" is not a
+  pick: deleting the palettes not leaned on made the user ask for them back, twice, and they had to be recovered from
+  the pass-1 builder transcripts because nothing was committed yet; (3) a variant the panel can't reach doesn't exist
+  for the user: the lobo had its three palettes back but only behind `?palette=`, and the user, who picks in the
+  panel, said "I don't see all the colours" until a Colours menu was wired; give every kept switch a panel menu;
+  (4) workflow args must be a valid JSON object, a stray brace made seven launches fail at once (args arrived as a
+  string). Variant passes took 28-50 min and 0.35-0.46 M tokens each, final passes 9-25 min and 0.14-0.33 M.
+  A third batch of ten (2026-10-11: tapir, oso hormiguero, foca, pez linterna, araña, rata, morsa, libélula,
+  cobra, delfín), briefed with C as a third body plan from the start (mountain tapir, tamandua, sea lion, goosefish,
+  orb weaver, kangaroo rat, an upright bellowing walrus, damselfly, king cobra, orca), and chosen in a new chooser
+  page (`public/elegir3/`, git-excluded) with no notes on any. Picks: tapir AA, AB, AC; hormiguero and foca shapes A
+  and B in every palette; linterna and araña all nine (both switches kept as Shape and Colours menus, the cabra's
+  way); rata BA–CC (the toy and the kangaroo rat; the real brown rat's body dropped); morsa CA, CB, CC (the upright
+  walrus); libélula CA, CB, CC (the damselfly); cobra AA, AB, AC; delfín AA, AC. Every animal kept several pairings,
+  and twice the C body plan was the only shape kept. Variant passes took 31–44 min and 0.34–0.45 M tokens each, final
+  passes 5–14 min and 0.12–0.16 M.
+  A fourth batch of ten (2026-10-11: abeja, águila, komodo, quetzal, bobo de patas azules, tlacuache, perezoso,
+  bisonte, caracol, ornitorrinco), C briefed as a close species (bumblebee, harpy eagle, beaded lizard, eared quetzal,
+  frigatebird, mouse opossum, giant ground sloth, muskox, tree snail, echidna), chosen in `public/elegir4/`. Picks:
+  abeja CA (the bumblebee's body in the honeybee's colours); águila AA, CC; komodo AA, AC; quetzal AA; bobo AA, AB,
+  AC; tlacuache AA; perezoso and bisonte shapes A and B in every palette; ornitorrinco all nine with "CX looks like
+  another animal", so the echidna was split into its own animal (`/prototype/equidna`, its three palettes, a dig
+  clip) and the platypus kept A and B; caracol "corrections first: a bum beneath the shell, too long, walks weird" →
+  the shell sat down over a foot about 1.6 shells long, a steady glide, all nine pairings kept for the user's pick.
+  The user asked to spare their machine: `scripts/pinata/slot.mjs` caps shoot.mjs (3), tsc (2) and Node mesh builds
+  (2) machine-wide at nice 10, and shoot.mjs opens at most 4 pages per run (one builder opened 25 WebGL pages at once
+  and hit Chrome's context limit). Ten variant passes ran in ~55–64 min with no slowdown reported; final passes took
+  8–27 min and 0.14–0.24 M tokens. The scratchpad (renders, builder notes) was wiped while the session sat idle for
+  days; keep anything a later pass needs in the repo.
 - **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
   pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
 - The loop's builders never commit; you do (step 11).
@@ -639,6 +818,9 @@ Texture
   turns them into crosses), a seeded scatter with a minimum gap, kept off the rim seam and band edges; spots between
   narrow rings barely fit, so plan the gaps for them. Colours dealt from a short list (`SPOT_COLORS`), each spot the
   colour its nearest neighbours have least, so no colour clumps. Fuchsia reads too dark on charcoal.
+- A collar painted only on the neck and chest parts breaks into patches at the throat (the canguro's alebrije): the
+  head's chin and jaw parts win those cells and paint their own under-jaw colour through it. Paint a ring band over
+  every part it crosses (the canguro's `wholeCollar`), keeping only the nose out.
 - A patch ringed in bands on a curved back (the gorila's saddle): lay its oval in the back's own slope frame and measure
   its side edge round the flank (the skin's turn from the back's up × the back's radius), so the rings keep their
   width. A slice of a 3D ellipsoid, or a normal-angle test alone, smeared the ring down the rump and the flanks.
@@ -705,6 +887,12 @@ Eyes
   at rest, and colour it like the face so the blink reads as skin.
 - Hide a lid (or any part of the eye) with its eye, on the eye's own test, never on a test of its own: the
   cocodrilo's lids had a looser threshold and flickered on and off as the head swung through the walk.
+- Eyes on raised mounds (the hipopótamo's turrets): a round knob for a turret with the eye pushed out of its side read
+  as a ball on a pedestal in every variant, irises rolled up, and the whole knob tile-painted as a blocky patch (the
+  user: "fix the eyes they look bad in all of them"). Make the mound a long low brow blended broadly (k ≈ 0.12) and
+  placed from the eye, so the eye sits flush on its curve along the skin's own normal (its upward tilt capped, ≈ 0.15);
+  give it a level, slightly sleepy lid (cover ≈ 0.2); paint the ring by distance to the eye (≈ 1–2 tile rows), not
+  the whole mound.
 - Try head and eye variants early (a `?variant=` switcher on the route, see the prototype/ajolote-heads branch): for
   the ajolote the user picked a smaller, rounder dome head with small beady eyes set back on its sides toward the
   gills, over big eyes on top or on the face.
@@ -794,6 +982,20 @@ Birds (the gallo)
   the wrist (the hand a hair thinner, tucked under the inner piece, so no seam opens). Band it across the wing like the
   folded plate; bands along the span read as a racing stripe. Undo the body's pitch on the open wing so it stays level
   as the body tips forward, and put flight on the root (lift, path, heading, bank) so the legs go with it.
+- A long neck bent far (the avestruz's peck) on a few neck bones crumples: it pinched thin and kinked where it left
+  the body and the collar band squashed into a sliver (the user: "the neck deforms"). Spread the bend over five or
+  more neck bones with soft blends, hold a collar band on one bone so it stays even, and lower the body on bent legs
+  rather than tipping it far (37° stood the rump up). At a 20° tip the neck no longer reaches bare ground, so the
+  bird pecks a tall tuft.
+- Bare legs in plain colour beside a tiled body read as "too smooth" (the avestruz): paper bare skin too, in its own
+  colour, and give it anatomy (a drumstick into a knobbly hock, scute rows as tile rows down the shank); only nails
+  and bills stay plain.
+- A peacock's train (the pavorreal): flat feather cards, two bones each (root, mid), so the closed train droops to the
+  ground and the open fan stands straight; the ocelli as per-fragment ink in the feather's own coordinates (tile rings
+  crumble); every other feather 0.9 as long, so the eye-spots fall on rings in the open fan; the side feathers rolled
+  outward (up to ~1 rad), so the closed train's eye-spots show from the side. Left open at the user's pick: the display
+  wings swing out as a plate instead of hanging fanned and drooped at the sides, and from behind the fan reads as an
+  olive disc (the real bird shows pale shafts).
 - Wattles hang directly under the lower mandible and ride the jaw; hung off the throat behind the beak they read as a
   J-hook or a bib.
 - A comb blade is thin head-on; a root as wide as the skull makes an onion with a spike. Points tallest in the middle.
@@ -818,7 +1020,18 @@ Jellies (the medusa)
 - Tentacles as crepe streamers (flat ribbons, the piñata's tails) and oral arms as ruffled ribbons read right. Tips
   curled more than about 1.3 rad read as octopus hooks.
 - When the user wants to compare combinations, render a sheet of every shape × palette: they kept three of the nine
-  rather than one, as permanent variants with the panel's `variants` dropdown.
+  rather than one, as permanent variants with the panel's `variants` dropdown. The garza went the same way from the
+  first mix grid (one shape, all three palettes), so a pick from the mix grid may be several cells: pass them to the
+  final pass as a permanent `variant` enum instead of collapsing the palette switch. The mono araña went the same way (one
+  shape in all three palettes), with a decorative extra they liked on one variant (C's crest) kept as an optional
+  switch rather than baked in: build such an extra as its own mesh on its bone so the switch never rebakes.
+
+Growth stages (the jirafa)
+- A baby that grows into the adult: blend every shape number from the toy calf's (age 0) to the adult's (age 1)
+  and build each stage at its real size (`SIZE` on every layout length, blend, pivot and skin radius), never the
+  adult built and scaled down. The mesher's cell, the slit's cells, the ink, the tile rows and the cream line stay
+  absolute; the patch gaps shrink as √SIZE so a calf still gets whole patches. Re-fit the eat and drink by FK per
+  stage. A grow clip preloads every stage's bake for the coat and pops each one in from the last one's height.
 
 Rendering
 - An ivory or white body needs a tinted background (the llama's `#dcebf6`).

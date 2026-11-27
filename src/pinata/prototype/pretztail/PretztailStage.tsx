@@ -7,7 +7,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type Flap, type OutlineFlapSettings, outlineFlaps, riggedFlaps } from '../paper/flaps'
+import { type Flap, type OutlineFlapSettings, disposeRiggedFlaps, outlineFlaps, riggedFlaps } from '../paper/flaps'
 import { type AnimControls, type AnimSpec, SceneStats, advance, useAnimControls } from '../paper/AnimPanel'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type Paper, type TileLook } from '../paper/tileMaterial'
@@ -332,10 +332,7 @@ function FoxModel({
   )
   useEffect(
     () => () => {
-      for (const m of fringe ?? []) {
-        m.geometry.dispose()
-        ;(m.material as THREE.Material).dispose()
-      }
+      if (fringe) disposeRiggedFlaps(fringe)
     },
     [fringe],
   )

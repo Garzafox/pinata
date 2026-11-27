@@ -151,21 +151,26 @@ const rotZ = (a: number): [V3, V3, V3] => [
   [-Math.sin(a), Math.cos(a), 0],
   [0, 0, 1],
 ]
-function nopal(): Built {
+/** where the nopal's four tunas sit on its pads (in the piece's own frame): the park's plot hangs pickable ones there */
+export const NOPAL_TUNAS: V3[] = [
+  [0.33, 1.14, 0.02],
+  [0.18, 1.14, 0.01],
+  [-0.33, 1.14, -0.02],
+  [0.03, 1.21, 0.03],
+]
+/** the nopal, with its tunas grown on (the jardín) or bare (the park's plot, whose tunas are pickups) */
+function nopal(tunas = true): Built {
   const parts: Part[] = [
     ellipsoid('pad', [0, 0.36, 0], [0.27, 0.37, 0.075], 0),
     ellipsoid('pad', [0.24, 0.87, 0.02], [0.2, 0.27, 0.065], 0.05, rotZ(-0.45)),
     ellipsoid('pad', [-0.23, 0.9, -0.02], [0.19, 0.25, 0.065], 0.05, rotZ(0.5)),
     ellipsoid('pad', [0.02, 1.02, 0.03], [0.13, 0.17, 0.055], 0.04, rotZ(0.1)),
-    ellipsoid('tuna', [0.33, 1.14, 0.02], [0.055, 0.075, 0.055], 0.015),
-    ellipsoid('tuna', [0.18, 1.14, 0.01], [0.05, 0.07, 0.05], 0.015),
-    ellipsoid('tuna', [-0.33, 1.14, -0.02], [0.055, 0.075, 0.055], 0.015),
-    ellipsoid('tuna', [0.03, 1.21, 0.03], [0.05, 0.07, 0.05], 0.015),
+    ...(tunas ? NOPAL_TUNAS.map((c, i) => ellipsoid('tuna', c, i % 2 ? [0.05, 0.07, 0.05] : [0.055, 0.075, 0.055], 0.015)) : []),
   ]
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.16]
   const max: V3 = [0.55, 1.32, 0.18]
-  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.018), { error: 0.004, weights: { normal: 4 } })
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.018), { error: 0.008, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, NOPAL_REGIONS, (p) => {
@@ -195,7 +200,7 @@ function comedero(): Built {
   const f = fieldOf(parts)
   const min: V3 = [-0.55, -0.05, -0.32]
   const max: V3 = [0.55, 0.62, 0.32]
-  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.016), { error: 0.004, weights: { normal: 4 } })
+  const geometry = simplifyMesh(surfaceNets(f, min, max, 0.016), { error: 0.008, weights: { normal: 4 } })
   const info: PartInfo = { t: 0, a: 0, r: 0 }
   const vox = 0.02
   const tiles = paint(min, max, vox, FEED_REGIONS, (p) => {
@@ -211,8 +216,8 @@ function comedero(): Built {
 
 // ── the catalogue ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type PropKey = 'maceta' | 'arbol' | 'nopal' | 'comedero'
-const BUILDERS: Record<PropKey, () => Built> = { maceta, arbol, nopal, comedero }
+export type PropKey = 'maceta' | 'arbol' | 'nopal' | 'nopalLiso' | 'comedero'
+const BUILDERS: Record<PropKey, () => Built> = { maceta, arbol, nopal: () => nopal(), nopalLiso: () => nopal(false), comedero }
 const cache = new Map<PropKey, Built>()
 /** the piece, built the first time it's asked for */
 export function prop(key: PropKey): Built {

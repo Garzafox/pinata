@@ -59,6 +59,11 @@ function sourceConstants(dir) {
 
 async function collect() {
   const { chromium } = await import('playwright-core')
+  const { acquire } = await import('./slot.mjs')
+  const { setPriority } = await import('node:os')
+  // one of a few machine-wide shoot slots (slot.mjs), at low priority (Chrome inherits it); `bake` is Node-only
+  await acquire('shoot')
+  setPriority(10)
   const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
   /** key → { name, args, from: [page?view] } */
   const found = new Map()
@@ -79,7 +84,14 @@ async function collect() {
         found.get(key).from.push(`${path}${view ? `?view=${view}` : ''}`)
       })
       p.on('requestfinished', (r) => r.url().includes('/__pinata/bake') && pending--)
-      p.on('requestfailed', (r) => r.url().includes('/__pinata/bake') && (pending--, failed++, console.log('failed', r.url().slice(0, 120))))
+      // a recheck after a hot update that got its 304 comes through as failed (net::ERR_ABORTED): not an error
+      p.on('requestfailed', (r) => {
+        if (!r.url().includes('/__pinata/bake')) return
+        pending--
+        if (r.headers()['if-none-match']) return
+        failed++
+        console.log('failed', r.url().slice(0, 120))
+      })
       await p.goto(url)
       // a page asks for its models as soon as it mounts; the first bake after an edit takes seconds on the server
       const t0 = Date.now()

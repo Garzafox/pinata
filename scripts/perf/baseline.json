@@ -1,0 +1,581 @@
+{
+ "about": "The perf gates' budgets, tolerances, accepted exceptions and recorded baselines. Written by `node scripts/perf/landmarks.mjs --update` (budgets.landmark is read by it; `landmarks` and `provenance.landmarks` are its output) and `views.mjs --update` (`views`, `tolerances.views` and `provenance.views`). Numbers in `landmarks` and `views` are never hand-edited.",
+ "policy": {
+  "timing": "advisory: no gate fails on frame or GPU time; timing is compared only in solo interleaved A/B runs (every shoot slot held)",
+  "hooks": "no pre-commit hook: the shared checkout holds other sessions' half-written files; run the gates before committing",
+  "provenance": "a baseline is valid for the tree in its provenance; re-record on the integrated branch"
+ },
+ "budgets": {
+  "landmark": {
+   "near": {
+    "L": 40000,
+    "N": 15000
+   },
+   "far": 6000,
+   "interior": {
+    "fail": 80000,
+    "warn": 60000
+   },
+   "interiorMeshesWarn": 30,
+   "worstSpotDraws": 2,
+   "source": "docs/pinata-buildings.md §1 (near budget per tier), §3.9 (interiors: 60k triangles, 30 meshes); docs/perf-review-2026-10-15.md, Layer-1 landmark gate"
+  },
+  "park": {
+   "phone-noon": {
+    "triangles": 300000,
+    "calls": 120
+   },
+   "desktop": null,
+   "source": "docs/pinata-buildings.md §3 Performance",
+   "note": "the doc says ~300k triangles / 120 calls / 60 fps on desktop; enforced on phone-noon only until the user confirms desktop (the horno3 view is ~304.7k there)"
+  },
+  "animal": {
+   "triangles": 25000,
+   "calls": 15,
+   "over": 0.1,
+   "source": ".claude/skills/pinata-animal/SKILL.md step 9 (Geometry budget)"
+  }
+ },
+ "tiers": {
+  "horno3": "L",
+  "naveLewis": "L",
+  "arena": "L",
+  "chimeneas": "L",
+  "cintermex": "L",
+  "auditorio": "L",
+  "artes": "L",
+  "papalote": "L",
+  "prieto": "L",
+  "naves": "N",
+  "casaRosa": "N",
+  "salon": "N",
+  "ninos": "N",
+  "pista": "N",
+  "oficinas": "N",
+  "grua": "N",
+  "accesos": "N"
+ },
+ "tierNotes": {
+  "horno3": "no tier line in its blueprint; L: the user's pick of Horno 3 L, the park's hero",
+  "salon": "blueprint says N/L; held to the N budget",
+  "accesos": "blueprint says N/P (~1k triangles a gate); held to the N budget",
+  "ninos": "anatomy says N/L-light; held to the N budget",
+  "oficinas": "anatomy says L by registration but built like an N; held to the N budget",
+  "grua": "anatomy says N/L; held to the N budget",
+  "pista": "no tier stated anywhere; N until the user says otherwise"
+ },
+ "tolerances": {
+  "landmarks": {
+   "triangles": 0,
+   "meshes": 0,
+   "why": "deterministic: md5-identical over 3 runs"
+  },
+  "views": {
+   "desk-noon": {
+    "meadow": {
+     "calls": 2,
+     "triangles": 4057,
+     "mb": 0.05
+    },
+    "naveLewis": {
+     "calls": 2,
+     "triangles": 3654,
+     "mb": 0.05
+    },
+    "lake": {
+     "calls": 2,
+     "triangles": 2881,
+     "mb": 0.05
+    },
+    "grove": {
+     "calls": 2,
+     "triangles": 5269,
+     "mb": 0.05
+    },
+    "cluster": {
+     "calls": 2,
+     "triangles": 4437,
+     "mb": 0.05
+    },
+    "horno3": {
+     "calls": 2,
+     "triangles": 5837,
+     "mb": 0.05
+    },
+    "flyOver": {
+     "calls": 2,
+     "triangles": 2940,
+     "mb": 0.05
+    }
+   },
+   "desk-night": {
+    "meadow": {
+     "calls": 2,
+     "triangles": 4057,
+     "mb": 0.05
+    },
+    "naveLewis": {
+     "calls": 2,
+     "triangles": 4675,
+     "mb": 0.05
+    },
+    "lake": {
+     "calls": 2,
+     "triangles": 3295,
+     "mb": 0.05
+    },
+    "grove": {
+     "calls": 2,
+     "triangles": 5311,
+     "mb": 0.05
+    },
+    "cluster": {
+     "calls": 2,
+     "triangles": 4437,
+     "mb": 0.05
+    },
+    "horno3": {
+     "calls": 2,
+     "triangles": 6400,
+     "mb": 0.05
+    },
+    "flyOver": {
+     "calls": 2,
+     "triangles": 2940,
+     "mb": 0.05
+    }
+   },
+   "phone-noon": {
+    "meadow": {
+     "calls": 2,
+     "triangles": 2929,
+     "mb": 0.05
+    },
+    "naveLewis": {
+     "calls": 2,
+     "triangles": 2491,
+     "mb": 0.05
+    },
+    "lake": {
+     "calls": 2,
+     "triangles": 2539,
+     "mb": 0.05
+    },
+    "grove": {
+     "calls": 2,
+     "triangles": 4790,
+     "mb": 0.05
+    },
+    "cluster": {
+     "calls": 2,
+     "triangles": 4057,
+     "mb": 0.05
+    },
+    "horno3": {
+     "calls": 2,
+     "triangles": 4607,
+     "mb": 0.05
+    }
+   }
+  }
+ },
+ "accepted": [
+  {
+   "id": "horno3-whole-desktop",
+   "gate": "views",
+   "profiles": [
+    "desk-noon",
+    "desk-night"
+   ],
+   "view": "horno3",
+   "what": "Horno 3 stands whole on desktop (LandmarkDef.whole), near at every distance; its view is ~304.7k triangles on desktop, over the doc's desktop 300k if the user adopts it.",
+   "why": "the user's choice for the park's hero",
+   "since": "2026-10-15"
+  },
+  {
+   "id": "cintermex-interior",
+   "gate": "landmarks",
+   "key": "cintermex",
+   "metric": "interior",
+   "what": "Cintermex's interior is 68.5k triangles, over the 60k warning.",
+   "why": "the user's accepted real-scale stretch",
+   "since": "2026-10-15"
+  },
+  {
+   "id": "night-calls",
+   "gate": "views",
+   "profile": "desk-night",
+   "allow": {
+    "calls": 6
+   },
+   "over": "desk-noon",
+   "what": "The night views draw up to 6 calls more than the same view at noon.",
+   "why": "night lighting C: its lamps, string lights and light pool",
+   "since": "2026-10-15"
+  },
+  {
+   "id": "night-calls-naveLewis",
+   "gate": "views",
+   "profile": "desk-night",
+   "view": "naveLewis",
+   "allow": {
+    "calls": 11
+   },
+   "over": "desk-noon",
+   "what": "The Nave Lewis view at night draws 9 calls and ~51k triangles more than at noon.",
+   "why": "measured at the 4 m view: trees +7 draws, horizon +2, 25 full trees in 9 draws against 4 in 2 at noon; the cause is probably the tree judge centring its casting patch on the camera when there is no sun (from reading judgeTrees in parque/impostorTrees.tsx, not isolated)",
+   "pending": "filed as #118 (a fix, not an allowance): the tree judge promotes 25 full trees at night without a sun; delete this entry and re-record when the fix lands",
+   "since": "2026-10-16"
+  }
+ ],
+ "provenance": {
+  "landmarks": {
+   "commit": "03cfbf0e323f3760af97273ad768156955cf9607",
+   "dirty": 0,
+   "date": "2026-10-18",
+   "node": "v26.4.0",
+   "esbuild": "0.27.0"
+  },
+  "views": {
+   "commit": "03cfbf0e323f3760af97273ad768156955cf9607",
+   "src": "3d4366d18ddf591d3b6cc1a8d6d669b773839bd3",
+   "dirty": 0,
+   "base": "http://localhost:3247",
+   "runs": 3,
+   "chrome": "155.0.8059.84",
+   "viewports": {
+    "desk-noon": "1280×800@2x",
+    "desk-night": "1280×800@2x",
+    "phone-noon": "393×852@3x"
+   },
+   "date": "2026-10-18"
+  }
+ },
+ "landmarks": {
+  "buildings": {
+   "horno3": {
+    "near": {
+     "triangles": 31479,
+     "meshes": 3
+    },
+    "far": 4079
+   },
+   "naveLewis": {
+    "near": {
+     "triangles": 15406,
+     "meshes": 12
+    },
+    "far": 4536
+   },
+   "arena": {
+    "near": {
+     "triangles": 6014,
+     "meshes": 14
+    },
+    "far": 1364
+   },
+   "chimeneas": {
+    "near": {
+     "triangles": 28154,
+     "meshes": 1
+    },
+    "far": 4042
+   },
+   "cintermex": {
+    "near": {
+     "triangles": 22555,
+     "meshes": 13
+    },
+    "far": 4200
+   },
+   "auditorio": {
+    "near": {
+     "triangles": 3416,
+     "meshes": 9
+    },
+    "far": 1762
+   },
+   "artes": {
+    "near": {
+     "triangles": 5066,
+     "meshes": 12
+    },
+    "far": 730
+   },
+   "papalote": {
+    "near": {
+     "triangles": 7364,
+     "meshes": 10
+    },
+    "far": 999
+   },
+   "prieto": {
+    "near": {
+     "triangles": 4552,
+     "meshes": 9
+    },
+    "far": 599
+   },
+   "naves": {
+    "near": {
+     "triangles": 6977,
+     "meshes": 8
+    },
+    "far": 936
+   },
+   "casaRosa": {
+    "near": {
+     "triangles": 7702,
+     "meshes": 7
+    },
+    "far": 424
+   },
+   "ninos": {
+    "near": {
+     "triangles": 3709,
+     "meshes": 8
+    },
+    "far": 345
+   },
+   "pista": {
+    "near": {
+     "triangles": 2756,
+     "meshes": 8
+    },
+    "far": 824
+   },
+   "oficinas": {
+    "near": {
+     "triangles": 5430,
+     "meshes": 4
+    },
+    "far": 1160
+   },
+   "salon": {
+    "near": {
+     "triangles": 2570,
+     "meshes": 13
+    },
+    "far": 823
+   },
+   "grua": {
+    "near": {
+     "triangles": 10958,
+     "meshes": 4
+    },
+    "far": 964
+   },
+   "accesos": {
+    "near": {
+     "triangles": 11742,
+     "meshes": 6
+    },
+    "far": 4372
+   }
+  },
+  "interiors": {
+   "arena": {
+    "triangles": 49818,
+    "meshes": 13,
+    "doors": 4
+   },
+   "artes": {
+    "triangles": 37068,
+    "meshes": 20,
+    "doors": 2
+   },
+   "auditorio": {
+    "triangles": 51396,
+    "meshes": 16,
+    "doors": 2
+   },
+   "cintermex": {
+    "triangles": 68489,
+    "meshes": 20,
+    "doors": 2
+   },
+   "horno3": {
+    "triangles": 33091,
+    "meshes": 22,
+    "doors": 4
+   },
+   "naveLewis": {
+    "triangles": 43388,
+    "meshes": 17,
+    "doors": 7
+   },
+   "papalote": {
+    "triangles": 55250,
+    "meshes": 27,
+    "doors": 2
+   },
+   "prieto": {
+    "triangles": 40041,
+    "meshes": 20,
+    "doors": 2
+   }
+  },
+  "worst": {
+   "desktop": {
+    "at": [
+     10,
+     520
+    ],
+    "draws": 129
+   },
+   "phone": {
+    "at": [
+     10,
+     520
+    ],
+    "draws": 129
+   }
+  },
+  "spots": {
+   "cluster": {
+    "at": [
+     10,
+     510
+    ],
+    "desktop": 127,
+    "phone": 127
+   },
+   "horno3": {
+    "at": [
+     150,
+     470
+    ],
+    "desktop": 88,
+    "phone": 88
+   }
+  }
+ },
+ "views": {
+  "desk-noon": {
+   "meadow": {
+    "calls": 78,
+    "triangles": 202801,
+    "mb": 153.2,
+    "settled": true
+   },
+   "naveLewis": {
+    "calls": 65,
+    "triangles": 182696,
+    "mb": 153.6,
+    "settled": true
+   },
+   "lake": {
+    "calls": 48,
+    "triangles": 144004,
+    "mb": 155.3,
+    "settled": true
+   },
+   "grove": {
+    "calls": 55,
+    "triangles": 263438,
+    "mb": 158.7,
+    "settled": true
+   },
+   "cluster": {
+    "calls": 82,
+    "triangles": 221834,
+    "mb": 175.8,
+    "settled": true
+   },
+   "horno3": {
+    "calls": 57,
+    "triangles": 291819,
+    "mb": 177.6,
+    "settled": true
+   },
+   "flyOver": {
+    "calls": 46,
+    "triangles": 146980,
+    "mb": 178,
+    "settled": true
+   }
+  },
+  "desk-night": {
+   "meadow": {
+    "calls": 81,
+    "triangles": 202803,
+    "mb": 153.6,
+    "settled": true
+   },
+   "naveLewis": {
+    "calls": 76,
+    "triangles": 233731,
+    "mb": 154,
+    "settled": true
+   },
+   "lake": {
+    "calls": 53,
+    "triangles": 164709,
+    "mb": 155.1,
+    "settled": true
+   },
+   "grove": {
+    "calls": 59,
+    "triangles": 265549,
+    "mb": 159.1,
+    "settled": true
+   },
+   "cluster": {
+    "calls": 85,
+    "triangles": 221836,
+    "mb": 175.5,
+    "settled": true
+   },
+   "horno3": {
+    "calls": 60,
+    "triangles": 319999,
+    "mb": 178,
+    "settled": true
+   },
+   "flyOver": {
+    "calls": 50,
+    "triangles": 146982,
+    "mb": 178.3,
+    "settled": true
+   }
+  },
+  "phone-noon": {
+   "meadow": {
+    "calls": 65,
+    "triangles": 146408,
+    "mb": 487.9,
+    "settled": true
+   },
+   "naveLewis": {
+    "calls": 51,
+    "triangles": 124529,
+    "mb": 487.9,
+    "settled": true
+   },
+   "lake": {
+    "calls": 43,
+    "triangles": 126907,
+    "mb": 487.9,
+    "settled": true
+   },
+   "grove": {
+    "calls": 52,
+    "triangles": 239489,
+    "mb": 492.6,
+    "settled": true
+   },
+   "cluster": {
+    "calls": 71,
+    "triangles": 202807,
+    "mb": 510.7,
+    "settled": false
+   },
+   "horno3": {
+    "calls": 50,
+    "triangles": 230310,
+    "mb": 513.6,
+    "settled": true
+   }
+  }
+ }
+}

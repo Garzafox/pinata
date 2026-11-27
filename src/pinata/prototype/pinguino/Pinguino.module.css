@@ -1,0 +1,5 @@
+/* PROTOTYPE — el pingüino page (see PinguinoStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}

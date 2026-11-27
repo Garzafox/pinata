@@ -19,8 +19,7 @@
   max-width: calc(100vw - 24px);
   padding: 6px;
   border-radius: 12px;
-  background: rgb(43 29 22 / 0.82);
-  backdrop-filter: blur(6px);
+  background: rgb(43 29 22 / 0.93);
 }
 
 .slot {
@@ -64,8 +63,7 @@
   padding: 10px 12px;
   border: 1px solid rgb(43 29 22 / 0.14);
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.9);
-  backdrop-filter: blur(8px);
+  background: rgb(255 255 255 / 0.94);
   box-shadow: 0 6px 24px rgb(43 29 22 / 0.12);
   color: #2b1d16;
   font: 500 12px/1.35 system-ui, sans-serif;

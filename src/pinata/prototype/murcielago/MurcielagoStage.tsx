@@ -12,7 +12,7 @@ import { Canvas, createPortal, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { Eye, type EyeStyle } from '../paper/Eye'
-import { type OutlineFlapSettings, riggedFlaps } from '../paper/flaps'
+import { type OutlineFlapSettings, disposeRiggedFlaps, riggedFlaps } from '../paper/flaps'
 import type { V3 } from '../paper/sdf'
 import { RELIEF, tileMaterial, type TileLook } from '../paper/tileMaterial'
 import { type PaperMode, type StripLook, stripPaper, withKnobs } from '../paper/stripPaper'
@@ -420,10 +420,7 @@ function MurcielagoModel({
     group.add(body, ...wings, ...flapMeshes)
     const dispose = () => {
       skin.dispose()
-      for (const fm of flapMeshes) {
-        fm.geometry.dispose()
-        ;(fm.material as THREE.Material).dispose()
-      }
+      disposeRiggedFlaps(flapMeshes)
       tongue.geometry.dispose()
       for (const c of canines) c.geometry.dispose()
       for (const mm of mouthMats) mm.dispose()

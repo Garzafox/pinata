@@ -23,6 +23,10 @@ export interface Part {
   info(x: number, y: number, z: number, out: PartInfo): void
 }
 
+// Math.hypot guards against overflow and underflow and is several times slower in V8; these fields never come near those ranges
+export const hypot3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z)
+export const hypot2 = (x: number, y: number) => Math.sqrt(x * x + y * y)
+
 export const smin = (a: number, b: number, k: number) => {
   if (k <= 0) return Math.min(a, b)
   const h = Math.max(k - Math.abs(a - b), 0) / k
@@ -150,26 +154,35 @@ export function tube(name: string, pts: V3[], radii: number[], k: number, front:
 /** An ellipsoid with radii r along the given orthonormal axes. PartInfo.t runs along its first axis. */
 export function ellipsoid(name: string, c: V3, r: V3, k: number, axes: [V3, V3, V3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]): Part {
   const [ex, ey, ez] = axes
-  const local = (x: number, y: number, z: number): V3 => {
-    const dx = x - c[0]
-    const dy = y - c[1]
-    const dz = z - c[2]
-    return [dx * ex[0] + dy * ex[1] + dz * ex[2], dx * ey[0] + dy * ey[1] + dz * ey[2], dx * ez[0] + dy * ez[1] + dz * ez[2]]
-  }
+  const [rx, ry, rz] = r
+  const [rx2, ry2, rz2] = [rx * rx, ry * ry, rz * rz]
+  const minR = Math.min(...r)
+  // dist runs per sample, so it takes the point into the ellipsoid's frame inline rather than allocate a V3. Its Math.hypot calls
+  // stay: hypot3 differs from them by an ulp, which moves surface-net vertices (conejo gains three)
   return {
     name,
     k,
     bc: c,
     br: Math.max(...r),
     dist(x, y, z) {
-      const [lx, ly, lz] = local(x, y, z)
-      const k0 = Math.hypot(lx / r[0], ly / r[1], lz / r[2])
-      const k1 = Math.hypot(lx / (r[0] * r[0]), ly / (r[1] * r[1]), lz / (r[2] * r[2]))
-      return k1 < 1e-9 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1
+      const dx = x - c[0]
+      const dy = y - c[1]
+      const dz = z - c[2]
+      const lx = dx * ex[0] + dy * ex[1] + dz * ex[2]
+      const ly = dx * ey[0] + dy * ey[1] + dz * ey[2]
+      const lz = dx * ez[0] + dy * ez[1] + dz * ez[2]
+      const k0 = Math.hypot(lx / rx, ly / ry, lz / rz)
+      const k1 = Math.hypot(lx / rx2, ly / ry2, lz / rz2)
+      return k1 < 1e-9 ? -minR : (k0 * (k0 - 1)) / k1
     },
     info(x, y, z, out) {
-      const [lx, ly, lz] = local(x, y, z)
-      out.t = (lx / r[0] + 1) / 2
+      const dx = x - c[0]
+      const dy = y - c[1]
+      const dz = z - c[2]
+      const lx = dx * ex[0] + dy * ex[1] + dz * ex[2]
+      const ly = dx * ey[0] + dy * ey[1] + dz * ey[2]
+      const lz = dx * ez[0] + dy * ez[1] + dz * ez[2]
+      out.t = (lx / rx + 1) / 2
       out.a = Math.atan2(lz, ly)
       out.r = Math.hypot(ly, lz)
     },
@@ -211,7 +224,7 @@ export function fieldOf(parts: Part[]): Field {
   return (x, y, z) => {
     let d = 1e9
     for (const p of parts) {
-      const lb = Math.hypot(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br
+      const lb = hypot3(x - p.bc[0], y - p.bc[1], z - p.bc[2]) - p.br
       if (lb > d + p.k) continue
       d = smin(d, p.dist(x, y, z), p.k)
     }
@@ -223,6 +236,7 @@ export function gradient(f: Field, x: number, y: number, z: number, e = 0.004): 
   const gx = f(x + e, y, z) - f(x - e, y, z)
   const gy = f(x, y + e, z) - f(x, y - e, z)
   const gz = f(x, y, z + e) - f(x, y, z - e)
+  // Math.hypot, not hypot3: the ulp it saves on the normal flips paint regions (carnero 109 tile voxels, burro 18)
   const l = Math.hypot(gx, gy, gz) || 1
   return [gx / l, gy / l, gz / l]
 }

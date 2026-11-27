@@ -1,6 +1,7 @@
 // PROTOTYPE — grass tufts (the jardín's seven-blade paper tuft) in a 36 m window round the gardener, one per 1.6 m cell
 // wherever the ground is grass: none on paving, water, the city, the plot's pond or dug soil, and fewer under trees.
-// Each cell's tuft is fixed by the cell (a hash), so as the window moves with the gardener (every 6 m) tufts stay put.
+// Each cell's tuft is fixed by the cell (a hash), so as the window moves with the gardener (every 6 m) tufts stay put;
+// they're laid again when `version` changes (the garden edited: dug, sown, built on).
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -18,11 +19,14 @@ export function ParkGrass({
   focus,
   groundAt,
   bare,
+  version,
 }: {
   focus: THREE.Vector3
   groundAt: (x: number, z: number) => number
   /** no tuft here (a hash in 0–1 is passed, to thin tufts out by chance) */
   bare: (x: number, z: number, chance: number) => boolean
+  /** changes when the ground or what stands on it does (the garden edited): the tufts are laid again */
+  version?: () => number
 }) {
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(tuftGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), SIDE * SIDE)
@@ -51,7 +55,7 @@ export function ParkGrass({
   useFrame(() => {
     const cx = Math.round(focus.x / 6) * 6
     const cz = Math.round(focus.z / 6) * 6
-    const key = `${cx},${cz}`
+    const key = `${cx},${cz},${version?.() ?? 0}`
     if (key === at.current) return
     at.current = key
     let n = 0

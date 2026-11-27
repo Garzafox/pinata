@@ -10,6 +10,9 @@ src/paraglide
 public/pinata
 .claude/*
 !.claude/skills/
+!.claude/agents/
+# Codex's import sync copies .claude/skills here per checkout; .claude/skills is the source
+.agents/
 # the guard for `main` (see CLAUDE.md) travels with the repo
 !.claude/settings.json
 !.claude/hooks/

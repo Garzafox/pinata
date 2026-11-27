@@ -1,0 +1,301 @@
+/* PROTOTYPE — the nav drawer on every /prototype page (a tab on the left edge, where no page puts its own UI) and the
+   /prototype hub. Above every page's panels. */
+.tab {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: 1000;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: rgb(26 10 31 / 0.88);
+  color: var(--hueso);
+  font: 600 15px system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+.tab:hover,
+.tab[aria-expanded='true'] {
+  background: var(--rosa);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1002;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, 88vw);
+  background: var(--tinta);
+  color: var(--hueso);
+  font: 13px/1.35 system-ui, sans-serif;
+  box-shadow: 8px 0 40px rgb(0 0 0 / 0.45);
+  transform: translateX(-105%);
+  transition: transform 0.18s ease-out;
+}
+
+.drawer[data-open='true'] {
+  transform: none;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 4px 16px;
+}
+
+.hub {
+  color: var(--hueso);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.hub:hover {
+  color: var(--jaguar);
+}
+
+.drawer .body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 12px 24px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgb(251 238 243 / 0.18);
+  border-radius: 8px;
+  background: rgb(251 238 243 / 0.06);
+  color: inherit;
+  font: inherit;
+}
+
+.search:focus {
+  outline: 2px solid var(--rosa);
+  outline-offset: 0;
+}
+
+.here {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgb(228 0 124 / 0.14);
+}
+
+.hereText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hereLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.hereActions,
+.naming {
+  display: flex;
+  gap: 6px;
+}
+
+.hereActions button,
+.naming button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hueso);
+  color: var(--tinta);
+  font: 600 12px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.hereActions button:hover,
+.naming button:hover {
+  background: var(--jaguar);
+}
+
+.naming input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid rgb(251 238 243 / 0.3);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.heading {
+  margin: 0 0 6px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.list,
+.grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 2px;
+}
+
+.place,
+.url {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.place:hover,
+.url:hover {
+  background: rgb(251 238 243 / 0.08);
+}
+
+.place[aria-current='page'] {
+  background: var(--rosa);
+  color: #fff;
+}
+
+.name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note,
+.params {
+  font-size: 11px;
+  opacity: 0.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.params {
+  font-family: ui-monospace, monospace;
+}
+
+.urlRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.urlRow .url {
+  flex: 1;
+}
+
+.icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.icon:hover {
+  opacity: 1;
+  background: rgb(251 238 243 / 0.1);
+}
+
+.empty {
+  margin: 0 4px;
+  opacity: 0.6;
+}
+
+/* the /prototype hub: the same list as a page */
+.page {
+  min-height: 100vh;
+  padding: 32px 16px 64px;
+  background: var(--tinta);
+  color: var(--hueso);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.pageInner {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.title {
+  margin: 0 0 4px;
+  font: 400 32px 'Alfa Slab One', serif;
+  color: var(--rosa);
+}
+
+.lede {
+  margin: 0 0 20px;
+  opacity: 0.7;
+}
+
+.page .grid {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+.page .list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}

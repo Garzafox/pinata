@@ -21,7 +21,7 @@ The steps, in order:
 10. [Review rounds](#10-review-rounds)
 11. [Commit](#11-commit)
 
-Then: [pitfalls](#pitfalls) and a [checklist](#checklist).
+Then: [pitfalls](#pitfalls) and a [checklist](#checklist). Skin tone and faces: [lessons from the Viva Piñata models](#lessons-from-the-viva-piñata-models).
 
 ## The look, in one paragraph
 
@@ -38,6 +38,89 @@ mouth; the huipil's embroidery; the jute fringe round the back of the jaguar mas
 sleeves move with them. What was rejected: the mosaic on people; a busy mask (many spots, many colours); glossy
 lacquer on wood; a tin can in three lacquer colours; a lumpy papier-mâché gourd ("amateurish"); a boxy chest; a
 smooth ball of hair; a coiled bun; thin ears; thin boots; fused toes.
+
+## Lessons from the Viva Piñata models
+
+Skin tone and face shape have been our weakest results, so we studied the game's own models (the OBJ rips in
+`docs/reference/humans/VP/3D`). Leafos is rigged on the shared skeleton in `/prototype/gente`:
+
+- `?variant=leafos` is the game's model.
+- `?variant=leafosBare` (`gente/leafos/bare.ts`) is her with no mask or clothes, settled over seven rounds of review.
+  Only her lower face (lips, chin, jaw, cheeks) and her lower legs and feet are the game's; the rest is built. Built
+  from scratch, every chin, jaw and cheek looked wrong, and so did the feet.
+
+What those rounds taught, for any head built on a real face or modelled from scratch:
+
+- **Join real and built parts as one surface.** Her mesh pieces are closed across their open edges, made distance
+  fields (`gente/leafos/meshField.ts`) and joined to the built parts in one smooth union, meshed once. Separate meshes
+  showed every join as a lip or a crease. A built part must not pad the real one: the skull cut off above her jaw (in
+  front only, or it steps at the nape), the neck ending inside hers.
+- **Real parts only where they were meant to show.** Her shin above the trousers' hem is a straight stick; used from
+  the knee it looked wrong, used from the hem down it's right.
+- **Eyes sit in a flat face.** A ball of skin round each eyeball reads as balls wrapped in skin. Use one flat plate
+  across both eyes, fill the hollow out to each temple, keep the lids to the front half of the ball and blend them in,
+  and give the lower lid a rise toward the outer corner (a notch of bare eyeball showed there).
+- **Trim the head to the face's outline.** From the front the head is a circle from the crown to about the mouth; the
+  ears and the temples' and cheeks' sides outside it read as bulk. Below eye level, taper along the jaw rather than
+  following the circle into the cheeks; leave the chin alone.
+- **Brows and lash lines are geometry, not paint.** Colour painted per vertex (or carved as ridges and coloured)
+  came out ragged at the edges; flattened tapered tubes laid on the skin are crisp.
+- **Eyes are textured, not painted per vertex.** An iris painted per vertex steps like pixels; uvs running out from
+  the eye's front with a small iris texture give a true circle.
+- **Lips: full strength, crisp edge, not smoothed.** Smoothing that cleaned up the face flattened the lips, and
+  colour softened toward the skin washed them out beside the game's. Colour before the mesh is thinned, and tell the
+  thinning to keep the colour, or big triangles smear the lip paint at the corners.
+- **Smooth where the grid samples a low-poly mesh** (her face and feet), but not the toes much, or they melt together.
+
+All measurements below are in OBJ units; ×0.035 gives kit units.
+
+**The game never builds a whole face.** All eight models wear a full-head mask, helmet or hat-head. There is no skin
+above the lips, and nothing under the clothes: the clothes and mask are the body's surface. Leafos is the only one who
+shows any face, and only its lower third.
+
+- **What shows:** lips, a small receding chin, and a jaw that narrows from the face's full width (7.5 at the mask's
+  edge) to a point, so the face is V-shaped.
+- **What the mask covers:** the nose, brows and cheekbones, which are the hardest parts to get right.
+- **Eyes:** big separate glossy balls set in the mask's holes. Each is 3.2 across, 43% of the face's width. Their
+  centres are 4.4 apart and only 2.5 above the mouth. A dark liner painted on the mask rings each hole.
+
+So for our figures: cover the difficult planes with the mask, show only the mouth and chin, and make the eyes large
+separate pieces in a dark rim. Don't sculpt a whole face under the mask.
+
+**Skin is one flat colour, lit.** Every skin texel on Leafos is `#ffe4c0`. There is no painted shading, blush or
+gradient; the only painted feature is the lips (`#d6866b`). The other models are the same flat fills, with at most two
+or three close shades. Compared with ours (CIE L\* / chroma):
+
+| | lightness L\* | chroma | hue |
+|---|---|---|---|
+| VP: Leafos `#ffe4c0`, Fannie `#ffc892`, Ivor `#f8b093`, Diggerling `#f0b39b`, Arfur `#ecab82`, Weedling `#c3a999`, Bart `#c09885` | 66–92 (median 78) | 14–37 (median 28) | 48–79 |
+| Ours: `#a86b45` (humano A, mariachi, alebrijero, viejito), `#c58a5e`, `#c68a5e`, `#c98b62`, `#c89478`, `#b27a50`, `#9a6444`, `#8d5a3b`, `#8a573a` | 42–66 (median 56) | 28–37 (median 36) | 55–62 |
+
+Ours are about 20 L\* darker at the same or higher chroma, all at one orange hue. That reads as terracotta rather
+than skin under the stage's warm lights. Dark skin is right for many of our characters. The lesson is not to make
+everyone light, but:
+
+- **Keep chroma low for the lightness.** VP never goes past about 37, and its darker tones (Bart, Weedling) sit at
+  14–20. A mid-brown at L\* 50 wants chroma nearer 20–25 than 37.
+- **Vary the hue.** Spread across characters, from pinkish (about 48–52) to yellowish (about 70–79), instead of a
+  single orange.
+- **Paint the lips a step darker and redder than the skin,** and nothing else.
+
+**Proportions: big ends, thin links.**
+
+| | Leafos (OBJ units) | ratio to her shoulder height (31) | our kit (kit units) | ratio to shoulder height (1.2) |
+|---|---|---|---|---|
+| Shoulder width | 11 | 0.35 | 0.36 | 0.30 |
+| Waist width | 4.5 | 0.15 | about 0.31 | about 0.26 |
+| Neck width | 2.4–3 | about 0.09 | about 0.10 | about 0.08 |
+| Shoulder to wrist | 11.3 | 0.36 | about 0.46 | about 0.38 |
+| Wrist to fingertip | 6.1 | 0.20 | about 0.16 | about 0.13 |
+| Crotch height | 17.8 | 0.57 | about 0.70 | about 0.58 |
+| Foot length | about 7.9 | 0.25 | | |
+
+Her waist is 0.41 of her shoulder width; ours is about 0.86, nearly straight. Her hands are about half as big again as
+ours, relative to size. Leg and arm lengths match ours. The game's cartoon comes from big heads, hands and feet joined
+by thin necks, waists and limbs, not from different limb lengths.
 
 ## 0. Setup
 

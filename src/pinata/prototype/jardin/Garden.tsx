@@ -7,17 +7,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { Line, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { DebugHandle, Hint, Horizon, Lights, Wanderer, useHotkeys } from './common'
+import { DebugHandle, Hint, Horizon, Lights, Wanderer, Water, useHotkeys } from './common'
 import { Follow, Gardener, newGardener } from './gardener'
 import { Grass } from './grass'
 import { type FlatKey, type GroundLook, PATTERNS, groundLook, leafMaterial } from './leafGround'
 import { BenchDriver, type BenchRow } from './bench'
+import { CompileGate, CompileLine } from '../parque/CompileGate'
 import { PerfPanel, PerfProbe, usePerf } from './perf'
 import { BlobShadows, type Quality, Resolution, ShadowMap, defaultQuality, isPhone } from './quality'
-import { GROW_S, Pieces, type Placed, growthOf, tileCentre } from './pieces'
+import { EditMarks, ToolButtons, editTools, usePlotEditor, usePlotState } from './editor'
+import { GROW_S, Pieces, growthOf, tileCentre } from './pieces'
 import { type PropKey, prop } from './props'
 import { skirtGeometry } from './skirt'
-import { type Brush, Heightfield, PLOT, WATER, inPlot } from './terrain'
+import { Heightfield, PLOT, WATER } from './terrain'
+import { GardenPlot } from '../mundo/garden'
 import { Confetti, useConfetti } from './confetti'
 import { type Facts, readGarden } from './facts'
 import { SPECIES, met } from './species'
@@ -27,40 +30,22 @@ import { type Phase, Visitor } from './visitors'
 import s from './Jardin.module.css'
 
 const HALF = PLOT / 2
-const BRUSH_R = 1.4
-
-type Tool = { kind: 'piece'; key: PropKey } | { kind: 'brush'; brush: Brush } | { kind: 'remove' }
-const TOOLS: { key: string; label: string; color: string; tool: Tool }[] = [
-  { key: '1', label: 'Cempasúchil', color: '#f28c1b', tool: { kind: 'piece', key: 'maceta' } },
-  { key: '2', label: 'Árbol', color: '#3f9a45', tool: { kind: 'piece', key: 'arbol' } },
-  { key: '3', label: 'Nopal', color: '#63ab4b', tool: { kind: 'piece', key: 'nopal' } },
-  { key: '4', label: 'Comedero', color: '#a8733f', tool: { kind: 'piece', key: 'comedero' } },
-  { key: 'e', label: 'Elevar', color: '#a3cf6a', tool: { kind: 'brush', brush: 'raise' } },
-  { key: 'q', label: 'Excavar', color: '#3aa0d8', tool: { kind: 'brush', brush: 'dig' } },
-  { key: 'f', label: 'Aplanar', color: '#dcb97c', tool: { kind: 'brush', brush: 'flatten' } },
-  { key: 'g', label: 'Suavizar', color: '#c9a2b4', tool: { kind: 'brush', brush: 'smooth' } },
-  { key: 't', label: 'Tierra', color: '#7b5636', tool: { kind: 'brush', brush: 'tierra' } },
-  { key: 'c', label: 'Cantera', color: '#d9b98f', tool: { kind: 'brush', brush: 'cantera' } },
-  { key: 'x', label: 'Quitar', color: '#d9412b', tool: { kind: 'remove' } },
-]
+const TOOLS = editTools()
 
 // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * The camera's controls, made for phones: while a drag or pinch is actually moving the camera, the scene stops
  * raycasting every finger movement against the ground (and re-rendering the page each time the tile under it changes),
- * and the canvas drops its resolution (with <Resolution>), sharpening again as soon as it stops. Only a camera the
- * player is moving (a drag, a pinch, and its easing out) drops it: the camera following the gardener changes every
- * frame, and with OrbitControls' own `regress` a walk kept the garden blurred the whole way. A tap that doesn't move the
- * camera still reaches the scene, so tap-to-place works.
+ * and the canvas drops its resolution (<Resolution> listens to these controls), sharpening again as soon as it stops.
+ * Only a camera the player is moving (a drag, a pinch, and its easing out) drops it: the camera following the gardener
+ * changes every frame, and with OrbitControls' own `regress` a walk kept the garden blurred the whole way. A tap that
+ * doesn't move the camera still reaches the scene, so tap-to-place works.
  */
 function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } | null> }) {
   const setEvents = useThree((st) => st.setEvents)
-  const regress = useThree((st) => st.performance.regress)
   const dragging = useRef(false)
   const muted = useRef(false)
-  /** when the player last let go (the camera eases on a little after) */
-  const released = useRef(-Infinity)
   return (
     <OrbitControls
       ref={controls as never}
@@ -73,7 +58,6 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       dampingFactor={0.15}
       onStart={() => void (dragging.current = true)}
       onChange={() => {
-        if (dragging.current || performance.now() - released.current < 400) regress()
         if (dragging.current && !muted.current) {
           muted.current = true
           setEvents({ enabled: false })
@@ -81,7 +65,6 @@ function Camera({ controls }: { controls: React.RefObject<{ enabled: boolean } |
       }}
       onEnd={() => {
         dragging.current = false
-        released.current = performance.now()
         if (muted.current) {
           muted.current = false
           setEvents({ enabled: true })
@@ -100,117 +83,15 @@ function smoothEdges() {
   return aa === '1' ? true : aa === '0' ? false : !isPhone()
 }
 
-/** where a ray from the camera meets the ground: stepped along until it's below the ground, then narrowed down (no
- * triangles tested, unlike a raycast against the mesh) */
-function groundHit(field: Heightfield, ray: THREE.Ray): THREE.Vector3 | null {
-  const p = new THREE.Vector3()
-  const below = (t: number) => {
-    ray.at(t, p)
-    return p.y <= field.at(p.x, p.z)
-  }
-  let prev = 0
-  for (let t = 0.5; t < 150; t += 0.5) {
-    if (!below(t)) {
-      prev = t
-      continue
-    }
-    let lo = prev
-    let hi = t
-    for (let k = 0; k < 10; k++) {
-      const mid = (lo + hi) / 2
-      if (below(mid)) hi = mid
-      else lo = mid
-    }
-    ray.at(hi, p)
-    return p
-  }
-  return null
-}
-
-/**
- * Sculpts under the held brush every frame and draws the brush's ring. During a stroke the scene's own pointer events
- * are off (no raycast of the ground's triangles, or of every piece's, per finger movement): the brush follows the
- * pointer by `groundHit` instead. The heights change every frame; the mesh is sent to the GPU at most 30 times a
- * second (see Heightfield.flush), and once more when the stroke ends.
- */
-function Sculptor({
-  field,
-  brush,
-  ring,
-  sim,
-}: {
-  field: Heightfield
-  brush: React.RefObject<{ on: boolean; kind: Brush | null; x: number; z: number; show: boolean }>
-  ring: React.RefObject<THREE.Mesh | null>
-  /** the benchmark's sculpting phase: a brush held and circled, raising then digging */
-  sim: React.RefObject<boolean>
-}) {
-  const camera = useThree((st) => st.camera)
-  const setEvents = useThree((st) => st.setEvents)
-  const canvas = useThree((st) => st.gl.domElement)
-  const simT = useRef(0)
-  const sinceFlush = useRef(0)
-  const stroking = useRef(false)
-  const pointer = useRef<{ x: number; y: number } | null>(null)
-  const ray = useMemo(() => new THREE.Raycaster(), [])
-  const ndc = useMemo(() => new THREE.Vector2(), [])
-  useEffect(() => {
-    const move = (e: PointerEvent) => void (pointer.current = { x: e.clientX, y: e.clientY })
-    addEventListener('pointermove', move)
-    addEventListener('pointerdown', move)
-    return () => {
-      removeEventListener('pointermove', move)
-      removeEventListener('pointerdown', move)
-    }
-  }, [])
-  useFrame((_, raw) => {
-    const dt = Math.min(raw, 0.05)
-    const b = brush.current
-    const on = sim.current || (b.on && !!b.kind)
-    if (on !== stroking.current) {
-      stroking.current = on
-      setEvents({ enabled: !on })
-    }
-    if (sim.current) {
-      // where a finger circling the middle of the screen would be
-      simT.current += dt
-      const t = simT.current
-      ndc.set(Math.cos(t) * 0.25, -0.15 + Math.sin(t) * 0.12)
-      ray.setFromCamera(ndc, camera)
-      const hit = groundHit(field, ray.ray)
-      if (hit && inPlot(hit.x, hit.z)) field.sculpt(t % 2.4 < 1.2 ? 'raise' : 'dig', hit.x, hit.z, BRUSH_R, dt)
-    } else if (on && b.kind) {
-      const pt = pointer.current
-      if (pt) {
-        const r = canvas.getBoundingClientRect()
-        ndc.set(((pt.x - r.left) / r.width) * 2 - 1, -((pt.y - r.top) / r.height) * 2 + 1)
-        ray.setFromCamera(ndc, camera)
-        const hit = groundHit(field, ray.ray)
-        if (hit) {
-          b.x = hit.x
-          b.z = hit.z
-          b.show = inPlot(hit.x, hit.z)
-        }
-      }
-      field.sculpt(b.kind, b.x, b.z, BRUSH_R, dt)
-    }
-    sinceFlush.current += raw
-    if (field.pending && (sinceFlush.current >= 1 / 30 || !on)) {
-      field.flush()
-      sinceFlush.current = 0
-    }
-    const r = ring.current
-    if (r) {
-      r.visible = b.show && !!b.kind
-      r.position.set(b.x, field.at(b.x, b.z) + 0.06, b.z)
-    }
-  })
-  return null
-}
-
 export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: FlatKey) => void; bench?: { onDone: (rows: BenchRow[]) => void } }) {
   const field = useMemo(() => new Heightfield(), [])
-  const leaf = useMemo(() => leafMaterial(flat), [flat])
+  const leaf = useMemo(() => {
+    const l = leafMaterial(flat)
+    // the ground is drawn after the other opaque objects; one depth step back, it still loses every exact tie to what is
+    // laid flush on it, as it did drawn first (the park's ground material does the same)
+    Object.assign(l.material, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 1 })
+    return l
+  }, [flat])
   const skirt = useMemo(skirtGeometry, [])
   const [look, setLook] = useState<GroundLook>(() => groundLook(flat))
   const [grass, setGrass] = useState(0.7)
@@ -219,10 +100,9 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   useEffect(() => leaf.set(look), [leaf, look])
   const perf = usePerf()
 
-  const [toolIdx, setToolIdx] = useState(0)
-  const [rot, setRot] = useState(0)
-  const [pieces, setPieces] = useState<Placed[]>([])
-  const [hover, setHover] = useState<[number, number] | null>(null)
+  // the pieces on the plot (the garden's model, shared with the park): a tile is free if it's dry
+  const plot = useMemo(() => new GardenPlot({ dry: (tx, tz) => field.at(tileCentre(tx), tileCentre(tz)) > WATER + 0.08 }), [field])
+  const { pieces } = usePlotState(plot)
   const [version, setVersion] = useState(0)
   const [speed, setSpeed] = useState(1)
   // every piñata's standing, which one's details the panel shows, and what the garden is like (read twice a second)
@@ -236,11 +116,6 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   // overlay can re-dress it immediately
   const [outfit, setOutfit] = useState<Outfit>(loadOutfit)
   const [vestidorOpen, setVestidorOpen] = useState(false)
-  const blockedTile = (x: number, z: number) => {
-    const tx = Math.floor(x + HALF)
-    const tz = Math.floor(z + HALF)
-    return tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1
-  }
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 4) return
     gardener.goal = e.point.clone()
@@ -258,9 +133,9 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     return () => kinds.forEach((k) => document.removeEventListener(k, stop))
   }, [])
   const [benchReady, setBenchReady] = useState(false)
+  // the first frame's programs compiled behind the loading line (CompileGate); the bench starts after it
+  const [compiled, setCompiled] = useState(false)
   const benchOut = useRef<HTMLParagraphElement>(null)
-  const occ = useMemo(() => new Int32Array(PLOT * PLOT).fill(-1), [])
-  const nextId = useRef(1)
   const clock = useRef(0)
   // the benchmark's garden: a mound with a cantera face, a pond, cempasúchil already in bloom, a tree, a nopal, feeders
   useEffect(() => {
@@ -272,14 +147,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
       ['maceta', 1, -5], ['maceta', 2, -5], ['maceta', 1, -4], ['maceta', -1, 1], ['arbol', -6, 4], ['arbol', 6, -6],
       ['nopal', -2, 5], ['comedero', 6, -1], ['comedero', 0, 6],
     ]
-    const placed = layout.map(([key, x, z]): Placed => {
-      const tx = x + PLOT / 2
-      const tz = z + PLOT / 2
-      const id = nextId.current++
-      occ[tz * PLOT + tx] = id
-      return { id, key, tx, tz, rot: id % 4, at: clock.current - GROW_S }
-    })
-    setPieces(placed)
+    layout.forEach(([key, x, z], i) => plot.place(key, x + PLOT / 2, z + PLOT / 2, i + 1, clock.current - GROW_S))
     setVersion((v) => v + 1)
     setBenchReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -289,13 +157,12 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   const piecesRef = useRef(pieces)
   piecesRef.current = pieces
   const controls = useRef<{ enabled: boolean } | null>(null)
-  const brush = useRef({ on: false, kind: null as Brush | null, x: 0, z: 0, show: false })
-  const ring = useRef<THREE.Mesh>(null)
   const benchSculpt = useRef(false)
   const walkers = useMemo(() => [0, 1, 2, 3].map(() => new THREE.Vector4()), [])
   const confetti = useConfetti()
-  const tool = TOOLS[toolIdx]!.tool
-  brush.current.kind = !explore && tool.kind === 'brush' ? tool.brush : null
+  // editing: the tools, the brush, the handlers for the ground and the pieces (the chalk outline redrawn after a stroke)
+  const ed = usePlotEditor({ field, plot, tools: TOOLS, active: !explore, controls, now: () => clock.current, onStroke: () => setVersion((v) => v + 1) })
+  const tool = ed.tool
 
   // build the pieces ahead of the first click (the tree takes a moment)
   useEffect(() => {
@@ -317,42 +184,18 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [field])
-  // let go of the brush anywhere
-  useEffect(() => {
-    const up = () => {
-      if (!brush.current.on) return
-      brush.current.on = false
-      if (controls.current) controls.current.enabled = true
-      setVersion((v) => v + 1)
-    }
-    addEventListener('pointerup', up)
-    return () => removeEventListener('pointerup', up)
-  }, [])
 
   useHotkeys((k) => {
     // the Vestidor overlay is a full-screen layer of its own; its buttons handle input, not the jardín's hotkeys
     if (vestidorOpen) return
     if (k === 'b' && !bench) setMode((m) => (m === 'explore' ? 'edit' : 'explore'))
     if (k === 'v' && explore && !bench) setVestidorOpen(true)
-    if (explore) return
-    const i = TOOLS.findIndex((t) => t.key === k)
-    if (i >= 0) setToolIdx(i)
-    if (k === 'r') setRot((r) => (r + 1) % 4)
+    ed.key(k)
   })
-
-  const free = (tx: number, tz: number) =>
-    tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] === -1 && field.at(tileCentre(tx), tileCentre(tz)) > WATER + 0.08
-  const remove = (p: Placed) => {
-    occ[p.tz * PLOT + p.tx] = -1
-    setPieces((ps) => ps.filter((q) => q.id !== p.id))
-  }
-  const tileOf = (e: ThreeEvent<PointerEvent | MouseEvent>): [number, number] => [Math.floor(e.point.x + HALF), Math.floor(e.point.z + HALF)]
 
   const ground = (x: number, z: number) => {
     if (Math.abs(x) > 15 || Math.abs(z) > 15) return null
-    const tx = Math.floor(x + HALF)
-    const tz = Math.floor(z + HALF)
-    if (tx >= 0 && tz >= 0 && tx < PLOT && tz < PLOT && occ[tz * PLOT + tx] !== -1) return null
+    if (plot.blocked(x, z)) return null
     const y = field.at(x, z)
     return y < WATER + 0.06 ? null : y
   }
@@ -383,7 +226,6 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [field, version])
 
-  const ghostOk = hover && tool.kind === 'piece' ? free(...hover) : false
   const phaseLabel: Record<Phase, string> = {
     away: 'no ha llegado',
     visiting: 'de visita',
@@ -396,9 +238,10 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
   return (
     <>
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
+      <CompileLine what="el jardín" />
       <Canvas
         flat
-        shadows
+        shadows="percentage"
         frameloop={vestidorOpen ? 'never' : 'always'}
         gl={{ antialias: smoothEdges() }}
         dpr={[1, quality.dpr]}
@@ -413,6 +256,8 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           geometry={skirt}
           material={leaf.material}
           receiveShadow
+          // after the other opaque objects, so what stands in front has written its depth first
+          renderOrder={1}
           // exploring, the land beyond the plot can be walked to as well
           raycast={explore ? THREE.Mesh.prototype.raycast : () => null}
           onClick={(e) => explore && walkTo(e)}
@@ -422,74 +267,40 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
           geometry={field.geometry}
           material={leaf.material}
           receiveShadow
+          renderOrder={1}
           userData={{ perf: 'ground' }}
           onPointerMove={(e) => {
-            brush.current.x = e.point.x
-            brush.current.z = e.point.z
-            brush.current.show = inPlot(e.point.x, e.point.z)
             walkers[2]!.set(e.point.x, e.point.z, 0.45, 0.8)
-            // a finger has no hover: only a mouse gets the tile ghost (and its re-render); exploring has none
-            if (e.pointerType === 'touch' || explore) return
-            const t = tileOf(e)
-            if (!hover || hover[0] !== t[0] || hover[1] !== t[1]) setHover(t)
+            ed.onPointerMove(e)
           }}
           onPointerOut={() => {
-            brush.current.show = false
             walkers[2]!.w = 0
-            setHover(null)
+            ed.onPointerOut()
           }}
-          onPointerDown={(e) => {
-            if (explore || e.button !== 0 || tool.kind !== 'brush' || !inPlot(e.point.x, e.point.z)) return
-            brush.current.on = true
-            if (controls.current) controls.current.enabled = false
-          }}
-          onClick={(e) => {
-            if (explore) return walkTo(e)
-            if (e.delta > 4 || tool.kind !== 'piece') return
-            const [tx, tz] = tileOf(e)
-            if (!free(tx, tz)) return
-            occ[tz * PLOT + tx] = nextId.current
-            setPieces((ps) => [...ps, { id: nextId.current++, key: tool.key, tx, tz, rot, at: clock.current }])
-          }}
+          onPointerDown={ed.onPointerDown}
+          onClick={(e) => (explore ? walkTo(e) : ed.onClick(e))}
         />
-        <mesh rotation-x={-Math.PI / 2} position={[0, WATER, 0]} raycast={() => null} receiveShadow userData={{ perf: 'water' }}>
-          <planeGeometry args={[PLOT, PLOT]} />
-          <meshStandardMaterial color="#3aa0d8" transparent opacity={0.82} roughness={0.35} />
-        </mesh>
+        <Water field={field} />
         <Grass field={field} density={grass} />
         <Line points={outline} color="#fff6e0" lineWidth={2} transparent opacity={0.55} userData={{ perf: 'fx' }} />
         <Pieces
           pieces={pieces}
           field={field}
           clock={clock}
-          onPick={(p, e) => {
-            // a tap on a piece is for the piece, not the ground behind it
-            e.stopPropagation()
-            if (e.nativeEvent.type === 'contextmenu' || (tool.kind === 'remove' && e.delta <= 4)) remove(p)
-          }}
+          onPick={ed.onPiece}
         />
-        {hover && !explore && tool.kind === 'piece' && (
-          <mesh position={[tileCentre(hover[0]), field.at(tileCentre(hover[0]), tileCentre(hover[1])) + 0.04, tileCentre(hover[1])]} rotation-x={-Math.PI / 2} raycast={() => null}>
-            <planeGeometry args={[0.96, 0.96]} />
-            <meshBasicMaterial color={ghostOk ? '#fff6e0' : '#ff5a5a'} transparent opacity={0.45} depthWrite={false} />
-          </mesh>
-        )}
-        <mesh ref={ring} rotation-x={-Math.PI / 2} raycast={() => null} visible={false}>
-          <ringGeometry args={[BRUSH_R - 0.08, BRUSH_R, 48]} />
-          <meshBasicMaterial color="#fff6e0" transparent opacity={0.8} depthWrite={false} />
-        </mesh>
-        <Sculptor field={field} brush={brush} ring={ring} sim={benchSculpt} />
+        <EditMarks ed={ed} field={field} plot={plot} active={!explore} sim={benchSculpt} />
         {/* the piñatas and the gardener cast blob shadows (BlobShadows), not shadow-map ones: they move all the time */}
         <group userData={{ perf: 'piñatas' }}>
           <Wanderer start={[3, 4]} ground={ground} pick={pick} track={walkers[0]!} />
-          <Gardener state={gardener} field={field} blocked={blockedTile} active={explore} outfit={outfit} />
+          <Gardener state={gardener} field={field} blocked={plot.blocked} active={explore} outfit={outfit} />
           {SPECIES.map((sp) => (
             <Visitor
               key={sp.key}
               species={sp}
               facts={facts}
               field={field}
-              blocked={blockedTile}
+              blocked={plot.blocked}
               gardener={explore ? gardener : null}
               phase={phases[sp.key] ?? 'away'}
               onPhase={(p) => setPhases((ps) => ({ ...ps, [sp.key]: p }))}
@@ -509,6 +320,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <Camera controls={controls} />
         <Follow state={gardener} explore={explore} controls={controls as never} />
         <Resolution max={quality.dpr} />
+        <CompileGate what="el jardín" onDone={() => setCompiled(true)} />
         <ShadowMap
           enabled={shadows}
           stamp={() => [piecesRef.current, field.version]}
@@ -518,7 +330,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
         <PerfProbe perf={perf} />
         {bench && (
           <BenchDriver
-            ready={benchReady}
+            ready={benchReady && compiled}
             flat={PATTERNS[flat].name}
             apply={(p) => {
               setShadows(p.shadows)
@@ -545,13 +357,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
             <span className={s.key}>V</span>
           </button>
         )}
-        {!explore && TOOLS.map((t, i) => (
-          <button key={t.key} type="button" className={s.slot} aria-pressed={i === toolIdx} onClick={() => setToolIdx(i)}>
-            <span className={s.swatch} style={{ background: t.color }} />
-            {t.label}
-            <span className={s.key}>{t.key.toUpperCase()}</span>
-          </button>
-        ))}
+        {!explore && <ToolButtons ed={ed} />}
       </div>
       {toast && <p className={s.toast}>{toast}</p>}
       <section className={s.panel} aria-label="Garden state" hidden={!!bench} data-open={panelOpen}>
@@ -569,7 +375,7 @@ export function Garden({ flat, onFlat, bench }: { flat: FlatKey; onFlat: (f: Fla
               ? `Hold and drag over slopes to face them with ${tool.brush} · drag off the plot: orbit`
               : 'Hold and drag on the plot to sculpt · drag off it: orbit'
             : tool.kind === 'piece'
-              ? `Click a tile: place ${TOOLS[toolIdx]!.label} · R: turn · right-click a piece: remove`
+              ? `Click a tile: place ${TOOLS[ed.toolIdx]!.label} · R: turn · right-click a piece: remove`
               : 'Click a piece to remove it'}
           {'\nDrag: orbit · scroll: zoom'}
         </Hint>

@@ -4,7 +4,7 @@
 // ?view=front|threequarter|side|face|below|torso|legs|back|withfox|lineup|pair (Don Quijote and Sancho Panza)
 // ?clip=idle|walk|wave|hands|special (the character's own clip; also in the animation panel) · ?freeze=1 holds a
 // relaxed standing pose (screenshots).
-// ?wire=1 starts in the panel's mesh-only view.
+// ?wire=1 starts in the panel's mesh-only view; ?undress=1 with the Undress switch on.
 // Same lights as the piñata stages, plus a small room reflection for the glossy paint and the tin.
 import { useEffect, useMemo } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
@@ -18,7 +18,9 @@ import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import sw from '../Switcher.module.css'
 import { CLIPS, type HumanoClip, applyPose, eyesAt } from '../humano/pose'
-import { type Gente, type GenteVariant, VARIANTS } from './gente'
+import { humanVariants } from '../humano/humans'
+import type { Gente } from './gente'
+import { type GenteVariant, VARIANTS } from './variants'
 import { MOTIONS, PAINTS } from './looks'
 import { poseOf } from './posing'
 import s from './Gente.module.css'
@@ -46,7 +48,7 @@ const VIEWS: Record<GenteView, ViewConfig> = {
   // Don Quijote and Sancho Panza side by side (see PAIR)
   pair: { bg: '#f4efe6', cam: [4.6, 1.35, -0.3], target: [0, 1.0, -0.3], fov: 30 },
   withfox: { bg: '#8ec9f0', cam: [-0.55, 1.1, -6.2], target: [-0.55, 0.85, 0], fov: 30 },
-  lineup: { bg: '#f4efe6', cam: [13.6, 1.8, -1.6], target: [0, 1.0, 0], fov: 32 },
+  lineup: { bg: '#f4efe6', cam: [16.6, 1.9, -0.6], target: [0, 1.0, 0], fov: 32 },
 }
 
 /** in the lineup, variants stand a stride apart along z */
@@ -132,6 +134,8 @@ const GENTE_ANIM: AnimSpec = {
     { key: 'hands', label: 'Hands & fingers', value: 1 },
     { key: 'eyes', label: 'Eyes (painted)', value: 1 },
     { key: 'rate', label: 'Rate', value: 1, min: 0.25, max: 2.5 },
+    // hides the clothes (the cloth pieces); a look that carries a body for it (a 'bareNude' piece: Leafos) swaps to it
+    { key: 'undress', label: 'Undress', value: 0, toggle: true },
   ],
 }
 
@@ -160,13 +164,19 @@ function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze:
     g.add(bones[0]!)
     g.updateMatrixWorld(true)
     const skeleton = new THREE.Skeleton(bones)
+    // the pieces the Undress switch hides (the clothes, and the body taken in under them) and shows (the body without)
+    const dressed: THREE.Object3D[] = []
+    const undressed: THREE.Object3D[] = []
+    const hasNude = h.pieces.some((p) => p.key === 'bareNude')
     for (const p of h.pieces) {
-      const mat = mats[p.key]
+      const mat = mats[p.key] ?? (p.key === 'bareNude' ? mats.bare : undefined)
       if (!mat) console.warn(`[gente/${h.variant}] no material for ${p.key}`)
       const m = new THREE.SkinnedMesh(p.geo, mat ?? new THREE.MeshNormalMaterial())
       m.bind(skeleton, new THREE.Matrix4())
       m.frustumCulled = false
       g.add(m)
+      if (p.key.startsWith('cloth') || (hasNude && p.key === 'bare')) dressed.push(m)
+      if (p.key === 'bareNude') undressed.push(m)
     }
     // fringes ride their bone, placed in rest coordinates under an offset group; every bone's in one mesh per look
     const flaps = riggedFlaps(
@@ -191,12 +201,15 @@ function GenteModel({ h, anim, freeze }: { h: Gente; anim: AnimControls; freeze:
         ;(f.material as THREE.Material).dispose()
       }
     }
-    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), dispose }
+    return { g, bones, rest, eyes, names: h.bones.map((b) => b.name), dispose, dressed, undressed }
   }, [h, env])
   useEffect(() => () => group.dispose(), [group])
   useFrame((_, dt) => {
     advance(anim, dt)
     const v = anim.values
+    const undress = (v.undress ?? 0) > 0.5
+    for (const m of group.dressed) m.visible = !undress
+    for (const m of group.undressed) m.visible = undress
     applyPose(group.bones, group.names, group.rest, poseOf(h.variant, anim, freeze), h.curl)
     if (group.eyes) {
       const e = freeze ? { look: [0, 0], blink: 0 } : eyesAt(anim.time, v.eyes ?? 1)
@@ -260,7 +273,7 @@ function VariantBar({ variant, view, anim }: { variant: GenteVariant; view: Gent
 /** view=pair: Don Quijote and Sancho Panza, a stride apart */
 const PAIR = { quijote: 0.2, sancho: -0.75 }
 
-export function GenteStage({ variant, view, bar = true, freeze = false, clip, wire = false }: { variant: GenteVariant; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean }) {
+export function GenteStage({ variant, view, bar = true, freeze = false, clip, wire = false, undress = false }: { variant: GenteVariant; view: GenteView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; undress?: boolean }) {
   // one figure's views scale with its height (see Motion.size), so a kid's face view frames a kid's face; the lineup
   // and the fox comparison keep the scene's own scale
   const cfg = useMemo(() => {
@@ -269,9 +282,15 @@ export function GenteStage({ variant, view, bar = true, freeze = false, clip, wi
     const sc = (p: V3): V3 => [p[0] * k, p[1] * k, p[2] * k]
     return k === 1 ? c : { ...c, cam: sc(c.cam), target: sc(c.target) }
   }, [view, variant])
-  const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip })
+  const navigate = useNavigate()
+  // the panel's Variant picker lists every human; a gente one swaps in place, keeping the view and the clip
+  const variants = humanVariants(`gente:${variant}`, () => anim.clip, (v) =>
+    navigate({ to: '/prototype/gente', search: { variant: v as GenteVariant, view, clip: anim.clip in CLIPS || anim.clip === 'special' || anim.clip === 'recite' ? (anim.clip as HumanoClip | 'special' | 'recite') : undefined }, replace: true }),
+  )
+  const { controls: anim, panel } = useAnimControls(GENTE_ANIM, { hidden: freeze || !bar, clip, variants })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
+  if (undress) anim.values.undress = 1
   const foxCfg = useMemo(() => {
     const cam: V3 = [cfg.cam[0] - FOX_AT[0], cfg.cam[1] - FOX_AT[1], cfg.cam[2] - FOX_AT[2]]
     return withPaper({ ...FOX_VIEWS.threequarter, cam }, 'relief', undefined)

@@ -2,21 +2,21 @@
 // the outfit being made, turning on a plinth; beside it (under it on a phone) one row per slot with ◀ ▶, a swatch per
 // colour the part uses opening a Saner palette (./PartColors.tsx), the body shapes, Idle / Walk, Sorpréndeme (a random outfit), and the perf panel
 // (P). Every change is saved, and the jardín's gardener wears it.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
-import { preloadBaked } from '../paper/bake'
 import { PerfPanel, PerfProbe, usePerf } from '../jardin/perf'
 import type { Colors, Slot } from './contract'
 import { Dressed } from './Dressed'
-import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partRequest, partsIn, randomOutfit, saveOutfit, skinRequest, worn } from './outfit'
+import { type Row, useFetchAhead } from './fetchAhead'
+import { BODIES, type BodyKey, type Outfit, colorsOf, normalize, partsIn, randomOutfit, saveOutfit, stepped } from './outfit'
 import { PARTS } from './parts'
 import { PartColors } from './PartColors'
 import s from './Vestidor.module.css'
 
-const SLOT_ROWS: { slot: Slot; label: string; optional: boolean }[] = [
+const SLOT_ROWS: (Row & { label: string })[] = [
   { slot: 'mask', label: 'Máscara', optional: false },
   { slot: 'top', label: 'Arriba', optional: false },
   { slot: 'bottom', label: 'Abajo', optional: false },
@@ -37,18 +37,6 @@ function Plinth({ children, spin }: { children: React.ReactNode; spin: boolean }
   return <primitive object={g}>{children}</primitive>
 }
 
-/** the outfit ◀ (d = -1) or ▶ (d = 1) on a slot's row leads to: a dress takes the top and bottom slots, and choosing a
- *  top or bottom takes the dress off */
-function stepped(outfit: Outfit, slot: Slot, optional: boolean, d: number): Outfit {
-  const list: (string | null)[] = [...(optional ? [null] : []), ...partsIn(slot).map((p) => p.key)]
-  const current = outfit[slot]
-  const next = list[(list.indexOf(current) + d + list.length) % list.length] ?? null
-  if (slot === 'dress') return { ...outfit, dress: next, top: next ? null : (outfit.top ?? partsIn('top')[0]!.key), bottom: next ? null : (outfit.bottom ?? partsIn('bottom')[0]!.key) }
-  const o: Outfit = { ...outfit, ...(slot === 'top' || slot === 'bottom' ? { dress: null } : {}) }
-  ;(o as Record<Slot, string | null>)[slot] = next
-  return o
-}
-
 // shot mode: walking, not frozen, so a screenshot shows the parts' own bones moving
 export function VestidorStage({ initial, shot, onDone, walk = false }: { initial: Outfit; shot: boolean; onDone?: () => void; walk?: boolean }) {
   const [outfit, setOutfitState] = useState(initial)
@@ -64,51 +52,26 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
     setOutfitState(n)
     saveOutfit(n)
   }
-  // the figure is still loading the outfit asked for (Dressed says so): the panel shows it, and nothing is fetched ahead
-  const [pending, setPending] = useState(false)
-  // the row last stepped, until what its ◀ and ▶ reach next has been fetched ahead
-  const ahead = useRef<{ slot: Slot; optional: boolean } | null>(null)
-  const step = (slot: Slot, optional: boolean, d: number) => {
-    ahead.current = { slot, optional }
-    setOutfit(stepped(outfit, slot, optional, d))
+  // the figure is still loading the outfit asked for (Dressed says so, from its first render: nothing is drawn until the
+  // first outfit has loaded whole): the panel shows it, and nothing is fetched ahead meanwhile
+  const [pending, setPending] = useState(true)
+  // the row last stepped: its ◀ and ▶ are fetched ahead first
+  const lastRow = useRef<Slot | null>(null)
+  // an outfit that wears other parts is pending from the render that asks for it (Dressed only says so in its effect,
+  // a render later: meanwhile the fetch ahead would have started from parts not drawn yet)
+  const wear = (o: Outfit) => {
+    if (SLOT_ROWS.some(({ slot }) => normalize(o)[slot] !== outfit[slot])) setPending(true)
+    setOutfit(o)
   }
-  // what ◀ and ▶ of the row just stepped reach from here, fetched ahead once the stepped outfit is drawn (idle work, after
-  // the frame): each would-be outfit's parts and the skin variant it asks for, so the next click on that row finds them
-  // in the memo. Only that row, and only after a step (not a recolour or a body shape): on the dev server a bake runs
-  // in its one process, the slowest (the mandil) for half a minute, and every row's would-be outfits held up the next
-  // real click and everyone else's pages. Not an extra fitted over a bottom or dress (`over`): a bake of its own for each
-  // pair, the slowest of all. Not in a build, which has no baked vestidor files: there a fetch ahead would build in the page.
-  // Not in a shot: it has no buttons. Asking again for one already fetched or on its way fetches nothing.
-  useEffect(() => {
-    const row = ahead.current
-    if (shot || !import.meta.env.DEV || pending || !row) return
-    const fetchAhead = () => {
-      ahead.current = null
-      const get = (req: Parameters<typeof preloadBaked<'vestidor'>>[1]) =>
-        preloadBaked('vestidor', req).catch((err) => console.warn('[vestidor] fetching ahead failed', err))
-      for (const d of [-1, 1]) {
-        const o = normalize(stepped(outfit, row.slot, row.optional, d))
-        // as Dressed will ask for them (the ones this outfit already wears are in the memo: nothing is fetched)
-        for (const k of worn(o)) {
-          const req = partRequest(o, k)
-          if (!req.over) void get(req)
-        }
-        const { sleeve, legsFrom, legsTo } = skinRequest(o)
-        // in Skin's order, so the request (and its memo key) is the one Skin will make
-        void get({ skin: { sleeve, legsFrom, legsTo } })
-      }
-    }
-    // Safari has no requestIdleCallback
-    if (!('requestIdleCallback' in globalThis)) {
-      const t = setTimeout(fetchAhead, 200)
-      return () => clearTimeout(t)
-    }
-    const h = requestIdleCallback(fetchAhead, { timeout: 1000 })
-    return () => cancelIdleCallback(h)
-    // runs when the figure has caught up (pending turns false): `outfit` is then the one drawn, and a recolour or a body
-    // shape (which load nothing) mustn't fetch ahead again
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, shot])
+  const step = (slot: Slot, optional: boolean, d: number) => {
+    lastRow.current = slot
+    wear(stepped(outfit, slot, optional, d))
+  }
+  const surprise = () => {
+    lastRow.current = null
+    wear(randomOutfit())
+  }
+  useFetchAhead(outfit, pending, SLOT_ROWS, lastRow, import.meta.env.DEV && !shot)
   const recolor = (key: string, i: 0 | 1 | 2 | 3, c: string) => {
     const now = [...colorsOf(outfit, key)] as Colors
     now[i] = c
@@ -192,7 +155,7 @@ export function VestidorStage({ initial, shot, onDone, walk = false }: { initial
             <button type="button" aria-pressed={clip === 'walk'} onClick={() => setClip('walk')}>
               Caminando
             </button>
-            <button type="button" className={s.random} onClick={() => setOutfit(randomOutfit())}>
+            <button type="button" className={s.random} onClick={surprise}>
               ✨ Sorpréndeme
             </button>
           </div>

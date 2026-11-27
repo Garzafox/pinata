@@ -27,6 +27,7 @@
 import * as THREE from 'three'
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
+import { addLods, LODS } from '../paper/lods'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
@@ -1563,6 +1564,7 @@ function wingPieces(body: Field, simplify: boolean): Wings {
   const handFine = surfaceNets(hand, [-0.18, -0.06, WING_ARM - HAND_TUCK - 0.02], [0.06, 0.03, WING_ARM + WING_HAND + 0.02], WING_H)
   const [armGeo, handGeo] = [armFine, handFine].map((g) => (simplify ? simplifyMesh(g, WING_SIMPLIFY) : g)) as [THREE.BufferGeometry, THREE.BufferGeometry]
   const pieces = [armGeo, handGeo, mirrored(armGeo), mirrored(handGeo)]
+  if (simplify) for (const g of pieces) addLods(g, LODS)
   const min: V3 = [Infinity, Infinity, Infinity]
   const max: V3 = [-Infinity, -Infinity, -Infinity]
   for (const g of pieces) {
@@ -1728,7 +1730,7 @@ export function buildGallo(eyeScale: number, flapSettings: OutlineFlapSettings, 
   const avoid = [...eyes.map((e) => ({ p: e.p, r: 0.1 * eyeScale })), { p: HEAD_C, r: 0.2 }]
   // the flaps are scattered over the full mesh, so they sit the same with or without simplification
   const flaps = bodyFlaps(body, tiles, flapSettings, weights, avoid)
-  return { body: simplify ? simplifyGallo(body, simplify, lock) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
+  return { body: simplify ? withLods(simplifyGallo(body, simplify, lock)) : body, tiles, eyes, flaps, wings: wingPieces(plain, simplify !== null) }
 }
 
 /** the bones whose paper doesn't need the heavy normal weight: the tail (its tiles held on the side plane by TAIL_BIAS)
@@ -1742,6 +1744,13 @@ function lightShare(geo: THREE.BufferGeometry) {
   const out = new Float32Array(si.length / 4)
   for (let v = 0; v < out.length; v++) for (let j = 0; j < 4; j++) if (LIGHT_BONES.has(si[v * 4 + j]!)) out[v] = out[v]! + sw[v * 4 + j]!
   return out
+}
+
+/** The simplified body with its mid and far levels (see paper/lods.ts). The mid level pins what the body's `lock` did
+ * (the beak, its slit, the ear lobes), read back from the `ink` attribute. */
+function withLods(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const ink = geo.attributes.ink!.array
+  return addLods(geo, LODS, Uint8Array.from(ink, (d) => (d < INK_KEEP ? 1 : 0)))
 }
 
 /** LIGHT_BONES thinned at their own settings with the rest pinned, then the rest with them pinned; `lock` (the ink) in both. */

@@ -1,0 +1,5 @@
+/* PROTOTYPE — la paloma page (see PalomaStage.tsx). */
+.page {
+  position: fixed;
+  inset: 0;
+}

@@ -5,9 +5,14 @@
 // the museum's louvred drums), pipes with rust flanges, decks with a deep rust fascia, the gabled halls as panels of a
 // few greys with ribs and a lighter roof, banded blocks (the office's window band, the entrance's vitrine), the
 // lettered board and H's fiesta banners. The building skill's pattern: part → kind styler → papers → one mesh a sheet.
+// Every face is tagged for the landmark effects with its part's index and its role (the massing piece's role: rails
+// 'accent', panes 'glass'; the office's window band and the entrance's vitrine 'glass', so they glow warm at night).
 import type * as THREE from 'three'
-import { HALL_YAW, type Kind, type Part, ROW_YAW, type Role, type V3 } from '../../blueprint'
-import { piecesOf } from '../../massing'
+import { tagPart } from '../../../fx/tag'
+import { hallWalls } from '../../../kit/geometry'
+import { piecesOf } from '../../../kit/massing'
+import { type Kind, type Part, ROLES, type Role, SIGN_DEPTH, type V3 } from '../../../kit/parts'
+import { HALL_YAW, ROW_YAW } from '../../blueprint'
 import { BANNERS, PAINT, type Paint, type PaintKey } from './paint'
 import { Sheet, add, lerp, mul, norm, sub } from './sheet'
 import { signFace } from './sign'
@@ -19,7 +24,7 @@ export interface Sheets {
   hall: Sheet
   /** the garden roof and the ground: P7, P8 */
   ground: Sheet
-  /** everything see-through */
+  /** the glass: glossy tinted paper, its own mesh */
   glass: Sheet
   /** meshes with their own material (the lettered board) */
   extra: { geometry: THREE.BufferGeometry; material: THREE.Material }[]
@@ -62,8 +67,11 @@ function roleKey(role: Role, as: 'solid' | 'deck' | 'member' = 'solid'): PaintKe
 function massing(sheet: Sheet, s: Sheets, p: Part, keys: PaintKey[], up = false, yaw = 0) {
   piecesOf(p).forEach((piece, i) => {
     const key = keys[Math.min(i, keys.length - 1)]!
-    ;(PAINT[key] === PAINT.glass || PAINT[key] === PAINT.skylight ? s.glass : sheet).use(PAINT[key], yaw).geometry(piece.geometry, up && i === 0 ? () => [0, 1, 0] : undefined)
+    ;(PAINT[key] === PAINT.glass || PAINT[key] === PAINT.skylight ? s.glass : sheet).role(piece.role).use(PAINT[key], yaw).geometry(piece.geometry, up && i === 0 ? () => [0, 1, 0] : undefined)
   })
+  // the part's own role again for what's laid after (a deck's fascia)
+  sheet.role(p.role)
+  s.glass.role(p.role)
 }
 
 // ── vessels ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -151,8 +159,6 @@ function vessel(sheet: Sheet, p: Extract<Part, { kind: 'vessel' }>) {
   // proud hoops at the bands: an outer face and its top and bottom lips
   if (look.hoop && p.bands)
     for (const b of p.bands) {
-      // (a band past the profile's top would hang in the air: skip it)
-      if (b < p.profile[0]![1] + 0.3 || b > p.profile[p.profile.length - 1]![1] - 0.3) continue
       const r = radiusAt(p.profile, b) + 0.2
       const r0 = r - 0.3
       sheet.use(look.hoop)
@@ -228,7 +234,11 @@ function deck(sheet: Sheet, s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
   let cx = 0
   let cz = 0
   for (const [x, z] of p.outline) (cx += x / n), (cz += z / n)
+  // (not along a keyhole's slit: an edge the outline runs back along)
+  const same = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6
+  const slit = (i: number) => p.outline.some((q, j) => same(q, p.outline[(i + 1) % n]!) && same(p.outline[(j + 1) % n]!, p.outline[i]!))
   for (let i = 0; i < n; i++) {
+    if (slit(i)) continue
     const [x0, z0] = p.outline[i]!
     const [x1, z1] = p.outline[(i + 1) % n]!
     const mx = (x0 + x1) / 2 - cx
@@ -269,27 +279,34 @@ function hall(sheet: Sheet, p: Extract<Part, { kind: 'hall' }>) {
   /** the hall frame (x across, y up from the base, z along) → world */
   const W = (x: number, y: number, z: number): V3 => [p.at[0] + x * c + z * sn, base + y, p.at[1] - x * sn + z * c]
   const dir = (x: number, y: number, z: number): V3 => [x * c + z * sn, y, -x * sn + z * c]
-  // the long walls, in courses
-  for (const s of [-1, 1]) {
+  // the walls up to the eaves (less their doorways), in courses
+  for (const wl of hallWalls(p)) {
+    const k = wl.side[0] === '+' ? 1 : -1
+    const onX = wl.side[1] === 'x'
+    const P = (u: number, y: number) => (onX ? W(k * h, y, u) : W(u, y, k * L))
     let y = 0
     for (const [top, paint] of look.walls) {
       const y1 = Math.min(top, p.eaves)
-      if (y1 <= y) continue
-      sheet.use(paint, p.yaw).face([W(s * h, y, -L), W(s * h, y, L), W(s * h, y1, L), W(s * h, y1, -L)], dir(s, 0, 0))
-      y = y1
+      const [c0, c1] = [Math.max(y, wl.y0), Math.min(y1, wl.y1)]
+      if (c1 > c0) sheet.use(paint, p.yaw).face([P(wl.u0, c0), P(wl.u1, c0), P(wl.u1, c1), P(wl.u0, c1)], onX ? dir(k, 0, 0) : dir(0, 0, k))
+      y = Math.max(y, y1)
     }
   }
-  // the gable ends: the wall courses, the roof's triangle (or trapezoid), the clerestory and its gable
+  // a dark frame round each doorway: two jambs and a head, proud of the wall both ways
+  for (const d of p.doors ?? []) {
+    const k = d.side[0] === '+' ? 1 : -1
+    const onX = d.side[1] === 'x'
+    const P = (u: number, y: number) => (onX ? W(k * h, y, u) : W(u, y, k * L))
+    const c = d.offset ?? 0
+    const along = onX ? dir(0, 0, 1) : dir(1, 0, 0)
+    sheet.use(look.soffit, p.yaw)
+    for (const u of [c - d.width / 2 - 0.07, c + d.width / 2 + 0.07]) sheet.bar(P(u, 0), P(u, d.height + 0.14), 0.14, 0.24, along)
+    sheet.bar(P(c - d.width / 2 - 0.14, d.height + 0.07), P(c + d.width / 2 + 0.14, d.height + 0.07), 0.14, 0.24, [0, 1, 0])
+  }
+  // the gable ends: the roof's triangle (or trapezoid), the clerestory and its gable
   const cl = p.clerestory
   for (const s of [-1, 1]) {
     const out = dir(0, 0, s)
-    let y = 0
-    for (const [top, paint] of look.walls) {
-      const y1 = Math.min(top, p.eaves)
-      if (y1 <= y) continue
-      sheet.use(paint, p.yaw).face([W(-h, y, s * L), W(h, y, s * L), W(h, y1, s * L), W(-h, y1, s * L)], out)
-      y = y1
-    }
     sheet.use(look.gable, p.yaw)
     if (cl) {
       sheet.face([W(-h, p.eaves, s * L), W(h, p.eaves, s * L), W(cl.half, cl.base, s * L), W(-cl.half, cl.base, s * L)], out)
@@ -347,6 +364,7 @@ function boxLook(p: Extract<Part, { kind: 'box' }>): BoxLook {
   if (p.id === 'office-solar') return plain(PAINT.solar, PAINT.solar)
   if (p.id.startsWith('gas-door')) return plain(PAINT.door)
   if (p.id === 'hoist-house') return plain(PAINT.hut, PAINT.hutRoof)
+  if (p.id.startsWith('planter')) return p.role === 'green' ? plain(PAINT.green) : plain(PAINT.door)
   return plain(PAINT[roleKey(p.role)])
 }
 
@@ -355,6 +373,11 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
   const c = Math.cos(p.yaw ?? 0)
   const s = Math.sin(p.yaw ?? 0)
   const [sx, sy, sz] = p.size
+  // a glass box stops 6 cm short of what it stands on and what roofs it (the terrace room's floor was the deck's top and
+  // its roof the canopy's underside: see-through, those coplanar faces flickered from a distance), and has no floor
+  const glass = p.role === 'glass'
+  const lo = glass ? 0.06 : 0
+  const hi = glass ? sy - 0.06 : sy
   const P = (x: number, y: number, z: number): V3 => [p.at[0] + x * c + z * s, p.at[1] + y, p.at[2] - x * s + z * c]
   const corners: [number, number][] = [[-sx / 2, -sz / 2], [sx / 2, -sz / 2], [sx / 2, sz / 2], [-sx / 2, sz / 2]]
   for (let k = 0; k < 4; k++) {
@@ -363,31 +386,33 @@ function box(sheet: Sheet, p: Extract<Part, { kind: 'box' }>) {
     const mx = (x0 + x1) / 2
     const mz = (z0 + z1) / 2
     const out: V3 = [mx * c + mz * s, 0, -mx * s + mz * c]
-    let y = 0
+    let y = lo
     for (const [top, paint] of look.side(norm(out))) {
-      const y1 = Math.min(top, sy)
+      const y1 = Math.min(top, hi)
       if (y1 <= y) continue
+      sheet.role(paint === PAINT.officeWin || paint === PAINT.vitrine ? 'glass' : p.role)
       sheet.use(paint, p.yaw ?? 0).face([P(x0, y, z0), P(x1, y, z1), P(x1, y1, z1), P(x0, y1, z0)], out)
       y = y1
     }
   }
-  sheet.use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, sy, z)), [0, 1, 0])
-  if (p.at[1] > 0.05) sheet.face(corners.map(([x, z]) => P(x, 0, z)), [0, -1, 0])
+  sheet.role(p.role).use(look.top, p.yaw ?? 0).face(corners.map(([x, z]) => P(x, hi, z)), [0, 1, 0])
+  if (p.at[1] > 0.05 && !glass) sheet.face(corners.map(([x, z]) => P(x, 0, z)), [0, -1, 0])
 }
 
 // ── the sign and the banners ──────────────────────────────────────────────────────────────────────────────────────
 
 function sign(sheet: Sheet, s: Sheets, p: Extract<Part, { kind: 'sign' }>) {
   const [w, h] = p.size
-  // the dark board it's mounted on, deep enough to sit on the facade
-  const d = 0.45
+  // the dark board it's mounted on, its back flush on the facade at `at`, the printed face just proud of it
+  const d = SIGN_DEPTH
   const c = Math.cos(p.yaw)
   const sn = Math.sin(p.yaw)
   const fwd: V3 = [sn, 0, c]
   const side: V3 = [c, 0, -sn]
-  const back = add(p.at, fwd, -d / 2 + 0.05)
-  sheet.use(PAINT.signBack).bar(add(back, side, -(w / 2 + 0.25)), add(back, side, w / 2 + 0.25), d, h + 0.5, fwd)
-  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: 0.15 }))
+  const mid = add(p.at, fwd, d / 2)
+  sheet.use(PAINT.signBack).bar(add(mid, side, -(w / 2 + 0.25)), add(mid, side, w / 2 + 0.25), d, h + 0.5, fwd)
+  // 4 cm proud plus a polygon offset: at 1 cm the face z-fought the board from across the park
+  s.extra.push(signFace({ text: p.text, size: [w, h], at: p.at, yaw: p.yaw, out: d + 0.04 }))
 }
 
 function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
@@ -396,11 +421,11 @@ function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
   const along = norm(sub(b, a))
   const out: V3 = [-along[2], 0, along[0]]
   const fwd: V3 = out[2] < 0 ? mul(out, -1) : out
-  // the hanging bar, with brackets back to the facade
+  // the hanging bar (the blueprint's line, 0.12 m proud of the facade), with brackets back to it
   sheet.use(PAINT.steelFrame).bar(add(a, along, -0.5), add(b, along, 0.5), 0.14, 0.14, fwd)
   for (const t of [0, 0.5, 1]) {
     const q = add(lerp(a, b, t), along, t === 0 ? -0.4 : t === 1 ? 0.4 : 0)
-    sheet.bar(q, add(q, fwd, -0.32), 0.12, 0.12, along)
+    sheet.bar(q, add(q, fwd, -0.14), 0.12, 0.12, along)
   }
   // the banners: a swallow-tail notch at the foot, a column of white 'lettering' down each
   const [bw, bh] = p.size
@@ -410,8 +435,8 @@ function flags(sheet: Sheet, p: Extract<Part, { kind: 'flags' }>) {
     sheet.use({ tile: [0.55, 0.45], color: BANNERS[k % BANNERS.length]!, spread: 0.05, gap: 0.88 })
     sheet.face([P(-bw / 2, -0.15), P(bw / 2, -0.15), P(bw / 2, -bh), P(0, -bh + 0.45), P(-bw / 2, -bh)], fwd)
     sheet.use({ tile: [0.3, 0.3], color: '#f6efe2', spread: 0, gap: 1 })
-    sheet.face([P(-0.08, -0.7, 0.06), P(0.08, -0.7, 0.06), P(0.08, -bh + 1.0, 0.06), P(-0.08, -bh + 1.0, 0.06)], fwd)
-    sheet.face([P(0.2, -0.9, 0.06), P(0.3, -0.9, 0.06), P(0.3, -bh * 0.55, 0.06), P(0.2, -bh * 0.55, 0.06)], fwd)
+    sheet.face([P(-0.08, -0.7, 0.12), P(0.08, -0.7, 0.12), P(0.08, -bh + 1.0, 0.12), P(-0.08, -bh + 1.0, 0.12)], fwd)
+    sheet.face([P(0.2, -0.9, 0.12), P(0.3, -0.9, 0.12), P(0.3, -bh * 0.55, 0.12), P(0.2, -bh * 0.55, 0.12)], fwd)
   }
 }
 
@@ -425,7 +450,8 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   truss: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role, 'member')]),
   beam: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role, 'member')]),
   deck: (p, sheet, s) => deck(sheet, s, p),
-  stair: (p, sheet, s) => massing(sheet, s, p, ['stair']),
+  // the flight, then its handrails in the rail paper
+  stair: (p, sheet, s) => massing(sheet, s, p, ['stair', 'rail']),
   box: (p, sheet, s) => box(p.role === 'glass' && p.id !== 'office-solar' ? s.glass : sheet, p),
   hall: (p, sheet) => hall(sheet, p),
   disc: (p, sheet, s) => massing(sheet, s, p, ['white', 'white', 'white', 'skylight']),
@@ -435,10 +461,16 @@ export const STYLE: { [K in Kind]: Styler<K> } = {
   sign: (p, sheet, s) => sign(sheet, s, p),
   flags: (p, sheet) => flags(sheet, p),
   rock: (p, sheet, s) => massing(sheet, s, p, ['rock']),
+  // (Horno 3 has none: the Arena's roof, laid on the kit's massing)
+  vault: (p, sheet, s) => massing(sheet, s, p, [roleKey(p.role), 'white', 'glass', roleKey(p.role)]),
 }
 
-/** lay one part onto the sheets */
-export function stylePart(s: Sheets, p: Part) {
+/** lay one part (PARTS[index]) onto the sheets, every face tagged with the part's index and its role */
+export function stylePart(s: Sheets, p: Part, index: number) {
+  for (const sh of [s.steel, s.hall, s.ground, s.glass]) sh.tag(index, p.role)
+  const extras = s.extra.length
   ;(STYLE[p.kind] as Styler<Kind>)(p as never, sheetOf(s, p), s)
+  // meshes with their own material (the board's printed face) belong to the part too
+  for (const m of s.extra.slice(extras)) tagPart(m.geometry, index, ROLES.indexOf(p.role))
 }
 

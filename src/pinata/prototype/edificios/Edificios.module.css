@@ -18,8 +18,7 @@
   max-width: min(380px, calc(100vw - 24px));
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgb(255 248 238 / 0.9);
-  backdrop-filter: blur(6px);
+  background: rgb(255 248 238 / 0.94);
 }
 
 .hud strong {
@@ -75,4 +74,69 @@
   background: #fff;
   color: #111;
   cursor: pointer;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.row > span {
+  min-width: 40px;
+  font-weight: 600;
+}
+
+.row button {
+  padding: 3px 8px;
+  border: 1px solid #2b1d16;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.row button[aria-pressed='true'] {
+  background: #2b1d16;
+  color: #fff8ee;
+}
+
+.row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.row em {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.time {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.time span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 40px;
+}
+
+.time input {
+  flex: 1;
+  accent-color: #2b1d16;
+}
+
+/* walk mode: the boarding prompt */
+.prompt {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #2b1d16;
+  color: #fff8ee;
+  font-weight: 600;
 }

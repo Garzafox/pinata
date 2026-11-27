@@ -9,8 +9,8 @@
   width: min(290px, calc(100vw - 24px));
   padding: 9px 11px;
   border-radius: 10px;
-  background: rgb(20 16 14 / 0.86);
-  backdrop-filter: blur(6px);
+  /* it sits over the fauna panel; at .97 that panel's text doesn't read through it (no blur to smear it) */
+  background: rgb(20 16 14 / 0.97);
   color: #f4efe8;
   font: 500 11px/1.35 ui-monospace, monospace;
 }

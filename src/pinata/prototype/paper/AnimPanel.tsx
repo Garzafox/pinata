@@ -23,8 +23,10 @@ export const PINATAS = [
   { key: 'cerdo', label: 'Cerdo', to: '/prototype/cerdo' },
   { key: 'conejo', label: 'Conejo', to: '/prototype/conejo' },
   { key: 'gallo', label: 'Gallo', to: '/prototype/gallo' },
+  { key: 'gallina', label: 'Gallina', to: '/prototype/gallina' },
   { key: 'tortuga', label: 'Tortuga', to: '/prototype/tortuga' },
   { key: 'vaca', label: 'Vaca', to: '/prototype/vaca' },
+  { key: 'toro', label: 'Toro', to: '/prototype/toro' },
   { key: 'cocodrilo', label: 'Cocodrilo', to: '/prototype/cocodrilo' },
   { key: 'tecolote', label: 'Tecolote', to: '/prototype/tecolote' },
   { key: 'ciclope', label: 'Cíclope', to: '/prototype/ciclope' },
@@ -41,8 +43,59 @@ export const PINATAS = [
   { key: 'oso', label: 'Oso', to: '/prototype/oso' },
   { key: 'xolo', label: 'Xolo', to: '/prototype/xolo' },
   { key: 'pato', label: 'Pato', to: '/prototype/pato' },
+  { key: 'garza', label: 'Garza', to: '/prototype/garza' },
+  { key: 'flamenco', label: 'Flamenco', to: '/prototype/flamenco' },
+  { key: 'pavorreal', label: 'Pavorreal', to: '/prototype/pavorreal' },
   { key: 'rana', label: 'Rana', to: '/prototype/rana' },
   { key: 'elefante', label: 'Elefante', to: '/prototype/elefante' },
+  { key: 'jirafa', label: 'Jirafa', to: '/prototype/jirafa' },
+  { key: 'canguro', label: 'Canguro', to: '/prototype/canguro' },
+  { key: 'avestruz', label: 'Avestruz', to: '/prototype/avestruz' },
+  { key: 'mono', label: 'Mono araña', to: '/prototype/mono' },
+  { key: 'leon', label: 'León', to: '/prototype/leon' },
+  { key: 'lobo', label: 'Lobo', to: '/prototype/lobo' },
+  { key: 'rinoceronte', label: 'Rinoceronte', to: '/prototype/rinoceronte' },
+  { key: 'hipopotamo', label: 'Hipopótamo', to: '/prototype/hipopotamo' },
+  { key: 'camello', label: 'Camello', to: '/prototype/camello' },
+  { key: 'cabra', label: 'Cabra', to: '/prototype/cabra' },
+  { key: 'bisonte', label: 'Bisonte', to: '/prototype/bisonte' },
+  { key: 'alacran', label: 'Alacrán', to: '/prototype/alacran' },
+  { key: 'cangrejo', label: 'Cangrejo', to: '/prototype/cangrejo' },
+  { key: 'mapache', label: 'Mapache', to: '/prototype/mapache' },
+  { key: 'zopilote', label: 'Zopilote', to: '/prototype/zopilote' },
+  { key: 'armadillo', label: 'Armadillo', to: '/prototype/armadillo' },
+  { key: 'ardilla', label: 'Ardilla', to: '/prototype/ardilla' },
+  { key: 'loro', label: 'Loro', to: '/prototype/loro' },
+  { key: 'paloma', label: 'Paloma', to: '/prototype/paloma' },
+  { key: 'pulpo', label: 'Pulpo', to: '/prototype/pulpo' },
+  { key: 'pinguino', label: 'Pingüino', to: '/prototype/pinguino' },
+  { key: 'iguana', label: 'Iguana', to: '/prototype/iguana' },
+  { key: 'alce', label: 'Alce', to: '/prototype/alce' },
+  { key: 'tucan', label: 'Tucán', to: '/prototype/tucan' },
+  { key: 'zorro', label: 'Zorro', to: '/prototype/zorro' },
+  { key: 'cisne', label: 'Cisne', to: '/prototype/cisne' },
+  { key: 'cardenal', label: 'Cardenal', to: '/prototype/cardenal' },
+  { key: 'jabali', label: 'Jabalí', to: '/prototype/jabali' },
+  { key: 'libelula', label: 'Libélula', to: '/prototype/libelula' },
+  { key: 'foca', label: 'Foca', to: '/prototype/foca' },
+  { key: 'tapir', label: 'Tapir', to: '/prototype/tapir' },
+  { key: 'delfin', label: 'Delfín', to: '/prototype/delfin' },
+  { key: 'rata', label: 'Rata', to: '/prototype/rata' },
+  { key: 'tlacuache', label: 'Tlacuache', to: '/prototype/tlacuache' },
+  { key: 'perezoso', label: 'Perezoso', to: '/prototype/perezoso' },
+  { key: 'arana', label: 'Araña', to: '/prototype/arana' },
+  { key: 'hormiguero', label: 'Oso hormiguero', to: '/prototype/hormiguero' },
+  { key: 'linterna', label: 'Pez linterna', to: '/prototype/linterna' },
+  { key: 'cobra', label: 'Cobra', to: '/prototype/cobra' },
+  { key: 'morsa', label: 'Morsa', to: '/prototype/morsa' },
+  { key: 'komodo', label: 'Komodo', to: '/prototype/komodo' },
+  { key: 'aguila', label: 'Águila', to: '/prototype/aguila' },
+  { key: 'ornitorrinco', label: 'Ornitorrinco', to: '/prototype/ornitorrinco' },
+  { key: 'equidna', label: 'Equidna', to: '/prototype/equidna' },
+  { key: 'caracol', label: 'Caracol', to: '/prototype/caracol' },
+  { key: 'bobo', label: 'Bobo (patas azules)', to: '/prototype/bobo' },
+  { key: 'abeja', label: 'Abeja', to: '/prototype/abeja' },
+  { key: 'quetzal', label: 'Quetzal', to: '/prototype/quetzal' },
   // the people: one "Humans" entry in the switcher (see HUMANS_ENTRY)
   { key: 'humano', label: 'Humano (look test)', to: '/prototype/humano', human: true },
   { key: 'mariachi', label: 'Mariachi', to: '/prototype/mariachi', human: true },
@@ -92,8 +145,10 @@ export interface AnimSpec {
 }
 
 /** A piñata's kept variants, for the panel's variant picker (optional: most pages have one model and pass none). The
- * page owns the choice (usually its route's ?variant=): the panel shows `value` and hands a pick to `onChange`. */
+ * page owns the choice (usually its route's ?variant=): the panel shows `value` and hands a pick to `onChange`. A page
+ * with a second choice (the jirafa's stage) passes a list, each picker under its own `label` (default "Variant"). */
 export interface AnimVariants {
+  label?: string
   options: { key: string; label: string }[]
   value: string
   onChange: (key: string) => void
@@ -245,7 +300,7 @@ function save(spec: AnimSpec, c: AnimControls, urlClip: string | undefined) {
  */
 export function useAnimControls(
   spec: AnimSpec,
-  { hidden = false, clip, variants }: { hidden?: boolean; clip?: string; variants?: AnimVariants } = {},
+  { hidden = false, clip, variants }: { hidden?: boolean; clip?: string; variants?: AnimVariants | AnimVariants[] } = {},
 ): { controls: AnimControls; panel: ReactNode } {
   const [controls] = useState<AnimControls>(() => {
     const saved = load(spec, clip)
@@ -277,7 +332,7 @@ export function useAnimControls(
 const fmt = (v: number, step = 0.01) => v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2)
 
 /** Reads everything it shows from `controls` (no copies in state that could drift from what the scene plays). */
-function AnimPanel({ spec, controls, variants, onChange }: { spec: AnimSpec; controls: AnimControls; variants?: AnimVariants; onChange: () => void }) {
+function AnimPanel({ spec, controls, variants, onChange }: { spec: AnimSpec; controls: AnimControls; variants?: AnimVariants | AnimVariants[]; onChange: () => void }) {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   // every change: show it, and keep it for a remount
   const rerender = () => {
@@ -351,19 +406,21 @@ function AnimPanel({ spec, controls, variants, onChange }: { spec: AnimSpec; con
             <option value={HUMANS_ENTRY.key}>{HUMANS_ENTRY.label}</option>
           </select>
         </label>
-        {variants && variants.options.length > 1 && (
-          <label className={s.field}>
-            <span className={s.label}>Variant</span>
-            {/* the page swaps the model in place: the clip and its time carry on */}
-            <select value={variants.value} onChange={(e) => variants.onChange(e.target.value)}>
-              {variants.options.map((v) => (
-                <option key={v.key} value={v.key}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {(Array.isArray(variants) ? variants : variants ? [variants] : [])
+          .filter((vs) => vs.options.length > 1)
+          .map((vs) => (
+            <label key={vs.label ?? 'Variant'} className={s.field}>
+              <span className={s.label}>{vs.label ?? 'Variant'}</span>
+              {/* the page swaps the model in place: the clip and its time carry on */}
+              <select value={vs.value} onChange={(e) => vs.onChange(e.target.value)}>
+                {vs.options.map((v) => (
+                  <option key={v.key} value={v.key}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         {spec.clips.length > 1 && (
           <label className={s.field}>
             <span className={s.label}>Animation</span>

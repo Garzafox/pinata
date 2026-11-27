@@ -1,5 +1,7 @@
 // PROTOTYPE — what's known about Horno 3 (Horno Alto No. 3, "El Gigante Durmiente"), for its variants: the research
-// (docs/reference/places/fundidora/README.md §2.1) and the reference photos (docs/reference/places/fundidora/images/horno3).
+// (docs/reference/places/fundidora/README.md §2.1) and the reference photos (docs/reference/places/fundidora/images/horno3),
+// and the stage's views of it (../views.ts reads CAMERAS).
+import type { StageViews } from '../types'
 
 /** the building's OSM footprint (museum and furnace yard together), metres, centred on its centroid; x east, z south */
 export const FOOTPRINT: [number, number][] = [
@@ -12,3 +14,11 @@ export const HEIGHT = 70
 
 /** the gardener's garden is ~570 m from here, to the NNW: the far view's viewpoint (x, z) */
 export const GARDEN_VIEW: [number, number] = [-160, -550]
+
+/** the stage's camera position and target per view: at the base, across the plaza, from the garden, a drone overhead */
+export const CAMERAS: StageViews = {
+  close: { cam: [30, 2, 112], target: [0, 17, 0] },
+  mid: { cam: [110, 28, 150], target: [0, 30, 0] },
+  far: { cam: [GARDEN_VIEW[0], 4, GARDEN_VIEW[1]], target: [0, 35, 0] },
+  drone: { cam: [-20, 230, 90], target: [0, 0, 0] },
+}
