@@ -46,6 +46,8 @@ import { type Pad, heightFn } from './height'
 import { girthOf, hash } from './treePlace'
 
 const CELL = 2
+/** the step (m) a building's wall is walked in to block the 1 m walk cells it runs through */
+const WALL_STEP = 0.25
 /** max half-widths the bytes hold: paths, avenues (m) */
 export const PATH_HALF = 8
 export const ROAD_HALF = 16
@@ -597,6 +599,18 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
     const j0 = Math.max(0, Math.floor(bb.z0 - wg.z0))
     const j1 = Math.min(wg.h - 1, Math.floor(bb.z1 - wg.z0))
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (inside([wg.x0 + i + 0.5, wg.z0 + j + 0.5], b.ring)) built[j * wg.w + i] = 1
+    // and every cell a wall runs through: a cell whose centre is just outside could hold 0.7 m of the building, and the
+    // gardener and the piñatas stood in it (walked along the wall's line in WALL_STEP steps)
+    for (let e = 0; e < b.ring.length; e++) {
+      const [ax, az] = b.ring[e]!
+      const [bx, bz] = b.ring[(e + 1) % b.ring.length]!
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / WALL_STEP))
+      for (let s = 0; s <= steps; s++) {
+        const i = Math.floor(ax + ((bx - ax) * s) / steps - wg.x0)
+        const j = Math.floor(az + ((bz - az) * s) / steps - wg.z0)
+        if (i >= 0 && j >= 0 && i < wg.w && j < wg.h) built[j * wg.w + i] = 1
+      }
+    }
   }
   const walk = packBits(
     (i, j) => {

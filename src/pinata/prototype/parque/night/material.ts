@@ -161,9 +161,25 @@ export function nocheFragment(src: string, rim: boolean): string | null {
   return src.replace('void main()', `${rim ? '#define NOCHE_RIM\n' : ''}${NOCHE_GLSL}\nvoid main()`).replace(ANCHOR, `${ANCHOR}\n${APPLY}`)
 }
 
-/** the night patch on a standard material (see above); idempotent; never on one flagged userData.nocheSkip */
+/** whether the material's program still carries the night patch: a wrapper put on after it keeps it (its key wraps
+ * ours), but one that rebuilds the chain from an older onBeforeCompile drops it (edificios/fx/patch.ts re-patching for
+ * another rig, or after a hot reload), and the building is then drawn in its day look with userData.noche still set */
+function carriesNoche(m: THREE.Material) {
+  return m.customProgramCacheKey().includes('-noche')
+}
+
+/** a material marked as patched whose program changed since (its version moved) and lost the patch on the way; the
+ * check runs once per version change, not every frame */
+function lostNoche(m: THREE.Material) {
+  if (m.version === m.userData.nocheVersion) return false
+  m.userData.nocheVersion = m.version
+  return !carriesNoche(m)
+}
+
+/** the night patch on a standard material (see above); idempotent, and put back if a later wrapper dropped it; never on
+ * one flagged userData.nocheSkip */
 export function withNoche<M extends THREE.Material>(m: M): M {
-  if (m.userData.noche || m.userData.nocheSkip) return m
+  if (m.userData.nocheSkip || (m.userData.noche && carriesNoche(m))) return m
   m.userData.noche = true
   const rim = !!m.userData.nocheRim
   // a material with no key of its own is keyed by its onBeforeCompile's text: keep the original's, or every patched
@@ -185,6 +201,7 @@ export function withNoche<M extends THREE.Material>(m: M): M {
   }
   m.customProgramCacheKey = () => `${prior ?? key()}-noche${rim ? '-rim' : ''}`
   m.needsUpdate = true
+  m.userData.nocheVersion = m.version
   return m
 }
 
@@ -202,7 +219,7 @@ export function catchAll(o: THREE.Object3D, trees: boolean, found: { light: THRE
         ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
           (m as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
           (m as THREE.MeshPhongMaterial).isMeshPhongMaterial) &&
-        !m.userData.noche
+        (!m.userData.noche || lostNoche(m))
       ) {
         if (inTrees) m.userData.nocheRim = true
         withNoche(m)

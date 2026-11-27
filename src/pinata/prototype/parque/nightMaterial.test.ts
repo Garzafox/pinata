@@ -73,6 +73,40 @@ test('withNoche: a shader that lost its anchor compiles as it was', () => {
   assert.equal(shader.fragmentShader, 'void main() {}')
 })
 
+test('catchAll: puts the night patch back on a material whose chain a later re-patch rebuilt without it', () => {
+  const m = new THREE.MeshStandardMaterial()
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), m)
+  const found = { light: null }
+  catchAll(mesh, false, found)
+  assert.match(m.customProgramCacheKey(), /-noche/)
+  // edificios/fx/patch.ts re-patching for another rig: the chain rebuilt from the onBeforeCompile it saw first
+  const first = () => {}
+  m.onBeforeCompile = first
+  m.customProgramCacheKey = () => 'fx-5-9'
+  m.needsUpdate = true
+  assert.equal(m.userData.noche, true)
+  catchAll(mesh, false, found)
+  assert.match(m.customProgramCacheKey(), /^fx-5-9-noche$/)
+  const shader = { fragmentShader: THREE.ShaderLib.standard.fragmentShader, vertexShader: '', uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms
+  m.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  assert.ok(shader.fragmentShader.length > THREE.ShaderLib.standard.fragmentShader.length, 'the night light is in the shader again')
+})
+
+test('catchAll: a wrapper put on after the night patch keeps it, and it is not put on twice', () => {
+  const m = new THREE.MeshStandardMaterial()
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), m)
+  const found = { light: null }
+  catchAll(mesh, false, found)
+  const inner = m.customProgramCacheKey.bind(m)
+  const patched = m.onBeforeCompile
+  m.customProgramCacheKey = () => `${inner()}|fx-4-8`
+  m.needsUpdate = true
+  catchAll(mesh, false, found)
+  catchAll(mesh, false, found)
+  assert.equal(m.customProgramCacheKey().split('-noche').length - 1, 1)
+  assert.equal(m.onBeforeCompile, patched)
+})
+
 test('catchAll: patches nested meshes and material arrays, the rim only under trees, and finds the key light', () => {
   const scene = new THREE.Scene()
   const trees = new THREE.Group()

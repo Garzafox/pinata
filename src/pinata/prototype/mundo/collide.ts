@@ -56,8 +56,9 @@ export interface Soft {
 export const EASE = 8
 
 /** eases every overlapping pair apart by EASE × dt of the overlap, split by mass; a move onto unwalkable ground is
- * refused (the body stays and its partner takes the push) */
-export function separate(bodies: readonly Soft[], walkable: (x: number, z: number) => boolean, dt: number) {
+ * refused (the body stays and its partner takes the push). `walkable` gets the body's radius, so it can test the whole
+ * body rather than its middle */
+export function separate(bodies: readonly Soft[], walkable: (x: number, z: number, r: number) => boolean, dt: number) {
   const k = Math.min(1, EASE * dt)
   for (let a = 0; a < bodies.length; a++) {
     for (let b = a + 1; b < bodies.length; b++) {
@@ -80,8 +81,8 @@ export function separate(bodies: readonly Soft[], walkable: (x: number, z: numbe
       const total = p.mass + q.mass
       const sp = push * (q.mass / total)
       const sq = push * (p.mass / total)
-      const pOk = walkable(p.x - ux * sp, p.z - uz * sp)
-      const qOk = walkable(q.x + ux * sq, q.z + uz * sq)
+      const pOk = walkable(p.x - ux * sp, p.z - uz * sp, p.r)
+      const qOk = walkable(q.x + ux * sq, q.z + uz * sq, q.r)
       if (pOk && qOk) {
         p.x -= ux * sp
         p.z -= uz * sp
@@ -91,7 +92,7 @@ export function separate(bodies: readonly Soft[], walkable: (x: number, z: numbe
         // one is against something: the other takes the whole push, if it can
         const m = qOk ? q : p
         const s = qOk ? 1 : -1
-        if (walkable(m.x + s * ux * push, m.z + s * uz * push)) {
+        if (walkable(m.x + s * ux * push, m.z + s * uz * push, m.r)) {
           m.x += s * ux * push
           m.z += s * uz * push
         }

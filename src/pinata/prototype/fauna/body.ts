@@ -47,6 +47,20 @@ export interface Order {
 
 /** how far round home it wanders (m) */
 export const ROAM = 10
+/** the points round a body's rim that must be walkable too (a point test lets half the body into a wall) */
+const RIM = 8
+
+/** whether a body of radius `r` can stand at (x, z): its middle and RIM points round its rim are walkable */
+export function clear(w: MoveWorld, x: number, z: number, r: number): boolean {
+  if (!w.walkable(x, z)) return false
+  if (r <= 0) return true
+  for (let i = 0; i < RIM; i++) {
+    const a = (i / RIM) * Math.PI * 2
+    if (!w.walkable(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false
+  }
+  return true
+}
+
 /** the headings it tries, in order, when the straight way is blocked (rad off the wanted heading) */
 const TRIES = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]
 /** how far ahead it checks the ground (m) */
@@ -61,7 +75,7 @@ function turnTo(m: Mover, heading: number, dt: number) {
 }
 
 /** one step toward (tx, tz) at `speed`, round obstacles; false when boxed in or already there. skips detours wider than `maxTurn` (rad) */
-function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number, w: MoveWorld, maxTurn = Math.PI): boolean {
+function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number, w: MoveWorld, maxTurn = Math.PI, radius = 0): boolean {
   const dx = tx - m.x
   const dz = tz - m.z
   const dist = Math.hypot(dx, dz)
@@ -75,7 +89,7 @@ function stepToward(m: Mover, tx: number, tz: number, speed: number, dt: number,
     const sz = -Math.sin(a)
     const nx = m.x + cx * step
     const nz = m.z + sz * step
-    if (!w.walkable(m.x + cx * PROBE, m.z + sz * PROBE) || !w.walkable(nx, nz)) continue
+    if (!clear(w, m.x + cx * PROBE, m.z + sz * PROBE, radius) || !clear(w, nx, nz, radius)) continue
     m.x = nx
     m.z = nz
     turnTo(m, a, dt)
@@ -89,17 +103,17 @@ function face(m: Mover, p: Point, dt: number) {
 }
 
 /** a walkable spot round home to wander to, or null after a few tries */
-function pickGoal(home: Point, w: MoveWorld, r: Rng): Point | null {
+function pickGoal(home: Point, w: MoveWorld, r: Rng, radius = 0): Point | null {
   for (let i = 0; i < 8; i++) {
     const a = r() * Math.PI * 2
     const d = r() * ROAM
     const p = { x: home.x + Math.cos(a) * d, z: home.z + Math.sin(a) * d }
-    if (w.walkable(p.x, p.z)) return p
+    if (clear(w, p.x, p.z, radius)) return p
   }
   return null
 }
 
-export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
+export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng, radius = 0) {
   const toFrom = Math.hypot(o.from.x - m.x, o.from.z - m.z)
   switch (o.intent) {
     case 'flee': {
@@ -111,7 +125,7 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
       // away from the threat, a few metres ahead each step
       const ux = toFrom > 1e-3 ? (m.x - o.from.x) / toFrom : 1
       const uz = toFrom > 1e-3 ? (m.z - o.from.z) / toFrom : 0
-      if (stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w, AHEAD)) m.state = 'run'
+      if (stepToward(m, m.x + ux * 4, m.z + uz * 4, o.run, dt, w, AHEAD, radius)) m.state = 'run'
       else {
         // cornered: it stops and faces what it fled from
         m.state = 'alert'
@@ -127,7 +141,7 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
         return
       }
       const speed = o.intent === 'confront' || o.hurry ? o.run : o.walk
-      const moved = stepToward(m, o.from.x, o.from.z, Math.min(speed, (toFrom - o.keep) / Math.max(dt, 1e-3)), dt, w, AHEAD)
+      const moved = stepToward(m, o.from.x, o.from.z, Math.min(speed, (toFrom - o.keep) / Math.max(dt, 1e-3)), dt, w, AHEAD, radius)
       m.state = moved ? (o.intent === 'confront' || o.hurry ? 'run' : 'walk') : 'alert'
       return
     }
@@ -144,9 +158,9 @@ export function stepBody(m: Mover, o: Order, w: MoveWorld, dt: number, r: Rng) {
         m.state = 'idle'
         return
       }
-      if (!m.goal) m.goal = pickGoal(o.home, w, r)
+      if (!m.goal) m.goal = pickGoal(o.home, w, r, radius)
       const g = m.goal
-      if (!g || Math.hypot(g.x - m.x, g.z - m.z) < 0.3 || !stepToward(m, g.x, g.z, o.walk, dt, w)) {
+      if (!g || Math.hypot(g.x - m.x, g.z - m.z) < 0.3 || !stepToward(m, g.x, g.z, o.walk, dt, w, Math.PI, radius)) {
         m.goal = null
         m.pause = 2 + r() * 4
         m.state = 'idle'
