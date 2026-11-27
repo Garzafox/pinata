@@ -5,8 +5,6 @@ import '@fontsource/alfa-slab-one/latin-400.css'
 import '@fontsource/karla/latin-400.css'
 import '@fontsource/karla/latin-500.css'
 import '@fontsource/karla/latin-700.css'
-import alfaSlab from '@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2?url'
-import karla from '@fontsource/karla/files/karla-latin-400-normal.woff2?url'
 import '~/styles/base.css'
 import { m } from '~/paraglide/messages.js'
 import { getLocale, locales, localizeHref } from '~/paraglide/runtime.js'
@@ -24,7 +22,7 @@ export const Route = createRootRoute({
       { title: m.meta_title() },
       { name: 'description', content: m.meta_description() },
       { name: 'author', content: person.name },
-      { name: 'theme-color', content: '#e4007c' },
+      { name: 'theme-color', content: '#1a3fb0' },
       { property: 'og:site_name', content: person.name },
       { property: 'og:title', content: m.meta_title() },
       { property: 'og:description', content: m.og_description() },
@@ -51,8 +49,8 @@ export const Route = createRootRoute({
       // each language points search engines at the other
       ...locales.map((locale) => ({ rel: 'alternate', hrefLang: locale, href: `${origin}${localizeHref('/', { locale })}` })),
       { rel: 'alternate', hrefLang: 'x-default', href: `${origin}/` },
-      preload(alfaSlab),
-      preload(karla),
+      // the display and body face of the site (src/site/fonts.css)
+      preload('/site/fonts/afacad-flux-latin.woff2'),
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
       { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
