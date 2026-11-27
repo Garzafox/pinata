@@ -5,6 +5,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Physics } from '@react-three/rapier'
 import type * as THREE from 'three'
+import type { Legs } from '../../mundo/stamina'
 import type { Outfit } from '../../vestidor/outfit'
 import { Intro } from '../fx/intro'
 import { type FxRig, patchFx } from '../fx/patch'
@@ -18,6 +19,7 @@ export default function ZoneWalk({
   controls,
   rig,
   speed = 1,
+  legs,
   onPrompt,
 }: {
   zone: LandmarkZone
@@ -26,6 +28,8 @@ export default function ZoneWalk({
   rig: FxRig | null
   /** the gardener's pace (the page's slider) */
   speed?: number
+  /** the page's pace and sprint, shared with the gardener on open ground */
+  legs?: Legs
   onPrompt: (text: string) => void
 }) {
   const [inside, setInside] = useState(zone.inside)
@@ -66,6 +70,7 @@ export default function ZoneWalk({
             rides={zone.rides}
             active={inside}
             speed={speed}
+            legs={legs}
             intro={intro}
             materials={materials}
             controls={controls}

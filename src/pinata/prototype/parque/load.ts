@@ -57,7 +57,7 @@ const TREE_CLEAR = 3.5
 /** a landmark whose zone follows its footprint measures its LOD from points this far apart over it (m) */
 const LOD_STEP = 40
 
-async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmarks: ParkLandmark[] }> {
+async function placeLandmarks(park: ParkData, step: (what: string) => Promise<void>): Promise<{ park: ParkData; landmarks: ParkLandmark[] }> {
   const landmarks: ParkLandmark[] = []
   let buildings = park.buildings
   let trees = park.trees
@@ -77,6 +77,7 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
   for (const def of Object.values(LANDMARKS)) if (def.at) placements.push({ key: def.key, hero: null, at: [def.at[0], def.at[1]] })
   for (const { key, hero, at } of placements) {
     const def = LANDMARKS[key]
+    await step(def.name.split(' · ')[0]!)
     const all = await def.parts()
     const [cx, cz] = at
     for (const q of all) if (q.kind === 'deck' && q.role === 'concrete' && q.y - q.thick <= 0.05 && q.y <= 0.2) paving.push(q.outline.map(([x, z]) => [x + cx, z + cz]))
@@ -260,27 +261,60 @@ async function placeLandmarks(park: ParkData): Promise<{ park: ParkData; landmar
     else ZONE_NEIGHBOURS.delete(a.id)
   }
   // the paths and roads meet the landmarks' paving cleanly (./joins.ts)
+  await step('caminos')
   const { paths, roads, ends, slid } = joinPaving(park.paths, park.roads, paving)
   if (import.meta.env.DEV && ends + slid) console.info(`[parque] the ways meet the landmarks' paving: ${ends} dead ends carried on to it, ${slid} vertices slid under its edge`)
   return { park: { ...park, buildings, trees, points, water, paths, roads }, landmarks }
 }
 
-export function useLoaded(): Loaded | null {
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
+/** the park's data once loaded, the error that stopped it, or while loading the step it's on (shown on the page, so a
+ *  phone that never gets there says where it stopped) */
+export function useLoaded(): Loaded | Error | string {
+  const [loaded, setLoaded] = useState<Loaded | Error | string>('datos')
   useEffect(() => {
     let live = true
     let ground: GroundMap | null = null
+    const t0 = performance.now()
+    // (a task's break after each, so the page shows it before the step's work starts)
+    const step = (what: string) => {
+      if (import.meta.env.DEV) console.info(`[parque] load: ${what} at ${Math.round(performance.now() - t0)} ms`)
+      if (live) setLoaded(what)
+      return new Promise<void>((resolve) => setTimeout(resolve, 0))
+    }
+    // an error thrown outside the chain below (a timer's, a module's) stops the load as well
+    const fail = (e: unknown) => {
+      console.error('[parque] failed to load', e)
+      if (live) setLoaded(e instanceof Error ? e : new Error(String(e)))
+    }
+    const onError = (e: ErrorEvent) => fail(e.error ?? e.message)
+    const onRejection = (e: PromiseRejectionEvent) => fail(e.reason)
+    addEventListener('error', onError)
+    addEventListener('unhandledrejection', onRejection)
     const cover = new Image()
+    // its load, not decode(): Chrome holds a decode back while the page is hidden (a background tab, one driven over
+    // CDP), so the park waited on it for ever; drawing it into coverClasses' canvas decodes it anyway
+    const coverLoaded = new Promise<void>((resolve, reject) => {
+      cover.onload = () => resolve()
+      cover.onerror = () => reject(new Error(`the cover image didn't load (${coverUrl})`))
+    })
     cover.src = coverUrl
-    Promise.all([fetch(parkUrl).then((r) => r.json() as Promise<ParkData>), cover.decode()])
-      .then(([raw]) => placeLandmarks(raw))
-      .then(({ park, landmarks }) => {
+    Promise.all([fetch(parkUrl).then((r) => r.json() as Promise<ParkData>), coverLoaded])
+      .then(([raw]) => placeLandmarks(raw, step))
+      .then(async ({ park, landmarks }) => {
+        await step('suelo')
         if (!live) return
         ground = buildGroundMap(park, coverClasses(cover), landmarks.flatMap((l) => l.pads))
         setLoaded({ park, cover, ground, landmarks })
       })
+      .catch(fail)
+      .finally(() => {
+        removeEventListener('error', onError)
+        removeEventListener('unhandledrejection', onRejection)
+      })
     return () => {
       live = false
+      removeEventListener('error', onError)
+      removeEventListener('unhandledrejection', onRejection)
       // the maps' textures go with the page
       ground?.dispose()
     }

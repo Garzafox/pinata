@@ -61,7 +61,8 @@ export interface Perception {
   sense(self: Self, g: Gardener): Senses
 }
 
-/** the gardener's running pace (m/s, the jardín's gardener.tsx RUN): running is as loud as it gets */
+/** the gardener's running pace (m/s, the jardín's gardener.tsx RUN; the park's sprint is heard as this, see sim.ts's
+ *  pace): running is as loud as it gets */
 export const RUN = 4.2
 /** once noticed, the gardener stays noticed out to this many times the range */
 export const KEEP = 1.6

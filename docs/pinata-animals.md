@@ -524,6 +524,14 @@ The notes below describe the old builder/verifier loop and are kept as history.
   angle (the head glides level), the bill split along its gape, a paper fish caught, tossed and swallowed head first
   (`strikeFit` aims the strike by forward kinematics), an open wing swapped in for the flap, an `acecho` stalk-and-strike
   clip. About 0.56 M tokens, ~60 min of loop.
+  Mono araña (a Geoffroy's spider monkey, from the gorila's primate recipe: a 12-bone tail chain, arm IK) in 2
+  passes: variants A Geoffroy clásico (the real slim build, the longest arms, a high question-mark tail; rufous with
+  black limbs and cap, cream spectacles), B Monito juguete (a 1.3× head, a tight tail spiral; a black coat with a tan
+  eye ring), C Mono de fiesta (A with a crest of paper cards and an open tail loop; alebrije colours) → the user kept
+  A's shape in all three palettes as permanent variants (AA Geoffroy, AB Negro, AC Alebrije, the panel's Variant
+  menu) and C's crest as an optional switch on any of them (`?crest=1`, the panel's Crest toggle; its own mesh
+  shown or hidden per frame, so it never rebakes). Clips: walk, idle, eat (a paper fig to an open O), hang by the
+  tail from a paper branch. Scene ~11.6k triangles, 9 draw calls. About 0.57 M tokens, ~59 min of loop.
   Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
   pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
   shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
@@ -533,14 +541,6 @@ The notes below describe the old builder/verifier loop and are kept as history.
   toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
   (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
   of loop.
-  Mono araña (a Geoffroy's spider monkey, from the gorila's primate recipe: a 12-bone tail chain, arm IK) in 2
-  passes: variants A Geoffroy clásico (the real slim build, the longest arms, a high question-mark tail; rufous with
-  black limbs and cap, cream spectacles), B Monito juguete (a 1.3× head, a tight tail spiral; a black coat with a tan
-  eye ring), C Mono de fiesta (A with a crest of paper cards and an open tail loop; alebrije colours) → the user kept
-  A's shape in all three palettes as permanent variants (AA Geoffroy, AB Negro, AC Alebrije, the panel's Variant
-  menu) and C's crest as an optional switch on any of them (`?crest=1`, the panel's Crest toggle; its own mesh
-  shown or hidden per frame, so it never rebakes). Clips: walk, idle, eat (a paper fig to an open O), hang by the
-  tail from a paper branch. Scene ~11.6k triangles, 9 draw calls. About 0.57 M tokens, ~59 min of loop.
   Gallina (the hen, the gallo's partner, built from a copy of the gallo: its split beak, hinged wing pieces and eyes,
   with the head parts drawn in the gallo's head units and moved into the hen's) in 2 passes: variants A Gallina
   criolla (a real backyard hen, chestnut with a gold-laced cape), B Gallinita juguete (a round toy, cream with
@@ -550,15 +550,6 @@ The notes below describe the old builder/verifier loop and are kept as history.
   deleted, CA's cream breast and belly made one region under a level tile row, no rust line between them). Clips
   walk, idle, eat (pecks at paper grain, the beak opening as a V), flap, and scratch (each foot rakes twice, a step
   back, a peck). Scene ~15k triangles, 10 draw calls. About 0.55 M tokens, ~62 min of loop.
-  Canguro (an eastern grey kangaroo) in 2 passes: variants A Canguro rojo (the real red kangaroo, ear tips 2.24, a
-  pear body, a long muzzle and heavy tail; rust red with a white muzzle stripe), B Canguito (a toy: a 1.25× head, a
-  shorter muzzle, a rounder body, shorter legs, a chunky tail; lavender grey, cream belly, pink ear insides), C
-  Canguro de fiesta (A as a mother, a pouch with a joey peeking; a turquoise alebrije) → the user couldn't choose
-  between B and B in C's colours and kept both as permanent colour schemes (`?scheme=lavanda|alebrije`, the panel's
-  Variant menu) → final pass (B only, the pouch and joey deleted, the alebrije collar made continuous). Leg IK from a
-  toe target keeps the long feet planted; clips hop, idle, eat (forward onto the forepaws, three nibbles) and box
-  (rears up on the tail, a two-footed kick, jabs). Scene 13.5k triangles, 6 draw calls. About 0.69 M tokens, ~64 min
-  of loop.
   Pavorreal (an Indian peafowl, a bird, with a fifth `display` view of the fan) in 2 passes: variants A Pavo real (the
   real build, crest top ~1.8, a 34-feather train in 3 rows opening to a ~205° fan), B Pavito (a toy: a 1.5× head, a
   short neck and legs, 17 broad paddle feathers), C Pavo de fiesta (A with a longer neck, a train of 39 crepe
@@ -599,9 +590,6 @@ The notes below describe the old builder/verifier loop and are kept as history.
   the brief (hump ≈ 2.13) to read bigger than the fox. Clips walk (a pace with a side roll), idle (cud chewing with a
   sideways grind), eat (a thorny twig placed by FK, the jaw open 0.4 rad), kneel (the cush: fore knees first, rises
   hind end first). Scene ~15.5k triangles, 7 draw calls. About 0.70 M tokens, ~40 min of loop.
-- **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
-  pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
-- The loop's builders never commit; you do (step 11).
   Toro (the vaca's bull, built from a copy of the vaca: its slit mouth, jaw, graze and build scale, `TORO_SCALE` 1.65)
   in 2 passes: variants A Toro de lidia (the real fighting bull: a morrillo hump, a deep short barrel heavy in front,
   a lean rear, lyre horns ≈ 1.7× the poll; blue-charcoal negro with a cream muzzle ring and a divisa rosette), B
@@ -675,6 +663,9 @@ The notes below describe the old builder/verifier loop and are kept as history.
   and hit Chrome's context limit). Ten variant passes ran in ~55–64 min with no slowdown reported; final passes took
   8–27 min and 0.14–0.24 M tokens. The scratchpad (renders, builder notes) was wiped while the session sat idle for
   days; keep anything a later pass needs in the repo.
+- **References**: render approved siblings first (`shoot.mjs` on `/prototype/colibri` and `/prototype/pretztail`) and
+  pass them in `refs`; add game screenshots from outside the repo if you have them (don't commit them).
+- The loop's builders never commit; you do (step 11).
 
 ## 11. Review and capture
 

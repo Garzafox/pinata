@@ -15,6 +15,7 @@ import type { V3 } from '../paper/sdf'
 import { useBaked } from '../paper/bake'
 import { FOX_VIEWS, Fox, withPaper } from '../pretztail/PretztailStage'
 import { FROZEN, applyPose, eyesAt } from '../humano/pose'
+import { humanVariants } from '../humano/humans'
 import { type Mariachi, type MariachiVariant, VARIANTS } from './mariachi'
 import { materialsFor } from './paint'
 import { CLIP_KEYS, type MariachiClip, clipPose, singAt } from './pose'
@@ -275,7 +276,9 @@ const FOX_OUTLINE: OutlineFlapSettings = {
 
 export function MariachiStage({ view, bar = true, freeze = false, clip, wire = false, bare = false, guitar }: { view: MariachiView; bar?: boolean; freeze?: boolean; clip?: string; wire?: boolean; bare?: boolean; guitar?: 'front' | 'back' }) {
   const cfg = VIEWS[view]
-  const { controls: anim, panel } = useAnimControls(MARIACHI_ANIM, { hidden: freeze || !bar, clip })
+  // the panel's Variant picker lists every human (the mariachi is the only one on this page)
+  const variants = humanVariants('mariachi:A', () => anim.clip)
+  const { controls: anim, panel } = useAnimControls(MARIACHI_ANIM, { hidden: freeze || !bar, clip, variants })
   // ?wire=1 starts in the panel's "mesh only" view
   anim.wire ||= wire
   // ?guitar= sets where the guitar starts (the panel then moves it); set before the panel first reads the values

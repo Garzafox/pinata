@@ -13,6 +13,9 @@
 //   mariposa   · a kid dressed as a monarch: a carved monarch alebrije helmet-mask, paper wings on her back
 //   pirata1    · background pirate 1: a round carved figure, clean-shaven, a felt hat (built as a Sancho option)
 //   guardia1   · background medieval guard 1: a carved squire in a punched-tin kettle hat (built as a Sancho option)
+//   leafos     · Leafos from Viva Piñata: the game's own model, rigged to the shared skeleton to compare the motion
+//   leafosF3   · Leafos rebuilt bare-headed round her real feet, in her outfit: anime face and hair (./leafos/bare.ts)
+//   fridaA/B/C · Frida Kahlo on F3's recipe, in a Tehuana dress with a braided crown of paper flowers (./frida)
 // Taller, rounder or smaller figures are the one adult body kit scaled on the stage (Motion.size in ./special.ts).
 // Each lives in ./<name>/ (builder, paint, pose). Node-safe: baked on the dev server (see ../paper/bake.ts).
 import * as THREE from 'three'
@@ -26,26 +29,14 @@ import { buildMariposa } from './mariposa/mariposa'
 import { buildPinatero } from './pinatero/pinatero'
 import { buildQuijote } from './quijote/quijote'
 import { buildGuardia1 } from './guardia1/guardia1'
+import { buildLeafos } from './leafos/leafos'
+import { buildFrida } from './frida/frida'
 import { buildPirata1 } from './pirata1/pirata1'
 import { buildSancho } from './sancho/sancho'
 import { buildViejito } from './viejito/viejito'
 
-export type GenteVariant = 'viejito' | 'pinatero' | 'chinelo' | 'curandera' | 'alebrijero' | 'calavera' | 'quijote' | 'sancho' | 'luchador' | 'mariposa' | 'pirata1' | 'guardia1'
-
-export const VARIANTS: { key: GenteVariant; name: string }[] = [
-  { key: 'viejito', name: 'Viejito · the elder' },
-  { key: 'pinatero', name: 'Piñatero · the host' },
-  { key: 'chinelo', name: 'Chinelo · the dancer' },
-  { key: 'curandera', name: 'Curandera · the vet' },
-  { key: 'alebrijero', name: 'Alebrijero · the builder' },
-  { key: 'calavera', name: 'Calavera · the night visitor' },
-  { key: 'quijote', name: 'Don Quijote · the knight' },
-  { key: 'sancho', name: 'Sancho Panza · the squire' },
-  { key: 'luchador', name: 'Luchadorcito · a kid' },
-  { key: 'mariposa', name: 'Mariposa · a kid' },
-  { key: 'pirata1', name: 'Background pirate 1' },
-  { key: 'guardia1', name: 'Background medieval guard 1' },
-]
+export { type GenteVariant, VARIANTS } from './variants'
+import type { GenteVariant } from './variants'
 
 export type Gente = Figure<GenteVariant>
 
@@ -62,6 +53,11 @@ const BUILDERS: Record<GenteVariant, () => Figure<string>> = {
   mariposa: buildMariposa,
   pirata1: buildPirata1,
   guardia1: buildGuardia1,
+  leafos: buildLeafos,
+  leafosF3: () => buildLeafos('F3'),
+  fridaA: () => buildFrida('fridaA'),
+  fridaB: () => buildFrida('fridaB'),
+  fridaC: () => buildFrida('fridaC'),
 }
 
 export function buildGente(variant: GenteVariant = 'viejito'): Gente {

@@ -187,7 +187,7 @@ Each step lands as its own commit, with before and after shots (near, fly-over a
 
 - **New** under `src/pinata/prototype/parque/`:
   - `fields.ts` (the pure distance, SDF, encoding and height builders)
-  - `groundMaps.ts` (the maps, their textures and the CPU sampler)
+  - (the maps, their textures and the CPU sampler stay in `groundMap.ts`, rewritten)
   - `clipmap.tsx`
   - `groundFar.ts`: the swatch bake
   - `looks/{a,b,c}.ts`

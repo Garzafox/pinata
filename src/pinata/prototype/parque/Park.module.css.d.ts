@@ -10,6 +10,8 @@ declare const classes: {
   readonly "name": string
   readonly "page": string
   readonly "row": string
+  readonly "sprint": string
+  readonly "stamina": string
   readonly "value": string
   readonly "where": string
   readonly "zoom": string

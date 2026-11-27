@@ -24,3 +24,15 @@ export function trunkCircles(park: ParkData): Circle[] {
 }
 
 export const trunksOf = (park: ParkData) => new Trunks(trunkCircles(park))
+
+/** a trunk as a landmark zone's obstacle (its walker has no other idea of the trees): an octagon round the circle, from
+ * a little under the ground at its foot to TRUNK_TOP over it, so it can't be jumped onto */
+const TRUNK_TOP = 6
+export function trunkObstacle(c: Circle, ground: (x: number, z: number) => number) {
+  // the octagon's flats on the circle, so it's no thinner than the trunk anywhere
+  const r = c.r / Math.cos(Math.PI / 8)
+  const ring: [number, number][] = []
+  for (let i = 0; i < 8; i++) ring.push([c.x + r * Math.cos((i * Math.PI) / 4 + Math.PI / 8), c.z + r * Math.sin((i * Math.PI) / 4 + Math.PI / 8)])
+  const y0 = ground(c.x, c.z) - 0.5
+  return { ring, y0, y1: y0 + 0.5 + TRUNK_TOP }
+}

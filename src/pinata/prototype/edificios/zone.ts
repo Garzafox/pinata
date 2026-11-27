@@ -210,6 +210,15 @@ export class LandmarkZone {
     return Math.hypot(x - this.centre[0], z - this.centre[1])
   }
 
+  /** how far the camera may stand from `from` (world) along the unit `dir`, out to `max` m, for the landmark's parts
+   *  (the walker's colliders: once it's ready, and only for a camera that can reach the circle) */
+  viewReach(from: THREE.Vector3, dir: THREE.Vector3, max: number) {
+    if (!this.ready || this.dist(from.x, from.z) >= this.radius + max) return max
+    const [ox, oy, oz] = this.origin
+    return this.walker.viewReach(this.viewFrom.set(from.x - ox, from.y - oy, from.z - oz), dir, max)
+  }
+  private readonly viewFrom = new THREE.Vector3()
+
   /** the world's walkable map says no inside the circle until the walker is ready, and then where the landmark's parts
    *  stand (../mundo/solids.ts: for the piñatas, which walk the world's map in the circle too; the gardener is the
    *  walker's there) */

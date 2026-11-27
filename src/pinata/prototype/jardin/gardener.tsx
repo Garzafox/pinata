@@ -14,11 +14,14 @@
 // ride above: a landmark zone's walker) the action's clock still runs, so a one-shot still clears, and its clip shows
 // over the ride's walk or idle (not over a jump); the held item still follows the hand. While GardenerState.noTap is set
 // (the park's bat in hand: a click swings it) a tap's goal is dropped.
+// LEGS (optional, the park's): a pace over the jardín's, and Shift sprints on the legs' stamina (../mundo/stamina.ts)
+// rather than running freely.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { ActClip } from '../mundo/feeding'
+import type { Legs } from '../mundo/stamina'
 import { JUMP } from '../humano/pose'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
@@ -106,6 +109,7 @@ export function Gardener({
   world,
   speed = 1,
   jump = false,
+  legs,
 }: {
   state: GardenerState
   field: Heightfield
@@ -120,6 +124,8 @@ export function Gardener({
   speed?: number
   /** it jumps when the page sets `state.wantJump` (off by default: the request is ignored) */
   jump?: boolean
+  /** its pace and sprint (the park's); without them it walks, and Shift runs, at the jardín's paces */
+  legs?: Legs
 }) {
   const group = useRef<THREE.Group>(null)
   const camera = useThree((st) => st.camera)
@@ -215,12 +221,14 @@ export function Gardener({
       }
     }
     const len = Math.hypot(mx, mz)
+    // the legs step every frame on open ground (standing, they get their breath back)
+    const gait = legs?.step(dt, len > 1e-4, active && k.has('shift'))
     // a jump: asked for on the ground (or as the last one lands), never in the air
     if (jump && ask && active && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
     const a = jump ? s.air : undefined
     const flying = a?.phase === 'air'
     if (len > 1e-4) {
-      const pace = (k.has('shift') ? RUN : WALK) * speed
+      const pace = (gait === undefined ? (k.has('shift') ? RUN : WALK) : WALK * gait) * speed
       const want = Math.atan2(-mz, mx)
       let turn = want - s.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
@@ -228,8 +236,10 @@ export function Gardener({
       const step = Math.min(pace * dt, s.goal ? len : Infinity)
       const nx = s.pos.x + (mx / len) * step
       const nz = s.pos.z + (mz / len) * step
-      // slide along what's in the way rather than stopping dead (in the air, by the jump's rules)
-      const ok = flying ? (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y) : passable
+      // slide along what's in the way rather than stopping dead (in the air, by the jump's rules); standing somewhere it
+      // couldn't have walked into (put there: a landmark's walker handing it back, a teleport), any step is allowed until
+      // it's out, or it would be stuck there for good
+      const ok = flying ? (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y) : passable(s.pos.x, s.pos.z) ? passable : () => true
       if (ok(nx, nz)) s.pos.set(nx, s.pos.y, nz)
       else if (ok(nx, s.pos.z)) s.pos.x = nx
       else if (ok(s.pos.x, nz)) s.pos.z = nz
@@ -301,12 +311,48 @@ export function Gardener({
 /**
  * The camera between the modes. Exploring, it follows the gardener: each frame the orbit's target and the camera move
  * by as much as the gardener did (so your orbit is kept), and the target eases onto the gardener's chest. Switching
- * mode glides it: down behind the gardener to explore, up over the plot to edit.
+ * mode glides it: down behind the gardener to explore, up over the plot to edit. With `view` (how far the camera may
+ * stand from the target along a direction: the page's buildings), exploring, it stops in front of what's between it
+ * and the gardener, and eases back out once that's gone; the orbit keeps its own distance meanwhile (put back before
+ * the controls run each frame, so a zoom or a turn starts from where you left it).
  */
-export function Follow({ state, explore, controls }: { state: GardenerState; explore: boolean; controls: React.RefObject<{ target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null> }) {
+export function Follow({
+  state,
+  explore,
+  controls,
+  view,
+}: {
+  state: GardenerState
+  explore: boolean
+  controls: React.RefObject<{ target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null>
+  view?: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number
+}) {
   const camera = useThree((st) => st.camera)
   const last = useRef(state.pos.clone())
   const glide = useRef<{ cam: THREE.Vector3; target: THREE.Vector3; t: number } | null>(null)
+  // the orbit's distance and the one shown (pulled in by `view`), and a scratch direction
+  const boom = useRef<{ want: number; shown: number } | null>(null)
+  const dir = useMemo(() => new THREE.Vector3(), [])
+  // (before the controls' update, at −1)
+  useFrame(() => {
+    const c = controls.current
+    const b = boom.current
+    if (!c || !b || b.shown >= b.want) return
+    camera.position.sub(c.target).setLength(b.want).add(c.target)
+  }, -3)
+  const pull = (c: { target: THREE.Vector3 }, dt: number) => {
+    if (!view || !explore) return void (boom.current = null)
+    dir.subVectors(camera.position, c.target)
+    const want = dir.length()
+    if (want < 1e-3) return
+    dir.divideScalar(want)
+    const reach = Math.max(0.3, view(c.target, dir, want))
+    const b = (boom.current ??= { want, shown: want })
+    b.want = want
+    // in at once (never a frame inside a wall), out gently
+    b.shown = reach <= b.shown ? reach : b.shown + (reach - b.shown) * (1 - Math.exp(-5 * dt))
+    if (b.shown < want) camera.position.copy(c.target).addScaledVector(dir, b.shown)
+  }
   useEffect(() => {
     const c = controls.current
     if (c) {
@@ -333,15 +379,17 @@ export function Follow({ state, explore, controls }: { state: GardenerState; exp
       c.update()
       if (gl.t > 1.6) glide.current = null
       last.current.copy(state.pos)
+      pull(c, dt)
       return
     }
-    if (!explore) return
+    if (!explore) return void (boom.current = null)
     const d = state.pos.clone().sub(last.current)
     last.current.copy(state.pos)
     camera.position.add(d)
     c.target.add(d)
     c.target.lerp(new THREE.Vector3(state.pos.x, state.pos.y + 1.1, state.pos.z), 1 - Math.exp(-3 * dt))
     c.update()
+    pull(c, dt)
   })
   return null
 }

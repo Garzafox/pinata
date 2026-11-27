@@ -36,6 +36,9 @@ export interface SimOptions {
   areas?: Areas
   /** the level of a piñata appearing with its home at a point (decision 80; none: 1) */
   levelAt?: (home: Point, r: Rng) => number
+  /** the gardener's pace over the jardín's (the park's legs: ../mundo/stamina.ts); its speed is heard over it, so a walk
+   *  sounds like a walk and only a sprint like a run (none: 1) */
+  pace?: number
 }
 
 /** what the gardener has in hand */
@@ -126,6 +129,8 @@ export class FaunaSim {
   /** bumps whenever piñatas appear or go, so the view knows to redraw its list */
   version = 0
   last: { x: number; z: number } | null = null
+  /** see SimOptions.pace */
+  readonly pace: number
   sinceSpawn = SPAWN_EVERY
 
   constructor(o: SimOptions) {
@@ -133,6 +138,7 @@ export class FaunaSim {
     this.r = rng(o.seed)
     this.brain = o.brain
     this.perception = o.perception
+    this.pace = o.pace ?? 1
     this.areas = o.areas ?? new Areas()
     const thin = (k: KindKey, x: number, z: number) => thinChance(this.areas.get(k, x, z))
     this.population = new Population({ kinds: o.kinds, cap: o.cap, ...RING, levelAt: o.levelAt, thin }, this.r)
@@ -170,10 +176,10 @@ export class FaunaSim {
     this.now += dt
     const g = this.gardener
     if (this.last) {
-      // the gardener's velocity, smoothed over a few frames
+      // the gardener's velocity, smoothed over a few frames (as the piñatas hear it: over its legs' pace)
       const k = Math.min(1, dt * 8)
-      g.vx += ((gx - this.last.x) / dt - g.vx) * k
-      g.vz += ((gz - this.last.z) / dt - g.vz) * k
+      g.vx += ((gx - this.last.x) / dt / this.pace - g.vx) * k
+      g.vz += ((gz - this.last.z) / dt / this.pace - g.vz) * k
     }
     this.last = { x: gx, z: gz }
     g.x = gx

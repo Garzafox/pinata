@@ -37,7 +37,8 @@ const coarse = () => matchMedia('(pointer: coarse)').matches
 /** every control, for a keyboard and mouse or for a touch screen */
 const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
   keys: [
-    ['W A S D / arrows', 'walk (Shift: run) — or click the ground'],
+    ['W A S D / arrows', 'walk — or click the ground'],
+    ['Shift', 'sprint, till it tires (the ring by its head; run dry, it walks slower till it gets its breath back)'],
     ['left drag · wheel', 'turn the camera · zoom'],
     ['Q · I', 'next thing in hand · the bag'],
     ['E', 'pick up, shake a tree, catch a dazed piñata up close'],
@@ -51,6 +52,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
   ],
   touch: [
     ['tap the ground', 'walk there'],
+    ['🏃', 'sprint on or off, till it tires (the ring by its head)'],
     ['drag · pinch', 'turn the camera · zoom'],
     ['the hand chip', 'tap: the bag · swipe: next thing'],
     ['E', 'pick up, shake a tree, catch a dazed piñata up close'],

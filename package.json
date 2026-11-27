@@ -12,7 +12,7 @@
     "animales": "vite dev --port 3003 --open /prototype/animales",
     "jardin": "vite dev --port 3003 --open /prototype/jardin",
     "test:phoneLAN": "node scripts/phone-lan.mjs",
-    "test:fauna": "node --test \"src/pinata/prototype/fauna/*.test.ts\" \"src/pinata/prototype/mundo/*.test.ts\" \"src/pinata/prototype/cielo/*.test.ts\"",
+    "test:fauna": "node --test \"src/pinata/prototype/fauna/*.test.ts\" \"src/pinata/prototype/mundo/*.test.ts\" \"src/pinata/prototype/cielo/*.test.ts\" \"src/pinata/prototype/parque/*.test.ts\"",
     "pinata:collect": "node scripts/pinata/bake-static.mjs collect",
     "pinata:bake": "node scripts/pinata/bake-static.mjs bake"
   },

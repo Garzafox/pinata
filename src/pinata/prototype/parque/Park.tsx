@@ -21,7 +21,7 @@ import { CIELO, type NightLook } from '../cielo/uniforms'
 import { Landmark } from '../edificios/Landmark'
 import { ZoneDriver } from '../edificios/ZoneDriver'
 import type { FxRig } from '../edificios/fx/patch'
-import { LandmarkZone } from '../edificios/zone'
+import { LandmarkZone, ZONE_SHAPES } from '../edificios/zone'
 import type { BrainKey } from '../fauna/brain'
 import { Fauna } from '../fauna/Fauna'
 import { FaunaPanel } from '../fauna/FaunaPanel'
@@ -35,6 +35,7 @@ import { BlobShadows, ShadowMap, Resolution, defaultQuality, isPhone } from '../
 import { tileOf } from '../jardin/grid'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
 import { Trunks } from '../mundo/collide'
+import { Legs, PARK_PACE } from '../mundo/stamina'
 import { type Outfit, loadOutfit } from '../vestidor/outfit'
 import { ParkBench, ParkBenchResults, type ParkBenchRow } from './bench'
 import { Buildings } from './buildings'
@@ -69,17 +70,23 @@ import { B } from './looks/b'
 import { C } from './looks/c'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
+import { SprintButton, StaminaProbe, StaminaRing } from './stamina'
 import { ParkSun } from './sun'
 import { BuildingShadows } from './sunShadows'
+import { buildingsView } from './viewBlock'
 import { Collar, Terrain } from './terrain'
 import { bakeSwatches, bakeLog } from './swatches'
-import { GARDENER_R, trunkCircles } from './trunks'
+import { GARDENER_R, trunkCircles, trunkObstacle } from './trunks'
 import type { KindLevels, TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import s from './Park.module.css'
 
 /** the ground's looks (?look=): A cantera, B cut paper, C inked (a few lines of GLSL each, so all three are bundled) */
 const looks: Record<LookKey, Look> = { A, B, C }
+
+/** the fog off (the panel's checkbox): pushed past the camera's far plane rather than taken off the scene, so no material
+ *  recompiles and the water still reads the horizon from fogColor */
+const NO_FOG = { fogNear: 1e6, fogFar: 2e6 }
 
 /** a landmark zone's physics: Rapier and the walker, loaded when the gardener first comes near */
 const ZoneWalk = lazy(() => import('../edificios/walk/ZoneWalk'))
@@ -130,9 +137,24 @@ export function Park({
   brain?: BrainKey
 }) {
   const loaded = useLoaded()
-  if (!loaded) return <p className={s.loading}>Cargando el parque…</p>
+  if (typeof loaded === 'string') return <Loading step={loaded} />
+  if (loaded instanceof Error) return <p className={s.loading}>El parque no cargó: {loaded.message}</p>
   if (map) return <DebugMap park={loaded.park} cover={loaded.cover} />
   return <Scene loaded={loaded} flat={flat} bench={bench} trees={trees} lod={lod} time={time} speed={speed} groundLook={look} bulbs={bulbs} fauna={fauna} brain={brain} />
+}
+
+/** the loading line: the step the load is on and the seconds since it started (a phone that stops says where) */
+function Loading({ step }: { step: string }) {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setSeconds((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <p className={s.loading}>
+      Cargando el parque… {step} · {seconds} s
+    </p>
+  )
 }
 
 function Scene({
@@ -168,23 +190,27 @@ function Scene({
   const lamps = useMemo(() => lampCircles(night), [night])
   // the built full trees, for the string lights' bulbs (null till the impostors have built them)
   const [kinds, setKinds] = useState<KindLevels[] | null>(null)
-  const zones = useMemo(
-    () =>
-      landmarks.flatMap((l) =>
-        l.zones.map((zn) => {
-          // the park's buildings standing in the circle (the city's round a landmark in the city ring), as the park draws
-          // them (buildings.tsx), but the canopies, walked under, and the placed landmarks' heroes (in their own zones)
-          const obstacles = park.buildings
-            .filter((b) => b.kind !== 'canopy' && !(b.hero && landmarks.some((o) => o.hero === b.hero)) && b.ring.some(([x, z]) => Math.hypot(x - zn.centre[0], z - zn.centre[1]) < zn.radius + 12))
-            .map((b) => {
-              const y0 = Math.min(...b.ring.map(([x, z]) => height(x, z))) - 0.5
-              return { ring: b.ring, y0, y1: y0 + b.height + 0.5 }
-            })
-          return new LandmarkZone({ key: l.def.key, id: zn.id, origin: l.origin, centre: zn.centre, radius: zn.radius, ground: height, obstacles })
-        }),
-      ),
-    [landmarks, height, park],
-  )
+  const zones = useMemo(() => {
+    const circles = [...trunkCircles(park), ...lamps]
+    return landmarks.flatMap((l) =>
+      l.zones.map((zn) => {
+        // the park's buildings standing in the circle (the city's round a landmark in the city ring), as the park draws
+        // them (buildings.tsx), but the canopies, walked under, and the placed landmarks' heroes (in their own zones)
+        const obstacles = park.buildings
+          .filter((b) => b.kind !== 'canopy' && !(b.hero && landmarks.some((o) => o.hero === b.hero)) && b.ring.some(([x, z]) => Math.hypot(x - zn.centre[0], z - zn.centre[1]) < zn.radius + 12))
+          .map((b) => {
+            const y0 = Math.min(...b.ring.map(([x, z]) => height(x, z))) - 0.5
+            return { ring: b.ring, y0, y1: y0 + b.height + 0.5 }
+          })
+        // and the trees' trunks in it (and just past it, where the walker still has the gardener as it leaves), solid as
+        // they are outside, so it never walks the gardener into one and hands it back stuck there
+        const shape = ZONE_SHAPES.get(zn.id)
+        const past = (x: number, z: number) => (shape ? shape.outside(x, z) : Math.hypot(x - zn.centre[0], z - zn.centre[1]) - zn.radius)
+        for (const c of circles) if (past(c.x, c.z) < 8) obstacles.push(trunkObstacle(c, height))
+        return new LandmarkZone({ key: l.def.key, id: zn.id, origin: l.origin, centre: zn.centre, radius: zn.radius, ground: height, obstacles })
+      }),
+    )
+  }, [landmarks, height, park, lamps])
   const normal = useMemo(() => normalFn(height), [height])
   const leaf = useMemo(() => parkGroundMaterial(flat, ground, looks[groundLook]), [flat, ground, groundLook])
   useEffect(() => () => leaf.dispose(), [leaf])
@@ -225,6 +251,10 @@ function Scene({
   // editing the garden (B near it, with the game on)
   const [edit, setEdit] = useState(false)
   const [pace, setPace] = useState(speed)
+  // its legs: twice the jardín's pace (the park is big), and a sprint on stamina, on open ground and in the zones alike
+  const legs = useMemo(() => new Legs(PARK_PACE), [])
+  const staminaRing = useRef<HTMLDivElement>(null)
+  const [fog, setFog] = useState(true)
   const [look, setLook] = useState<NightLook>('photo')
   // each zone's state (woken: its physics loads; the walker has the gardener), and each landmark's rig (its cabins glow)
   const [, redraw] = useState(0)
@@ -235,6 +265,11 @@ function Scene({
   const [rigs, setRigs] = useState<Record<string, FxRig | null>>({})
   const onRig = useMemo(() => Object.fromEntries(landmarks.map((l) => [l.id, (r: FxRig | null) => setRigs((m) => ({ ...m, [l.id]: r }))])), [landmarks])
   const placed = useMemo(() => landmarks.flatMap((l) => (l.hero ? [l.hero] : [])), [landmarks])
+  // what keeps the camera out of the buildings: the ordinary ones by their plans, the landmarks by their zones' colliders
+  const view = useMemo(() => {
+    const plain = buildingsView(park.buildings, height, placed)
+    return (from: THREE.Vector3, dir: THREE.Vector3, max: number) => zones.reduce((r, z) => z.viewReach(from, dir, r), plain(from, dir, max))
+  }, [park, height, placed, zones])
   const [prompt, setPrompt] = useState('')
   const onPrompt = useCallback((t: string) => setPrompt(t), [])
   // (the prompt of an interior's spot the gardener stands at: ../edificios/interior)
@@ -267,6 +302,16 @@ function Scene({
     if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
     if (k === 'f') setFly((f) => !f)
   })
+  // Space jumps anywhere in the park (in a landmark's zone its walker takes Space itself: jumps, rides)
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit || zones.some((z) => z.inside)) return
+      e.preventDefault()
+      if (!e.repeat) gardener.wantJump = true
+    }
+    addEventListener('keydown', down)
+    return () => removeEventListener('keydown', down)
+  }, [fly, edit, zones, gardener])
   // a tap sends the gardener off, but not while flying (it would set off on landing, for a place tapped from the air)
   // or editing
   const onTap = (p: THREE.Vector3) => void (fly || edit || (gardener.goal = p))
@@ -279,7 +324,7 @@ function Scene({
   return (
     <div className={s.page} onContextMenu={(e) => e.preventDefault()}>
       <Canvas flat shadows gl={{ antialias: smoothEdges() }} dpr={[1, quality.dpr]} performance={{ min: 0.5, debounce: 250 }} camera={{ position: [-6, 5, -2], fov: 45, near: 0.1, far: 4000 }}>
-        <Cielo follow={gardener} time={clock} look={look} />
+        <Cielo follow={gardener} time={clock} look={look} {...(fog ? {} : NO_FOG)} />
         <Skyline shade={CIELO.uniforms.uShade} />
         <World park={park} chunks={chunks} map={ground} height={height} normal={normal} material={leaf.ground} terrain={leaf.terrain} uniforms={leaf.uniforms} trees={trees} lod={lod} placed={placed} onTap={onTap} onKinds={setKinds} />
         {landmarks.map((l) => (
@@ -291,7 +336,7 @@ function Scene({
         {zones.map((z) =>
           z.wake ? (
             <Suspense key={z.id} fallback={null}>
-              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} onPrompt={onPrompt} />
+              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} legs={legs} onPrompt={onPrompt} />
             </Suspense>
           ) : null,
         )}
@@ -307,7 +352,7 @@ function Scene({
         <PlotView pp={pp} material={leaf.ground} clock={gardenClock} onTap={onTap} edit={edit ? ed : null} />
         <ParkGrass focus={gardener.pos} groundAt={groundAt} bare={bare} version={() => strokes.current + pp.plot.version * 1e6} />
         <group userData={{ perf: 'piñatas' }}>
-          <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} />
+          <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} legs={legs} jump />
         </group>
         {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
@@ -316,9 +361,10 @@ function Scene({
         {game && <CardFlights game={game} gardener={gardener} />}
         {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
-        {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore={!edit} controls={controls as never} />}
+        {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore={!edit} controls={controls as never} view={view} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
         <Where gardener={gardener} park={park} out={where} />
+        {!fly && !bench && <StaminaProbe legs={legs} gardener={gardener} out={staminaRing} />}
         <Resolution max={quality.dpr} />
         {/* redrawn when the garden changes, and each game hour while its plants grow */}
         <ShadowMap enabled stamp={() => [pp.plot.version, strokes.current, Math.floor(gardenClock.current)]} live={() => false} />
@@ -328,7 +374,7 @@ function Scene({
       </Canvas>
       <div className={s.hud}>
         <strong>Parque Fundidora · escala real</strong>
-        <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift runs) · F: fly over the park · P: perf'}</p>
+        <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift sprints till it tires) · Space jumps · F: fly over the park · P: perf'}</p>
         <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
         <p className={s.hint}>
@@ -337,12 +383,14 @@ function Scene({
         <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
         <p className={s.hint}>?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default)</p>
         <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
-        {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space jumps (at a cabin: ride in)</p>}
+        {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space at a cabin rides in</p>}
         {prompt && zones.some((z) => z.inside) && <p className={s.where}>{prompt}</p>}
         {spotPrompt && <p className={s.where}>{spotPrompt}</p>}
         <p className={s.where} ref={where} />
       </div>
-      {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} />}
+      {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}
+      {!fly && !bench && <StaminaRing out={staminaRing} />}
+      {!fly && !bench && !edit && <SprintButton legs={legs} />}
       <PerfPanel perf={perf} />
       {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} />}
       {game && !bench && (

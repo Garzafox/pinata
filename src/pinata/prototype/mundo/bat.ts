@@ -16,8 +16,9 @@ export type SwingKind = keyof typeof SWING
 /** held this long (s), the swing is a smash, and a smash is this many times a tap */
 export const CHARGE = 0.6
 export const SMASH = 2
-/** the bat's thickness for hitting (m) */
-export const BAT_R = 0.06
+/** the bat's thickness for hitting (m): generous (the barrel itself is under 4 cm), so a swing that passes close to a
+ * piñata counts */
+export const BAT_R = 0.2
 
 /** the gardener's swing clips come in three looks to pick from (decision 107; `?golpe=A|B|C` in the park): held back
  * while charging, the tap swing, the smash */

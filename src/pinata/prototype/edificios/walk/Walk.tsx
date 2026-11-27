@@ -13,6 +13,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useAfterPhysicsStep, useBeforePhysicsStep, useRapier } from '@react-three/rapier'
 import type * as THREE from 'three'
 import type { GardenerState } from '../../jardin/gardener'
+import type { Legs } from '../../mundo/stamina'
 import { BODIES, type Outfit, strideOf } from '../../vestidor/outfit'
 import type { Intro } from '../fx/intro'
 import type { BuildingKey } from '../types'
@@ -36,6 +37,7 @@ export function WalkLayer({
   rides,
   active,
   speed,
+  legs,
   intro,
   materials,
   controls,
@@ -54,6 +56,8 @@ export function WalkLayer({
   /** walk mode: the keys walk, Space jumps or boards, the room camera applies */
   active: boolean
   speed: number
+  /** the page's pace and sprint (the park's), for the walker */
+  legs?: Legs
   intro: Intro
   materials: CabinMaterials
   controls: React.RefObject<unknown>
@@ -146,14 +150,17 @@ export function WalkLayer({
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.1)
     rides.update(dt, speed)
-    if (rides.hop || rides.riding >= 0) walker.carry(gardener.pos)
-    else {
+    if (rides.hop || rides.riding >= 0) {
+      walker.carry(gardener.pos)
+      // (carried, it gets its breath back; only in the zone that has it)
+      if (isActive ? isActive() : active) legs?.step(dt, false, false)
+    } else {
       // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
       // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
       // (not during a hand action: the gardener stands for it)
       const on = (isActive ? isActive() : active) && !gardener.act
-      const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * dt) / MAX_STEP)))
-      for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride)
+      const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * (legs?.pace ?? 1) * dt) / MAX_STEP)))
+      for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride, legs)
     }
     cabins.current.forEach((g, i) => {
       const d = rides.defs[i]

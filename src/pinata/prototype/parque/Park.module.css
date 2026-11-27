@@ -18,8 +18,7 @@
   max-width: min(360px, calc(100vw - 24px));
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgb(255 248 238 / 0.88);
-  backdrop-filter: blur(6px);
+  background: rgb(255 248 238 / 0.94);
 }
 
 .hud strong {
@@ -43,7 +42,7 @@
   display: grid;
   place-items: center;
   margin: 0;
-  color: #2b1d16;
+  color: #f6e7d6;
 }
 
 .map {
@@ -113,8 +112,7 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgb(255 248 238 / 0.88);
-  backdrop-filter: blur(6px);
+  background: rgb(255 248 238 / 0.94);
 }
 
 .row {
@@ -146,4 +144,63 @@
 .value {
   width: 42px;
   font-variant-numeric: tabular-nums;
+}
+
+/* the gardener's stamina: a ring by its head (placed each frame), emptying as it sprints; gone once full */
+.stamina {
+  position: fixed;
+  z-index: 9;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: conic-gradient(var(--c, #8cc63f) calc(var(--fill, 1) * 1turn), var(--track, rgb(255 248 238 / 0.6)) 0);
+  mask: radial-gradient(circle, transparent 44%, #000 47%);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.stamina[data-shown='true'] {
+  opacity: 1;
+}
+
+.stamina[data-state='low'] {
+  --c: #f2a33a;
+}
+
+.stamina[data-state='winded'] {
+  --c: #d7263d;
+  --track: rgb(244 170 170 / 0.75);
+}
+
+/* the sprint on a touch screen (no Shift there): a toggle at the right edge, above the bat's swing button; not shown
+   with a mouse */
+.sprint {
+  position: fixed;
+  right: 20px;
+  bottom: 276px;
+  z-index: 13;
+  display: none;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 248 238 / 0.88);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  font-size: 24px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.sprint[aria-pressed='true'] {
+  background: #8cc63f;
+}
+
+@media (pointer: coarse) {
+  .sprint {
+    display: block;
+  }
 }

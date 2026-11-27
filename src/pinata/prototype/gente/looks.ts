@@ -4,6 +4,10 @@ import type { Materials, PaintedEyes } from '../humano/paint'
 import type { GenteVariant } from './gente'
 import { materials as guardia1Paint } from './guardia1/paint'
 import { MOTION as guardia1Motion } from './guardia1/pose'
+import { materials as leafosPaint } from './leafos/paint'
+import { MOTION as leafosMotion } from './leafos/pose'
+import { materials as fridaPaint } from './frida/paint'
+import { MOTION as fridaMotion } from './frida/pose'
 import { materials as pirata1Paint } from './pirata1/paint'
 import { MOTION as pirata1Motion } from './pirata1/pose'
 import { materials as sanchoPaint } from './sancho/paint'
@@ -43,6 +47,11 @@ export const PAINTS: Record<GenteVariant, Paint> = {
   mariposa: mariposaPaint,
   pirata1: pirata1Paint,
   guardia1: guardia1Paint,
+  leafos: leafosPaint,
+  leafosF3: leafosPaint,
+  fridaA: fridaPaint('fridaA'),
+  fridaB: fridaPaint('fridaB'),
+  fridaC: fridaPaint('fridaC'),
 }
 
 export const MOTIONS: Record<GenteVariant, Motion> = {
@@ -58,4 +67,9 @@ export const MOTIONS: Record<GenteVariant, Motion> = {
   mariposa: mariposaMotion,
   pirata1: pirata1Motion,
   guardia1: guardia1Motion,
+  leafos: leafosMotion,
+  leafosF3: leafosMotion,
+  fridaA: fridaMotion,
+  fridaB: fridaMotion,
+  fridaC: fridaMotion,
 }

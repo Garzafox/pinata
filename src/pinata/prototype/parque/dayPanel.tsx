@@ -1,5 +1,5 @@
 // PROTOTYPE — the park's small panel, bottom left: the time of day (a slider on the DayClock that Cielo reads, following
-// it while Dusk or Dawn runs) and the gardener's pace (0.5–10×; Shift still runs on top). A slider lets go of the keyboard
+// it while Dusk or Dawn runs), the gardener's pace (0.5–10×; Shift still runs on top) and the fog. A slider lets go of the keyboard
 // when the pointer or key comes up, so WASD walks again at once (the gardener ignores keys while an input has focus).
 import { useEffect, useRef } from 'react'
 import type { DayClock } from '../cielo/clock'
@@ -13,14 +13,31 @@ const hh = (h: number) => {
 const letGo = (e: React.SyntheticEvent<HTMLInputElement>) => e.currentTarget.blur()
 const letGoKey = (e: React.KeyboardEvent<HTMLInputElement>) => e.key !== 'Tab' && e.currentTarget.blur()
 
-export function DayPanel({ clock, speed, onSpeed }: { clock: DayClock; speed: number; onSpeed: (v: number) => void }) {
+export function DayPanel({
+  clock,
+  speed,
+  onSpeed,
+  fog,
+  onFog,
+}: {
+  clock: DayClock
+  speed: number
+  onSpeed: (v: number) => void
+  fog: boolean
+  onFog: (on: boolean) => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const label = useRef<HTMLSpanElement>(null)
-  // redrawn straight from the clock (no React render while a transition runs)
+  // redrawn straight from the clock (no React render while a transition runs), and only what changed: a running clock
+  // emits every frame, but the minutes and the slider (in steps of a quarter hour) change far less often
   useEffect(() => {
+    let text = ''
+    let at = ''
     const draw = () => {
-      if (input.current && document.activeElement !== input.current) input.current.value = String(clock.hours)
-      if (label.current) label.current.textContent = hh(clock.hours)
+      const t = hh(clock.hours)
+      if (label.current && t !== text) label.current.textContent = text = t
+      const v = String(Math.round(clock.hours * 4) / 4)
+      if (input.current && document.activeElement !== input.current && v !== at) input.current.value = at = v
     }
     draw()
     return clock.on(draw)
@@ -74,6 +91,10 @@ export function DayPanel({ clock, speed, onSpeed }: { clock: DayClock; speed: nu
           title="The gardener's pace (Shift still runs)"
         />
       </div>
+      <label className={s.row}>
+        <span className={s.name}>Fog</span>
+        <input type="checkbox" checked={fog} onChange={(e) => (onFog(e.currentTarget.checked), e.currentTarget.blur())} />
+      </label>
     </div>
   )
 }

@@ -7,10 +7,13 @@
 // multisampled canvas, complementary screen doors without), then stands solid, so no tree sits half-drawn. A tree
 // changing out of the camera's view (a quick turn) changes at once.
 // The full trees are judged a few times a second (sooner when the camera turns or moves): the nearest in a slightly
-// widened view (and those out of it whose shadows fall into it), the ones within the sun's shadow patch casting (the
-// shadow map redrawn only when those change). The impostors are all drawn, one instanced quad per tree (their matrices
-// written once), each with its share of a swap (`fade`: hidden while its tree is full). Built after the first paint: the
-// garden trees, then their atlases, a pass a frame.
+// widened view (and those out of it whose shadows fall into it). They cast no shadow themselves: every tree standing in
+// the sun's shadow patch casts its real shadow through a shadow-only copy (SHADOW_LAYER, seen in the shadow pass only),
+// whatever it's drawn as, so a tree's shadow doesn't swap between real and painted as the camera turns or walks; the
+// casting set changes only when the patch moves (the sun steps on with the gardener), and the shadow map is redrawn then.
+// The impostors are all drawn, one instanced quad per tree (their matrices written once), each with its share of a swap
+// (`fade`: hidden while its tree is full). Built after the first paint: the garden trees, then their atlases, a pass a
+// frame.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -34,8 +37,10 @@ const ROOM = 12
 const FADE = 0.3
 /** out of view, a tree this close is kept full anyway (a quick turn) */
 const BEHIND = 6
-/** full trees this close to the sun's target (in plan) cast shadows */
-const CAST = 42
+/** the layer the trees' shadow-only copies are on: seen in the shadow pass, not in the view */
+export const SHADOW_LAYER = 12
+/** at most this many trees cast real shadows (the nearest the sun's target, in its shadow patch) */
+const SHADOW_CAP = 96
 /** the view the trees are culled to: this much wider than the camera's (degrees), so a quick turn shows no gap */
 const WIDEN = 10
 
@@ -47,9 +52,19 @@ interface Full {
   drawn: Int32Array
 }
 
+/** a kind's shadow-only copies: the trees in the sun's shadow patch */
+interface Shadow {
+  meshes: THREE.InstancedMesh[]
+  matrix: THREE.InstancedBufferAttribute
+  drawn: Int32Array
+}
+
 interface Rig {
-  /** [kind][0 casting, 1 not] */
-  full: Full[][]
+  /** per kind */
+  full: Full[]
+  shadow: Shadow[]
+  /** the trees casting real shadows (all kinds) */
+  casting: number[]
   imp: { mesh: THREE.InstancedMesh; fade: THREE.InstancedBufferAttribute }[]
   all: THREE.InstancedMesh[]
   /** the wrapper geometries the full buffers draw (each its own `fade`, the attributes shared), and the impostors' quad */
@@ -66,8 +81,7 @@ interface Rig {
   /** the trees mid-swap, and when each started */
   swapping: Set<number>
   since: Float32Array
-  /** each drawn full tree's buffer (0 casting, 1 not; −1 none) and slot in it */
-  fbuf: Int8Array
+  /** each full tree's slot in its kind's buffer (−1: not in it) */
   fslot: Int32Array
   /** the value each impostor's `fade` was last written with */
   impFade: Float32Array
@@ -93,30 +107,44 @@ function rig(set: TreeSet<Impostors>, park: ParkData, height: Height, coverage: 
   const slot = new Int32Array(n)
   for (let t = 0; t < n; t++) slot[t] = per[placed.kind[t]!]!++
   const geometries: THREE.BufferGeometry[] = []
-  const full = set.kinds.map((kl, k) =>
-    [0, 1].map((cast): Full => {
-      const cap = Math.max(1, Math.min(per[k]!, FULL_CAP + ROOM))
-      const matrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16)
-      matrix.setUsage(THREE.DynamicDrawUsage)
-      const color = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)
-      color.setUsage(THREE.DynamicDrawUsage)
-      const fade = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1)
-      fade.setUsage(THREE.DynamicDrawUsage)
-      const meshes = kl.levels[0].map((m) => {
-        const g = withFade(m.geometry, fade)
-        geometries.push(g)
-        const im = new THREE.InstancedMesh(g, withSwap(m.material, coverage), cap)
-        im.instanceMatrix = matrix
-        im.instanceColor = color
-        im.count = 0
-        im.visible = false
-        im.frustumCulled = false
-        im.castShadow = cast === 0
-        return im
-      })
-      return { meshes, matrix, color, fade, drawn: new Int32Array(0) }
-    }),
-  )
+  const full = set.kinds.map((kl, k): Full => {
+    const cap = Math.max(1, Math.min(per[k]!, FULL_CAP + ROOM))
+    const matrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16)
+    matrix.setUsage(THREE.DynamicDrawUsage)
+    const color = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)
+    color.setUsage(THREE.DynamicDrawUsage)
+    const fade = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1)
+    fade.setUsage(THREE.DynamicDrawUsage)
+    const meshes = kl.levels[0].map((m) => {
+      const g = withFade(m.geometry, fade)
+      geometries.push(g)
+      const im = new THREE.InstancedMesh(g, withSwap(m.material, coverage), cap)
+      im.instanceMatrix = matrix
+      im.instanceColor = color
+      im.count = 0
+      im.visible = false
+      im.frustumCulled = false
+      return im
+    })
+    return { meshes, matrix, color, fade, drawn: new Int32Array(0) }
+  })
+  // the shadow-only copies: the garden tree's own geometry and material, on SHADOW_LAYER
+  const shadow = set.kinds.map((kl, k): Shadow => {
+    const cap = Math.max(1, Math.min(per[k]!, SHADOW_CAP))
+    const matrix = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16)
+    matrix.setUsage(THREE.DynamicDrawUsage)
+    const meshes = kl.levels[0].map((m) => {
+      const im = new THREE.InstancedMesh(m.geometry, m.material, cap)
+      im.instanceMatrix = matrix
+      im.count = 0
+      im.visible = false
+      im.frustumCulled = false
+      im.castShadow = true
+      im.layers.set(SHADOW_LAYER)
+      return im
+    })
+    return { meshes, matrix, drawn: new Int32Array(0) }
+  })
   const quad = impostorQuad()
   const imp = set.baked!.kinds.map((b, k) => {
     const count = Math.max(1, per[k]!)
@@ -147,8 +175,10 @@ function rig(set: TreeSet<Impostors>, park: ParkData, height: Height, coverage: 
   for (let t = 0; t < n; t++) foot.set(placed.mats.subarray(t * 16 + 12, t * 16 + 15), t * 3)
   return {
     full,
+    shadow,
+    casting: [],
     imp,
-    all: [...full.flat().flatMap((f) => f.meshes), ...imp.map((i) => i.mesh)],
+    all: [...full.flatMap((f) => f.meshes), ...shadow.flatMap((f) => f.meshes), ...imp.map((i) => i.mesh)],
     geometries,
     quad,
     placed,
@@ -158,8 +188,7 @@ function rig(set: TreeSet<Impostors>, park: ParkData, height: Height, coverage: 
     isFull: new Uint8Array(n),
     swapping: new Set(),
     since: new Float32Array(n),
-    fbuf: new Int8Array(n).fill(-1),
-    fslot: new Int32Array(n).fill(-1),
+      fslot: new Int32Array(n).fill(-1),
     impFade: new Float32Array(n).fill(1),
     debug: { only: null, tree: -1, pin: null, freeze: null },
   }
@@ -248,6 +277,23 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
   useEffect(() => {
     if (import.meta.env.DEV && r) Object.assign(window, { __trees: { set, rig: r } })
   }, [set, r])
+  // the shadow-only copies drawn into the shadow map: three's shadow pass tests a caster's layers against the view's
+  // camera (not the light's), so the view's camera sees SHADOW_LAYER during that pass only, after the frame's draw list
+  // was made without it
+  useEffect(() => {
+    const sm = gl.shadowMap
+    const render = sm.render
+    sm.render = (lights, sc, cam) => {
+      const had = cam.layers.isEnabled(SHADOW_LAYER)
+      cam.layers.enable(SHADOW_LAYER)
+      try {
+        render.call(sm, lights, sc, cam)
+      } finally {
+        if (!had) cam.layers.disable(SHADOW_LAYER)
+      }
+    }
+    return () => void (sm.render = render)
+  }, [gl])
   const group = useRef<THREE.Group>(null)
   // every shader compiled up front, off the frame
   useEffect(() => {
@@ -262,6 +308,8 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
     return () => void (live = false)
   }, [r, gl, camera, scene])
   const judge = useRef({ at: new THREE.Vector3(Infinity, 0, 0), dir: new THREE.Vector3(), since: 1, rig: null as Rig | null, sun: null as THREE.DirectionalLight | null, looked: 1, clock: 0 })
+  /** the sun's patch the casting trees were picked for */
+  const cast = useRef({ rig: null as Rig | null, target: new THREE.Vector3(Infinity, 0, 0), toSun: new THREE.Vector3(), half: 0, tree: -1 })
   const tmp = useMemo(
     () => ({
       wide: new THREE.PerspectiveCamera(),
@@ -271,11 +319,12 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       dir: new THREE.Vector3(),
       sphere: new THREE.Sphere(),
       toSun: new THREE.Vector3(),
+      ax: new THREE.Vector3(),
+      ay: new THREE.Vector3(),
       cands: [] as { t: number; d: number }[],
       want: new Uint8Array(0),
       shown: [] as number[],
-      lists: KINDS.map(() => [[], []] as number[][]),
-      sun: new THREE.Vector2(),
+      lists: KINDS.map(() => [] as number[]),
       touched: new Set<THREE.InstancedBufferAttribute>(),
       done: [] as number[],
     }),
@@ -294,6 +343,11 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
         if (!j.sun && o instanceof THREE.DirectionalLight && o.castShadow) j.sun = o
       })
     }
+    if (castTrees(r, j.sun)) {
+      // the casting trees changed: the shadow map wants redrawing, and the ground's painted shadows the new list
+      gl.shadowMap.needsUpdate = true
+      casters.current?.(r.casting)
+    }
     camera.getWorldDirection(tmp.dir)
     const moved = j.at.distanceTo(camera.position) > 2 || j.dir.dot(tmp.dir) < Math.cos((4 * Math.PI) / 180)
     if (j.rig !== r || j.since >= 0.25 || (moved && j.since > 0.05)) {
@@ -302,22 +356,79 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       j.at.copy(camera.position)
       j.dir.copy(tmp.dir)
       j.rig = r
-      if (judgeTrees(r, j.sun, j.clock, first)) castersChanged(r)
+      judgeTrees(r, j.clock, first)
     }
-    if (r.swapping.size && fadeTrees(r, j.clock) && drawTrees(r, j.clock)) castersChanged(r)
+    if (r.swapping.size && fadeTrees(r, j.clock)) drawTrees(r, j.clock)
   })
 
-  /** the casting trees changed: the shadow map wants redrawing, and the ground's painted shadows the new list */
-  function castersChanged(r: Rig) {
-    gl.shadowMap.needsUpdate = true
-    casters.current?.(r.full.flatMap((fs) => Array.from(fs[0]!.drawn)))
+  /** the trees casting real shadows, when the sun's patch has moved (it steps on with the gardener) or turned: every tree
+   * whose crown is in the patch (in the light's frame, as the shadow map is drawn), the nearest its target first, at most
+   * SHADOW_CAP; true if they changed */
+  function castTrees(r: Rig, sun: THREE.DirectionalLight | null) {
+    const c = cast.current
+    const toSun = tmp.toSun
+    if (sun) toSun.subVectors(sun.position, sun.target.position).normalize()
+    const sc = sun?.shadow.camera
+    const half = sc ? (sc.right - sc.left) / 2 : 0
+    const tree = r.debug.tree
+    if (c.rig === r && c.tree === tree && c.half === half && (!sun || (c.target.equals(sun.target.position) && c.toSun.dot(toSun) > Math.cos((0.5 * Math.PI) / 180)))) return false
+    c.rig = r
+    c.tree = tree
+    c.half = half
+    if (sun) {
+      c.target.copy(sun.target.position)
+      c.toSun.copy(toSun)
+    }
+    const { spheres, n, kind } = r.placed
+    const cands = tmp.cands
+    cands.length = 0
+    if (sun) {
+      // the shadow camera's axes across the light (three's lookAt, up +y), so the patch is a square in them
+      const ax = tmp.ax.crossVectors(THREE.Object3D.DEFAULT_UP, toSun).normalize()
+      const ay = tmp.ay.crossVectors(toSun, ax)
+      const { x: tx, y: ty, z: tz } = sun.target.position
+      for (let t = 0; t < n; t++) {
+        if (tree >= 0 && t !== tree) continue
+        const dx = spheres[t * 4]! - tx
+        const dy = spheres[t * 4 + 1]! - ty
+        const dz = spheres[t * 4 + 2]! - tz
+        const rad = spheres[t * 4 + 3]!
+        if (Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) > half + rad || Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) > half + rad) continue
+        cands.push({ t, d: Math.hypot(dx, dz) })
+      }
+    }
+    cands.sort((a, b) => a.d - b.d)
+    if (cands.length > SHADOW_CAP) cands.length = SHADOW_CAP
+    const lists = tmp.lists
+    for (const l of lists) l.length = 0
+    for (const { t } of cands) lists[kind[t]!]!.push(t)
+    let changed = false
+    r.shadow.forEach((f, k) => {
+      const list = lists[k]!
+      if (list.length > f.matrix.count) list.length = f.matrix.count
+      const was = f.drawn
+      if (was.length === list.length && list.every((t, i) => was[i] === t)) return
+      changed = true
+      f.drawn = Int32Array.from(list)
+      const ma = f.matrix.array as Float32Array
+      list.forEach((t, i) => ma.set(r.placed.mats.subarray(t * 16, t * 16 + 16), i * 16))
+      f.matrix.clearUpdateRanges()
+      f.matrix.addUpdateRange(0, list.length * 16)
+      f.matrix.needsUpdate = true
+      for (const m of f.meshes) {
+        m.count = list.length
+        m.visible = list.length > 0
+      }
+    })
+    if (changed) r.casting = r.shadow.flatMap((f) => Array.from(f.drawn))
+    return changed
   }
 
   /** how far a tree's swap has gone (0–1) */
   const progress = (r: Rig, t: number, now: number) => r.debug.freeze ?? Math.min(1, (now - r.since[t]!) / FADE)
 
-  /** which trees are full, and the swaps that starts; then drawTrees; true if the casting trees changed */
-  function judgeTrees(r: Rig, sun: THREE.DirectionalLight | null, now: number, first: boolean) {
+  /** which trees are full, and the swaps that starts; then drawTrees */
+  function judgeTrees(r: Rig, now: number, first: boolean) {
     const cam = camera as THREE.PerspectiveCamera
     const w = tmp.wide
     w.fov = Math.min(170, (cam.fov ?? 45) + WIDEN)
@@ -336,14 +447,6 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
     cands.length = 0
     const { only, tree, pin } = r.debug
     const reach = only === 'full' ? Infinity : FULL_MAX + HYST
-    // out of view, a tree still counts if it casts (near the sun's target) and its shadow falls into view: its middle's
-    // shadow on the ground, found along the sun's direction
-    const sx = sun ? sun.target.position.x : px
-    const sz = sun ? sun.target.position.z : pz
-    tmp.sun.set(sx, sz)
-    const toSun = tmp.toSun
-    if (sun) toSun.subVectors(sun.position, sun.target.position).normalize()
-    else toSun.set(0, 1, 0)
     for (let t = 0; t < n; t++) {
       const d = Math.hypot(foot[t * 3]! - px, foot[t * 3 + 1]! - py, foot[t * 3 + 2]! - pz)
       dist[t] = d
@@ -351,12 +454,8 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       if (d > BEHIND) {
         tmp.sphere.center.set(spheres[t * 4]!, spheres[t * 4 + 1]!, spheres[t * 4 + 2]!)
         tmp.sphere.radius = spheres[t * 4 + 3]!
-        if (!tmp.frustum.intersectsSphere(tmp.sphere)) {
-          if (Math.hypot(foot[t * 3]! - sx, foot[t * 3 + 2]! - sz) >= CAST) continue
-          const up = (spheres[t * 4 + 1]! - foot[t * 3 + 1]!) / Math.max(0.2, toSun.y)
-          tmp.sphere.center.set(spheres[t * 4]! - toSun.x * up, foot[t * 3 + 1]!, spheres[t * 4 + 2]! - toSun.z * up)
-          if (!tmp.frustum.intersectsSphere(tmp.sphere)) continue
-        }
+        // (out of view, its shadow is still drawn: castTrees)
+        if (!tmp.frustum.intersectsSphere(tmp.sphere)) continue
       }
       // the ones already full keep their place by HYST, against the distance and against newcomers
       cands.push({ t, d: d - (isFull[t] ? HYST : 0) })
@@ -386,57 +485,46 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       r.since[t] = now
       r.swapping.add(t)
     }
-    return drawTrees(r, now)
+    drawTrees(r, now)
   }
 
-  /** the full buffers (the full trees, then those fading out) and every impostor's share; true if the casting trees
-   * changed */
+  /** the full buffers (the full trees, then those fading out) and every impostor's share */
   function drawTrees(r: Rig, now: number) {
     const { kind, n } = r.placed
-    const { foot, isFull, swapping, debug } = r
-    const [sx, sz] = [tmp.sun.x, tmp.sun.y]
-    for (const l of tmp.lists) for (const x of l) x.length = 0
+    const { isFull, swapping, debug } = r
+    for (const l of tmp.lists) l.length = 0
     const shown = tmp.shown
     shown.length = 0
     for (let t = 0; t < n; t++) if (isFull[t]) shown.push(t)
     for (const t of swapping) if (!isFull[t]) shown.push(t)
-    for (const t of shown) {
-      // the full trees near the sun's target cast; those fading out don't
-      const cast = isFull[t] && Math.hypot(foot[t * 3]! - sx, foot[t * 3 + 2]! - sz) < CAST ? 0 : 1
-      tmp.lists[kind[t]!]![cast]!.push(t)
-    }
-    let castChanged = false
-    r.full.forEach((fs, k) =>
-      fs.forEach((f, cast) => {
-        const list = tmp.lists[k]![cast]!
-        // a full buffer: the last (those fading out) go at once
-        if (list.length > f.matrix.count) list.length = f.matrix.count
-        const was = f.drawn
-        if (was.length === list.length && list.every((t, i) => was[i] === t)) return
-        for (const t of was) if (r.fbuf[t] === cast && kind[t] === k) r.fbuf[t] = -1
-        f.drawn = Int32Array.from(list)
-        const ma = f.matrix.array as Float32Array
-        const ca = f.color.array as Float32Array
-        const fa = f.fade.array as Float32Array
-        list.forEach((t, i) => {
-          ma.set(r.placed.mats.subarray(t * 16, t * 16 + 16), i * 16)
-          ca.set(r.placed.tints.subarray(t * 3, t * 3 + 3), i * 3)
-          fa[i] = swapping.has(t) ? (isFull[t] ? 0 : 2) + progress(r, t, now) : 1
-          r.fbuf[t] = cast
-          r.fslot[t] = i
-        })
-        for (const a of [f.matrix, f.color, f.fade]) {
-          a.clearUpdateRanges()
-          a.addUpdateRange(0, list.length * a.itemSize)
-          a.needsUpdate = true
-        }
-        for (const m of f.meshes) {
-          m.count = list.length
-          m.visible = list.length > 0
-        }
-        if (cast === 0) castChanged = true
-      }),
-    )
+    for (const t of shown) tmp.lists[kind[t]!]!.push(t)
+    r.full.forEach((f, k) => {
+      const list = tmp.lists[k]!
+      // a full buffer: the last (those fading out) go at once
+      if (list.length > f.matrix.count) list.length = f.matrix.count
+      const was = f.drawn
+      if (was.length === list.length && list.every((t, i) => was[i] === t)) return
+      for (const t of was) r.fslot[t] = -1
+      f.drawn = Int32Array.from(list)
+      const ma = f.matrix.array as Float32Array
+      const ca = f.color.array as Float32Array
+      const fa = f.fade.array as Float32Array
+      list.forEach((t, i) => {
+        ma.set(r.placed.mats.subarray(t * 16, t * 16 + 16), i * 16)
+        ca.set(r.placed.tints.subarray(t * 3, t * 3 + 3), i * 3)
+        fa[i] = swapping.has(t) ? (isFull[t] ? 0 : 2) + progress(r, t, now) : 1
+        r.fslot[t] = i
+      })
+      for (const a of [f.matrix, f.color, f.fade]) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, list.length * a.itemSize)
+        a.needsUpdate = true
+      }
+      for (const m of f.meshes) {
+        m.count = list.length
+        m.visible = list.length > 0
+      }
+    })
     // the impostors: hidden while full, sharing a swap, or whole
     const touched = tmp.touched
     touched.clear()
@@ -452,7 +540,6 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       a.clearUpdateRanges()
       a.needsUpdate = true
     }
-    return castChanged
   }
 
   /** the swaps' shares, each frame; true if one finished (its tree's buffers then want redrawing) */
@@ -466,11 +553,11 @@ export function ImpostorTrees({ park, height, style, onCasters, onKinds }: { par
       const p = progress(r, t, now)
       const full = r.isFull[t]!
       if (p >= 1 && r.debug.freeze === null) done.push(t)
-      const b = r.fbuf[t]!
-      if (b >= 0) {
-        const f = r.full[kind[t]!]![b]!
-        if (f.drawn[r.fslot[t]!] === t) {
-          ;(f.fade.array as Float32Array)[r.fslot[t]!] = (full ? 0 : 2) + p
+      const at = r.fslot[t]!
+      if (at >= 0) {
+        const f = r.full[kind[t]!]!
+        if (f.drawn[at] === t) {
+          ;(f.fade.array as Float32Array)[at] = (full ? 0 : 2) + p
           touched.add(f.fade)
         }
       }

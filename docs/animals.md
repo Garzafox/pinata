@@ -1,0 +1,108 @@
+## Added 
+
+- fox (preztail, need to redo)
+- colibri
+- donkey
+- axolotl
+- jaguar
+- horse
+- llama
+- butterfly
+- ram
+- bunny
+- roster
+- turtle
+- cow
+- pig
+- cocodrile
+- owl
+- bat
+- gorilla
+- shark
+- manta ray
+- fish (koi)
+- bear
+- deer
+- reattle snake
+- duck
+- xolo dog
+- jelly fish
+- frog
+- elephant
+- peacock
+- giraffe
+- kangoroo
+- osterich
+- spider monkey
+- heron
+- chicken
+
+## Missing
+
+- dragon
+- armadillo
+- lion
+- crab
+- bull
+- ferret
+- octopus
+- mouse
+- worm
+- penguin
+- rinocerus
+- hippo
+- sheep
+- scorpion
+- spider
+- bee
+- eagle
+- vulture
+- angler fish
+- wolf
+- tucan
+- seal
+- iguana
+- quetzal
+- blue footed booby
+- parrot
+- tlacuache
+- racoon
+- dolphin
+- lobster
+- walrus
+- pangolin
+- sea horse
+- ants
+- ladybug
+- snail
+- monkey
+- sparrow
+- rat
+- sloth
+- camel
+- worm
+- patapus
+- bison
+- moose
+- mantis
+- dragon fly
+- saber tooth
+- mamooth
+- dodo bird
+- hamerheadshartk
+- squid
+- starfish
+- hercules beetle
+- koala
+- goat
+- cobra
+- pigeon
+- squirrl
+- swan
+- fly
+
+## Inspiration
+
+- guillermo del toro
+- godzilla
+- made in abyss

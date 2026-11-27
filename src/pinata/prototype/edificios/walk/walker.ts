@@ -5,11 +5,13 @@
 // unrailed edge. The controller slides it along walls, steps it up small steps (AUTOSTEP) and snaps it down them
 // (SNAP), and climbs slopes up to MAX_SLOPE; on a flight it follows the ramp (the stair assist: the flight's rise is
 // added to the stride, at the pace along the treads), whatever the flight's pitch. The ride cabins are colliders too,
-// moved each frame; while a ride carries the gardener the controller rests and the capsule just follows it.
+// moved each frame; while a ride carries the gardener the controller rests and the capsule just follows it. Given the
+// page's legs (the park's: ../../mundo/stamina.ts), it walks at their pace and Shift sprints on their stamina.
 import * as THREE from 'three'
 import type { RapierContext } from '@react-three/rapier'
 import type { GardenerState } from '../../jardin/gardener'
 import { JUMP } from '../../humano/pose'
+import type { Legs } from '../../mundo/stamina'
 import type { V2, V3 } from '../kit/parts'
 import type { ColliderSpec, Room, StairSpan, WalkColliders } from './colliders'
 
@@ -23,6 +25,9 @@ export const BODY_R = 0.3
 export const BODY_H = 1.7
 const HALF = BODY_H / 2
 const SKIN = 0.02
+/** the camera's ball (m), and the pipes and posts thinner than this it looks past */
+const CAMERA_R = 0.25
+const THIN_R = 0.5
 /** the controller: the tallest step it walks up, the furthest it snaps down, the steepest slope it climbs (off a flight) */
 export const AUTOSTEP = 0.45
 /** the room an autostep needs on top of the step (m) */
@@ -101,9 +106,14 @@ export class Walker {
   private readonly names = new Map<number, string>()
   /** the handles of the floors and ramps: what it may be lifted up out of */
   private readonly floors = new Set<number>()
+  /** the handles of what the camera looks past: the rails, and pipes and posts thinner than THIN_R */
+  private readonly thin = new Set<number>()
+  /** the camera's ball (made once) */
+  private ball: InstanceType<Rapier['Ball']> | null = null
   /** what the controller ran into on the last update (dev) */
   hits: string[] = []
   private readonly notOwn = (c: RCollider) => !this.own.has(c.handle)
+  private readonly blocksView = (c: RCollider) => !this.own.has(c.handle) && !this.thin.has(c.handle)
 
   /** puts the blueprint's colliders in the world, and the capsule and its controller */
   build(world: RWorld, rapier: Rapier, cols: WalkColliders) {
@@ -124,6 +134,7 @@ export class Walker {
       this.statics.push(col)
       this.names.set(col.handle, `${c.role} ${c.id}`)
       if (c.role === 'floor' || c.role === 'ramp') this.floors.add(col.handle)
+      if (c.role === 'rail' || ((c.shape.k === 'capsule' || c.shape.k === 'cylinder') && c.shape.r < THIN_R)) this.thin.add(col.handle)
       this.counts[c.role] = (this.counts[c.role] ?? 0) + 1
     }
     this.body = world.createCollider(rapier.ColliderDesc.capsule(HALF - BODY_R, BODY_R).setTranslation(this.at.x, this.at.y, this.at.z))
@@ -177,7 +188,9 @@ export class Walker {
     this.own.clear()
     this.names.clear()
     this.floors.clear()
+    this.thin.clear()
     this.ray = null
+    this.ball = null
     this.shape = null
     this.core = null
     this.world = null
@@ -213,6 +226,20 @@ export class Walker {
     ray.dir = { x: 0, y: -1, z: 0 }
     const hit = w.castRay(ray, above + below, true, undefined, undefined, undefined, undefined, this.notOwn)
     return hit ? y + above - hit.timeOfImpact : null
+  }
+
+  /**
+   * How far the camera may stand from `from` along the unit `dir`, out to `max` (m): a ball of CAMERA_R swept out to
+   * the first wall, floor, roof or patch of ground it meets (it looks past the rails, the cabins and thin pipes; what it
+   * starts touching it leaves). `max` when nothing is in the way.
+   */
+  viewReach(from: THREE.Vector3, dir: THREE.Vector3, max: number) {
+    const w = this.world
+    const r = this.rapier
+    if (!w || !r) return max
+    this.ball ??= new r.Ball(CAMERA_R)
+    const hit = w.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, dir, this.ball, 0, max, false, undefined, undefined, undefined, undefined, this.blocksView)
+    return hit ? hit.time_of_impact : max
   }
 
   /** whether the body fits standing on y at (x, z), touching nothing */
@@ -376,9 +403,10 @@ export class Walker {
   /**
    * One frame of walking: the keys (when `active`; or the gardener's goal, a tap or a script's waypoint), the jump,
    * gravity, the controller's move, and the gardener put where the capsule is, playing the walk (at a stride matching
-   * its pace: `clipStride` is the walk clip's metres a second at 1× for this body), the idle or the jump.
+   * its pace: `clipStride` is the walk clip's metres a second at 1× for this body), the idle or the jump; `legs`, the
+   * page's pace and sprint (without them, Shift runs freely), stepped only while `active`.
    */
-  update(dt: number, speed: number, active: boolean, camera: THREE.Camera, g: GardenerState, clipStride: number) {
+  update(dt: number, speed: number, active: boolean, camera: THREE.Camera, g: GardenerState, clipStride: number, legs?: Legs) {
     const k = this.kcc
     const body = this.body
     if (!this.ready || !k || !body) return
@@ -435,7 +463,9 @@ export class Walker {
       }
     }
     const moving = mx !== 0 || mz !== 0
-    const pace = (keys.has('shift') ? RUN : WALK) * speed
+    // (only the walker that has the gardener steps its legs: every woken zone's runs each frame)
+    const gait = legs && (active ? legs.step(dt, moving, keys.has('shift')) : legs.pace)
+    const pace = (gait === undefined ? (keys.has('shift') ? RUN : WALK) : WALK * gait) * speed
     if (moving) {
       let turn = Math.atan2(-mz, mx) - this.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))

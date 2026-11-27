@@ -41,6 +41,7 @@ import { takeItem } from '../mundo/items'
 import type { P3 } from '../mundo/motion'
 import { COMEDERO, Partida } from '../mundo/partida'
 import { Pickups } from '../mundo/pickups'
+import { PARK_PACE } from '../mundo/stamina'
 import { Saver, type Store, browserStore } from '../mundo/store'
 import type { ParkData } from './data/types'
 import { FightFx } from './FightFx'
@@ -153,7 +154,7 @@ export function useFaunaGame(o: {
       const where = new Map<number, THREE.Vector3>()
       // a wild piñata's level: by how far from the garden its home is, and the gardener's level (decision 80)
       const levelAt = (home: { x: number; z: number }, r: () => number) => wildLevel(Math.hypot(home.x, home.z), partida.progress.level, r)
-      const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas, levelAt })
+      const sim = new FaunaSim({ ground: { walkable, habitat }, kinds: Object.values(KINDS), cap: isPhone() ? 12 : 15, seed: 1, brain: BRAINS[brain], perception: allRound, areas: partida.areas, levelAt, pace: PARK_PACE })
       sim.population.restoreMemory(partida.remembered)
       sim.population.nextId = Math.max(sim.population.nextId, partida.nextId)
       sim.spend = (food) => takeItem(partida.bag, food)
