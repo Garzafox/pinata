@@ -11,7 +11,7 @@ import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
 import { trustScale } from '../mundo/levels.ts'
 import { RAID_TAG } from '../mundo/raid.ts'
-import { type Order, type Point, stepBody } from './body.ts'
+import { type Order, type Point, clear, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
 import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
@@ -234,7 +234,7 @@ export class FaunaSim {
         w.state = 'eat'
         continue
       }
-      stepBody(w, this.orderFor(w, kind), this.ground, dt, this.r)
+      stepBody(w, this.orderFor(w, kind), this.ground, dt, this.r, kind.radius)
       this.feed(w)
     }
     this.bump(dt)
@@ -302,7 +302,8 @@ export class FaunaSim {
     const me: Soft = { x: g.x, z: g.z, ...GARDENER }
     const bodies: (Soft & { w?: Wild })[] = [me]
     for (const w of this.population.wilds) bodies.push({ x: w.x, z: w.z, r: KINDS[w.kind].radius, mass: KINDS[w.kind].mass, w })
-    separate(bodies, (x, z) => this.ground.walkable(x, z), dt)
+    // the gardener's own walking keeps it off walls; the piñatas' whole bodies are kept off them here too
+    separate(bodies, (x, z, r) => clear(this.ground, x, z, r), dt)
     for (const b of bodies) {
       if (!b.w) continue
       b.w.x = b.x

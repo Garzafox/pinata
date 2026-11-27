@@ -65,3 +65,21 @@ test('wandering stays near home', () => {
   const m = mover(0)
   run(m, order({ intent: 'wander' }), open, 60, (p) => assert.ok(Math.hypot(p.x, p.z) <= 10.5))
 })
+
+test('a body keeps its whole radius off a wall, not only its middle', () => {
+  const wall: MoveWorld = { walkable: (x) => x < 5 }
+  const goal = { x: 9, z: 0 }
+  const o = order({ home: goal })
+  for (const radius of [0.25, 0.5]) {
+    const m = mover(2)
+    m.goal = goal
+    let far = -Infinity
+    const r = rng(1)
+    for (let t = 0; t < 8; t += 1 / 60) {
+      stepBody(m, o, wall, 1 / 60, r, radius)
+      far = Math.max(far, m.x + radius)
+      if (!m.goal) m.goal = goal
+    }
+    assert.ok(far <= 5 + 1e-9, `radius ${radius}: its edge reached ${far}`)
+  }
+})
