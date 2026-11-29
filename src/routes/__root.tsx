@@ -9,7 +9,7 @@ import '~/styles/base.css'
 import { m } from '~/paraglide/messages.js'
 import { getLocale, locales, localizeHref } from '~/paraglide/runtime.js'
 import { person } from '~/content/profile'
-import { ogImage, origin, pageUrl, personSchema } from '~/content/site'
+import { ogImage, origin, pageUrl, siteSchema } from '~/content/site'
 import { umami } from '~/analytics'
 
 const preload = (href: string) => ({ rel: 'preload', as: 'font', type: 'font/woff2', href, crossOrigin: 'anonymous' as const })
@@ -50,7 +50,7 @@ const headFor = (path: string) => ({
       { name: 'twitter:description', content: m.og_description() },
       { name: 'twitter:image', content: ogImage.href },
       { name: 'twitter:image:alt', content: m.og_image_alt() },
-      { 'script:ld+json': personSchema() },
+      { 'script:ld+json': siteSchema() },
     ],
     links: [
       { rel: 'canonical', href: pageUrl(path) },
