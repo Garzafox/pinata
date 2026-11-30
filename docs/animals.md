@@ -100,6 +100,12 @@
 - squirrl
 - swan
 - fly
+- tapir
+- wild boar (jabali)
+- ant eater
+- flamingo
+- cardinal
+- komodo dragon
 
 ## Inspiration
 
