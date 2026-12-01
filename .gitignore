@@ -25,3 +25,7 @@ docs/reference/humans/VP/
 # pnpm check:site output
 .site-check
 .lighthouseci
+# CV source (cv/): the build output and private files stay local. Make the output with `uv run cv/build.py`.
+cv/out/
+cv/references/
+cv/research/*-application-backup.json
