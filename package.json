@@ -1,5 +1,5 @@
 {
-  "name": "gggfox.com",
+  "name": "pinata",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,21 +7,15 @@
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "css:types": "node scripts/css-types.mjs",
-    "typecheck": "node scripts/paraglide.mjs && node scripts/css-types.mjs && tsc --noEmit",
-    "images": "node scripts/images.mjs",
-    "media": "node scripts/media.mjs",
+    "typecheck": "node scripts/css-types.mjs && tsc --noEmit",
     "animales": "vite dev --port 3003 --open /prototype/animales",
     "jardin": "vite dev --port 3003 --open /prototype/jardin",
-    "test": "node --test src/analytics.test.ts src/language-redirect.test.ts",
-    "check:site": "node scripts/check-site/run.mjs",
+    "test": "node --test \"src/pinata/prototype/fauna/*.test.ts\" \"src/pinata/prototype/mundo/*.test.ts\" \"src/pinata/prototype/cielo/*.test.ts\" \"src/pinata/prototype/parque/*.test.ts\"",
     "test:phoneLAN": "node scripts/phone-lan.mjs",
-    "test:fauna": "node --test \"src/pinata/prototype/fauna/*.test.ts\" \"src/pinata/prototype/mundo/*.test.ts\" \"src/pinata/prototype/cielo/*.test.ts\" \"src/pinata/prototype/parque/*.test.ts\"",
     "pinata:collect": "node scripts/pinata/bake-static.mjs collect",
     "pinata:bake": "node scripts/pinata/bake-static.mjs bake"
   },
   "dependencies": {
-    "@fontsource/alfa-slab-one": "^5.3.0",
-    "@fontsource/karla": "^5.3.0",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "9.8.2",
     "@react-three/rapier": "^2.2.0",
@@ -35,20 +29,14 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "^2.25.4",
-    "@inlang/plugin-m-function-matcher": "^2.2.16",
-    "@inlang/plugin-message-format": "^4.4.4",
-    "@lhci/cli": "^0.16.1",
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "axe-core": "^4.14.1",
     "jpeg-js": "^0.4.4",
     "playwright-core": "^1.63.0",
     "pngjs": "^7.0.0",
-    "sharp": "^0.35.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.0"
   },

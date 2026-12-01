@@ -1,0 +1,55 @@
+:root {
+  /* Palette drawn from Saner's murals: rosa mexicano, bugambilia, night violet, bermellón, jaguar, turquesa */
+  --rosa: #e4007c;
+  --bugambilia: #b3127a;
+  --noche: #2b0b3a;
+  --bermellon: #f2441d;
+  --jaguar: #f7c51e;
+  --turquesa: #1fb5a8;
+  --tinta: #1a0a1f;
+  --hueso: #fbeef3;
+  /* the light end of the stage gradient: pink small text on ink (5.2:1), where --rosa gives 4.1:1 */
+  --rosa-claro: #f0369a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--tinta);
+  color: var(--hueso);
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--jaguar);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
