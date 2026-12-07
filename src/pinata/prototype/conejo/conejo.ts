@@ -21,7 +21,7 @@
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps, seeded } from '../paper/flaps'
 import { addLods, LODS } from '../paper/lods'
-import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
+import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, hypot3, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
@@ -553,19 +553,47 @@ function regionOf(name: string, info: PartInfo, jit: number, p: V3): Region {
 /** how far from its nearest part a region cell is still painted */
 const PAINT_REACH = 0.07
 
+const PAINT_BLOCK_CELLS = 8
+
+function partsNearBlocks(parts: Part[], min: V3, dims: V3): Part[][] {
+  const side = PAINT_BLOCK_CELLS * VOX
+  const [bi, bj, bk] = dims.map((n) => Math.ceil(n / PAINT_BLOCK_CELLS))
+  const near: Part[][] = Array.from({ length: bi! * bj! * bk! }, () => [])
+  for (let c = 0; c < bk!; c++)
+    for (let b = 0; b < bj!; b++)
+      for (let a = 0; a < bi!; a++) {
+        const lo = [min[0] + a * side, min[1] + b * side, min[2] + c * side]
+        const list = near[a + bi! * (b + bj! * c)]!
+        for (const q of parts) {
+          let gap2 = 0
+          for (let m = 0; m < 3; m++) {
+            const e = Math.max(lo[m]! - q.bc[m]!, q.bc[m]! - (lo[m]! + side), 0)
+            gap2 += e * e
+          }
+          const reach = PAINT_REACH + q.br + 1e-6
+          if (gap2 <= reach * reach) list.push(q)
+        }
+      }
+  return near
+}
+
 function paint(parts: Part[], min: V3, dims: V3): Tiles {
   const [ni, nj, nk] = dims
   const data = new Uint8Array(ni * nj * nk)
   const info: PartInfo = { t: 0, a: 0, r: 0 }
+  const [bi, bj] = dims.map((n) => Math.ceil(n / PAINT_BLOCK_CELLS))
+  const near = partsNearBlocks(parts, min, dims)
   for (let k = 0; k < nk; k++)
     for (let j = 0; j < nj; j++)
       for (let i = 0; i < ni; i++) {
+        const cand = near[Math.floor(i / PAINT_BLOCK_CELLS) + bi! * (Math.floor(j / PAINT_BLOCK_CELLS) + bj! * Math.floor(k / PAINT_BLOCK_CELLS))]!
+        if (cand.length === 0) continue
         const p: V3 = [min[0] + (i + 0.5) * VOX, min[1] + (j + 0.5) * VOX, min[2] + (k + 0.5) * VOX]
         // (a fixed reach, not a few cells: wide blends (the neck) put the surface well outside every part)
         let best = PAINT_REACH
         let part: Part | null = null
-        for (const q of parts) {
-          if (Math.hypot(p[0] - q.bc[0], p[1] - q.bc[1], p[2] - q.bc[2]) - q.br > best) continue
+        for (const q of cand) {
+          if (hypot3(p[0] - q.bc[0], p[1] - q.bc[1], p[2] - q.bc[2]) - q.br > best) continue
           const d = q.dist(...p)
           if (d < best) {
             best = d
