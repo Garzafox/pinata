@@ -47,6 +47,7 @@ export function WalkLayer({
   colliders = collidersFor,
   origin = AT_ORIGIN,
   isActive,
+  near = true,
   parts: ownParts,
 }: {
   building: BuildingKey
@@ -70,6 +71,7 @@ export function WalkLayer({
   origin?: V3
   /** walk mode read each frame (a page that switches it inside a frame: the park's zone hand-over), over `active` */
   isActive?: () => boolean
+  near?: boolean
   /** other parts to walk instead of the building's blueprint (an interior's, ../interior): no rides then */
   parts?: readonly Part[]
 }) {
@@ -158,9 +160,12 @@ export function WalkLayer({
       // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
       // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
       // (not during a hand action: the gardener stands for it)
-      const on = (isActive ? isActive() : active) && !gardener.act
-      const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * (legs?.pace ?? 1) * dt) / MAX_STEP)))
-      for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride, legs)
+      const here = isActive ? isActive() : active
+      if (here || near) {
+        const on = here && !gardener.act
+        const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * (legs?.pace ?? 1) * dt) / MAX_STEP)))
+        for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride, legs)
+      }
     }
     cabins.current.forEach((g, i) => {
       const d = rides.defs[i]
