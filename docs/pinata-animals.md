@@ -52,6 +52,7 @@ soft cubes; shell fur and instanced hair cards; paper textures with UV-mapped st
   | `src/pinata/prototype/<name>/<Name>.module.css` (+ generated `.d.ts`) | page styles; CSS Modules only, never Tailwind |
   | `src/routes/prototype.<name>.tsx` | the route, `ssr: false` |
   | `src/pinata/prototype/paper/bakers.ts` | register the builder |
+  | `src/pinata/prototype/paper/kit.ts` | shared vector, smooth, hash and dominant helpers: import them, do not copy them (read the header of the file first) |
 
   Mark every file `PROTOTYPE` in its header comment. The burro (`burro/`) is the most complete template; the fox
   (`pretztail/`) shows per-pose builds, a separate nose piece and a gallop; the colibrí (`colibri/`) shows unskinned
