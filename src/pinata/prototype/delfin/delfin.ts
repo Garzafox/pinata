@@ -19,10 +19,15 @@
 //             wave can run down it to the flukes.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
+import * as kit from '../paper/kit'
 import { type Field, type Part, type PartInfo, type V3, ellipsoid, fieldOf, gradient, hitSurface, smin, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
+
+// bound once: Vite's SSR transform (bake worker, bake-static) turns each call of an imported name into a namespace getter
+// read, ~20% slower bakes
+const { add, cross, dominant, dot, hash, mul, norm, smooth, sub, tangent } = kit
 
 /** Paper tile size — the fox's paper (the delfín is built in fox units at its own size). */
 export const TILE_W = 0.032
@@ -45,21 +50,6 @@ type Colours = 'A' | 'C'
 export const coloursOf = (v: DelfinVariant) => v[1] as Colours
 
 // ── vectors ─────────────────────────────────────────────────────────────────
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k]
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const norm = (a: V3): V3 => {
-  const l = Math.hypot(...a) || 1
-  return [a[0] / l, a[1] / l, a[2] / l]
-}
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-/** a with its component along unit n removed */
-const tangent = (a: V3, n: V3) => sub(a, mul(n, dot(a, n)))
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
 /** a piecewise-linear table [x, y] (x descending or ascending), held past its ends */
 const lerpTable = (tab: [number, number][], x: number) => {
   const asc = tab[0]![0] < tab[tab.length - 1]![0]
@@ -409,13 +399,6 @@ export const DELFIN_PAPER = (variant: DelfinVariant, tileScale = 1): Paper => ({
   vox: VOX,
 })
 
-const hash = (i: number, j: number, k: number, s: number) => {
-  let h = (i * 374761393 + j * 668265263 + k * 2147483647 + s * 1274126177) | 0
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  h ^= h >>> 16
-  return (h >>> 0) / 4294967296
-}
-
 /** What the painter knows besides the point: the shape, the eyes (rest) and the mouth's line. */
 interface PaintCtx {
   s: Shape
@@ -653,12 +636,6 @@ function addSkin(geo: THREE.BufferGeometry, weights: (p: V3, v: number) => Float
   }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
-}
-
-const dominant = (w: Float64Array) => {
-  let best = 0
-  for (let i = 1; i < w.length; i++) if (w[i]! > w[best]!) best = i
-  return best
 }
 
 // ── face ────────────────────────────────────────────────────────────────────
