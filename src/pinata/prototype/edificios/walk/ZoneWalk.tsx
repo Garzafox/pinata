@@ -87,6 +87,7 @@ export default function ZoneWalk({
             colliders={zone.colliders}
             origin={zone.origin}
             isActive={zone.isInside}
+            near={near}
           />
         </group>
       </Physics>
