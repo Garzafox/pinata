@@ -46,7 +46,14 @@ export default function ZoneWalk({
   }, [rig, materials])
   useEffect(() => () => Object.values(materials).forEach((m: THREE.Material) => m.dispose()), [materials])
   const intro = useMemo(() => new Intro(), [])
-  const onReady = useCallback((r: boolean) => zone.setReady(r), [zone])
+  const [still, setStill] = useState(false)
+  const onReady = useCallback(
+    (r: boolean) => {
+      zone.setReady(r)
+      setStill(r && zone.rides.defs.length === 0)
+    },
+    [zone],
+  )
   useEffect(() => () => zone.dispose(), [zone])
   // the interiors first (../interior: the walker's colliders take them in)
   const [interiors, setInteriors] = useState(false)
@@ -61,7 +68,7 @@ export default function ZoneWalk({
   if (!interiors) return null
   return (
     <Suspense fallback={null}>
-      <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} paused={!near && !inside}>
+      <Physics timeStep="vary" gravity={[0, 0, 0]} colliders={false} paused={!inside && (!near || still)}>
         <group position={zone.origin}>
           <WalkLayer
             building={zone.key}
