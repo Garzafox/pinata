@@ -6,7 +6,7 @@ description: Make or revise a procedural 3D piñata animal (Viva Piñata–style
 # Piñata animal
 
 The full process, with every step's recipe, constants and pitfalls, is `docs/pinata-animals.md`. Read it before
-changing anything; this file is the short version.
+changing anything; this file is the short version. The loop guide (step 10) is `docs/pinata-animals-loop.md`.
 
 ## Steps
 
@@ -67,7 +67,7 @@ changing anything; this file is the short version.
      the Stage, which would put the builder, three and R3F in every page's route tree; `node scripts/routes/eager.mjs`
      checks it.
 10. **Loop**: shoot sibling references with `node scripts/pinata/shoot.mjs`, then run
-    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in the doc; `bird: true`
+    `Workflow({ scriptPath: "scripts/workflows/pinata-animal-loop.js", args: {…} })` (args in `docs/pinata-animals-loop.md`; `bird: true`
     for a bird, so every variant gets a flap render).
     There is **no verifier**: the user is the judge.
     - The builder makes 2–3 genuinely different variants (`?variant=A|B|C`), checks its own renders, and the run
@@ -97,7 +97,7 @@ changing anything; this file is the short version.
       pick and it pauses again. A revision of an existing animal passes `task` (what the user asked for).
 11. **Capture**: look at the final renders yourself (`scripts/pinata/sheet.mjs`), orbit and reload the live page, check no
     `variant` or `palette` switch is left in the code, commit only your own files, send the user the final link and sheet,
-    add the run to the loop history in the doc, record their feedback in memory and in the doc's pitfalls.
+    add the run to the loop history in `docs/pinata-animals-loop.md`, record their feedback in memory and in the doc's pitfalls.
 
 ## Ground rules
 
