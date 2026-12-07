@@ -23,10 +23,15 @@
 //   flaps   — tile-sized paper sheets at the silhouette only (../paper/flaps.ts outline mode), very sparse.
 import type { EyeSpec } from '../paper/Eye'
 import { type Flap, type OutlineFlapSettings, type Rgb, outlineFlaps } from '../paper/flaps'
+import * as kit from '../paper/kit'
 import { type Field, type Part, type V3, ellipsoid, fieldOf, hitSurface, smin, squashed, surfaceNets, tube } from '../paper/sdf'
 import { type SimplifySettings, simplifyMesh } from '../paper/simplify'
 import type { Ink, Paper, Tiles } from '../paper/tileMaterial'
 import * as THREE from 'three'
+
+// bound once: Vite's SSR transform (bake worker, bake-static) turns each call of an imported name into a namespace getter
+// read, ~20% slower bakes
+const { add, cross, dominant, dot, hash, mul, norm, smooth, sub, tangent } = kit
 
 /** Paper tile size — the fox's paper (the platypus is built in fox units, standing on y = 0 like the fox). */
 export const TILE_W = 0.032
@@ -45,21 +50,7 @@ export const PALETTE_KEYS = ['A', 'B', 'C'] as const
 export type OrniPalette = (typeof PALETTE_KEYS)[number]
 
 // ── vectors ─────────────────────────────────────────────────────────────────
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k]
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const norm = (a: V3): V3 => {
-  const l = Math.hypot(...a) || 1
-  return [a[0] / l, a[1] / l, a[2] / l]
-}
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const tangent = (a: V3, n: V3) => sub(a, mul(n, dot(a, n)))
 const dist3 = (x: number, y: number, z: number, c: V3) => Math.hypot(x - c[0], y - c[1], z - c[2])
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
 const lerpTable = (tab: [number, number][], t: number) => {
   if (t <= tab[0]![0]) return tab[0]![1]
   for (let i = 1; i < tab.length; i++) {
@@ -631,13 +622,6 @@ export function inkOf(palette: OrniPalette): Ink {
   ]
 }
 
-const hash = (i: number, j: number, k: number, s: number) => {
-  let h = (i * 374761393 + j * 668265263 + k * 2147483647 + s * 1274126177) | 0
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  h ^= h >>> 16
-  return (h >>> 0) / 4294967296
-}
-
 const BODY_PARTS = new Set(['torso', 'belly'])
 const HEAD_PARTS = new Set(['cranium', 'jowl', 'shield', 'bill'])
 /** two tile rows: each fiesta band */
@@ -921,12 +905,6 @@ function addSkin(geo: THREE.BufferGeometry, weights: (i: number, p: V3) => Float
   }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
-}
-
-const dominant = (w: Float64Array) => {
-  let best = 0
-  for (let i = 1; i < w.length; i++) if (w[i]! > w[best]!) best = i
-  return best
 }
 
 // ── face ────────────────────────────────────────────────────────────────────
