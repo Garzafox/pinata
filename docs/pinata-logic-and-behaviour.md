@@ -662,6 +662,12 @@ errors but may not have caught the page's load.
 - The dodge, hit, faint and eat clips have three looks (`?golpe=A|B|C`).
 - The phone controls (joystick, dodge and eat buttons) are a separate piece of work.
 
+**Seen in the browser (2026-12-23, headless Chrome, 1280×800, `?fauna=1`):** a peck flurry showed the "!", staggered the
+gardener and took 0.57 of 3 hearts. A spur kick from 2.2 m took 1.14 hearts. Without the bat, Space jumped. With the bat,
+Space dashed 3 m and the peck did not land. C ate a maíz and gave 1 heart. With no hearts the gardener lay down, the
+screen faded, 4 maíz stayed on the ground, and the gardener woke at the garden one hour later with 3 hearts. On a
+375×812 touch screen the piñatas did not attack. The levels 2 and 3 gallos of the check hit harder than 0.5 and 1 heart.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

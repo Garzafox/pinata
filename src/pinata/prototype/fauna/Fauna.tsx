@@ -292,7 +292,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
         </group>
       </group>
       <Stars wild={wild} at={kind.labelAt * 0.8} />
-      <Bang wild={wild} at={kind.labelAt * 0.85} />
+      <Bang wild={wild} at={kind.labelAt + 0.2} />
       {html && (
         <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
           <span className={s.stack}>
