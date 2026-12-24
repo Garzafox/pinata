@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BAT_R, Bat, STEP, SWING, SWING_DUR, segDist2, stepRoom, sweptHits } from './bat.ts'
 
-/** runs the bat `s` seconds in 1/60 s steps: when it could hit, and how far the gardener stepped */
 function run(b: Bat, s: number) {
   const striking: number[] = []
   let stepped = 0

@@ -26,7 +26,6 @@ export class Bat {
   /** what this swing has hit already, by the page's keys */
   readonly hit = new Set<string>()
   private queued = false
-  /** m of this swing's step taken already */
   private stepped = 0
 
   press() {

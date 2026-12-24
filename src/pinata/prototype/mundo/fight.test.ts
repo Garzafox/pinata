@@ -37,7 +37,6 @@ function setup(over: Partial<FightGame> = {}) {
   return { fight: new Fight(game), sim, partida, life, said, earned, shooed: () => shooed }
 }
 
-/** a whole swing, striking `t` once in it */
 function swingAt(f: Fight, t: Parameters<Fight['strike']>[0]) {
   f.bat.press()
   const r = f.strike(t)

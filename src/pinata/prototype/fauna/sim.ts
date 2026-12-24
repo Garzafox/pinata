@@ -3,8 +3,9 @@
 // alarms spread, each piñata senses and thinks a few times a second (its Perception and Brain, both swappable; a tame
 // one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
 // apart where they bump. The gardener's bat hurts it (`hit`, by hurt.ts' rules): a hit-stop holds it a moment, at its
-// daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A dazed one that wakes uncaught flees, trusting the gardener not at all, and its area hears of it. Hurt, it heals over
-// a game day (`heal`). Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
+// daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A dazed one that wakes uncaught flees,
+// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`). Fauna.tsx
+// draws it; the page hands it the gardener's bag through `spend`.
 import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
@@ -393,9 +394,9 @@ export class FaunaSim {
 
   /**
    * The gardener's bat meets piñata `id` with `power`: its health drops by the damage (hurt.ts), and it's charged a
-   * hit's trust, seen by its kind. At or under its kind's daze line
-   * (and not dazed already) it's dazed; at zero it bursts: gone, never remembered, and those of its kind that saw it,
-   * and its area, think far worse of the gardener. Null if it isn't there (or already burst).
+   * hit's trust, seen by its kind. At or under its kind's daze line (and not dazed already) it's dazed; at zero it
+   * bursts: gone, never remembered, and those of its kind that saw it, and its area, think far worse of the gardener.
+   * Null if it isn't there (or already burst).
    */
   hit(id: number, power: number): HitResult | null {
     const w = this.population.wilds.find((x) => x.id === id)

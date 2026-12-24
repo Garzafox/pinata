@@ -6,10 +6,10 @@
 // Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
 // with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or 🏏 on a phone) swaps to it
-// and back, and on a phone the swing button swings it (on a desktop the mouse does); the candy by the
-// level; a card resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover.
-// With the bat in hand a line says how to swing it. The controls: ? (or H)
-// shows every key and button, open by itself the first time the park is played.
+// and back, and on a phone the swing button swings it (on a desktop the mouse does); the candy by the level; a card
+// resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover. With the bat
+// in hand a line says how to swing it. The controls: ? (or H) shows every key and button, open by itself the first
+// time the park is played.
 // Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -87,7 +87,6 @@ function Controls({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** with the bat in hand: how to swing it */
 function BatHint() {
   return <p className={s.batHint}>{coarse() ? '💥 swings' : 'Click to swing at the mouse · right drag: camera'}</p>
 }

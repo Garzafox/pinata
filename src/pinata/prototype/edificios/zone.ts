@@ -347,9 +347,9 @@ export class LandmarkZone {
     this.emit()
   }
 
-  /** the page's tap (a goal) into the landmark's frame, and its hand action: while one is under way the walker stands
-   * (it walks no keys, the page may turn the gardener: its yaw is the walker's), and while taps are the page's
-   * (`noTap`) or it acts, a tap's goal is dropped */
+  /** the page's tap (a goal), hand action and push into the landmark's frame: while an action that isn't `free` is
+   * under way the walker stands, and a tap's goal is dropped (as it is while taps are the page's, `noTap`); during any
+   * action the page may turn the gardener: its yaw is the walker's */
   private syncIn(g: GardenerState) {
     const [ox, oy, oz] = this.origin
     const l = this.local

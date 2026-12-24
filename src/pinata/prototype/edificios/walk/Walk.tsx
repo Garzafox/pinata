@@ -159,7 +159,7 @@ export function WalkLayer({
     } else {
       // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
       // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
-      // (not during a hand action: the gardener stands for it)
+      // (not during a hand action that isn't `free`: the gardener stands for it)
       const here = isActive ? isActive() : active
       if (here || near) {
         const on = here && (!gardener.act || !!gardener.act.free)

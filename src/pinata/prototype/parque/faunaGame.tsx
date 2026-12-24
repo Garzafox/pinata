@@ -84,7 +84,7 @@ export interface FaunaGame {
   golpe: Golpe
   /** strikes landed, waiting for FightFx to show them (where the bat met, and when) */
   fx: (Struck & { y: number; t: number })[]
-  /** the swing button down (true) or up (false): with the bat in hand, charging, then swinging */
+  /** a press of the swing button: with the bat in hand, it swings */
   swing: () => void
 }
 

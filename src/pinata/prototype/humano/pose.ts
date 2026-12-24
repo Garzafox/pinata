@@ -405,14 +405,12 @@ const UP = new THREE.Vector3(0.55, 0.8, 0.15).normalize()
 /** READY on a plane: the arc pointing the bat nearest UP */
 const readyOn = (pl: { a: THREE.Vector3; b: THREE.Vector3 }, at = 0): ToolKey => ({ ...READY, at, arc: Math.atan2(UP.dot(pl.b), UP.dot(pl.a)) })
 const k = (at: number, arc: number, grip: V3, turn: number, lean: number, bend: number): ToolKey => ({ at, arc, grip, turn, lean, bend, shift: [0, 0], roll: -1 })
-/** the swing's moments: back at the wind-up's end, meeting mid-strike, followed through at the strike's end */
 const T_BACK = SWING.wind
 const T_HIT = SWING.wind + SWING.strike / 2
 const T_THRU = SWING.wind + SWING.strike
 const swingEase = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
 
 interface BatLook {
-  /** the swing's arc, and its keys between the READY it starts from and the one it ends at */
   a: V3
   b: V3
   back: ToolKey
@@ -444,7 +442,6 @@ const LOOKS: Record<Golpe, BatLook> = {
   },
 }
 
-/** a look's swing, built once */
 const BAT = Object.fromEntries(
   (Object.keys(LOOKS) as Golpe[]).map((g) => {
     const L = LOOKS[g]

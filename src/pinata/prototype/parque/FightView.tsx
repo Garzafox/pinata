@@ -29,7 +29,6 @@ type Orbit = { mouseButtons: { LEFT?: THREE.MOUSE | null; MIDDLE?: THREE.MOUSE |
 export function FightView({ game }: { game: FaunaGame }) {
   const gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as unknown as Orbit | null
-  // the left button swings while the bat is in hand
   useEffect(() => {
     const el = gl.domElement
     const down = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing())
@@ -69,7 +68,6 @@ export function FightView({ game }: { game: FaunaGame }) {
     return best
   }
 
-  /** where each piñata that the bat can meet stands */
   function* bodies(game: FaunaGame) {
     yield* game.sim.wilds
     for (const r of game.life.residents) {
