@@ -6,7 +6,8 @@
 // Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
 // with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or 🏏 on a phone) swaps to it
-// and back, and on a phone the swing button swings it (on a desktop the mouse does); the candy by the level; a card
+// and back, and on a phone the swing button swings it (on a desktop the mouse does), with the dodge and eat buttons
+// near it (TouchFight.tsx); the candy by the level; a card
 // resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover. With the bat
 // in hand a line says how to swing it. The controls: ? (or H) shows every key and button, open by itself the first
 // time the park is played.
@@ -21,9 +22,11 @@ import { CAP, type Mood, timid } from '../mundo/dwellers'
 import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
-import { ITEMS, ITEM_INFO, type ItemKey } from '../mundo/items'
+import { ITEMS, ITEM_INFO, type ItemKey, isFood } from '../mundo/items'
 import { type FaunaGame, hasCover, residentMet } from './faunaGame'
 import { atGarden } from './plot'
+import { usePress } from './press'
+import { TouchFight } from './TouchFight'
 import s from './Hands.module.css'
 
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
@@ -53,15 +56,17 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['H or ?', 'these controls'],
   ],
   touch: [
-    ['tap the ground', 'walk there'],
+    ['joystick', 'walk; push it to the rim to sprint'],
     ['🏃', 'sprint on or off, till it tires (the ring by its head)'],
-    ['drag · pinch', 'turn the camera · zoom'],
+    ['drag · pinch', 'turn the camera · zoom (with a second finger while you walk)'],
     ['the hand chip', 'tap: the bag · swipe: next thing'],
     ['E', 'pick up, shake a tree, catch a dazed piñata up close'],
     ['R (held) · G', 'hold food out · throw it'],
     ['R with a card', 'throw it: catches a tame or dazed piñata'],
     ['🏏', 'take the bat (again: back to what you held)'],
-    ['💥', 'swing at the nearest piñata, stepping in'],
+    ['💥', 'swing at the nearest piñata, stepping in (again mid-swing: one more follows)'],
+    ['🌀', 'dodge'],
+    ['😋', 'eat the food in hand, for hearts'],
     ['?', 'these controls'],
   ],
 }
@@ -91,7 +96,7 @@ function Controls({ onClose }: { onClose: () => void }) {
 }
 
 function BatHint() {
-  return <p className={s.batHint}>{coarse() ? '💥 swings' : 'Click to swing at the mouse · Space dodges · right drag: camera'}</p>
+  return <p className={s.batHint}>{coarse() ? '💥 swings · 🌀 dodges' : 'Click to swing at the mouse · Space dodges · right drag: camera'}</p>
 }
 
 /** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */
@@ -196,6 +201,11 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       f.holdR(false)
     }
   }, [f])
+  const pressE = usePress(() => f.pressE())
+  const holdR = usePress(() => f.holdR(true), () => f.holdR(false))
+  const pressG = usePress(() => f.pressG())
+  const swapBat = usePress(() => f.swapBat())
+  const swing = usePress(() => game.swing())
   const swipe = useRef<number | null>(null)
   // whether the gesture on the chip was a swipe (then the click that follows it doesn't open the bag)
   const swiped = useRef(false)
@@ -209,7 +219,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
         <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
-          <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
+          <button ref={pressE} type="button" className={s.act} aria-label="E: pick up, shake, catch">
             E
           </button>
           <button
@@ -235,13 +245,13 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
             <span className={s.icon}>{hand ? ITEM_INFO[hand].icon : '✋'}</span>
             <span>{hand ? `${ITEM_INFO[hand].name} ×${bag[hand]}` : 'Nothing in hand'}</span>
           </button>
-          <button type="button" className={s.act} onPointerDown={() => f.holdR(true)} onPointerUp={() => f.holdR(false)} onPointerLeave={() => f.holdR(false)} onPointerCancel={() => f.holdR(false)} aria-label="R: hold it out">
+          <button ref={holdR} type="button" className={s.act} aria-label="R: hold it out">
             R
           </button>
-          <button type="button" className={s.act} onClick={() => f.pressG()} aria-label="G: throw it">
+          <button ref={pressG} type="button" className={s.act} aria-label="G: throw it">
             G
           </button>
-          <button type="button" className={s.act} onClick={() => f.swapBat()} aria-label="X: the bat, or back to what you held" title="X: the bat">
+          <button ref={swapBat} type="button" className={s.act} aria-label="X: the bat, or back to what you held" title="X: the bat">
             🏏
           </button>
           <button type="button" className={s.act} onClick={() => setHelp(true)} aria-label="Controls" title="H: controls">
@@ -251,15 +261,11 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       </div>
       {/* on a touch screen, the bat's swing (outside the hands' row: a fixed button of its own) */}
       {hand === 'bate' && (
-        <button
-          type="button"
-          className={s.swing}
-          onPointerDown={() => game.swing()}
-          aria-label="Swing the bat"
-        >
+        <button ref={swing} type="button" className={s.swing} aria-label="Swing the bat">
           💥
         </button>
       )}
+      <TouchFight onDodge={() => game.dodge()} onEat={() => f.eat()} canEat={!!hand && isFood(hand)} />
       <div className={s.faint} data-on={game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
       {help && <Controls onClose={closeHelp} />}
