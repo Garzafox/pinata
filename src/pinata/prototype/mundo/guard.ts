@@ -35,6 +35,22 @@ export const heartsFor = (level: number) => Math.min(HEARTS.max, HEARTS.start + 
 /** what a hit did: nothing (it was dodged, or came too soon after the last), hurt, or left no hearts */
 export type Hurt = 'safe' | 'hurt' | 'faint'
 
+/** a shove of the gardener (a dodge's dash, a hit's knockback): `x`, `z` m in total over `dur` s, `t` s gone */
+export interface Shove {
+  x: number
+  z: number
+  dur: number
+  t: number
+}
+
+/** how far (m) the shove carries the gardener in the next `dt` s, and its clock moved on; null once it's over */
+export function shoveStep(shove: Shove | null | undefined, dt: number): { x: number; z: number } | null {
+  if (!shove || shove.t >= shove.dur) return null
+  const k = Math.min(dt, shove.dur - shove.t) / shove.dur
+  shove.t += dt
+  return { x: shove.x * k, z: shove.z * k }
+}
+
 export class Guard {
   hearts: number
   max: number

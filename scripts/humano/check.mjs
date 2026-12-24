@@ -1,7 +1,7 @@
 // PROTOTYPE tooling — Node checks for the humans' clips (humano/pose.ts): the gardener's hand clips (pick, throw,
-// shake, offer, sow), bat clips (charge, swing, smash, in three looks) and fight clips (dodge, stagger, faint, eat, in
-// three looks) start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN; every
-// swing meets a piñata standing in front of it, and fainting ends lying down.
+// shake, offer, sow), bat clips (the swing, in three looks) and fight clips (dodge, stagger, faint, eat, in three looks)
+// start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN; every swing meets a
+// piñata standing in front of it, and fainting ends lying down.
 // Loads the TypeScript through Vite, as scripts/vestidor/check.mjs does. usage: node scripts/humano/check.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -74,7 +74,7 @@ try {
   })
   const B = await server.ssrLoadModule('/src/pinata/prototype/mundo/bat.ts')
   const H = await server.ssrLoadModule('/src/pinata/prototype/fauna/hurt.ts')
-  const BAT_CLIPS = ['charge', 'swing', 'smash'].flatMap((c) => B.GOLPES.map((g) => c + g))
+  const BAT_CLIPS = B.GOLPES.map((g) => 'swing' + g)
   await check('the bat clips are registered, three looks of each', () => {
     for (const k of BAT_CLIPS) assert.equal(typeof P.CLIPS[k], 'function', k)
   })
@@ -86,46 +86,32 @@ try {
         for (const n of ['shinR', 'shinL']) assert.ok((p.rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
       }
   })
-  await check('the charge holds the tap swing\'s start, then turns over to the smash\'s start once charged, feet on the ground', () => {
+  await check('each swing starts and ends ready, the bat held up in front, and holds it', () => {
     for (const g of B.GOLPES) {
-      const charge = P.CLIPS['charge' + g]
-      // a tap let go goes on from where the charge is; a smash from where the charged hold is
-      assert.ok(same(charge(0.25, A), P.CLIPS['swing' + g](0, A)), `${g}: tap start`)
-      assert.ok(same(charge(B.CHARGE - 0.01, A), P.CLIPS['swing' + g](0, A)), `${g}: held`)
-      assert.ok(same(charge(B.CHARGE + 0.15, A), P.CLIPS['smash' + g](0, A)), `${g}: charged`)
-      assert.ok(same(charge(5, A), P.CLIPS['smash' + g](0, A)), `${g}: held charged`)
-      assert.ok(P.batLine('charge' + g, B.CHARGE + 0.15).grip.y > P.batLine('charge' + g, 0.25).grip.y, `${g}: charged is higher`)
-      for (let t = 0; t <= 5; t += 0.01) assert.ok(charge(t, A).lift[1] <= 1e-3, `${g}: off the ground at ${t}`)
+      assert.ok(same(P.CLIPS['swing' + g](0, A), P.CLIPS['swing' + g](B.SWING_DUR, A)), `${g}: starts ready`)
+      assert.ok(same(P.CLIPS['swing' + g](B.SWING_DUR, A), P.CLIPS['swing' + g](9, A)), `${g}: held`)
+      const { grip, dir } = P.batLine('swing' + g, B.SWING_DUR)
+      assert.ok(dir.y > 0.1 && grip.x > 0.1, `${g} ends with the bat at ${dir.toArray().map((v) => v.toFixed(2))}`)
     }
   })
-  await check('each swing and smash ends ready, the bat held up in front, and holds it', () => {
-    for (const [clip, kind] of [['swing', 'tap'], ['smash', 'smash']])
-      for (const g of B.GOLPES) {
-        const end = B.swingDur(kind)
-        assert.ok(same(P.CLIPS[clip + g](end, A), P.CLIPS[clip + g](9, A)), clip + g)
-        const { grip, dir } = P.batLine(clip + g, end)
-        assert.ok(dir.y > 0.1 && grip.x > 0.1, `${clip}${g} ends with the bat at ${dir.toArray().map((v) => v.toFixed(2))}`)
-      }
-  })
-  await check('in its strike every swing and smash meets a conejo, a gallo and a venado standing in front', () => {
+  await check('in its strike every swing meets a conejo, a gallo and a venado standing in front', () => {
     const at = { conejo: 1.0, gallo: 1.0, venado: 1.2 }
     const dist = (c, a, b) => {
       const ab = b.clone().sub(a)
       const k = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / ab.lengthSq()))
       return a.clone().addScaledVector(ab, k).distanceTo(c)
     }
-    for (const [clip, s] of [['swing', B.SWING.tap], ['smash', B.SWING.smash]])
-      for (const g of B.GOLPES)
-        for (const kind of ['conejo', 'gallo', 'venado']) {
-          const box = H.HITBOX[kind]
-          let near = Infinity
-          for (let t = s.wind; t <= s.wind + s.strike; t += 0.005) {
-            const { grip, dir } = P.batLine(clip + g, t)
-            const c = grip.clone().set(at[kind], box.y, 0)
-            near = Math.min(near, dist(c, grip, grip.clone().addScaledVector(dir, 0.74)))
-          }
-          assert.ok(near <= box.r + B.BAT_R, `${clip}${g} misses a ${kind} by ${(near - box.r - B.BAT_R).toFixed(2)} m`)
+    for (const g of B.GOLPES)
+      for (const kind of ['conejo', 'gallo', 'venado']) {
+        const box = H.HITBOX[kind]
+        let near = Infinity
+        for (let t = B.SWING.wind; t <= B.SWING.wind + B.SWING.strike; t += 0.005) {
+          const { grip, dir } = P.batLine('swing' + g, t)
+          const c = grip.clone().set(at[kind], box.y, 0)
+          near = Math.min(near, dist(c, grip, grip.clone().addScaledVector(dir, 0.74)))
         }
+        assert.ok(near <= box.r + B.BAT_R, `${g} misses a ${kind} by ${(near - box.r - B.BAT_R).toFixed(2)} m`)
+      }
   })
   const BODY_CLIPS = ['dodge', 'stagger', 'faint', 'eat'].flatMap((c) => B.GOLPES.map((g) => c + g))
   // the same pose, but for whole turns of an angle (the roll ends a full turn round)

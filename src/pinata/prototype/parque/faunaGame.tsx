@@ -12,6 +12,9 @@
 // a wild piñata's level comes from how far from the garden it lives and the gardener's level. By day a ripe crop lies out
 // for the wild piñatas that eat it (../mundo/raid.ts). The bat (../mundo/fight.ts, part 3): swung by FightView, its
 // strikes and the candy they spill drawn by FightFx; hurt piñatas heal over a game day; a timid resident wants cover.
+// The gallo fights back (../fauna/moves.ts): a move that lands takes the gardener's hearts (../mundo/guard.ts), shoves
+// them back and staggers them; FaunaGame.dodge dodges; the hearts grow with the level and come back by the hour; at none
+// the gardener faints, and wakes at the garden an hour later with every heart.
 import { useEffect, useRef, useState } from 'react'
 import type { Struck } from '../mundo/fight'
 import { useFrame } from '@react-three/fiber'
@@ -25,7 +28,7 @@ import { allRound } from '../fauna/senses'
 import { PINATAS, type PinataKey } from '../fauna/pinatas'
 import { rng } from '../fauna/rng'
 import { FaunaSim } from '../fauna/sim'
-import { PICK, SHAKE, SOW, THROW } from '../humano/pose'
+import { DASH, EAT, PICK, SHAKE, SOW, STAGGER, THROW } from '../humano/pose'
 import { type Facts, readGarden } from '../jardin/facts'
 import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
 import { DWELLERS, allMet } from '../jardin/species'
@@ -34,6 +37,7 @@ import { PLOT, WATER, inPlot } from '../jardin/terrain'
 import { GardenLife, gardenPantry, moveInCard, sendAway, timid } from '../mundo/dwellers'
 import { GOLPES, type Golpe } from '../mundo/bat'
 import { Fight } from '../mundo/fight'
+import { DODGE, attacksOn, heartsFor } from '../mundo/guard'
 import { type XpWhy, unlocked, wildLevel } from '../mundo/levels'
 import { RAIDERS, Raids } from '../mundo/raid'
 import { Feeding } from '../mundo/feeding'
@@ -84,9 +88,16 @@ export interface FaunaGame {
   golpe: Golpe
   /** strikes landed, waiting for FightFx to show them (where the bat met, and when) */
   fx: (Struck & { y: number; t: number })[]
-  /** the swing button down (true) or up (false): with the bat in hand, charging, then swinging */
-  swing: (on: boolean) => void
+  /** a press of the swing button: with the bat in hand, it swings */
+  swing: () => void
+  /** Space: a dodge's dash the way the gardener faces, if it's ready */
+  dodge: () => void
 }
+
+/** where a fainted gardener wakes: the garden, where a new game starts */
+export const WAKE = { x: 0, z: 6 }
+/** how high above the ground (m) the gardener is out of a piñata's reach (a cabin, a deck) */
+const OUT_OF_REACH = 1.5
 
 /** a timid resident's extra want: cover, a tree or a nopal in the garden (decision 103) */
 export const hasCover = (f: Facts) => f.count.arbol + f.count.nopal + f.count.nopalLiso > 0
@@ -178,6 +189,8 @@ export function useFaunaGame(o: {
         if (up) say(`Nivel ${up.level}${up.kind ? ` — ${PINATAS[up.kind].names.macho.toLowerCase()} puede visitar tu jardín` : ''}`)
       }
       sim.onTame = () => xp('tame')
+      sim.attacks = attacksOn(matchMedia('(pointer: coarse)').matches)
+      const golpe = GOLPES.find((g) => g === new URLSearchParams(location.search).get('golpe')?.toUpperCase()) ?? 'A'
       const feeding = new Feeding({
         sim,
         pickups,
@@ -186,7 +199,9 @@ export function useFaunaGame(o: {
         // the plot's ground where it is, the park's elsewhere
         ground: (x, z) => (inField(x, z) ? pp.field.at(x, z) : world.ground(x, z)),
         comedero: comederoOf(pp),
-        timings: { pick: PICK, throw: THROW, shake: SHAKE, sow: SOW },
+        timings: { pick: PICK, throw: THROW, shake: SHAKE, sow: SOW, eat: EAT },
+        eatClip: `eat${golpe}`,
+        heal: { full: () => fight.guard.hearts >= fight.guard.max, eat: (food) => fight.guard.eat(food) },
         garden: { plot: pp.plot, now: () => gardenClock.current },
         residents: {
           near: () => life.residents.flatMap((r) => {
@@ -218,7 +233,6 @@ export function useFaunaGame(o: {
         sim,
         partida,
         life,
-        at: () => gardener.pos,
         where: (id) => where.get(id ?? VISITOR) ?? null,
         // hit, the visitor turns round and walks out from where it stands
         shoo: () => {
@@ -231,14 +245,32 @@ export function useFaunaGame(o: {
         say: (text) => feeding.say(text),
         xp,
         r: rng(partida.day * 101 + 7),
+        hand: () => feeding.hand,
+        letGo: () => feeding.sync(),
+        pickups,
       })
-      const golpe = GOLPES.find((g) => g === new URLSearchParams(location.search).get('golpe')?.toUpperCase()) ?? 'A'
-      const swing = (on: boolean) => {
-        if (!on) return void fight.bat.release()
+      const swing = () => {
         // (the gardener busy with the bat's own swing: the press is the bat's to remember)
         if (feeding.hand === 'bate' && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
       }
-      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing }
+      // a piñata's move landed: off the hearts, shoved back and staggered, or down in a faint
+      sim.onStrike = (s) => {
+        const { x, y, z } = gardener.pos
+        if (y - feeding.game.ground(x, z) > OUT_OF_REACH) return
+        const r = fight.struck(s, { x, z })
+        if (r.what === 'safe') return
+        feeding.interrupt()
+        fight.bat.cancel()
+        if (r.knock) gardener.shove = { ...r.knock, t: 0, dur: 0.2 }
+        gardener.act = r.what === 'faint' ? { clip: `faint${golpe}`, t: 0, dur: null } : { clip: `stagger${golpe}`, t: 0, dur: STAGGER.end }
+      }
+      const dodge = () => {
+        if (!fight.dodge()) return
+        feeding.interrupt()
+        gardener.shove = { x: Math.cos(gardener.yaw) * DODGE.dist, z: -Math.sin(gardener.yaw) * DODGE.dist, t: 0, dur: DODGE.dur }
+        gardener.act = { clip: `dodge${golpe}`, t: 0, dur: DASH.end }
+      }
+      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing, dodge }
       // a handle for checking the game from the console (dev only)
       if (import.meta.env.DEV) Object.assign(window, { __game: made })
       setGame(made)
@@ -273,11 +305,26 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
   const since = useRef(1)
   const hour = useRef<number | null>(null)
   useFrame((_, dt) => {
-    const { partida, pickups, sim, saver, feeding, life, facts } = game
+    const { partida, pickups, sim, saver, feeding, life, facts, fight, gardener } = game
     const now = clock.day * 24 + clock.hours
-    // hurt piñatas heal over a game day (decision 118)
-    if (hour.current !== null && now > hour.current) sim.heal((now - hour.current) / 24)
+    // hurt piñatas heal over a game day (decision 118), and the gardener's hearts come back by the hour
+    if (hour.current !== null && now > hour.current) {
+      sim.heal((now - hour.current) / 24)
+      fight.byTheHour(now - hour.current)
+    }
     hour.current = now
+    fight.guard.setMax(heartsFor(partida.progress.level))
+    if (fight.fainting(Math.min(dt, 0.1))) {
+      gardener.pos.set(WAKE.x, feeding.game.ground(WAKE.x, WAKE.z), WAKE.z)
+      gardener.act = undefined
+      gardener.shove = null
+      gardener.goal = null
+      const later = clock.hours + 1
+      if (later >= 24) clock.day += 1
+      clock.set(later % 24)
+      fight.wake()
+    }
+    partida.hearts = fight.guard.hearts < fight.guard.max ? fight.guard.hearts : null
     since.current += dt
     if (since.current > 0.5 || !facts.current) {
       since.current = 0

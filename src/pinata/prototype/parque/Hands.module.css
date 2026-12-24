@@ -247,7 +247,7 @@
   align-self: center;
 }
 
-/* the bat's swing on a touch screen (held for a smash; a mouse swings it on the page): the right thumb's big target,
+/* the bat's swing on a touch screen (a mouse swings it on the page): the right thumb's big target,
    above the row at the right edge; not shown with a mouse */
 .swing {
   position: fixed;
@@ -290,6 +290,61 @@
   transform: scale(0.94);
 }
 
+/* the gardener's hearts over the level bar: a dim heart each, filled red as far as it's whole, the numbers beside */
+.heartRow {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  color: #f4efe8;
+  font: 700 11px system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+.heart {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.heart::before {
+  content: '♥';
+  color: rgb(20 16 14 / 0.45);
+}
+
+.heart > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+}
+
+.heart > span::before {
+  content: '♥';
+  color: #e5484d;
+}
+
+.heartRow small {
+  margin-left: 4px;
+  font: inherit;
+  opacity: 0.85;
+}
+
+/* fainted: the screen fades dark while the gardener lies there, and back when they wake */
+.faint {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #120d0b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+
+.faint[data-on] {
+  opacity: 0.85;
+}
+
 /* the controls: every key and button, as a two-column list */
 .controls {
   display: grid;
@@ -330,10 +385,7 @@
   margin: 0;
 }
 
-/* with the bat in hand: how to swing it, and the charge filling under it (gold when full: let go for the smash) */
 .batHint {
-  display: grid;
-  gap: 4px;
   margin: 0;
   padding: 4px 10px 6px;
   border-radius: 10px;
@@ -341,23 +393,4 @@
   color: #f4efe8;
   font: 600 12px system-ui, sans-serif;
   text-align: center;
-}
-
-.charge {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 0.2);
-}
-
-.charge > span {
-  display: block;
-  height: 100%;
-  background: #f0a35e;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.charge > span[data-full='true'] {
-  background: #ffd23f;
 }

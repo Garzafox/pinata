@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DODGE, Guard, HEAL, REGEN_AFTER, SAFE_AFTER, TOUCH_FIGHT, attacksOn, heartsFor, spaceDoes } from './guard.ts'
+import { DODGE, Guard, HEAL, REGEN_AFTER, SAFE_AFTER, TOUCH_FIGHT, attacksOn, heartsFor, shoveStep, spaceDoes } from './guard.ts'
 
 test('3 hearts at level 1, one more every 2 levels, at most 8', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 9, 11, 30].map(heartsFor), [3, 3, 4, 4, 5, 7, 8, 8])
@@ -65,4 +65,15 @@ test('on a touch screen the piñatas do not attack until the phone controls turn
 test('Space dodges with the bat in the hand, and jumps with anything else or nothing', () => {
   assert.equal(spaceDoes('bate'), 'dodge')
   for (const hand of [null, 'maiz', 'carta'] as const) assert.equal(spaceDoes(hand), 'jump')
+})
+
+test('a shove carries its whole way over its time, whatever the frames, then is over', () => {
+  const shove = { x: 3, z: -1.5, dur: 0.25, t: 0 }
+  const way = { x: 0, z: 0 }
+  for (let step = shoveStep(shove, 0.1); step; step = shoveStep(shove, 0.1)) {
+    way.x += step.x
+    way.z += step.z
+  }
+  assert.ok(Math.abs(way.x - 3) < 1e-9 && Math.abs(way.z + 1.5) < 1e-9)
+  assert.equal(shoveStep(null, 0.1), null)
 })
