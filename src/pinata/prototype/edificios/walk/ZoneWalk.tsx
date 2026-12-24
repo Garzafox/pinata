@@ -21,6 +21,7 @@ export default function ZoneWalk({
   speed = 1,
   legs,
   onPrompt,
+  spaceTaken,
 }: {
   zone: LandmarkZone
   outfit: Outfit
@@ -31,6 +32,8 @@ export default function ZoneWalk({
   /** the page's pace and sprint, shared with the gardener on open ground */
   legs?: Legs
   onPrompt: (text: string) => void
+  /** whether the page uses Space for its own action now */
+  spaceTaken?: () => boolean
 }) {
   const [inside, setInside] = useState(zone.inside)
   const [near, setNear] = useState(zone.near)
@@ -88,6 +91,7 @@ export default function ZoneWalk({
             origin={zone.origin}
             isActive={zone.isInside}
             near={near}
+            spaceTaken={spaceTaken}
           />
         </group>
       </Physics>

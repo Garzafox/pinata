@@ -514,13 +514,17 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 94. **A resident beaten in a fight faints and folds back into its card,** blank for a day like a leaver (decision 62):
     it's safe, card and all, but out for the day. **This replaces decision 65's bursting for residents.** Being beaten
     also makes it likelier to leave the garden (decision 103).
-95. **The bat's moves: a tap swing and a hold-to-charge overhead smash.** The smash does more, knocks back and staggers,
-    but leaves you open, mirroring the piñatas' own wind-ups and openings.
-96. **Desktop controls while the bat is held:** left click swings (hold to charge) and click-to-walk is off; WASD
-    moves, a right-button drag orbits the camera, and **Space dodges**. The swing goes where the gardener faces: the
-    way you last moved or pressed. Without the bat, clicking the ground walks as now.
-97. **Phone controls:** a **joystick on the left**, and on the right **swing** (hold to charge), **dodge**, **E** and
+95. **The bat's move: one swing that steps in.** The swing starts on the press, and the gardener steps about 1 m into it,
+    stopping short of what stands in front. A move input ends the recovery after the strike, and one press during a swing
+    is remembered. There is no charge and no smash.
+    Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
+96. **Desktop controls while the bat is held:** left click swings and click-to-walk is off; WASD moves, a right-button
+    drag orbits the camera, and **Space dodges**. The swing goes where the mouse aims. Without the bat, clicking the
+    ground walks as now. Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
+    Decided 2026-12-23: Space dodges while the bat is in the hand. In all other cases Space jumps.
+97. **Phone controls:** a **joystick on the left**, and on the right **swing** (on the press), **dodge**, **E** and
     the **bat/hand swap**; Q, R and G stay on the chip. Tap-to-walk goes on phones, and a second finger's drag orbits.
+    Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
 98. **The gallo's work comes in three plans** (decision 115); the shared kit is built first, on the gallo with the clips
     he already has, and his new clips land once they're picked. The papelería comes at the end of the gallo's work.
 99. **Candy from a burst** is the kind's base (conejo 3, gallo 5, venado 8) × its level, give or take a little. It
@@ -540,17 +544,20 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 103. **A beating counts as an unhappy day on the spot and lowers the resident's boldness for good** (a change in its
      genes), and timid residents need more of their wants met to stay happy. One that's often beaten turns timid and
      leaves sooner.
-104. **The fight's numbers** (all in the panel): a **tap swing** has a 0.15 s wind-up and a 0.35 s recovery; a
-     **charged smash** is held 0.6 s, does about two taps' worth, knocks back and staggers, and has a 0.7 s recovery.
-     A level-1 gallo is dazed by about 4 taps (or 2 smashes), and about 2 more hits past the daze line burst him.
-     **Fights last differently for different piñatas:** a buck is harder than a gallo, and a gorilla one day harder
-     than a buck (decision 112 gives the ladder).
+104. **The fight's numbers** (all in the panel): a **swing** has a 0.15 s wind-up, a 0.1 s strike and a 0.35 s
+     recovery, and steps 1 m in 0.25 s. A level-1 gallo is dazed by about 4 hits, and about 2 more hits past the daze
+     line burst him. **Fights last differently for different piñatas:** a buck is harder than a gallo, and a gorilla one
+     day harder than a buck (decision 112 gives the ladder).
+     Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
 105. **Seeing a hit land:** a 60 ms hit-stop on contact, paper scraps and confetti flying from the spot, and a health
      bar under the piñata's label while it's in a fight. The body tearing visibly as health drops comes later, with
      the per-kind clips.
 106. **Dodging and being hit:** the dodge is a dash of about 3 m, invulnerable for 0.3 s, with a 0.8 s cooldown and no
      stamina. Being hit knocks you back (by the move), drops what you held (never the bat), and gives 0.6 s when you
      can't be hit again, so a peck flurry can't chain you.
+     Decided 2026-12-23: the dodge does not use the sprint stamina. It ends the recovery of a swing, but not the wind-up
+     or the strike. A bat hit during the wind-up of a piñata breaks its move (the smash does not exist). On a touch
+     screen the gallo does not attack until the phone controls are built.
 107. **The gardener's fight clips are picked from A/B/C variants** on `/prototype/humano`, like the pick, throw and
      shake (decision 116 lists them).
 108. **Before his new clips, the gallo stands in with his own:** the peck flurry is his `eat` peck played quickly
@@ -565,15 +572,16 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 111. **The papelería** stands by the plot in the north-west meadow: a building-kit booth with papel picado and a
      counter, a menu when you press E at it, and no vendor figure yet. It sells a **blank card for 10 candy**, a **seed
      pouch for 5**, a **reinforced bat for 60** (+30% damage) and a **golden bat for 200** (+60% damage, a 20% faster
-     charge). A level-1 gallo's burst (about 5 candy) puts a card two fights away.
+     swing; changed 2026-12-23: there is no charge now). A level-1 gallo's burst (about 5 candy) puts a card two fights away.
 
 **Round 4 (2026-09-30).**
 
-112. **How long each kind holds out:** taps of the wooden bat to daze a level-1 piñata: **conejo 2, gallo 4, doe 6,
-     buck 9** (a smash is about two taps; bursting takes about half as many again past the daze line). **The buck has
-     +30% health and toughness over the doe**, the first difference in body between the sexes, kept in the genes like
-     the rest. Later kinds follow the same ladder (the tortuga's shell about 10 taps; a gorilla above the buck), and
-     each level adds its 10% on top. The conejo mostly runs, so catching it is the hard part, not hitting it.
+112. **How long each kind holds out:** hits of the wooden bat to daze a level-1 piñata: **conejo 2, gallo 4, doe 6,
+     buck 9** (bursting takes about half as many again past the daze line). **The buck has +30% health and toughness
+     over the doe**, the first difference in body between the sexes, kept in the genes like the rest. Later kinds follow
+     the same ladder (the tortuga's shell about 10 hits; a gorilla above the buck), and each level adds its 10% on top.
+     The conejo mostly runs, so catching it is the hard part, not hitting it.
+     Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
 113. **Hitting your own:** each hit on a resident counts as a beating (an unhappy day and its boldness down, 103), and
      the third in a day folds it (94); **a resident never bursts from your hits.** A tame wild follower loses 30 trust
      a hit as now, drops out of tame below 100, and can be dazed or burst like any wild piñata.
@@ -585,8 +593,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      its candy, the win's experience, eating to heal, fainting, and hitting your own); **Gallo 2, him for real** (his
      picked clips: hit, dazed, peck flurry, spur kick and a real run; the crow for help; rivals and raiders fought in the
      plot); **Gallo 3, the papelería** and the bats.
-116. **The gardener's clips to pick** on `/prototype/humano`: the tap swing, the charged smash, the dodge, the hit
-     stagger, the faint (a fall; she wakes at the garden) and eating (C), as A/B/C variants on one page.
+116. **The gardener's clips to pick** on `/prototype/humano`: the swing, the dodge, the hit
+     stagger, the faint (a fall; she wakes at the garden) and eating (C), as A/B/C variants on one page. (Changed 2026-12-23: there is no smash.)
 117. **What the screen shows in a fight:** your hearts in a row over the chip, above the level bar, with your candy
      beside them (and in the bag's tab); a piñata's health bar under its label, only while it's in a fight, with a mark
      at its daze line. On a phone the right-hand buttons stay clear of the chip.
@@ -602,10 +610,10 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or 🏏 on a phone, swaps to it and back); the left click is its swing (the gardener's taps
-no longer walk while it is held, and the right button orbits the camera) and 💥 is the swing on a touch screen; a tap
-swings it, held 0.6 s it is a smash of twice the power, each with a wind-up, a strike and a recovery. A swing hits only
+no longer walk while it is held, and the right button orbits the camera) and 💥 is the swing on a touch screen; a press
+swings it, with a wind-up, a strike and a recovery, and the gardener steps into it (2026-12-23; before, a charge and a smash). A swing hits only
 what the bat's line, from its place in the hand, sweeps through (each piñata's, resident's and visitor's hitbox, once a
-swing), in the look `?golpe=A|B|C` picks (the bat's clips `chargeA…smashC`). A hit piñata squashes, holds still for the
+swing), in the look `?golpe=A|B|C` picks (the bat's clips `swingA…swingC`). A hit piñata squashes, holds still for the
 hit-stop, throws paper scraps and shows a health bar marked at its daze line; at the line it is dazed (three stars circling
 its head, "💫 dazed" on its label, and a re-daze by the next hit if it recovers under the line), and a card catches it,
 thrown with R (a miss is spent) or pressed with E, with the win's experience; past the line it bursts, spraying its
@@ -622,10 +630,9 @@ scraps with no colour flash, and a dazed piñata has three paper stars; (8) cand
 hearts join it in 1b). Fixed in the rounds of review: a piñata at or under its daze line and not dazed is dazed by the next
 surviving hit; beatings stick (a happy dawn no longer clears the unhappy days of a resident beaten that day); a strike
 lands whole or not at all (on a target that isn't there it changes nothing, and the hit-stop and the once-a-swing mark
-come only with a real strike); the bat's charge holds the tap swing's start pose and turns over to the smash's once
-charged, the feet on the ground while charging. Fixed after the whole-plan review: only the first hit in a day counts a resident's unhappy day (so a beaten resident is warned, not lost overnight; the third still folds it), tap-to-walk works on a phone with the bat in hand, the bat's first strike frame sweeps from the wind-up, and the candy shows in the bag's tab too.
+come only with a real strike). Fixed after the whole-plan review: only the first hit in a day counts a resident's unhappy day (so a beaten resident is warned, not lost overnight; the third still folds it), tap-to-walk works on a phone with the bat in hand, the bat's first strike frame sweeps from the wind-up, and the candy shows in the bag's tab too.
 
-**Seen in the browser (127.0.0.1, `?fauna=1`):** X took the bat in hand (the chip read "Bate ×1", the sim's hand `bat`); a left click played `chargeA` then `swingA`
+**Seen in the browser (127.0.0.1, `?fauna=1`), before the change of 2026-12-23:** X took the bat in hand (the chip read "Bate ×1", the sim's hand `bat`); a left click played `chargeA` then `swingA`
 and left the gardener's goal null, held 0.6 s it played `chargeA` then `smashA`, and the right button's drag turned the camera (the
 same clips in looks B and C, `?golpe=B` read from the address). At 0.9 m from a gallo each tap took its health down (a green
 bar under its label, red under the daze line) and the fourth dazed it: "💫 dazed" on its label, three stars circling its
@@ -639,6 +646,27 @@ swung the bat. `?bench=1` finished (meadow 65 fps, to Nave Lewis 72, to the lake
 Not seen: the squash and the hit-stop by eye (the hit-stop's frames go by too fast to catch); the three looks only from the
 side, where their poses differ little; the right drag only as synthetic pointer events; and the console reader showed no
 errors but may not have caught the page's load.
+
+**Built (part 3, Gallo 1b):** the gallo fights back on desktop. The design is in
+[`superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md).
+
+- A confronting gallo starts a move when the gardener is in range. The peck flurry is three pecks of ½ heart from up to
+  1.2 m. The spur kick is a leap from 1.2–2.6 m for 1 heart. A red "!" shows over the gallo during the wind-up.
+- The damage is the power of the move × the strength of the gallo. After a hit, nothing lands for 0.6 s.
+- A hit shoves the gardener back and drops one of the food in the hand.
+- The hearts are in a row over the level bar. They are saved. One heart comes back each game hour, 10 s after the last hit.
+- Space dodges (3 m). C eats the food in the hand: maíz 1 heart, zanahoria and tuna ½, the other park foods ¼.
+  Cempasúchil is not food yet.
+- With no hearts the gardener faints and leaves the stack in the hand (never the bat). The gardener wakes at the garden
+  one game hour later, with all hearts. The stack lies there until the next day.
+- The dodge, hit, faint and eat clips have three looks (`?golpe=A|B|C`).
+- The phone controls (joystick, dodge and eat buttons) are a separate piece of work.
+
+**Seen in the browser (2026-12-23, headless Chrome, 1280×800, `?fauna=1`):** a peck flurry showed the "!", staggered the
+gardener and took 0.57 of 3 hearts. A spur kick from 2.2 m took 1.14 hearts. Without the bat, Space jumped. With the bat,
+Space dashed 3 m and the peck did not land. C ate a maíz and gave 1 heart. With no hearts the gardener lay down, the
+screen faded, 4 maíz stayed on the ground, and the gardener woke at the garden one hour later with 3 hearts. On a
+375×812 touch screen the piñatas did not attack. The levels 2 and 3 gallos of the check hit harder than 0.5 and 1 heart.
 
 ## 3. Later: alebrijes the player breeds
 

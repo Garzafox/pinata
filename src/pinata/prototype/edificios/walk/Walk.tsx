@@ -49,6 +49,7 @@ export function WalkLayer({
   isActive,
   near = true,
   parts: ownParts,
+  spaceTaken,
 }: {
   building: BuildingKey
   gardener: GardenerState
@@ -74,6 +75,8 @@ export function WalkLayer({
   near?: boolean
   /** other parts to walk instead of the building's blueprint (an interior's, ../interior): no rides then */
   parts?: readonly Part[]
+  /** whether the page uses Space for its own action now: the walker does not jump or board */
+  spaceTaken?: () => boolean
 }) {
   const { world, rapier } = useRapier()
   const [defs, setDefs] = useState<RideDef[]>([])
@@ -118,7 +121,7 @@ export function WalkLayer({
     const down = (e: KeyboardEvent) => {
       if (typing()) return
       walker.key(e.key.toLowerCase(), true)
-      if (!active || e.code !== 'Space') return
+      if (!active || e.code !== 'Space' || spaceTaken?.()) return
       e.preventDefault()
       if (e.repeat) return
       if (!walker.airborne && rides.zone()) rides.press()
@@ -134,7 +137,7 @@ export function WalkLayer({
       removeEventListener('keyup', up)
       removeEventListener('blur', clear)
     }
-  }, [active, rides, walker])
+  }, [active, rides, walker, spaceTaken])
 
   // the physics step's cost (the page's perf report)
   const stepAt = useRef(0)
@@ -159,10 +162,10 @@ export function WalkLayer({
     } else {
       // in steps of at most MAX_STEP m (a run at 10× covers ~0.7 m a frame, 4 m in a slow one): the controller's sweeps
       // stay short, so nothing thin (a rail, a leg, a brace) is ever stepped past
-      // (not during a hand action: the gardener stands for it)
+      // (not during a hand action that isn't `free`: the gardener stands for it)
       const here = isActive ? isActive() : active
       if (here || near) {
-        const on = here && !gardener.act
+        const on = here && (!gardener.act || !!gardener.act.free)
         const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * (legs?.pace ?? 1) * dt) / MAX_STEP)))
         for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride, legs)
       }

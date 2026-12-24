@@ -7,9 +7,13 @@ import { rng } from '../fauna/rng.ts'
 import { allRound } from '../fauna/senses.ts'
 import { FaunaSim } from '../fauna/sim.ts'
 import { utilityBrain } from '../fauna/utility.ts'
-import { swingDur } from './bat.ts'
+import { SWING, SWING_DUR } from './bat.ts'
 import { FOLD_HITS, GardenLife } from './dwellers.ts'
-import { Fight, type FightGame } from './fight.ts'
+import { FAINT_FOR, Fight, type FightGame } from './fight.ts'
+import { DODGE, SAFE_AFTER } from './guard.ts'
+import { addItem, type ItemKey } from './items.ts'
+import { Pickups } from './pickups.ts'
+import type { Strike } from '../fauna/sim.ts'
 import { newCard } from '../fauna/deck.ts'
 import { Partida } from './partida.ts'
 
@@ -26,7 +30,6 @@ function setup(over: Partial<FightGame> = {}) {
     sim,
     partida,
     life,
-    at: () => ({ x: 0, z: 0 }),
     where: () => ({ x: 1, z: 1 }),
     shoo: () => void shooed++,
     walkable: () => true,
@@ -38,12 +41,10 @@ function setup(over: Partial<FightGame> = {}) {
   return { fight: new Fight(game), sim, partida, life, said, earned, shooed: () => shooed }
 }
 
-/** a whole tap swing, striking `t` once in it */
 function swingAt(f: Fight, t: Parameters<Fight['strike']>[0]) {
   f.bat.press()
-  f.bat.release()
   const r = f.strike(t)
-  for (let s = 0; s < swingDur('tap') + 0.2; s += 1 / 60) f.tick(1 / 60, 50, 50)
+  for (let s = 0; s < SWING_DUR + 0.2; s += 1 / 60) f.tick(1 / 60, 50, 50)
   return r
 }
 
@@ -52,7 +53,6 @@ test('a swing strikes a piñata once, starting a hit-stop that holds the swing a
   const w = sim.population.add(KINDS.gallo, { x: 1, z: 0 })
   w.fresh = false
   fight.bat.press()
-  fight.bat.release()
   assert.equal(fight.strike({ kind: 'wild', id: w.id })?.what, 'hit')
   assert.equal(fight.strike({ kind: 'wild', id: w.id }), null)
   assert.ok(fight.stop > 0)
@@ -110,13 +110,6 @@ test('hitting the visitor sends it off', () => {
   assert.equal(shooed(), 1)
 })
 
-test('the wooden bat taps at WOOD, a smash at twice it', () => {
-  const { fight } = setup()
-  fight.bat.press()
-  fight.bat.release()
-  assert.equal(fight.bat.power(), WOOD)
-})
-
 test('a strike on a resident that is not drawn returns null and changes nothing', () => {
   const { fight, partida, life } = setup({ where: () => null })
   partida.day = 1
@@ -125,9 +118,108 @@ test('a strike on a resident that is not drawn returns null and changes nothing'
   life.settle(card)
   const before = { unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }
   fight.bat.press()
-  fight.bat.release()
   const r = fight.strike({ kind: 'resident', id: 7 })
   assert.equal(r, null)
   assert.deepEqual({ unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }, before)
   assert.equal(fight.stop, 0)
+})
+
+const HERE = { x: 0, z: 0 }
+
+const peck = (power = 0.5, knock = 0.3): Strike => ({ id: 1, kind: 'gallo', move: 'peck', power, knock, from: { x: 1, z: 0 } })
+
+function hands(start: ItemKey | null) {
+  const pickups = new Pickups({ trees: [], bounds: { x0: 0, z0: 0, x1: 1, z1: 1 }, lawn: () => false, open: () => false }, 0)
+  const held = { now: start as ItemKey | null }
+  const t = setup({ hand: () => held.now, letGo: () => void (held.now = t.partida.bag[held.now!] > 0 ? held.now : null), pickups })
+  return { ...t, held, pickups }
+}
+
+test('a landing takes its power from the hearts and knocks the gardener away from it; the food held drops at their feet', () => {
+  const { fight, partida, sim, held, said } = hands('maiz')
+  addItem(partida.bag, 'maiz', 2)
+  const hearts = fight.guard.hearts
+  const r = fight.struck(peck(0.5, 0.3), HERE)
+  assert.equal(r.what, 'hurt')
+  assert.equal(fight.guard.hearts, hearts - 0.5)
+  assert.deepEqual(r.knock, { x: -0.3, z: 0 })
+  assert.equal(partida.bag.maiz, 1)
+  assert.equal(sim.groundFood.length, 1)
+  assert.equal(held.now, 'maiz')
+  assert.match(said.at(-1)!, /Gallo: −0.5 ♥/)
+  assert.equal(fight.struck(peck(), HERE).what, 'safe')
+  fight.tick(SAFE_AFTER + 0.01, 50, 50)
+  fight.guard.dodge()
+  assert.equal(fight.struck(peck(), HERE).what, 'safe')
+  fight.tick(DODGE.safe + 0.01, 50, 50)
+  assert.equal(fight.struck(peck(), HERE).what, 'hurt')
+})
+
+test('at no hearts the gardener faints: the stack in hand (never the bat) left where they fell, no moves meanwhile, and they wake with every heart', () => {
+  const { fight, partida, sim, held, pickups } = hands('tuna')
+  addItem(partida.bag, 'tuna', 4)
+  fight.guard.hearts = 0.5
+  assert.equal(fight.struck(peck(1), HERE).what, 'faint')
+  assert.equal(fight.down, 0)
+  assert.equal(sim.down, true)
+  assert.equal(partida.bag.tuna, 0)
+  assert.equal(held.now, null)
+  const lying = pickups.near(0, 0, 1)
+  assert.deepEqual(lying.map((p) => [p.item, p.n]), [['tuna', 4]])
+  assert.equal(fight.struck(peck(), HERE).what, 'safe')
+  assert.equal(fight.fainting(FAINT_FOR - 0.1), false)
+  assert.equal(fight.fainting(0.2), true)
+  fight.wake()
+  assert.equal(fight.down, null)
+  assert.equal(sim.down, false)
+  assert.equal(fight.guard.hearts, fight.guard.max)
+  const bat = hands('bate')
+  bat.fight.guard.hearts = 0.5
+  bat.fight.struck(peck(1), HERE)
+  assert.equal(bat.partida.bag.bate, 1)
+  assert.equal(bat.pickups.near(0, 0, 1).length, 0)
+})
+
+test('the hearts come back with the game hours out of a fight, not while the gardener is down', () => {
+  const { fight } = setup()
+  fight.guard.hearts = 1
+  fight.tick(20, 50, 50)
+  fight.byTheHour(2)
+  assert.equal(fight.guard.hearts, 3)
+  fight.guard.hearts = 1
+  fight.down = 0
+  fight.byTheHour(2)
+  assert.equal(fight.guard.hearts, 1)
+})
+
+test('the hearts start from the save, within the level’s most', () => {
+  const partida = new Partida()
+  partida.hearts = 1.5
+  const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound })
+  const f = new Fight({ sim, partida, life: new GardenLife(), where: () => null, shoo: () => {}, walkable: () => true, say: () => {}, xp: () => {}, r: rng(1) })
+  assert.deepEqual([f.guard.hearts, f.guard.max], [1.5, 3])
+})
+
+test('a dodge does not end the wind-up or the strike of a swing; in the recovery it ends the swing', () => {
+  const { fight } = setup()
+  fight.bat.press()
+  assert.equal(fight.dodge(), false)
+  fight.tick(SWING.wind + 0.01, 50, 50)
+  assert.equal(fight.dodge(), false)
+  assert.equal(fight.bat.phase, 'swing')
+  assert.equal(fight.guard.cool, 0, 'a refused dodge costs no cooldown')
+  fight.bat.press()
+  fight.tick(SWING.strike, 50, 50)
+  assert.ok(fight.bat.recovering)
+  assert.equal(fight.dodge(), true)
+  assert.equal(fight.bat.phase, 'rest', 'the remembered press is dropped too')
+})
+
+test('no dodge in its cooldown or while the gardener is down', () => {
+  const { fight } = setup()
+  assert.equal(fight.dodge(), true)
+  assert.equal(fight.dodge(), false)
+  fight.tick(DODGE.cooldown + 0.01, 50, 50)
+  fight.down = 0
+  assert.equal(fight.dodge(), false)
 })

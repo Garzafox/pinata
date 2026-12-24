@@ -416,3 +416,66 @@ test('R throws a card straight ahead: it catches the dazed piñata on its line, 
   assert.equal(partida.bag.carta, 2)
   assert.equal(partida.deck.length, 1)
 })
+
+test('C eats the food in hand at the bite, hearts back; not with full hearts, nor without a food', () => {
+  const healed: string[] = []
+  const heart = { n: 2, max: 3 }
+  const { f, partida } = game({
+    timings: { ...TIMINGS, eat: { bite: 0.45, end: 0.9 } },
+    eating: { clip: 'eatA', full: () => heart.n >= heart.max, eat: (food) => (healed.push(food), (heart.n += 1), 1) },
+  })
+  addItem(partida.bag, 'maiz', 2)
+  f.choose('carta')
+  f.eat()
+  assert.equal(f.said, 'Hold a food to eat')
+  f.choose('maiz')
+  f.eat()
+  assert.equal(f.game.gardener.act?.clip, 'eatA')
+  run(f, 0.4)
+  assert.equal(partida.bag.maiz, 2)
+  run(f, 0.1)
+  assert.equal(partida.bag.maiz, 1)
+  assert.deepEqual(healed, ['maiz'])
+  assert.match(f.said, /\+1 ♥/)
+  run(f, 1)
+  f.eat()
+  assert.equal(f.said, 'Your hearts are full')
+})
+
+test('E picks up a dropped stack whole', () => {
+  const { f, partida, pickups } = game()
+  pickups.take('tuna:0')
+  pickups.drop('zanahoria', 4, 0.5, 0)
+  f.pressE()
+  run(f, 1)
+  assert.equal(partida.bag.zanahoria, 4)
+  assert.match(f.said, /Picked up 4 zanahoria/)
+})
+
+test('a dropped stack that does not fit in the bag leaves the rest where it lay', () => {
+  const { f, partida, pickups } = game()
+  pickups.take('tuna:0')
+  addItem(partida.bag, 'zanahoria', STACK - 1)
+  pickups.drop('zanahoria', 4, 0.5, 0)
+  f.pressE()
+  run(f, 1)
+  assert.equal(partida.bag.zanahoria, STACK)
+  assert.deepEqual(pickups.near(0, 0, 2).map((p) => p.n), [3])
+})
+
+test('interrupted, the hands do not finish the action, and a held R offers again', () => {
+  const { f, partida } = game()
+  f.pressE()
+  f.interrupt()
+  f.game.gardener.act = undefined
+  run(f, 1)
+  assert.equal(partida.bag.tuna, 0)
+  addItem(partida.bag, 'maiz', 1)
+  f.choose('maiz')
+  f.holdR(true)
+  f.interrupt()
+  assert.equal(f.offering, false)
+  f.game.gardener.act = undefined
+  run(f, 0.1)
+  assert.equal(f.game.gardener.act!.clip, 'offer')
+})

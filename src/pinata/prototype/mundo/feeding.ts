@@ -4,34 +4,37 @@
 // sows the seeds in hand on the garden's free tile ahead, picks up what lies there, harvests a ripe crop, takes the
 // comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
 // R throws it straight ahead, decision 109, and it catches the first piñata it meets if that one is tame or dazed, or is
-// spent); Q cycles what's in the hand, and X swaps straight to the bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment in the clip — the
-// grab, the release, the planting, the shake's end — with the things flying meanwhile (motion.ts): picked-up food and a
-// harvest hopping to the hand, thrown food arcing out, shaken fruit falling from the crown (hidden where it will lie until
-// it lands). Pure: the page passes the timings, the gardener, the ground and the garden in, and draws `flights` and what's
-// `hidden`.
+// spent); C eats the food in hand for hearts (decision 100); Q cycles what's in the hand, and X swaps straight to the
+// bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment
+// in the clip — the grab, the release, the planting, the shake's end — with the things flying
+// meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit
+// falling from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the
+// gardener, the ground and the garden in, and draws `flights` and what's `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import type { FightClip } from './bat.ts'
+import type { BodyClip } from './guard.ts'
 import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
-import { ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
+import { type FoodKey, ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
 import type { XpWhy } from './levels.ts'
 import { tileCentre, tileOf } from '../jardin/grid.ts'
 import { type Arc, type Flight, type P3, fall, hop, step, toss } from './motion.ts'
 import type { Partida } from './partida.ts'
 import { type Pickups, TREE_FOOD, TREE_KINDS } from './pickups.ts'
 
-/** the hand clips' moments (s), from ../humano/pose.ts PICK, THROW, SHAKE and SOW */
+/** the times in the hand clips (s), from ../humano/pose.ts PICK, THROW, SHAKE, SOW and EAT */
 export interface HandTimings {
   pick: { grab: number; end: number }
   throw: { release: number; end: number }
   shake: { dur: number }
   sow: { plant: number; end: number }
+  eat?: { bite: number; end: number }
 }
 
 /** the clips a hand action plays (the bat's are ./bat.ts'): picking up, throwing, shaking, holding out, sowing, swinging */
-export type ActClip = 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip
+export type ActClip = 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip | BodyClip
 
 /** the gardener as the hands see it (jardin/gardener.tsx GardenerState) */
 export interface Hands {
@@ -55,6 +58,9 @@ export interface FeedingGame {
   residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => boolean } | null
   /** experience earned by the hands: a harvest, a catch (levels.ts) */
   xp?: (why: XpWhy) => void
+  /** eating (C): its clip in the look of the gardener, whether the hearts are full, and a food eaten (returns the hearts
+   * it gave back) */
+  eating?: { clip: BodyClip; full: () => boolean; eat: (food: FoodKey) => number }
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -126,7 +132,7 @@ export class Feeding {
     g.yaw = Math.atan2(-(z - g.pos.z), x - g.pos.x)
   }
 
-  act(clip: 'pick' | 'throw' | 'shake' | 'sow', dur: number, at: number, run: () => void) {
+  act(clip: Exclude<ActClip, 'offer'>, dur: number, at: number, run: () => void) {
     this.offering = false
     this.sync()
     this.game.gardener.act = { clip, t: 0, dur }
@@ -245,8 +251,10 @@ export class Feeding {
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
         const item = pickups.take(p.id)
         if (!item) return
-        addItem(partida.bag, item)
-        this.say(`Picked up ${ITEM_INFO[item].name.toLowerCase()}`)
+        const count = p.n ?? 1
+        const n = addItem(partida.bag, item, count)
+        if (n < count) pickups.drop(item, count - n, p.x, p.z)
+        this.say(`Picked up ${n > 1 ? `${n} ` : ''}${ITEM_INFO[item].name.toLowerCase()}`)
         const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
         this.fly(item, hop(from, this.handAt()))
       })
@@ -271,6 +279,13 @@ export class Feeding {
         }
       })
     }
+  }
+
+  /** cancels the current hand action. If R is still held, the offer starts again later */
+  interrupt(): void {
+    this.pending = null
+    this.offering = false
+    this.sync()
   }
 
   /** G: throws the food in hand ahead */
@@ -334,6 +349,23 @@ export class Feeding {
         this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
       }
       this.hand = handOf(partida.bag, this.hand)
+      this.sync()
+    })
+  }
+
+  /** C: eats the food in hand (decision 100). The hearts come back at the bite. Full hearts prevent it */
+  eat(): void {
+    if (this.busy) return
+    const { partida, timings, eating } = this.game
+    const hand = this.hand
+    if (!eating || !timings.eat) return
+    if (!hand || !isFood(hand) || partida.bag[hand] < 1) return this.say('Hold a food to eat')
+    if (eating.full()) return this.say('Your hearts are full')
+    this.act(eating.clip, timings.eat.end, timings.eat.bite, () => {
+      if (!takeItem(partida.bag, hand)) return
+      const got = eating.eat(hand)
+      this.say(`Ate ${ITEM_INFO[hand].name.toLowerCase()}: +${got} ♥`)
+      this.hand = handOf(partida.bag, hand)
       this.sync()
     })
   }

@@ -4,7 +4,8 @@
 // the side (+x for the left). Fingers curl about each hand's own axis (Humano.curl).
 import * as THREE from 'three'
 import type { V3 } from '../paper/sdf'
-import { CHARGE, type FightClip, type Golpe, SWING, swingDur } from '../mundo/bat'
+import { type FightClip, type Golpe, SWING, SWING_DUR } from '../mundo/bat'
+import type { BodyClip } from '../mundo/guard'
 import { BONES, handFrame } from './body'
 
 export type Euler3 = [number, number, number]
@@ -166,11 +167,6 @@ interface ToolKey {
   shift: [number, number]
   /** the lower (left) fist's turn about the handle, from the right one's (rad): it rolls over through the swing */
   roll: number
-  /** the hips risen off the ground (m): a jump */
-  hop?: number
-  /** this key's own arc plane, when it isn't the swing's (a charge going over from the tap's arc to the smash's): the
-   *  tool's direction then turns from one key's to the next's */
-  plane?: { a: THREE.Vector3; b: THREE.Vector3 }
 }
 
 /** a two-handed swing: its keys (`at` in s, or in a loop's phase) and the eases between them, and its arc's plane: `a`
@@ -367,7 +363,7 @@ function toolPose(sw: ToolSwing, ph: number, a: Amounts, out?: { grip: THREE.Vec
     rot[`shin${n}`] = [0, 0, -2 * bend]
     rot[`foot${n}`] = [-splay, 0, bend - pitch]
   }
-  lift.y = -L * (2 - Math.cos(STANCE + bend) - Math.cos(STANCE - bend)) - 0.004 + at((k) => k.hop ?? 0, a.legs)
+  lift.y = -L * (2 - Math.cos(STANCE + bend) - Math.cos(STANCE - bend)) - 0.004
 
   // where the chest is, and how it's turned
   const [pq, sq, chestQ, yaw, hand] = cq as [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]
@@ -381,21 +377,8 @@ function toolPose(sw: ToolSwing, ph: number, a: Amounts, out?: { grip: THREE.Vec
   const grip = cv[3]!.set(at((k) => k.grip[0], a.arms), at((k) => k.grip[1], a.arms), at((k) => k.grip[2], a.arms)).applyQuaternion(yaw).add(lift)
   const dir = cv[4]!
   const blade = cv[5]!
-  if (k0.plane || k1.plane) {
-    // keys on different planes: each key's handle and blade, the way between them turned through (not along an arc)
-    const p0 = k0.plane ?? sw
-    const p1 = k1.plane ?? sw
-    dir.copy(p0.a).multiplyScalar(Math.cos(k0.arc)).addScaledVector(p0.b, Math.sin(k0.arc)).multiplyScalar(1 - e)
-    dir.add(cv[6]!.copy(p1.a).multiplyScalar(Math.cos(k1.arc)).addScaledVector(p1.b, Math.sin(k1.arc)).multiplyScalar(e)).normalize()
-    blade.copy(p0.a).multiplyScalar(Math.sin(k0.arc)).addScaledVector(p0.b, -Math.cos(k0.arc)).multiplyScalar(1 - e)
-    blade.add(cv[6]!.copy(p1.a).multiplyScalar(Math.sin(k1.arc)).addScaledVector(p1.b, -Math.cos(k1.arc)).multiplyScalar(e))
-    blade.addScaledVector(dir, -blade.dot(dir)).normalize()
-    dir.applyQuaternion(yaw)
-    blade.applyQuaternion(yaw)
-  } else {
-    dir.copy(sw.a).multiplyScalar(Math.cos(arc)).addScaledVector(sw.b, Math.sin(arc)).applyQuaternion(yaw)
-    blade.copy(sw.a).multiplyScalar(Math.sin(arc)).addScaledVector(sw.b, -Math.cos(arc)).applyQuaternion(yaw)
-  }
+  dir.copy(sw.a).multiplyScalar(Math.cos(arc)).addScaledVector(sw.b, Math.sin(arc)).applyQuaternion(yaw)
+  blade.copy(sw.a).multiplyScalar(Math.sin(arc)).addScaledVector(sw.b, -Math.cos(arc)).applyQuaternion(yaw)
   if (out) {
     out.grip.copy(grip)
     out.dir.copy(dir)
@@ -415,125 +398,69 @@ function toolPose(sw: ToolSwing, ph: number, a: Amounts, out?: { grip: THREE.Vec
 // ── the bat ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // The gardener's bat (../mundo/bat.ts), held two-handed like the axe, in three looks to pick from (decision 107,
 // `?golpe=A|B|C` in the park): A an overhand diagonal down to the ground in front, B a low sweep from the right, knees
-// bent, C a backhand from low on the left rising to the right. Each has a charge (held back, rising higher once
-// charged), a tap swing and a smash on SWING's timelines: the bat is back at the wind-up's end, meets what's in front
-// mid-strike, and follows through by the strike's end. The smashes: A an overhead slam, B a spinning sweep, C a jump
-// and slam. The charge draws the bat back to the tap's start and holds it there, so a tap goes on from where the
-// charge left it; once charged it turns over to the smash's start (feet on the ground: C leaps in the smash), so a smash
-// does too. Every swing ends at READY: the fists in front, the bat as near UP (up and forward) as its arc's plane lets
-// it point.
+// bent, C a backhand from low on the left rising to the right. Each is on SWING's timeline: the bat is back at the
+// wind-up's end, meets what's in front mid-strike, and follows through by the strike's end. A swing starts and ends at
+// READY: the fists in front, the bat as near UP (up and forward) as its arc's plane lets it point.
 const READY: ToolKey = { at: 0, arc: 1.2, grip: [0.3, 1.0, 0.1], turn: 0, lean: 0, bend: 0.12, shift: [0, 0], roll: -1 }
 const UP = new THREE.Vector3(0.55, 0.8, 0.15).normalize()
 /** READY on a plane: the arc pointing the bat nearest UP */
 const readyOn = (pl: { a: THREE.Vector3; b: THREE.Vector3 }, at = 0): ToolKey => ({ ...READY, at, arc: Math.atan2(UP.dot(pl.b), UP.dot(pl.a)) })
-const k = (at: number, arc: number, grip: V3, turn: number, lean: number, bend: number, hop = 0): ToolKey => ({ at, arc, grip, turn, lean, bend, shift: [0, 0], roll: -1, hop })
-const TAP = SWING.tap
-const SMASH_T = SWING.smash
-/** the tap's moments: back at the wind-up's end, meeting mid-strike, followed through at the strike's end */
-const T_BACK = TAP.wind
-const T_HIT = TAP.wind + TAP.strike / 2
-const T_THRU = TAP.wind + TAP.strike
-const S_BACK = SMASH_T.wind
-const S_HIT = SMASH_T.wind + SMASH_T.strike / 2
-const S_THRU = SMASH_T.wind + SMASH_T.strike
-/** the charge: from READY to the tap's start by CHARGE_BACK, held there, then over to the smash's start in CHARGED s
- *  once it's charged */
-const CHARGE_BACK = 0.25
-const CHARGED = 0.15
+const k = (at: number, arc: number, grip: V3, turn: number, lean: number, bend: number): ToolKey => ({ at, arc, grip, turn, lean, bend, shift: [0, 0], roll: -1 })
+const T_BACK = SWING.wind
+const T_HIT = SWING.wind + SWING.strike / 2
+const T_THRU = SWING.wind + SWING.strike
 const swingEase = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut]
-const smashEase = [easeInOut, (x: number) => x * x * x, (x: number) => 1 - (1 - x) * (1 - x), easeInOut, easeInOut]
 
 interface BatLook {
-  /** the tap's and the smash's arcs, and their keys between the start and READY */
-  tap: { a: V3; b: V3; start: ToolKey; back: ToolKey; hit: ToolKey; thru: ToolKey }
-  smash: { a: V3; b: V3; up: ToolKey; hit: ToolKey; thru: ToolKey }
+  a: V3
+  b: V3
+  back: ToolKey
+  hit: ToolKey
+  thru: ToolKey
 }
 
 const LOOKS: Record<Golpe, BatLook> = {
   A: {
-    tap: {
-      a: [0.8, -0.6, 0],
-      b: [0.15, 0.7, 0.7],
-      start: k(0, 1.6, [0.26, 1.15, 0.16], -0.35, 0.1, 0.12),
-      back: k(T_BACK, 2.3, [0.22, 1.42, 0.22], -0.8, 0.25, 0.08),
-      hit: k(T_HIT, 0.1, [0.4, 0.95, 0.02], 0.3, -0.35, 0.4),
-      thru: k(T_THRU, -0.6, [0.42, 0.82, -0.12], 0.55, -0.45, 0.5),
-    },
-    smash: {
-      a: [0.6, -0.8, 0],
-      b: [0.8, 0.6, 0],
-      up: k(S_BACK, 2.9, [0.0, 1.62, 0.05], -0.1, 0.35, 0.08),
-      hit: k(S_HIT, 0.3, [0.42, 1.0, 0], 0.05, -0.4, 0.45),
-      thru: k(S_THRU, -0.15, [0.45, 0.75, 0], 0.05, -0.55, 0.65),
-    },
+    a: [0.8, -0.6, 0],
+    b: [0.15, 0.7, 0.7],
+    back: k(T_BACK, 2.3, [0.22, 1.42, 0.22], -0.8, 0.25, 0.08),
+    hit: k(T_HIT, 0.1, [0.4, 0.95, 0.02], 0.3, -0.35, 0.4),
+    thru: k(T_THRU, -0.6, [0.42, 0.82, -0.12], 0.55, -0.45, 0.5),
   },
   B: {
-    tap: {
-      a: [0.8, -0.5, 0.2],
-      b: [0.1, 0.35, 0.93],
-      start: k(0, 1.3, [0.3, 1.05, 0.2], -0.3, 0.05, 0.2),
-      back: k(T_BACK, 1.9, [0.18, 1.1, 0.3], -1.0, 0.05, 0.3),
-      hit: k(T_HIT, 0, [0.42, 0.88, 0], 0.1, -0.3, 0.45),
-      thru: k(T_THRU, -1.3, [0.35, 0.78, -0.2], 0.8, -0.2, 0.45),
-    },
-    smash: {
-      a: [0.85, -0.5, 0],
-      b: [0, 0.3, 0.95],
-      up: k(S_BACK, 2.4, [0.08, 1.3, 0.32], -1.5, 0.1, 0.28),
-      hit: k(S_HIT, 0, [0.45, 0.88, 0], 0.2, -0.25, 0.45),
-      thru: k(S_THRU, -1.6, [0.3, 1.0, -0.3], 1.2, -0.1, 0.35),
-    },
+    a: [0.8, -0.5, 0.2],
+    b: [0.1, 0.35, 0.93],
+    back: k(T_BACK, 1.9, [0.18, 1.1, 0.3], -1.0, 0.05, 0.3),
+    hit: k(T_HIT, 0, [0.42, 0.88, 0], 0.1, -0.3, 0.45),
+    thru: k(T_THRU, -1.3, [0.35, 0.78, -0.2], 0.8, -0.2, 0.45),
   },
   C: {
-    tap: {
-      a: [0.85, -0.45, 0],
-      b: [0.1, -0.35, -0.93],
-      start: k(0, 1.4, [0.25, 0.95, -0.08], 0.3, 0.05, 0.2),
-      back: k(T_BACK, 2.0, [0.2, 0.9, -0.15], 0.6, 0.1, 0.3),
-      hit: k(T_HIT, 0, [0.4, 0.92, 0.05], -0.1, -0.1, 0.28),
-      thru: k(T_THRU, -1.4, [0.3, 1.3, 0.25], -0.7, 0.1, 0.1),
-    },
-    smash: {
-      a: [0.6, -0.8, 0],
-      b: [0.8, 0.6, 0],
-      up: k(S_BACK, 2.9, [0.0, 1.65, 0.05], -0.1, 0.3, 0.05, 0.18),
-      hit: k(S_HIT, 0.4, [0.4, 1.05, 0], 0.05, -0.35, 0.3, 0.1),
-      thru: k(S_THRU, -0.2, [0.45, 0.8, 0], 0.05, -0.55, 0.7),
-    },
+    a: [0.85, -0.45, 0],
+    b: [0.1, -0.35, -0.93],
+    back: k(T_BACK, 2.0, [0.2, 0.9, -0.15], 0.6, 0.1, 0.3),
+    hit: k(T_HIT, 0, [0.4, 0.92, 0.05], -0.1, -0.1, 0.28),
+    thru: k(T_THRU, -1.4, [0.3, 1.3, 0.25], -0.7, 0.1, 0.1),
   },
 }
 
-/** a look's three swings, built once */
 const BAT = Object.fromEntries(
   (Object.keys(LOOKS) as Golpe[]).map((g) => {
     const L = LOOKS[g]
-    const tap = arcPlane(L.tap.a, L.tap.b)
-    const sm = arcPlane(L.smash.a, L.smash.b)
-    // the smash's start: its wind-up's pose with the feet on the ground
-    const higher: ToolKey = { ...L.smash.up, at: CHARGE + CHARGED, hop: 0, plane: sm }
-    const start: ToolKey = { ...L.tap.start, plane: tap }
-    const charge: ToolSwing = { ...tap, keys: [{ ...readyOn(tap), plane: tap }, { ...start, at: CHARGE_BACK }, { ...start, at: CHARGE }, higher], ease: [easeInOut, easeInOut, easeInOut] }
-    const swing: ToolSwing = { ...tap, keys: [L.tap.start, L.tap.back, L.tap.hit, L.tap.thru, readyOn(tap, swingDur('tap'))], ease: swingEase }
-    const smash: ToolSwing = { ...sm, keys: [{ ...higher, at: 0, plane: undefined }, L.smash.up, L.smash.hit, L.smash.thru, { ...L.smash.thru, at: S_THRU + 0.25, arc: L.smash.thru.arc + 0.2 }, readyOn(sm, swingDur('smash'))], ease: smashEase }
-    return [g, { charge, swing, smash }]
+    const pl = arcPlane(L.a, L.b)
+    const swing: ToolSwing = { ...pl, keys: [readyOn(pl), L.back, L.hit, L.thru, readyOn(pl, SWING_DUR)], ease: swingEase }
+    return [g, swing]
   }),
-) as Record<Golpe, { charge: ToolSwing; swing: ToolSwing; smash: ToolSwing }>
+) as Record<Golpe, ToolSwing>
 
 const oneShot = (sw: ToolSwing) => (t: number, a: Amounts) => toolPose(sw, Math.max(0, t * a.rate), a)
 
-/** Held back ready to swing the bat (the button held): to the tap's start by CHARGE_BACK, over to the smash's start
- *  once charged. */
-export const chargePose = (g: Golpe) => oneShot(BAT[g].charge)
-/** A tap swing of the bat (SWING.tap's timeline, played once). */
-export const swingPose = (g: Golpe) => oneShot(BAT[g].swing)
-/** A smash (SWING.smash's timeline, played once). */
-export const smashPose = (g: Golpe) => oneShot(BAT[g].smash)
+/** A swing of the bat (SWING's timeline, played once). */
+export const swingPose = (g: Golpe) => oneShot(BAT[g])
 
 /** where the bat is at `t` into a bat clip, in the figure's frame (x forward, y up from the soles, z right): the right
  *  fist's grip and the handle's direction (for checking the swings reach what's in front) */
 export function batLine(clip: FightClip, t: number): { grip: THREE.Vector3; dir: THREE.Vector3 } {
-  const g = clip.slice(-1) as Golpe
-  const sw = clip.startsWith('charge') ? BAT[g].charge : clip.startsWith('swing') ? BAT[g].swing : BAT[g].smash
+  const sw = BAT[clip.slice(-1) as Golpe]
   const out = { grip: new THREE.Vector3(), dir: new THREE.Vector3() }
   toolPose(sw, t, { arms: 1, legs: 1, body: 1, head: 1, hands: 1, rate: 1 }, out)
   return out
@@ -840,6 +767,139 @@ export function offerPose(t: number, a: Amounts): Pose {
   }
 }
 
+// ── in a fight: the dodge, a hit taken, fainting, eating ─────────────────────────────────────────────────────────
+// The clips of the gardener in a fight (docs/pinata-logic-and-behaviour.md, decision 116). Each clip has three looks:
+// - Dodge: A is a low dash, B is a hop, C is a forward roll.
+// - Hit: A bends back, B bends forward, C turns away.
+// - Faint: A falls back, B falls forward, C turns and falls on the right side.
+// - Eat: A is one bite, B drops the food into the mouth from above, C takes small bites with both hands.
+/** the dodge timeline (s). ../mundo/guard.ts DODGE moves the gardener */
+export const DASH = { end: 0.4 } as const
+/** the hit timeline (s) */
+export const STAGGER = { end: 0.45 } as const
+/** the faint timeline (s): the gardener is on the ground at `down` and stays there */
+export const FAINT = { down: 1.2 } as const
+/** the eat timeline (s): the food is used at `bite`, and the gardener stands again at `end` */
+export const EAT = { bite: 0.45, end: 0.9 } as const
+
+/** a key with `rot` and a squat. The squat sets the pelvis, the thighs, the shins and the feet */
+const bent = (at: number, rot: Record<string, Euler3>, b: number, lean: number, apart: number, curl: number): JumpKey => {
+  const r = { ...rot }
+  return { at, rot: r, curl, y: squat(r, b, lean, apart) }
+}
+const flat = (at: number, rot: Record<string, Euler3>, curl: number, y: number): JumpKey => ({ at, rot, curl, y })
+const ease3 = [easeInOut, easeInOut, easeInOut]
+const easeOut = (x: number) => 1 - (1 - x) * (1 - x)
+const HIP_HEIGHT = 0.8
+const LYING_THICKNESS = 0.12
+const LIE = LYING_THICKNESS - HIP_HEIGHT
+
+const DODGE_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.07, { spine: [0, 0, -0.35], chest: [0, 0, -0.2], neck: [0, 0, 0.25], head: [0, 0, 0.3], upperarmR: [0.3, 0, -0.9], upperarmL: [-0.3, 0, -0.9], forearmR: [0, 0, 0.3], forearmL: [0, 0, 0.3] }, 0.65, 0.45, 0.06, 0.5),
+    bent(0.25, { spine: [0, 0, -0.4], chest: [0, 0, -0.25], neck: [0, 0, 0.3], head: [0, 0, 0.35], upperarmR: [0.3, 0, -1.1], upperarmL: [-0.3, 0, -1.1], forearmR: [0, 0, 0.25], forearmL: [0, 0, 0.25] }, 0.8, 0.55, 0.06, 0.5),
+    { ...STAND, at: DASH.end },
+  ],
+  B: [STAND, { ...CROUCH, at: 0.06 }, { ...TUCK, at: 0.18, y: 0.18 }, { ...SQUASH, at: 0.32 }, { ...STAND, at: DASH.end }],
+  C: (() => {
+    const tuck = (at: number, turn: number, y: number): JumpKey =>
+      flat(at, { pelvis: [0, 0, turn], spine: [0, 0, -0.4], chest: [0, 0, -0.3], neck: [0, 0, -0.2], head: [0, 0, -0.3], thighR: [-0.1, 0, 2.0], thighL: [0.1, 0, 2.0], shinR: [0, 0, -2.3], shinL: [0, 0, -2.3], footR: [0, 0, 0.3], footL: [0, 0, 0.3], upperarmR: [0.3, 0, 1.0], upperarmL: [-0.3, 0, 1.0], forearmR: [0, 0, 1.2], forearmL: [0, 0, 1.2] }, 0.8, y)
+    return [
+      STAND,
+      bent(0.07, { spine: [0, 0, -0.3], head: [0, 0, -0.2], upperarmR: [0.2, 0, 1.2], upperarmL: [-0.2, 0, 1.2] }, 0.6, 0.5, 0.05, 0.5),
+      tuck(0.15, -1.9, -0.42),
+      tuck(0.25, -3.4, -0.4),
+      tuck(0.33, -5.0, -0.45),
+      { ...STAND, at: DASH.end, rot: { ...STAND.rot, pelvis: [0, 0, -Math.PI * 2] } },
+    ]
+  })(),
+}
+const DODGE_EASE: Record<Golpe, ((x: number) => number)[]> = {
+  A: [easeOut, easeInOut, easeInOut],
+  B: [easeInOut, easeOut, easeInOut, easeInOut],
+  C: [easeInOut, (x) => x, (x) => x, (x) => x, easeOut],
+}
+
+const STAGGER_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.08, { spine: [0, 0, 0.3], chest: [0, 0, 0.2], neck: [0, 0, 0.2], head: [0, 0, 0.35], upperarmR: [-0.9, 0, 0.4], upperarmL: [0.9, 0, 0.4], forearmR: [0, 0, 0.5], forearmL: [0, 0, 0.5] }, 0.15, -0.1, 0.08, 0.1),
+    { ...STAND, at: STAGGER.end },
+  ],
+  B: [
+    STAND,
+    bent(0.1, { spine: [0, 0, -0.55], chest: [0, 0, -0.35], neck: [0, 0, 0.1], head: [0, 0, 0.2], upperarmR: [0.25, 0, 0.7], upperarmL: [-0.25, 0, 0.7], forearmR: [0, 0, 1.6], forearmL: [0, 0, 1.6] }, 0.3, 0.3, 0.06, 0.7),
+    { ...STAND, at: STAGGER.end },
+  ],
+  C: [
+    STAND,
+    (() => {
+      const k = bent(0.12, { spine: [0, 0.5, 0.1], chest: [0, 0.4, 0.1], head: [0, 0.3, 0.2], upperarmR: [-1.2, 0, 0.2], upperarmL: [1.0, 0, -0.3], forearmR: [0, 0, 0.4], forearmL: [0, 0, 0.4] }, 0.2, 0, 0.08, 0.1)
+      k.rot.pelvis = [0, 0.4, 0]
+      return k
+    })(),
+    { ...STAND, at: STAGGER.end },
+  ],
+}
+
+const FAINT_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.3, { spine: [0, 0, 0.15], head: [0, 0, 0.3], upperarmR: [0, 0, 0.1], upperarmL: [0, 0, 0.1] }, 0.5, -0.1, 0.1, 0.3),
+    flat(0.7, { pelvis: [0, 0, 0.7], spine: [0, 0, 0.1], head: [0, 0, 0.2], thighR: [-0.1, 0, 0.8], thighL: [0.1, 0, 0.8], shinR: [0, 0, -1.0], shinL: [0, 0, -1.0], upperarmR: [-0.4, 0, -0.3], upperarmL: [0.4, 0, -0.3] }, 0.3, -0.5),
+    flat(FAINT.down, { pelvis: [0, 0, 1.5], spine: [0, 0, 0.05], head: [0, 0, -0.2], thighR: [-0.12, 0, 0.05], thighL: [0.12, 0, 0.05], shinR: [0, 0, -0.1], shinL: [0, 0, -0.1], upperarmR: [-1.0, 0, 0.3], upperarmL: [1.0, 0, 0.3], forearmR: [0, 0, 0.2], forearmL: [0, 0, 0.2] }, 0.4, LIE),
+  ],
+  B: [
+    STAND,
+    bent(0.35, { spine: [0, 0, -0.2], head: [0, 0, -0.2], upperarmR: [0.1, 0, 0.2], upperarmL: [-0.1, 0, 0.2] }, 1.1, 0.2, 0.1, 0.3),
+    flat(0.75, { pelvis: [0, 0, -0.9], spine: [0, 0, -0.2], head: [0, 0, 0.2], thighR: [0, 0, 1.4], thighL: [0, 0, 1.4], shinR: [0, 0, -2.2], shinL: [0, 0, -2.2], upperarmR: [0.2, 0, 1.2], upperarmL: [-0.2, 0, 1.2] }, 0.3, -0.5),
+    flat(FAINT.down, { pelvis: [0, 0, -1.5], spine: [0, 0, -0.05], head: [0, 0, 0.25], thighR: [-0.1, 0, 0], thighL: [0.1, 0, 0], shinR: [0, 0, -0.1], shinL: [0, 0, -0.1], upperarmR: [0.3, 0, 2.6], upperarmL: [-0.3, 0, 2.6] }, 0.4, LIE),
+  ],
+  C: [
+    STAND,
+    (() => {
+      const k = bent(0.3, { spine: [0, 0.8, 0], chest: [0, 0.4, 0], head: [0, 0.3, 0], upperarmR: [-0.8, 0, 0.3], upperarmL: [0.8, 0, 0.3] }, 0.3, 0, 0.08, 0.3)
+      k.rot.pelvis = [0, 0.4, 0]
+      return k
+    })(),
+    flat(0.7, { pelvis: [0.6, 0.6, 0], spine: [0, 0.3, 0], head: [0.2, 0, 0], thighR: [0, 0, 0.5], thighL: [0, 0, 0.3], shinR: [0, 0, -0.7], shinL: [0, 0, -0.4], upperarmR: [-0.6, 0, 0.6], upperarmL: [0.6, 0, 0.3] }, 0.3, -0.35),
+    flat(FAINT.down, { pelvis: [1.45, 0.4, 0], spine: [0, 0.1, 0], head: [0.3, 0, 0], thighR: [0, 0, 0.6], thighL: [0, 0, 0.3], shinR: [0, 0, -0.9], shinL: [0, 0, -0.5], upperarmR: [-0.4, 0, 1.2], upperarmL: [0.4, 0, 0.6], forearmR: [0, 0, 0.3], forearmL: [0, 0, 0.3] }, 0.4, -0.62),
+  ],
+}
+
+const TO_MOUTH: Record<string, Euler3> = { upperarmR: [0.45, 0, 0.75], forearmR: [0, 0, 2.2], handR: [0, 0, -0.2] }
+const EAT_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    flat(0.25, { ...TO_MOUTH, head: [0, 0, -0.05] }, 0.7, 0),
+    flat(EAT.bite, { ...TO_MOUTH, head: [0, 0, -0.15], neck: [0, 0, -0.05] }, 0.7, 0),
+    flat(0.6, { ...TO_MOUTH, forearmR: [0, 0, 1.6], head: [0, 0, 0] }, 0.6, 0),
+    { ...STAND, at: EAT.end },
+  ],
+  B: [
+    STAND,
+    flat(0.3, { upperarmR: [0.3, 0, 2.4], forearmR: [0, 0, 0.8], head: [0, 0, 0.45], neck: [0, 0, 0.2] }, 0.6, 0),
+    flat(EAT.bite, { upperarmR: [0.3, 0, 2.2], forearmR: [0, 0, 1.2], head: [0, 0, 0.5], neck: [0, 0, 0.2] }, 0.1, 0),
+    flat(0.65, { upperarmR: [0.2, 0, 0.6], forearmR: [0, 0, 0.6], head: [0, 0, -0.1] }, 0.3, 0),
+    { ...STAND, at: EAT.end },
+  ],
+  C: (() => {
+    const both = (at: number, head: number): JumpKey => flat(at, { ...TO_MOUTH, upperarmL: [-0.45, 0, 0.75], forearmL: [0, 0, 2.2], handL: [0, 0, -0.2], head: [0, 0, head] }, 0.7, 0)
+    return [STAND, both(0.25, 0), both(0.35, -0.12), both(EAT.bite, 0), both(0.55, -0.12), both(0.65, 0), { ...STAND, at: EAT.end }]
+  })(),
+}
+const easeAll = (keys: JumpKey[]) => keys.slice(1).map(() => easeInOut)
+
+/** The dodge clip in look `g`. It plays once on the DASH timeline. */
+export const dodgePose = (g: Golpe) => (t: number, a: Amounts) => keyed(DODGE_KEYS[g], DODGE_EASE[g], t, a)
+/** The hit clip in look `g`. It plays once on the STAGGER timeline. */
+export const staggerPose = (g: Golpe) => (t: number, a: Amounts) => keyed(STAGGER_KEYS[g], easeAll(STAGGER_KEYS[g]), t, a)
+/** The faint clip in look `g`. It holds its last pose after FAINT.down. */
+export const faintPose = (g: Golpe) => (t: number, a: Amounts) => keyed(FAINT_KEYS[g], ease3, t, a)
+/** The eat clip in look `g`. It plays once on the EAT timeline. */
+export const eatPose = (g: Golpe) => (t: number, a: Amounts) => keyed(EAT_KEYS[g], easeAll(EAT_KEYS[g]), t, a)
+
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -875,19 +935,25 @@ export const CLIPS = {
   shake: shakePose,
   offer: offerPose,
   sow: sowPose,
-  chargeA: chargePose('A'),
-  chargeB: chargePose('B'),
-  chargeC: chargePose('C'),
   swingA: swingPose('A'),
   swingB: swingPose('B'),
   swingC: swingPose('C'),
-  smashA: smashPose('A'),
-  smashB: smashPose('B'),
-  smashC: smashPose('C'),
+  dodgeA: dodgePose('A'),
+  dodgeB: dodgePose('B'),
+  dodgeC: dodgePose('C'),
+  staggerA: staggerPose('A'),
+  staggerB: staggerPose('B'),
+  staggerC: staggerPose('C'),
+  faintA: faintPose('A'),
+  faintB: faintPose('B'),
+  faintC: faintPose('C'),
+  eatA: eatPose('A'),
+  eatB: eatPose('B'),
+  eatC: eatPose('C'),
 } as const
 /** the clips the stages' ?clip= offers; the jump and the gardener's hand and bat clips play wherever CLIPS is looked up
  * (Dressed), driven by a walker */
-export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip>
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip | BodyClip>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()

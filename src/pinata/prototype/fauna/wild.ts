@@ -1,10 +1,12 @@
 // PROTOTYPE — one wild piñata: its kind, sex, level and genes, its body (a Mover), what it's doing and why, and the log
 // of its changes of mind that the debug panel shows. It thinks a few times a second (THINK), not every frame. Its level
-// (decision 74) grows its body a tenth a level, baked into its genes when it appears. Hit (hurt.ts), it can be staggered,
-// held still a moment by the hit-stop, and dazed.
+// (decision 74) grows its body a tenth a level, baked into its genes when it appears. Hit (hurt.ts), it can be
+// held still a moment by the hit-stop, and dazed. A kind that attacks also has its
+// current move and the time before its next move (moves.ts).
 import type { Mover, Point } from './body.ts'
 import type { Brain, Decision, Intent } from './brain.ts'
 import type { Kind, KindKey, Sex } from './kinds.ts'
+import type { Doing } from './moves.ts'
 import type { Rng } from './rng.ts'
 import { bodyScale } from '../mundo/levels.ts'
 import type { Self, Senses } from './senses.ts'
@@ -29,9 +31,11 @@ export interface Wild extends Mover {
   hp: number
   /** s left dazed (0: not): it stands still, and a card catches it */
   dazed: number
-  /** s left staggered by a smash (it doesn't move), and held still by a hit's hit-stop */
-  stagger: number
+  /** s left held still by a hit's hit-stop */
   frozen: number
+  /** the current move (moves.ts), and the time before the next move can start (s) */
+  move: Doing | null
+  moveIn: number
   /** where its group appeared */
   home: Point
   intent: Intent
@@ -126,8 +130,9 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, 
     genes,
     hp: genes.body.health,
     dazed: 0,
-    stagger: 0,
     frozen: 0,
+    move: null,
+    moveIn: 0,
     home,
     x: at.x,
     z: at.z,

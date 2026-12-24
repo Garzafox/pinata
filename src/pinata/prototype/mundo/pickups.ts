@@ -3,9 +3,10 @@
 // every time; trébol in patches on the open lawns; one blank card and one pouch of seeds (decision 78) an area a day on
 // open ground, and a second pouch in the far areas (level RICH and up: seeds are likelier where the piñatas are harder);
 // and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
-// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. Pure data: the view draws `near(...)`.
+// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. A stack that the gardener drops in a faint
+// (decision 100) stays there until the next day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
-import { type ItemKey, SEEDS } from './items.ts'
+import { ITEMS, type ItemKey, SEEDS } from './items.ts'
 import { areaLevel } from './levels.ts'
 
 /** the park's tree kinds, in ParkData.trees' order (parque/data/types.ts TREE_KINDS) */
@@ -28,6 +29,8 @@ export interface Pickup {
   y?: number
   /** the tree it fell from, if any */
   tree?: number
+  /** the number of items in a dropped stack. If absent, there is one item */
+  n?: number
 }
 
 /** the most fruit a shake drops */
@@ -81,6 +84,8 @@ export class Pickups {
   today: Pickup[] = []
   taken = new Set<string>()
   shaken = new Set<number>()
+  /** the stacks that the gardener dropped today */
+  dropped: Pickup[] = []
   day = -1
 
   constructor(world: PickupWorld, day = 0) {
@@ -142,6 +147,7 @@ export class Pickups {
     this.taken.clear()
     this.shaken.clear()
     this.today = []
+    this.dropped = []
     const { bounds } = this.world
     for (let ax = Math.floor(bounds.x0 / AREA); ax * AREA < bounds.x1; ax++)
       for (let az = Math.floor(bounds.z0 / AREA); az * AREA < bounds.z1; az++) {
@@ -164,13 +170,21 @@ export class Pickups {
     const fits = (p: Pickup) => !this.taken.has(p.id) && Math.hypot(p.x - x, p.z - z) <= reach
     for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) for (const p of this.cells.get(`${i},${j}`) ?? []) if (fits(p)) out.push(p)
     for (const p of this.today) if (fits(p)) out.push(p)
+    for (const p of this.dropped) if (fits(p)) out.push(p)
     return out
+  }
+
+  /** puts a stack of `n` × `item` at (x, z). It stays there until the next day */
+  drop(item: ItemKey, n: number, x: number, z: number): Pickup {
+    const p: Pickup = { id: `d${this.day}:${this.dropped.length}`, item, n, x, z }
+    this.dropped.push(p)
+    return p
   }
 
   /** picks one up: its item, or null if it's gone or never was */
   take(id: string): ItemKey | null {
     if (this.taken.has(id)) return null
-    const p = this.today.find((q) => q.id === id) ?? [...this.cells.values()].flat().find((q) => q.id === id)
+    const p = this.today.find((q) => q.id === id) ?? this.dropped.find((q) => q.id === id) ?? [...this.cells.values()].flat().find((q) => q.id === id)
     if (!p) return null
     this.taken.add(id)
     return p.item
@@ -189,15 +203,20 @@ export class Pickups {
   }
 
   toJSON() {
-    return { day: this.day, taken: [...this.taken], shaken: [...this.shaken] }
+    return { day: this.day, taken: [...this.taken], shaken: [...this.shaken], dropped: this.dropped.map((p) => ({ ...p })) }
   }
 
   /** today's state from a save: what was taken and shaken, if it's the same day (a new day starts fresh) */
   restore(raw: unknown) {
     if (!raw || typeof raw !== 'object') return
-    const r = raw as { day?: unknown; taken?: unknown; shaken?: unknown }
+    const r = raw as { day?: unknown; taken?: unknown; shaken?: unknown; dropped?: unknown }
     if (r.day !== this.day) return
     if (Array.isArray(r.shaken)) for (const t of r.shaken) if (typeof t === 'number') this.shake(t)
+    const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+    if (Array.isArray(r.dropped))
+      for (const d of r.dropped as Partial<Pickup>[])
+        if (d && typeof d.id === 'string' && typeof d.item === 'string' && (ITEMS as readonly string[]).includes(d.item) && num(d.x) && num(d.z) && num(d.n) && d.n >= 1)
+          this.dropped.push({ id: d.id, item: d.item as ItemKey, n: Math.floor(d.n), x: d.x, z: d.z })
     if (Array.isArray(r.taken)) for (const id of r.taken) if (typeof id === 'string') this.taken.add(id)
   }
 }
