@@ -1,0 +1,86 @@
+/* PROTOTYPE — a phone's fight controls (TouchFight.tsx): the joystick bottom left above the day panel and the hands' row,
+   and the dodge and eat buttons above the swing button (Hands.module.css: right 16px, bottom 200px, 64px). Not shown
+   with a mouse. */
+.stick {
+  position: fixed;
+  left: 12px;
+  bottom: 208px;
+  z-index: 13;
+  display: none;
+  width: 112px;
+  height: 112px;
+  border: 2px solid rgb(255 248 238 / 0.75);
+  border-radius: 50%;
+  background: rgb(43 29 22 / 0.25);
+  touch-action: none;
+  user-select: none;
+}
+
+.stick > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgb(255 248 238 / 0.94);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+
+.thumb {
+  position: fixed;
+  right: 20px;
+  z-index: 13;
+  display: none;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 248 238 / 0.94);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  font-size: 24px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.thumb:active {
+  transform: scale(0.94);
+}
+
+.thumb[data-at='dodge'] {
+  bottom: 276px;
+}
+
+.thumb[data-at='eat'] {
+  bottom: 344px;
+}
+
+@media (pointer: coarse) {
+  .stick {
+    display: block;
+  }
+
+  .thumb {
+    display: block;
+  }
+}
+
+/* a phone on its side is too low for the column: the buttons go left of the swing, and the joystick comes down */
+@media (max-height: 560px) {
+  .stick {
+    bottom: 150px;
+  }
+
+  .thumb[data-at='dodge'] {
+    right: 92px;
+    bottom: 204px;
+  }
+
+  .thumb[data-at='eat'] {
+    right: 92px;
+    bottom: 268px;
+  }
+}
