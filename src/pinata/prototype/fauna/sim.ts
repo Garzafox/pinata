@@ -285,8 +285,9 @@ export class FaunaSim {
     w.state = 'alert'
     const phase = phaseOf(m, d.t)
     if (phase === 'wind') w.yaw = Math.atan2(-(g.z - w.z), g.x - w.x)
-    if (phase === 'strike' && m.leap > 0) {
-      const step = (m.leap / m.strike) * dt
+    const strikeDt = Math.min(d.t, m.wind + m.strike) - Math.max(d.t - dt, m.wind)
+    if (m.leap > 0 && strikeDt > 0) {
+      const step = (m.leap / m.strike) * strikeDt
       const x = w.x + Math.cos(w.yaw) * step
       const z = w.z - Math.sin(w.yaw) * step
       const r = KINDS[w.kind].radius

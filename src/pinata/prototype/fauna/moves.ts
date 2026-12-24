@@ -88,7 +88,10 @@ export function phaseOf(m: Move, t: number): MovePhase | null {
 }
 
 /** the time of hit `i` (from 0), in s from the start of the move */
-export const landsAt = (m: Move, i: number) => m.wind + (m.strike * (i + 0.5)) / m.hits
+export const landsAt = (m: Move, i: number) => {
+  const pointInPart = m.leap > 0 ? 1 : 0.5
+  return m.wind + (m.strike * (i + pointInPart)) / m.hits
+}
 
 /** the first move of `kind` whose range includes `dist` (m), or null */
 export function pickMove(kind: KindKey, dist: number): MoveKey | null {
