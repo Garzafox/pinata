@@ -61,6 +61,15 @@ test('the spur kick leaps at the gardener and knocks them back', () => {
   assert.equal(strikes[0]!.knock, MOVES.spur.knock)
 })
 
+test('the spur kick reaches a gardener who stands still, from all its range, at any frame rate', () => {
+  for (const x of [MOVES.spur.range[0] + 0.05, 2.2, MOVES.spur.range[1] - 0.05])
+    for (const fps of [20, 30, 60, 120]) {
+      const { sim, w, strikes } = fight('gallo', x)
+      for (let t = 0; t < 0.1 + moveDur(MOVES.spur); t += 1 / fps) sim.tick(1 / fps, 0, 0)
+      assert.equal(strikes.length, 1, `from ${x.toFixed(2)} m at ${fps} fps, it stopped ${w.x.toFixed(2)} m away`)
+    }
+})
+
 test('a hit in its wind-up breaks the move off; none starts while the gardener is down', () => {
   const { sim, w, strikes, run } = fight()
   run(0.1)
