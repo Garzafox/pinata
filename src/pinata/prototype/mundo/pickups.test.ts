@@ -121,3 +121,16 @@ test('a far area (level RICH and up) has a second pouch of seeds; a near one has
   assert.equal(pouches(at(0)).length, 1)
   assert.equal(pouches(at(Math.ceil(far / AREA) * AREA)).length, 2)
 })
+
+test('a dropped stack lies where it fell until the next day, and a same-day save keeps it', () => {
+  const a = new Pickups(world, 3)
+  const d = a.drop('maiz', 5, 60, 120)
+  assert.deepEqual(a.near(60, 120, 1).map((p) => [p.id, p.n]), [[d.id, 5]])
+  const b = new Pickups(world, 3)
+  b.restore(JSON.parse(JSON.stringify(a.toJSON())))
+  assert.deepEqual(b.near(60, 120, 1).map((p) => [p.item, p.n]), [['maiz', 5]])
+  assert.equal(b.take(d.id), 'maiz')
+  assert.equal(b.near(60, 120, 1).length, 0)
+  a.newDay(4)
+  assert.equal(a.near(60, 120, 1).length, 0)
+})

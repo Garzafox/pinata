@@ -521,6 +521,7 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 96. **Desktop controls while the bat is held:** left click swings and click-to-walk is off; WASD moves, a right-button
     drag orbits the camera, and **Space dodges**. The swing goes where the mouse aims. Without the bat, clicking the
     ground walks as now. Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
+    Decided 2026-12-23: Space dodges while the bat is in the hand. In all other cases Space jumps.
 97. **Phone controls:** a **joystick on the left**, and on the right **swing** (on the press), **dodge**, **E** and
     the **bat/hand swap**; Q, R and G stay on the chip. Tap-to-walk goes on phones, and a second finger's drag orbits.
     Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
@@ -554,6 +555,9 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 106. **Dodging and being hit:** the dodge is a dash of about 3 m, invulnerable for 0.3 s, with a 0.8 s cooldown and no
      stamina. Being hit knocks you back (by the move), drops what you held (never the bat), and gives 0.6 s when you
      can't be hit again, so a peck flurry can't chain you.
+     Decided 2026-12-23: the dodge does not use the sprint stamina. It ends the recovery of a swing, but not the wind-up
+     or the strike. A bat hit during the wind-up of a piñata breaks its move (the smash does not exist). On a touch
+     screen the gallo does not attack until the phone controls are built.
 107. **The gardener's fight clips are picked from A/B/C variants** on `/prototype/humano`, like the pick, throw and
      shake (decision 116 lists them).
 108. **Before his new clips, the gallo stands in with his own:** the peck flurry is his `eat` peck played quickly
@@ -642,6 +646,27 @@ swung the bat. `?bench=1` finished (meadow 65 fps, to Nave Lewis 72, to the lake
 Not seen: the squash and the hit-stop by eye (the hit-stop's frames go by too fast to catch); the three looks only from the
 side, where their poses differ little; the right drag only as synthetic pointer events; and the console reader showed no
 errors but may not have caught the page's load.
+
+**Built (part 3, Gallo 1b):** the gallo fights back on desktop. The design is in
+[`superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md).
+
+- A confronting gallo starts a move when the gardener is in range. The peck flurry is three pecks of ½ heart from up to
+  1.2 m. The spur kick is a leap from 1.2–2.6 m for 1 heart. A red "!" shows over the gallo during the wind-up.
+- The damage is the power of the move × the strength of the gallo. After a hit, nothing lands for 0.6 s.
+- A hit shoves the gardener back and drops one of the food in the hand.
+- The hearts are in a row over the level bar. They are saved. One heart comes back each game hour, 10 s after the last hit.
+- Space dodges (3 m). C eats the food in the hand: maíz 1 heart, zanahoria and tuna ½, the other park foods ¼.
+  Cempasúchil is not food yet.
+- With no hearts the gardener faints and leaves the stack in the hand (never the bat). The gardener wakes at the garden
+  one game hour later, with all hearts. The stack lies there until the next day.
+- The dodge, hit, faint and eat clips have three looks (`?golpe=A|B|C`).
+- The phone controls (joystick, dodge and eat buttons) are a separate piece of work.
+
+**Seen in the browser (2026-12-23, headless Chrome, 1280×800, `?fauna=1`):** a peck flurry showed the "!", staggered the
+gardener and took 0.57 of 3 hearts. A spur kick from 2.2 m took 1.14 hearts. Without the bat, Space jumped. With the bat,
+Space dashed 3 m and the peck did not land. C ate a maíz and gave 1 heart. With no hearts the gardener lay down, the
+screen faded, 4 maíz stayed on the ground, and the gardener woke at the garden one hour later with 3 hearts. On a
+375×812 touch screen the piñatas did not attack. The levels 2 and 3 gallos of the check hit harder than 0.5 and 1 heart.
 
 ## 3. Later: alebrijes the player breeds
 

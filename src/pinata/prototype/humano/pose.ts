@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { V3 } from '../paper/sdf'
 import { type FightClip, type Golpe, SWING, SWING_DUR } from '../mundo/bat'
+import type { BodyClip } from '../mundo/guard'
 import { BONES, handFrame } from './body'
 
 export type Euler3 = [number, number, number]
@@ -766,6 +767,139 @@ export function offerPose(t: number, a: Amounts): Pose {
   }
 }
 
+// ── in a fight: the dodge, a hit taken, fainting, eating ─────────────────────────────────────────────────────────
+// The clips of the gardener in a fight (docs/pinata-logic-and-behaviour.md, decision 116). Each clip has three looks:
+// - Dodge: A is a low dash, B is a hop, C is a forward roll.
+// - Hit: A bends back, B bends forward, C turns away.
+// - Faint: A falls back, B falls forward, C turns and falls on the right side.
+// - Eat: A is one bite, B drops the food into the mouth from above, C takes small bites with both hands.
+/** the dodge timeline (s). ../mundo/guard.ts DODGE moves the gardener */
+export const DASH = { end: 0.4 } as const
+/** the hit timeline (s) */
+export const STAGGER = { end: 0.45 } as const
+/** the faint timeline (s): the gardener is on the ground at `down` and stays there */
+export const FAINT = { down: 1.2 } as const
+/** the eat timeline (s): the food is used at `bite`, and the gardener stands again at `end` */
+export const EAT = { bite: 0.45, end: 0.9 } as const
+
+/** a key with `rot` and a squat. The squat sets the pelvis, the thighs, the shins and the feet */
+const bent = (at: number, rot: Record<string, Euler3>, b: number, lean: number, apart: number, curl: number): JumpKey => {
+  const r = { ...rot }
+  return { at, rot: r, curl, y: squat(r, b, lean, apart) }
+}
+const flat = (at: number, rot: Record<string, Euler3>, curl: number, y: number): JumpKey => ({ at, rot, curl, y })
+const ease3 = [easeInOut, easeInOut, easeInOut]
+const easeOut = (x: number) => 1 - (1 - x) * (1 - x)
+const HIP_HEIGHT = 0.8
+const LYING_THICKNESS = 0.12
+const LIE = LYING_THICKNESS - HIP_HEIGHT
+
+const DODGE_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.07, { spine: [0, 0, -0.35], chest: [0, 0, -0.2], neck: [0, 0, 0.25], head: [0, 0, 0.3], upperarmR: [0.3, 0, -0.9], upperarmL: [-0.3, 0, -0.9], forearmR: [0, 0, 0.3], forearmL: [0, 0, 0.3] }, 0.65, 0.45, 0.06, 0.5),
+    bent(0.25, { spine: [0, 0, -0.4], chest: [0, 0, -0.25], neck: [0, 0, 0.3], head: [0, 0, 0.35], upperarmR: [0.3, 0, -1.1], upperarmL: [-0.3, 0, -1.1], forearmR: [0, 0, 0.25], forearmL: [0, 0, 0.25] }, 0.8, 0.55, 0.06, 0.5),
+    { ...STAND, at: DASH.end },
+  ],
+  B: [STAND, { ...CROUCH, at: 0.06 }, { ...TUCK, at: 0.18, y: 0.18 }, { ...SQUASH, at: 0.32 }, { ...STAND, at: DASH.end }],
+  C: (() => {
+    const tuck = (at: number, turn: number, y: number): JumpKey =>
+      flat(at, { pelvis: [0, 0, turn], spine: [0, 0, -0.4], chest: [0, 0, -0.3], neck: [0, 0, -0.2], head: [0, 0, -0.3], thighR: [-0.1, 0, 2.0], thighL: [0.1, 0, 2.0], shinR: [0, 0, -2.3], shinL: [0, 0, -2.3], footR: [0, 0, 0.3], footL: [0, 0, 0.3], upperarmR: [0.3, 0, 1.0], upperarmL: [-0.3, 0, 1.0], forearmR: [0, 0, 1.2], forearmL: [0, 0, 1.2] }, 0.8, y)
+    return [
+      STAND,
+      bent(0.07, { spine: [0, 0, -0.3], head: [0, 0, -0.2], upperarmR: [0.2, 0, 1.2], upperarmL: [-0.2, 0, 1.2] }, 0.6, 0.5, 0.05, 0.5),
+      tuck(0.15, -1.9, -0.42),
+      tuck(0.25, -3.4, -0.4),
+      tuck(0.33, -5.0, -0.45),
+      { ...STAND, at: DASH.end, rot: { ...STAND.rot, pelvis: [0, 0, -Math.PI * 2] } },
+    ]
+  })(),
+}
+const DODGE_EASE: Record<Golpe, ((x: number) => number)[]> = {
+  A: [easeOut, easeInOut, easeInOut],
+  B: [easeInOut, easeOut, easeInOut, easeInOut],
+  C: [easeInOut, (x) => x, (x) => x, (x) => x, easeOut],
+}
+
+const STAGGER_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.08, { spine: [0, 0, 0.3], chest: [0, 0, 0.2], neck: [0, 0, 0.2], head: [0, 0, 0.35], upperarmR: [-0.9, 0, 0.4], upperarmL: [0.9, 0, 0.4], forearmR: [0, 0, 0.5], forearmL: [0, 0, 0.5] }, 0.15, -0.1, 0.08, 0.1),
+    { ...STAND, at: STAGGER.end },
+  ],
+  B: [
+    STAND,
+    bent(0.1, { spine: [0, 0, -0.55], chest: [0, 0, -0.35], neck: [0, 0, 0.1], head: [0, 0, 0.2], upperarmR: [0.25, 0, 0.7], upperarmL: [-0.25, 0, 0.7], forearmR: [0, 0, 1.6], forearmL: [0, 0, 1.6] }, 0.3, 0.3, 0.06, 0.7),
+    { ...STAND, at: STAGGER.end },
+  ],
+  C: [
+    STAND,
+    (() => {
+      const k = bent(0.12, { spine: [0, 0.5, 0.1], chest: [0, 0.4, 0.1], head: [0, 0.3, 0.2], upperarmR: [-1.2, 0, 0.2], upperarmL: [1.0, 0, -0.3], forearmR: [0, 0, 0.4], forearmL: [0, 0, 0.4] }, 0.2, 0, 0.08, 0.1)
+      k.rot.pelvis = [0, 0.4, 0]
+      return k
+    })(),
+    { ...STAND, at: STAGGER.end },
+  ],
+}
+
+const FAINT_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    bent(0.3, { spine: [0, 0, 0.15], head: [0, 0, 0.3], upperarmR: [0, 0, 0.1], upperarmL: [0, 0, 0.1] }, 0.5, -0.1, 0.1, 0.3),
+    flat(0.7, { pelvis: [0, 0, 0.7], spine: [0, 0, 0.1], head: [0, 0, 0.2], thighR: [-0.1, 0, 0.8], thighL: [0.1, 0, 0.8], shinR: [0, 0, -1.0], shinL: [0, 0, -1.0], upperarmR: [-0.4, 0, -0.3], upperarmL: [0.4, 0, -0.3] }, 0.3, -0.5),
+    flat(FAINT.down, { pelvis: [0, 0, 1.5], spine: [0, 0, 0.05], head: [0, 0, -0.2], thighR: [-0.12, 0, 0.05], thighL: [0.12, 0, 0.05], shinR: [0, 0, -0.1], shinL: [0, 0, -0.1], upperarmR: [-1.0, 0, 0.3], upperarmL: [1.0, 0, 0.3], forearmR: [0, 0, 0.2], forearmL: [0, 0, 0.2] }, 0.4, LIE),
+  ],
+  B: [
+    STAND,
+    bent(0.35, { spine: [0, 0, -0.2], head: [0, 0, -0.2], upperarmR: [0.1, 0, 0.2], upperarmL: [-0.1, 0, 0.2] }, 1.1, 0.2, 0.1, 0.3),
+    flat(0.75, { pelvis: [0, 0, -0.9], spine: [0, 0, -0.2], head: [0, 0, 0.2], thighR: [0, 0, 1.4], thighL: [0, 0, 1.4], shinR: [0, 0, -2.2], shinL: [0, 0, -2.2], upperarmR: [0.2, 0, 1.2], upperarmL: [-0.2, 0, 1.2] }, 0.3, -0.5),
+    flat(FAINT.down, { pelvis: [0, 0, -1.5], spine: [0, 0, -0.05], head: [0, 0, 0.25], thighR: [-0.1, 0, 0], thighL: [0.1, 0, 0], shinR: [0, 0, -0.1], shinL: [0, 0, -0.1], upperarmR: [0.3, 0, 2.6], upperarmL: [-0.3, 0, 2.6] }, 0.4, LIE),
+  ],
+  C: [
+    STAND,
+    (() => {
+      const k = bent(0.3, { spine: [0, 0.8, 0], chest: [0, 0.4, 0], head: [0, 0.3, 0], upperarmR: [-0.8, 0, 0.3], upperarmL: [0.8, 0, 0.3] }, 0.3, 0, 0.08, 0.3)
+      k.rot.pelvis = [0, 0.4, 0]
+      return k
+    })(),
+    flat(0.7, { pelvis: [0.6, 0.6, 0], spine: [0, 0.3, 0], head: [0.2, 0, 0], thighR: [0, 0, 0.5], thighL: [0, 0, 0.3], shinR: [0, 0, -0.7], shinL: [0, 0, -0.4], upperarmR: [-0.6, 0, 0.6], upperarmL: [0.6, 0, 0.3] }, 0.3, -0.35),
+    flat(FAINT.down, { pelvis: [1.45, 0.4, 0], spine: [0, 0.1, 0], head: [0.3, 0, 0], thighR: [0, 0, 0.6], thighL: [0, 0, 0.3], shinR: [0, 0, -0.9], shinL: [0, 0, -0.5], upperarmR: [-0.4, 0, 1.2], upperarmL: [0.4, 0, 0.6], forearmR: [0, 0, 0.3], forearmL: [0, 0, 0.3] }, 0.4, -0.62),
+  ],
+}
+
+const TO_MOUTH: Record<string, Euler3> = { upperarmR: [0.45, 0, 0.75], forearmR: [0, 0, 2.2], handR: [0, 0, -0.2] }
+const EAT_KEYS: Record<Golpe, JumpKey[]> = {
+  A: [
+    STAND,
+    flat(0.25, { ...TO_MOUTH, head: [0, 0, -0.05] }, 0.7, 0),
+    flat(EAT.bite, { ...TO_MOUTH, head: [0, 0, -0.15], neck: [0, 0, -0.05] }, 0.7, 0),
+    flat(0.6, { ...TO_MOUTH, forearmR: [0, 0, 1.6], head: [0, 0, 0] }, 0.6, 0),
+    { ...STAND, at: EAT.end },
+  ],
+  B: [
+    STAND,
+    flat(0.3, { upperarmR: [0.3, 0, 2.4], forearmR: [0, 0, 0.8], head: [0, 0, 0.45], neck: [0, 0, 0.2] }, 0.6, 0),
+    flat(EAT.bite, { upperarmR: [0.3, 0, 2.2], forearmR: [0, 0, 1.2], head: [0, 0, 0.5], neck: [0, 0, 0.2] }, 0.1, 0),
+    flat(0.65, { upperarmR: [0.2, 0, 0.6], forearmR: [0, 0, 0.6], head: [0, 0, -0.1] }, 0.3, 0),
+    { ...STAND, at: EAT.end },
+  ],
+  C: (() => {
+    const both = (at: number, head: number): JumpKey => flat(at, { ...TO_MOUTH, upperarmL: [-0.45, 0, 0.75], forearmL: [0, 0, 2.2], handL: [0, 0, -0.2], head: [0, 0, head] }, 0.7, 0)
+    return [STAND, both(0.25, 0), both(0.35, -0.12), both(EAT.bite, 0), both(0.55, -0.12), both(0.65, 0), { ...STAND, at: EAT.end }]
+  })(),
+}
+const easeAll = (keys: JumpKey[]) => keys.slice(1).map(() => easeInOut)
+
+/** The dodge clip in look `g`. It plays once on the DASH timeline. */
+export const dodgePose = (g: Golpe) => (t: number, a: Amounts) => keyed(DODGE_KEYS[g], DODGE_EASE[g], t, a)
+/** The hit clip in look `g`. It plays once on the STAGGER timeline. */
+export const staggerPose = (g: Golpe) => (t: number, a: Amounts) => keyed(STAGGER_KEYS[g], easeAll(STAGGER_KEYS[g]), t, a)
+/** The faint clip in look `g`. It holds its last pose after FAINT.down. */
+export const faintPose = (g: Golpe) => (t: number, a: Amounts) => keyed(FAINT_KEYS[g], ease3, t, a)
+/** The eat clip in look `g`. It plays once on the EAT timeline. */
+export const eatPose = (g: Golpe) => (t: number, a: Amounts) => keyed(EAT_KEYS[g], easeAll(EAT_KEYS[g]), t, a)
+
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
@@ -804,10 +938,22 @@ export const CLIPS = {
   swingA: swingPose('A'),
   swingB: swingPose('B'),
   swingC: swingPose('C'),
+  dodgeA: dodgePose('A'),
+  dodgeB: dodgePose('B'),
+  dodgeC: dodgePose('C'),
+  staggerA: staggerPose('A'),
+  staggerB: staggerPose('B'),
+  staggerC: staggerPose('C'),
+  faintA: faintPose('A'),
+  faintB: faintPose('B'),
+  faintC: faintPose('C'),
+  eatA: eatPose('A'),
+  eatB: eatPose('B'),
+  eatC: eatPose('C'),
 } as const
 /** the clips the stages' ?clip= offers; the jump and the gardener's hand and bat clips play wherever CLIPS is looked up
  * (Dressed), driven by a walker */
-export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip>
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip | BodyClip>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()

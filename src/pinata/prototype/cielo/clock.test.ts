@@ -62,3 +62,10 @@ test('only set() counts as a jump: the running clock and a transition move the h
   c.set(12)
   assert.equal(c.jumps, 2)
 })
+
+test('an hour ahead from before midnight is the next day', () => {
+  const c = new DayClock(23.5, 2)
+  c.advance(1)
+  assert.equal(c.day, 3)
+  assert.ok(Math.abs(c.hours - 0.5) < 1e-9)
+})

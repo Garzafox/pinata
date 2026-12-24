@@ -12,10 +12,11 @@
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). An act marked `free` lets a tap's goal
 // stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. GardenerState.push moves it that
-// far ahead, stopped by what stops its walking. While something carries the gardener (the ride above: a landmark zone's
-// walker) the action's clock still runs, so a one-shot still clears, and its clip shows over the ride's walk or idle
-// (not over a jump); the held item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a
-// press swings it) a tap's goal is dropped.
+// far ahead. GardenerState.shove moves it a set distance in a set time. The obstacles that stop its walk also stop both.
+// While something carries the gardener (the ride above: a landmark zone's walker) the action's clock still runs, so a
+// one-shot still clears, and its clip shows over the ride's walk or idle (not over a jump); the held
+// item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a press swings it) a tap's
+// goal is dropped.
 // LEGS (optional, the park's): a pace over the jardín's, and Shift sprints on the legs' stamina (../mundo/stamina.ts)
 // rather than running freely.
 import { useEffect, useMemo, useRef } from 'react'
@@ -25,6 +26,7 @@ import type { AnimControls } from '../paper/AnimPanel'
 import type { ActClip } from '../mundo/feeding'
 import type { Legs } from '../mundo/stamina'
 import { JUMP } from '../humano/pose'
+import { type Shove, shoveStep } from '../mundo/guard'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
@@ -79,6 +81,8 @@ export interface GardenerState {
   act?: { clip: ActClip; t: number; dur: number | null; free?: boolean }
   /** m to move ahead, on top of any walking: read and cleared on the next frame */
   push?: number
+  /** the current movement from a dodge or a hit. It adds to the walk, and the same obstacles stop it */
+  shove?: Shove | null
   /** a walk key is down or a tap's goal is set */
   wantMove?: boolean
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
@@ -86,7 +90,9 @@ export interface GardenerState {
   /** taps don't walk it (the page's clicks do something else: swing the bat) */
   noTap?: boolean
 }
-export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
+/** where a new game starts, in the garden */
+export const START = { x: 0, z: 6 }
+export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(START.x, 0, START.z), goal: null, yaw: Math.PI / 2 })
 
 /** the world past the plot, when the page has one (the park, ../parque): its ground's height, and where you may walk.
  * Without it, the jardín's hills, 60 m out. */
@@ -247,6 +253,11 @@ export function Gardener({
     for (let left = push; left > 1e-6; left -= MAX_PUSH_STEP) {
       const d = Math.min(left, MAX_PUSH_STEP)
       move(Math.cos(s.yaw) * d, -Math.sin(s.yaw) * d)
+    }
+    const shoved = shoveStep(s.shove, dt)
+    if (shoved) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(shoved.x, shoved.z) / MAX_PUSH_STEP))
+      for (let i = 0; i < steps; i++) move(shoved.x / steps, shoved.z / steps)
     }
     const len = Math.hypot(mx, mz)
     // the legs step every frame on open ground (standing, they get their breath back)

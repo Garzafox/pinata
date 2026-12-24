@@ -45,6 +45,13 @@ export class DayClock {
     this.emit()
   }
 
+  /** jumps `hours` game hours ahead, and counts the days that pass */
+  advance(hours: number) {
+    const to = this.hours + hours
+    this.day += Math.floor(to / 24)
+    this.set(to)
+  }
+
   /** eases from one hour to another over `seconds` (forward through midnight if `to` < `from`) */
   tween(from: number, to: number, seconds: number) {
     this.from = from

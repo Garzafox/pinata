@@ -358,6 +358,9 @@ export class LandmarkZone {
     l.act = g.act
     l.push = g.push
     g.push = 0
+    const inCabin = this.rides.riding >= 0
+    if (inCabin) g.shove = null
+    l.shove = g.shove
     if (g.act) l.yaw = this.walker.yaw = g.yaw
   }
 

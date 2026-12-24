@@ -10,9 +10,11 @@
 // resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover. With the bat
 // in hand a line says how to swing it. The controls: ? (or H) shows every key and button, open by itself the first
 // time the park is played.
-// Reads the game four times a second.
+// The hearts are in a row above the level, with their numbers (decisions 22 and 117). C eats the food in hand.
+// The screen goes dark during a faint. Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { FAINT } from '../humano/pose'
 import { PINATAS } from '../fauna/pinatas'
 import { DWELLERS, met } from '../jardin/species'
 import { CAP, type Mood, timid } from '../mundo/dwellers'
@@ -46,7 +48,8 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['X', 'take the bat (again: back to what you held)'],
     ['click', 'swing the bat, stepping in (again mid-swing: one more follows)'],
     ['mouse', 'aims the swing; right drag turns the camera with the bat'],
-    ['Space', 'jump (at a landmark)'],
+    ['Space', 'with the bat: dodge · without it: jump'],
+    ['C', 'eat the food in hand, for hearts'],
     ['H or ?', 'these controls'],
   ],
   touch: [
@@ -88,7 +91,7 @@ function Controls({ onClose }: { onClose: () => void }) {
 }
 
 function BatHint() {
-  return <p className={s.batHint}>{coarse() ? '💥 swings' : 'Click to swing at the mouse · right drag: camera'}</p>
+  return <p className={s.batHint}>{coarse() ? '💥 swings' : 'Click to swing at the mouse · Space dodges · right drag: camera'}</p>
 }
 
 /** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */
@@ -101,6 +104,21 @@ function Level({ xp, candy }: { xp: number; candy: number }) {
         <span style={{ width: `${(100 * into) / need}%` }} />
       </span>
       <span title="Candy">🍬 {candy}</span>
+    </div>
+  )
+}
+
+function Hearts({ hearts, max }: { hearts: number; max: number }) {
+  return (
+    <div className={s.heartRow} title={`${hearts}/${max} hearts`}>
+      {Array.from({ length: max }, (_, i) => (
+        <span key={i} className={s.heart}>
+          <span style={{ width: `${Math.max(0, Math.min(1, hearts - i)) * 100}%` }} />
+        </span>
+      ))}
+      <small>
+        {Math.round(hearts * 100) / 100}/{max}
+      </small>
     </div>
   )
 }
@@ -156,6 +174,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       else if (k === 'q') f.cycle()
       else if (k === 'r') f.holdR(true)
       else if (k === 'x') f.swapBat()
+      else if (k === 'c') f.eat()
       else if (k === 'i') setOpen((o) => !o)
       else if (k === 'h' || e.key === '?') setHelp((o) => !o)
       else return
@@ -187,6 +206,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
         {hand === 'bate' && <BatHint />}
+        <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
           <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
@@ -240,6 +260,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
           💥
         </button>
       )}
+      <div className={s.faint} data-on={game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
       {help && <Controls onClose={closeHelp} />}
       {resident !== null && game.life.has(resident) && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}

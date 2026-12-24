@@ -8,9 +8,12 @@ declare const classes: {
   readonly "controls": string
   readonly "deck": string
   readonly "details": string
+  readonly "faint": string
   readonly "gene": string
   readonly "grid": string
   readonly "hands": string
+  readonly "heart": string
+  readonly "heartRow": string
   readonly "icon": string
   readonly "inventory": string
   readonly "item": string

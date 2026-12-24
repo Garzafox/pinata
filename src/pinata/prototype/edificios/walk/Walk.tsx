@@ -49,6 +49,7 @@ export function WalkLayer({
   isActive,
   near = true,
   parts: ownParts,
+  spaceTaken,
 }: {
   building: BuildingKey
   gardener: GardenerState
@@ -74,6 +75,8 @@ export function WalkLayer({
   near?: boolean
   /** other parts to walk instead of the building's blueprint (an interior's, ../interior): no rides then */
   parts?: readonly Part[]
+  /** whether the page uses Space for its own action now: the walker does not jump or board */
+  spaceTaken?: () => boolean
 }) {
   const { world, rapier } = useRapier()
   const [defs, setDefs] = useState<RideDef[]>([])
@@ -118,7 +121,7 @@ export function WalkLayer({
     const down = (e: KeyboardEvent) => {
       if (typing()) return
       walker.key(e.key.toLowerCase(), true)
-      if (!active || e.code !== 'Space') return
+      if (!active || e.code !== 'Space' || spaceTaken?.()) return
       e.preventDefault()
       if (e.repeat) return
       if (!walker.airborne && rides.zone()) rides.press()
@@ -134,7 +137,7 @@ export function WalkLayer({
       removeEventListener('keyup', up)
       removeEventListener('blur', clear)
     }
-  }, [active, rides, walker])
+  }, [active, rides, walker, spaceTaken])
 
   // the physics step's cost (the page's perf report)
   const stepAt = useRef(0)

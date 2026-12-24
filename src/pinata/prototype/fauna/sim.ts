@@ -4,8 +4,11 @@
 // one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
 // apart where they bump. The gardener's bat hurts it (`hit`, by hurt.ts' rules): a hit-stop holds it a moment, at its
 // daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A dazed one that wakes uncaught flees,
-// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`). Fauna.tsx
-// draws it; the page hands it the gardener's bag through `spend`.
+// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`).
+// A piñata that confronts the gardener starts a move when the gardener is in range (moves.ts).
+// The simulation sends each hit that lands to the page through `onStrike`. A bat hit in the wind-up stops the move.
+// No move starts while the gardener is down (`down`) or while `attacks` is false.
+// Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
 import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
@@ -22,6 +25,7 @@ import type { Gardener, Held, Perception, Senses } from './senses.ts'
 import type { Genes } from './stats.ts'
 import { clamp01 } from './stats.ts'
 import { BURST, HITBOX, HIT_STOP, WAKE_AREA, damageOf, thinChance } from './hurt.ts'
+import { MOVES, type MoveKey, lands, landsAt, moveDur, phaseOf, pickMove } from './moves.ts'
 import { HIT, SCARE, TAME, WITNESS, biteTrust, clampTrust, handTrust } from './trust.ts'
 import { THINK, type Wild, selfOf, think } from './wild.ts'
 
@@ -79,6 +83,17 @@ export interface HitResult {
   z: number
 }
 
+/** a hit that lands on the gardener: `power` in hearts (the strength is included), `knock` in m, and `from`, the
+ * position of the piñata */
+export interface Strike {
+  id: number
+  kind: KindKey
+  move: MoveKey
+  power: number
+  knock: number
+  from: Point
+}
+
 /** how far off a ripe crop left out in the garden draws the wild piñatas that eat it (m; decision 82) */
 export const RAID_RANGE = 60
 
@@ -121,6 +136,12 @@ export class FaunaSim {
   nextFood = 1
   /** a piñata just became tame, by a bite (the page gives experience for it) */
   onTame: (w: Wild) => void = () => {}
+  /** runs when a hit lands on the gardener. The page removes the hearts */
+  onStrike: (s: Strike) => void = () => {}
+  /** true while the gardener is down after a faint. No move starts and no hit lands */
+  down = false
+  /** whether piñatas can start moves. The page sets it from ../mundo/guard.ts attacksOn */
+  attacks = true
   /** takes one food from the gardener's bag for a bite from the hand; false if there's none left (the page sets it) */
   spend: (food: FoodKey) => boolean = () => true
   readonly gardener: Gardener = { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing' }
@@ -199,6 +220,7 @@ export class FaunaSim {
       w.since += dt
       w.sinceHurt += dt
       w.biteIn -= dt
+      w.moveIn -= dt
       // held still by a hit's hit-stop; dazed where it stands until it wakes
       if (w.frozen > 0) {
         w.frozen -= dt
@@ -207,6 +229,10 @@ export class FaunaSim {
       if (w.dazed > 0) {
         w.state = 'dazed'
         if ((w.dazed -= dt) <= 0) this.wake(w)
+        continue
+      }
+      if (w.move) {
+        this.doMove(w, dt)
         continue
       }
       const heard = heed(w, this.alarms, this.now, dt)
@@ -229,10 +255,54 @@ export class FaunaSim {
         w.state = 'eat'
         continue
       }
+      if (this.startMove(w)) continue
       stepBody(w, this.orderFor(w, kind), this.ground, dt, this.r, kind.radius)
       this.feed(w)
     }
     this.bump(dt)
+  }
+
+  /** starts a move if the piñata confronts the gardener, is not tame, is ready and is in range. Returns true if a move
+   * starts */
+  startMove(w: Wild): boolean {
+    if (!this.attacks || this.down || w.intent !== 'confront' || w.trust >= TAME || w.moveIn > 0) return false
+    const g = this.gardener
+    const key = pickMove(w.kind, Math.hypot(g.x - w.x, g.z - w.z))
+    if (!key) return false
+    w.move = { key, t: 0, landed: 0 }
+    w.state = 'alert'
+    w.yaw = Math.atan2(-(g.z - w.z), g.x - w.x)
+    return true
+  }
+
+  /** advances the current move by `dt` s. The piñata turns to the gardener only in the wind-up. A leap stops before it
+   * touches the gardener or enters blocked ground */
+  doMove(w: Wild, dt: number) {
+    const d = w.move!
+    const m = MOVES[d.key]
+    const g = this.gardener
+    d.t += dt
+    w.state = 'alert'
+    const phase = phaseOf(m, d.t)
+    if (phase === 'wind') w.yaw = Math.atan2(-(g.z - w.z), g.x - w.x)
+    if (phase === 'strike' && m.leap > 0) {
+      const step = (m.leap / m.strike) * dt
+      const x = w.x + Math.cos(w.yaw) * step
+      const z = w.z - Math.sin(w.yaw) * step
+      const r = KINDS[w.kind].radius
+      if (Math.hypot(g.x - x, g.z - z) > GARDENER.r + r && clear(this.ground, x, z, r)) {
+        w.x = x
+        w.z = z
+      }
+    }
+    while (d.landed < m.hits && d.t >= landsAt(m, d.landed)) {
+      d.landed++
+      if (!this.down && lands(m, w, g, GARDENER.r)) this.onStrike({ id: w.id, kind: w.kind, move: m.key, power: m.power * w.genes.body.strength, knock: m.knock, from: { x: w.x, z: w.z } })
+    }
+    if (d.t >= moveDur(m)) {
+      w.move = null
+      w.moveIn = m.cooldown
+    }
   }
 
   /** eats what's in reach: the food on the ground it's after, or a bite from the gardener's hand (a tame piñata eats nothing: it follows) */
@@ -408,6 +478,10 @@ export class FaunaSim {
     w.sinceHurt = 0
     w.nextThink = this.now
     this.scared(w, HIT)
+    if (w.move && phaseOf(MOVES[w.move.key], w.move.t) === 'wind') {
+      w.moveIn = MOVES[w.move.key].cooldown
+      w.move = null
+    }
     const res = (k: HitResult['kind']): HitResult => ({ kind: k, id: w.id, wild: w.kind, level: w.level, x: w.x, z: w.z })
     if (w.hp <= 0) {
       this.population.wilds.splice(this.population.wilds.indexOf(w), 1)
@@ -420,6 +494,7 @@ export class FaunaSim {
     if (w.dazed <= 0 && w.hp <= line) {
       w.dazed = kind.catching.dazeSeconds
       w.state = 'dazed'
+      w.move = null
       return res('dazed')
     }
     return res('hit')
