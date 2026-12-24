@@ -5,11 +5,11 @@
 // comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
 // R throws it straight ahead, decision 109, and it catches the first piñata it meets if that one is tame or dazed, or is
 // spent); C eats the food in hand for hearts (decision 100); Q cycles what's in the hand, and X swaps straight to the
-// bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment in the clip — the
-// grab, the release, the planting, the shake's end — with the things flying meanwhile (motion.ts): picked-up food and a
-// harvest hopping to the hand, thrown food arcing out, shaken fruit falling from the crown (hidden where it will lie until
-// it lands). Pure: the page passes the timings, the gardener, the ground and the garden in, and draws `flights` and what's
-// `hidden`.
+// bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment
+// in the clip — the grab, the release, the planting, the shake's end — with the things flying
+// meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit
+// falling from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the
+// gardener, the ground and the garden in, and draws `flights` and what's `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import type { FightClip } from './bat.ts'
@@ -24,7 +24,7 @@ import { type Arc, type Flight, type P3, fall, hop, step, toss } from './motion.
 import type { Partida } from './partida.ts'
 import { type Pickups, TREE_FOOD, TREE_KINDS } from './pickups.ts'
 
-/** the hand clips' moments (s), from ../humano/pose.ts PICK, THROW, SHAKE, SOW and EAT */
+/** the times in the hand clips (s), from ../humano/pose.ts PICK, THROW, SHAKE, SOW and EAT */
 export interface HandTimings {
   pick: { grab: number; end: number }
   throw: { release: number; end: number }
@@ -58,9 +58,8 @@ export interface FeedingGame {
   residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => boolean } | null
   /** experience earned by the hands: a harvest, a catch (levels.ts) */
   xp?: (why: XpWhy) => void
-  /** the gardener's hearts, for eating (C): whether they're full, and a food eaten (the hearts it gave back) */
+  /** the hearts of the gardener. `full` tells if they are full. `eat` returns the hearts that a food gives back */
   heal?: { full: () => boolean; eat: (food: FoodKey) => number } | null
-  /** the eating clip (in the gardener's look) */
   eatClip?: BodyClip
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
@@ -253,7 +252,6 @@ export class Feeding {
         const item = pickups.take(p.id)
         if (!item) return
         const n = addItem(partida.bag, item, p.n ?? 1)
-        // what the bag cannot take stays where it lay
         if (n < (p.n ?? 1)) pickups.drop(item, p.n! - n, p.x, p.z)
         this.say(`Picked up ${n > 1 ? `${n} ` : ''}${ITEM_INFO[item].name.toLowerCase()}`)
         const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
@@ -282,7 +280,7 @@ export class Feeding {
     }
   }
 
-  /** a dodge or a hit breaks off what the hands were doing; R still held raises the offer again after it */
+  /** cancels the current hand action. If R is still held, the offer starts again later */
   interrupt(): void {
     this.pending = null
     this.offering = false
@@ -354,7 +352,7 @@ export class Feeding {
     })
   }
 
-  /** C: eats the food in hand (decision 100), the hearts back at the bite; not with the hearts full */
+  /** C: eats the food in hand (decision 100). The hearts come back at the bite. Full hearts prevent it */
   eat(): void {
     if (this.busy) return
     const { partida, timings, heal } = this.game

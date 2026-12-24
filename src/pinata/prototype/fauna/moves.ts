@@ -1,9 +1,9 @@
-// PROTOTYPE — the piñatas' moves (docs/pinata-logic-and-behaviour.md, decisions 21, 22, 23, 26 and 108): a shared
-// library, each move a wind-up you can read, a strike when it lands (once, or a few times for a flurry), and a recovery
-// that leaves an opening. A confronting piñata of a kind with moves starts one when the gardener comes within its range;
-// a landing meets the gardener if they're within its reach and in front of it, and takes its power in hearts times the
-// attacker's strength. In the first version only the gallo fights back, with his stand-ins (decision 108): the peck
-// flurry is his eat clip played quick, the spur kick his flap with a leap at you. Pure data and geometry.
+// PROTOTYPE — the piñatas' moves (docs/pinata-logic-and-behaviour.md, decisions 21, 22, 23, 26 and 108).
+// All kinds share this library. Each move has a wind-up, a strike with one or more hits, and a recovery.
+// A piñata that confronts the gardener starts a move when the gardener is in the range of that move.
+// A hit lands if the gardener is in reach and in front of the piñata. The damage in hearts is power × strength.
+// Only the gallo has moves now. The peck flurry uses his eat clip, and the spur kick uses his flap clip.
+// This file contains only data and geometry.
 import type { Point } from './body.ts'
 import type { KindKey } from './kinds.ts'
 
@@ -12,28 +12,28 @@ export type MovePhase = 'wind' | 'strike' | 'recover'
 
 export interface Move {
   key: MoveKey
-  /** in a few words, for the panel */
+  /** a short name for display */
   name: string
-  /** s: the wind-up you can read, the strike (its hits land through it), the recovery when it's open */
+  /** the duration of each phase (s) */
   wind: number
   strike: number
   recover: number
-  /** hearts a landing takes, times the attacker's strength */
+  /** the hearts that one hit takes, before the strength of the attacker multiplies them */
   power: number
-  /** how many times it lands in its strike */
+  /** the number of hits in the strike */
   hits: number
-  /** how far from the piñata it reaches (m), and how wide either side of where it faces (rad) */
+  /** the reach from the piñata (m), and the angle to each side of its heading (rad) */
   reach: number
   arc: number
-  /** m it springs at the gardener through its strike (the spur kick's leap) */
+  /** the distance the piñata leaps during the strike (m) */
   leap: number
-  /** m a landing knocks the gardener back */
+  /** the distance a hit pushes the gardener back (m) */
   knock: number
-  /** it starts this move with the gardener this far off (m, from–to) */
+  /** the minimum and maximum distance to the gardener at the start of the move (m) */
   range: [number, number]
-  /** s before it starts another */
+  /** the time before the next move can start (s) */
   cooldown: number
-  /** its clip in each phase, and the clip's speed */
+  /** the clip and the clip speed for each phase */
   clips: Record<MovePhase, { clip: string; speed: number }>
 }
 
@@ -72,10 +72,10 @@ export const MOVES: Record<MoveKey, Move> = {
   },
 }
 
-/** each kind's moves, tried in order (none: it doesn't fight back yet) */
+/** the moves of each kind, in order of priority. A kind that is not here does not attack */
 export const KIND_MOVES: Partial<Record<KindKey, readonly MoveKey[]>> = { gallo: ['peck', 'spur'] }
 
-/** a move under way: which, s into it, and how many of its hits have landed (or missed) */
+/** a move in progress: its key, its elapsed time `t` (s), and `landed`, the number of hits done (a miss counts) */
 export interface Doing {
   key: MoveKey
   t: number
@@ -84,17 +84,17 @@ export interface Doing {
 
 export const moveDur = (m: Move) => m.wind + m.strike + m.recover
 
-/** the phase at `t` s into the move (null once it's over) */
+/** the phase at `t` s from the start of the move, or null after its end */
 export function phaseOf(m: Move, t: number): MovePhase | null {
   if (t < m.wind) return 'wind'
   if (t < m.wind + m.strike) return 'strike'
   return t < moveDur(m) ? 'recover' : null
 }
 
-/** when its `i`-th hit lands (s into the move) */
+/** the time of hit `i` (from 0), in s from the start of the move */
 export const landsAt = (m: Move, i: number) => m.wind + (m.strike * (i + 0.5)) / m.hits
 
-/** the move a piñata of `kind` starts with the gardener `dist` m off: the first whose range holds it, or none */
+/** the first move of `kind` whose range includes `dist` (m), or null */
 export function pickMove(kind: KindKey, dist: number): MoveKey | null {
   for (const k of KIND_MOVES[kind] ?? []) {
     const [lo, hi] = MOVES[k].range
@@ -103,8 +103,8 @@ export function pickMove(kind: KindKey, dist: number): MoveKey | null {
   return null
 }
 
-/** whether a landing from a piñata at `from`, facing `yaw` (heading = atan2(−dz, dx)), meets a gardener at `g` whose
- * body is `r` m round: within reach of it and in front */
+/** whether a hit from a piñata at `from` lands on a gardener at `g` with a body radius of `r` m. The heading is
+ * `yaw` = atan2(−dz, dx) */
 export function lands(m: Move, from: Point & { yaw: number }, g: Point, r: number): boolean {
   const dx = g.x - from.x
   const dz = g.z - from.z

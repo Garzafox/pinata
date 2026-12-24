@@ -3,12 +3,11 @@
 // (fauna/sim.ts `hit`: dazed at its line, burst at zero, its candy spilled where it stood and the win's experience
 // earned); a resident is beaten (an unhappy day, its boldness down; the third in a day folds it into its card to rest
 // until tomorrow); the day's visitor flees the garden. Every hit starts a hit-stop. Walking over candy picks it up.
-// The gardener's side of being hit (decisions 18, 90, 100 and 106; ./guard.ts): a piñata's move that lands takes its
-// power from their hearts unless a dodge keeps it off, knocks them back and drops one of the food they hold at their
-// feet; at no hearts they faint, the stack in their hand (never the bat) left where they fell, and FAINT_FOR s later the
-// page carries them to the garden an hour on, and they wake with every heart. A dodge ends a swing's recovery, and is
-// refused in its wind-up and strike. Pure: the page finds what the bat meets (./bat.ts sweptHits), moves the gardener and
-// draws the rest.
+// Piñatas also hit the gardener (decisions 18, 90, 100 and 106; ./guard.ts). A hit takes hearts, pushes the gardener back
+// and drops one food from the hand. A dodge prevents the hit. With no hearts, the gardener faints and drops the full stack
+// from the hand, but never the bat. After FAINT_FOR s, the page moves the gardener to the garden, one game hour later.
+// The gardener then has all hearts. A dodge ends the recovery of a swing, but not its wind-up or its strike.
+// Pure: the page finds what the bat meets (./bat.ts sweptHits), moves the gardener and draws the rest.
 import { PINATAS, type PinataKey } from '../fauna/pinatas.ts'
 import { HIT_STOP, WOOD, candyOf } from '../fauna/hurt.ts'
 import type { Rng } from '../fauna/rng.ts'
@@ -22,10 +21,9 @@ import type { XpWhy } from './levels.ts'
 import type { Partida } from './partida.ts'
 import type { Pickups } from './pickups.ts'
 
-/** s a faint lasts before the gardener wakes at the garden */
+/** the time from the faint until the gardener wakes at the garden (s) */
 export const FAINT_FOR = 2.6
 
-/** hearts as the chip says them: whole, or with a half or a quarter */
 const hearts = (n: number) => `${Math.round(n * 100) / 100}`
 
 /** what the bat met: a wild piñata, a resident (by its card's id), or the day's visitor */
@@ -51,10 +49,10 @@ export interface FightGame {
   say: (text: string) => void
   xp: (why: XpWhy) => void
   r: Rng
-  /** what's in the gardener's hand, and letting the hands catch up when the bag changed under them */
+  /** `hand` returns the item in the hand. `letGo` updates the hand after a change to the bag */
   hand?: () => ItemKey | null
   letGo?: () => void
-  /** where a fainting gardener's stack is left */
+  /** receives the stack that the gardener drops in a faint */
   pickups?: Pickups
 }
 
@@ -64,9 +62,8 @@ export class Fight {
   readonly candies = new Candies()
   /** s left of the hit-stop (the swing's clock stands still meanwhile) */
   stop = 0
-  /** the gardener's hearts */
   readonly guard: Guard
-  /** s since the gardener fainted (null: they're up) */
+  /** the time since the faint (s), or null while the gardener is up */
   down: number | null = null
 
   constructor(game: FightGame) {
@@ -74,15 +71,16 @@ export class Fight {
     this.guard = new Guard(heartsFor(game.partida.progress.level), game.partida.hearts ?? undefined)
   }
 
-  /** a dodge, if the gardener is up, no swing is winding up or striking, and it's ready; it ends a swing's recovery */
+  /** starts a dodge and ends the recovery of a swing. Returns false while the gardener is down, in the wind-up or the
+   * strike of a swing, or in the cooldown */
   dodge(): boolean {
     if (this.down !== null || (this.bat.phase === 'swing' && !this.bat.recovering) || !this.guard.dodge()) return false
     this.bat.cancel()
     return true
   }
 
-  /** a piñata's move met the gardener at `at` (fauna/sim.ts onStrike): what it did to them, and the knock to give them
-   * (null: none) */
+  /** applies a hit (fauna/sim.ts onStrike) to the gardener at `at`. Returns the result and the push (m), or null for no
+   * push */
   struck(s: Strike, at: { x: number; z: number }): { what: Hurt; knock: { x: number; z: number } | null } {
     if (this.down !== null) return { what: 'safe', knock: null }
     const what = this.guard.hurt(s.power)
@@ -94,7 +92,6 @@ export class Fight {
       this.faint(at)
       return { what, knock }
     }
-    // the food in hand drops at their feet, where a piñata may eat it (decision 18)
     const { partida, sim } = this.game
     const hand = this.game.hand?.()
     if (hand && isFood(hand) && takeItem(partida.bag, hand)) {
@@ -105,7 +102,6 @@ export class Fight {
     return { what, knock }
   }
 
-  /** no hearts left: the gardener faints at `at` */
   private faint(at: { x: number; z: number }) {
     const { partida, sim, pickups } = this.game
     this.down = 0
@@ -120,15 +116,14 @@ export class Fight {
     this.game.say('You fainted…')
   }
 
-  /** once a frame while the gardener is down: whether it's time to wake them (the page carries them to the garden an
-   * hour on, then calls wake) */
+  /** advances the faint by `dt` s. Returns true when the page must move the gardener to the garden and call `wake` */
   fainting(dt: number): boolean {
     if (this.down === null) return false
     this.down += dt
     return this.down >= FAINT_FOR
   }
 
-  /** woken at the garden: every heart back, the piñatas free to fight again */
+  /** ends the faint: all hearts come back, and the piñatas can attack again */
   wake() {
     this.down = null
     this.game.sim.down = false
@@ -136,7 +131,7 @@ export class Fight {
     this.game.say('You woke up in your garden, an hour later')
   }
 
-  /** `hours` game hours went by: out of a fight, hearts come back */
+  /** gives hearts back for `hours` game hours, but not while the gardener is down */
   byTheHour(hours: number) {
     if (this.down === null) this.guard.tick(0, hours)
   }

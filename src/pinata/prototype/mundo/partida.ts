@@ -1,8 +1,9 @@
 // PROTOTYPE — the game being played (docs/pinata-logic-and-behaviour.md, decisions 36–45): the gardener's bag, the deck
 // of caught piñatas, what each area thinks of them, the remembered piñatas, the day, today's pickups and the garden
 // (decision 56: kept raw here, checked and laid down by the page, which knows its ground) — loaded from the Store when
-// the park opens and handed to the Saver as they change; the gardener's experience, candy and hearts ride in the meta. A new day
-// fades the areas, puts the pickups back, clears the food left on the ground and makes the remembered piñatas whole.
+// the park opens and handed to the Saver as they change. The meta also holds the experience, the candy and the hearts
+// of the gardener. A new day fades the areas, puts the pickups back, clears the food left on
+// the ground and makes the remembered piñatas whole.
 import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
 import { KINDS } from '../fauna/kinds.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
@@ -37,7 +38,7 @@ export interface Meta {
   xp?: number
   /** the gardener's candy (from bursts, decision 99) */
   candy?: number
-  /** the gardener's hearts (decision 100; absent: full) */
+  /** the hearts of the gardener (decision 100). If absent, they are full */
   hearts?: number
 }
 
@@ -81,7 +82,7 @@ export class Partida {
   readonly progress = new Progress()
   /** the gardener's candy */
   candy = 0
-  /** the gardener's hearts as saved (null: full; the page keeps them within its level's most) */
+  /** the saved hearts of the gardener, or null if they are full */
   hearts: number | null = null
 
   /** reads the save; a missing or older one leaves a new game */

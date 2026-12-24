@@ -1,7 +1,7 @@
 // PROTOTYPE tooling — Node checks for the humans' clips (humano/pose.ts): the gardener's hand clips (pick, throw,
-// shake, offer, sow), bat clips (the swing, in three looks) and fight clips (dodge, stagger, faint, eat, in three looks)
-// start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN; every swing meets a
-// piñata standing in front of it, and fainting ends lying down.
+// shake, offer, sow), bat clips (the swing, in three looks) and fight clips (dodge, stagger, faint, eat, in three looks).
+// Each clip starts and ends in the correct pose, bends no knee backwards and contains no NaN. The loops have no jump.
+// Each swing hits a piñata in front of the gardener. The faint ends with the gardener on the ground.
 // Loads the TypeScript through Vite, as scripts/vestidor/check.mjs does. usage: node scripts/humano/check.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -114,7 +114,6 @@ try {
       }
   })
   const BODY_CLIPS = ['dodge', 'stagger', 'faint', 'eat'].flatMap((c) => B.GOLPES.map((g) => c + g))
-  // the same pose, but for whole turns of an angle (the roll ends a full turn round)
   const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-3
   const sameTurned = (p, q) => Object.keys({ ...p.rot, ...q.rot }).every((n) => [0, 1, 2].every((j) => turn((p.rot[n] ?? [0, 0, 0])[j], (q.rot[n] ?? [0, 0, 0])[j]))) && near(p.lift[1], q.lift[1], 1e-4)
   await check('the dodge, stagger, faint and eat clips are registered, three looks of each', () => {

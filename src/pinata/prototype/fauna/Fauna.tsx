@@ -3,8 +3,8 @@
 // model (models.tsx) set on the ground where its body is, playing its body state's clip. Tapping one selects it for the
 // debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
 // its trust while you hold food near it or it's selected (decision 53), and a health bar while it's in a fight, marked
-// at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head;
-// winding up a move at the gardener, a red "!" bounces over it, and each phase of the move plays its clip.
+// at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head.
+// During the wind-up of a move, a red "!" shows above the piñata. Each phase of the move plays its own clip.
 // The pickups and the food on the ground are ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
@@ -117,7 +117,6 @@ function starShape(r: number) {
 const STAR = starShape(0.07)
 const STAR_PAPER = new THREE.MeshStandardMaterial({ color: '#f2c94c', emissive: '#6b4f00', side: THREE.DoubleSide, roughness: 0.8 })
 
-/** a red paper "!" over a piñata winding up a move at the gardener: the wind-up you can read (decision 21) */
 const BANG = (() => {
   const stroke = new THREE.BoxGeometry(0.05, 0.2, 0.02)
   stroke.translate(0, 0.16, 0)
@@ -133,7 +132,6 @@ function Bang({ wild, at }: { wild: Wild; at: number }) {
     const m = wild.move
     b.visible = !!m && phaseOf(MOVES[m.key], m.t) === 'wind'
     if (!b.visible) return
-    // facing the camera, and bouncing
     b.quaternion.copy(camera.quaternion)
     b.position.y = at + Math.abs(Math.sin(clock.elapsedTime * 12)) * 0.06
   })
@@ -261,7 +259,6 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     }
     // what it plays is kept current while it poses, shown or not, so the first frame shown is the right one
     if (!anim.hidden) {
-      // a move's clip for its phase (the gallo's stand-ins, decision 108); its body state's clip otherwise
       const m = wild.move && MOVES[wild.move.key]
       const phase = m && wild.move ? phaseOf(m, wild.move.t) : null
       const clip = m && phase ? m.clips[phase] : null

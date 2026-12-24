@@ -124,10 +124,8 @@ test('a strike on a resident that is not drawn returns null and changes nothing'
   assert.equal(fight.stop, 0)
 })
 
-/** where the gardener stands */
 const HERE = { x: 0, z: 0 }
 
-/** a gallo's peck (or a spur kick) from just in front of the gardener at (0, 0) */
 const peck = (power = 0.5, knock = 0.3): Strike => ({ id: 1, kind: 'gallo', move: 'peck', power, knock, from: { x: 1, z: 0 } })
 
 function hands(start: ItemKey | null) {
@@ -149,7 +147,6 @@ test('a landing takes its power from the hearts and knocks the gardener away fro
   assert.equal(sim.groundFood.length, 1)
   assert.equal(held.now, 'maiz')
   assert.match(said.at(-1)!, /Gallo: −0.5 ♥/)
-  // too soon after it, and in a dodge, nothing lands
   assert.equal(fight.struck(peck(), HERE).what, 'safe')
   fight.tick(SAFE_AFTER + 0.01, 50, 50)
   fight.guard.dodge()

@@ -10,8 +10,8 @@
 // resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover. With the bat
 // in hand a line says how to swing it. The controls: ? (or H) shows every key and button, open by itself the first
 // time the park is played.
-// The gardener's hearts in a row over the level, their numbers beside (decisions 22 and 117); C eats the food in hand;
-// fainted, the screen fades. Reads the game four times a second.
+// The hearts are in a row above the level, with their numbers (decisions 22 and 117). C eats the food in hand.
+// The screen goes dark during a faint. Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { FAINT } from '../humano/pose'
@@ -108,7 +108,6 @@ function Level({ xp, candy }: { xp: number; candy: number }) {
   )
 }
 
-/** the gardener's hearts (decisions 22 and 117): each filled as far as it's whole, the numbers beside them */
 function Hearts({ hearts, max }: { hearts: number; max: number }) {
   return (
     <div className={s.heartRow} title={`${hearts}/${max} hearts`}>
@@ -261,7 +260,6 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
           💥
         </button>
       )}
-      {/* fainted: the screen fades while the gardener lies there */}
       <div className={s.faint} data-on={game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
       {help && <Controls onClose={closeHelp} />}

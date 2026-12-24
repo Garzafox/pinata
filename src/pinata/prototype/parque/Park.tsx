@@ -303,8 +303,6 @@ function Scene({
     if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
     if (k === 'f') setFly((f) => !f)
   })
-  // Space dodges with the bat in hand, and jumps otherwise (in a landmark's zone its walker takes the jump itself: jumps,
-  // rides). Heard before the walker (capture), so a dodge's Space is marked taken
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit) return

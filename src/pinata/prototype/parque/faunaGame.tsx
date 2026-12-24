@@ -12,9 +12,9 @@
 // a wild piñata's level comes from how far from the garden it lives and the gardener's level. By day a ripe crop lies out
 // for the wild piñatas that eat it (../mundo/raid.ts). The bat (../mundo/fight.ts, part 3): swung by FightView, its
 // strikes and the candy they spill drawn by FightFx; hurt piñatas heal over a game day; a timid resident wants cover.
-// The gallo fights back (../fauna/moves.ts): a move that lands takes the gardener's hearts (../mundo/guard.ts), shoves
-// them back and staggers them; FaunaGame.dodge dodges; the hearts grow with the level and come back by the hour; at none
-// the gardener faints, and wakes at the garden an hour later with every heart.
+// The gallo attacks the gardener (../fauna/moves.ts). A hit takes hearts (../mundo/guard.ts) and pushes the gardener back.
+// FaunaGame.dodge starts a dodge. The maximum hearts increase with the level, and hearts come back with the game hours.
+// With no hearts, the gardener faints and wakes at the garden one game hour later with all hearts.
 import { useEffect, useRef, useState } from 'react'
 import type { Struck } from '../mundo/fight'
 import { useFrame } from '@react-three/fiber'
@@ -90,13 +90,13 @@ export interface FaunaGame {
   fx: (Struck & { y: number; t: number })[]
   /** a press of the swing button: with the bat in hand, it swings */
   swing: () => void
-  /** Space: a dodge's dash the way the gardener faces, if it's ready */
+  /** starts a dodge in the direction that the gardener faces, if the dodge is ready */
   dodge: () => void
 }
 
-/** where a fainted gardener wakes: the garden, where a new game starts */
+/** the position in the garden where the gardener wakes after a faint */
 export const WAKE = { x: 0, z: 6 }
-/** how high above the ground (m) the gardener is out of a piñata's reach (a cabin, a deck) */
+/** the height above the ground (m) where no hit lands, for example in a cabin or on a deck */
 const OUT_OF_REACH = 1.5
 
 /** a timid resident's extra want: cover, a tree or a nopal in the garden (decision 103) */
@@ -253,7 +253,6 @@ export function useFaunaGame(o: {
         // (the gardener busy with the bat's own swing: the press is the bat's to remember)
         if (feeding.hand === 'bate' && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
       }
-      // a piñata's move landed: off the hearts, shoved back and staggered, or down in a faint
       sim.onStrike = (s) => {
         const { x, y, z } = gardener.pos
         if (y - feeding.game.ground(x, z) > OUT_OF_REACH) return
@@ -307,7 +306,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
   useFrame((_, dt) => {
     const { partida, pickups, sim, saver, feeding, life, facts, fight, gardener } = game
     const now = clock.day * 24 + clock.hours
-    // hurt piñatas heal over a game day (decision 118), and the gardener's hearts come back by the hour
+    // hurt piñatas heal over a game day (decision 118)
     if (hour.current !== null && now > hour.current) {
       sim.heal((now - hour.current) / 24)
       fight.byTheHour(now - hour.current)

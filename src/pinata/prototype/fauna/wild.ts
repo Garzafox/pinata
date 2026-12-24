@@ -1,8 +1,8 @@
 // PROTOTYPE — one wild piñata: its kind, sex, level and genes, its body (a Mover), what it's doing and why, and the log
 // of its changes of mind that the debug panel shows. It thinks a few times a second (THINK), not every frame. Its level
 // (decision 74) grows its body a tenth a level, baked into its genes when it appears. Hit (hurt.ts), it can be
-// held still a moment by the hit-stop, and dazed. A kind that fights back has a move under way, or one cooling down
-// (moves.ts).
+// held still a moment by the hit-stop, and dazed. A kind that attacks also has its
+// current move and the time before its next move (moves.ts).
 import type { Mover, Point } from './body.ts'
 import type { Brain, Decision, Intent } from './brain.ts'
 import type { Kind, KindKey, Sex } from './kinds.ts'
@@ -33,7 +33,7 @@ export interface Wild extends Mover {
   dazed: number
   /** s left held still by a hit's hit-stop */
   frozen: number
-  /** the move it's making at the gardener (moves.ts), and s before it may start another */
+  /** the current move (moves.ts), and the time before the next move can start (s) */
   move: Doing | null
   moveIn: number
   /** where its group appeared */

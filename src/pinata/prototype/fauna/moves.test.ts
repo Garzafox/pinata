@@ -9,7 +9,6 @@ import { allRound } from './senses.ts'
 import { FaunaSim, type Strike } from './sim.ts'
 
 const meadow: Ground = { walkable: () => true, habitat: () => 'pradera' }
-/** a brain that always confronts */
 const angry: Brain = { key: 'utility', decide: () => ({ intent: 'confront', scores: null, reason: 'test' }) }
 
 function fight(kind: 'gallo' | 'conejo' = 'gallo', x = 1) {

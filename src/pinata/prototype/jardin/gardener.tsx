@@ -12,10 +12,11 @@
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). An act marked `free` lets a tap's goal
 // stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. GardenerState.push moves it that
-// far ahead, and GardenerState.shove carries it over its time, both stopped by what stops its walking. While something carries the gardener (the ride above: a landmark zone's
-// walker) the action's clock still runs, so a one-shot still clears, and its clip shows over the ride's walk or idle
-// (not over a jump); the held item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a
-// press swings it) a tap's goal is dropped.
+// far ahead. GardenerState.shove moves it a set distance in a set time. The obstacles that stop its walk also stop both.
+// While something carries the gardener (the ride above: a landmark zone's walker) the action's clock still runs, so a
+// one-shot still clears, and its clip shows over the ride's walk or idle (not over a jump); the held
+// item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a press swings it) a tap's
+// goal is dropped.
 // LEGS (optional, the park's): a pace over the jardín's, and Shift sprints on the legs' stamina (../mundo/stamina.ts)
 // rather than running freely.
 import { useEffect, useMemo, useRef } from 'react'
@@ -80,7 +81,7 @@ export interface GardenerState {
   act?: { clip: ActClip; t: number; dur: number | null; free?: boolean }
   /** m to move ahead, on top of any walking: read and cleared on the next frame */
   push?: number
-  /** a dodge's dash or a hit's knockback under way, on top of any walking, stopped by what stops its walking */
+  /** the current movement from a dodge or a hit. It adds to the walk, and the same obstacles stop it */
   shove?: Shove | null
   /** a walk key is down or a tap's goal is set */
   wantMove?: boolean

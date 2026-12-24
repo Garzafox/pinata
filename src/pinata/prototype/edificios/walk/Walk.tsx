@@ -118,7 +118,6 @@ export function WalkLayer({
     const down = (e: KeyboardEvent) => {
       if (typing()) return
       walker.key(e.key.toLowerCase(), true)
-      // the park takes Space first for a dodge (the bat in hand), and marks it taken
       if (!active || e.code !== 'Space' || e.defaultPrevented) return
       e.preventDefault()
       if (e.repeat) return

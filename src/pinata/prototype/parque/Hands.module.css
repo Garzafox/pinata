@@ -290,7 +290,6 @@
   transform: scale(0.94);
 }
 
-/* the gardener's hearts over the level bar: a dim heart each, filled red as far as it's whole, the numbers beside */
 .heartRow {
   display: flex;
   gap: 2px;
@@ -330,7 +329,6 @@
   opacity: 0.85;
 }
 
-/* fainted: the screen fades dark while the gardener lies there, and back when they wake */
 .faint {
   position: fixed;
   inset: 0;

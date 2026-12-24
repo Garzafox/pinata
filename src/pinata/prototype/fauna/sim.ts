@@ -4,12 +4,11 @@
 // one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
 // apart where they bump. The gardener's bat hurts it (`hit`, by hurt.ts' rules): a hit-stop holds it a moment, at its
 // daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A dazed one that wakes uncaught flees,
-// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`). A confronting
-// piñata of a kind that fights back starts a move when the gardener comes in range (moves.ts): it winds up facing them,
-// strikes (the spur kick leaping at them), and each landing that meets them is handed to the page (`onStrike`) to take
-// from their hearts; a hit in its wind-up breaks it off, and none starts while the gardener is down, or where the
-// piñatas do not attack (`attacks`, a touch screen). Fauna.tsx draws it; the page hands it the gardener's bag through
-// `spend`.
+// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`).
+// A piñata that confronts the gardener starts a move when the gardener is in range (moves.ts).
+// The simulation sends each hit that lands to the page through `onStrike`. A bat hit in the wind-up stops the move.
+// No move starts while the gardener is down (`down`) or while `attacks` is false.
+// Fauna.tsx draws it; the page hands it the gardener's bag through `spend`.
 import { Areas } from '../mundo/areas.ts'
 import { type Soft, separate } from '../mundo/collide.ts'
 import type { FoodKey } from '../mundo/items.ts'
@@ -84,8 +83,8 @@ export interface HitResult {
   z: number
 }
 
-/** a piñata's move landing on the gardener: its power in hearts (times its strength), how far it knocks them back, and
- * where from */
+/** a hit that lands on the gardener: `power` in hearts (the strength is included), `knock` in m, and `from`, the
+ * position of the piñata */
 export interface Strike {
   id: number
   kind: KindKey
@@ -137,11 +136,11 @@ export class FaunaSim {
   nextFood = 1
   /** a piñata just became tame, by a bite (the page gives experience for it) */
   onTame: (w: Wild) => void = () => {}
-  /** a piñata's move landed on the gardener (the page takes it from their hearts) */
+  /** runs when a hit lands on the gardener. The page removes the hearts */
   onStrike: (s: Strike) => void = () => {}
-  /** the gardener is down (fainted): no move starts, none lands */
+  /** true while the gardener is down after a faint. No move starts and no hit lands */
   down = false
-  /** piñatas start moves at the gardener (the page: ../mundo/guard.ts attacksOn) */
+  /** whether piñatas can start moves. The page sets it from ../mundo/guard.ts attacksOn */
   attacks = true
   /** takes one food from the gardener's bag for a bite from the hand; false if there's none left (the page sets it) */
   spend: (food: FoodKey) => boolean = () => true
@@ -263,8 +262,8 @@ export class FaunaSim {
     this.bump(dt)
   }
 
-  /** a confronting piñata (not tame) starts a move if the gardener is in one of its kind's ranges and it's ready; whether
-   * it did */
+  /** starts a move if the piñata confronts the gardener, is not tame, is ready and is in range. Returns true if a move
+   * starts */
   startMove(w: Wild): boolean {
     if (!this.attacks || this.down || w.intent !== 'confront' || w.trust >= TAME || w.moveIn > 0) return false
     const g = this.gardener
@@ -276,8 +275,8 @@ export class FaunaSim {
     return true
   }
 
-  /** a move goes on: facing the gardener while it winds up, leaping at them through the strike (stopping short of
-   * them), each hit landing at its moment if they're in reach and in front; over, it cools down */
+  /** advances the current move by `dt` s. The piñata turns to the gardener only in the wind-up. A leap stops before it
+   * touches the gardener or enters blocked ground */
   doMove(w: Wild, dt: number) {
     const d = w.move!
     const m = MOVES[d.key]
@@ -479,7 +478,6 @@ export class FaunaSim {
     w.sinceHurt = 0
     w.nextThink = this.now
     this.scared(w, HIT)
-    // a hit in its wind-up breaks off the move it was making
     if (w.move && phaseOf(MOVES[w.move.key], w.move.t) === 'wind') {
       w.moveIn = MOVES[w.move.key].cooldown
       w.move = null

@@ -3,8 +3,8 @@
 // every time; trébol in patches on the open lawns; one blank card and one pouch of seeds (decision 78) an area a day on
 // open ground, and a second pouch in the far areas (level RICH and up: seeds are likelier where the piñatas are harder);
 // and any extra spots the page adds (the plot's nopales' tunas, up on their pads). What's taken stays
-// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. A stack the gardener drops fainting
-// (decision 100) lies where they fell until the next day. Pure data: the view draws `near(...)`.
+// taken until dawn. Shaking a food tree drops up to SHAKE more, once a day. A stack that the gardener drops in a faint
+// (decision 100) stays there until the next day. Pure data: the view draws `near(...)`.
 import { AREA, areaOf } from './areas.ts'
 import { ITEMS, type ItemKey, SEEDS } from './items.ts'
 import { areaLevel } from './levels.ts'
@@ -29,7 +29,7 @@ export interface Pickup {
   y?: number
   /** the tree it fell from, if any */
   tree?: number
-  /** how many lie there (a stack the gardener dropped fainting; absent: one) */
+  /** the number of items in a dropped stack. If absent, there is one item */
   n?: number
 }
 
@@ -84,7 +84,7 @@ export class Pickups {
   today: Pickup[] = []
   taken = new Set<string>()
   shaken = new Set<number>()
-  /** the stacks the gardener dropped today (they lie until the next day) */
+  /** the stacks that the gardener dropped today */
   dropped: Pickup[] = []
   day = -1
 
@@ -174,7 +174,7 @@ export class Pickups {
     return out
   }
 
-  /** `n` of `item` dropped at (x, z) (the gardener fainting with them in hand): lying there until the next day */
+  /** puts a stack of `n` × `item` at (x, z). It stays there until the next day */
   drop(item: ItemKey, n: number, x: number, z: number): Pickup {
     const p: Pickup = { id: `d${this.day}:${this.dropped.length}`, item, n, x, z }
     this.dropped.push(p)

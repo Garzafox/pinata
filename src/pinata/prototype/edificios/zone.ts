@@ -358,7 +358,6 @@ export class LandmarkZone {
     l.act = g.act
     l.push = g.push
     g.push = 0
-    // a cabin carries the gardener: a shove does not wait for the way out
     if (this.rides.riding >= 0) g.shove = null
     l.shove = g.shove
     if (g.act) l.yaw = this.walker.yaw = g.yaw
