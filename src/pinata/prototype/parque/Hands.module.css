@@ -247,7 +247,7 @@
   align-self: center;
 }
 
-/* the bat's swing on a touch screen (held for a smash; a mouse swings it on the page): the right thumb's big target,
+/* the bat's swing on a touch screen (a mouse swings it on the page): the right thumb's big target,
    above the row at the right edge; not shown with a mouse */
 .swing {
   position: fixed;
@@ -330,10 +330,8 @@
   margin: 0;
 }
 
-/* with the bat in hand: how to swing it, and the charge filling under it (gold when full: let go for the smash) */
+/* with the bat in hand: how to swing it */
 .batHint {
-  display: grid;
-  gap: 4px;
   margin: 0;
   padding: 4px 10px 6px;
   border-radius: 10px;
@@ -341,23 +339,4 @@
   color: #f4efe8;
   font: 600 12px system-ui, sans-serif;
   text-align: center;
-}
-
-.charge {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 0.2);
-}
-
-.charge > span {
-  display: block;
-  height: 100%;
-  background: #f0a35e;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.charge > span[data-full='true'] {
-  background: #ffd23f;
 }

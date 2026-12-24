@@ -162,7 +162,7 @@ export function WalkLayer({
       // (not during a hand action: the gardener stands for it)
       const here = isActive ? isActive() : active
       if (here || near) {
-        const on = here && !gardener.act
+        const on = here && (!gardener.act || !!gardener.act.free)
         const n = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil((RUN * speed * (legs?.pace ?? 1) * dt) / MAX_STEP)))
         for (let k = 0; k < n; k++) walker.update(dt / n, speed, on, camera, gardener, stride, legs)
       }

@@ -10,10 +10,12 @@
 // a lower one off an edge), playing the humans' jump clip (../humano/pose.ts JUMP) as it goes. No double jumps.
 // HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
-// in GardenerState.hold is carried in the right hand (the rig's handR bone). While something carries the gardener (the
+// in GardenerState.hold is carried in the right hand (the rig's handR bone). An act marked `free` lets a tap's goal
+// stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. GardenerState.push moves it that far
+// ahead, stopped by what stops its walking. While something carries the gardener (the
 // ride above: a landmark zone's walker) the action's clock still runs, so a one-shot still clears, and its clip shows
 // over the ride's walk or idle (not over a jump); the held item still follows the hand. While GardenerState.noTap is set
-// (the park's bat in hand: a click swings it) a tap's goal is dropped.
+// (the park's bat in hand: a press swings it) a tap's goal is dropped.
 // LEGS (optional, the park's): a pace over the jardín's, and Shift sprints on the legs' stamina (../mundo/stamina.ts)
 // rather than running freely.
 import { useEffect, useMemo, useRef } from 'react'
@@ -39,6 +41,8 @@ const FALL = 1.25
 const LAUNCH = Math.sqrt(2 * GRAVITY * JUMP_RISE)
 /** the fastest it falls (m/s at 1×) */
 const TERMINAL = 18
+/** the longest single move of a push (m) */
+const STRIDE = 0.1
 
 /** a jump under way: the crouch, the flight, the landing */
 export interface Jumping {
@@ -71,7 +75,11 @@ export interface GardenerState {
   air?: Jumping
   /** a hand action under way: it stands still and plays `clip` on the action's clock `t` (s); a one-shot ends at `dur`
    *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it */
-  act?: { clip: ActClip; t: number; dur: number | null }
+  act?: { clip: ActClip; t: number; dur: number | null; free?: boolean }
+  /** m to move ahead this frame, over and above any walking: read and cleared on the next frame */
+  push?: number
+  /** a walk key is down or a tap's goal is set */
+  wantMove?: boolean
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
   hold?: THREE.Object3D | null
   /** taps don't walk it (the page's clicks do something else: swing the bat) */
@@ -163,6 +171,9 @@ export function Gardener({
     const k = keys.current
     const ask = s.wantJump
     s.wantJump = false
+    const push = s.push ?? 0
+    s.push = 0
+    s.wantMove = false
     // what the page put in the hand goes to the hand bone (the rig's bones exist once Dressed has mounted)
     const hand = g.getObjectByName('handR')
     if (hand && held.current !== (s.hold ?? null)) {
@@ -170,6 +181,9 @@ export function Gardener({
       if (s.hold) hand.add(s.hold)
       held.current = s.hold ?? null
     }
+    // a tap's goal is dropped during a hand action that isn't free, and while taps are the page's
+    if ((s.act && !s.act.free) || s.noTap) s.goal = null
+    s.wantMove = active && (!!s.goal || ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].some((c) => k.has(c)))
     if (s.ride) {
       if (s.air) {
         anim.time = s.air.base
@@ -196,9 +210,7 @@ export function Gardener({
       g.rotation.y = s.yaw
       return
     }
-    // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands; nor
-    // while taps are the page's)
-    if (s.act || s.noTap) s.goal = null
+    // keys walk relative to where the camera looks; a tap's goal otherwise (not during a hand action: it stands)
     let mx = 0
     let mz = 0
     if (active && !s.act) {
@@ -220,6 +232,24 @@ export function Gardener({
         }
       }
     }
+    // slide along what's in the way rather than stopping dead (in the air, by the jump's rules); standing somewhere it
+    // couldn't have walked into (put there: a landmark's walker handing it back, a teleport), any step is allowed until
+    // it's out, or it would be stuck there for good
+    const move = (dx: number, dz: number) => {
+      const nx = s.pos.x + dx
+      const nz = s.pos.z + dz
+      const ok = s.air?.phase === 'air' ? (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y) : passable(s.pos.x, s.pos.z) ? passable : () => true
+      if (ok(nx, nz)) s.pos.set(nx, s.pos.y, nz)
+      else if (ok(nx, s.pos.z)) s.pos.x = nx
+      else if (ok(s.pos.x, nz)) s.pos.z = nz
+      else return false
+      return true
+    }
+    // (in short strides, so a slow frame can't carry it through something thin)
+    for (let left = push; left > 1e-6; left -= STRIDE) {
+      const d = Math.min(left, STRIDE)
+      move(Math.cos(s.yaw) * d, -Math.sin(s.yaw) * d)
+    }
     const len = Math.hypot(mx, mz)
     // the legs step every frame on open ground (standing, they get their breath back)
     const gait = legs?.step(dt, len > 1e-4, active && k.has('shift'))
@@ -234,16 +264,7 @@ export function Gardener({
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
       s.yaw += turn * Math.min(1, dt * 10)
       const step = Math.min(pace * dt, s.goal ? len : Infinity)
-      const nx = s.pos.x + (mx / len) * step
-      const nz = s.pos.z + (mz / len) * step
-      // slide along what's in the way rather than stopping dead (in the air, by the jump's rules); standing somewhere it
-      // couldn't have walked into (put there: a landmark's walker handing it back, a teleport), any step is allowed until
-      // it's out, or it would be stuck there for good
-      const ok = flying ? (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y) : passable(s.pos.x, s.pos.z) ? passable : () => true
-      if (ok(nx, nz)) s.pos.set(nx, s.pos.y, nz)
-      else if (ok(nx, s.pos.z)) s.pos.x = nx
-      else if (ok(s.pos.x, nz)) s.pos.z = nz
-      else s.goal = null
+      if (!move((mx / len) * step, (mz / len) * step)) s.goal = null
       anim.clip = 'walk'
       // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
       // (a long skirt) must step faster for the same ground speed, or the feet slide

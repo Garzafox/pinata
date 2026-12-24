@@ -85,7 +85,7 @@ export interface FaunaGame {
   /** strikes landed, waiting for FightFx to show them (where the bat met, and when) */
   fx: (Struck & { y: number; t: number })[]
   /** the swing button down (true) or up (false): with the bat in hand, charging, then swinging */
-  swing: (on: boolean) => void
+  swing: () => void
 }
 
 /** a timid resident's extra want: cover, a tree or a nopal in the garden (decision 103) */
@@ -218,7 +218,6 @@ export function useFaunaGame(o: {
         sim,
         partida,
         life,
-        at: () => gardener.pos,
         where: (id) => where.get(id ?? VISITOR) ?? null,
         // hit, the visitor turns round and walks out from where it stands
         shoo: () => {
@@ -233,8 +232,7 @@ export function useFaunaGame(o: {
         r: rng(partida.day * 101 + 7),
       })
       const golpe = GOLPES.find((g) => g === new URLSearchParams(location.search).get('golpe')?.toUpperCase()) ?? 'A'
-      const swing = (on: boolean) => {
-        if (!on) return void fight.bat.release()
+      const swing = () => {
         // (the gardener busy with the bat's own swing: the press is the bat's to remember)
         if (feeding.hand === 'bate' && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
       }

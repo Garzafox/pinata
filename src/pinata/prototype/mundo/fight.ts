@@ -5,7 +5,7 @@
 // until tomorrow); the day's visitor flees the garden. Every hit starts a hit-stop. Walking over candy picks it up.
 // Pure: the page finds what the bat meets (./bat.ts sweptHits) and draws the rest.
 import { PINATAS, type PinataKey } from '../fauna/pinatas.ts'
-import { HIT_STOP, candyOf } from '../fauna/hurt.ts'
+import { HIT_STOP, WOOD, candyOf } from '../fauna/hurt.ts'
 import type { Rng } from '../fauna/rng.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import { Bat } from './bat.ts'
@@ -29,8 +29,6 @@ export interface FightGame {
   sim: FaunaSim
   partida: Partida
   life: GardenLife
-  /** where the gardener stands (a smash knocks away from there) */
-  at: () => { x: number; z: number }
   /** where a resident or the visitor is (by card id; the visitor as null), if it's drawn */
   where: (id: number | null) => { x: number; z: number } | null
   /** the visitor was hit: it leaves the garden */
@@ -58,7 +56,7 @@ export class Fight {
     const key = t.kind === 'visitor' ? 'v' : `${t.kind[0]}:${t.id}`
     if (this.bat.hit.has(key)) return null
     if (t.kind === 'wild') {
-      const r = g.sim.hit(t.id, this.bat.power(), { smash: this.bat.kind === 'smash', from: g.at() })
+      const r = g.sim.hit(t.id, WOOD)
       if (!r) return null
       this.bat.hit.add(key)
       this.stop = HIT_STOP

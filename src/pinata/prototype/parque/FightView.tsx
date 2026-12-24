@@ -1,17 +1,18 @@
 // PROTOTYPE — the gardener's bat in the park (docs/pinata-logic-and-behaviour.md, part 3: decisions 87, 88, 95, 96,
-// 104 and 107). With the bat in hand the left mouse button swings it (held CHARGE s: a smash) instead of walking — a
-// tap's goal is dropped (not on a phone, where tapping is the only way to walk) and the camera orbits with the right button — and the hands' swing button does the same on a
-// phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in the look ?golpe=A|B|C picks, and during
-// its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and the visitor's
-// body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx). While it charges
-// and winds up, the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest piñata in
-// reach (AIM).
+// 104 and 107). With the bat in hand a press of the left mouse button swings it instead of walking — a tap's goal is
+// dropped (not on a phone, where tapping is the only way to walk) and the camera orbits with the right button — and the
+// hands' swing button does the same on a phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in
+// the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push), a move input cuts its recovery
+// short, and during its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and
+// the visitor's body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
+// Through the wind-up the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest
+// piñata in reach (AIM).
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HITBOX } from '../fauna/hurt'
 import { KINDS } from '../fauna/kinds'
-import { type FightClip, SWING, sweptHits, swingDur } from '../mundo/bat'
+import { type FightClip, SWING, SWING_DUR, stepRoom, sweptHits } from '../mundo/bat'
 import type { Target } from '../mundo/fight'
 import { type FaunaGame, VISITOR } from './faunaGame'
 import { BAT_TIP } from './foodPieces'
@@ -19,33 +20,21 @@ import { BAT_TIP } from './foodPieces'
 /** the bat's hitting length, up the handle from the grip (m): from above the fists to the end of the barrel */
 const FROM = 0.15
 /** aiming: how fast the gardener turns (a share a second), and on a touch screen how near a piñata turns it (m) */
-const AIM = { rate: 16, reach: 2.5 }
+const AIM = { rate: 30, reach: 2.5 }
 
-const isFight = (clip: string): clip is FightClip => /^(charge|swing|smash)[ABC]$/.test(clip)
+const isFight = (clip: string): clip is FightClip => /^swing[ABC]$/.test(clip)
 
 type Orbit = { mouseButtons: { LEFT?: THREE.MOUSE | null; MIDDLE?: THREE.MOUSE | null; RIGHT?: THREE.MOUSE | null } }
 
 export function FightView({ game }: { game: FaunaGame }) {
   const gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as unknown as Orbit | null
-  // the left button swings while the bat is in hand (not a drag that started off the canvas)
+  // the left button swings while the bat is in hand
   useEffect(() => {
     const el = gl.domElement
-    const down = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing(true))
-    const up = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing(false))
-    // losing the window with the button down never sends its pointerup: let go of the swing, or the bat stays charging
-    const release = () => game.swing(false)
-    const hide = () => void (document.hidden && game.swing(false))
+    const down = (e: PointerEvent) => void (e.button === 0 && e.pointerType === 'mouse' && game.swing())
     el.addEventListener('pointerdown', down)
-    addEventListener('pointerup', up)
-    addEventListener('blur', release)
-    document.addEventListener('visibilitychange', hide)
-    return () => {
-      el.removeEventListener('pointerdown', down)
-      removeEventListener('pointerup', up)
-      removeEventListener('blur', release)
-      document.removeEventListener('visibilitychange', hide)
-    }
+    return () => el.removeEventListener('pointerdown', down)
   }, [gl, game])
   // the camera's buttons: the left orbits without the bat, the right with it
   useEffect(
@@ -76,14 +65,19 @@ export function FightView({ game }: { game: FaunaGame }) {
         best = { x, z }
       }
     }
-    for (const w of game.sim.wilds) consider(w.x, w.z)
+    for (const q of bodies(game)) consider(q.x, q.z)
+    return best
+  }
+
+  /** where each piñata that the bat can meet stands */
+  function* bodies(game: FaunaGame) {
+    yield* game.sim.wilds
     for (const r of game.life.residents) {
       const q = game.where.get(r.id)
-      if (q) consider(q.x, q.z)
+      if (q) yield q
     }
     const v = game.where.get(VISITOR)
-    if (game.life.visit && v) consider(v.x, v.z)
-    return best
+    if (game.life.visit && v) yield v
   }
 
   useFrame(({ pointer, camera }, raw) => {
@@ -99,10 +93,11 @@ export function FightView({ game }: { game: FaunaGame }) {
       s.controls = controls
     }
     // the bat put away mid-swing: no swing
-    if (!held && bat.phase !== 'rest') bat.cancel()
+    if (!held) bat.cancel()
     fight.tick(dt, gardener.pos.x, gardener.pos.z)
-    // aiming, while it charges and winds up
-    if (held && (bat.phase === 'charge' || (bat.phase === 'swing' && bat.t < SWING[bat.kind].wind))) {
+    const step = bat.advance()
+    if (gardener.wantMove) bat.finish()
+    if (bat.phase === 'swing' && bat.t < SWING.wind) {
       const to = aim(game, pointer, camera)
       if (to && Math.hypot(to.x - gardener.pos.x, to.z - gardener.pos.z) > 0.3) {
         const want = Math.atan2(-(to.z - gardener.pos.z), to.x - gardener.pos.x)
@@ -110,9 +105,9 @@ export function FightView({ game }: { game: FaunaGame }) {
         gardener.yaw += turn * Math.min(1, dt * AIM.rate)
       }
     }
+    if (step > 0 && bat.phase === 'swing') gardener.push = stepRoom(step, gardener.pos, gardener.yaw, bodies(game))
     // its clip, on the bat's own clock
-    if (bat.phase === 'charge') gardener.act = { clip: `charge${golpe}`, t: bat.t, dur: null }
-    else if (bat.phase === 'swing') gardener.act = { clip: `${bat.kind === 'tap' ? 'swing' : 'smash'}${golpe}`, t: bat.t, dur: swingDur(bat.kind) }
+    if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering }
     else if (gardener.act && isFight(gardener.act.clip)) gardener.act = undefined
     // the swing: the bat's hitting length now, and where it was last frame (the path between is what hits), kept
     // through the wind-up so the strike's first frame sweeps from it

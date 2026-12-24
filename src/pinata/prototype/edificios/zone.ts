@@ -353,9 +353,11 @@ export class LandmarkZone {
   private syncIn(g: GardenerState) {
     const [ox, oy, oz] = this.origin
     const l = this.local
-    if (g.act || g.noTap) g.goal = null
+    if ((g.act && !g.act.free) || g.noTap) g.goal = null
     l.goal = g.goal ? this.goal.set(g.goal.x - ox, g.goal.y - oy, g.goal.z - oz) : null
     l.act = g.act
+    l.push = g.push
+    g.push = 0
     if (g.act) l.yaw = this.walker.yaw = g.yaw
   }
 

@@ -22,9 +22,7 @@ export const hitsToDaze = (body: Body, dazeAt: number, power: number) => Math.ce
 export const BURST = { seen: 60, area: 30 }
 /** what a dazed piñata that wakes uncaught tells its area of the gardener (its news for its kind drops by this) */
 export const WAKE_AREA = 20
-/** a smash's knockback (m) and the stagger it leaves (s), and the hit-stop on every hit (s) */
-export const KNOCK = 1.2
-export const STAGGER = 0.5
+/** the hit-stop on every hit (s) */
 export const HIT_STOP = 0.06
 
 /** candy from a burst, by kind (times its level) */
