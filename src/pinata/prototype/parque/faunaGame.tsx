@@ -30,7 +30,7 @@ import { rng } from '../fauna/rng'
 import { FaunaSim } from '../fauna/sim'
 import { DASH, EAT, PICK, SHAKE, SOW, STAGGER, THROW } from '../humano/pose'
 import { type Facts, readGarden } from '../jardin/facts'
-import type { GardenerState, World as GardenerWorld } from '../jardin/gardener'
+import { type GardenerState, START, type World as GardenerWorld } from '../jardin/gardener'
 import { DWELLERS, allMet } from '../jardin/species'
 import { isPhone } from '../jardin/quality'
 import { PLOT, WATER, inPlot } from '../jardin/terrain'
@@ -95,7 +95,7 @@ export interface FaunaGame {
 }
 
 /** the position in the garden where the gardener wakes after a faint */
-export const WAKE = { x: 0, z: 6 }
+export const WAKE = START
 /** the height above the ground (m) where no hit lands, for example in a cabin or on a deck */
 const OUT_OF_REACH = 1.5
 
@@ -200,8 +200,7 @@ export function useFaunaGame(o: {
         ground: (x, z) => (inField(x, z) ? pp.field.at(x, z) : world.ground(x, z)),
         comedero: comederoOf(pp),
         timings: { pick: PICK, throw: THROW, shake: SHAKE, sow: SOW, eat: EAT },
-        eatClip: `eat${golpe}`,
-        heal: { full: () => fight.guard.hearts >= fight.guard.max, eat: (food) => fight.guard.eat(food) },
+        eating: { clip: `eat${golpe}`, full: () => fight.guard.hearts >= fight.guard.max, eat: (food) => fight.guard.eat(food) },
         garden: { plot: pp.plot, now: () => gardenClock.current },
         residents: {
           near: () => life.residents.flatMap((r) => {
@@ -318,9 +317,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
       gardener.act = undefined
       gardener.shove = null
       gardener.goal = null
-      const later = clock.hours + 1
-      if (later >= 24) clock.day += 1
-      clock.set(later % 24)
+      clock.advance(1)
       fight.wake()
     }
     partida.hearts = fight.guard.hearts < fight.guard.max ? fight.guard.hearts : null

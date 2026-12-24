@@ -303,19 +303,20 @@ function Scene({
     if (k === 'n') setLook((l) => (l === 'photo' ? 'storybook' : 'photo'))
     if (k === 'f') setFly((f) => !f)
   })
+  const spaceDodges = useCallback(() => spaceDoes(game?.feeding.hand ?? null) === 'dodge', [game])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit) return
-      const does = spaceDoes(game?.feeding.hand ?? null)
-      if (does === 'jump' && zones.some((z) => z.inside)) return
+      const dodges = spaceDodges()
+      if (!dodges && zones.some((z) => z.inside)) return
       e.preventDefault()
       if (e.repeat) return
-      if (does === 'dodge') game!.dodge()
+      if (dodges) game!.dodge()
       else gardener.wantJump = true
     }
-    addEventListener('keydown', down, true)
-    return () => removeEventListener('keydown', down, true)
-  }, [fly, edit, zones, gardener, game])
+    addEventListener('keydown', down)
+    return () => removeEventListener('keydown', down)
+  }, [fly, edit, zones, gardener, game, spaceDodges])
   // a tap sends the gardener off, but not while flying (it would set off on landing, for a place tapped from the air)
   // or editing
   const onTap = (p: THREE.Vector3) => void (fly || edit || (gardener.goal = p))
@@ -340,7 +341,7 @@ function Scene({
         {zones.map((z) =>
           z.wake ? (
             <Suspense key={z.id} fallback={null}>
-              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} legs={legs} onPrompt={onPrompt} />
+              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} legs={legs} onPrompt={onPrompt} spaceTaken={spaceDodges} />
             </Suspense>
           ) : null,
         )}

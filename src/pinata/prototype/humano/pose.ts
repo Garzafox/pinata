@@ -790,7 +790,9 @@ const bent = (at: number, rot: Record<string, Euler3>, b: number, lean: number, 
 const flat = (at: number, rot: Record<string, Euler3>, curl: number, y: number): JumpKey => ({ at, rot, curl, y })
 const ease3 = [easeInOut, easeInOut, easeInOut]
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x)
-const LIE = -0.68
+const HIP_HEIGHT = 0.8
+const LYING_THICKNESS = 0.12
+const LIE = LYING_THICKNESS - HIP_HEIGHT
 
 const DODGE_KEYS: Record<Golpe, JumpKey[]> = {
   A: [

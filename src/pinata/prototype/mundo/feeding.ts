@@ -58,9 +58,9 @@ export interface FeedingGame {
   residents?: { near: () => readonly { id: number; x: number; z: number }[]; fold: (id: number) => boolean } | null
   /** experience earned by the hands: a harvest, a catch (levels.ts) */
   xp?: (why: XpWhy) => void
-  /** the hearts of the gardener. `full` tells if they are full. `eat` returns the hearts that a food gives back */
-  heal?: { full: () => boolean; eat: (food: FoodKey) => number } | null
-  eatClip?: BodyClip
+  /** eating (C): its clip in the look of the gardener, whether the hearts are full, and a food eaten (returns the hearts
+   * it gave back) */
+  eating?: { clip: BodyClip; full: () => boolean; eat: (food: FoodKey) => number }
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
 }
@@ -251,8 +251,9 @@ export class Feeding {
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
         const item = pickups.take(p.id)
         if (!item) return
-        const n = addItem(partida.bag, item, p.n ?? 1)
-        if (n < (p.n ?? 1)) pickups.drop(item, p.n! - n, p.x, p.z)
+        const count = p.n ?? 1
+        const n = addItem(partida.bag, item, count)
+        if (n < count) pickups.drop(item, count - n, p.x, p.z)
         this.say(`Picked up ${n > 1 ? `${n} ` : ''}${ITEM_INFO[item].name.toLowerCase()}`)
         const from = { x: p.x, y: this.game.ground(p.x, p.z) + (p.y ?? 0), z: p.z }
         this.fly(item, hop(from, this.handAt()))
@@ -355,14 +356,14 @@ export class Feeding {
   /** C: eats the food in hand (decision 100). The hearts come back at the bite. Full hearts prevent it */
   eat(): void {
     if (this.busy) return
-    const { partida, timings, heal } = this.game
+    const { partida, timings, eating } = this.game
     const hand = this.hand
-    if (!heal || !timings.eat) return
+    if (!eating || !timings.eat) return
     if (!hand || !isFood(hand) || partida.bag[hand] < 1) return this.say('Hold a food to eat')
-    if (heal.full()) return this.say('Your hearts are full')
-    this.act(this.game.eatClip ?? 'pick', timings.eat.end, timings.eat.bite, () => {
+    if (eating.full()) return this.say('Your hearts are full')
+    this.act(eating.clip, timings.eat.end, timings.eat.bite, () => {
       if (!takeItem(partida.bag, hand)) return
-      const got = heal.eat(hand)
+      const got = eating.eat(hand)
       this.say(`Ate ${ITEM_INFO[hand].name.toLowerCase()}: +${got} ♥`)
       this.hand = handOf(partida.bag, hand)
       this.sync()

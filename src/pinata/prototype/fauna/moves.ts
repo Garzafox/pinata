@@ -12,8 +12,6 @@ export type MovePhase = 'wind' | 'strike' | 'recover'
 
 export interface Move {
   key: MoveKey
-  /** a short name for display */
-  name: string
   /** the duration of each phase (s) */
   wind: number
   strike: number
@@ -40,7 +38,6 @@ export interface Move {
 export const MOVES: Record<MoveKey, Move> = {
   peck: {
     key: 'peck',
-    name: 'peck flurry',
     wind: 0.45,
     strike: 0.6,
     recover: 0.6,
@@ -56,7 +53,6 @@ export const MOVES: Record<MoveKey, Move> = {
   },
   spur: {
     key: 'spur',
-    name: 'spur kick',
     wind: 0.6,
     strike: 0.25,
     recover: 0.8,

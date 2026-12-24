@@ -422,8 +422,7 @@ test('C eats the food in hand at the bite, hearts back; not with full hearts, no
   const heart = { n: 2, max: 3 }
   const { f, partida } = game({
     timings: { ...TIMINGS, eat: { bite: 0.45, end: 0.9 } },
-    eatClip: 'eatA',
-    heal: { full: () => heart.n >= heart.max, eat: (food) => (healed.push(food), (heart.n += 1), 1) },
+    eating: { clip: 'eatA', full: () => heart.n >= heart.max, eat: (food) => (healed.push(food), (heart.n += 1), 1) },
   })
   addItem(partida.bag, 'maiz', 2)
   f.choose('carta')

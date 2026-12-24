@@ -90,7 +90,9 @@ export interface GardenerState {
   /** taps don't walk it (the page's clicks do something else: swing the bat) */
   noTap?: boolean
 }
-export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(0, 0, 6), goal: null, yaw: Math.PI / 2 })
+/** where a new game starts, in the garden */
+export const START = { x: 0, z: 6 }
+export const newGardener = (): GardenerState => ({ pos: new THREE.Vector3(START.x, 0, START.z), goal: null, yaw: Math.PI / 2 })
 
 /** the world past the plot, when the page has one (the park, ../parque): its ground's height, and where you may walk.
  * Without it, the jardín's hills, 60 m out. */
