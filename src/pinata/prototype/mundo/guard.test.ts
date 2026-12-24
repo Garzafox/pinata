@@ -55,11 +55,11 @@ test('a new level grows the hearts', () => {
   assert.deepEqual([g.max, g.hearts], [3, 3])
 })
 
-test('on a touch screen the piñatas do not attack until the phone controls turn them on', () => {
-  assert.equal(TOUCH_FIGHT, false)
+test('the piñatas attack on a touch screen too, now that it has a dodge', () => {
+  assert.equal(TOUCH_FIGHT, true)
   assert.equal(attacksOn(false), true)
-  assert.equal(attacksOn(true), false)
-  assert.equal(attacksOn(true, true), true)
+  assert.equal(attacksOn(true), true)
+  assert.equal(attacksOn(true, false), false)
 })
 
 test('Space dodges with the bat in the hand, and jumps with anything else or nothing', () => {

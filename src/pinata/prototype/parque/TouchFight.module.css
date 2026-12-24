@@ -1,10 +1,9 @@
-/* PROTOTYPE — a phone's fight controls (TouchFight.tsx): the joystick bottom left above the day panel and the hands' row,
-   and the dodge and eat buttons above the swing button (Hands.module.css: right 16px, bottom 200px, 64px). Not shown
-   with a mouse. */
+/* PROTOTYPE — a phone's fight controls (TouchFight.tsx): the joystick at the bottom left, and the dodge and eat buttons
+   near the swing button (Hands.module.css). Not shown with a mouse. */
 .stick {
   position: fixed;
   left: 12px;
-  bottom: 208px;
+  bottom: 276px;
   z-index: 13;
   display: none;
   width: 112px;
@@ -68,7 +67,6 @@
   }
 }
 
-/* a phone on its side is too low for the column: the buttons go left of the swing, and the joystick comes down */
 @media (max-height: 560px) {
   .stick {
     bottom: 150px;

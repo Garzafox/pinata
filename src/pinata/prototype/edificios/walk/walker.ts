@@ -1,18 +1,21 @@
 // PROTOTYPE — walk mode's character: a kinematic capsule run by Rapier's KinematicCharacterController among the
 // blueprint's fixed colliders (./colliders.ts), driving the gardener as a puppet (GardenerState.ride: its walk, idle or
-// jump clip). It owns the movement: the keys, relative to the camera (Shift runs), at the speed slider's pace; gravity;
+// jump clip). It owns the movement: the keys or the joystick (../../mundo/stick.ts), relative to the
+// camera (Shift or a full push runs), at the speed slider's pace; gravity;
 // the jump (a crouch, about JUMP_RISE of rise, air control, timed by √speed like the gardener's own); falling off an
 // unrailed edge. The controller slides it along walls, steps it up small steps (AUTOSTEP) and snaps it down them
 // (SNAP), and climbs slopes up to MAX_SLOPE; on a flight it follows the ramp (the stair assist: the flight's rise is
 // added to the stride, at the pace along the treads), whatever the flight's pitch. The ride cabins are colliders too,
 // moved each frame; while a ride carries the gardener the controller rests and the capsule just follows it. Given the
-// page's legs (the park's: ../../mundo/stamina.ts), it walks at their pace and Shift sprints on their stamina.
+// page's legs (the park's: ../../mundo/stamina.ts), it walks at their pace, and Shift or a full push sprints
+// on their stamina.
 import * as THREE from 'three'
 import type { RapierContext } from '@react-three/rapier'
 import type { GardenerState } from '../../jardin/gardener'
 import { JUMP } from '../../humano/pose'
 import { shoveStep } from '../../mundo/guard'
 import type { Legs } from '../../mundo/stamina'
+import { sprints, walkAxes } from '../../mundo/stick'
 import type { V2, V3 } from '../kit/parts'
 import type { ColliderSpec, Room, StairSpan, WalkColliders } from './colliders'
 
@@ -435,8 +438,7 @@ export class Walker {
     let goalLeft = Infinity
     const keys = this.keys
     if (active) {
-      const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0)
-      const r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+      const { f, r } = walkAxes(keys, g.stick)
       if (f || r) {
         camera.getWorldDirection(this.fwd)
         this.fwd.y = 0
@@ -465,8 +467,8 @@ export class Walker {
     }
     const moving = mx !== 0 || mz !== 0
     // (only the walker that has the gardener steps its legs: every woken zone's runs each frame)
-    const gait = legs && (active ? legs.step(dt, moving, keys.has('shift')) : legs.pace)
-    const pace = (gait === undefined ? (keys.has('shift') ? RUN : WALK) : WALK * gait) * speed
+    const gait = legs && (active ? legs.step(dt, moving, sprints(keys, g.stick)) : legs.pace)
+    const pace = (gait === undefined ? (sprints(keys, g.stick) ? RUN : WALK) : WALK * gait) * speed
     if (moving) {
       let turn = Math.atan2(-mz, mx) - this.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))

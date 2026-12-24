@@ -8,6 +8,7 @@ export const STICK_DEAD = 0.15
 /** a push past this share of the way counts as held Shift: the legs sprint */
 export const STICK_RUN = 0.9
 
+/** a push of the joystick: x to the right, y forward, its length at most 1 */
 export interface Stick {
   x: number
   y: number
@@ -28,4 +29,17 @@ export function stickFrom(dx: number, dy: number): Stick | null {
   return Math.hypot(x, y) < STICK_DEAD ? null : { x, y }
 }
 
+/** whether the push is far enough to sprint */
 export const stickRuns = (stick: Stick | null | undefined) => !!stick && Math.hypot(stick.x, stick.y) > STICK_RUN
+
+/** the walk's forward and right, from the walk keys held (lower-case `KeyboardEvent.key`) and the joystick together */
+export function walkAxes(keys: ReadonlySet<string>, stick?: Stick | null): { f: number; r: number } {
+  const held = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0)
+  return {
+    f: held('w', 'arrowup') - held('s', 'arrowdown') + (stick?.y ?? 0),
+    r: held('d', 'arrowright') - held('a', 'arrowleft') + (stick?.x ?? 0),
+  }
+}
+
+/** whether Shift or the joystick asks for a sprint */
+export const sprints = (keys: ReadonlySet<string>, stick?: Stick | null) => keys.has('shift') || stickRuns(stick)

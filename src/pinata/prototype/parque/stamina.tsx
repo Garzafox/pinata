@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Legs } from '../mundo/stamina'
+import { usePress } from './press'
 import s from './Park.module.css'
 
 /** the ring's place: this far over the gardener's feet (m), and this far right of its head (px) */
@@ -40,17 +41,12 @@ export function StaminaRing({ out }: { out: React.RefObject<HTMLDivElement | nul
 /** on a touch screen, the sprint: toggled on, it sprints whenever it walks, until it's winded */
 export function SprintButton({ legs }: { legs: Legs }) {
   const [on, setOn] = useState(legs.latch)
+  const press = usePress(() => {
+    legs.latch = !legs.latch
+    setOn(legs.latch)
+  })
   return (
-    <button
-      type="button"
-      className={s.sprint}
-      aria-pressed={on}
-      aria-label="Sprint"
-      onClick={() => {
-        legs.latch = !legs.latch
-        setOn(legs.latch)
-      }}
-    >
+    <button ref={press} type="button" className={s.sprint} aria-pressed={on} aria-label="Sprint">
       🏃
     </button>
   )

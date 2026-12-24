@@ -20,8 +20,8 @@ export const REGEN_AFTER = 10
 /** the hearts that each food gives back (decision 100) */
 export const HEAL: Record<FoodKey, number> = { zanahoria: 0.5, maiz: 1, tuna: 0.5, trebol: 0.25, bellota: 0.25, semillas: 0.25 }
 
-/** whether piñatas attack on a touch screen. The phone has no dodge control yet */
-export const TOUCH_FIGHT = false
+/** whether piñatas attack on a touch screen */
+export const TOUCH_FIGHT = true
 
 /** whether piñatas can start moves. `coarse` is true on a touch screen */
 export const attacksOn = (coarse: boolean, touchFight = TOUCH_FIGHT) => !coarse || touchFight

@@ -1,6 +1,6 @@
 // PROTOTYPE — the gardener's bat in the park (docs/pinata-logic-and-behaviour.md, part 3: decisions 87, 88, 95, 96,
 // 104 and 107). With the bat in hand a press of the left mouse button swings it instead of walking — a tap's goal is
-// dropped (not on a phone, where tapping is the only way to walk) and the camera orbits with the right button — and the
+// dropped (on a phone the joystick walks, and taps do not) and the camera orbits with the right button — and the
 // hands' swing button does the same on a phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in
 // the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push), a move input cuts its recovery
 // short, and during its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and
@@ -43,7 +43,6 @@ export function FightView({ game }: { game: FaunaGame }) {
     },
     [controls, game],
   )
-  // a phone has no other way to walk: tap-to-walk stays there, with the bat too (a fine pointer is a mouse)
   const touch = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
   const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null, ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0)), at: new THREE.Vector3() }), [])
 
@@ -83,7 +82,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     const { fight, feeding, gardener, sim, life, where, golpe } = game
     const bat = fight.bat
     const held = feeding.hand === 'bate'
-    gardener.noTap = held && !touch
+    gardener.noTap = held
     // the camera's buttons follow the bat, and the controls when they come or change (only remembered once they exist)
     if (controls && (held !== s.held || controls !== s.controls)) {
       controls.mouseButtons = held ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }

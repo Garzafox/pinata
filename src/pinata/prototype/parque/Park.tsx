@@ -4,7 +4,8 @@
 // shore map (groundMaterial.ts), the sky and the mountains at their real bearings, and
 // the perf panel (P). The sky and light are the game's time of day (../cielo: the sun by day, the moon by night, the
 // mountains shaded with it), set from the panel bottom left (dayPanel.tsx) with the gardener's pace; ?bench=1 runs
-// at noon unless ?time= says otherwise. T runs dusk or dawn, N switches the night look (photo / storybook).
+// at noon unless ?time= says otherwise. T runs dusk or dawn, N switches the night look (photo / storybook). A click on
+// the ground walks the gardener there; on a phone a joystick walks it instead (TouchFight.tsx).
 // The finished landmarks (Horno 3) stand on their heroes' footprints (load.ts), near and far versions swapped by distance
 // (../edificios/Landmark.tsx), lit at night; round each one a zone (../edificios/zone.ts) hands the gardener to Rapier's
 // walker (stairs, rides, rails, Space jumps), whose physics loads only once the gardener first comes near.
@@ -50,6 +51,8 @@ import { FaunaGameLoop, useFaunaGame } from './faunaGame'
 import { GardenDwellers } from './GardenLife'
 import { FlyCam } from './fly'
 import { Hands } from './Hands'
+import { TouchStick } from './TouchFight'
+import type { Stick } from '../mundo/stick'
 import { ParkGrass } from './parkGrass'
 import { PickupsView } from './PickupsView'
 import { PARK_TOOLS, PlotView, atGarden, useParkPlot } from './plot'
@@ -317,9 +320,10 @@ function Scene({
     addEventListener('keydown', down)
     return () => removeEventListener('keydown', down)
   }, [fly, edit, zones, gardener, game, spaceDodges])
-  // a tap sends the gardener off, but not while flying (it would set off on landing, for a place tapped from the air)
-  // or editing
-  const onTap = (p: THREE.Vector3) => void (fly || edit || (gardener.goal = p))
+  const phone = useMemo(isPhone, [])
+  const tapWalks = !fly && !edit && !phone
+  const onTap = (p: THREE.Vector3) => void (tapWalks && (gardener.goal = p))
+  const onStick = useCallback((stick: Stick | null) => void (gardener.stick = stick), [gardener])
   const perf = usePerf()
   const quality = useMemo(defaultQuality, [])
   const where = useRef<HTMLParagraphElement>(null)
@@ -379,7 +383,7 @@ function Scene({
       </Canvas>
       <div className={s.hud}>
         <strong>Parque Fundidora · escala real</strong>
-        <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : 'Tap the ground or WASD to walk (shift sprints till it tires) · Space jumps (with the bat: dodges) · F: fly over the park · P: perf'}</p>
+        <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : phone ? 'The joystick walks (push to the rim to sprint) · drag to turn the camera' : 'Click the ground or WASD to walk (shift sprints till it tires) · Space jumps (with the bat: dodges) · F: fly over the park · P: perf'}</p>
         <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
         <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
         <p className={s.hint}>
@@ -396,6 +400,7 @@ function Scene({
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}
       {!fly && !bench && <StaminaRing out={staminaRing} />}
       {!fly && !bench && !edit && <SprintButton legs={legs} />}
+      {!fly && !bench && !edit && <TouchStick onStick={onStick} />}
       <PerfPanel perf={perf} />
       {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} />}
       {game && !bench && (

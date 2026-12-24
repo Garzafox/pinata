@@ -175,12 +175,10 @@
   --track: rgb(244 170 170 / 0.75);
 }
 
-/* the sprint on a touch screen (no Shift there): a toggle at the right edge, above the bat's swing button; not shown
-   with a mouse */
 .sprint {
   position: fixed;
   right: 20px;
-  bottom: 276px;
+  bottom: 412px;
   z-index: 13;
   display: none;
   width: 56px;
@@ -202,5 +200,11 @@
 @media (pointer: coarse) {
   .sprint {
     display: block;
+  }
+}
+
+@media (max-height: 560px) {
+  .sprint {
+    bottom: 276px;
   }
 }

@@ -525,6 +525,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 97. **Phone controls:** a **joystick on the left**, and on the right **swing** (on the press), **dodge**, **E** and
     the **bat/hand swap**; Q, R and G stay on the chip. Tap-to-walk goes on phones, and a second finger's drag orbits.
     Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
+    Built 2026-12-23: the right side also has **eat**, and R and G stay beside the chip. A push of the joystick past
+    0.9 of the way sprints, as Shift does.
 98. **The gallo's work comes in three plans** (decision 115); the shared kit is built first, on the gallo with the clips
     he already has, and his new clips land once they're picked. The papelería comes at the end of the gallo's work.
 99. **Candy from a burst** is the kind's base (conejo 3, gallo 5, venado 8) × its level, give or take a little. It
@@ -556,8 +558,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      stamina. Being hit knocks you back (by the move), drops what you held (never the bat), and gives 0.6 s when you
      can't be hit again, so a peck flurry can't chain you.
      Decided 2026-12-23: the dodge does not use the sprint stamina. It ends the recovery of a swing, but not the wind-up
-     or the strike. A bat hit during the wind-up of a piñata breaks its move (the smash does not exist). On a touch
-     screen the gallo does not attack until the phone controls are built.
+     or the strike. A bat hit during the wind-up of a piñata breaks its move (the smash does not exist). The gallo
+     attacks on a touch screen too, because the phone controls are built.
 107. **The gardener's fight clips are picked from A/B/C variants** on `/prototype/humano`, like the pick, throw and
      shake (decision 116 lists them).
 108. **Before his new clips, the gallo stands in with his own:** the peck flurry is his `eat` peck played quickly
@@ -624,13 +626,13 @@ then), the day's visitor hit is sent off, and a timid resident wants cover (a tr
 heal over a game day. The choices made while planning (the user's to change): (1) Gallo 1 is two plans, this one 1a (you
 against him) and 1b (him fighting back); (2) the bat's looks are picked in the park with `?golpe=`, not on `/prototype/humano`;
 (3) the venado's toughness goes from 1.2 to 0.95 so decision 112's ladder holds; (4) X is the quick swap, 🏏 swaps and 💥
-swings on a touch screen, and tap-to-walk stays on phones until 1b's joystick; (5) hitting the day's visitor sends it off;
+swings on a touch screen, and tap-to-walk stayed on phones until 1b's joystick; (5) hitting the day's visitor sends it off;
 (6) a timid resident's extra want is cover; (7) burst candy lies about for 90 s, a hit shows a squash, the hit-stop and
 scraps with no colour flash, and a dazed piñata has three paper stars; (8) candy is counted beside the level bar (the
 hearts join it in 1b). Fixed in the rounds of review: a piñata at or under its daze line and not dazed is dazed by the next
 surviving hit; beatings stick (a happy dawn no longer clears the unhappy days of a resident beaten that day); a strike
 lands whole or not at all (on a target that isn't there it changes nothing, and the hit-stop and the once-a-swing mark
-come only with a real strike). Fixed after the whole-plan review: only the first hit in a day counts a resident's unhappy day (so a beaten resident is warned, not lost overnight; the third still folds it), tap-to-walk works on a phone with the bat in hand, the bat's first strike frame sweeps from the wind-up, and the candy shows in the bag's tab too.
+come only with a real strike). Fixed after the whole-plan review: only the first hit in a day counts a resident's unhappy day (so a beaten resident is warned, not lost overnight; the third still folds it), tap-to-walk worked on a phone with the bat in hand (until the joystick), the bat's first strike frame sweeps from the wind-up, and the candy shows in the bag's tab too.
 
 **Seen in the browser (127.0.0.1, `?fauna=1`), before the change of 2026-12-23:** X took the bat in hand (the chip read "Bate ×1", the sim's hand `bat`); a left click played `chargeA` then `swingA`
 and left the gardener's goal null, held 0.6 s it played `chargeA` then `smashA`, and the right button's drag turned the camera (the
@@ -647,7 +649,7 @@ Not seen: the squash and the hit-stop by eye (the hit-stop's frames go by too fa
 side, where their poses differ little; the right drag only as synthetic pointer events; and the console reader showed no
 errors but may not have caught the page's load.
 
-**Built (part 3, Gallo 1b):** the gallo fights back on desktop. The design is in
+**Built (part 3, Gallo 1b):** the gallo fights back. The design is in
 [`superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-fights-back.md).
 
 - A confronting gallo starts a move when the gardener is in range. The peck flurry is three pecks of ½ heart from up to
@@ -660,13 +662,24 @@ errors but may not have caught the page's load.
 - With no hearts the gardener faints and leaves the stack in the hand (never the bat). The gardener wakes at the garden
   one game hour later, with all hearts. The stack lies there until the next day.
 - The dodge, hit, faint and eat clips have three looks (`?golpe=A|B|C`).
-- The phone controls (joystick, dodge and eat buttons) are a separate piece of work.
+- On a phone, a joystick at the bottom left walks the gardener, also inside a landmark's zone. A push past 0.9 of the
+  way sprints on the legs' stamina. A tap on the ground does not walk.
+- 🌀 (dodge) and 😋 (eat, only with food in the hand) are above 💥. 🏃 is above them. On a screen 560 px high or less,
+  🌀 and 😋 are left of 💥.
+- 🏃, 💥, 🌀, 😋, 🏏, E, R and G press while another finger holds the joystick. A second finger on the ground turns the
+  camera. The chip and ? do not respond until the joystick is released.
 
 **Seen in the browser (2026-12-23, headless Chrome, 1280×800, `?fauna=1`):** a peck flurry showed the "!", staggered the
 gardener and took 0.57 of 3 hearts. A spur kick from 2.2 m took 1.14 hearts. Without the bat, Space jumped. With the bat,
 Space dashed 3 m and the peck did not land. C ate a maíz and gave 1 heart. With no hearts the gardener lay down, the
 screen faded, 4 maíz stayed on the ground, and the gardener woke at the garden one hour later with 3 hearts. On a
 375×812 touch screen the piñatas did not attack. The levels 2 and 3 gallos of the check hit harder than 0.5 and 1 heart.
+
+**Seen on touch (2026-12-23, headless Chrome, 375×812 with touch, `?fauna=1`):** a tap on the ground did not walk. The
+joystick walked, and a push to the rim sprinted. With the joystick held, a second finger used 🏏, 🏃, 💥, 🌀, E, R, G
+and 😋 (a maíz gave 1 heart). A gallo pecked and took 0.54 of 3 hearts. With a finger still on the ground, a second
+finger that moved on the joystick did not turn the camera (the same move on the chip turned it 14°). Not seen: a real
+phone.
 
 ## 3. Later: alebrijes the player breeds
 

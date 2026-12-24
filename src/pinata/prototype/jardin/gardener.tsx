@@ -1,9 +1,10 @@
 // PROTOTYPE — the gardener: who you are when exploring (in edit mode you're the cursor instead). Dressed in the
 // outfit made in the Vestidor (../vestidor), held by the page (Garden) and passed down, so it can re-dress the
 // gardener the moment the Vestidor closes. Tap or click the ground to walk there;
-// on a keyboard WASD / the arrows walk too, relative to the camera (shift runs). It keeps out of the water and off the
-// pieces, and to the park round the plot (60 m out, or wherever the page's `world` allows). The camera follows it: whatever angle and distance you've orbited
-// to, it keeps them as the gardener moves.
+// on a keyboard WASD / the arrows walk too, relative to the camera (shift runs), and so does a joystick's push
+// (GardenerState.stick, ../mundo/stick.ts: the park's on a phone, where taps don't walk). It keeps out of the water
+// and off the pieces, and to the park round the plot (60 m out, or wherever the page's `world` allows). The camera
+// follows it: whatever angle and distance you've orbited to, it keeps them as the gardener moves.
 // JUMPING (optional, the `jump` prop; the edificios stage's walk mode): the page asks for a jump through
 // GardenerState.wantJump. From the ground, it crouches, springs up about JUMP_RISE and comes down under gravity, steered
 // in the air as on the ground; it lands on whatever floor the world's `air` gives under it (a ledge it has cleared, or
@@ -17,7 +18,7 @@
 // one-shot still clears, and its clip shows over the ride's walk or idle (not over a jump); the held
 // item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a press swings it) a tap's
 // goal is dropped.
-// LEGS (optional, the park's): a pace over the jardín's, and Shift sprints on the legs' stamina (../mundo/stamina.ts)
+// LEGS (optional, the park's): a pace over the jardín's, and Shift or a full push sprints on the legs' stamina (../mundo/stamina.ts)
 // rather than running freely.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -27,6 +28,7 @@ import type { ActClip } from '../mundo/feeding'
 import type { Legs } from '../mundo/stamina'
 import { JUMP } from '../humano/pose'
 import { type Shove, shoveStep } from '../mundo/guard'
+import { type Stick, sprints, walkAxes } from '../mundo/stick'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
@@ -83,7 +85,9 @@ export interface GardenerState {
   push?: number
   /** the current movement from a dodge or a hit. It adds to the walk, and the same obstacles stop it */
   shove?: Shove | null
-  /** a walk key is down or a tap's goal is set */
+  /** a joystick's push; null or absent: none */
+  stick?: Stick | null
+  /** a walk key is down, the joystick is pushed or a tap's goal is set */
   wantMove?: boolean
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
   hold?: THREE.Object3D | null
@@ -188,7 +192,7 @@ export function Gardener({
       held.current = s.hold ?? null
     }
     if ((s.act && !s.act.free) || s.noTap) s.goal = null
-    s.wantMove = active && (!!s.goal || ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].some((c) => k.has(c)))
+    s.wantMove = active && (!!s.goal || !!s.stick || ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].some((c) => k.has(c)))
     if (s.ride) {
       if (s.air) {
         anim.time = s.air.base
@@ -218,8 +222,7 @@ export function Gardener({
     let mx = 0
     let mz = 0
     if (active && !s.act) {
-      const f = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0)
-      const r = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0)
+      const { f, r } = walkAxes(k, s.stick)
       if (f || r) {
         camera.getWorldDirection(fwd)
         fwd.y = 0
@@ -261,13 +264,14 @@ export function Gardener({
     }
     const len = Math.hypot(mx, mz)
     // the legs step every frame on open ground (standing, they get their breath back)
-    const gait = legs?.step(dt, len > 1e-4, active && k.has('shift'))
+    const sprint = sprints(k, s.stick)
+    const gait = legs?.step(dt, len > 1e-4, active && sprint)
     // a jump: asked for on the ground (or as the last one lands), never in the air
     if (jump && ask && active && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
     const a = jump ? s.air : undefined
     const flying = a?.phase === 'air'
     if (len > 1e-4) {
-      const pace = (gait === undefined ? (k.has('shift') ? RUN : WALK) : WALK * gait) * speed
+      const pace = (gait === undefined ? (sprint ? RUN : WALK) : WALK * gait) * speed
       const want = Math.atan2(-mz, mx)
       let turn = want - s.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
