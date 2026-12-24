@@ -1,7 +1,7 @@
 // PROTOTYPE — the game being played (docs/pinata-logic-and-behaviour.md, decisions 36–45): the gardener's bag, the deck
 // of caught piñatas, what each area thinks of them, the remembered piñatas, the day, today's pickups and the garden
 // (decision 56: kept raw here, checked and laid down by the page, which knows its ground) — loaded from the Store when
-// the park opens and handed to the Saver as they change; the gardener's experience and candy ride in the meta. A new day
+// the park opens and handed to the Saver as they change; the gardener's experience, candy and hearts ride in the meta. A new day
 // fades the areas, puts the pickups back, clears the food left on the ground and makes the remembered piñatas whole.
 import { type Card, normalizeDeck, normalizeGenes } from '../fauna/deck.ts'
 import { KINDS } from '../fauna/kinds.ts'
@@ -37,6 +37,8 @@ export interface Meta {
   xp?: number
   /** the gardener's candy (from bursts, decision 99) */
   candy?: number
+  /** the gardener's hearts (decision 100; absent: full) */
+  hearts?: number
 }
 
 /** the hour a new game starts at */
@@ -79,6 +81,8 @@ export class Partida {
   readonly progress = new Progress()
   /** the gardener's candy */
   candy = 0
+  /** the gardener's hearts as saved (null: full; the page keeps them within its level's most) */
+  hearts: number | null = null
 
   /** reads the save; a missing or older one leaves a new game */
   async load(store: Store) {
@@ -88,6 +92,7 @@ export class Partida {
     this.hours = num(meta.hours) ? ((meta.hours % 24) + 24) % 24 : START_HOURS
     this.progress.xp = num(meta.xp) ? Math.max(0, Math.floor(meta.xp)) : 0
     this.candy = num(meta.candy) ? Math.max(0, Math.floor(meta.candy)) : 0
+    this.hearts = num(meta.hearts) && meta.hearts > 0 ? meta.hearts : null
     this.bag = normalizeBag(await store.get('bag'))
     this.deck = normalizeDeck(await store.get('deck'))
     this.areas.load(await store.get('areas'))
@@ -103,7 +108,7 @@ export class Partida {
 
   /** hands every part to the saver (written with its next batch) */
   save(saver: Saver, now: { hours: number; pickups: Pickups; sim: FaunaSim | null; garden?: GardenSave }) {
-    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1), xp: this.progress.xp, candy: this.candy } satisfies Meta)
+    saver.put('meta', { version: SAVE_VERSION, day: this.day, hours: now.hours, nextId: Math.max(this.nextId, now.sim?.population.nextId ?? 1), xp: this.progress.xp, candy: this.candy, ...(this.hearts === null ? {} : { hearts: this.hearts }) } satisfies Meta)
     saver.put('bag', this.bag)
     saver.put('deck', this.deck)
     saver.put('areas', this.areas.toJSON())
@@ -144,5 +149,6 @@ export class Partida {
     this.garden = null
     this.progress.xp = 0
     this.candy = 0
+    this.hearts = null
   }
 }

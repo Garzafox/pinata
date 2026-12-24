@@ -31,6 +31,7 @@ test('everything saved comes back', async () => {
   p.day = 3
   p.progress.xp = 235
   p.candy = 17
+  p.hearts = 2.5
   const sim = new FaunaSim({ ground: meadow, kinds: Object.values(KINDS), cap: 0, seed: 1, brain: utilityBrain, perception: allRound, areas: p.areas })
   const w = sim.population.add(KINDS.conejo, { x: 30, z: 0 })
   sim.tick(1 / 60, 0, 0)
@@ -53,6 +54,7 @@ test('everything saved comes back', async () => {
   assert.equal(q.progress.xp, 235)
   assert.equal(q.progress.level, 2)
   assert.equal(q.candy, 17)
+  assert.equal(q.hearts, 2.5)
   assert.equal(q.bag.bate, 1)
   assert.equal(q.areas.get('conejo', 5, 5), 40)
   assert.equal(q.remembered.length, 1)
@@ -164,5 +166,6 @@ test('a save from before the bat and candy gets the wooden bat and no candy; a r
   assert.equal(p.bag.bate, 1)
   assert.equal(p.bag.maiz, 4)
   assert.equal(p.candy, 0)
+  assert.equal(p.hearts, null)
   assert.deepEqual(p.remembered.map((m) => m.hp), [undefined, 12])
 })

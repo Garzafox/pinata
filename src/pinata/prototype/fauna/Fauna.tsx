@@ -3,7 +3,8 @@
 // model (models.tsx) set on the ground where its body is, playing its body state's clip. Tapping one selects it for the
 // debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
 // its trust while you hold food near it or it's selected (decision 53), and a health bar while it's in a fight, marked
-// at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head.
+// at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head;
+// winding up a move at the gardener, a red "!" bounces over it, and each phase of the move plays its clip.
 // The pickups and the food on the ground are ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
@@ -16,6 +17,7 @@ import type { Intent } from './brain.ts'
 import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
 import { WildModel } from './models'
+import { MOVES, phaseOf } from './moves.ts'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
@@ -114,6 +116,34 @@ function starShape(r: number) {
 }
 const STAR = starShape(0.07)
 const STAR_PAPER = new THREE.MeshStandardMaterial({ color: '#f2c94c', emissive: '#6b4f00', side: THREE.DoubleSide, roughness: 0.8 })
+
+/** a red paper "!" over a piñata winding up a move at the gardener: the wind-up you can read (decision 21) */
+const BANG = (() => {
+  const stroke = new THREE.BoxGeometry(0.05, 0.2, 0.02)
+  stroke.translate(0, 0.16, 0)
+  const dot = new THREE.BoxGeometry(0.05, 0.05, 0.02)
+  return { stroke, dot, paper: new THREE.MeshStandardMaterial({ color: '#e5484d', emissive: '#5a0d10', side: THREE.DoubleSide, roughness: 0.8 }) }
+})()
+
+function Bang({ wild, at }: { wild: Wild; at: number }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(({ camera, clock }) => {
+    const b = g.current
+    if (!b) return
+    const m = wild.move
+    b.visible = !!m && phaseOf(MOVES[m.key], m.t) === 'wind'
+    if (!b.visible) return
+    // facing the camera, and bouncing
+    b.quaternion.copy(camera.quaternion)
+    b.position.y = at + Math.abs(Math.sin(clock.elapsedTime * 12)) * 0.06
+  })
+  return (
+    <group ref={g} position={[0, at, 0]} visible={false}>
+      <mesh geometry={BANG.stroke} material={BANG.paper} />
+      <mesh geometry={BANG.dot} material={BANG.paper} />
+    </group>
+  )
+}
 
 /** three stars circling over a dazed piñata's head */
 function Stars({ wild, at }: { wild: Wild; at: number }) {
@@ -231,8 +261,12 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     }
     // what it plays is kept current while it poses, shown or not, so the first frame shown is the right one
     if (!anim.hidden) {
-      anim.clip = kind.clips[wild.state]
-      anim.speed = wild.frozen > 0 ? 0 : wild.state === 'run' ? kind.runClipSpeed : 1
+      // a move's clip for its phase (the gallo's stand-ins, decision 108); its body state's clip otherwise
+      const m = wild.move && MOVES[wild.move.key]
+      const phase = m && wild.move ? phaseOf(m, wild.move.t) : null
+      const clip = m && phase ? m.clips[phase] : null
+      anim.clip = clip ? clip.clip : kind.clips[wild.state]
+      anim.speed = wild.frozen > 0 ? 0 : clip ? clip.speed : wild.state === 'run' ? kind.runClipSpeed : 1
     }
     if (!seen) return
     g.rotation.y = wild.yaw
@@ -258,6 +292,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
         </group>
       </group>
       <Stars wild={wild} at={kind.labelAt * 0.8} />
+      <Bang wild={wild} at={kind.labelAt * 0.85} />
       {html && (
         <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
           <span className={s.stack}>

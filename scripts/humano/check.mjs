@@ -1,6 +1,7 @@
 // PROTOTYPE tooling — Node checks for the humans' clips (humano/pose.ts): the gardener's hand clips (pick, throw,
-// shake, offer, sow) and bat clips (charge, swing, smash, in three looks) start and end where they should, never bend a
-// knee backwards, loop without a jump, and hold no NaN; and every swing meets a piñata standing in front of it.
+// shake, offer, sow), bat clips (charge, swing, smash, in three looks) and fight clips (dodge, stagger, faint, eat, in
+// three looks) start and end where they should, never bend a knee backwards, loop without a jump, and hold no NaN; every
+// swing meets a piñata standing in front of it, and fainting ends lying down.
 // Loads the TypeScript through Vite, as scripts/vestidor/check.mjs does. usage: node scripts/humano/check.mjs
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -125,6 +126,43 @@ try {
           }
           assert.ok(near <= box.r + B.BAT_R, `${clip}${g} misses a ${kind} by ${(near - box.r - B.BAT_R).toFixed(2)} m`)
         }
+  })
+  const BODY_CLIPS = ['dodge', 'stagger', 'faint', 'eat'].flatMap((c) => B.GOLPES.map((g) => c + g))
+  // the same pose, but for whole turns of an angle (the roll ends a full turn round)
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-3
+  const sameTurned = (p, q) => Object.keys({ ...p.rot, ...q.rot }).every((n) => [0, 1, 2].every((j) => turn((p.rot[n] ?? [0, 0, 0])[j], (q.rot[n] ?? [0, 0, 0])[j]))) && near(p.lift[1], q.lift[1], 1e-4)
+  await check('the dodge, stagger, faint and eat clips are registered, three looks of each', () => {
+    for (const k of BODY_CLIPS) assert.equal(typeof P.CLIPS[k], 'function', k)
+  })
+  await check('no knee bends backwards and nothing is NaN, all through every dodge, stagger, faint and eat clip', () => {
+    for (const k of BODY_CLIPS)
+      for (let t = 0; t <= 2; t += 0.01) {
+        const p = P.CLIPS[k](t, A)
+        assert.ok(finite(p), `${k} at ${t}`)
+        for (const n of ['shinR', 'shinL']) assert.ok((p.rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
+      }
+  })
+  await check('the dodge, a hit taken and eating start and end standing (the roll a full turn round), and hold it', () => {
+    for (const [c, T] of [['dodge', P.DASH], ['stagger', P.STAGGER], ['eat', P.EAT]])
+      for (const g of B.GOLPES) {
+        const clip = P.CLIPS[c + g]
+        assert.ok(sameTurned(clip(0, A), standing), `${c}${g} at 0`)
+        assert.ok(sameTurned(clip(T.end, A), standing), `${c}${g} at its end`)
+        assert.ok(same(clip(T.end, A), clip(T.end + 3, A)), `${c}${g} held`)
+      }
+  })
+  await check('the dodge goes low or off the ground; fainting ends lying down, and stays there', () => {
+    for (const g of B.GOLPES) {
+      const dodge = P.CLIPS['dodge' + g]
+      const lows = [0.1, 0.2, 0.3].map((t) => dodge(t, A).lift[1])
+      assert.ok(lows.some((y) => Math.abs(y) > 0.1), `dodge${g} ${lows}`)
+      const faint = P.CLIPS['faint' + g]
+      assert.ok(faint(P.FAINT.down, A).lift[1] < -0.5, `faint${g} lies down`)
+      assert.ok(same(faint(P.FAINT.down, A), faint(P.FAINT.down + 10, A)), `faint${g} held`)
+    }
+  })
+  await check('eating brings the right hand up to the mouth by the bite', () => {
+    for (const g of B.GOLPES) assert.ok(P.CLIPS['eat' + g](P.EAT.bite, A).rot.upperarmR[2] > 0.6, g)
   })
 } finally {
   await server.close()
