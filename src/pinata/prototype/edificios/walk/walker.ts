@@ -485,8 +485,10 @@ export class Walker {
     // gravity (the jump's, at the slider's pace)
     this.vy = Math.max(-TERMINAL * root, this.vy - GRAVITY * (this.vy < 0 ? FALL : 1) * speed * dt)
     const stride = Math.min(pace * dt, goalLeft)
-    let hx = mx * stride
-    let hz = mz * stride
+    const push = g.push ?? 0
+    g.push = 0
+    let hx = mx * stride + Math.cos(this.yaw) * push
+    let hz = mz * stride - Math.sin(this.yaw) * push
     let dy = this.vy * dt
     // on a flight (not rising in a jump; coming down onto one lands on it): along its treads at the pace, rising (or
     // falling) with it, whatever its pitch

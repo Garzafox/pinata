@@ -6,17 +6,16 @@
 // Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
 // with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or 🏏 on a phone) swaps to it
-// and back, and on a phone the swing button swings it (held: a smash; on a desktop the mouse does); the candy by the
-// level; a card resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover.
-// With the bat in hand a line says how to swing it, over a bar that fills as a smash charges. The controls: ? (or H)
-// shows every key and button, open by itself the first time the park is played.
-// Reads the game four times a second (the charge's bar every frame).
+// and back, and on a phone the swing button swings it (on a desktop the mouse does); the candy by the level; a card
+// resting after a beating can't go back to the garden until tomorrow, and a timid resident wants cover. With the bat
+// in hand a line says how to swing it. The controls: ? (or H) shows every key and button, open by itself the first
+// time the park is played.
+// Reads the game four times a second.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PINATAS } from '../fauna/pinatas'
 import { DWELLERS, met } from '../jardin/species'
 import { CAP, type Mood, timid } from '../mundo/dwellers'
-import { CHARGE } from '../mundo/bat'
 import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
@@ -45,7 +44,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['R (held) · G', 'hold food out · throw it'],
     ['R with a card', 'throw it: catches a tame or dazed piñata'],
     ['X', 'take the bat (again: back to what you held)'],
-    ['click · hold', 'swing the bat · a smash (hold till the bar fills)'],
+    ['click', 'swing the bat, stepping in (again mid-swing: one more follows)'],
     ['mouse', 'aims the swing; right drag turns the camera with the bat'],
     ['Space', 'jump (at a landmark)'],
     ['H or ?', 'these controls'],
@@ -59,7 +58,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['R (held) · G', 'hold food out · throw it'],
     ['R with a card', 'throw it: catches a tame or dazed piñata'],
     ['🏏', 'take the bat (again: back to what you held)'],
-    ['💥 · hold 💥', 'swing at the nearest piñata · a smash (hold till the bar fills)'],
+    ['💥', 'swing at the nearest piñata, stepping in'],
     ['?', 'these controls'],
   ],
 }
@@ -88,32 +87,8 @@ function Controls({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** with the bat in hand: how to swing it, and a bar filling as a smash charges (full: let go) */
-function BatHint({ game }: { game: FaunaGame }) {
-  const bar = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    let id = 0
-    const frame = () => {
-      const b = game.fight.bat
-      const k = b.phase === 'charge' ? Math.min(1, b.t / CHARGE) : 0
-      const el = bar.current
-      if (el) {
-        el.style.transform = `scaleX(${k})`
-        el.dataset.full = String(k >= 1)
-      }
-      id = requestAnimationFrame(frame)
-    }
-    id = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(id)
-  }, [game])
-  return (
-    <p className={s.batHint}>
-      {coarse() ? '💥 swings · hold it: a smash' : 'Click to swing at the mouse · hold for a smash · right drag: camera'}
-      <span className={s.charge}>
-        <span ref={bar} />
-      </span>
-    </p>
-  )
+function BatHint() {
+  return <p className={s.batHint}>{coarse() ? '💥 swings' : 'Click to swing at the mouse · right drag: camera'}</p>
 }
 
 /** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */
@@ -211,7 +186,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
-        {hand === 'bate' && <BatHint game={game} />}
+        {hand === 'bate' && <BatHint />}
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
           <button type="button" className={s.act} onClick={() => f.pressE()} aria-label="E: pick up, shake, catch">
@@ -259,11 +234,8 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
         <button
           type="button"
           className={s.swing}
-          onPointerDown={() => game.swing(true)}
-          onPointerUp={() => game.swing(false)}
-          onPointerLeave={() => game.swing(false)}
-          onPointerCancel={() => game.swing(false)}
-          aria-label="Swing the bat (hold for a smash)"
+          onPointerDown={() => game.swing()}
+          aria-label="Swing the bat"
         >
           💥
         </button>

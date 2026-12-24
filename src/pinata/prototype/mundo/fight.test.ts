@@ -7,7 +7,7 @@ import { rng } from '../fauna/rng.ts'
 import { allRound } from '../fauna/senses.ts'
 import { FaunaSim } from '../fauna/sim.ts'
 import { utilityBrain } from '../fauna/utility.ts'
-import { swingDur } from './bat.ts'
+import { SWING_DUR } from './bat.ts'
 import { FOLD_HITS, GardenLife } from './dwellers.ts'
 import { Fight, type FightGame } from './fight.ts'
 import { newCard } from '../fauna/deck.ts'
@@ -26,7 +26,6 @@ function setup(over: Partial<FightGame> = {}) {
     sim,
     partida,
     life,
-    at: () => ({ x: 0, z: 0 }),
     where: () => ({ x: 1, z: 1 }),
     shoo: () => void shooed++,
     walkable: () => true,
@@ -38,12 +37,10 @@ function setup(over: Partial<FightGame> = {}) {
   return { fight: new Fight(game), sim, partida, life, said, earned, shooed: () => shooed }
 }
 
-/** a whole tap swing, striking `t` once in it */
 function swingAt(f: Fight, t: Parameters<Fight['strike']>[0]) {
   f.bat.press()
-  f.bat.release()
   const r = f.strike(t)
-  for (let s = 0; s < swingDur('tap') + 0.2; s += 1 / 60) f.tick(1 / 60, 50, 50)
+  for (let s = 0; s < SWING_DUR + 0.2; s += 1 / 60) f.tick(1 / 60, 50, 50)
   return r
 }
 
@@ -52,7 +49,6 @@ test('a swing strikes a piñata once, starting a hit-stop that holds the swing a
   const w = sim.population.add(KINDS.gallo, { x: 1, z: 0 })
   w.fresh = false
   fight.bat.press()
-  fight.bat.release()
   assert.equal(fight.strike({ kind: 'wild', id: w.id })?.what, 'hit')
   assert.equal(fight.strike({ kind: 'wild', id: w.id }), null)
   assert.ok(fight.stop > 0)
@@ -110,13 +106,6 @@ test('hitting the visitor sends it off', () => {
   assert.equal(shooed(), 1)
 })
 
-test('the wooden bat taps at WOOD, a smash at twice it', () => {
-  const { fight } = setup()
-  fight.bat.press()
-  fight.bat.release()
-  assert.equal(fight.bat.power(), WOOD)
-})
-
 test('a strike on a resident that is not drawn returns null and changes nothing', () => {
   const { fight, partida, life } = setup({ where: () => null })
   partida.day = 1
@@ -125,7 +114,6 @@ test('a strike on a resident that is not drawn returns null and changes nothing'
   life.settle(card)
   const before = { unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }
   fight.bat.press()
-  fight.bat.release()
   const r = fight.strike({ kind: 'resident', id: 7 })
   assert.equal(r, null)
   assert.deepEqual({ unhappy: life.residents[0]!.unhappy, hits: life.residents[0]!.hits }, before)

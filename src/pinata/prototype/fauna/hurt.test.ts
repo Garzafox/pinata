@@ -22,8 +22,6 @@ test('the wooden bat dazes a level-1 conejo in 2 taps, a gallo in 4, a doe in 6 
   assert.equal(hitsToDaze(KINDS.gallo.base.body, KINDS.gallo.catching.dazeAt, WOOD), 4)
   assert.equal(hitsToDaze(v.base.body, v.catching.dazeAt, WOOD), 6)
   assert.equal(hitsToDaze(buck, v.catching.dazeAt, WOOD), 9)
-  // a smash is about two taps
-  assert.equal(hitsToDaze(KINDS.gallo.base.body, KINDS.gallo.catching.dazeAt, WOOD * 2), 2)
 })
 
 test('a buck is born sturdier than a doe (30% more health and toughness)', () => {
@@ -41,13 +39,13 @@ test('hits hurt it and cost trust, a hit-stop holds it, and at its daze line it 
   w.fresh = false
   w.trust = 80
   const full = w.hp
-  const first = s.hit(w.id, WOOD, { from: G })!
+  const first = s.hit(w.id, WOOD)!
   assert.equal(first.kind, 'hit')
   assert.ok(w.hp < full)
   assert.equal(w.trust, 50)
   assert.equal(w.frozen, HIT_STOP)
   let last = first
-  for (let i = 0; i < 10 && last.kind === 'hit'; i++) last = s.hit(w.id, WOOD, { from: G })!
+  for (let i = 0; i < 10 && last.kind === 'hit'; i++) last = s.hit(w.id, WOOD)!
   assert.equal(last.kind, 'dazed')
   assert.ok(w.hp <= w.genes.body.health * KINDS.gallo.catching.dazeAt)
   const at = { x: w.x, z: w.z }
@@ -61,7 +59,7 @@ test('a dazed piñata that wakes uncaught trusts the gardener not at all, and it
   const s = sim(areas)
   const w = s.population.add(KINDS.conejo, { x: 2, z: 0 })
   w.fresh = false
-  while (s.hit(w.id, WOOD, { from: G })!.kind !== 'dazed');
+  while (s.hit(w.id, WOOD)!.kind !== 'dazed');
   const before = areas.get('conejo', 2, 0)
   for (let t = 0; t < KINDS.conejo.catching.dazeSeconds + 0.5; t += 0.1) s.tick(0.1, 0, 0)
   assert.equal(w.dazed, 0)
@@ -82,24 +80,15 @@ test('at zero it bursts: gone, never remembered, and those that saw it and its a
   }
   w.touched = true
   s.population.memory.set(w.id, rememberOf(w))
-  let r = s.hit(w.id, WOOD, { from: G })!
-  while (r.kind !== 'burst') r = s.hit(w.id, WOOD, { from: G })!
+  let r = s.hit(w.id, WOOD)!
+  while (r.kind !== 'burst') r = s.hit(w.id, WOOD)!
   assert.equal(r.wild, 'gallo')
   assert.ok(!s.wilds.includes(w))
   assert.ok(!s.population.memory.has(w.id))
-  assert.equal(s.hit(w.id, WOOD, { from: G }), null)
+  assert.equal(s.hit(w.id, WOOD), null)
   // the seer saw every hit (a quarter each) and the burst
   assert.ok(seer.trust <= 90 - BURST.seen)
   assert.ok(areas.get('gallo', 0, 0) <= -BURST.area)
-})
-
-test('a smash knocks it back and staggers it', () => {
-  const s = sim()
-  const w = s.population.add(KINDS.venado, { x: 1, z: 0 })
-  w.fresh = false
-  s.hit(w.id, WOOD * 2, { smash: true, from: G })
-  assert.ok(w.x > 2)
-  assert.ok(w.stagger > 0)
 })
 
 test('a card catches a dazed piñata (a fought catch) or a tame one, within reach', () => {
@@ -109,7 +98,7 @@ test('a card catches a dazed piñata (a fought catch) or a tame one, within reac
   const n = s.population.add(KINDS.conejo, { x: -2, z: 0 })
   for (const w of [d, t, n]) w.fresh = false
   t.trust = TAME
-  while (s.hit(d.id, WOOD, { from: G })!.kind !== 'dazed');
+  while (s.hit(d.id, WOOD)!.kind !== 'dazed');
   assert.equal(s.catch(n.id), null)
   assert.equal(s.catch(d.id, 1), null)
   assert.equal(s.catch(d.id)?.fought, true)
@@ -120,7 +109,7 @@ test('a hurt piñata heals over a game day, is remembered hurt, and is whole aga
   const s = sim()
   const w = s.population.add(KINDS.gallo, { x: 1, z: 0 })
   w.fresh = false
-  s.hit(w.id, WOOD, { from: G })
+  s.hit(w.id, WOOD)
   const hurt = w.hp
   s.heal(0.05)
   assert.ok(Math.abs(w.hp - (hurt + w.genes.body.health * 0.05)) < 1e-9)
@@ -166,13 +155,13 @@ test('a piñata still under its daze line is dazed again by the next hit', () =>
   const w = s.population.add(KINDS.conejo, { x: 0, z: 0 })
   w.fresh = false
   // daze it
-  while (s.hit(w.id, WOOD, { from: G })!.kind !== 'dazed');
+  while (s.hit(w.id, WOOD)!.kind !== 'dazed');
   const dazedHp = w.hp
   // let it wake
   for (let t = 0; t < KINDS.conejo.catching.dazeSeconds + 0.1; t += 0.1) s.tick(0.1, 0, 0)
   assert.equal(w.dazed, 0)
   // it's still weak; a light touch should daze it, not burst it
-  const result = s.hit(w.id, 0.5, { from: G })
+  const result = s.hit(w.id, 0.5)
   assert.equal(result!.kind, 'dazed')
   assert.ok(w.hp > 0)
 })
