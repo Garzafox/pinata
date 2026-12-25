@@ -681,6 +681,24 @@ and 😋 (a maíz gave 1 heart). A gallo pecked and took 0.54 of 3 hearts. With 
 finger that moved on the joystick did not turn the camera (the same move on the chip turned it 14°). Not seen: a real
 phone.
 
+### Swimming
+
+The owner asked for swimming on 2026-12-24 (issue 59). The rules below are defaults that the owner can change. The
+constants are in `mundo/swim.ts`, and the smallest open water is in `parque/swimMap.ts`.
+
+| Rule | Default |
+|---|---|
+| Wade | From the shore to 1.5 m into the water, at 0.7 × the walk. |
+| Swim | Deeper than 1.5 m, at 0.5 × the walk. The gardener wades again at 1.2 m. |
+| Fast swim | Shift swims at 1.6 × the swim. A full stamina bar lasts 5 s. |
+| No stamina | The gardener swims at 0.6 × the swim and does not drown. |
+| Deep water | No bat, dodge, throw, feed, eat, pick up or jump. The item stays in the bag. |
+| Piñatas | A piñata does not start an attack on a gardener who swims. Piñatas do not enter the water. |
+| Open water | Water bodies of 1000 m² or more that the land reaches. Smaller pools stay closed. |
+
+The water is painted flat on the ground and has no bed. The body goes down through the ground, which hides the part
+under the water. Only the drawn body goes down, so the camera stays above the water.
+
 ## 3. Later: alebrijes the player breeds
 
 **The idea (the user).** Players pick two parents but not the result, the way evolution works. Each player gets

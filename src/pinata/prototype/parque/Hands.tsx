@@ -43,6 +43,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
   keys: [
     ['W A S D / arrows', 'walk — or click the ground'],
     ['Shift', 'sprint, till it tires (the ring by its head; run dry, it walks slower till it gets its breath back)'],
+    ['into the water', 'wade, then swim (Shift: faster, till it tires); hands busy till the shore'],
     ['left drag · two-finger swipe', 'turn the camera'],
     ['pinch · wheel (or Ctrl + wheel)', 'zoom'],
     ['Q · I', 'next thing in hand · the bag'],
@@ -60,6 +61,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
   touch: [
     ['joystick', 'walk; push it to the rim to sprint'],
     ['🏃', 'sprint on or off, till it tires (the ring by its head)'],
+    ['into the water', 'wade, then swim (🏃: faster, till it tires); hands busy till the shore'],
     ['drag · pinch', 'turn the camera · zoom (with a second finger while you walk)'],
     ['the hand chip', 'tap: the bag · swipe: next thing'],
     ['E', 'pick up, shake a tree, catch a dazed piñata up close'],

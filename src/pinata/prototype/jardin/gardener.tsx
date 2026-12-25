@@ -20,6 +20,9 @@
 // goal is dropped.
 // LEGS (optional, the park's): a pace over the jardín's, and Shift or a full push sprints on the legs' stamina (../mundo/stamina.ts)
 // rather than running freely.
+// SWIMMING (optional, the world's `water`; the park's): it walks into open water, wades from the shore and swims where
+// it is deeper (../mundo/swim.ts), playing the swim or the float, with nothing in its hand and no jump. Only the drawn
+// body sinks: `pos` stays on the water, so the camera and what follows it stay above.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -29,6 +32,7 @@ import type { Legs } from '../mundo/stamina'
 import { JUMP } from '../humano/pose'
 import { type Shove, shoveStep } from '../mundo/guard'
 import { type Stick, sprints, walkAxes } from '../mundo/stick'
+import { SWIM_PACE, type Water, sinkAt, waterAt } from '../mundo/swim'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
 import { easeBoom } from './boom'
@@ -46,8 +50,11 @@ const FALL = 1.25
 const LAUNCH = Math.sqrt(2 * GRAVITY * JUMP_RISE)
 /** the fastest it falls (m/s at 1×) */
 const TERMINAL = 18
+const SINK_SHARE_PER_SECOND = 8
 /** the longest single move of a push (m) */
 const MAX_PUSH_STEP = 0.1
+
+const strokeSpeed = (gait: number, legsPace: number) => Math.sqrt(gait / (legsPace * SWIM_PACE))
 
 /** a jump under way: the crouch, the flight, the landing */
 export interface Jumping {
@@ -94,6 +101,8 @@ export interface GardenerState {
   hold?: THREE.Object3D | null
   /** taps don't walk it (the page's clicks do something else: swing the bat) */
   noTap?: boolean
+  /** in the park's water; set by the Gardener each frame */
+  water?: Water
 }
 /** where a new game starts, in the garden */
 export const START = { x: 0, z: 6 }
@@ -106,6 +115,8 @@ export interface World {
   walkable: (x: number, z: number) => boolean
   /** for jumping, where a body in the air may be (without it: the ground and `walkable`, at any height) */
   air?: AirWorld
+  /** the water that may be swum, and how far into it a point is (m; 0 or less on land) */
+  water?: { open: (x: number, z: number) => boolean; into: (x: number, z: number) => number }
 }
 
 /** the world as a jump sees it; `feet` is the height of the body's soles */
@@ -168,9 +179,10 @@ export function Gardener({
     }
   }, [])
 
+  const sink = useRef(0)
   const groundY = (x: number, z: number) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? field.at(x, z) : world ? world.ground(x, z) : hills(x, z))
   const passable = (x: number, z: number) =>
-    (world ? world.walkable(x, z) : Math.hypot(x, z) < REACH) && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
+    (world ? world.walkable(x, z) || !!world.water?.open(x, z) : Math.hypot(x, z) < REACH) && !(inPlot(x, z) && field.at(x, z) < WATER + 0.04) && !blocked(x, z)
   const fwd = useMemo(() => new THREE.Vector3(), [])
   // the jump's view of the world: the page's, or the ground and the walkable test at any height
   const air: AirWorld = world?.air ?? { move: (_x0, _z0, x, z) => passable(x, z), floor: (x, z) => groundY(x, z), clear: () => true, land: () => null }
@@ -185,12 +197,25 @@ export function Gardener({
     s.wantJump = false
     const push = s.push ?? 0
     s.push = 0
+    const into = world?.water && s.air?.phase !== 'air' ? world.water.into(s.pos.x, s.pos.z) : 0
+    const water = (s.water = waterAt(into, s.pos.y, s.water ?? 'dry'))
+    if (legs) legs.water = water
+    if (water === 'swim' && s.air) {
+      anim.time = s.air.base
+      s.air = undefined
+    }
+    const place = (moving: boolean) => {
+      sink.current += (sinkAt(water, into, moving) * BODIES[outfit.body].size[1] - sink.current) * Math.min(1, dt * SINK_SHARE_PER_SECOND)
+      g.position.set(s.pos.x, s.pos.y - sink.current, s.pos.z)
+      g.rotation.y = s.yaw
+    }
     // what the page put in the hand goes to the hand bone (the rig's bones exist once Dressed has mounted)
     const hand = g.getObjectByName('handR')
-    if (hand && held.current !== (s.hold ?? null)) {
+    const carried = water === 'swim' ? null : (s.hold ?? null)
+    if (hand && held.current !== carried) {
       held.current?.removeFromParent()
-      if (s.hold) hand.add(s.hold)
-      held.current = s.hold ?? null
+      if (carried) hand.add(carried)
+      held.current = carried
     }
     if ((s.act && !s.act.free) || s.noTap) s.goal = null
     s.wantMove = active && (!!s.goal || !!s.stick || ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].some((c) => k.has(c)))
@@ -205,6 +230,11 @@ export function Gardener({
         anim.time = s.ride.time
         anim.speed = 0
       }
+      const moving = anim.clip === 'walk'
+      if (water === 'swim') {
+        anim.clip = moving ? 'swim' : 'float'
+        anim.speed = 1
+      }
       // a hand action's clock still runs while carried, so a one-shot clears and the feeding is free; its clip shows over
       // the walker's walk or idle (a landmark zone stands it still meanwhile), not over a jump's flight
       if (s.act) {
@@ -216,8 +246,7 @@ export function Gardener({
         s.act.t += dt
         if (s.act.dur !== null && s.act.t >= s.act.dur) s.act = undefined
       }
-      g.position.copy(s.pos)
-      g.rotation.y = s.yaw
+      place(moving)
       return
     }
     let mx = 0
@@ -268,7 +297,7 @@ export function Gardener({
     const sprint = sprints(k, s.stick)
     const gait = legs?.step(dt, len > 1e-4, active && sprint)
     // a jump: asked for on the ground (or as the last one lands), never in the air
-    if (jump && ask && active && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
+    if (jump && ask && active && water !== 'swim' && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
     const a = jump ? s.air : undefined
     const flying = a?.phase === 'air'
     if (len > 1e-4) {
@@ -286,6 +315,10 @@ export function Gardener({
     } else {
       anim.clip = 'idle'
       anim.speed = 1
+    }
+    if (water === 'swim') {
+      anim.clip = len > 1e-4 ? 'swim' : 'float'
+      anim.speed = len > 1e-4 && gait !== undefined && legs ? strokeSpeed(gait, legs.pace) : 1
     }
     if (a) {
       const pace = Math.sqrt(speed)
@@ -332,8 +365,7 @@ export function Gardener({
     }
     // on the ground (not in a jump's flight), it eases onto the floor under it
     if (a?.phase !== 'air') s.pos.y += (groundY(s.pos.x, s.pos.z) - s.pos.y) * Math.min(1, dt * 12)
-    g.position.copy(s.pos)
-    g.rotation.y = s.yaw
+    place(len > 1e-4)
   })
 
   return (

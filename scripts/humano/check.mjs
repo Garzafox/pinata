@@ -149,6 +149,22 @@ try {
   await check('eating brings the right hand up to the mouth by the bite', () => {
     for (const g of B.GOLPES) assert.ok(P.CLIPS['eat' + g](P.EAT.bite, A).rot.upperarmR[2] > 0.6, g)
   })
+  await check('the swim and the float loop with no jump, the body down and forward to swim, more upright to float', () => {
+    for (const [k, period] of [['swim', P.SWIM_STROKE], ['float', P.FLOAT_TREAD]]) {
+      const clip = P.CLIPS[k]
+      assert.equal(typeof clip, 'function', k)
+      assert.ok(sameTurned(clip(0, A), clip(period, A)), `${k} loops`)
+      for (let t = 0; t <= 2 * period; t += 0.01) {
+        assert.ok(finite(clip(t, A)), `${k} at ${t}`)
+        for (const n of ['shinR', 'shinL']) assert.ok((clip(t, A).rot[n]?.[2] ?? 0) <= 1e-9, `${k} ${n} at ${t}`)
+      }
+    }
+    assert.ok(P.CLIPS.swim(0, A).rot.pelvis[2] < -0.9, 'swim lies forward')
+    assert.ok(P.CLIPS.float(0, A).rot.pelvis[2] > -0.6, 'float is upright')
+    const arm = (t) => P.CLIPS.swim(t, A).rot.upperarmR[2]
+    const turns = [0, 0.25, 0.5, 0.75, 1].map((u) => arm(u * P.SWIM_STROKE))
+    assert.ok(turns.every((v, i) => i === 0 || v < turns[i - 1]), `the arm goes all the way round: ${turns}`)
+  })
 } finally {
   await server.close()
 }

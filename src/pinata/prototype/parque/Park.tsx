@@ -76,6 +76,7 @@ import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
 import { SwipeCamera } from './swipe'
 import { SprintButton, StaminaProbe, StaminaRing } from './stamina'
+import { SwimWake } from './SwimWake'
 import { ParkSun } from './sun'
 import { BuildingShadows } from './sunShadows'
 import { buildingsView } from './viewBlock'
@@ -227,7 +228,14 @@ function Scene({
   // (a landmark's zone is a wall until its walker is ready; the trees' trunks are solid)
   const trunks = useMemo(() => new Trunks([...trunkCircles(park), ...lamps]), [park, lamps])
   const world = useMemo<GardenerWorld>(
-    () => ({ ground: height, walkable: (x, z) => ground.walkable(x, z) && !zones.some((z0) => z0.blocks(x, z)) && !trunks.blocked(x, z, GARDENER_R) }),
+    () => {
+      const clear = (x: number, z: number) => !zones.some((z0) => z0.blocks(x, z)) && !trunks.blocked(x, z, GARDENER_R)
+      return {
+        ground: height,
+        walkable: (x, z) => ground.walkable(x, z) && clear(x, z),
+        water: { open: (x, z) => ground.swimmable(x, z) && clear(x, z), into: (x, z) => (ground.swimmable(x, z) ? -ground.shore(x, z) : 0) },
+      }
+    },
     [height, ground, zones, trunks],
   )
   const [picked, setPicked] = useState<number | null>(null)
@@ -309,13 +317,14 @@ function Scene({
     if (k === 'f') setFly((f) => !f)
   })
   const spaceDodges = useCallback(() => spaceDoes(game?.feeding.hand ?? null) === 'dodge', [game])
+  const spaceTaken = useCallback(() => gardener.water === 'swim' || spaceDodges(), [gardener, spaceDodges])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit) return
       const dodges = spaceDodges()
       if (!dodges && zones.some((z) => z.inside)) return
       e.preventDefault()
-      if (e.repeat) return
+      if (e.repeat || gardener.water === 'swim') return
       if (dodges) game!.dodge()
       else gardener.wantJump = true
     }
@@ -352,7 +361,7 @@ function Scene({
         {zones.map((z) =>
           z.wake ? (
             <Suspense key={z.id} fallback={null}>
-              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} legs={legs} onPrompt={onPrompt} spaceTaken={spaceDodges} />
+              <ZoneWalk zone={z} outfit={outfit} controls={controls} rig={rigs[z.key] ?? null} speed={pace} legs={legs} onPrompt={onPrompt} spaceTaken={spaceTaken} />
             </Suspense>
           ) : null,
         )}
@@ -370,6 +379,7 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} legs={legs} jump />
         </group>
+        <SwimWake gardener={gardener} />
         {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
         {game && <GardenDwellers game={game} pp={pp} gardener={gardener} clock={clock} ground={height} selected={resident} onSelect={(id) => (id === null || !edit) && setResident(id)} />}
@@ -398,7 +408,7 @@ function Scene({
         </div>
         {info && (
           <>
-          <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag or two-finger swipe: orbit · F: back to the gardener' : phone ? 'The joystick walks (push to the rim to sprint) · drag to turn the camera · pinch to zoom' : 'Click the ground or WASD to walk (shift sprints till it tires) · Drag or swipe with two fingers to turn · Pinch or wheel to zoom · Space jumps (with the bat: dodges) · F: fly over the park · P: perf'}</p>
+          <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag or two-finger swipe: orbit · F: back to the gardener' : phone ? 'The joystick walks (push to the rim to sprint) · drag to turn the camera · pinch to zoom' : 'Click the ground or WASD to walk (shift sprints till it tires) · Drag or swipe with two fingers to turn · Pinch or wheel to zoom · Space jumps (with the bat: dodges) · walk into the water to swim · F: fly over the park · P: perf'}</p>
           <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
           <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
           <p className={s.hint}>

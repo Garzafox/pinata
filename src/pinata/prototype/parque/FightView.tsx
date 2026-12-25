@@ -81,7 +81,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     const dt = Math.min(raw, 0.1)
     const { fight, feeding, gardener, sim, life, where, golpe } = game
     const bat = fight.bat
-    const held = feeding.hand === 'bate'
+    const held = feeding.hand === 'bate' && !feeding.swimming
     gardener.noTap = held
     // the camera's buttons follow the bat, and the controls when they come or change (only remembered once they exist)
     if (controls && (held !== s.held || controls !== s.controls)) {

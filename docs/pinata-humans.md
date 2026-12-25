@@ -269,6 +269,8 @@ amounts (`arms`, `legs`, `body`, `head`, `hands`, `rate`, `eyes`):
 - **wave**: the right upper arm out and up, the forearm waving from the elbow, the head tilting toward it.
 - **hands** (the joint check): forearms raised, wrists turning and bending, one fist closing while the other opens.
   The user checks joints with it; keep it.
+- **swim** and **float** (the park's water): a crawl with the head up, so the mask stays dry, and a tread. The pelvis
+  pitches the whole body. The gardener (`jardin/gardener.tsx`) sinks the figure to the water line of each clip.
 
 Axes at rest: +z is the figure's right; rotating about +z swings a limb forward; about −x lifts a right limb out
 (+x for the left). Fingers curl about each hand's own axis (`Humano.curl`).

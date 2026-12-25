@@ -31,11 +31,13 @@ export const AREA_RANGE = 16
 /** segments bucketed on a coarse grid (a bucket a `range` square), so each texel looks only at its 3 × 3 buckets */
 class Buckets {
   readonly cells = new Map<number, number[]>()
-  constructor(
-    readonly g: Grid,
-    readonly size: number,
-    readonly segs: Float32Array, // x0 z0 x1 z1 per segment
-  ) {
+  readonly g: Grid
+  readonly size: number
+  readonly segs: Float32Array // x0 z0 x1 z1 per segment
+  constructor(g: Grid, size: number, segs: Float32Array) {
+    this.g = g
+    this.size = size
+    this.segs = segs
     const n = segs.length / 4
     for (let s = 0; s < n; s++) {
       const [ax, az, bx, bz] = [segs[s * 4]!, segs[s * 4 + 1]!, segs[s * 4 + 2]!, segs[s * 4 + 3]!]

@@ -142,6 +142,8 @@ export class FaunaSim {
   down = false
   /** whether piñatas can start moves. The page sets it from ../mundo/guard.ts attacksOn */
   attacks = true
+  /** true while the gardener swims. No move starts */
+  swimming = false
   /** takes one food from the gardener's bag for a bite from the hand; false if there's none left (the page sets it) */
   spend: (food: FoodKey) => boolean = () => true
   readonly gardener: Gardener = { x: 0, z: 0, vx: 0, vz: 0, held: 'nothing' }
@@ -265,7 +267,7 @@ export class FaunaSim {
   /** starts a move if the piñata confronts the gardener, is not tame, is ready and is in range. Returns true if a move
    * starts */
   startMove(w: Wild): boolean {
-    if (!this.attacks || this.down || w.intent !== 'confront' || w.trust >= TAME || w.moveIn > 0) return false
+    if (!this.attacks || this.down || this.swimming || w.intent !== 'confront' || w.trust >= TAME || w.moveIn > 0) return false
     const g = this.gardener
     const key = pickMove(w.kind, Math.hypot(g.x - w.x, g.z - w.z))
     if (!key) return false

@@ -8,12 +8,14 @@
 // bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment
 // in the clip — the grab, the release, the planting, the shake's end — with the things flying
 // meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit
-// falling from the crown (hidden where it will lie until it lands). Pure: the page passes the timings, the
+// falling from the crown (hidden where it will lie until it lands). While the gardener swims (./swim.ts) the hands do
+// nothing: what's held stays in the bag, unseen by the piñatas, until the shore. Pure: the page passes the timings, the
 // gardener, the ground and the garden in, and draws `flights` and what's `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
 import type { FaunaSim } from '../fauna/sim.ts'
 import type { FightClip } from './bat.ts'
 import type { BodyClip } from './guard.ts'
+import type { Water } from './swim.ts'
 import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
@@ -41,6 +43,7 @@ export interface Hands {
   pos: P3
   yaw: number
   act?: { clip: ActClip; t: number; dur: number | null }
+  water?: Water
 }
 
 export interface FeedingGame {
@@ -110,8 +113,12 @@ export class Feeding {
     this.game = game
   }
 
+  get swimming() {
+    return this.game.gardener.water === 'swim'
+  }
+
   get busy() {
-    return !!this.game.gardener.act && this.game.gardener.act.clip !== 'offer'
+    return this.swimming || (!!this.game.gardener.act && this.game.gardener.act.clip !== 'offer')
   }
 
   /** the next thing in the bag to hold (Q) */
@@ -411,12 +418,21 @@ export class Feeding {
     const { sim, partida } = this.game
     this.hand = handOf(partida.bag, this.hand)
     if (this.offering && !(this.hand && isFood(this.hand))) this.holdR(false)
-    sim.hand = this.hand && isFood(this.hand) ? this.hand : this.hand === 'bate' ? 'bat' : null
+    sim.swimming = this.swimming
+    sim.hand = this.swimming ? null : this.hand && isFood(this.hand) ? this.hand : this.hand === 'bate' ? 'bat' : null
     sim.offering = this.offering
+  }
+
+  private stow() {
+    const g = this.game.gardener
+    this.pending = null
+    this.offering = false
+    if (g.act && !/^(stagger|faint)/.test(g.act.clip)) g.act = undefined
   }
 
   /** once a frame: the effect waiting for its moment, the flights, the hand kept to what the bag has */
   tick(dt: number) {
+    if (this.swimming) this.stow()
     if (this.pending && (this.pending.left -= dt) <= 0) {
       const run = this.pending.run
       this.pending = null
