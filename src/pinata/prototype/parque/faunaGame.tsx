@@ -302,6 +302,7 @@ export function readParkGarden(game: FaunaGame, pp: ParkPlot, now: number): Fact
 export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: DayClock; pp: ParkPlot }) {
   const since = useRef(1)
   const hour = useRef<number | null>(null)
+  const savedAt = useRef(performance.now())
   useFrame((_, dt) => {
     const { partida, pickups, sim, saver, feeding, life, facts, fight, gardener } = game
     const now = clock.day * 24 + clock.hours
@@ -367,7 +368,9 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
     if (eaten && RAIDERS[eaten.kind]) feeding.say(RAIDED[eaten.kind] ?? '')
     feeding.tick(Math.min(dt, 0.1))
     partida.save(saver, { hours: clock.hours, pickups, sim, garden: { ...gardenSave(pp), life: life.toJSON() } })
-    void saver.tick(Math.min(dt, 0.1))?.catch((e) => console.warn('save failed', e))
+    const wall = performance.now()
+    void saver.tick((wall - savedAt.current) / 1000)?.catch((e) => console.warn('save failed', e))
+    savedAt.current = wall
   })
   return (
     <>

@@ -11,10 +11,10 @@
 // leaveManual in pace.ts. advance() writes the timestamp it is given over the clock's elapsedTime and the delta is the
 // difference, which is why the timestamp is the clock's elapsedTime plus the real time since the last drawn frame.
 import { advance, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { skyClock } from '../cielo/Cielo'
-import { Every, HzTracker, Idler, type PaceMode, enterManual, leaveManual, loadUnfocused, manualTime, pacing, plan } from './pace'
+import { Every, HELD_FPS, HzTracker, Idler, type PaceMode, enterManual, freeWorld, holdWorld, leaveManual, loadUnfocused, manualTime, pacing, plan } from './pace'
 
 export { pacing } from './pace'
 
@@ -27,6 +27,38 @@ interface PacerDoor {
 /** a camera that moved less than this (summed over position, rotation and zoom) is standing still: the orbit's damping coast ends in dust */
 const MOVED = 1e-5
 const WAKE: (keyof WindowEventMap)[] = ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'resize', 'focus']
+
+export function WorldPause({ paused }: { paused: boolean }) {
+  const get = useThree((st) => st.get)
+  const set = useThree((st) => st.set)
+  const size = useThree((st) => st.size)
+  const dpr = useThree((st) => st.viewport.dpr)
+  const draw = useCallback(() => {
+    const st = get()
+    if (pacing.heldByMenu && !document.hidden) advance(st.clock.elapsedTime, true, st)
+  }, [get])
+
+  useEffect(() => {
+    if (!paused) return
+    const st = get()
+    holdWorld(st.clock)
+    st.internal.frames = 0
+    set({ frameloop: 'never' })
+    draw()
+    const id = setInterval(draw, 1000 / HELD_FPS)
+    document.addEventListener('visibilitychange', draw)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', draw)
+      freeWorld(get().clock, performance.now())
+      set({ frameloop: 'always' })
+    }
+  }, [paused, get, set, draw])
+
+  // a new size or pixel ratio clears the canvas
+  useEffect(draw, [size, dpr, draw])
+  return null
+}
 
 export function Pacer() {
   const get = useThree((st) => st.get)
@@ -48,7 +80,7 @@ export function Pacer() {
     const every = new Every()
     const tracker = new HzTracker()
     let hz = 0
-    let manual = false
+    const manual = () => get().frameloop === 'never'
     let n = 1
     let lastDrawn = 0
     let lastTick = 0
@@ -75,33 +107,35 @@ export function Pacer() {
       set({ frameloop: 'never' })
       lastDrawn = performance.now()
       every.reset()
-      manual = true
     }
     const leave = () => {
-      if (!manual) return
-      manual = false
+      if (pacing.heldByMenu || !manual()) return
       // the clock first: set() itself restarts R3F's loop, through its store subscription, and its first frame reads the clock
       leaveManual(get().clock, lastDrawn)
       set({ frameloop: 'always' })
     }
     /** the mode for this vsync; enters or leaves the manual frames when it needs to */
     const evaluate = (now: number) => {
-      if (!hz) return
+      if (!hz || pacing.heldByMenu) return
       const p = plan(hz, idler.idle(now, skyClock.live), pacing.unfocused && !document.hasFocus())
       n = p.n
-      if (p.n > 1 && !manual) enter()
+      if (p.n > 1 && !manual()) enter()
       else if (p.n === 1) leave()
       publish(p.mode)
     }
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
+      if (pacing.heldByMenu) {
+        lastTick = 0
+        return
+      }
       // the refresh rate, measured on every vsync of the session: a window moves between screens
       if (lastTick) tracker.push(now - lastTick)
       lastTick = now
       hz = tracker.hz
       if (!hz) return
       evaluate(now)
-      if (manual && every.tick(n)) {
+      if (manual() && every.tick(n)) {
         const st = get()
         const t = manualTime(st.clock.elapsedTime, now, lastDrawn)
         // before advance(): a camera that moves in this frame wakes the loop from inside it, and leave() needs this frame's time

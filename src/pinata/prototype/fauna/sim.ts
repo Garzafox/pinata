@@ -195,7 +195,10 @@ export class FaunaSim {
   }
 
   tick(dt: number, gx: number, gz: number) {
-    if (dt <= 0) return
+    if (dt <= 0) {
+      this.push.x = this.push.z = 0
+      return
+    }
     this.now += dt
     const g = this.gardener
     if (this.last) {

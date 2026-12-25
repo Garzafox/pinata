@@ -20,6 +20,7 @@ export const pacing = {
   fps: 0,
   /** the panel's opt-in: about 30 fps while the window isn't focused */
   unfocused: false,
+  heldByMenu: false,
 }
 
 const UNFOCUSED_KEY = 'parque.pacer.unfocused'
@@ -186,4 +187,16 @@ export function leaveManual(clock: ClockLike, lastDrawn: number) {
   clock.oldTime = lastDrawn
   clock.running = true
   clock.autoStart = true
+}
+
+export const HELD_FPS = 5
+
+export function holdWorld(clock: ClockLike) {
+  pacing.heldByMenu = true
+  enterManual(clock)
+}
+
+export function freeWorld(clock: ClockLike, resumeAtMs: number) {
+  pacing.heldByMenu = false
+  leaveManual(clock, resumeAtMs)
 }

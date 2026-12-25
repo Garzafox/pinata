@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type ClockLike, Every, HzTracker, Idler, MAX_STEP, divisor, enterManual, estimateHz, leaveManual, manualTime, plan, slowDivisor } from './pace.ts'
+import * as THREE from 'three'
+import { type ClockLike, Every, HzTracker, Idler, MAX_STEP, divisor, enterManual, estimateHz, freeWorld, holdWorld, leaveManual, manualTime, pacing, plan, slowDivisor } from './pace.ts'
 
 test('the vsync divisor keeps a fast screen at about 60 and leaves the rest alone', () => {
   const table: [number, number][] = [[30, 1], [50, 1], [60, 1], [72, 1], [75, 1], [90, 1], [100, 1], [114, 2], [119.6, 2], [120, 2], [144, 2], [165, 2], [180, 3], [240, 4]]
@@ -261,4 +262,26 @@ test('a wake inside a manual frame (the camera moved) counts its interval once',
 test('a tab coming back from the background reports at most MAX_STEP', () => {
   assert.equal(manualTime(10, 60000, 1000), 10 + MAX_STEP)
   assert.ok(manualTime(10, 1000, 1000) > 10)
+})
+
+test('a held world gets no time, and runs on from the same moment with no jump', (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const clock = new THREE.Clock()
+  clock.getDelta()
+  now += 2000
+  clock.getDelta()
+  const before = clock.elapsedTime
+
+  holdWorld(clock)
+  assert.equal(pacing.heldByMenu, true)
+  now += 10_000
+  assert.equal(clock.getDelta(), 0)
+  assert.equal(clock.elapsedTime, before)
+
+  freeWorld(clock, now)
+  assert.equal(pacing.heldByMenu, false)
+  now += 16
+  assert.ok(Math.abs(clock.getDelta() - 0.016) < 1e-9)
+  assert.ok(Math.abs(clock.elapsedTime - before - 0.016) < 1e-9)
 })
