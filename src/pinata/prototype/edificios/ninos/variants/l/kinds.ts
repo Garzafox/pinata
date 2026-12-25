@@ -274,6 +274,8 @@ function moulding(s: Sheets, p: Part & { kind: 'beam' }) {
   s.paper.use(PAINT.mouldingShade, FRAME).bar(shift(p.from, (p.depth - fillet) / 2, fo), shift(p.to, (p.depth - fillet) / 2, fo), fw, fillet, out)
 }
 
+const PIER_CLEAR = 0.03
+const CORNER_PIER_CENTRE = PIER / 2 + PIER_CLEAR
 /** a pilaster on the long wall v = k·H at u = c */
 function pier(s: Sheets, k: 1 | -1, c: number, top: number) {
   s.paper.use(PAINT.pier, FRAME)
@@ -288,7 +290,7 @@ function nave(s: Sheets) {
   for (const k of [1, -1] as const) {
     wallFace(s, [[-L, 0], [L, 0], [L, eaves], [-L, eaves]], (a, y) => P(a, y, k * H), mul(V, k), longOpenings(k))
     const piers = [W + PIER / 2, ...BAYS.map((c) => c - BAY / 2).slice(1), BAYS[11]! + BAY / 2, L - PIER / 2]
-    for (const c of piers) pier(s, k, c, eaves - 0.08)
+    for (const c of piers) pier(s, k, Math.max(W + CORNER_PIER_CENTRE, Math.min(L - CORNER_PIER_CENTRE, c)), eaves - 0.08)
   }
   // the gables, one symmetric triangle each over its wall (w01): the west plain behind its entrance and louvres; the
   // east with its big arched doorway (w03), an arched window either side
@@ -496,8 +498,8 @@ function layFace(s: Sheets, f: Face, bands: [number, Paint][], rows: Row[]) {
       if (r.surround) {
         // the brown head over it and the sill under it, 8 cm proud (sunk 2 cm), a little wider than the opening
         s.paper.use(PAINT.surround, FRAME)
-        s.paper.bar(P(a - 0.14, r.y1 + 0.11, 0.03), P(b + 0.14, r.y1 + 0.11, 0.03), 0.1, 0.22, f.n)
-        s.paper.bar(P(a - 0.1, r.y0 - 0.07, 0.03), P(b + 0.1, r.y0 - 0.07, 0.03), 0.1, 0.14, f.n)
+        s.paper.bar(P(a - 0.14, r.y1 + 0.09, 0.03), P(b + 0.14, r.y1 + 0.09, 0.03), 0.1, 0.22, f.n)
+        s.paper.bar(P(a - 0.1, r.y0 - 0.05, 0.03), P(b + 0.1, r.y0 - 0.05, 0.03), 0.1, 0.14, f.n)
       }
       u = b
     }

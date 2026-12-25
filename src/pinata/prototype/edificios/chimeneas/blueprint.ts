@@ -349,7 +349,7 @@ function yard(): Part[] {
     out.push(beam(`shell-column-${k}`, g, 'steel', v3(p, PLANTER.h), v3(p, PLANTER.h + 4.1), 0.35, 0.35))
   }
   const topY = PLANTER.h + 24.3
-  out.push(deck('shell-top', g, 'steel', circle(SHELL_C, 5.3, 16), topY, true))
+  out.push(deck('shell-top', g, 'steel', circle(SHELL_C, 5.3, 16), topY + 0.03, true))
   // the bridge: a plate girder from the shell to the first stove at 16 m, and the lattice walkway down to it from the
   // shell's top
   const gy = 16

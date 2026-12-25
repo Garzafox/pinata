@@ -24,7 +24,7 @@ import { tagPart } from '../../../fx/tag'
 import { piecesOf } from '../../../kit/massing'
 import { hallW } from '../../../kit/geometry'
 import { type Box, type Canopy, type Deck, type Hall, type Part, type Pipe, ROLES, type Role, type Stair, type V2, type V3, type Vessel } from '../../../kit/parts'
-import { ENTRANCE } from '../../blueprint'
+import { ENTRANCE, PLINTH } from '../../blueprint'
 import { type Sheet, add, cross, dot, len, mul, norm, sub } from '../../../kit/sheet'
 import { ARCHIVO, CASA, type Frame, yawZ } from '../../info'
 import { CLOCK_INK, PAINT, type Paint } from './paint'
@@ -267,6 +267,7 @@ function casaWin(c: number, w: number, y0: number, y1: number): FaceLook {
     panels: [{ s0: c - w / 2 - 0.14, s1: c + w / 2 + 0.14, y0, y1: y1 + 0.14, paint: PAINT.trim }],
   }
 }
+const DOOR_FOOT = PLINTH.h + 0.02
 /** its doors: dark timber set back in white reveals, a white surround, no sill */
 function casaDoor(c: number, w: number, y0: number, y1: number): FaceLook {
   return {
@@ -294,23 +295,23 @@ const W = 1.1
 const rows = (cs: number[], [y0, y1]: [number, number], w = W) => cs.map((c) => casaWin(c, w, y0, y1))
 const CASA_LOOK: Look = {
   bands: [[6.7, PAINT.rosa], [99, PAINT.trim]],
-  base: 0.7,
+  base: PLINTH.h,
   top: null,
   faces: {
     // the south front behind the porch: the door in line with the steps, a window between each pair of posts and one
     // past each end of the porch; five over them
-    '+z': merge(casaDoor(2.3, 1.5, 0.7, 3.1), ...rows([-8.3, -4.05, 7.65, 11.35], G), ...rows([-8.3, -4.05, 2.3, 7.65, 11.35], U)),
+    '+z': merge(casaDoor(2.3, 1.5, DOOR_FOOT, 3.1), ...rows([-8.3, -4.05, 7.65, 11.35], G), ...rows([-8.3, -4.05, 2.3, 7.65, 11.35], U)),
     // the north side: none behind the annex on the ground floor
     '-z': merge(...rows([-7.7, -3.2, 5.8, 10.3], G), ...rows(spread(-9.95, 12.5, 5), U)),
     // the west front over the wing's roof (v > 0.4)
     '-x': merge(...rows([3.6, 8.8], G), ...rows([3.6, 8.8], U)),
     // the east side, a door onto the patio
-    '+x': merge(...rows([-8.77, -4.1, 0.57, 9.9], G), casaDoor(5.24, 1.3, 0.7, 3.1), ...rows(spread(-11.1, 12.25, 5), U)),
+    '+x': merge(...rows([-8.77, -4.1, 0.57, 9.9], G), casaDoor(5.24, 1.3, DOOR_FOOT, 3.1), ...rows(spread(-11.1, 12.25, 5), U)),
   },
 }
 const WING_LOOK: Look = {
   bands: [[5.35, PAINT.rosa], [99, PAINT.trim]],
-  base: 0.7,
+  base: PLINTH.h,
   top: null,
   hidden: ['+x'],
   faces: {

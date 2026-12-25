@@ -353,7 +353,7 @@ function eastEntrance(): Part[] {
     // the upper roof plane over the block, cantilevered east to a point at its north-east corner
     paint(sheet('roof-plane', 'C4', 'white', [[148.7, -27], [171, -27], [178, -2], [148.7, -2]], H_GRANITE + 0.66, 0.6), PAINT.tile),
     // the glass lobby along G/H and its lower roof plane
-    paint(box('lobby-east', 'C4', 'glass', [148.7, -107, 160, -25.7], 0, H_LOBBY), PAINT.greenGlass),
+    paint(box('lobby-east', 'C4', 'glass', [148.7, -107, 160, -26], 0, H_LOBBY), PAINT.greenGlass),
     paint(sheet('roof-lobby', 'C4', 'white', rectUV(148.7, -108, 166, -26.2), H_LOBBY + 0.56, 0.5), PAINT.tile),
     // the granite podium, its stair from the park, the fountain trough at its foot
     paint(floor('podium-east', 'C4', 'concrete', rectUV(162.7, -25.4, 172.3, -4.5), PODIUM), PAINT.granite),
@@ -390,9 +390,9 @@ function hallsGH(): Part[] {
     }
   return [
     paint(box('halls-gh', 'C5', 'white', [69, -97.9, 149.3, -29.5], 0, H_GH), PAINT.tile),
-    paint(box('dock-gh', 'C5', 'grey', [69, -113, 149, -97.6], 0, 6), PAINT.silver),
+    paint(box('dock-gh', 'C5', 'grey', [69.04, -113, 149, -97.6], 0, 6), PAINT.silver),
     paint(sheet('dock-canopy-gh', 'C5', 'grey', rectUV(75, -119.5, 143, -112.7), 5.6, 0.35, true), PAINT.plant),
-    paint(box('arcada-aisle', 'C5', 'white', [36.2, -29.8, 148.9, -23.0], 0, 10), PAINT.tile),
+    paint(box('arcada-aisle', 'C5', 'white', [36.2, -29.8, 148.9, -23.04], 0, 10), PAINT.tile),
     ...chillers,
     // parking tower E5 (2015, seven levels) south of the chillers, between the convention centre and G/H
     paint(box('parking-e5', 'C5', 'concrete', [36.2, -133.8, 69.3, -68], 0, 20.5), PAINT.core),

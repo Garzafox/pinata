@@ -109,6 +109,9 @@ function cells(s: Sheets, F: (a: number, y: number) => V3, out: V3, span: [numbe
     }
 }
 
+const PIER_CLEAR = 0.03
+const CORNER_PIER_CENTRE = PIER_W / 2 + PIER_CLEAR
+
 function nave(s: Sheets, p: Hall) {
   const look = NAVE[p.id as keyof typeof NAVE]
   const c = Math.cos(p.yaw)
@@ -131,7 +134,7 @@ function nave(s: Sheets, p: Hall) {
     }
     cells(s, (a, y) => W(k * h, y, a), mul(X, k), [-L, L], E, openings, p.role)
     for (let b = 0; b <= bays; b++) {
-      const a = Math.max(-L + PIER_W / 2, Math.min(L - PIER_W / 2, -L + bw * b))
+      const a = Math.max(-L + CORNER_PIER_CENTRE, Math.min(L - CORNER_PIER_CENTRE, -L + bw * b))
       const o = k * (h + PIER_OUT / 2 - 0.02)
       s.paper.role(p.role).use(PAINT.pier, NAVE_YAW).bar(W(o, 0, a), W(o, E - 0.25, a), PIER_W, PIER_OUT + 0.02, Z)
     }
@@ -154,7 +157,7 @@ function nave(s: Sheets, p: Hall) {
     sheet.face([F(-cl.half, cl.base), F(cl.half, cl.base), F(cl.half, cl.top), F(-cl.half, cl.top)], out)
     sheet.face([F(-cl.ridgeHalf, cl.top), F(cl.ridgeHalf, cl.top), F(0, p.ridge)], out)
     // the pilasters: at the corners and either side of the door
-    for (const a of [-(h - PIER_W / 2), -2.1, 2.1, h - PIER_W / 2]) {
+    for (const a of [-(h - CORNER_PIER_CENTRE), -2.1, 2.1, h - CORNER_PIER_CENTRE]) {
       const o = k * (L + PIER_OUT / 2 - 0.02)
       s.paper.bar(W(a, 0, o), W(a, E - 0.25, o), PIER_W, PIER_OUT + 0.02, X)
     }

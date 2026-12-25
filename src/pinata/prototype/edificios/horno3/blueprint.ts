@@ -160,8 +160,8 @@ function furnace(): Part[] {
   // the platforms, big and small by turns (the bustle-level one widest), each with its stair landing on the south
   // side; east edges cut back where the downcomer passes
   const plat: { west: number; east: number; z: number }[] = [
-    { west: -12, east: 10.5, z: 9 }, { west: -9.5, east: 9.5, z: 7.8 }, { west: -10.5, east: 10.5, z: 8.5 },
-    { west: -9.5, east: 9.5, z: 7.8 }, { west: -10.5, east: 9.5, z: 8.5 }, { west: -9.5, east: 4.5, z: 7.8 },
+    { west: -12, east: 10.5, z: 9 }, { west: -9.5, east: 9.5, z: 7.72 }, { west: -10.5, east: 10.5, z: 8.46 },
+    { west: -9.5, east: 9.5, z: 7.72 }, { west: -10.5, east: 9.5, z: 8.5 }, { west: -9.5, east: 4.5, z: 7.72 },
   ]
   LEVELS.forEach((y, i) => {
     const { west, east, z } = plat[i]!
@@ -332,7 +332,7 @@ function stoves(): Part[] {
   // running a metre onto each
   const from = H(4, WALK_Y - 1.4, 7.8)
   const to = R(-H2, WALK_Y - 1.4, 0)
-  parts.push({ kind: 'truss', id: 'catwalk-bridge', group: g, role: 'rust', from, to, width: 2.4, depth: 2 })
+  parts.push({ kind: 'truss', id: 'catwalk-bridge', group: g, role: 'rust', from, to, width: 2.34, depth: 2 })
   const ax = to[0] - from[0]
   const az = to[2] - from[2]
   const al = Math.hypot(ax, az)
@@ -357,8 +357,8 @@ function stoves(): Part[] {
   const ta = -2.7
   const tb = 24.3
   // (the deck's north edge stays clear of the Y-stack; the trusses stand on the ground under its long edges)
-  parts.push({ kind: 'truss', id: 'terrace-truss-south', group: g, role: 'steel', from: R(ta, 2.25, 18.9), to: R(tb, 2.25, 18.9), width: 0.6, depth: 4.5 })
-  parts.push({ kind: 'truss', id: 'terrace-truss-north', group: g, role: 'steel', from: R(ta, 2.25, 9.2), to: R(tb, 2.25, 9.2), width: 0.6, depth: 4.5 })
+  parts.push({ kind: 'truss', id: 'terrace-truss-south', group: g, role: 'steel', from: R(ta + 0.03, 2.25, 18.86), to: R(tb - 0.03, 2.25, 18.86), width: 0.6, depth: 4.5 })
+  parts.push({ kind: 'truss', id: 'terrace-truss-north', group: g, role: 'steel', from: R(ta + 0.03, 2.25, 9.24), to: R(tb - 0.03, 2.25, 9.24), width: 0.6, depth: 4.5 })
   parts.push({ kind: 'deck', id: 'terrace-deck', group: g, role: 'steel', y: 5, thick: 0.5, rails: [false, false, true, false], railRole: 'accent', outline: rectR(ta, 8.9, tb, 19.2) })
   parts.push({ kind: 'box', id: 'terrace-room', group: g, role: 'glass', at: R((ta + tb) / 2, 5, 14.05), size: [tb - ta - 1, 5.5, 9.3], yaw: ROW_YAW })
   parts.push({ kind: 'canopy', id: 'terrace-canopy', group: g, role: 'white', thick: 0.45, posts: false,
@@ -407,7 +407,7 @@ function stacks(): Part[] {
   // truss under the gallery's deck, into the head house's trestle
   {
     const y = ARM_Y - 0.3 - ARM_DEPTH / 2
-    parts.push({ kind: 'truss', id: 'stair-tower-arm-1', group: g, role: 'rust', from: R(TOWER_A + TOWER_W / 2, y, 0), to: R(HEAD.a - 2, y, 0), width: ARM_W, depth: ARM_DEPTH })
+    parts.push({ kind: 'truss', id: 'stair-tower-arm-1', group: g, role: 'rust', from: R(TOWER_A + TOWER_W / 2, y, 0), to: R(HEAD.a - 2, y, 0), width: ARM_W - 0.08, depth: ARM_DEPTH })
     parts.push({ kind: 'deck', id: 'stair-tower-arm-walk', group: g, role: 'rust', y: ARM_Y, thick: 0.3, rails: [true, false, true, false], railRole: 'accent',
       outline: rectR(TOWER_A + 2.55, -ARM_W / 2, HEAD.a - HEAD.half, ARM_W / 2) })
     // the head house at its end, on a trestle of its own down to the plaza
@@ -426,7 +426,7 @@ function stacks(): Part[] {
     const y0 = i * 7.5
     const [a0, a1] = i % 2 === 0 ? [-1.8, 1.8] : [1.8, -1.8]
     const b = i % 2 ? 1.2 : -1.2
-    parts.push({ kind: 'stair', id: `stair-tower-flight-${i + 1}`, group: g, role: 'rust', from: R(TOWER_A + a0, y0, b), to: R(TOWER_A + a1, i === 5 ? 45.3 : y0 + 7.5, b), width: 1.1 })
+    parts.push({ kind: 'stair', id: `stair-tower-flight-${i + 1}`, group: g, role: 'rust', from: R(TOWER_A + a0, y0, b), to: R(TOWER_A + a1, i === 5 ? 45.3 : y0 + 7.5, b), width: 1.06 })
     if (i === 5) continue
     const s = Math.sign(a1)
     const y = y0 + 7.5
@@ -477,8 +477,8 @@ const DRUM: V2 = [-31.5, 12]
 
 function garden(): Part[] {
   const g = 'P7' as const
-  const wallN = Hxz(-HALL_HALF, HALL_N)
-  const wallS = Hxz(-HALL_HALF, HALL_S)
+  const wallN = Hxz(-HALL_HALF - 0.05, HALL_N)
+  const wallS = Hxz(-HALL_HALF - 0.05, HALL_S)
   const out: V2 = [-C * 40, S * 40] // 40 m out from the hall's west wall, square to it
   return [
     { kind: 'disc', id: 'disc', group: g, role: 'white', at: [DISC[0], 4, DISC[1]], r: 15, ribs: 24, hub: 6 },
@@ -496,7 +496,7 @@ function ground(): Part[] {
   const g = 'P8' as const
   const parts: Part[] = [
     { kind: 'deck', id: 'plaza', group: g, role: 'concrete', y: 0.12, thick: 0.12, rails: false,
-      outline: [[-64, 37], [-19, 37], Rxz(-30, 20.3), Rxz(38.5, 20.3), [49, 60], [-64, 60]] },
+      outline: [[-64, 36.96], [-19, 36.96], Rxz(-30, 20.3), Rxz(38.5, 20.3), [49, 60], [-64, 60]] },
     { kind: 'deck', id: 'east-plaza', group: g, role: 'concrete', y: 0.12, thick: 0.12, rails: false, outline: [[47, -48], [63, -48], [63, 29], [47, 29]] },
     { kind: 'wall', id: 'muro', group: g, role: 'rust', from: Rxz(-14.3, 20.6), to: Rxz(27, 20.6), height: 3.2, thick: 0.5, rail: 0.18 },
     { kind: 'canopy', id: 'sail', group: g, role: 'white', thick: 0.06, posts: true, corners: [[-1, 6.5, 36.5], [13, 4, 35.5], [14, 7, 47], [0, 4, 48]] },

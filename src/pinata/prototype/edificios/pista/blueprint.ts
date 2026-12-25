@@ -127,7 +127,7 @@ function hall(): Part[] {
   const roof: Deck = { kind: 'deck', id: 'hall-roof', group: 'H1', role: 'grey', y: ROOF_Y, thick: 0.06, rails: false, outline: rect(-pu + t, pu - t, -pv + t, pv - t) }
   out.push(paint(roof, PAINT.roof))
   // H2: the frame's columns, 2 cm off the walls, up to the frieze's top (where the entrance range stands against the
-  // north face, from its roof). The corners are two columns each, one on each face, each 6 cm proud of the other face
+  // north face, from its roof). The corners are two columns each, one on each face, each 9 cm proud of the other face
   const foot = (u: number, side: 'n' | 's') => {
     if (side === 's') return 0
     if (u - COL.w / 2 < ENTRY.u[1] && u + COL.w / 2 > ENTRY.u[0]) return ENTRY.h
@@ -135,7 +135,7 @@ function hall(): Part[] {
     return 0
   }
   const off = COL.gap + COL.d / 2
-  const corner = COL.w / 2 - 0.06
+  const corner = COL.w / 2 - 0.09
   for (let k = 0; k <= BAYS_U; k++) {
     const u = k === 0 ? -HU + corner : k === BAYS_U ? HU - corner : -HU + (2 * HU * k) / BAYS_U
     out.push(column(`col-n-${k}`, u, -HV - off, foot(u, 'n'), FRIEZE.top, false))

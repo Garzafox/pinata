@@ -73,8 +73,8 @@ const GY = 15.5
 const BOTTOM = GY - DEPTH / 2
 const TOP = GY + DEPTH / 2
 /** the walkway deck inside the girder: 0.1 thick, between the side girders (8 cm off their inner faces, so its edge
- *  frame doesn't lie flush with their members), its top a handrail's height (1.1 m) under their top chords, its ends on
- *  the end frames' inner faces */
+ *  frame doesn't lie flush with their members), its top a handrail's height (1.1 m) under their top chords, its ends 3 cm
+ *  short of the end frames' inner faces */
 const DECK_Y = TOP - 1.1
 const INSIDE = SIDE - SIDE_W / 2
 /** the end frames: X-braced lattices across each end of the girder, between the side girders, its full depth */
@@ -155,10 +155,10 @@ function crane(): Part[] {
   // bottoms over each leg frame and in the middle
   for (const [k, s] of [['w', -1], ['e', 1]] as const) out.push(truss(`girder-${k}`, at3(-HALF, GY, s * SIDE), at3(HALF, GY, s * SIDE), SIDE_W, DEPTH))
   for (const [k, e] of [['s', -1], ['n', 1]] as const) {
-    const u = e * (HALF - END_W / 2 - 0.06)
+    const u = e * (HALF - END_W / 2 - 0.09)
     out.push(truss(`end-frame-${k}`, at3(u, GY, -INSIDE), at3(u, GY, INSIDE), END_W, DEPTH))
   }
-  const walkEnd = HALF - END_W - 0.06
+  const walkEnd = HALF - END_W - 0.12
   out.push(paint(deck('girder-deck', 'G1', 'rust', rect(-walkEnd, walkEnd, -INSIDE + 0.08, INSIDE - 0.08), DECK_Y, 0.1, false), PAINT.grating))
   for (const [k, u] of [['sl', LEG_S], ['m', 0], ['nl', LEG_N]] as const) {
     out.push(beam(`girder-tie-${k}`, at3(u, BOTTOM + 0.2, -INSIDE), at3(u, BOTTOM + 0.2, INSIDE), 0.4, 0.4))
@@ -181,7 +181,7 @@ function crane(): Part[] {
   }
   for (const [k, u] of FRAMES) {
     const v = SIDE - TRUCK.w / 2
-    out.push(truss(`sill-tie-${k}`, at3(u, PAD.h + TRUCK.h / 2, -v), at3(u, PAD.h + TRUCK.h / 2, v), 0.8, TRUCK.h))
+    out.push(truss(`sill-tie-${k}`, at3(u, PAD.h + TRUCK.h / 2 + 0.02, -v), at3(u, PAD.h + TRUCK.h / 2 + 0.02, v), 0.8, TRUCK.h))
   }
   // the trolley: across between the side girders, hung from their bottoms
   out.push(paint(beam('trolley', at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, -INSIDE), at3(TROLLEY.u, BOTTOM - TROLLEY.h / 2, INSIDE), TROLLEY.l, TROLLEY.h), PAINT.truck))

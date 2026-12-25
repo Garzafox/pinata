@@ -179,10 +179,10 @@ function school(): Part[] {
   )
   const steps: Stair = { kind: 'stair', id: 'school-steps', group: 'S3', role: 'concrete', from: f.at3(fr + LANDING + STEPS, PAVE, 0), to: f.at3(fr + LANDING, FLOOR, 0), width: PORTAL.w - 0.6, rails: false }
   out.push(paint(steps, PAINT.portal))
-  // the ramp: against the plinth, from the landing's north edge down to the north, 1:12
-  const r0 = face + PLINTH_OUT
+  // the ramp: 3 cm off the plinth and off the landing's north edge, down to the north, 1:12
+  const r0 = face + PLINTH_OUT + 0.03
   const r1 = r0 + RAMP.w
-  const n0 = -PORTAL.w / 2
+  const n0 = -PORTAL.w / 2 - 0.03
   const n1 = n0 - RAMP.len
   const ramp: Slope = {
     kind: 'slope', id: 'school-ramp', group: 'S3', role: 'concrete', outline: rect(f, r0, r1, n1, n0),

@@ -62,7 +62,7 @@ const EAVE = 0.5
 /** where the north block's hip and the south block's two meet: each runs 0.2 m past the line, so their sheets cross in
  *  a valley over the walls' top (none of the block's top shows between them) */
 const SPLIT = { north: -0.2, south: -0.6, valley: 1.25, past: 0.2 }
-const PLINTH = { h: 0.7, out: 0.1 }
+export const PLINTH = { h: 0.7, out: 0.1 }
 /** the north annex (the satellite's pale flat roof against the north wall) */
 const ANNEX = { u0: -1.9, u1: 4.3, v0: -16.1, h: 3.4 }
 /** the south porch: its floor 0.5 up, 2.75 m deep, its flat roof on four posts, its steps in line with the walk */
@@ -269,8 +269,8 @@ function archivo(): Part[] {
     paint(block(f, 'archivo-wing-e-plinth', 'A1', 'concrete', WINGS.east - o, A.u1 + o, A.court + o, A.v1 + o, BASE.h), PAINT.brickBase),
     // the flat roofs: the range's, the wings' lapping onto it 6 cm up, the red end roofs over both 6 cm higher again
     flatRoof('archivo-roof', 'A1', rect(f, ENDS.west - ENDS.lap, ENDS.east + ENDS.lap, A.v0 + INSET, A.court - INSET), ROOF_Y[0], A.h, PAINT.flat),
-    flatRoof('archivo-roof-w', 'A1', rect(f, ENDS.west - ENDS.lap, WINGS.west - INSET, A.court - INSET - ENDS.lap, A.v1 - INSET), ROOF_Y[1], A.h, PAINT.flat),
-    flatRoof('archivo-roof-e', 'A1', rect(f, WINGS.east + INSET, ENDS.east + ENDS.lap, A.court - INSET - ENDS.lap, A.v1 - INSET), ROOF_Y[1], A.h, PAINT.flat),
+    flatRoof('archivo-roof-w', 'A1', rect(f, ENDS.west - ENDS.lap, WINGS.west - INSET, A.court - INSET - ENDS.lap, A.v1 - INSET - 0.02), ROOF_Y[1], A.h, PAINT.flat),
+    flatRoof('archivo-roof-e', 'A1', rect(f, WINGS.east + INSET, ENDS.east + ENDS.lap, A.court - INSET - ENDS.lap, A.v1 - INSET - 0.02), ROOF_Y[1], A.h, PAINT.flat),
     flatRoof('archivo-roof-end-w', 'A1', rect(f, A.u0 + INSET, ENDS.west, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
     flatRoof('archivo-roof-end-e', 'A1', rect(f, ENDS.east, A.u1 - INSET, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
   ]
