@@ -43,17 +43,19 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
   keys: [
     ['W A S D / arrows', 'walk — or click the ground'],
     ['Shift', 'sprint, till it tires (the ring by its head; run dry, it walks slower till it gets its breath back)'],
-    ['left drag · wheel', 'turn the camera · zoom'],
+    ['left drag · two-finger swipe', 'turn the camera'],
+    ['pinch · wheel (or Ctrl + wheel)', 'zoom'],
     ['Q · I', 'next thing in hand · the bag'],
     ['E', 'pick up, shake a tree, catch a dazed piñata up close'],
     ['R (held) · G', 'hold food out · throw it'],
     ['R with a card', 'throw it: catches a tame or dazed piñata'],
     ['X', 'take the bat (again: back to what you held)'],
     ['click', 'swing the bat, stepping in (again mid-swing: one more follows)'],
-    ['mouse', 'aims the swing; right drag turns the camera with the bat'],
+    ['mouse', 'aims the swing; with the bat, turn the camera with a two-finger swipe or a right drag'],
     ['Space', 'with the bat: dodge · without it: jump'],
     ['C', 'eat the food in hand, for hearts'],
     ['H or ?', 'these controls'],
+    ['ⓘ (top left)', 'show or hide the park info'],
   ],
   touch: [
     ['joystick', 'walk; push it to the rim to sprint'],
@@ -68,6 +70,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['🌀', 'dodge'],
     ['😋', 'eat the food in hand, for hearts'],
     ['?', 'these controls'],
+    ['ⓘ (top left)', 'show or hide the park info'],
   ],
 }
 
@@ -96,7 +99,7 @@ function Controls({ onClose }: { onClose: () => void }) {
 }
 
 function BatHint() {
-  return <p className={s.batHint}>{coarse() ? '💥 swings · 🌀 dodges' : 'Click to swing at the mouse · Space dodges · right drag: camera'}</p>
+  return <p className={s.batHint}>{coarse() ? '💥 swings · 🌀 dodges' : 'Click to swing at the mouse · Space dodges · swipe or right drag: camera'}</p>
 }
 
 /** the gardener's level and a thin bar of the way to the next (decision 84), and their candy */

@@ -21,8 +21,37 @@
   background: rgb(255 248 238 / 0.94);
 }
 
+/* below the garden's toolbar, which spans the top of a small screen */
+@media (max-width: 700px), (max-height: 520px) {
+  .hud {
+    top: 72px;
+    max-height: 40vh;
+    overflow: auto;
+    touch-action: pan-y;
+  }
+}
+
 .hud strong {
   font-size: 14px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgb(43 29 22 / 0.25);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.7);
+  color: inherit;
+  font: 16px/1 system-ui, sans-serif;
+  cursor: pointer;
 }
 
 .hint {
