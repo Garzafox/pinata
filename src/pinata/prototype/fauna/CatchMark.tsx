@@ -6,6 +6,7 @@ import type { Wild } from './wild.ts'
 
 const SEGMENTS = 48
 const SIZE = 1.5
+const UP = new THREE.Vector3(0, 1, 0)
 
 const flat = (color: string) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false, fog: false })
 const WHITE = flat('#fffaf0')
@@ -29,7 +30,7 @@ export function CatchMark({ wild, sim, at }: { wild: Wild; sim: FaunaSim; at: nu
     const share = sim.catchLeft(wild)
     g.visible = share !== null
     if (share === null) return
-    g.quaternion.copy(camera.quaternion)
+    g.quaternion.setFromAxisAngle(UP, -wild.yaw).multiply(camera.quaternion)
     g.position.y = at + Math.abs(Math.sin(clock.elapsedTime * 3)) * 0.08
     if (ring.current) ring.current.visible = wild.dazed > 0
     left.setDrawRange(0, Math.ceil(share * SEGMENTS) * 6)

@@ -4,7 +4,6 @@
 // debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
 // its trust while you hold food near it or it's selected (decision 53), and a health bar while it's in a fight, marked
 // at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head.
-// While a card catches it (tame or dazed), a paper card floats over it, with a ring of the daze time left (CatchMark.tsx).
 // During the wind-up of a move, a red "!" shows above the piñata. Each phase of the move plays its own clip.
 // The pickups and the food on the ground are ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
@@ -20,7 +19,7 @@ import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
 import { WildModel } from './models'
 import { MOVES, phaseOf } from './moves.ts'
-import { DROOP_RAD, HEAVE, HEAVE_RATE, SWAY_RAD, SWAY_RATE, TiredSigns } from './Tired'
+import { DROOP_RAD, HEAD, HEAVE, HEAVE_RATE, SWAY_RAD, SWAY_RATE, TiredSigns } from './Tired'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
@@ -118,6 +117,8 @@ function starShape(r: number) {
   }
   return new THREE.ShapeGeometry(s)
 }
+const UP = new THREE.Vector3(0, 1, 0)
+const STAR_ORBIT = 0.45
 const STAR = starShape(0.11)
 const STAR_EDGE = starShape(0.15)
 const STAR_INK = new THREE.MeshBasicMaterial({ color: '#1b2a3d', side: THREE.DoubleSide })
@@ -150,18 +151,24 @@ function Bang({ wild, at }: { wild: Wild; at: number }) {
 }
 
 /** three stars circling over a dazed piñata's head */
-function Stars({ wild, at }: { wild: Wild; at: number }) {
+function Stars({ wild }: { wild: Wild }) {
   const g = useRef<THREE.Group>(null)
-  useFrame((st) => {
+  const { ahead, up } = HEAD[wild.kind]
+  useFrame(({ camera, clock }) => {
     const s = g.current
     if (!s) return
     s.visible = wild.dazed > 0
-    if (s.visible) s.rotation.y = st.clock.elapsedTime * 3
+    if (!s.visible) return
+    s.children.forEach((star, i) => {
+      const a = clock.elapsedTime * 3 + (i * Math.PI * 2) / 3
+      star.position.set(Math.cos(a) * STAR_ORBIT, Math.sin(i * 2) * 0.05, Math.sin(a) * STAR_ORBIT)
+      star.quaternion.setFromAxisAngle(UP, -wild.yaw).multiply(camera.quaternion)
+    })
   })
   return (
-    <group ref={g} position={[0, at, 0]} visible={false}>
+    <group ref={g} position={[ahead, up + 0.2, 0]} visible={false}>
       {[0, 1, 2].map((i) => (
-        <group key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.42, Math.sin(i * 2) * 0.04, Math.sin((i * Math.PI * 2) / 3) * 0.42]}>
+        <group key={i}>
           <mesh geometry={STAR_EDGE} material={STAR_INK} position={[0, 0, -0.004]} />
           <mesh geometry={STAR} material={STAR_PAPER} />
         </group>
@@ -191,14 +198,13 @@ export function Fauna({
   onSelect: (id: number) => void
   labels: boolean
 }) {
-  const [, setVersion] = useState(0)
+  const [version, setVersion] = useState(0)
   useFrame((_, raw) => {
-    const v = sim.version
     const dt = Math.min(raw, 0.1)
     sim.tick(dt, gardener.pos.x, gardener.pos.z)
     const p = gardener.pos
     if ((sim.push.x || sim.push.z) && walkable(p.x + sim.push.x, p.z + sim.push.z)) p.set(p.x + sim.push.x, p.y, p.z + sim.push.z)
-    if (sim.version !== v) setVersion(sim.version)
+    if (sim.version !== version) setVersion(sim.version)
   })
   return (
     <group userData={{ perf: 'fauna' }}>
@@ -305,9 +311,9 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
           <WildModel kind={wild.kind} sex={wild.sex} anim={anim} />
         </group>
       </group>
-      <Stars wild={wild} at={kind.labelAt * 0.8} />
+      <Stars wild={wild} />
       <TiredSigns wild={wild} />
-      <CatchMark wild={wild} sim={sim} at={kind.labelAt + 0.7} />
+      <CatchMark wild={wild} sim={sim} at={kind.labelAt + 0.9} />
       <Bang wild={wild} at={kind.labelAt + 0.2} />
       {html && (
         <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
