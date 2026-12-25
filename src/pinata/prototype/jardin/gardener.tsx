@@ -12,9 +12,9 @@
 // HAND ACTIONS (the park's feeding, ../parque): while GardenerState.act is set it stands still and plays that clip
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). An act marked `free` lets a tap's goal
-// stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. An act with `run` (the bat's
-// swing) lets a sprint go on at its pace and on its stamina. GardenerState.push moves it that far ahead, unless it runs.
-// GardenerState.shove moves it a set distance in a set time. The obstacles that stop its walk also stop both.
+// stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. GardenerState.push moves it that
+// far ahead, unless a sprint runs through the act. GardenerState.shove moves it a set distance in a set time. The
+// obstacles that stop its walk also stop both.
 // While something carries the gardener (the ride above: a landmark zone's walker) the action's clock still runs, so a
 // one-shot still clears, and its clip shows over the ride's walk or idle (not over a jump); the held
 // item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a press swings it) a tap's
@@ -89,7 +89,8 @@ export interface GardenerState {
    *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it; `free`: a tap's
    *  goal isn't dropped meanwhile; with `run` a sprint goes on through it, stopping short of those bodies and at water */
   act?: { clip: ActClip; t: number; dur: number | null; free?: boolean; run?: () => Iterable<{ x: number; z: number }> }
-  /** m to move ahead, on top of any walking: read and cleared on the next frame */
+  /** m to move ahead, on top of any walking: read and cleared on the next frame, and dropped while a sprint runs through
+   *  the act */
   push?: number
   /** the current movement from a dodge or a hit. It adds to the walk, and the same obstacles stop it */
   shove?: Shove | null
@@ -272,8 +273,7 @@ export function Gardener({
         }
       }
     }
-    // with no direction held it isn't running, and the swing steps as from a stand
-    const running = mayRun && (mx !== 0 || mz !== 0)
+    const runningSwing = mayRun && (mx !== 0 || mz !== 0)
     const wet = (x: number, z: number) => !!world?.water && waterAt(world.water.into(x, z), groundY(x, z), 'dry') !== 'dry'
     const move = (dx: number, dz: number, dry = false) => {
       const nx = s.pos.x + dx
@@ -290,7 +290,7 @@ export function Gardener({
       else return false
       return true
     }
-    for (let left = running ? 0 : push; left > 1e-6; left -= MAX_MOVE) {
+    for (let left = runningSwing ? 0 : push; left > 1e-6; left -= MAX_MOVE) {
       const d = Math.min(left, MAX_MOVE)
       move(Math.cos(s.yaw) * d, -Math.sin(s.yaw) * d)
     }
@@ -311,9 +311,9 @@ export function Gardener({
       const want = Math.atan2(-mz, mx)
       let turn = want - s.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-      if (!running) s.yaw += turn * Math.min(1, dt * 10)
+      if (!runningSwing) s.yaw += turn * Math.min(1, dt * 10)
       const step = Math.min(pace * dt, s.goal ? len : Infinity)
-      if (running) runSwing(step, s.pos, { x: mx / len, z: mz / len }, runs(), (dx, dz) => move(dx, dz, true))
+      if (runningSwing) runSwing(step, s.pos, { x: mx / len, z: mz / len }, runs(), (dx, dz) => move(dx, dz, true))
       else if (!move((mx / len) * step, (mz / len) * step)) s.goal = null
       anim.clip = 'walk'
       // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride

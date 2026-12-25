@@ -100,8 +100,7 @@ test('the bat meets a body it passes through between two frames, its own thickne
   assert.equal(sweptHits(up(a0), up(b0), up(a1), up(b1), c, 0.3), false)
 })
 
-/** s from one swing's start to the next, with a press every frame and `after` run each frame */
-function between(after: (b: Bat) => void) {
+function secondsBetweenSwingStarts(after: (b: Bat) => void) {
   const b = new Bat()
   const starts: number[] = []
   let was = Infinity
@@ -118,7 +117,7 @@ function between(after: (b: Bat) => void) {
 
 test('the time between two swings is SWING.again, standing or moving (a move ends the recovery)', () => {
   assert.equal(SWING.again, 0.4)
-  for (const gaps of [between(() => {}), between((b) => void b.finish())]) {
+  for (const gaps of [secondsBetweenSwingStarts(() => {}), secondsBetweenSwingStarts((b) => void b.finish())]) {
     assert.ok(gaps.length > 4)
     for (const g of gaps) assert.ok(Math.abs(g - SWING.again) < 1 / 60 + 1e-9, `${g}`)
   }
@@ -151,7 +150,6 @@ test('a cancel forgets a waiting press', () => {
   assert.equal(b.phase, 'rest')
 })
 
-/** a swing's wind-up and strike with sprint held, at 60 frames a second, east from the origin */
 function sprintSwing(legs: Legs, bodies: { x: number; z: number }[] = [], wall = Infinity) {
   const from = { x: 0, z: 0 }
   const moves: number[] = []

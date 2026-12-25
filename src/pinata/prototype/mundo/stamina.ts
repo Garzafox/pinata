@@ -38,7 +38,6 @@ export class Legs {
     this.pace = pace
   }
 
-  /** whether it sprints, moving or not and Shift held or not */
   sprinting(moving: boolean, sprint: boolean): boolean {
     return moving && (sprint || this.latch) && !this.winded && this.water !== 'wade'
   }
