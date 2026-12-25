@@ -265,9 +265,9 @@ function Scene({
   // the garden's clock: game hours since the first day (the pots and crops grow on it)
   const gardenClock = useRef(time)
   // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the garden, the running day
-  const built = useCallback((x: number, z: number) => landmarks.some((l) => l.covers(x, z)), [landmarks])
+  const onLandmark = useCallback((x: number, z: number) => landmarks.some((l) => l.covers(x, z)), [landmarks])
   const inTrunk = useCallback((x: number, z: number) => trunks.blocked(x, z, GARDENER_R), [trunks])
-  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, built, inTrunk })
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, onLandmark, inTrunk })
   const cardMark = useRef<HTMLDivElement>(null)
   // editing the garden (B near it, with the game on)
   const [edit, setEdit] = useState(false)
@@ -438,6 +438,7 @@ function Scene({
       {game && !bench && !edit && !fly && !menu && (
         <div ref={cardMark} className={s.cardMark} hidden aria-hidden>
           <span>🃏</span>
+          <span className={s.cardArrow} />
         </div>
       )}
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}

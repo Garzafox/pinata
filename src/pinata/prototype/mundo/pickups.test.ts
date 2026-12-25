@@ -55,11 +55,11 @@ test('each morning one card is near the garden, 15 to 40 m from it', () => {
 })
 
 test('a card lies only where the card ground allows, and near a path where one is', () => {
-  const allowed = new Pickups(flat({ card: (x) => x > 0 }), 2)
+  const allowed = new Pickups(flat({ cardGround: (x) => x > 0 }), 2)
   assert.ok(cardsOf(allowed).length > 0)
   assert.ok(cardsOf(allowed).every((c) => c.x > 0))
   const path = (x: number) => Math.abs(((x % AREA) + AREA) % AREA - 20) < 8
-  const near = new Pickups(flat({ path }), 2)
+  const near = new Pickups(flat({ nearPath: path }), 2)
   assert.ok(cardsOf(near).every((c) => path(c.x)))
 })
 

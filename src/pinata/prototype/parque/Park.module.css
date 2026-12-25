@@ -262,7 +262,7 @@
   pointer-events: none;
 }
 
-.cardMark > span {
+.cardMark > span:first-child {
   position: absolute;
   display: grid;
   place-items: center;
@@ -276,9 +276,7 @@
   font-size: 18px;
 }
 
-/* the arrow, round the mark on the side the card is */
-.cardMark::after {
-  content: '';
+.cardArrow {
   position: absolute;
   top: -8px;
   left: -8px;

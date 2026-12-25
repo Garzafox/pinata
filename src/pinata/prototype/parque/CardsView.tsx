@@ -1,5 +1,3 @@
-// PROTOTYPE — the blank cards lying about the park: each stands over the ground, turns and glows, and the nearest one
-// off the screen has a mark at the screen's edge.
 import { useEffect, useMemo, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
