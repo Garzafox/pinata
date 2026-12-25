@@ -21,7 +21,6 @@
   background: rgb(255 248 238 / 0.94);
 }
 
-/* below the garden's toolbar, which spans the top of a small screen */
 @media (max-width: 700px), (max-height: 520px) {
   .hud {
     top: 72px;

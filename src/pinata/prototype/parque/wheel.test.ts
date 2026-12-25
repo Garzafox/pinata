@@ -19,7 +19,7 @@ test('a two-finger swipe turns, in any direction', () => {
 
 test('a fast vertical flick on a trackpad turns, though its step is large', () => {
   assert.deepEqual(kinds([pad(0, 64)]), ['turn'])
-  assert.deepEqual(kinds([pad(0, -40)]), ['turn'])
+  assert.deepEqual(kinds([pad(0, -44)]), ['turn'])
 })
 
 test('a swipe turns where the browser gives no wheelDelta', () => {
@@ -37,6 +37,11 @@ test('a mouse wheel zooms: a Mac notch, a Windows notch, a Linux notch, Firefox 
   assert.deepEqual(kinds([sample({ deltaY: 53, wheelDeltaY: -120 })]), ['zoom'])
   assert.deepEqual(kinds([sample({ deltaMode: 1, deltaY: 3 })]), ['zoom'])
   assert.deepEqual(kinds([sample({ deltaY: 66.6666 })]), ['zoom'])
+})
+
+test('a mouse wheel zooms in Safari, whose notch also has wheelDeltaY = -3 × deltaY', () => {
+  assert.deepEqual(kinds([sample({ deltaY: 40, wheelDeltaY: -120 })]), ['zoom'])
+  assert.deepEqual(kinds([sample({ deltaY: -80, wheelDeltaY: 240 })]), ['zoom'])
 })
 
 test('Ctrl or Cmd with any wheel zooms', () => {

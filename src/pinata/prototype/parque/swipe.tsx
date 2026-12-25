@@ -1,5 +1,3 @@
-// PROTOTYPE — a two-finger swipe turns the camera; a pinch or a mouse wheel is left to OrbitControls, which zooms
-// (wheel.ts tells them apart).
 import { type ComponentRef, useEffect } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -29,7 +27,6 @@ export function SwipeCamera() {
       const { theta, phi } = swipeAngles(orbit, e.deltaX, e.deltaY, controls.minPolarAngle, controls.maxPolarAngle)
       orbit.theta = theta
       orbit.phi = phi
-      // as a drag does, so that <Resolution> lowers the pixels while the camera turns
       controls.dispatchEvent({ type: 'start', target: controls })
       camera.position.setFromSpherical(orbit).add(controls.target)
       controls.update()

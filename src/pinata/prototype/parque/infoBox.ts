@@ -11,7 +11,5 @@ export function loadInfoOpen(): boolean {
 export function saveInfoOpen(open: boolean) {
   try {
     localStorage.setItem(OPEN, open ? '1' : '0')
-  } catch {
-    // private window: it starts closed next time
-  }
+  } catch {}
 }
