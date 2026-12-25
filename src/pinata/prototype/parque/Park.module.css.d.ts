@@ -12,6 +12,8 @@ declare const classes: {
   readonly "row": string
   readonly "sprint": string
   readonly "stamina": string
+  readonly "title": string
+  readonly "toggle": string
   readonly "value": string
   readonly "where": string
   readonly "zoom": string
