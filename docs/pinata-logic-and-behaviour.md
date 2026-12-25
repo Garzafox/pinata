@@ -195,8 +195,9 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
     witnesses and gossip change; new piñatas there start at half of it; it fades 20% toward 0 each game day. Named
     zones can be layered on later.
 46. **Pickups:** 0–3 fruit under each tree of the right kind, placed the same way every time, back at dawn; shaking a
-    tree drops up to 3 more once a day; trébol in patches on the lawns; about one blank card per area per day, on
-    open ground. All instanced.
+    tree drops up to 3 more once a day; trébol in patches on the lawns; two blank cards per area per day (one of
+    all of them 15 to 40 m from the garden), standing, turning and glowing, on open ground near the paths, with a mark
+    at the screen edge toward a card within 40 m that is off the screen. All instanced.
 47. **Collisions:** trees get trunks the gardener and the piñatas can't walk through (and a hit box, for shaking now
     and the bat later); piñatas can't walk through each other or the gardener.
 

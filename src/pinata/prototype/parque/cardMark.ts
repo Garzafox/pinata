@@ -7,8 +7,8 @@ export interface Insets {
 
 export function markInsets(width: number, height: number, coarse: boolean): Insets {
   if (!coarse) return { top: 70, right: 40, bottom: 170, left: 40 }
-  if (width > height) return { top: 60, right: 170, bottom: 200, left: 28 }
-  return { top: 100, right: 28, bottom: 430, left: 28 }
+  if (width > height) return { top: 45, right: 182, bottom: 305, left: 125 }
+  return { top: 150, right: 82, bottom: 510, left: 40 }
 }
 
 /** `view` is in the camera's frame (-z ahead); null if the point is on the screen */

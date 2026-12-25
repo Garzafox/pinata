@@ -29,15 +29,24 @@ test('a card behind the camera has its mark below, on the side it is', () => {
   assert.ok(mark(0, 0, 20)!.y > 400)
 })
 
-test('on a phone the mark stays clear of the joystick and the buttons, upright and on its side', () => {
-  for (const [w, h] of [[375, 812], [812, 375]] as const) {
+const REACHES = 38
+type Rect = [number, number, number, number]
+const PHONE: [number, number, Rect[]][] = [
+  [375, 812, [[14, 14, 86, 57], [233, 12, 363, 50], [22, 80, 50, 108], [335, 289, 356, 309], [299, 344, 355, 400], [12, 424, 124, 536], [0, 380, 26, 432], [299, 480, 355, 536], [295, 548, 359, 612], [13, 545, 363, 672], [62, 694, 268, 789]]],
+  [812, 375, [[12, 10, 82, 46], [670, 12, 800, 50], [22, 80, 50, 108], [736, 57, 792, 113], [664, 115, 720, 171], [732, 121, 796, 185], [0, 162, 26, 214], [206, 108, 606, 235], [12, 251, 124, 363], [186, 257, 414, 353]]],
+]
+
+test('on a phone the mark stays clear of the joystick, the buttons and the panels, upright and on its side', () => {
+  for (const [w, h, controls] of PHONE) {
     const i = markInsets(w, h, true)
-    assert.ok(w - i.left - i.right > 100 && h - i.top - i.bottom > 100)
-    for (let a = 0; a < 6.28; a += 0.2) {
+    assert.ok(w - i.left - i.right > 100 && h - i.top - i.bottom >= 20)
+    for (let a = 0; a < 6.28; a += 0.05) {
       const m = edgeMark({ x: Math.cos(a) * 30, y: Math.sin(a) * 30, z: -1 }, TAN, w, h, i)!
       assert.ok(within(m, w, h, i))
+      for (const [x0, y0, x1, y1] of controls) {
+        const d = Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(y0 - m.y, 0, m.y - y1))
+        assert.ok(d >= REACHES, `${w}x${h}: the mark at ${m.x.toFixed()},${m.y.toFixed()} is over ${x0},${y0}`)
+      }
     }
   }
-  assert.ok(markInsets(375, 812, true).bottom >= 410)
-  assert.ok(markInsets(812, 375, true).right >= 150)
 })
