@@ -35,6 +35,7 @@ import { type Stick, sprints, walkAxes } from '../mundo/stick'
 import { SWIM_PACE, type Water, sinkAt, waterAt } from '../mundo/swim'
 import { Dressed } from '../vestidor/Dressed'
 import { BODIES, type Outfit, strideOf } from '../vestidor/outfit'
+import { easeBoom } from './boom'
 import { type Heightfield, SPAN, WATER, hills, inPlot } from './terrain'
 
 const HALF = SPAN / 2
@@ -415,8 +416,7 @@ export function Follow({
     const reach = Math.max(0.3, view(c.target, dir, want))
     const b = (boom.current ??= { want, shown: want })
     b.want = want
-    // in at once (never a frame inside a wall), out gently
-    b.shown = reach <= b.shown ? reach : b.shown + (reach - b.shown) * (1 - Math.exp(-5 * dt))
+    b.shown = easeBoom(b.shown, want, reach, dt)
     if (b.shown < want) camera.position.copy(c.target).addScaledVector(dir, b.shown)
   }
   useEffect(() => {

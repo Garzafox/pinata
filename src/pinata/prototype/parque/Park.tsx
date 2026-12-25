@@ -74,6 +74,7 @@ import { B } from './looks/b'
 import { C } from './looks/c'
 import { LOOKS, type Look, type LookKey } from './looks/types'
 import { Skyline } from './skyline'
+import { SwipeCamera } from './swipe'
 import { SprintButton, StaminaProbe, StaminaRing } from './stamina'
 import { SwimWake } from './SwimWake'
 import { ParkSun } from './sun'
@@ -85,6 +86,7 @@ import { GARDENER_R, trunkCircles, trunkObstacle } from './trunks'
 import type { KindLevels, TreeStyle } from './treeLevels'
 import { type TreeLod, Trees } from './trees'
 import s from './Park.module.css'
+import { loadInfoOpen, saveInfoOpen } from './infoBox'
 
 /** the ground's looks (?look=): A cantera, B cut paper, C inked (a few lines of GLSL each, so all three are bundled) */
 const looks: Record<LookKey, Look> = { A, B, C }
@@ -336,6 +338,11 @@ function Scene({
   const perf = usePerf()
   const quality = useMemo(defaultQuality, [])
   const where = useRef<HTMLParagraphElement>(null)
+  const [info, setInfo] = useState(loadInfoOpen)
+  const toggleInfo = () => {
+    setInfo(!info)
+    saveInfoOpen(!info)
+  }
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __park: park, __gardener: gardener, __groundMap: ground })
   }, [park, gardener, ground])
@@ -380,6 +387,7 @@ function Scene({
         {game && <CardFlights game={game} gardener={gardener} />}
         {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
+        <SwipeCamera />
         {fly ? <FlyCam controls={controls} gardener={gardener} /> : <Follow state={gardener} explore={!edit} controls={controls as never} view={view} />}
         {bench && !rows && <ParkBench park={park} gardener={gardener} controls={controls} setFly={setFly} onDone={setRows} />}
         <Where gardener={gardener} park={park} out={where} />
@@ -391,21 +399,30 @@ function Scene({
         <PerfProbe perf={perf} />
         <DebugHandle />
       </Canvas>
-      <div className={s.hud}>
-        <strong>Parque Fundidora · escala real</strong>
-        <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag: orbit · F: back to the gardener' : phone ? 'The joystick walks (push to the rim to sprint) · drag to turn the camera' : 'Click the ground or WASD to walk (shift sprints till it tires) · Space jumps (with the bat: dodges) · walk into the water to swim · F: fly over the park · P: perf'}</p>
-        <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
-        <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
-        <p className={s.hint}>
-          Ground look: {groundLook} · {LOOKS.filter((k) => k !== groundLook).map((k) => `?look=${k}`).join(', ')}
-        </p>
-        <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
-        <p className={s.hint}>?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default)</p>
-        <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
+      <div className={s.hud} data-open={info || undefined}>
+        <div className={s.title}>
+          <button type="button" className={s.toggle} aria-expanded={info} aria-label="Park info" title="Park info" onMouseDown={(e) => e.preventDefault()} onClick={toggleInfo}>
+            {info ? '×' : 'ⓘ'}
+          </button>
+          <strong>{info ? 'Parque Fundidora · escala real' : 'Parque Fundidora'}</strong>
+        </div>
+        {info && (
+          <>
+          <p className={s.hint}>{fly ? 'Flying: WASD glides (shift: faster) · drag or two-finger swipe: orbit · F: back to the gardener' : phone ? 'The joystick walks (push to the rim to sprint) · drag to turn the camera · pinch to zoom' : 'Click the ground or WASD to walk (shift sprints till it tires) · Drag or swipe with two fingers to turn · Pinch or wheel to zoom · Space jumps (with the bat: dodges) · walk into the water to swim · F: fly over the park · P: perf'}</p>
+          <p className={s.hint}>{trees === 'A' ? 'Trees: crepe fringe (A) · ?trees=C for crepe pompoms' : 'Trees: crepe pompoms (C) · ?trees=A for crepe fringe'}</p>
+          <p className={s.hint}>{lod === 'impostors' ? 'Far trees: impostors · ?lod=meshes for the old mesh levels' : 'Far trees: mesh levels · ?lod=impostors for impostors'}</p>
+          <p className={s.hint}>
+            Ground look: {groundLook} · {LOOKS.filter((k) => k !== groundLook).map((k) => `?look=${k}`).join(', ')}
+          </p>
+          <p className={s.hint}>?time=18.5 starts at that hour · ?speed=2 the gardener's pace</p>
+          <p className={s.hint}>?bulbs=B the multicolour lanterns on the string-lit trees (C, the warm glowing crowns, by default)</p>
+          <p className={s.hint}>T: dusk / dawn · N: night look ({look === 'photo' ? 'photo' : 'storybook'})</p>
+          </>
+        )}
         {zones.some((z) => z.inside) && <p className={s.hint}>At {landmarks.find((l) => zones.find((z) => z.inside)?.key === l.def.key)?.def.name}: Space at a cabin rides in</p>}
         {prompt && zones.some((z) => z.inside) && <p className={s.where}>{prompt}</p>}
         {spotPrompt && <p className={s.where}>{spotPrompt}</p>}
-        <p className={s.where} ref={where} />
+        {info && <p className={s.where} ref={where} />}
       </div>
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}
       {!fly && !bench && <StaminaRing out={staminaRing} />}
