@@ -20,6 +20,8 @@ export const pacing = {
   fps: 0,
   /** the panel's opt-in: about 30 fps while the window isn't focused */
   unfocused: false,
+  /** a menu is open: the world is held (pacer.tsx's WorldPause has the frame loop, the pacer stays off it) */
+  held: false,
 }
 
 const UNFOCUSED_KEY = 'parque.pacer.unfocused'
@@ -186,4 +188,18 @@ export function leaveManual(clock: ClockLike, lastDrawn: number) {
   clock.oldTime = lastDrawn
   clock.running = true
   clock.autoStart = true
+}
+
+/** frames a second behind an open menu. Each one has a delta of 0, so it draws and nothing moves */
+export const HELD_FPS = 5
+
+export function holdWorld(clock: ClockLike) {
+  pacing.held = true
+  enterManual(clock)
+}
+
+/** `now` (ms) is where the next delta counts from, so the time behind the menu is never counted */
+export function freeWorld(clock: ClockLike, now: number) {
+  pacing.held = false
+  leaveManual(clock, now)
 }

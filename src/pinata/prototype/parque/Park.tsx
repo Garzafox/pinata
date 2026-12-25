@@ -63,6 +63,7 @@ import { type Height, type Normal, heightFn, normalFn, parkHeight } from './heig
 import { useLevels } from './levels'
 import { type Loaded, useLoaded } from './load'
 import { NearPlane } from './nearPlane'
+import { WorldPause } from './pacer'
 import { DEFAULT_BULBS, type BulbKey } from './night/bulbs'
 import { Lamps } from './night/Lamps'
 import { LightPool } from './night/LightPool'
@@ -241,6 +242,7 @@ function Scene({
   const [picked, setPicked] = useState<number | null>(null)
   // the piñata living in the garden whose details are open
   const [resident, setResident] = useState<number | null>(null)
+  const [menu, setMenu] = useState(false)
   const [labels, setLabels] = useState(true)
   const bare = (x: number, z: number, chance: number) =>
     !ground.contains(x, z) ||
@@ -309,6 +311,7 @@ function Scene({
     } else game.feeding.say('Walk to your garden to edit it')
   }
   useHotkeys((k) => {
+    if (menu) return
     if (k === 'b') return toggleEdit()
     // editing, the keys are the tools'
     if (edit) return ed.key(k)
@@ -317,10 +320,10 @@ function Scene({
     if (k === 'f') setFly((f) => !f)
   })
   const spaceDodges = useCallback(() => spaceDoes(game?.feeding.hand ?? null) === 'dodge', [game])
-  const spaceTaken = useCallback(() => gardener.water === 'swim' || spaceDodges(), [gardener, spaceDodges])
+  const spaceTaken = useCallback(() => menu || gardener.water === 'swim' || spaceDodges(), [menu, gardener, spaceDodges])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit) return
+      if (e.code !== 'Space' || e.target instanceof HTMLInputElement || fly || edit || menu) return
       const dodges = spaceDodges()
       if (!dodges && zones.some((z) => z.inside)) return
       e.preventDefault()
@@ -330,7 +333,7 @@ function Scene({
     }
     addEventListener('keydown', down)
     return () => removeEventListener('keydown', down)
-  }, [fly, edit, zones, gardener, game, spaceDodges])
+  }, [fly, edit, menu, zones, gardener, game, spaceDodges])
   const phone = useMemo(isPhone, [])
   const tapWalks = !fly && !edit && !phone
   const onTap = (p: THREE.Vector3) => void (tapWalks && (gardener.goal = p))
@@ -393,6 +396,7 @@ function Scene({
         <Where gardener={gardener} park={park} out={where} />
         {!fly && !bench && <StaminaProbe legs={legs} gardener={gardener} out={staminaRing} />}
         <Resolution max={quality.dpr} />
+        <WorldPause paused={menu} />
         {/* redrawn when the garden changes, and each game hour while its plants grow */}
         <ShadowMap enabled stamp={() => [pp.plot.version, strokes.current, Math.floor(gardenClock.current)]} live={() => false} />
         <BlobShadows field={pp.field} ground={groundAt} />
@@ -429,7 +433,7 @@ function Scene({
       {!fly && !bench && !edit && <SprintButton legs={legs} />}
       {!fly && !bench && !edit && <TouchStick onStick={onStick} />}
       <PerfPanel perf={perf} />
-      {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} />}
+      {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} onMenu={setMenu} />}
       {game && !bench && (
         <div className={js.bar} role="toolbar" aria-label="Garden">
           <button type="button" className={js.slot} data-mode onClick={toggleEdit}>

@@ -13,7 +13,7 @@
 // time the park is played.
 // The hearts are in a row above the level, with their numbers (decisions 22 and 117). C eats the food in hand.
 // The screen goes dark during a faint. Reads the game four times a second.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { FAINT } from '../humano/pose'
 import { PINATAS } from '../fauna/pinatas'
@@ -32,6 +32,7 @@ import s from './Hands.module.css'
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
 const SWIPE = 30
 const SAID_S = 2.5
+const SAID_TICK_MS = 250
 /** remembered once the controls have been seen (they open by themselves until then) */
 const SEEN = 'parque.controls.seen'
 
@@ -135,7 +136,7 @@ function Hearts({ hearts, max }: { hearts: number; max: number }) {
 
 const MOOD: Record<Mood, string> = { feliz: '😊 happy', bien: '🙂 fine', triste: '😢 unhappy' }
 
-export function Hands({ game, resident, onResident }: { game: FaunaGame; resident: number | null; onResident: (id: number | null) => void }) {
+export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame; resident: number | null; onResident: (id: number | null) => void; onMenu: (open: boolean) => void }) {
   const [, redraw] = useState(0)
   const [open, setOpen] = useState(false)
   // the controls: open by themselves until they've been seen once
@@ -154,24 +155,27 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
       // private window: they'll open again next time
     }
   }
+  const residentShown = resident !== null && game.life.has(resident)
+  const menu = open || help || residentShown
+  const menuRef = useRef(menu)
+  useLayoutEffect(() => {
+    menuRef.current = menu
+    onMenu(menu)
+  }, [menu, onMenu])
+  useLayoutEffect(() => () => onMenu(false), [onMenu])
   const [said, setSaid] = useState('')
   const f = game.feeding
   useEffect(() => {
     // a message shows for SAID_S seconds once: each say() bumps the game's counter (the same words twice are two messages)
-    const m = { n: f.saidN, at: 0, on: false }
+    const m = { n: f.saidN, left: 0 }
     const id = setInterval(() => {
-      const now = performance.now()
       if (f.saidN !== m.n) {
         m.n = f.saidN
-        m.at = now
-        m.on = true
+        m.left = SAID_S * 1000
         setSaid(f.said)
-      } else if (m.on && now - m.at > SAID_S * 1000) {
-        m.on = false
-        setSaid('')
-      }
+      } else if (m.left > 0 && !menuRef.current && (m.left -= SAID_TICK_MS) <= 0) setSaid('')
       redraw((n) => n + 1)
-    }, 250)
+    }, SAID_TICK_MS)
     return () => clearInterval(id)
   }, [f])
   useEffect(() => {
@@ -179,6 +183,7 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
     const down = (e: KeyboardEvent) => {
       if (typing() || e.repeat) return
       const k = e.key.toLowerCase()
+      if (menuRef.current && k !== 'i' && k !== 'h' && k !== '?') return
       if (k === 'e') f.pressE()
       else if (k === 'g') f.pressG()
       else if (k === 'q') f.cycle()
@@ -271,10 +276,10 @@ export function Hands({ game, resident, onResident }: { game: FaunaGame; residen
         </button>
       )}
       <TouchFight onDodge={() => game.dodge()} onEat={() => f.eat()} canEat={!!hand && isFood(hand)} />
-      <div className={s.faint} data-on={game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
+      <div className={s.faint} data-on={!menu && game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
       {open && <Inventory game={game} onClose={() => setOpen(false)} />}
       {help && <Controls onClose={closeHelp} />}
-      {resident !== null && game.life.has(resident) && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
+      {residentShown && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
     </>
   )
 }

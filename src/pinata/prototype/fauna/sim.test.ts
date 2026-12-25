@@ -77,3 +77,12 @@ test('left alone, a piñata keeps changing between grazing and wandering', () =>
   run(f, 60)
   assert.ok(w.log.length >= 4, `only ${w.log.length} changes of mind`)
 })
+
+test('a frame with no time does not push the gardener again', () => {
+  const f = sim(0)
+  f.population.add(KINDS.gallo, { x: 0.1, z: 0 })
+  f.tick(DT, 0, 0)
+  assert.ok(f.push.x || f.push.z)
+  f.tick(0, 0, 0)
+  assert.deepEqual({ ...f.push }, { x: 0, z: 0 })
+})
