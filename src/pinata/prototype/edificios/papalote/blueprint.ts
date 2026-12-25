@@ -227,7 +227,7 @@ function roof(): Part[] {
   const top = ROOF + PARAPET
   const wall = (id: string, from: V2, to: V2, high: boolean): Wall => paint({ kind: 'wall', id, group: 'P2', role: 'white', from, to, height: high ? top + LAP : top, thick: high ? 0.42 : 0.3, rail: 0 }, PAINT.white)
   out.push(
-    wall('parapet-court-w', uv(COURT_W, 6.2), uv(COURT_W, WALK_N), false),
+    wall('parapet-court-w', uv(COURT_W, 6.22), uv(COURT_W, WALK_N), false),
     wall('parapet-court-s', uv(COURT_W - 0.21, WALK_N), uv(RAMP_HEAD + 0.15, WALK_N), true),
     wall('parapet-fore-n', uv(FORECOURT_W - 0.21, WALK_S), uv(RAMP_HEAD + 0.15, WALK_S), true),
     wall('parapet-fore-w', uv(FORECOURT_W, WALK_S), uv(FORECOURT_W, 38.4), false),

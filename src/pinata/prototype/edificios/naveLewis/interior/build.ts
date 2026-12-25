@@ -205,7 +205,7 @@ export function build(): InteriorBuilt {
     const [ua, ub] = [B.TRUSS_U[13]!, B.TRUSS_U[14]!]
     const v = 0
     use(roof, 'bronze', lobbyIx, 'steel')
-    roof.bar(Q((ua + ub) / 2, 7.0, v), Q((ua + ub) / 2, 8.8, v), ub - ua, 0.12, U_DIR)
+    roof.bar(Q((ua + ub) / 2, 7.0, v), Q((ua + ub) / 2, 8.8, v), ub - ua - 0.04, 0.12, U_DIR)
     for (const u of [ua, ub]) strut(roof, Q(u, 8.8, v), Q(u, B.TIE - 0.11, v), 0.04, 0.04, U_DIR)
     pr.face(signPrint(pr, 'sign:hero', [7.4, 1.7], '#3a2a1f', '#f4e9d4', 'NAVE LEWIS', 'CENTRO DE EXPOSICIONES · PARQUE FUNDIDORA', '#c98a4e'), Q((ua + ub) / 2, 7.9, v), FACE['v-'], [7.4, 1.7], 0.1, 'roof')
     pr.face(signPrint(pr, 'sign:hero-back', [7.4, 1.7], '#3a2a1f', '#f4e9d4', 'ISIS Y LA SERPIENTE EMPLUMADA', '← EGIPTO      MESOAMÉRICA →', '#c98a4e'), Q((ua + ub) / 2, 7.9, v), FACE['v+'], [7.4, 1.7], 0.1, 'roof')

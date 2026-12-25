@@ -136,7 +136,7 @@ function longWall(sh: Sheet, glass: Sheet, id: string, windows: { at: number; y0
   for (const w of windows) {
     const sw = s + k * (t + 0.05)
     glass.tag(i, 'glass').use(PAINT.window, TILE_YAW).face([U(w.at - 0.75, w.y0, sw), U(w.at + 0.75, w.y0, sw), U(w.at + 0.75, w.y1, sw), U(w.at - 0.75, w.y1, sw)], k > 0 ? S3 : [-S3[0], 0, -S3[2]])
-    const [q0, q1] = k > 0 ? [s + t, s + t + 0.14] : [s - t - 0.14, s - t]
+    const [q0, q1] = k > 0 ? [s + t + 0.01, s + t + 0.14] : [s - t - 0.14, s - t - 0.01]
     W.box(sh, PAINT.white, w.at - 0.83, w.at + 0.83, w.y0 - 0.1, w.y0, q0, q1)
   }
 }
@@ -264,8 +264,6 @@ function roof(c: Ctx) {
     flatPoly(c.s.roofGlass, PAINT.skylight, poly, [], GLASS_TOP)
     spaceFrame(r, poly, -0.15, id === 'u-tragaluz' ? 2.6 : 1.8)
   }
-  // the vents' white wall south of the nave's west end (the exterior's, standing on the roof)
-  block(r, 'x-vents', PAINT.white)
 }
 
 // ── the museum's structure underground ──────────────────────────────────────────────────────────────────────────

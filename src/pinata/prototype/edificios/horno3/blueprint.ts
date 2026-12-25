@@ -484,7 +484,7 @@ function garden(): Part[] {
     { kind: 'disc', id: 'disc', group: g, role: 'white', at: [DISC[0], 4, DISC[1]], r: 15, ribs: 24, hub: 6 },
     { kind: 'vessel', id: 'drum', group: g, role: 'grey', at: [DRUM[0], 0, DRUM[1]], sides: 16, profile: [[4, 0], [4, 10], [0, 10]] },
     { kind: 'slope', id: 'green-roof', group: g, role: 'green',
-      outline: [wallN, wallS, [-26.2, 8], [-26, 19], [-66, 19], [-72, -8], [-66, -36], [-56, -52]],
+      outline: [wallN, wallS, [-26.2, 8], [-26, 19.04], [-66, 19.04], [-72, -8], [-66, -36], [-56, -52]],
       plane: [[wallN[0], 6.5, wallN[1]], [wallS[0], 6.5, wallS[1]], [wallS[0] + out[0], 0.8, wallS[1] + out[1]]],
       holes: [{ at: DISC, r: 15.6 }, { at: DRUM, r: 4 }] },
   ]
