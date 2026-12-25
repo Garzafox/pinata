@@ -230,8 +230,8 @@ function ground(): Part[] {
   return [
     floor('plaza-west', 'A5', 'concrete', rectUV(-116, -69, UGW, 69), PAVE),
     paint(floor('rose', 'A5', 'rust', rose, INLAY), PAINT.rose),
-    paint(floor('paving-red-s', 'A5', 'rust', rectUV(-116, -66, -70, -56), INLAY), PAINT.redPave),
-    paint(floor('paving-red-n', 'A5', 'rust', rectUV(-116, 56, -70, 66), INLAY), PAINT.redPave),
+    paint(floor('paving-red-s', 'A5', 'rust', rectUV(-115.9, -66, -70, -56), INLAY), PAINT.redPave),
+    paint(floor('paving-red-n', 'A5', 'rust', rectUV(-115.9, 56, -70, 66), INLAY), PAINT.redPave),
     floor('plaza-east', 'A5', 'concrete', [[UGE, -104], ...FENCE_E, [166.4, madero(166.4)], [71.0, madero(71.0)], [UGE, madero(UGE)]], PAVE),
     paint(floor('lot-north', 'A5', 'concrete', [[-116, 69], [UGE, 69], [UGE, madero(UGE)], [-116, madero(-116)]], PAVE), PAINT.asphalt),
     paint(floor('lot-west', 'A5', 'concrete', WEST_LOT, PAVE), PAINT.asphalt),

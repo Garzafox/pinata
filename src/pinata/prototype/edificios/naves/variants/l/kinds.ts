@@ -365,7 +365,7 @@ function mitsubishi(s: Sheets, p: Hall, f: Face) {
         : [opS(c, 2.0, 0, 3.0, PAINT.steelDoor, 'metal'), gb(0, 2.4, 4.2, 9.8), gb(-4.6, 2.0, 2.4, 9.8), gb(4.6, 2.0, 2.4, 9.8)]
     wallFace(s, f, ops, bands)
     // the pilasters up under the lowest parapet step; the sill and head courses (the sill's round the door)
-    for (const [d, w] of [[-7.65, 0.7], [-2.75, 0.6], [2.75, 0.6], [7.65, 0.7]] as const) pier(s.paper, PAINT.mitBrick, f, c + d, w, 0.22, -0.05, parapet.y0)
+    for (const [d, w] of [[-7.62, 0.7], [-2.75, 0.6], [2.75, 0.6], [7.62, 0.7]] as const) pier(s.paper, PAINT.mitBrick, f, c + d, w, 0.22, -0.05, parapet.y0)
     const half = (f.side === 'S' ? (door.u1 - door.u0) / 2 : 1.0) + 0.2
     for (const [a, b] of [[0.05, c - half], [c + half, f.len - 0.05]]) course(s.paper, PAINT.cream, f, a!, b!, 2.25, 0.18, 0.1)
     course(s.paper, PAINT.cream, f, 0.05, f.len - 0.05, 10.0, 0.2, 0.1)
@@ -374,7 +374,7 @@ function mitsubishi(s: Sheets, p: Hall, f: Face) {
   if (f.side === 'W') return wallFace(s, f, [], bands)
   // the east wall (s along v): five bays, the middle one wide for the sliding door
   const door = ext('mit-door-e')
-  const edges = [ext(p.id).v0 + 0.35, 9.9, 13.6, 18.8, 22.4, ext(p.id).v1 - 0.35]
+  const edges = [ext(p.id).v0 + 0.38, 9.9, 13.6, 18.8, 22.4, ext(p.id).v1 - 0.38]
   const ops: Opening[] = [opS(sOf(f, (door.v0 + door.v1) / 2), Math.abs(door.v1 - door.v0), 0, door.y1, PAINT.steelDoor, 'metal')]
   for (let k = 0; k + 1 < edges.length; k++) {
     if (k === 2) continue
@@ -404,7 +404,7 @@ function sopladores(s: Sheets, p: Hall, f: Face) {
     wallFace(s, f, ops, bands)
     edges.forEach((e, k) => {
       const end = k === 0 || k === edges.length - 1
-      const g = k === 0 ? e + 0.25 : end ? e - 0.25 : e
+      const g = k === 0 ? e + 0.28 : end ? e - 0.28 : e
       pier(s.metal, PAINT.pier, f, sOf(f, g), end ? 0.5 : 0.45, 0.2, -0.05, p.eaves - 0.08)
     })
     return
@@ -427,7 +427,7 @@ function sopladores(s: Sheets, p: Hall, f: Face) {
   }
   for (const u of [62.0, 66.9, 72.4]) ops.push(opG(f, u, 1.5, 8.6, 11.0, PAINT.window, 'glass'))
   wallFace(s, f, ops, bands)
-  for (const u of [sp.u0 + 0.25, 64.2, 69.4, sp.u1 - 0.25]) pier(s.paper, PAINT.brick, f, sOf(f, u), 0.5, 0.12, -0.05, Math.min(rake(u + 0.25), rake(u - 0.25)) - 0.12)
+  for (const u of [sp.u0 + 0.28, 64.2, 69.4, sp.u1 - 0.28]) pier(s.paper, PAINT.brick, f, sOf(f, u), 0.5, 0.12, -0.05, Math.min(rake(u + 0.25), rake(u - 0.25)) - 0.12)
 }
 
 /** a sheet's ridge-wise yaw: the tile frame whose x runs along its level edge (the corrugation's rows run along it) */
@@ -601,7 +601,7 @@ function box(s: Sheets, p: Box) {
     laid(s.metal, p, PAINT.steelDoor, true)
     const f = faceTo(p, 'E')
     const wall = { ...f, o: add(f.o, f.n, -p.size[0] / 2) }
-    return course(s.metal, PAINT.steelDoor, wall, -1.6, f.len + 1.6, p.size[1] + 0.16, 0.16, 0.22)
+    return course(s.metal, PAINT.steelDoor, wall, -1.6, f.len + 1.6, p.size[1] + 0.16, 0.16, 0.25)
   }
   backBlock(s, p)
 }

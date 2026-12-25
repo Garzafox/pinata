@@ -644,7 +644,7 @@ export const KINDS: { [K in Kind]: Builder<K> } = {
     const out: Piece[] = [{ role: p.role, geometry: fromTris(t) }]
     if (p.posts) {
       const s: number[] = []
-      for (const c of p.corners) member(s, new THREE.Vector3(c[0], 0, c[2]), v(c), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.25, 0.25)
+      for (const c of p.corners) member(s, new THREE.Vector3(c[0], 0, c[2]), new THREE.Vector3(c[0], c[1] - Math.min(0.1, p.thick / 2), c[2]), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.25, 0.25)
       out.push({ role: 'steel', geometry: fromTris(s) })
     }
     return out

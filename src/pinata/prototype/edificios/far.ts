@@ -43,6 +43,8 @@ export interface FarBuilt {
 
 /** a lattice this wide or more is drawn open (its chords and ties), narrower a solid box */
 const OPEN = 2.5
+/** how far a deck's fascia stands in from its outline, so it shares no plane with a wall or a fascia on the same edge */
+const FASCIA_INSET = 0.09
 const UP = new THREE.Vector3(0, 1, 0)
 const v = (p: V3) => new THREE.Vector3(p[0], p[1], p[2])
 
@@ -136,8 +138,15 @@ function farPieces(p: Part, o: Required<Pick<FarOptions, 'minSize' | 'minPipe'>>
       const n = p.outline.length
       const shape = new THREE.Shape(p.outline.map(([x, z]) => new THREE.Vector2(x, -z)))
       const top = new THREE.ShapeGeometry(shape, 1).rotateX(-Math.PI / 2).translate(0, p.y, 0)
-      const at = (i: number, y: number) => new THREE.Vector3(p.outline[i % n]![0], y, p.outline[i % n]![1])
-      for (let i = 0; i < n; i++) quad(t, at(i, p.y - p.thick), at(i + 1, p.y - p.thick), at(i + 1, p.y), at(i, p.y))
+      const winding = Math.sign(p.outline.reduce((sum, [x, z], i) => sum + x * p.outline[(i + 1) % n]![1] - p.outline[(i + 1) % n]![0] * z, 0))
+      for (let i = 0; i < n; i++) {
+        const [x0, z0] = p.outline[i]!
+        const [x1, z1] = p.outline[(i + 1) % n]!
+        const inset = (FASCIA_INSET * winding) / (Math.hypot(x1 - x0, z1 - z0) || 1)
+        const [dx, dz] = [-(z1 - z0) * inset, (x1 - x0) * inset]
+        const at = (x: number, y: number, z: number) => new THREE.Vector3(x + dx, y, z + dz)
+        quad(t, at(x0, p.y - p.thick, z0), at(x1, p.y - p.thick, z1), at(x1, p.y, z1), at(x0, p.y, z0))
+      }
       return [
         { role: p.role, geometry: top },
         { role: p.role, geometry: fromTris(t) },

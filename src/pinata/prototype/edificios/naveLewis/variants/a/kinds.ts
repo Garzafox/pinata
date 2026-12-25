@@ -545,11 +545,12 @@ function columns(s: Sheets, p: Box) {
     for (let k = 0; k <= n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
   }
   const [U0, U1, V0, V1] = [u0 - off, u1 + off, v0 - off, v1 + off]
+  const atWall = w / 2 + 0.03
   // a face's line of columns, its ends at the outer corners where another crowned face meets it, else at the wall
-  if (faces.includes('s')) run([faces.includes('w') ? U0 : u0 + w / 2, V0], [faces.includes('e') ? U1 : u1 - w / 2, V0])
-  if (faces.includes('n')) run([faces.includes('w') ? U0 : u0 + w / 2, V1], [faces.includes('e') ? U1 : u1 - w / 2, V1])
-  if (faces.includes('w')) run([U0, faces.includes('s') ? V0 : v0 + w / 2], [U0, faces.includes('n') ? V1 : v1 - w / 2])
-  if (faces.includes('e')) run([U1, faces.includes('s') ? V0 : v0 + w / 2], [U1, faces.includes('n') ? V1 : v1 - w / 2])
+  if (faces.includes('s')) run([faces.includes('w') ? U0 : u0 + atWall, V0], [faces.includes('e') ? U1 : u1 - atWall, V0])
+  if (faces.includes('n')) run([faces.includes('w') ? U0 : u0 + atWall, V1], [faces.includes('e') ? U1 : u1 - atWall, V1])
+  if (faces.includes('w')) run([U0, faces.includes('s') ? V0 : v0 + atWall], [U0, faces.includes('n') ? V1 : v1 - atWall])
+  if (faces.includes('e')) run([U1, faces.includes('s') ? V0 : v0 + atWall], [U1, faces.includes('n') ? V1 : v1 - atWall])
   const seen: [number, number][] = []
   s.hall.role('steel').use(PAINT.bronze, FRAME)
   for (const [u, v] of pts) {

@@ -286,8 +286,8 @@ function annexes(): Part[] {
   const far = face - 6.4
   out.push(
     // (the side walls run 0.1 into the south one, which runs 6 cm past their outer faces: no face meets another flush)
-    paint(wall('yard-w', 'A4', 'rust', y0 + 0.15, face + 0.15, y0 + 0.15, far + 0.05, 2, 0.3), PAINT.brick),
-    paint(wall('yard-e', 'A4', 'rust', y1 - 0.15, face + 0.15, y1 - 0.15, far + 0.05, 2, 0.3), PAINT.brick),
+    paint(wall('yard-w', 'A4', 'rust', y0 + 0.18, face + 0.15, y0 + 0.18, far + 0.05, 2, 0.3), PAINT.brick),
+    paint(wall('yard-e', 'A4', 'rust', y1 - 0.18, face + 0.15, y1 - 0.18, far + 0.05, 2, 0.3), PAINT.brick),
     paint(wall('yard-s', 'A4', 'rust', y0 - 0.06, far, y1 + 0.06, far, 2, 0.3), PAINT.brick),
     // its floor runs under the walls and 0.3 under the annex
     paint(floor('yard-floor', 'A4', 'concrete', [[y0 + 0.15, face + 0.3], [y1 - 0.15, face + 0.3], [y1 - 0.15, far], [y0 + 0.15, far]], PAVE), PAINT.unit),

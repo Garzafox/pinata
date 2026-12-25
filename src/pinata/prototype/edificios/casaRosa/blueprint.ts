@@ -269,8 +269,8 @@ function archivo(): Part[] {
     paint(block(f, 'archivo-wing-e-plinth', 'A1', 'concrete', WINGS.east - o, A.u1 + o, A.court + o, A.v1 + o, BASE.h), PAINT.brickBase),
     // the flat roofs: the range's, the wings' lapping onto it 6 cm up, the red end roofs over both 6 cm higher again
     flatRoof('archivo-roof', 'A1', rect(f, ENDS.west - ENDS.lap, ENDS.east + ENDS.lap, A.v0 + INSET, A.court - INSET), ROOF_Y[0], A.h, PAINT.flat),
-    flatRoof('archivo-roof-w', 'A1', rect(f, ENDS.west - ENDS.lap, WINGS.west - INSET, A.court - INSET - ENDS.lap, A.v1 - INSET), ROOF_Y[1], A.h, PAINT.flat),
-    flatRoof('archivo-roof-e', 'A1', rect(f, WINGS.east + INSET, ENDS.east + ENDS.lap, A.court - INSET - ENDS.lap, A.v1 - INSET), ROOF_Y[1], A.h, PAINT.flat),
+    flatRoof('archivo-roof-w', 'A1', rect(f, ENDS.west - ENDS.lap, WINGS.west - INSET, A.court - INSET - ENDS.lap, A.v1 - INSET - 0.02), ROOF_Y[1], A.h, PAINT.flat),
+    flatRoof('archivo-roof-e', 'A1', rect(f, WINGS.east + INSET, ENDS.east + ENDS.lap, A.court - INSET - ENDS.lap, A.v1 - INSET - 0.02), ROOF_Y[1], A.h, PAINT.flat),
     flatRoof('archivo-roof-end-w', 'A1', rect(f, A.u0 + INSET, ENDS.west, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
     flatRoof('archivo-roof-end-e', 'A1', rect(f, ENDS.east, A.u1 - INSET, A.v0 + INSET, A.v1 - INSET), ROOF_Y[2], A.h, PAINT.redRoof),
   ]

@@ -135,7 +135,7 @@ function hall(): Part[] {
     return 0
   }
   const off = COL.gap + COL.d / 2
-  const corner = COL.w / 2 - 0.06
+  const corner = COL.w / 2 - 0.09
   for (let k = 0; k <= BAYS_U; k++) {
     const u = k === 0 ? -HU + corner : k === BAYS_U ? HU - corner : -HU + (2 * HU * k) / BAYS_U
     out.push(column(`col-n-${k}`, u, -HV - off, foot(u, 'n'), FRIEZE.top, false))

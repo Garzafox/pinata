@@ -90,7 +90,7 @@ const BAY = { v0: 12, v1: 24 }
  *  standing well over the wall; the satellite's red vault u 75–91 run on 8 m over the tip's pale roof to where w01 puts the high end) */
 const EAST = { u0: 75, u1: 99, v0: -4, v1: 12, low: 8.6, high: 15, flat: 2 }
 /** the chimney (E): a square brick stack by the east wing's north-west corner (w02, w05) */
-const STACK = { u: 73.3, v: -2.3, w: 2.6, h: 28 }
+const STACK = { u: 73.3, v: -2.3, w: 2.66, h: 28 }
 /** the lettered wing: the long wall running from the portal's north pier along the run out to the tip (w01, w06; the
  *  satellite's long pale strip, v 13–18.5), its face (v1) the plane of the arch's north reveal, 7.5 m: a little under
  *  half the portal (w01: 0.48 of the pier where they meet, the wall a few metres nearer), its back 0.5 m into the east
