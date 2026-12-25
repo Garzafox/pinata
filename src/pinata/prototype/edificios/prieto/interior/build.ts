@@ -13,7 +13,7 @@ import type { Spin } from '../../types'
 import { type Person, peopleGeometry, peopleMaterial } from '../../interior/people'
 import type { InteriorBuilt } from '../../interior/types'
 import { AUD, type Frame, SCHOOL } from '../info'
-import { AP, A_BALC, A_CEIL, A_FLOOR, PARTS, ROOMS, SLAB, SP, S_CEIL, S_FLOOR, S_PATIO, S_UP, checkInterior } from './blueprint'
+import { AP, A_BALC, A_CEIL, A_FLOOR, PARTS, ROOMS, SLAB, SP, S_CEIL, S_FLOOR, S_PATIO, S_UP, SKIN, checkInterior } from './blueprint'
 import { D, W, bar, box, cyl, quad } from './draw'
 import { P } from './paint'
 import { Prints } from './prints'
@@ -104,6 +104,7 @@ function styleBox(c: Ctx, p: Box) {
   const f = frameOf(p)
   const [u0, u1, y0, y1, v0, v1] = extents(f, p)
   const id = p.id
+  if (SKIN.test(id)) return
   if (WALLS.test(id) && !id.startsWith('patio')) return wallBlock(c, p)
   if (id.startsWith('aud-tier')) return box(c.paper, P.black, f, u0, u1, y0, y1, v0, v1, { top: P.bench })
   if (id.startsWith('aud-balcony-column')) return box(c.paper, P.black, f, u0, u1, y0, y1, v0, v1, { top: false })

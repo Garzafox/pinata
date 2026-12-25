@@ -381,7 +381,7 @@ function imax(): Part[] {
  *  - the plaza's paving (its one collider has its middle in the logo nave, and its outline runs through both naves),
  *    walked at its 0.1 m but with the two stairs' wells cut out of it (the exterior's would lid them); not drawn (the
  *    exterior draws it)
- *  - the vents' wall standing on the green roof over the museum (drawn with the roof)
+ *  - the vents' wall standing on the green roof over the museum (the exterior draws it)
  *  - the one flat bank triangle by the east plaza whose middle falls in the main body (its lawn drawn by the exterior) */
 function kept(): Part[] {
   const out: Part[] = EXTERIOR.filter((p) => p.id === 'vents' || p.id === 'bank-15b').map((p) => ({ ...p, id: `x-${p.id}`, group: 'X' }))

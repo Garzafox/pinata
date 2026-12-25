@@ -60,7 +60,7 @@ export const AP = {
   porch: { back: -22.35, doors: [1.4, 4.3] as V2, cheeks: [-0.4, 6.1] as V2 },
   /** foyer | hall, hall | backstage (the stage's back wall), the hall's arcade to the south aisle, the aisle's back wall,
    *  the backstage | dressing room wall */
-  foyerHall: -14.475, stageBack: 14.575, arcade: 3.575, aisleBack: 7.325, backSouth: 3.125,
+  foyerHall: -14.475, stageBack: 14.575, arcade: 3.545, aisleBack: 7.325, backSouth: 3.125,
   /** the stage's front: straight at its ends (u 8.2), bulging to u 6.4 at the middle */
   stage: { u: 8.2, bulge: 1.8 },
   /** the balcony's front, the landing in the foyer at its head */
@@ -300,7 +300,7 @@ function school(): Part[] {
   out.push(
     floor('school-floor-n', 'SG', 'concrete', rect(f, w, e, n, g.n), S_FLOOR, S_FLOOR),
     floor('school-floor-s', 'SG', 'concrete', rect(f, w, e, g.s, s), S_FLOOR, S_FLOOR),
-    floor('school-floor-e', 'SE', 'concrete', [f.at(g.e, g.n), f.at(e, g.n), f.at(e, SP.doors[0] - 0.1), f.at(e + 1.0, SP.doors[0] - 0.1), f.at(e + 1.0, SP.doors[1] + 0.1), f.at(e, SP.doors[1] + 0.1), f.at(e, g.s), f.at(g.e, g.s)], S_FLOOR, S_FLOOR),
+    floor('school-floor-e', 'SE', 'concrete', [f.at(g.e, g.n), f.at(e, g.n), f.at(e, SP.doors[0] - 0.1), f.at(e + 0.97, SP.doors[0] - 0.1), f.at(e + 0.97, SP.doors[1] + 0.1), f.at(e, SP.doors[1] + 0.1), f.at(e, g.s), f.at(g.e, g.s)], S_FLOOR, S_FLOOR),
     floor('school-floor-w', 'SG', 'concrete', rect(f, w, g.w, g.n, g.s), S_FLOOR, S_FLOOR),
     floor('school-patio', 'SP', 'concrete', rect(f, g.w, g.e, g.n, g.s), S_PATIO, S_PATIO),
     floor('school-up-n', 'SU', 'concrete', [f.at(w, n), f.at(e, n), f.at(e, g.n), f.at(g.e, g.n), f.at(g.w, g.n), f.at(w, g.n)], up, SLAB, [false, false, false, true, false, false]),

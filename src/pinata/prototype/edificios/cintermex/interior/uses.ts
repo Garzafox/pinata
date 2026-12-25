@@ -165,8 +165,8 @@ export function others(S: UseSheets, prints: Prints, people: Person[]) {
   flat(S.inlay, PAINT.arcadaGrey, AISLE.u0 + 0.15, AISLE.s + 0.15, AISLE.u1 - 0.15, ARC.s - 0.15, F)
   lights(S.gh, AISLE.u0, AISLE.u1, AISLE.s, ARC.s, CEIL_AISLE, 6.5)
   knot(people, r, F, 60, -26, 4, 14, 3, [1, 0], 6800)
-  frame(S.gh, GH.H[0] + 0.15, GH.H[1] - 0.15, GH.s + 0.15, GH.n - 0.15, CEIL_GH)
-  frame(S.gh, GH.G[0] + 0.15, GH.G[1] - 0.15, GH.s + 0.15, GH.n - 0.15, CEIL_GH)
+  frame(S.gh, GH.H[0] + 0.15, GH.H[1] - 0.15, GH.s + 0.17, GH.n - 0.17, CEIL_GH)
+  frame(S.gh, GH.G[0] + 0.15, GH.G[1] - 0.15, GH.s + 0.17, GH.n - 0.17, CEIL_GH)
 
   // ── H · the bazaar ──
   onWall(prints, { text: 'BAZAR NAVIDEÑO', sub: 'Sala H · artesanías · dulces · nacimientos', size: [16, 3.2], board: '#c9302a', line: '#f2c535', ppm: 50, picado: ['#3fae72', '#f2c535', '#f3f1ea'] }, GH.H[0] + 0.15, 5.4, -64, 1, 0)

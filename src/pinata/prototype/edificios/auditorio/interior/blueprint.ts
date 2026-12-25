@@ -106,7 +106,7 @@ function shell(): Part[] {
   out.push(wall('stage-back', 'H1', [-STAGE_U, STAGE_BACK], [STAGE_DOOR[0] - STAGE_DOOR[1] / 2, STAGE_BACK], STAGE_TOP))
   out.push(wall('stage-back-e', 'H1', [STAGE_DOOR[0] + STAGE_DOOR[1] / 2, STAGE_BACK], [STAGE_U, STAGE_BACK], STAGE_TOP))
   out.push(box('stage-door-lintel', 'H1', STAGE_DOOR[0], STAGE_Y + STAGE_DOOR[2], STAGE_BACK, [STAGE_DOOR[1] + 0.3, STAGE_TOP - STAGE_Y - STAGE_DOOR[2], 0.3], YAW_V, 'grey'))
-  out.push(box('prosc-header', 'H1', 0, 11, PROSC, [20.2, STAGE_TOP - 11, 0.6], YAW_V, 'white'))
+  out.push(box('prosc-header', 'H1', 0, 10.97, PROSC, [20.2, STAGE_TOP - 10.97, 0.6], YAW_V, 'white'))
   // the bulkhead over the lobby's mouth into the hall (from the lobby's ceiling up to the hall's)
   out.push(box('bulkhead', 'H1', 0, LOBBY_TOP, DRUM, [2 * LOBBY_U + 0.3, HALL_TOP - LOBBY_TOP, 0.3], YAW_V, 'white'))
   // the doors' head, and the front wall over the glass up to the lobby's ceiling

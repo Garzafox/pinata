@@ -427,6 +427,7 @@ function textile(s: Sheets, u: number, v: number, y: number, seed: number) {
 const SEC = { sEave: 10, sTop: 13, naveEave: 16, ridge: 19.8, nTop: 13.8, nEave: 12 }
 const AISLES = { cda1: { s: 10.5, n: 6.5 }, cda2: { s: 10.7, n: 4.25 } }
 const DROP = 0.4
+const SHY = 0.02
 
 function roof(s: Sheets, key: 'cda1' | 'cda2', cols: number[]) {
   const n = NAVES[key]
@@ -449,11 +450,11 @@ function roof(s: Sheets, key: 'cda1' | 'cda2', cols: number[]) {
   under([r, SEC.ridge - DROP], [c, SEC.naveEave - DROP])
   under([c, SEC.nTop - DROP], [vN, yN])
   // the clerestories: brick strips round the glass
-  for (const [v, lo, g0] of [[b, SEC.sTop - DROP, 13.25 - DROP], [c, SEC.nTop - DROP, 14.1 - DROP]] as const) {
+  for (const [v, lo, g0, dir] of [[b, SEC.sTop - DROP, 13.25 - DROP, 1], [c, SEC.nTop - DROP, 14.1 - DROP, -1]] as const) {
     const hi = SEC.naveEave - DROP
-    pane(s.roof, PAINT.brick, 'v', v, u0, u1, lo, g0, 1)
-    pane(s.roof, PAINT.brick, 'v', v, u0, u1, 15.85 - DROP, hi, 1)
-    pane(s.roofGlow, PAINT.daylight, 'v', v, u0, u1, g0, 15.85 - DROP, 1)
+    pane(s.roof, PAINT.brick, 'v', v, u0, u1, lo, g0, dir)
+    pane(s.roof, PAINT.brick, 'v', v, u0, u1, 15.85 - DROP, hi, dir)
+    pane(s.roofGlow, PAINT.daylight, 'v', v, u0, u1, g0, 15.85 - DROP, dir)
   }
   // the north wall's band over the cut, and the gables' tops over theirs
   pane(s.roof, PAINT.brick, 'v', vN, u0, u1, LONG_H, yN, -1)
@@ -480,9 +481,9 @@ function roof(s: Sheets, key: 'cda1' | 'cda2', cols: number[]) {
   const yr = SEC.ridge - DROP - 0.12
   for (const u of cols) {
     const top = (v: number) => (v < r ? yb + ((yr - yb) * (v - b)) / (r - b) : yb + ((yr - yb) * (c - v)) / (c - r))
-    bar(s.roof, steel, [u, yb, b], [u, yb, c], 0.16)
-    bar(s.roof, steel, [u, yb, b], [u, yr, r], 0.16)
-    bar(s.roof, steel, [u, yr, r], [u, yb, c], 0.16)
+    bar(s.roof, steel, [u, yb, b + SHY], [u, yb, c - SHY], 0.16)
+    bar(s.roof, steel, [u, yb, b + SHY], [u, yr, r], 0.16)
+    bar(s.roof, steel, [u, yr, r], [u, yb, c - SHY], 0.16)
     for (const f of [1 / 3, 2 / 3]) {
       for (const v of [b + (r - b) * f, c - (c - r) * f]) bar(s.roof, steel, [u, yb, v], [u, top(v), v], 0.1)
     }
