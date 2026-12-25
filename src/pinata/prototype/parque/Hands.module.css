@@ -27,7 +27,6 @@
   align-items: center;
 }
 
-/* the quick slots, as small Lotería cards, over the row; beside it on a short landscape screen */
 .dock {
   display: flex;
   flex-direction: column;

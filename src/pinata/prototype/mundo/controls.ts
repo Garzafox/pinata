@@ -1,5 +1,5 @@
-// PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 62, 69 and
-// 122), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame or
+// PROTOTYPE — what the gardener's buttons do (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 62 and
+// 69), as pure choices the page acts on: E does the most useful thing within reach (throw a blank card at a tame or
 // dazed piñata, sow the seeds in hand on the free tile ahead, pick up what's lying there, harvest a ripe crop, take the
 // comedero's maíz, fold a piñata living in the garden back into its card with an empty hand, or shake a tree that bears
 // food); Q cycles what's in the hand through what the bag holds. R (hold out) and G (throw) need no choosing.
@@ -21,8 +21,7 @@ export interface ReachCtx {
   /** the gardener */
   at: Near
   hand: ItemKey | null
-  /** the blank cards in the bag */
-  cards: number
+  blankCards: number
   /** pickups still lying about, with their ids */
   pickups: readonly (Near & { id: string; item?: ItemKey })[]
   /** the piñatas a card catches now (tame, or dazed in a fight), with their ids */
@@ -68,7 +67,7 @@ function nearest<T extends Near>(from: Near, list: readonly T[], reach: number):
  * food, the comedero's maíz, a resident folded back into its card (with nothing in hand), a cempasúchil in bloom
  * (last: harvesting it takes the flower), the nearest food tree */
 export function chooseE(c: ReachCtx): Action | null {
-  if (c.cards > 0) {
+  if (c.blankCards > 0) {
     const w = nearest(c.at, c.catchable, REACH.catch)
     if (w) return { kind: 'catch', id: w.id }
   }
@@ -90,10 +89,8 @@ export function chooseE(c: ReachCtx): Action | null {
   return null
 }
 
-/** how far to each side of where the gardener faces R looks for a piñata to throw at (the cosine of 60°) */
 export const AHEAD_COS = 0.5
 
-/** the nearest of `list` within `range` m and ahead of a gardener at `at` facing `yaw` */
 export function nearestAhead<T extends Near>(at: Near, yaw: number, list: readonly T[], range: number): T | null {
   const ahead = list.filter((o) => (o.x - at.x) * Math.cos(yaw) - (o.z - at.z) * Math.sin(yaw) >= dist(at, o) * AHEAD_COS)
   return nearest(at, ahead, range)

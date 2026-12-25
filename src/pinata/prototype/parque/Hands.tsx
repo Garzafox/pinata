@@ -1,6 +1,6 @@
 // PROTOTYPE — the gardener's hands on screen (docs/pinata-logic-and-behaviour.md, decisions 34, 42, 43 and 50): the
-// quick slots (1 the bat, 2 the blank card, 3 the last food: decision 122), the chip at the bottom showing what's in the
-// hand (tap it for the inventory, swipe it or press Q for the next thing in the bag), what to press to catch a piñata, the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
+// chip at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in
+// the bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
 // throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, the gardener's level with
 // a thin bar of the way to the next (decision 84), and the inventory: the bag (and an empty hand), and the deck of
 // Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,

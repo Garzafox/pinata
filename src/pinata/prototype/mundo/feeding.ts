@@ -1,11 +1,9 @@
-// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 69 and
-// 122): what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts'
-// chooseE): throws a blank card from the bag at a tame or dazed piñata, folds a piñata living in the garden back into its card (with nothing in hand),
+// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54 and 69):
+// what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
+// throws a blank card from the bag at a tame or dazed piñata, folds a piñata living in the garden back into its card (with nothing in hand),
 // sows the seeds in hand on the garden's free tile ahead, picks up what lies there, harvests a ripe crop, takes the
-// comedero's maíz, or shakes a food tree; R with the bat or a card in hand turns to a tame or dazed piñata ahead and
-// throws a card at it; 1, 2 and 3 are the quick slots (the bat, the card, the last food); G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
-// R throws it straight ahead, decision 109, and it catches the first piñata it meets if that one is tame or dazed, or is
-// spent); C eats the food in hand for hearts (decision 100); Q cycles what's in the hand, and X swaps straight to the
+// comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out (with the bat or a card
+// in hand: R throws a card, decisions 109 and 122); C eats the food in hand for hearts (decision 100); Q cycles what's in the hand, and X swaps straight to the
 // bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment
 // in the clip — the grab, the release, the planting, the shake's end — with the things flying
 // meanwhile (motion.ts): picked-up food and a harvest hopping to the hand, thrown food arcing out, shaken fruit
@@ -69,8 +67,7 @@ export interface FeedingGame {
   eating?: { clip: BodyClip; full: () => boolean; eat: (food: FoodKey) => number }
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
-  /** E or R was pressed during a swing: forget the swing that waits to follow it */
-  dropSwing?: () => void
+  dropQueuedSwing?: () => void
 }
 
 /** the hand's height when it holds something (m above the feet), and how high shaken fruit starts (share of the tree) */
@@ -83,7 +80,6 @@ export const NO_CARDS = 'No blank cards. New cards appear in the park each morni
 /** messages said within this many ms of each other are one chip, joined with JOIN */
 const JOIN_MS = 50
 const JOIN = ' · '
-/** a dazed piñata stays dazed this long past the release of the card thrown at it (s) */
 const DAZE_HOLD = 0.1
 
 const nameOf = (w: Wild) => PINATAS[w.kind].name
@@ -102,10 +98,8 @@ export class Feeding {
   /** what was held before X swapped to the bat (X swaps back to it) */
   before: ItemKey | null = null
   offering = false
-  /** E or R pressed late in a swing, to run when it ends */
   kept: 'e' | 'r' | null = null
-  /** a blank card is out of the bag and not yet thrown */
-  private cardOut = false
+  private showingCard = false
   private lastFood: FoodKey | null = null
   flights: InFlight[] = []
   /** pickups still falling (not drawn lying yet), and thrown food still in the air (not drawn on the ground yet) */
@@ -140,12 +134,10 @@ export class Feeding {
     return this.swimming || (!!this.game.gardener.act && this.game.gardener.act.clip !== 'offer')
   }
 
-  /** what the gardener is drawn with in the hand */
   get shown(): ItemKey | null {
-    return this.cardOut ? 'carta' : this.hand
+    return this.showingCard ? 'carta' : this.hand
   }
 
-  /** what quick slot `n` holds: 1 the bat, 2 the blank card, 3 the last food held, or the first in the bag */
   slotItem(n: 1 | 2 | 3): ItemKey | null {
     const { bag } = this.game.partida
     if (n === 1) return 'bate'
@@ -153,7 +145,6 @@ export class Feeding {
     return this.lastFood && bag[this.lastFood] > 0 ? this.lastFood : (FOODS.find((k) => bag[k] > 0) ?? null)
   }
 
-  /** quick slot `n` (the bat's slot, with the bat in hand, goes back to what was held) */
   slot(n: 1 | 2 | 3) {
     if (n === 1) {
       if (this.hand !== 'bate') this.before = this.hand
@@ -186,7 +177,6 @@ export class Feeding {
     this.say(`${nameOf(w)} is only tired: daze it first${then}`)
   }
 
-  /** what to press to catch a piñata now, or why it cannot be done; null with no tame or dazed one to press at */
   prompt(): string | null {
     const clip = this.game.gardener.act?.clip
     if (this.swimming || (this.busy && !clip?.startsWith('swing'))) return null
@@ -199,22 +189,20 @@ export class Feeding {
     return `${keys}: catch ${nameOf(w).toLowerCase()}`
   }
 
-  /** keeps a press made after the swing's wind-up */
   private keep(key: 'e' | 'r'): boolean {
     const act = this.game.gardener.act
     if (this.swimming || !act?.clip.startsWith('swing') || act.t < SWING.wind) return false
     this.kept = key
-    this.game.dropSwing?.()
+    this.game.dropQueuedSwing?.()
     return true
   }
 
-  /** takes a card from the bag and throws it at `w`, which stays dazed until the card is let go */
   private throwAt(w: Wild) {
     const { sim, partida, timings } = this.game
     this.face(w.x, w.z)
     if (w.dazed > 0) w.dazed = Math.max(w.dazed, timings.throw.release + DAZE_HOLD)
     this.act('throw', timings.throw.end, timings.throw.release, () => {
-      this.cardOut = false
+      this.showingCard = false
       const from = this.handAt()
       const at = { x: w.x, z: w.z }
       const r = tryCatch(sim, partida.bag, partida.deck, w.id, partida.day, CARD_RANGE + 1)
@@ -227,7 +215,7 @@ export class Feeding {
       this.hand = handOf(partida.bag, this.hand)
       this.sync()
     })
-    this.cardOut = true
+    this.showingCard = true
   }
 
   /** the next thing in the bag to hold (Q) */
@@ -290,7 +278,7 @@ export class Feeding {
     const a = chooseE({
       at,
       hand: this.hand,
-      cards: partida.bag.carta,
+      blankCards: partida.bag.carta,
       pickups: pickups.near(at.x, at.z, REACH.card).filter((p) => !this.hidden.has(p.id)),
       catchable: this.catchables().map((w) => ({ id: w.id, x: w.x, z: w.z })),
       trees,
@@ -397,7 +385,7 @@ export class Feeding {
   interrupt(): void {
     this.pending = null
     this.kept = null
-    this.cardOut = false
+    this.showingCard = false
     this.offering = false
     this.sync()
   }
@@ -441,7 +429,6 @@ export class Feeding {
     if (this.game.partida.bag.carta < 1) this.say(NO_CARDS)
   }
 
-  /** R with the bat in hand: a card for a tame or dazed piñata ahead; with none, nothing is spent */
   private batR(): void {
     const w = this.target('r')
     if (w) return this.game.partida.bag.carta < 1 ? this.say(NO_CARDS) : this.throwAt(w)
@@ -449,8 +436,6 @@ export class Feeding {
     if (tired) this.sayTired(tired)
   }
 
-  /** R with a blank card in hand and no tame or dazed piñata ahead: it's thrown straight ahead, flying up to CARD_RANGE; the first piñata on its line is
-   * caught if it's tame or dazed, and otherwise the card is spent (decision 119) */
   throwCard(): void {
     if (this.busy) return
     const { sim, partida, gardener: g, timings } = this.game
@@ -554,7 +539,7 @@ export class Feeding {
     const g = this.game.gardener
     this.pending = null
     this.kept = null
-    this.cardOut = false
+    this.showingCard = false
     this.offering = false
     if (g.act && !/^(stagger|faint)/.test(g.act.clip)) g.act = undefined
   }

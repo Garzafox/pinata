@@ -101,7 +101,7 @@ test('E with food in hand by a tame piñata catches it and keeps the food', () =
 for (const key of ['E', 'R'] as const) {
   test(`${key} pressed late in a swing is kept and runs when the swing ends`, () => {
     let dropped = 0
-    const { f, sim, partida, g } = game({ dropSwing: () => void dropped++ })
+    const { f, sim, partida, g } = game({ dropQueuedSwing: () => void dropped++ })
     dazed(sim, 2, 0)
     g.gardener.act = { clip: 'swingA', t: SWING.wind + SWING.strike + 0.05, dur: SWING_DUR }
     if (key === 'E') f.pressE()

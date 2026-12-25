@@ -42,8 +42,7 @@ export class Bat {
     this.queued = false
   }
 
-  /** forgets a waiting press; the swing under way goes on */
-  unqueue() {
+  dropQueuedPress() {
     this.queued = false
   }
 

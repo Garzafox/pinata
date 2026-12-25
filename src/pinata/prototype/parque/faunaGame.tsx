@@ -218,7 +218,7 @@ export function useFaunaGame(o: {
           fold: (id) => !!life.fold(id),
         },
         onCatch: (card, at) => caught.push({ card, at }),
-        dropSwing: () => fight.bat.unqueue(),
+        dropQueuedSwing: () => fight.bat.dropQueuedPress(),
         xp,
       })
       say = (text) => feeding.say(text)

@@ -49,7 +49,6 @@ export function usePress(down: () => void, up?: () => void) {
 
 const NO_TEXT = ['button', 'checkbox', 'color', 'radio', 'range', 'reset', 'submit']
 
-/** whether the element with the focus takes the letters typed (a checkbox or a slider of the panels does not) */
 export function typingIn(el: { tagName: string; type?: string } | null) {
   return el?.tagName === 'TEXTAREA' || (el?.tagName === 'INPUT' && !NO_TEXT.includes(el.type ?? ''))
 }

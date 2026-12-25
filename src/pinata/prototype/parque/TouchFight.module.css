@@ -67,7 +67,6 @@
   }
 }
 
-/* high and clear of the garden's drawer handle, so the messages over the quick slots do not cover it */
 @media (orientation: portrait) {
   .stick {
     left: calc(var(--stick-inset) + 16px);
