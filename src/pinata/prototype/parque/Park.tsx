@@ -52,6 +52,7 @@ import { GardenDwellers } from './GardenLife'
 import { FlyCam } from './fly'
 import { Hands } from './Hands'
 import { TouchStick } from './TouchFight'
+import { clickSecondFinger } from './press'
 import type { Stick } from '../mundo/stick'
 import { ParkGrass } from './parkGrass'
 import { PickupsView } from './PickupsView'
@@ -335,6 +336,7 @@ function Scene({
     return () => removeEventListener('keydown', down)
   }, [fly, edit, menu, zones, gardener, game, spaceDodges])
   const phone = useMemo(isPhone, [])
+  useEffect(() => clickSecondFinger(document), [])
   const tapWalks = !fly && !edit && !phone
   const onTap = (p: THREE.Vector3) => void (tapWalks && (gardener.goal = p))
   const onStick = useCallback((stick: Stick | null) => void (gardener.stick = stick), [gardener])
@@ -432,7 +434,7 @@ function Scene({
       {!fly && !bench && <StaminaRing out={staminaRing} />}
       {!fly && !bench && !edit && <SprintButton legs={legs} />}
       {!fly && !bench && !edit && <TouchStick onStick={onStick} />}
-      <PerfPanel perf={perf} />
+      <PerfPanel perf={perf} startOpen={!phone || bench} />
       {game && !bench && !edit && <Hands game={game} resident={resident} onResident={setResident} onMenu={setMenu} />}
       {game && !bench && (
         <div className={js.bar} role="toolbar" aria-label="Garden">

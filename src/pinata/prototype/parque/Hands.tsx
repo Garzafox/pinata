@@ -225,7 +225,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
-        {hand === 'bate' && <BatHint />}
+        {f.batOut && <BatHint />}
         <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.row}>
