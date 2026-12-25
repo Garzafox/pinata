@@ -6,7 +6,7 @@ export interface Insets {
 }
 
 export function markInsets(width: number, height: number, coarse: boolean): Insets {
-  if (!coarse) return { top: 70, right: 40, bottom: 170, left: 40 }
+  if (!coarse) return { top: 70, right: 40, bottom: 230, left: 40 }
   if (width > height) return { top: 45, right: 182, bottom: 305, left: 125 }
   return { top: 150, right: 82, bottom: 510, left: 40 }
 }
