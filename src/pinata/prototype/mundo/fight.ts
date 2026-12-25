@@ -152,7 +152,7 @@ export class Fight {
         this.candies.spill(r.x, r.z, n, g.sim.now, g.r, g.walkable)
         g.say(`¡${name} reventó! ${n} dulce${n === 1 ? '' : 's'}`)
         g.xp('fightWin')
-      } else if (r.kind === 'dazed') g.say(`${name} is dazed: a card catches it now (R throws one, E up close)`)
+      } else if (r.kind === 'dazed') g.say(g.partida.bag.carta > 0 ? `${name} is dazed: a card catches it now (R throws one, E up close)` : `${name} is dazed, but you have no blank card`)
       return { what: r.kind, kind: r.wild, x: r.x, z: r.z }
     }
     if (t.kind === 'visitor') {

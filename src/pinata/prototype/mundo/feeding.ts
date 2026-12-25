@@ -1,8 +1,9 @@
-// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54 and 69):
-// what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts' chooseE):
-// throws a blank card at a tame piñata, folds a piñata living in the garden back into its card (with nothing in hand),
+// PROTOTYPE — the gardener's hands in the park (docs/pinata-logic-and-behaviour.md, decisions 33, 42, 43, 49, 54, 69 and
+// 122): what's in the hand, and what the buttons do with it. E does the most useful thing within reach (controls.ts'
+// chooseE): throws a blank card from the bag at a tame or dazed piñata, folds a piñata living in the garden back into its card (with nothing in hand),
 // sows the seeds in hand on the garden's free tile ahead, picks up what lies there, harvests a ripe crop, takes the
-// comedero's maíz, or shakes a food tree; G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
+// comedero's maíz, or shakes a food tree; R with the bat or a card in hand turns to a tame or dazed piñata ahead and
+// throws a card at it; 1, 2 and 3 are the quick slots (the bat, the card, the last food); G throws the food in hand ahead; R, held, holds it out (a blank card in hand:
 // R throws it straight ahead, decision 109, and it catches the first piñata it meets if that one is tame or dazed, or is
 // spent); C eats the food in hand for hearts (decision 100); Q cycles what's in the hand, and X swaps straight to the
 // bat and back (decision 87). Each plays its hand clip on the gardener (GardenerState.act) and takes effect at its moment
@@ -12,14 +13,16 @@
 // nothing: what's held stays in the bag, unseen by the piñatas, until the shore. Pure: the page passes the timings, the
 // gardener, the ground and the garden in, and draws `flights` and what's `hidden`.
 import { type Card, tryCatch } from '../fauna/deck.ts'
-import type { FaunaSim } from '../fauna/sim.ts'
-import type { FightClip } from './bat.ts'
+import { PINATAS } from '../fauna/pinatas.ts'
+import { CATCH_REACH, type FaunaSim } from '../fauna/sim.ts'
+import type { Wild } from '../fauna/wild.ts'
+import { type FightClip, SWING } from './bat.ts'
 import type { BodyClip } from './guard.ts'
 import type { Water } from './swim.ts'
-import { REACH, THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
+import { REACH, THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf, nearestAhead } from './controls.ts'
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
-import { type FoodKey, ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
+import { FOODS, type FoodKey, ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
 import type { XpWhy } from './levels.ts'
 import { tileCentre, tileOf } from '../jardin/grid.ts'
 import { type Arc, type Flight, type P3, fall, hop, step, toss } from './motion.ts'
@@ -66,6 +69,8 @@ export interface FeedingGame {
   eating?: { clip: BodyClip; full: () => boolean; eat: (food: FoodKey) => number }
   /** a piñata was caught: its new card */
   onCatch?: (card: Card, at: P3) => void
+  /** E or R was pressed during a swing: forget the swing that waits to follow it */
+  dropSwing?: () => void
 }
 
 /** the hand's height when it holds something (m above the feet), and how high shaken fruit starts (share of the tree) */
@@ -78,6 +83,10 @@ export const NO_CARDS = 'No blank cards. New cards appear in the park each morni
 /** messages said within this many ms of each other are one chip, joined with JOIN */
 const JOIN_MS = 50
 const JOIN = ' · '
+/** a dazed piñata stays dazed this long past the release of the card thrown at it (s) */
+const DAZE_HOLD = 0.1
+
+const nameOf = (w: Wild) => PINATAS[w.kind].name
 
 /** a thing in the air: what it is, its flight, what happens when it lands */
 export interface InFlight {
@@ -93,6 +102,11 @@ export class Feeding {
   /** what was held before X swapped to the bat (X swaps back to it) */
   before: ItemKey | null = null
   offering = false
+  /** E or R pressed late in a swing, to run when it ends */
+  kept: 'e' | 'r' | null = null
+  /** a blank card is out of the bag and not yet thrown */
+  private cardOut = false
+  private lastFood: FoodKey | null = null
   flights: InFlight[] = []
   /** pickups still falling (not drawn lying yet), and thrown food still in the air (not drawn on the ground yet) */
   hidden = new Set<string>()
@@ -124,6 +138,95 @@ export class Feeding {
 
   get busy() {
     return this.swimming || (!!this.game.gardener.act && this.game.gardener.act.clip !== 'offer')
+  }
+
+  /** what the gardener is drawn with in the hand */
+  get shown(): ItemKey | null {
+    return this.cardOut ? 'carta' : this.hand
+  }
+
+  /** what quick slot `n` holds: 1 the bat, 2 the blank card, 3 the last food held, or the first in the bag */
+  slotItem(n: 1 | 2 | 3): ItemKey | null {
+    const { bag } = this.game.partida
+    if (n === 1) return 'bate'
+    if (n === 2) return 'carta'
+    return this.lastFood && bag[this.lastFood] > 0 ? this.lastFood : (FOODS.find((k) => bag[k] > 0) ?? null)
+  }
+
+  /** quick slot `n` (the bat's slot, with the bat in hand, goes back to what was held) */
+  slot(n: 1 | 2 | 3) {
+    if (n === 1) {
+      if (this.hand !== 'bate') this.before = this.hand
+      else return this.swapBat()
+    }
+    const k = this.slotItem(n)
+    if (!k || this.game.partida.bag[k] < 1) return this.say(n === 2 ? NO_CARDS : n === 3 ? 'No food in the bag' : 'No bat')
+    this.choose(k)
+  }
+
+  private catchables() {
+    const { sim } = this.game
+    return sim.wilds.filter((w) => sim.catchable(w))
+  }
+
+  private target(key: 'e' | 'r'): Wild | null {
+    const g = this.game.gardener
+    if (key === 'r') return this.hand === 'bate' || this.hand === 'carta' ? nearestAhead(g.pos, g.yaw, this.catchables(), CARD_RANGE) : null
+    return this.catchables().find((w) => Math.hypot(w.x - g.pos.x, w.z - g.pos.z) <= REACH.catch) ?? null
+  }
+
+  private tiredNear(key: 'e' | 'r'): Wild | null {
+    const { sim, gardener: g } = this.game
+    const tired = sim.wilds.filter((w) => w.tired && !sim.catchable(w))
+    if (key === 'e') return tired.find((w) => Math.hypot(w.x - g.pos.x, w.z - g.pos.z) <= CATCH_REACH) ?? null
+    return nearestAhead(g.pos, g.yaw, tired, CARD_RANGE)
+  }
+
+  private sayTired(w: Wild, then = '') {
+    this.say(`${nameOf(w)} is only tired: daze it first${then}`)
+  }
+
+  /** what to press to catch a piñata now, or why it cannot be done; null with no tame or dazed one to press at */
+  prompt(): string | null {
+    if (this.swimming) return null
+    const e = this.target('e')
+    const r = this.target('r')
+    const w = r ?? e
+    if (!w) return null
+    if (this.game.partida.bag.carta < 1) return NO_CARDS
+    const keys = [e && 'E', r && 'R'].filter(Boolean).join(' or ')
+    return `${keys}: catch ${nameOf(w).toLowerCase()}`
+  }
+
+  /** keeps a press made after the swing's wind-up */
+  private keep(key: 'e' | 'r'): boolean {
+    const act = this.game.gardener.act
+    if (this.swimming || !act?.clip.startsWith('swing') || act.t < SWING.wind) return false
+    this.kept = key
+    this.game.dropSwing?.()
+    return true
+  }
+
+  /** takes a card from the bag and throws it at `w`, which stays dazed until the card is let go */
+  private throwAt(w: Wild) {
+    const { sim, partida, timings } = this.game
+    this.face(w.x, w.z)
+    if (w.dazed > 0) w.dazed = Math.max(w.dazed, timings.throw.release + DAZE_HOLD)
+    this.act('throw', timings.throw.end, timings.throw.release, () => {
+      this.cardOut = false
+      const from = this.handAt()
+      const at = { x: w.x, z: w.z }
+      const r = tryCatch(sim, partida.bag, partida.deck, w.id, partida.day, CARD_RANGE + 1)
+      if (r.ok) {
+        const to = { x: at.x, y: this.game.ground(at.x, at.z) + 0.5, z: at.z }
+        this.fly('carta', { kind: 'arc', from, to, t: 0, dur: Math.max(0.15, Math.hypot(to.x - from.x, to.z - from.z) / CARD_SPEED), rise: 0.25 })
+        this.caught(r.card, r.fought, at)
+        this.sayIfNoCards()
+      } else this.say(r.why === 'no-card' ? NO_CARDS : 'It slipped away')
+      this.hand = handOf(partida.bag, this.hand)
+      this.sync()
+    })
+    this.cardOut = true
   }
 
   /** the next thing in the bag to hold (Q) */
@@ -164,7 +267,7 @@ export class Feeding {
 
   /** E: the most useful thing within reach */
   pressE(): void {
-    if (this.busy) return
+    if (this.busy) return void this.keep('e')
     const { sim, pickups, partida, gardener: g, comedero, timings } = this.game
     const at = { x: g.pos.x, z: g.pos.z }
     const trees: { x: number; z: number; t: number }[] = []
@@ -186,8 +289,9 @@ export class Feeding {
     const a = chooseE({
       at,
       hand: this.hand,
+      cards: partida.bag.carta,
       pickups: pickups.near(at.x, at.z, REACH.card).filter((p) => !this.hidden.has(p.id)),
-      catchable: sim.wilds.filter((w) => sim.catchable(w)).map((w) => ({ id: w.id, x: w.x, z: w.z })),
+      catchable: this.catchables().map((w) => ({ id: w.id, x: w.x, z: w.z })),
       trees,
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
       crops,
@@ -195,21 +299,14 @@ export class Feeding {
       residents: this.game.residents?.near() ?? [],
     })
     if (!a) {
-      const tame = partida.bag.carta < 1 && sim.wilds.some((w) => sim.catchable(w) && Math.hypot(w.x - at.x, w.z - at.z) <= REACH.catch)
-      this.say(tame ? NO_CARDS : 'Nothing within reach')
+      const tired = this.tiredNear('e')
+      if (partida.bag.carta < 1 && this.target('e')) this.say(NO_CARDS)
+      else if (tired) this.sayTired(tired)
+      else this.say('Nothing within reach')
       return
     }
     if (a.kind === 'catch') {
-      const w = sim.wilds.find((x) => x.id === a.id)!
-      this.face(w.x, w.z)
-      this.act('throw', timings.throw.end, timings.throw.release, () => {
-        const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
-        if (r.ok) this.caught(r.card, r.fought, w)
-        else this.say(r.why === 'no-card' ? NO_CARDS : 'It slipped away')
-        if (r.ok) this.sayIfNoCards()
-        this.hand = handOf(partida.bag, this.hand)
-        this.sync()
-      })
+      this.throwAt(sim.wilds.find((x) => x.id === a.id)!)
     } else if (a.kind === 'fold') {
       const r = this.game.residents!.near().find((x) => x.id === a.id)!
       this.face(r.x, r.z)
@@ -298,6 +395,8 @@ export class Feeding {
   /** cancels the current hand action. If R is still held, the offer starts again later */
   interrupt(): void {
     this.pending = null
+    this.kept = null
+    this.cardOut = false
     this.offering = false
     this.sync()
   }
@@ -341,7 +440,15 @@ export class Feeding {
     if (this.game.partida.bag.carta < 1) this.say(NO_CARDS)
   }
 
-  /** R with a blank card in hand: it's thrown straight ahead, flying up to CARD_RANGE; the first piñata on its line is
+  /** R with the bat in hand: a card for a tame or dazed piñata ahead; with none, nothing is spent */
+  private batR(): void {
+    const w = this.target('r')
+    if (w) return this.game.partida.bag.carta < 1 ? this.say(NO_CARDS) : this.throwAt(w)
+    const tired = this.tiredNear('r')
+    if (tired) this.sayTired(tired)
+  }
+
+  /** R with a blank card in hand and no tame or dazed piñata ahead: it's thrown straight ahead, flying up to CARD_RANGE; the first piñata on its line is
    * caught if it's tame or dazed, and otherwise the card is spent (decision 119) */
   throwCard(): void {
     if (this.busy) return
@@ -350,6 +457,8 @@ export class Feeding {
       this.say(NO_CARDS)
       return
     }
+    const target = this.target('r')
+    if (target) return this.throwAt(target)
     this.act('throw', timings.throw.end, timings.throw.release, () => {
       const dir = { x: Math.cos(g.yaw), z: -Math.sin(g.yaw) }
       const w = sim.cardAlong({ x: g.pos.x, z: g.pos.z }, dir, CARD_RANGE)
@@ -364,7 +473,8 @@ export class Feeding {
       } else {
         takeItem(partida.bag, 'carta')
         this.fly('carta', { ...flight, to: { ...flight.to, y: this.game.ground(to.x, to.z) } })
-        this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
+        if (w?.tired) this.sayTired(w, ': the card is spent')
+        else this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
       }
       this.sayIfNoCards()
       this.hand = handOf(partida.bag, this.hand)
@@ -403,6 +513,8 @@ export class Feeding {
   /** R held (true) or let go (false): holding the food in hand out; with a blank card in hand, pressing R throws it */
   holdR(on: boolean): void {
     const g = this.game.gardener
+    if (on && this.busy && this.keep('r')) return
+    if (on && this.hand === 'bate' && !this.busy) return this.batR()
     if (on && this.hand === 'carta') return this.throwCard()
     if (on && !this.hand) this.sayIfNoCards()
     this.rHeld = on
@@ -430,6 +542,7 @@ export class Feeding {
   sync() {
     const { sim, partida } = this.game
     this.hand = handOf(partida.bag, this.hand)
+    if (this.hand && isFood(this.hand)) this.lastFood = this.hand
     if (this.offering && !(this.hand && isFood(this.hand))) this.holdR(false)
     sim.swimming = this.swimming
     sim.hand = this.swimming ? null : this.hand && isFood(this.hand) ? this.hand : this.hand === 'bate' ? 'bat' : null
@@ -439,6 +552,8 @@ export class Feeding {
   private stow() {
     const g = this.game.gardener
     this.pending = null
+    this.kept = null
+    this.cardOut = false
     this.offering = false
     if (g.act && !/^(stagger|faint)/.test(g.act.clip)) g.act = undefined
   }
@@ -450,6 +565,15 @@ export class Feeding {
       const run = this.pending.run
       this.pending = null
       run()
+    }
+    if (this.kept && !this.busy && !this.pending) {
+      const key = this.kept
+      this.kept = null
+      if (key === 'e') this.pressE()
+      else {
+        this.holdR(true)
+        this.holdR(false)
+      }
     }
     this.flights = this.flights.filter((f) => {
       if (!step(f.flight, dt)) return true

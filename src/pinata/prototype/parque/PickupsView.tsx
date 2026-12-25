@@ -82,7 +82,7 @@ export function PickupsView({ game, gardener, ground }: { game: FaunaGame; garde
 function HeldItem({ game, gardener }: { game: FaunaGame; gardener: GardenerState }) {
   const held = useMemo(() => ({ item: null as ItemKey | null, mesh: null as THREE.Mesh | null }), [])
   useFrame(() => {
-    const item = game.feeding.hand
+    const item = game.feeding.shown
     if (item === held.item) return
     held.item = item
     if (!item) {

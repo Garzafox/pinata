@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { REACH, type ReachCtx, chooseE, cycleHand, handOf } from './controls.ts'
 import { SEEDS, addItem, newBag } from './items.ts'
 
-const ctx = (over: Partial<ReachCtx>): ReachCtx => ({ at: { x: 0, z: 0 }, hand: null, pickups: [], catchable: [], trees: [], comedero: null, ...over })
+const ctx = (over: Partial<ReachCtx>): ReachCtx => ({ at: { x: 0, z: 0 }, hand: null, cards: 0, pickups: [], catchable: [], trees: [], comedero: null, ...over })
 
 test('nothing in reach does nothing', () => {
   assert.equal(chooseE(ctx({ pickups: [{ id: 'a', x: 5, z: 0 }], trees: [{ t: 1, x: 3, z: 0 }] })), null)
@@ -22,10 +22,11 @@ test('a pickup comes before the comedero, the comedero before a tree', () => {
   assert.deepEqual(chooseE(ctx({ comedero: { ...comedero, left: 0 }, trees: [tree] })), { kind: 'shake', tree: 7 })
 })
 
-test('with a blank card in hand, E throws it at a tame piñata in reach before anything else', () => {
-  const c = ctx({ hand: 'carta', catchable: [{ id: 4, x: 2.5, z: 0 }], pickups: [{ id: 'p', x: 0.2, z: 0 }] })
+test('with a blank card in the bag, E throws it at a tame piñata in reach before anything else, whatever is in the hand', () => {
+  const c = ctx({ hand: 'bate', cards: 1, catchable: [{ id: 4, x: 2.5, z: 0 }], pickups: [{ id: 'p', x: 0.2, z: 0 }] })
   assert.deepEqual(chooseE(c), { kind: 'catch', id: 4 })
-  assert.deepEqual(chooseE({ ...c, hand: 'maiz' }), { kind: 'pick', id: 'p' })
+  assert.deepEqual(chooseE({ ...c, hand: 'maiz' }), { kind: 'catch', id: 4 })
+  assert.deepEqual(chooseE({ ...c, cards: 0 }), { kind: 'pick', id: 'p' })
   assert.deepEqual(chooseE({ ...c, catchable: [{ id: 4, x: REACH.catch + 1, z: 0 }] }), { kind: 'pick', id: 'p' })
 })
 

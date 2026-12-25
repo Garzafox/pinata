@@ -27,6 +27,63 @@
   align-items: center;
 }
 
+/* the quick slots, as small Lotería cards, over the row; beside it on a short landscape screen */
+.dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.slots {
+  display: flex;
+  gap: 8px;
+}
+
+.slot {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 48px;
+  height: 52px;
+  padding: 0;
+  border: 3px solid #b8322a;
+  border-radius: 6px;
+  background: #f6ecd8;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  color: #2b2118;
+  font: 700 11px Georgia, serif;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.slot small {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 10px;
+}
+
+.slot[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 0 0 3px #f2c94c, 0 2px 8px rgb(0 0 0 / 0.3);
+  transform: translateY(-3px);
+}
+
+.slot[data-empty] > span,
+.slot[data-empty] > b {
+  opacity: 0.4;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .dock {
+    flex-direction: row;
+    gap: 14px;
+  }
+}
+
 .said {
   margin: 0;
   padding: 3px 10px;
