@@ -611,7 +611,7 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 **Round 5 (2026-09-30).**
 
 119. **A thrown card that misses is spent.** Cards are limited, so throwing is a gamble and pressing E up close is the
-     safe way.
+     safe way. One exception (decision 124): a card at a piñata that is only tired is not spent.
 120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
      sells the better ones.
 121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees; decision 123
@@ -648,6 +648,12 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      after that, if the piñata does not run. A tame one is not tired. A tired one also rocks from side to side. A paper
      card floats over a piñata that a card catches now (tame or dazed), and a ring round it shows the daze time left. A
      dazed one stays still, with stars. The numbers are in `fauna/breath.ts` and `fauna/kinds.ts`.
+124. **A daze keeps the catch** (decided 2026-12-25: a waiting swing burst a piñata that the last hit had dazed). When
+     a hit dazes a piñata, the swing that waited to follow does not run. For **0.5 s** after the daze starts, a hit does
+     not hurt that piñata. After that, a new press can burst it: the player chooses. Other piñatas get hits as before.
+     With a card in the hand, **R** at a piñata that is only tired keeps the card and says that it must be dazed first.
+     A throw at nothing, or at a piñata that is not tired, spends the card (decision 119). The guard time is
+     `DAZE_GUARD` in `fauna/hurt.ts`.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or quick slot 1, swaps to it and back); the left click is its swing (the gardener's taps

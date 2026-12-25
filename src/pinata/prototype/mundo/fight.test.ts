@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { WOOD } from '../fauna/hurt.ts'
+import { WOOD, damageOf } from '../fauna/hurt.ts'
 import { KINDS } from '../fauna/kinds.ts'
 import type { Ground } from '../fauna/population.ts'
 import { rng } from '../fauna/rng.ts'
@@ -44,7 +44,10 @@ function setup(over: Partial<FightGame> = {}) {
 function swingAt(f: Fight, t: Parameters<Fight['strike']>[0]) {
   f.bat.press()
   const r = f.strike(t)
-  for (let s = 0; s < SWING_DUR + 0.2; s += 1 / 60) f.tick(1 / 60, 50, 50)
+  for (let s = 0; s < SWING_DUR + 0.2; s += 1 / 60) {
+    f.tick(1 / 60, 50, 50)
+    f.game.sim.tick(1 / 60, 50, 50)
+  }
   return r
 }
 
@@ -222,4 +225,62 @@ test('no dodge in its cooldown or while the gardener is down', () => {
   fight.tick(DODGE.cooldown + 0.01, 50, 50)
   fight.down = 0
   assert.equal(fight.dodge(), false)
+})
+
+function play(f: Fight, t: { kind: 'wild'; id: number }, s: number) {
+  for (let i = 0; i < s * 60; i++) {
+    f.tick(1 / 60, 50, 50)
+    f.game.sim.tick(1 / 60, 50, 50)
+    if (f.bat.striking) f.strike(t)
+  }
+}
+
+function oneHitFromDaze(kind: 'conejo' | 'gallo' | 'venado') {
+  const s = setup()
+  const w = s.sim.population.add(KINDS[kind], { x: 1, z: 0 })
+  w.fresh = false
+  const t = { kind: 'wild' as const, id: w.id }
+  const line = w.genes.body.health * KINDS[kind].catching.dazeAt
+  while (w.hp - damageOf(WOOD, w.genes.body.toughness) > line) swingAt(s.fight, t)
+  return { ...s, w, t }
+}
+
+for (const kind of ['conejo', 'gallo', 'venado'] as const) {
+  test(`${kind}: the swing that waits does not run after a hit dazes`, () => {
+    const { fight, sim, w, t } = oneHitFromDaze(kind)
+    fight.bat.press()
+    fight.bat.press()
+    play(fight, t, SWING.wind + 0.02)
+    assert.ok(w.dazed > 0)
+    const hp = w.hp
+    play(fight, t, SWING_DUR * 3)
+    assert.ok(sim.wilds.includes(w))
+    assert.equal(w.hp, hp)
+    assert.equal(fight.bat.phase, 'rest')
+  })
+
+  test(`${kind}: a late click does not hurt just after the daze starts, and hurts after that`, () => {
+    const { fight, w, t } = oneHitFromDaze(kind)
+    fight.bat.press()
+    play(fight, t, SWING.wind + 0.02)
+    assert.ok(w.dazed > 0)
+    const hp = w.hp
+    fight.bat.press()
+    play(fight, t, 0.47)
+    assert.equal(w.hp, hp)
+    play(fight, t, SWING_DUR)
+    fight.bat.press()
+    play(fight, t, SWING_DUR)
+    assert.ok(w.hp < hp)
+  })
+}
+
+test('the guard of a dazed piñata does not cover one beside it', () => {
+  const { fight, sim, w, t } = oneHitFromDaze('gallo')
+  const other = sim.population.add(KINDS.gallo, { x: 1.2, z: 0 })
+  other.fresh = false
+  fight.bat.press()
+  play(fight, t, SWING.wind + 0.02)
+  assert.ok(w.dazed > 0)
+  assert.equal(fight.strike({ kind: 'wild', id: other.id })?.what, 'hit')
 })

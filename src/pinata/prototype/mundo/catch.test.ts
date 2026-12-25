@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { KINDS } from '../fauna/kinds.ts'
 import type { Ground } from '../fauna/population.ts'
+import { rng } from '../fauna/rng.ts'
 import { allRound } from '../fauna/senses.ts'
 import { FaunaSim } from '../fauna/sim.ts'
 import { TAME } from '../fauna/trust.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { SWING, SWING_DUR } from './bat.ts'
 import { AREA } from './areas.ts'
+import { GardenLife } from './dwellers.ts'
+import { Fight } from './fight.ts'
 import { Feeding, type FeedingGame, type HandTimings, NO_CARDS } from './feeding.ts'
 import { addItem } from './items.ts'
 import { Partida } from './partida.ts'
@@ -116,6 +119,27 @@ for (const key of ['E', 'R'] as const) {
   })
 }
 
+for (const key of ['E', 'R'] as const) {
+  test(`${key} is kept in a swing whose waiting press the daze cancelled`, () => {
+    const made = game()
+    const { f, sim, partida, g } = made
+    const fight = new Fight({ sim, partida, life: new GardenLife(), where: () => null, shoo: () => {}, walkable: () => true, say: () => {}, xp: () => {}, r: rng(5) })
+    const w = sim.population.add(KINDS.gallo, { x: 2, z: 0 })
+    w.hp = w.genes.body.health * KINDS.gallo.catching.dazeAt + 0.01
+    fight.bat.press()
+    fight.bat.press()
+    fight.strike({ kind: 'wild', id: w.id })
+    g.gardener.act = { clip: 'swingA', t: SWING.wind + SWING.strike, dur: SWING_DUR }
+    if (key === 'E') f.pressE()
+    else {
+      f.holdR(true)
+      f.holdR(false)
+    }
+    run(f, SWING_DUR + TIMINGS.throw.end + 0.1)
+    assert.equal(partida.deck.length, 1)
+  })
+}
+
 test('a hit on the gardener forgets the kept press', () => {
   const { f, sim, partida, g } = game()
   dazed(sim, 2, 0)
@@ -155,6 +179,39 @@ test('a piñata that is only tired: E and R say it must be dazed first', () => {
   assert.match(f.said, /daze it first/)
   assert.equal(partida.bag.carta, 5)
 })
+
+test('card in hand: R at a piñata that is only tired keeps the card', () => {
+  const { f, sim, partida } = game()
+  f.choose('carta')
+  sim.population.add(KINDS.gallo, { x: 4, z: 0 }).tired = true
+  f.holdR(true)
+  f.holdR(false)
+  assert.match(f.said, /daze it first$/)
+  run(f, TIMINGS.throw.end + 0.05)
+  assert.equal(partida.bag.carta, 5)
+})
+
+test('card in hand: a tired piñata that walks into the line of a throw costs no card', () => {
+  const { f, sim, partida } = game()
+  f.choose('carta')
+  f.holdR(true)
+  sim.population.add(KINDS.gallo, { x: 4, z: 0 }).tired = true
+  run(f, TIMINGS.throw.end + 0.05)
+  assert.equal(partida.bag.carta, 5)
+  assert.match(f.said, /daze it first$/)
+})
+
+for (const [name, at] of [['nothing', null], ['a piñata that is not tired', { x: 4, z: 0 }]] as const) {
+  test(`card in hand: R at ${name} spends the card`, () => {
+    const { f, sim, partida } = game()
+    f.choose('carta')
+    if (at) sim.population.add(KINDS.gallo, at)
+    sim.population.add(KINDS.gallo, { x: -4, z: 0 }).tired = true
+    f.holdR(true)
+    run(f, TIMINGS.throw.end + 0.05)
+    assert.equal(partida.bag.carta, 4)
+  })
+}
 
 test('the prompt shows only when the press works', () => {
   const { f, sim, partida } = game()
