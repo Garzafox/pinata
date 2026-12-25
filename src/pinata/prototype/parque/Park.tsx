@@ -47,6 +47,7 @@ import type { HeroKey, ParkData } from './data/types'
 import { DebugMap } from './DebugMap'
 import { Edge } from './edge'
 import { CardFlights } from './CardFlight'
+import { CardsView } from './CardsView'
 import { FaunaGameLoop, useFaunaGame } from './faunaGame'
 import { GardenDwellers } from './GardenLife'
 import { FlyCam } from './fly'
@@ -264,7 +265,10 @@ function Scene({
   // the garden's clock: game hours since the first day (the pots and crops grow on it)
   const gardenClock = useRef(time)
   // the wild piñatas' game (?fauna=1): the save, the simulation, the pickups, the garden, the running day
-  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener })
+  const onLandmark = useCallback((x: number, z: number) => landmarks.some((l) => l.covers(x, z)), [landmarks])
+  const inTrunk = useCallback((x: number, z: number) => trunks.blocked(x, z, GARDENER_R), [trunks])
+  const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, onLandmark, inTrunk })
+  const cardMark = useRef<HTMLDivElement>(null)
   // editing the garden (B near it, with the game on)
   const [edit, setEdit] = useState(false)
   const [pace, setPace] = useState(speed)
@@ -384,12 +388,13 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} legs={legs} jump />
         </group>
-        <SwimWake gardener={gardener} />
+        <SwimWake gardener={gardener} metresIntoWater={world.water!.into} />
         {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
         {game && <GardenDwellers game={game} pp={pp} gardener={gardener} clock={clock} ground={height} selected={resident} onSelect={(id) => (id === null || !edit) && setResident(id)} />}
         {game && <PickupsView game={game} gardener={gardener} ground={groundAt} />}
         {game && <CardFlights game={game} gardener={gardener} />}
+        {game && <CardsView game={game} gardener={gardener} ground={groundAt} mark={cardMark} />}
         {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         <SwipeCamera />
@@ -430,6 +435,12 @@ function Scene({
         {spotPrompt && <p className={s.where}>{spotPrompt}</p>}
         {info && <p className={s.where} ref={where} />}
       </div>
+      {game && !bench && !edit && !fly && !menu && (
+        <div ref={cardMark} className={s.cardMark} hidden aria-hidden>
+          <span>🃏</span>
+          <span className={s.cardArrow} />
+        </div>
+      )}
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}
       {!fly && !bench && <StaminaRing out={staminaRing} />}
       {!fly && !bench && !edit && <SprintButton legs={legs} />}

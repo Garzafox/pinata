@@ -18,6 +18,7 @@ import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
 import { WildModel } from './models'
 import { MOVES, phaseOf } from './moves.ts'
+import { DROOP_RAD, HEAVE, HEAVE_RATE, TiredSigns } from './Tired'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
@@ -41,6 +42,7 @@ const HEARTS_NEAR = 12
 export const LABEL_HOLD = 1
 /** s since it was last hurt that it still counts as in a fight (its health bar shows) */
 const IN_FIGHT = 10
+const TIRED_CLIP_SPEED_SHARE = 0.55
 
 /** nothing under this object is ever hit by a ray: a skinned piñata's raycast skins every vertex (tens of ms a ray) */
 export const NO_RAY = () => false
@@ -209,6 +211,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   const life = useRef<HTMLSpanElement>(null)
   const lifeFill = useRef<HTMLSpanElement>(null)
   const body = useRef<THREE.Group>(null)
+  const droop = useRef(0)
   const shown = useRef('')
   // the label (drei's Html: a DOM element and, in dev, a React root of its own, placed again every frame) exists only
   // while there is something on it, and a second after
@@ -220,7 +223,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
   usePinataLod(body, wild.kind, anim)
   // the model's programs are made while it's hidden, its tile paper patched for the levels first (tileFade)
   const ready = usePrecompile(body, fadeTiles)
-  useFrame(({ camera, clock }) => {
+  useFrame(({ camera, clock }, dt) => {
     const g = group.current
     if (!g) return
     g.position.set(wild.x, ground(wild.x, wild.z), wild.z)
@@ -263,14 +266,20 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
       const phase = m && wild.move ? phaseOf(m, wild.move.t) : null
       const clip = m && phase ? m.clips[phase] : null
       anim.clip = clip ? clip.clip : kind.clips[wild.state]
-      anim.speed = wild.frozen > 0 ? 0 : clip ? clip.speed : wild.state === 'run' ? kind.runClipSpeed : 1
+      anim.speed = wild.frozen > 0 ? 0 : clip ? clip.speed : wild.state === 'run' ? kind.runClipSpeed * (wild.tired ? TIRED_CLIP_SPEED_SHARE : 1) : 1
     }
     if (!seen) return
     g.rotation.y = wild.yaw
+    const spent = wild.tired && wild.dazed <= 0
+    droop.current += ((spent ? 1 : 0) - droop.current) * Math.min(1, dt * 5)
+    const heave = Math.sin(clock.elapsedTime * HEAVE_RATE) * HEAVE * droop.current
     // hit: squashed and still for the hit-stop
-    body.current?.scale.set(wild.frozen > 0 ? 1.1 : 1, wild.frozen > 0 ? 0.88 : 1, wild.frozen > 0 ? 1.1 : 1)
+    if (body.current) {
+      body.current.rotation.z = -DROOP_RAD * droop.current
+      body.current.scale.set(wild.frozen > 0 ? 1.1 : 1, (wild.frozen > 0 ? 0.88 : 1) + heave, wild.frozen > 0 ? 1.1 : 1)
+    }
     // a tame one says so
-    const text = wild.dazed > 0 ? `Nv ${wild.level} · 💫 dazed` : `Nv ${wild.level} · ${INTENT_ICON[wild.intent]} ${wild.intent}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
+    const text = wild.dazed > 0 ? `Nv ${wild.level} · 💫 dazed` : `Nv ${wild.level} · ${INTENT_ICON[wild.intent]} ${wild.intent}${wild.tired ? ' · 😮‍💨 tired' : ''}${wild.trust >= TAME ? ' · 💞 tame' : ''}`
     if (tag.current && (text !== shown.current || !tag.current.textContent)) {
       shown.current = text
       tag.current.textContent = text
@@ -289,6 +298,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
         </group>
       </group>
       <Stars wild={wild} at={kind.labelAt * 0.8} />
+      <TiredSigns wild={wild} />
       <Bang wild={wild} at={kind.labelAt + 0.2} />
       {html && (
         <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>

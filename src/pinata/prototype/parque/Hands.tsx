@@ -23,6 +23,7 @@ import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
 import { TEMPERAMENT } from '../fauna/stats'
 import { ITEMS, ITEM_INFO, type ItemKey, isFood } from '../mundo/items'
+import { REACH } from '../mundo/controls'
 import { type FaunaGame, hasCover, residentMet } from './faunaGame'
 import { atGarden } from './plot'
 import { usePress } from './press'
@@ -221,10 +222,13 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
   const swiped = useRef(false)
   const hand = f.hand
   const bag = game.partida.bag
+  const at = f.game.gardener.pos
+  const byCard = !f.busy && game.pickups.near(at.x, at.z, REACH.card).some((p) => p.item === 'carta')
   return (
     <>
       <div className={s.hands}>
         {said && <p className={s.said}>{said}</p>}
+        {byCard && <p className={s.said}>E: pick up the card</p>}
         {f.batOut && <BatHint />}
         <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />

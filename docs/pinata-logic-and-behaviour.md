@@ -195,8 +195,9 @@ That would need an AI pipeline that calls the `pinata-animal` skill to produce t
     witnesses and gossip change; new piñatas there start at half of it; it fades 20% toward 0 each game day. Named
     zones can be layered on later.
 46. **Pickups:** 0–3 fruit under each tree of the right kind, placed the same way every time, back at dawn; shaking a
-    tree drops up to 3 more once a day; trébol in patches on the lawns; about one blank card per area per day, on
-    open ground. All instanced.
+    tree drops up to 3 more once a day; trébol in patches on the lawns; two blank cards per area per day (one of
+    all of them 15 to 40 m from the garden), standing, turning and glowing, on open ground near the paths, with a mark
+    at the screen edge toward a card within 40 m that is off the screen. All instanced.
 47. **Collisions:** trees get trunks the gardener and the piñatas can't walk through (and a hit box, for shaking now
     and the bat later); piñatas can't walk through each other or the gardener.
 
@@ -613,6 +614,16 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      safe way.
 120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
      sells the better ones.
+121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees). Each kind has a
+     breath time for the run at level 1: **conejo 1.5 s, gallo 2 s, venado 2.5 s**, and each level adds 4%. When it
+     ends, the piñata is **tired**: it flees at **35%** of its running speed until its breath is full again, which takes
+     **8 s** out of danger. A chase is a run from the gardener while they come at it (0.5 m/s as the piñatas hear it),
+     or in the 10 s after a hit. An alarm from the herd without a chase takes no breath. The breath comes back when it
+     no longer flees, or when it has stopped out of reach; a shorter stop gives a share of it, and it stays tired. A
+     daze is not a rest: one that wakes uncaught flees with the breath it had. Attacks and trust do not change, so a
+     tired gallo still comes at you at full speed. The signs: it tips nose down, pants, runs with a slower clip, and
+     sheds paper drops and puffs. The breath is not saved: a loaded piñata is fresh. The numbers are in
+     `fauna/breath.ts` and `fauna/kinds.ts`.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or 🏏 on a phone, swaps to it and back); the left click is its swing (the gardener's taps

@@ -45,6 +45,7 @@ import { takeItem } from '../mundo/items'
 import type { P3 } from '../mundo/motion'
 import { COMEDERO, Partida } from '../mundo/partida'
 import { Pickups } from '../mundo/pickups'
+import { reachable } from '../mundo/reach'
 import { PARK_PACE } from '../mundo/stamina'
 import { Saver, type Store, browserStore } from '../mundo/store'
 import type { ParkData } from './data/types'
@@ -129,6 +130,8 @@ export function useFaunaGame(o: {
   brain: BrainKey
   park: ParkData
   ground: GroundMap
+  onLandmark: (x: number, z: number) => boolean
+  inTrunk: (x: number, z: number) => boolean
   world: GardenerWorld
   pp: ParkPlot
   clock: DayClock
@@ -137,7 +140,7 @@ export function useFaunaGame(o: {
   bench: boolean
   gardener: GardenerState
 }): FaunaGame | null {
-  const { enabled, brain, park, ground, world, pp, clock, gardenClock, bench, gardener } = o
+  const { enabled, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, onLandmark, inTrunk } = o
   const [game, setGame] = useState<FaunaGame | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -169,12 +172,17 @@ export function useFaunaGame(o: {
       sim.population.restoreMemory(partida.remembered)
       sim.population.nextId = Math.max(sim.population.nextId, partida.nextId)
       sim.spend = (food) => takeItem(partida.bag, food)
+      const onFoot = reachable((x, z) => ground.walkable(x, z) && !onLandmark(x, z), park.map, { x: 0, z: 0 })
+      const offWalls = (x: number, z: number) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dz]) => !onLandmark(x + dx!, z + dz!))
+      const PATH_NEAR = 4
       const pickups = new Pickups(
         {
           trees: park.trees,
           bounds: park.map,
           lawn: (x, z) => habitat(x, z) === 'pradera' && walkable(x, z),
           open: (x, z) => walkable(x, z) && !inField(x, z) && ground.sample(0, x, z) < 0.5 && ground.sample(3, x, z) < 0.5,
+          cardGround: (x, z) => onFoot(x, z) && offWalls(x, z) && !inTrunk(x, z) && !inField(x, z) && ground.sample(0, x, z) < 0.5 && ground.sample(3, x, z) < 0.5,
+          nearPath: (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => ground.sample(0, x + Math.cos((i * Math.PI) / 4) * PATH_NEAR, z + Math.sin((i * Math.PI) / 4) * PATH_NEAR) >= 0.5),
           extra: tunasOf(pp),
         },
         partida.day,
@@ -283,7 +291,7 @@ export function useFaunaGame(o: {
       flush()
       setGame(null)
     }
-  }, [enabled, brain, park, ground, world, pp, clock, gardenClock, bench, gardener])
+  }, [enabled, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, onLandmark, inTrunk])
   return game
 }
 

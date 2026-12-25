@@ -16,6 +16,7 @@ import { trustScale } from '../mundo/levels.ts'
 import { RAID_TAG } from '../mundo/raid.ts'
 import { type Order, type Point, clear, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
+import { CHASED_AFTER_HIT_SECONDS, TIRED_RUN_SHARE, breathSeconds, breathe } from './breath.ts'
 import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
 import { KINDS, type Kind, type KindKey, type Sex } from './kinds.ts'
@@ -255,6 +256,7 @@ export class FaunaSim {
           this.alarms.push(raise(w, this.now))
         }
       }
+      this.spendBreath(w, kind, dt)
       if (w.eating > 0) {
         w.eating -= dt
         w.state = 'eat'
@@ -265,6 +267,27 @@ export class FaunaSim {
       this.feed(w)
     }
     this.bump(dt)
+  }
+
+  safeDistance(w: Wild) {
+    return (w.senses?.range ?? 20) * 1.3
+  }
+
+  spendBreath(w: Wild, kind: Kind, dt: number) {
+    const g = this.gardener
+    breathe(
+      w,
+      {
+        fleeing: w.intent === 'flee',
+        running: w.state === 'run',
+        fromGardener: w.noticed || w.sinceHurt < CHASED_AFTER_HIT_SECONDS,
+        closing: w.senses?.closing ?? 0,
+        sinceHurt: w.sinceHurt,
+        outOfReach: Math.hypot(g.x - w.x, g.z - w.z) >= this.safeDistance(w),
+      },
+      breathSeconds(kind.breathSeconds, w.level),
+      dt,
+    )
   }
 
   /** starts a move if the piñata confronts the gardener, is not tame, is ready and is in range. Returns true if a move
@@ -392,9 +415,9 @@ export class FaunaSim {
       from,
       home: w.home,
       walk: run * kind.walkShare,
-      run,
+      run: w.tired && w.intent === 'flee' ? run * TIRED_RUN_SHARE : run,
       keep,
-      safe: (w.senses?.range ?? 20) * 1.3,
+      safe: this.safeDistance(w),
     })
     if (w.intent === 'approach') {
       // after the food on the ground if that draws it more than the gardener's hand

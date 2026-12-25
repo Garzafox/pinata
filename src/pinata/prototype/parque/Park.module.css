@@ -251,3 +251,40 @@
     touch-action: pan-y;
   }
 }
+
+.cardMark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 14;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.cardMark > span:first-child {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 2px solid #b8322a;
+  border-radius: 50%;
+  background: #f6ecd8;
+  box-shadow: 0 0 10px 3px rgb(255 214 80 / 0.85);
+  font-size: 18px;
+}
+
+.cardArrow {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  border: 8px solid transparent;
+  border-left: 11px solid #b8322a;
+  transform: rotate(var(--to, 0rad)) translateX(27px);
+}
+
+.cardMark[hidden] {
+  display: none;
+}
