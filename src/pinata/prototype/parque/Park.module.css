@@ -25,7 +25,7 @@
 @media (max-width: 700px), (max-height: 520px) {
   .hud {
     top: 72px;
-    max-height: 40vh;
+    max-height: 32vh;
     overflow: auto;
     touch-action: pan-y;
   }
