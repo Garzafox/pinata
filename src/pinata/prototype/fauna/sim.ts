@@ -4,7 +4,8 @@
 // one just follows), eats what it's offered or finds on the ground, and its body moves every frame, bodies easing
 // apart where they bump. The gardener's bat hurts it (`hit`, by hurt.ts' rules): a hit-stop holds it a moment, at its
 // daze line it's dazed (a card catches it, `catch`), and at zero it bursts. A dazed one that wakes uncaught flees,
-// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`).
+// trusting the gardener not at all, and its area hears of it. Hurt, it heals over a game day (`heal`). Chased, it runs
+// out of breath and flees slowly until it has rested (breath.ts).
 // A piñata that confronts the gardener starts a move when the gardener is in range (moves.ts).
 // The simulation sends each hit that lands to the page through `onStrike`. A bat hit in the wind-up stops the move.
 // No move starts while the gardener is down (`down`) or while `attacks` is false.
@@ -16,6 +17,7 @@ import { trustScale } from '../mundo/levels.ts'
 import { RAID_TAG } from '../mundo/raid.ts'
 import { type Order, type Point, clear, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
+import { TIRED_PACE, breathTime, breathe } from './breath.ts'
 import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
 import { KINDS, type Kind, type KindKey, type Sex } from './kinds.ts'
@@ -255,6 +257,7 @@ export class FaunaSim {
           this.alarms.push(raise(w, this.now))
         }
       }
+      this.spendBreath(w, kind, dt)
       if (w.eating > 0) {
         w.eating -= dt
         w.state = 'eat'
@@ -265,6 +268,29 @@ export class FaunaSim {
       this.feed(w)
     }
     this.bump(dt)
+  }
+
+  /** a fleeing piñata stops to look back this far from what it fled (m) */
+  safeOf(w: Wild) {
+    return (w.senses?.range ?? 20) * 1.3
+  }
+
+  /** its breath after `dt` s of what its body did in the last frame */
+  spendBreath(w: Wild, kind: Kind, dt: number) {
+    const g = this.gardener
+    breathe(
+      w,
+      {
+        fleeing: w.intent === 'flee',
+        running: w.state === 'run',
+        fromGardener: w.noticed || w.sinceHurt < 10,
+        closing: w.senses?.closing ?? 0,
+        sinceHurt: w.sinceHurt,
+        outOfReach: Math.hypot(g.x - w.x, g.z - w.z) >= this.safeOf(w),
+      },
+      breathTime(kind.breath, w.level),
+      dt,
+    )
   }
 
   /** starts a move if the piñata confronts the gardener, is not tame, is ready and is in range. Returns true if a move
@@ -392,9 +418,9 @@ export class FaunaSim {
       from,
       home: w.home,
       walk: run * kind.walkShare,
-      run,
+      run: w.tired && w.intent === 'flee' ? run * TIRED_PACE : run,
       keep,
-      safe: (w.senses?.range ?? 20) * 1.3,
+      safe: this.safeOf(w),
     })
     if (w.intent === 'approach') {
       // after the food on the ground if that draws it more than the gardener's hand

@@ -4,6 +4,7 @@
 // held still a moment by the hit-stop, and dazed. A kind that attacks also has its
 // current move and the time before its next move (moves.ts).
 import type { Mover, Point } from './body.ts'
+import type { Breather } from './breath.ts'
 import type { Brain, Decision, Intent } from './brain.ts'
 import type { Kind, KindKey, Sex } from './kinds.ts'
 import type { Doing } from './moves.ts'
@@ -20,7 +21,7 @@ export interface Transition {
   reason: string
 }
 
-export interface Wild extends Mover {
+export interface Wild extends Mover, Breather {
   id: number
   kind: KindKey
   sex: Sex
@@ -130,6 +131,8 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, 
     genes,
     hp: genes.body.health,
     dazed: 0,
+    breath: 1,
+    tired: false,
     frozen: 0,
     move: null,
     moveIn: 0,
