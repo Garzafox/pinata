@@ -85,3 +85,17 @@ test('Shift swims faster and spends the stamina in SWIM_DRAIN seconds; with none
   }
   assert.equal(l.step(1 / 60, true, true), SWIM_PACE * SWIM_SPRINT)
 })
+
+test('sprinting() is false with no ask, standing still, winded or wading, and true for the touch latch', () => {
+  const l = new Legs()
+  assert.equal(l.sprinting(true, true), true)
+  assert.equal(l.sprinting(true, false), false)
+  assert.equal(l.sprinting(false, true), false)
+  l.latch = true
+  assert.equal(l.sprinting(true, false), true)
+  l.water = 'wade'
+  assert.equal(l.sprinting(true, true), false)
+  l.water = 'dry'
+  run(l, DRAIN + 0.1, true, true)
+  assert.equal(l.sprinting(true, true), false)
+})

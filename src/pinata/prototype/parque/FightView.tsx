@@ -104,7 +104,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     }
     if (step > 0 && bat.phase === 'swing') gardener.push = stepRoom(step, gardener.pos, gardener.yaw, bodies(game))
     // its clip, on the bat's own clock
-    if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering }
+    if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering, run: () => bodies(game) }
     else if (gardener.act && isFight(gardener.act.clip)) gardener.act = undefined
     // the swing: the bat's hitting length now, and where it was last frame (the path between is what hits), kept
     // through the wind-up so the strike's first frame sweeps from it

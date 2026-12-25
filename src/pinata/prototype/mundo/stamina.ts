@@ -38,10 +38,14 @@ export class Legs {
     this.pace = pace
   }
 
+  sprinting(moving: boolean, sprint: boolean): boolean {
+    return moving && (sprint || this.latch) && !this.winded && this.water !== 'wade'
+  }
+
   /** one frame: whether it's moving and Shift is held, and its pace over the walk at 1× (walking, sprinting or winded),
    *  spending or regaining stamina */
   step(dt: number, moving: boolean, sprint: boolean): number {
-    const sprinting = moving && (sprint || this.latch) && !this.winded && this.water !== 'wade'
+    const sprinting = this.sprinting(moving, sprint)
     if (sprinting) {
       this.stamina = Math.max(0, this.stamina - dt / (this.water === 'swim' ? SWIM_DRAIN : DRAIN))
       this.rested = 0

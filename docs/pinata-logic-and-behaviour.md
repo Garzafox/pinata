@@ -517,6 +517,9 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
 95. **The bat's move: one swing that steps in.** The swing starts on the press, and the gardener steps about 1 m into it,
     stopping short of what stands in front. A move input ends the recovery after the strike, and one press during a swing
     is remembered. There is no charge and no smash.
+    Decided 2026-12-24: a swing during a sprint keeps the sprint's speed and direction in the wind-up and the strike,
+    instead of the step. It uses stamina as the sprint does, and with no stamina there is no running swing. It stops
+    short of a piñata, a wall and the water. A swing from a stand or a walk steps as before.
     Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.
 96. **Desktop controls while the bat is held:** left click swings and click-to-walk is off; WASD moves, a right-button
     drag orbits the camera, and **Space dodges**. The swing goes where the mouse aims. Without the bat, clicking the
@@ -547,7 +550,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      genes), and timid residents need more of their wants met to stay happy. One that's often beaten turns timid and
      leaves sooner.
 104. **The fight's numbers** (all in the panel): a **swing** has a 0.15 s wind-up, a 0.1 s strike and a 0.35 s
-     recovery, and steps 1 m in 0.25 s. A level-1 gallo is dazed by about 4 hits, and about 2 more hits past the daze
+     recovery, and steps 1 m in 0.25 s. Two swings start at least 0.4 s apart, from a stand, a walk or a sprint
+     (decided 2026-12-24; before, 0.6 s from a stand and 0.25 s while walking). A level-1 gallo is dazed by about 4 hits, and about 2 more hits past the daze
      line burst him. **Fights last differently for different piñatas:** a buck is harder than a gallo, and a gorilla one
      day harder than a buck (decision 112 gives the ladder).
      Changed 2026-12-23: the attack felt slow, and a piñata that ran away was hard to hit.

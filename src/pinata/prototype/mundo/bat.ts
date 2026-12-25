@@ -1,12 +1,14 @@
 // PROTOTYPE — the gardener's bat (docs/pinata-logic-and-behaviour.md, decisions 87, 88, 95, 104 and 120): a hand item,
-// started with; a press swings it at once. A swing has a wind-up, a strike when it can hit, and a recovery, which a move
-// input may cut short; the gardener steps forward through the wind-up and the strike, and a piñata is hit at most once a
-// swing. One press during a swing is remembered, and its swing follows. Whether the bat meets a body is the page's to
-// find, from where the bat is in the hand each frame, with `sweptHits` against a sphere (the bat's path between two
-// frames, so a fast swing can't pass through). Pure.
+// started with; a press swings it at once, but no sooner than SWING.again after the last swing began. A swing has a
+// wind-up, a strike when it can hit, and a recovery, which a move input may cut short; the gardener steps forward through
+// the wind-up and the strike (a sprint runs on instead), and a piñata is hit at most once a swing. One press that must
+// wait is remembered, and its swing follows. Whether the bat meets a body is the page's to find, from where the bat is in
+// the hand each frame, with `sweptHits` against a sphere (the bat's path between two frames, so a fast swing can't pass
+// through). Pure.
 
-/** a swing's timeline (s): the wind-up, the strike (when it can hit), the recovery */
-export const SWING = { wind: 0.15, strike: 0.1, recover: 0.35 } as const
+/** a swing's timeline (s): the wind-up, the strike (when it can hit), the recovery; and `again`, the shortest time from
+ * one swing's start to the next */
+export const SWING = { wind: 0.15, strike: 0.1, recover: 0.35, again: 0.4 } as const
 export const SWING_DUR = SWING.wind + SWING.strike + SWING.recover
 /** the step into a swing: how far (m), over how long (s), and how near it brings the gardener to what's in front (m) */
 export const STEP = { dist: 1, dur: SWING.wind + SWING.strike, keep: 0.7 } as const
@@ -27,22 +29,23 @@ export class Bat {
   readonly hit = new Set<string>()
   private queued = false
   private stepped = 0
+  private since = Infinity
 
   press() {
-    if (this.phase === 'swing') this.queued = true
-    else this.start()
+    if (this.ready) this.start()
+    else this.queued = true
   }
 
+  /** ends the swing and forgets a waiting press; the time to the next swing still runs */
   cancel() {
-    this.phase = 'rest'
-    this.t = 0
+    this.rest()
     this.queued = false
   }
 
-  /** ends the swing early, if it's in its recovery */
+  /** ends the swing early, if it's in its recovery; a waiting press stays */
   finish(): boolean {
     if (!this.recovering) return false
-    this.end()
+    this.rest()
     return true
   }
 
@@ -65,22 +68,28 @@ export class Bat {
   }
 
   tick(dt: number) {
-    if (this.phase === 'rest') return
-    this.t += dt
-    if (this.t >= SWING_DUR) this.end()
+    this.since += dt
+    if (this.phase === 'swing') this.t += dt
+    if (this.queued && this.ready) this.start()
+    else if (this.t >= SWING_DUR) this.rest()
+  }
+
+  private get ready() {
+    return this.since >= SWING.again - 1e-9
   }
 
   private start() {
     this.phase = 'swing'
     this.t = 0
+    this.since = 0
+    this.queued = false
     this.stepped = 0
     this.hit.clear()
   }
 
-  private end() {
-    const again = this.queued
-    this.cancel()
-    if (again) this.start()
+  private rest() {
+    this.phase = 'rest'
+    this.t = 0
   }
 }
 
@@ -127,4 +136,16 @@ export function stepRoom(step: number, from: { x: number; z: number }, yaw: numb
     if (ahead > 0 && side < STEP.keep) room = Math.min(room, Math.max(0, ahead - STEP.keep))
   }
   return room
+}
+
+/** the longest single move of a step, a run or a shove (m), so none passes through what stops a walk */
+export const MAX_MOVE = 0.1
+
+/** a swing during a sprint: moves `dist` m from `from` along the unit `dir` in short moves, stopping short of a body
+ * ahead as the step does; `move` refuses what can't be walked into */
+export function runSwing(dist: number, from: { x: number; z: number }, dir: { x: number; z: number }, bodies: Iterable<{ x: number; z: number }>, move: (dx: number, dz: number) => boolean): void {
+  for (let left = stepRoom(dist, from, Math.atan2(-dir.z, dir.x), bodies); left > 1e-9; left -= MAX_MOVE) {
+    const d = Math.min(left, MAX_MOVE)
+    if (!move(dir.x * d, dir.z * d)) return
+  }
 }

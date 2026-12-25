@@ -13,7 +13,8 @@
 // (pick, throw, shake, offer, sow) on the action's own clock, a one-shot clearing itself at its end; whatever the page puts
 // in GardenerState.hold is carried in the right hand (the rig's handR bone). An act marked `free` lets a tap's goal
 // stand, and a walk key or a goal sets GardenerState.wantMove for the page to end it. GardenerState.push moves it that
-// far ahead. GardenerState.shove moves it a set distance in a set time. The obstacles that stop its walk also stop both.
+// far ahead, unless a sprint runs through the act. GardenerState.shove moves it a set distance in a set time. The
+// obstacles that stop its walk also stop both.
 // While something carries the gardener (the ride above: a landmark zone's walker) the action's clock still runs, so a
 // one-shot still clears, and its clip shows over the ride's walk or idle (not over a jump); the held
 // item still follows the hand. While GardenerState.noTap is set (the park's bat in hand: a press swings it) a tap's
@@ -29,6 +30,7 @@ import * as THREE from 'three'
 import type { AnimControls } from '../paper/AnimPanel'
 import type { ActClip } from '../mundo/feeding'
 import type { Legs } from '../mundo/stamina'
+import { MAX_MOVE, runSwing } from '../mundo/bat'
 import { JUMP } from '../humano/pose'
 import { type Shove, shoveStep } from '../mundo/guard'
 import { type Stick, sprints, walkAxes } from '../mundo/stick'
@@ -51,8 +53,6 @@ const LAUNCH = Math.sqrt(2 * GRAVITY * JUMP_RISE)
 /** the fastest it falls (m/s at 1×) */
 const TERMINAL = 18
 const SINK_SHARE_PER_SECOND = 8
-/** the longest single move of a push (m) */
-const MAX_PUSH_STEP = 0.1
 
 const strokeSpeed = (gait: number, legsPace: number) => Math.sqrt(gait / (legsPace * SWIM_PACE))
 
@@ -87,9 +87,10 @@ export interface GardenerState {
   air?: Jumping
   /** a hand action under way: it stands still and plays `clip` on the action's clock `t` (s); a one-shot ends at `dur`
    *  and is cleared then, a held one (`dur: null`: holding food out) lasts until the page clears it; `free`: a tap's
-   *  goal isn't dropped meanwhile */
-  act?: { clip: ActClip; t: number; dur: number | null; free?: boolean }
-  /** m to move ahead, on top of any walking: read and cleared on the next frame */
+   *  goal isn't dropped meanwhile; with `run` a sprint goes on through it, stopping short of those bodies and at water */
+  act?: { clip: ActClip; t: number; dur: number | null; free?: boolean; run?: () => Iterable<{ x: number; z: number }> }
+  /** m to move ahead, on top of any walking: read and cleared on the next frame, and dropped while a sprint runs through
+   *  the act */
   push?: number
   /** the current movement from a dodge or a hit. It adds to the walk, and the same obstacles stop it */
   shove?: Shove | null
@@ -251,7 +252,10 @@ export function Gardener({
     }
     let mx = 0
     let mz = 0
-    if (active && !s.act) {
+    const sprint = sprints(k, s.stick)
+    const runs = s.act?.run
+    const mayRun = !!runs && !!legs?.sprinting(true, active && sprint)
+    if (active && (!s.act || mayRun)) {
       const { f, r } = walkAxes(k, s.stick)
       if (f || r) {
         camera.getWorldDirection(fwd)
@@ -269,7 +273,9 @@ export function Gardener({
         }
       }
     }
-    const move = (dx: number, dz: number) => {
+    const runningSwing = mayRun && (mx !== 0 || mz !== 0)
+    const wet = (x: number, z: number) => !!world?.water && waterAt(world.water.into(x, z), groundY(x, z), 'dry') !== 'dry'
+    const move = (dx: number, dz: number, dry = false) => {
       const nx = s.pos.x + dx
       const nz = s.pos.z + dz
       const flyingStep = (x: number, z: number) => air.move(s.pos.x, s.pos.z, x, z, s.pos.y)
@@ -277,24 +283,24 @@ export function Gardener({
       // until it's out, or it would be stuck there for good
       const escapeStep = () => true
       const ok = s.air?.phase === 'air' ? flyingStep : passable(s.pos.x, s.pos.z) ? passable : escapeStep
-      if (ok(nx, nz)) s.pos.set(nx, s.pos.y, nz)
-      else if (ok(nx, s.pos.z)) s.pos.x = nx
-      else if (ok(s.pos.x, nz)) s.pos.z = nz
+      const to = dry ? (x: number, z: number) => ok(x, z) && !wet(x, z) : ok
+      if (to(nx, nz)) s.pos.set(nx, s.pos.y, nz)
+      else if (to(nx, s.pos.z)) s.pos.x = nx
+      else if (to(s.pos.x, nz)) s.pos.z = nz
       else return false
       return true
     }
-    for (let left = push; left > 1e-6; left -= MAX_PUSH_STEP) {
-      const d = Math.min(left, MAX_PUSH_STEP)
+    for (let left = runningSwing ? 0 : push; left > 1e-6; left -= MAX_MOVE) {
+      const d = Math.min(left, MAX_MOVE)
       move(Math.cos(s.yaw) * d, -Math.sin(s.yaw) * d)
     }
     const shoved = shoveStep(s.shove, dt)
     if (shoved) {
-      const steps = Math.max(1, Math.ceil(Math.hypot(shoved.x, shoved.z) / MAX_PUSH_STEP))
+      const steps = Math.max(1, Math.ceil(Math.hypot(shoved.x, shoved.z) / MAX_MOVE))
       for (let i = 0; i < steps; i++) move(shoved.x / steps, shoved.z / steps)
     }
     const len = Math.hypot(mx, mz)
     // the legs step every frame on open ground (standing, they get their breath back)
-    const sprint = sprints(k, s.stick)
     const gait = legs?.step(dt, len > 1e-4, active && sprint)
     // a jump: asked for on the ground (or as the last one lands), never in the air
     if (jump && ask && active && water !== 'swim' && (!s.air || s.air.phase === 'land')) s.air = { phase: 'crouch', t: 0, vy: 0, base: s.air?.base ?? anim.time }
@@ -305,9 +311,10 @@ export function Gardener({
       const want = Math.atan2(-mz, mx)
       let turn = want - s.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-      s.yaw += turn * Math.min(1, dt * 10)
+      if (!runningSwing) s.yaw += turn * Math.min(1, dt * 10)
       const step = Math.min(pace * dt, s.goal ? len : Infinity)
-      if (!move((mx / len) * step, (mz / len) * step)) s.goal = null
+      if (runningSwing) runSwing(step, s.pos, { x: mx / len, z: mz / len }, runs(), (dx, dz) => move(dx, dz, true))
+      else if (!move((mx / len) * step, (mz / len) * step)) s.goal = null
       anim.clip = 'walk'
       // the walk clip's own stride covers WALK m/s at the average body's height; a shorter body or a shorter stride
       // (a long skirt) must step faster for the same ground speed, or the feet slide
