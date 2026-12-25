@@ -8,7 +8,7 @@ import { TAME } from '../fauna/trust.ts'
 import { utilityBrain } from '../fauna/utility.ts'
 import { AREA } from './areas.ts'
 import { GardenPlot } from './garden.ts'
-import { Feeding, type FeedingGame, type HandTimings } from './feeding.ts'
+import { Feeding, type FeedingGame, type HandTimings, NO_CARDS } from './feeding.ts'
 import { SEEDS, STACK, addItem } from './items.ts'
 import { COMEDERO, Partida } from './partida.ts'
 import { Pickups } from './pickups.ts'
@@ -527,4 +527,34 @@ test('the bat is not out while the gardener swims, and is out again on the shore
   assert.equal(f.hand, 'bate')
   g.gardener.water = 'dry'
   assert.equal(f.batOut, true)
+})
+
+test('with no card left, a throw and the last card both say that cards appear each morning', () => {
+  const { f, partida } = game()
+  partida.bag.carta = 0
+  f.throwCard()
+  assert.equal(f.said, NO_CARDS)
+  assert.match(NO_CARDS, /each morning/)
+
+  f.said = ''
+  f.holdR(true)
+  assert.equal(f.said, NO_CARDS)
+
+  partida.bag.carta = 1
+  f.choose('carta')
+  f.holdR(true)
+  run(f, 2)
+  assert.equal(partida.bag.carta, 0)
+  assert.ok(f.said.includes(NO_CARDS), f.said)
+})
+
+test('E at a tame piñata with no card says that cards appear each morning', () => {
+  const { f, sim, partida, pickups } = game()
+  pickups.take('tuna:0')
+  for (const p of pickups.near(0, 0, 8)) pickups.take(p.id)
+  partida.bag.carta = 0
+  const w = sim.population.add(KINDS.conejo, { x: 1, z: 0 })
+  w.trust = TAME
+  f.pressE()
+  assert.equal(f.said, NO_CARDS)
 })

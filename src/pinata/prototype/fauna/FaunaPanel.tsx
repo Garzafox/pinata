@@ -3,6 +3,7 @@
 // for the one selected its level, genes, trust, what it senses, each intent's score, the log of its changes of mind, and
 // two shortcuts (startle it, catch it); the gardener's level and the wild level rule's tuning (decision 80), changed
 // live. The hands themselves are ../parque/Hands.tsx's. Redrawn four times a second.
+import { NO_CARDS } from '../mundo/feeding'
 import { useEffect, useState } from 'react'
 import type { DayClock } from '../cielo/clock'
 import { ITEMS, ITEM_INFO } from '../mundo/items'
@@ -108,7 +109,7 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
           </ul>
           {w && <Details w={w} sim={sim} onCatch={() => {
             const r = tryCatch(sim, bag, partida.deck, w.id, partida.day)
-            say(r.ok ? `Caught: ${r.card.name} (${r.card.number})` : r.why === 'no-card' ? 'No blank card in the bag' : `Not yet: it must be tame (${TAME}) and within reach`)
+            say(r.ok ? `Caught: ${r.card.name} (${r.card.number})` : r.why === 'no-card' ? NO_CARDS : `Not yet: it must be tame (${TAME}) and within reach`)
             if (r.ok) onSelect(null)
           }} />}
         </>

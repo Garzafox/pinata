@@ -16,7 +16,7 @@ import type { FaunaSim } from '../fauna/sim.ts'
 import type { FightClip } from './bat.ts'
 import type { BodyClip } from './guard.ts'
 import type { Water } from './swim.ts'
-import { THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
+import { REACH, THROW_DIST, SOW_AHEAD, chooseE, cycleHand, handOf } from './controls.ts'
 import { CROPS, CROP_OF, ripe } from './crops.ts'
 import type { GardenPlot } from './garden.ts'
 import { type FoodKey, ITEM_INFO, type ItemKey, STACK, addItem, isFood, isSeed, takeItem } from './items.ts'
@@ -74,6 +74,7 @@ export const CROWN = 0.75
 /** how far a thrown card flies (m), and how fast (m/s) */
 export const CARD_RANGE = 8
 export const CARD_SPEED = 14
+export const NO_CARDS = 'No blank cards. New cards appear in the park each morning'
 /** messages said within this many ms of each other are one chip, joined with JOIN */
 const JOIN_MS = 50
 const JOIN = ' · '
@@ -185,7 +186,7 @@ export class Feeding {
     const a = chooseE({
       at,
       hand: this.hand,
-      pickups: pickups.near(at.x, at.z, 2).filter((p) => !this.hidden.has(p.id)),
+      pickups: pickups.near(at.x, at.z, REACH.card).filter((p) => !this.hidden.has(p.id)),
       catchable: sim.wilds.filter((w) => sim.catchable(w)).map((w) => ({ id: w.id, x: w.x, z: w.z })),
       trees,
       comedero: comedero ? { ...comedero, left: partida.comedero.left } : null,
@@ -194,7 +195,8 @@ export class Feeding {
       residents: this.game.residents?.near() ?? [],
     })
     if (!a) {
-      this.say('Nothing within reach')
+      const tame = partida.bag.carta < 1 && sim.wilds.some((w) => sim.catchable(w) && Math.hypot(w.x - at.x, w.z - at.z) <= REACH.catch)
+      this.say(tame ? NO_CARDS : 'Nothing within reach')
       return
     }
     if (a.kind === 'catch') {
@@ -203,7 +205,8 @@ export class Feeding {
       this.act('throw', timings.throw.end, timings.throw.release, () => {
         const r = tryCatch(sim, partida.bag, partida.deck, a.id, partida.day)
         if (r.ok) this.caught(r.card, r.fought, w)
-        else this.say(r.why === 'no-card' ? 'No blank card' : 'It slipped away')
+        else this.say(r.why === 'no-card' ? NO_CARDS : 'It slipped away')
+        if (r.ok) this.sayIfNoCards()
         this.hand = handOf(partida.bag, this.hand)
         this.sync()
       })
@@ -253,7 +256,7 @@ export class Feeding {
         if (went) this.fly(went, hop({ x, y: this.game.ground(x, z), z }, this.handAt()))
       })
     } else if (a.kind === 'pick') {
-      const p = pickups.near(at.x, at.z, 2).find((q) => q.id === a.id)!
+      const p = pickups.near(at.x, at.z, REACH.card).find((q) => q.id === a.id)!
       if (partida.bag[p.item] >= STACK) {
         this.say('The bag is full of those')
         return
@@ -334,13 +337,17 @@ export class Feeding {
     this.game.onCatch?.(card, { x: at.x, y: this.game.ground(at.x, at.z), z: at.z })
   }
 
+  private sayIfNoCards() {
+    if (this.game.partida.bag.carta < 1) this.say(NO_CARDS)
+  }
+
   /** R with a blank card in hand: it's thrown straight ahead, flying up to CARD_RANGE; the first piñata on its line is
    * caught if it's tame or dazed, and otherwise the card is spent (decision 119) */
   throwCard(): void {
     if (this.busy) return
     const { sim, partida, gardener: g, timings } = this.game
     if (partida.bag.carta < 1) {
-      this.say('No blank card')
+      this.say(NO_CARDS)
       return
     }
     this.act('throw', timings.throw.end, timings.throw.release, () => {
@@ -359,6 +366,7 @@ export class Feeding {
         this.fly('carta', { ...flight, to: { ...flight.to, y: this.game.ground(to.x, to.z) } })
         this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
       }
+      this.sayIfNoCards()
       this.hand = handOf(partida.bag, this.hand)
       this.sync()
     })
@@ -396,6 +404,7 @@ export class Feeding {
   holdR(on: boolean): void {
     const g = this.game.gardener
     if (on && this.hand === 'carta') return this.throwCard()
+    if (on && !this.hand) this.sayIfNoCards()
     this.rHeld = on
     if (!on) {
       this.offering = false

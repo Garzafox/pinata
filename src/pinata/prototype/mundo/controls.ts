@@ -6,7 +6,7 @@
 import { type Bag, ITEMS, type ItemKey, isSeed } from './items.ts'
 
 /** how near things must be for E (m) */
-export const REACH = { pick: 1.5, harvest: 1.5, comedero: 1.5, shake: 2, catch: 3, fold: 1.5 }
+export const REACH = { pick: 1.5, card: 2.5, harvest: 1.5, comedero: 1.5, shake: 2, catch: 3, fold: 1.5 }
 /** how far ahead a throw lands (m) */
 export const THROW_DIST = 4
 /** how far ahead of the gardener seeds go in (m): the tile under that point */
@@ -22,7 +22,7 @@ export interface ReachCtx {
   at: Near
   hand: ItemKey | null
   /** pickups still lying about, with their ids */
-  pickups: readonly (Near & { id: string })[]
+  pickups: readonly (Near & { id: string; item?: ItemKey })[]
   /** the piñatas a card catches now (tame, or dazed in a fight), with their ids */
   catchable: readonly (Near & { id: number })[]
   /** the trees that bear food, with their index */
@@ -71,7 +71,7 @@ export function chooseE(c: ReachCtx): Action | null {
     if (w) return { kind: 'catch', id: w.id }
   }
   if (c.sow && c.hand && isSeed(c.hand)) return { kind: 'sow', tx: c.sow.tx, tz: c.sow.tz }
-  const p = nearest(c.at, c.pickups, REACH.pick)
+  const p = nearest(c.at, c.pickups.filter((k) => k.item === 'carta' || dist(c.at, k) <= REACH.pick), REACH.card)
   if (p) return { kind: 'pick', id: p.id }
   const crops = c.crops ?? []
   const food = nearest(c.at, crops.filter((k) => k.food), REACH.harvest)
