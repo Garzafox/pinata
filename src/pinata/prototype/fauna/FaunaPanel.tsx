@@ -101,7 +101,7 @@ export function FaunaPanel({ sim, game, selected, onSelect, labels, onLabels }: 
             {sim.wilds.map((x) => (
               <li key={x.id}>
                 <button type="button" className={x.id === selected ? s.on : undefined} onClick={() => onSelect(x.id === selected ? null : x.id)}>
-                  {KINDS[x.kind].icon} #{x.id} Nv{x.level} {INTENT_ICON[x.intent]} {x.intent} · {Math.hypot(x.x - g.x, x.z - g.z).toFixed(0)} m{x.trust > 0 ? ` · ♥${Math.round(x.trust)}` : ''}
+                  {KINDS[x.kind].icon} #{x.id} Nv{x.level} {INTENT_ICON[x.intent]} {x.intent} · {Math.hypot(x.x - g.x, x.z - g.z).toFixed(0)} m{x.trust > 0 ? ` · ♥${Math.round(x.trust)}` : ''}{x.tired ? ' · tired' : ''}
                 </button>
               </li>
             ))}
@@ -153,6 +153,7 @@ function Details({ w, sim, onCatch }: { w: Wild; sim: FaunaSim; onCatch: () => v
       </p>
       <Bar label={w.trust >= TAME ? '💞 trust (tame)' : '♥ trust'} value={w.trust} max={TAME} digits={0} />
       <p className={s.mono}>takes from the hand at ♥ {Math.round(handTrust(w.genes.temperament))}</p>
+      <Bar label={w.tired ? '😮‍💨 breath (tired)' : 'breath'} value={w.breath} />
       <div className={s.controls}>
         <button type="button" onClick={() => sim.startle(w.id)}>
           Startle (as if hit)
