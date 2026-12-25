@@ -3,7 +3,7 @@
 .stick {
   position: fixed;
   left: var(--stick-inset);
-  bottom: 276px;
+  bottom: 344px;
   z-index: 13;
   display: none;
   width: var(--stick-size);
@@ -64,6 +64,12 @@
 
   .thumb {
     display: block;
+  }
+}
+
+@media (orientation: portrait) {
+  .stick {
+    left: calc(var(--stick-inset) + 16px);
   }
 }
 

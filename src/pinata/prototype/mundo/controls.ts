@@ -21,6 +21,7 @@ export interface ReachCtx {
   /** the gardener */
   at: Near
   hand: ItemKey | null
+  blankCards: number
   /** pickups still lying about, with their ids */
   pickups: readonly (Near & { id: string; item?: ItemKey })[]
   /** the piñatas a card catches now (tame, or dazed in a fight), with their ids */
@@ -61,12 +62,12 @@ function nearest<T extends Near>(from: Near, list: readonly T[], reach: number):
   return best
 }
 
-/** what E does here, or null for nothing in reach: a card thrown at a tame or dazed piñata first (with a blank card in hand),
+/** what E does here, or null for nothing in reach: a card thrown at a tame or dazed piñata first (with a blank card in the bag),
  * the seeds sown on the free tile ahead (with seeds in hand), then the nearest pickup, the nearest ripe crop that gives
  * food, the comedero's maíz, a resident folded back into its card (with nothing in hand), a cempasúchil in bloom
  * (last: harvesting it takes the flower), the nearest food tree */
 export function chooseE(c: ReachCtx): Action | null {
-  if (c.hand === 'carta') {
+  if (c.blankCards > 0) {
     const w = nearest(c.at, c.catchable, REACH.catch)
     if (w) return { kind: 'catch', id: w.id }
   }
@@ -86,6 +87,13 @@ export function chooseE(c: ReachCtx): Action | null {
   const t = nearest(c.at, c.trees, REACH.shake)
   if (t) return { kind: 'shake', tree: t.t }
   return null
+}
+
+export const AHEAD_COS = 0.5
+
+export function nearestAhead<T extends Near>(at: Near, yaw: number, list: readonly T[], range: number): T | null {
+  const ahead = list.filter((o) => (o.x - at.x) * Math.cos(yaw) - (o.z - at.z) * Math.sin(yaw) >= dist(at, o) * AHEAD_COS)
+  return nearest(at, ahead, range)
 }
 
 /** the next thing to hold (Q, or a swipe on the chip): through what the bag holds, in the bag's order, round to the

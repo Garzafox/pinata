@@ -42,6 +42,10 @@ export class Bat {
     this.queued = false
   }
 
+  dropQueuedPress() {
+    this.queued = false
+  }
+
   /** ends the swing early, if it's in its recovery; a waiting press stays */
   finish(): boolean {
     if (!this.recovering) return false

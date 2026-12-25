@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clickSecondFinger, listenContained } from './press.ts'
+import { clickSecondFinger, listenContained, typingIn } from './press.ts'
 
 function control(isControl = true) {
   const el = {
@@ -87,4 +87,12 @@ test('a button that listens for its own press keeps it from the page, so it is n
     assert.equal(e.cancelBubble, true)
   }
   off()
+})
+
+test('a focused checkbox, slider or list leaves the keys to the game; a text field takes them', () => {
+  for (const type of ['checkbox', 'range']) assert.equal(typingIn({ tagName: 'INPUT', type }), false)
+  assert.equal(typingIn({ tagName: 'SELECT', type: 'select-one' }), false)
+  assert.equal(typingIn({ tagName: 'INPUT', type: 'text' }), true)
+  assert.equal(typingIn({ tagName: 'TEXTAREA' }), true)
+  assert.equal(typingIn(null), false)
 })

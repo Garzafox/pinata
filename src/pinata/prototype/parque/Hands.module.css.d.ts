@@ -8,6 +8,7 @@ declare const classes: {
   readonly "controls": string
   readonly "deck": string
   readonly "details": string
+  readonly "dock": string
   readonly "faint": string
   readonly "gene": string
   readonly "grid": string
@@ -26,6 +27,8 @@ declare const classes: {
   readonly "row": string
   readonly "said": string
   readonly "shade": string
+  readonly "slot": string
+  readonly "slots": string
   readonly "swing": string
   readonly "tabs": string
   readonly "wants": string
