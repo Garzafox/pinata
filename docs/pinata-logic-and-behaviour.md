@@ -614,9 +614,29 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      safe way.
 120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
      sells the better ones.
-121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees; tuned the same
-     day: they tired too soon and the kinds felt the same). Each kind has its own values at level 1, and each level adds
-     4% to the breath:
+121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees; decision 123
+     replaces its numbers and its rest rule). Each kind has a
+     breath time for the run at level 1: **conejo 1.5 s, gallo 2 s, venado 2.5 s**, and each level adds 4%. When it
+     ends, the piñata is **tired**: it flees at **35%** of its running speed until its breath is full again, which takes
+     **8 s** out of danger. A chase is a run from the gardener while they come at it (0.5 m/s as the piñatas hear it),
+     or in the 10 s after a hit. An alarm from the herd without a chase takes no breath. The breath comes back when it
+     no longer flees, or when it has stopped out of reach; a shorter stop gives a share of it, and it stays tired. A
+     daze is not a rest: one that wakes uncaught flees with the breath it had. Attacks and trust do not change, so a
+     tired gallo still comes at you at full speed. The signs: it tips nose down, pants, runs with a slower clip, and
+     sheds paper drops and puffs. The breath is not saved: a loaded piñata is fresh. The numbers are in
+     `fauna/breath.ts` and `fauna/kinds.ts`.
+122. **Catching with any hand, and quick slots** (decided 2026-12-25: E and R did nothing with the bat in hand). **E** by a
+     tame or dazed piñata throws a blank card from the bag, whatever is in the hand; this goes before the other uses of E.
+     **R** with the bat or a card turns to a tame or dazed piñata ahead (within 60° to each side and 8 m) and throws; with
+     the bat and no such piñata, no card is spent. The hand keeps what it held, and a dazed piñata stays dazed until the
+     card is let go. A press after the wind-up of a swing runs when the swing ends, and the swing that waited to follow is
+     dropped. **Quick slots:** 1 is the bat (again: back to what you held), 2 the blank card, 3 the last food held. They
+     show on the screen with their counts and take a tap. Q and X stay. A line over the slots says which key catches, only
+     when it works; a tired piñata says that it must be dazed first. A focused checkbox, slider or list of a panel does
+     not take these keys. The daze times are not changed by this decision.
+123. **More breath for each kind, a longer daze and a catch mark** (decided 2026-12-25: they tired too soon, the kinds
+     felt the same, and catching was very hard). Each kind has its own values at level 1, and each level adds 4% to the
+     breath:
 
      | Kind | Breath | Rest | Tired speed (share of the run) | Daze |
      |---|---|---|---|---|
@@ -624,17 +644,13 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      | gallo | 6 s | 9 s | 40% | 6 s |
      | venado | 9 s | 12 s | 40% | 7 s |
 
-     A chase is a run from the gardener while they come at it (0.5 m/s as the piñatas hear it), or in the 10 s after a
-     hit. An alarm from the herd without a chase takes no breath. The breath does not come back while the gardener
-     follows: within 15 m, or coming nearer. It starts to come back 5 s after that, if the piñata does not run. A shorter
-     rest gives a share of it, and it stays tired. A daze is not a rest: one that wakes uncaught flees with the breath it
-     had. A tame one is not tired. Attacks and trust do not change. The signs of tired: it tips nose down, pants, rocks
-     from side to side, runs with a slower clip, and sheds paper drops and puffs. The signs of a catch (tame or dazed): a
-     paper card over it, and for a daze a ring that shows the time left. A dazed one also stays still, with stars. The
-     breath is not saved: a loaded piñata is fresh. The numbers are in `fauna/breath.ts` and `fauna/kinds.ts`.
+     The breath does not come back while the gardener follows: within 15 m, or coming nearer. It starts to come back 5 s
+     after that, if the piñata does not run. A tame one is not tired. A tired one also rocks from side to side. A paper
+     card floats over a piñata that a card catches now (tame or dazed), and a ring round it shows the daze time left. A
+     dazed one stays still, with stars. The numbers are in `fauna/breath.ts` and `fauna/kinds.ts`.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
-The wooden bat is a hand item (X, or 🏏 on a phone, swaps to it and back); the left click is its swing (the gardener's taps
+The wooden bat is a hand item (X, or quick slot 1, swaps to it and back); the left click is its swing (the gardener's taps
 no longer walk while it is held, and the right button orbits the camera) and 💥 is the swing on a touch screen; a press
 swings it, with a wind-up, a strike and a recovery, and the gardener steps into it (2026-12-23; before, a charge and a smash). A swing hits only
 what the bat's line, from its place in the hand, sweeps through (each piñata's, resident's and visitor's hitbox, once a

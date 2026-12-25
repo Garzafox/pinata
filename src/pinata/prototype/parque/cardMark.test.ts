@@ -32,8 +32,8 @@ test('a card behind the camera has its mark below, on the side it is', () => {
 const REACHES = 38
 type Rect = [number, number, number, number]
 const PHONE: [number, number, Rect[]][] = [
-  [375, 812, [[14, 14, 86, 57], [233, 12, 363, 50], [22, 80, 50, 108], [335, 289, 356, 309], [299, 344, 355, 400], [12, 424, 124, 536], [0, 380, 26, 432], [299, 480, 355, 536], [295, 548, 359, 612], [13, 545, 363, 672], [62, 694, 268, 789]]],
-  [812, 375, [[12, 10, 82, 46], [670, 12, 800, 50], [22, 80, 50, 108], [736, 57, 792, 113], [664, 115, 720, 171], [732, 121, 796, 185], [0, 162, 26, 214], [206, 108, 606, 235], [12, 251, 124, 363], [186, 257, 414, 353]]],
+  [375, 812, [[14, 14, 86, 57], [233, 12, 363, 50], [22, 80, 50, 108], [335, 289, 356, 309], [299, 344, 355, 400], [28, 356, 140, 468], [0, 380, 26, 432], [299, 480, 355, 536], [295, 548, 359, 612], [13, 517, 363, 672], [62, 694, 268, 789]]],
+  [812, 375, [[12, 10, 82, 46], [670, 12, 800, 50], [22, 80, 50, 108], [736, 57, 792, 113], [664, 115, 720, 171], [732, 121, 796, 185], [0, 162, 26, 214], [139, 108, 670, 235], [12, 251, 124, 363], [186, 257, 414, 353]]],
 ]
 
 test('on a phone the mark stays clear of the joystick, the buttons and the panels, upright and on its side', () => {
@@ -48,5 +48,13 @@ test('on a phone the mark stays clear of the joystick, the buttons and the panel
         assert.ok(d >= REACHES, `${w}x${h}: the mark at ${m.x.toFixed()},${m.y.toFixed()} is over ${x0},${y0}`)
       }
     }
+  }
+})
+
+test('with a mouse the mark stays clear of the hearts, the quick slots and the row', () => {
+  const [x0, y0, x1, y1] = [439, 636, 841, 786]
+  for (let a = 0; a < 6.28; a += 0.05) {
+    const m = mark(Math.cos(a) * 30, Math.sin(a) * 30, -1)!
+    assert.ok(Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(y0 - m.y, 0, m.y - y1)) >= REACHES)
   }
 })

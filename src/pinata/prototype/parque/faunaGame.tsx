@@ -218,6 +218,7 @@ export function useFaunaGame(o: {
           fold: (id) => !!life.fold(id),
         },
         onCatch: (card, at) => caught.push({ card, at }),
+        dropQueuedSwing: () => fight.bat.dropQueuedPress(),
         xp,
       })
       say = (text) => feeding.say(text)
@@ -258,7 +259,7 @@ export function useFaunaGame(o: {
       })
       const swing = () => {
         // (the gardener busy with the bat's own swing: the press is the bat's to remember)
-        if (feeding.hand === 'bate' && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
+        if (feeding.hand === 'bate' && !feeding.kept && (!feeding.busy || fight.bat.phase !== 'rest')) fight.bat.press()
       }
       sim.onStrike = (s) => {
         const { x, y, z } = gardener.pos

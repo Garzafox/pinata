@@ -47,6 +47,12 @@ export function usePress(down: () => void, up?: () => void) {
   }, [])
 }
 
+const NO_TEXT = ['button', 'checkbox', 'color', 'radio', 'range', 'reset', 'submit']
+
+export function typingIn(el: { tagName: string; type?: string } | null) {
+  return el?.tagName === 'TEXTAREA' || (el?.tagName === 'INPUT' && !NO_TEXT.includes(el.type ?? ''))
+}
+
 const CONTROL = 'button, a[href], label, summary, input[type="checkbox"]'
 /** how long after our click the browser's own click for the same press can still come (ms) */
 const OWN_CLICK_MS = 500
