@@ -36,8 +36,7 @@ export interface Kind {
   /** the sexes it comes in (the model differs only for the venado) */
   sexes: Sex[]
   catching: Catching
-  /** s it can run from the gardener at level 1 before it's tired (breath.ts) */
-  breath: number
+  breathSeconds: number
   /** the radius it defends round where its group appeared (m; 0: none) */
   territory: number
   /** how many appear together */
@@ -69,7 +68,7 @@ export const KINDS: Record<KindKey, Kind> = {
     },
     sexes: ['macho', 'hembra'],
     catching: { dazeAt: 0.3, dazeSeconds: 4 },
-    breath: 1.5,
+    breathSeconds: 1.5,
     territory: 0,
     group: [2, 4],
     walkShare: 0.2,
@@ -92,7 +91,7 @@ export const KINDS: Record<KindKey, Kind> = {
     },
     sexes: ['macho'],
     catching: { dazeAt: 0.25, dazeSeconds: 2.5 },
-    breath: 2,
+    breathSeconds: 2,
     territory: 7,
     group: [1, 3],
     walkShare: 0.3,
@@ -117,7 +116,7 @@ export const KINDS: Record<KindKey, Kind> = {
     bodyBySex: { macho: { health: 1.3, toughness: 1.3 } },
     sexes: ['macho', 'hembra'],
     catching: { dazeAt: 0.3, dazeSeconds: 3 },
-    breath: 2.5,
+    breathSeconds: 2.5,
     territory: 0,
     group: [1, 3],
     walkShare: 0.22,

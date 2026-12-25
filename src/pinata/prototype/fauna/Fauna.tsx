@@ -4,7 +4,7 @@
 // debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
 // its trust while you hold food near it or it's selected (decision 53), and a health bar while it's in a fight, marked
 // at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head.
-// Tired, it tips nose down, pants and sheds paper drops (Tired.tsx). During the wind-up of a move, a red "!" shows above the piñata. Each phase of the move plays its own clip.
+// During the wind-up of a move, a red "!" shows above the piñata. Each phase of the move plays its own clip.
 // The pickups and the food on the ground are ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
@@ -18,7 +18,7 @@ import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
 import { WildModel } from './models'
 import { MOVES, phaseOf } from './moves.ts'
-import { DROOP, HEAVE, HEAVE_RATE, TiredSigns } from './Tired'
+import { DROOP_RAD, HEAVE, HEAVE_RATE, TiredSigns } from './Tired'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
@@ -42,8 +42,7 @@ const HEARTS_NEAR = 12
 export const LABEL_HOLD = 1
 /** s since it was last hurt that it still counts as in a fight (its health bar shows) */
 const IN_FIGHT = 10
-/** a tired piñata's run clip, as a share of its speed */
-const TIRED_CLIP = 0.55
+const TIRED_CLIP_SPEED_SHARE = 0.55
 
 /** nothing under this object is ever hit by a ray: a skinned piñata's raycast skins every vertex (tens of ms a ray) */
 export const NO_RAY = () => false
@@ -267,16 +266,16 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
       const phase = m && wild.move ? phaseOf(m, wild.move.t) : null
       const clip = m && phase ? m.clips[phase] : null
       anim.clip = clip ? clip.clip : kind.clips[wild.state]
-      anim.speed = wild.frozen > 0 ? 0 : clip ? clip.speed : wild.state === 'run' ? kind.runClipSpeed * (wild.tired ? TIRED_CLIP : 1) : 1
+      anim.speed = wild.frozen > 0 ? 0 : clip ? clip.speed : wild.state === 'run' ? kind.runClipSpeed * (wild.tired ? TIRED_CLIP_SPEED_SHARE : 1) : 1
     }
     if (!seen) return
     g.rotation.y = wild.yaw
-    // hit: squashed and still for the hit-stop
     const spent = wild.tired && wild.dazed <= 0
     droop.current += ((spent ? 1 : 0) - droop.current) * Math.min(1, dt * 5)
     const heave = Math.sin(clock.elapsedTime * HEAVE_RATE) * HEAVE * droop.current
+    // hit: squashed and still for the hit-stop
     if (body.current) {
-      body.current.rotation.z = -DROOP * droop.current
+      body.current.rotation.z = -DROOP_RAD * droop.current
       body.current.scale.set(wild.frozen > 0 ? 1.1 : 1, (wild.frozen > 0 ? 0.88 : 1) + heave, wild.frozen > 0 ? 1.1 : 1)
     }
     // a tame one says so
