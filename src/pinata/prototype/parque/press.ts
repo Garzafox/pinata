@@ -46,3 +46,43 @@ export function usePress(down: () => void, up?: () => void) {
     })
   }, [])
 }
+
+const CONTROL = 'button, a[href], label, summary, input[type="checkbox"]'
+/** how long after our click the browser's own click for the same press can still come (ms) */
+const OWN_CLICK_MS = 500
+
+type Page = EventTarget & { elementFromPoint: (x: number, y: number) => Node | null }
+
+export function clickSecondFinger(page: Page) {
+  const downs = new Map<number, HTMLElement>()
+  let sent: { el: HTMLElement; at: number } | null = null
+  const off = new AbortController()
+  const on = (type: string, listener: (e: PointerEvent) => void, capture = false) =>
+    page.addEventListener(type, listener as EventListener, { signal: off.signal, capture })
+  on('pointerdown', (e) => {
+    sent = null
+    if (e.pointerType !== 'touch' || e.isPrimary) return
+    const el = (e.target as Element).closest<HTMLElement>(CONTROL)
+    if (el) downs.set(e.pointerId, el)
+  })
+  on('pointerup', (e) => {
+    const el = downs.get(e.pointerId)
+    downs.delete(e.pointerId)
+    const under = el && page.elementFromPoint(e.clientX, e.clientY)
+    if (!under || !el.contains(under)) return
+    el.click()
+    sent = { el, at: e.timeStamp }
+  })
+  on('pointercancel', (e) => void downs.delete(e.pointerId))
+  on(
+    'click',
+    (e) => {
+      if (!sent || !e.isTrusted || e.timeStamp - sent.at > OWN_CLICK_MS || !sent.el.contains(e.target as Node)) return
+      sent = null
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    },
+    true,
+  )
+  return () => off.abort()
+}

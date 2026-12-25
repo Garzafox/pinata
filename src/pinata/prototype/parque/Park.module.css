@@ -1,5 +1,7 @@
 /* PROTOTYPE — Parque Fundidora: a full-window canvas, a small card top left, and the debug map as a scrolling sheet. */
 .page {
+  --stick-size: 112px;
+  --stick-inset: 12px;
   position: fixed;
   inset: 0;
   background: #f6d9c4;
@@ -233,6 +235,19 @@
 
 @media (max-height: 560px) {
   .sprint {
-    bottom: 276px;
+    bottom: 262px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  .day {
+    left: calc(2 * var(--stick-inset) + var(--stick-size));
+  }
+
+  .hud {
+    max-width: 200px;
+    max-height: 84px;
+    overflow: auto;
+    touch-action: pan-y;
   }
 }

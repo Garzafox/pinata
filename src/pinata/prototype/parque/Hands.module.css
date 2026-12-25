@@ -286,6 +286,12 @@
   }
 }
 
+@media (orientation: landscape) and (max-height: 560px) {
+  .swing {
+    bottom: 190px;
+  }
+}
+
 .swing:active {
   transform: scale(0.94);
 }

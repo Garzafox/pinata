@@ -516,3 +516,15 @@ test('a gardener who reaches deep water while holding food out stops holding it 
   assert.equal(g.gardener.act, undefined)
   assert.equal(sim.offering, false)
 })
+
+test('the bat is not out while the gardener swims, and is out again on the shore', () => {
+  const { f, g } = game()
+  f.swapBat()
+  assert.equal(f.batOut, true)
+  g.gardener.water = 'swim'
+  f.tick(1 / 60)
+  assert.equal(f.batOut, false)
+  assert.equal(f.hand, 'bate')
+  g.gardener.water = 'dry'
+  assert.equal(f.batOut, true)
+})

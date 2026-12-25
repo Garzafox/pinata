@@ -117,6 +117,10 @@ export class Feeding {
     return this.game.gardener.water === 'swim'
   }
 
+  get batOut() {
+    return this.hand === 'bate' && !this.swimming
+  }
+
   get busy() {
     return this.swimming || (!!this.game.gardener.act && this.game.gardener.act.clip !== 'offer')
   }

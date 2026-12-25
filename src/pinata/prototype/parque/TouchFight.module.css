@@ -2,12 +2,12 @@
    near the swing button (Hands.module.css). Not shown with a mouse. */
 .stick {
   position: fixed;
-  left: 12px;
+  left: var(--stick-inset);
   bottom: 276px;
   z-index: 13;
   display: none;
-  width: 112px;
-  height: 112px;
+  width: var(--stick-size);
+  height: var(--stick-size);
   border: 2px solid rgb(255 248 238 / 0.75);
   border-radius: 50%;
   background: rgb(43 29 22 / 0.25);
@@ -71,7 +71,15 @@
   .stick {
     bottom: 150px;
   }
+}
 
+@media (orientation: landscape) and (max-height: 560px) {
+  .stick {
+    bottom: var(--stick-inset);
+  }
+}
+
+@media (max-height: 560px) {
   .thumb[data-at='dodge'] {
     right: 92px;
     bottom: 204px;
@@ -79,6 +87,6 @@
 
   .thumb[data-at='eat'] {
     right: 92px;
-    bottom: 268px;
+    bottom: 264px;
   }
 }
