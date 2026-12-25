@@ -32,6 +32,7 @@ export interface Wild extends Mover, Breather {
   hp: number
   /** s left dazed (0: not): it stands still, and a card catches it */
   dazed: number
+  noHurtSeconds: number
   /** s left held still by a hit's hit-stop */
   frozen: number
   /** the current move (moves.ts), and the time before the next move can start (s) */
@@ -131,6 +132,7 @@ export function newWild(id: number, kind: Kind, at: Point, home: Point, r: Rng, 
     genes,
     hp: genes.body.health,
     dazed: 0,
+    noHurtSeconds: 0,
     breath: 1,
     tired: false,
     unfollowed: 0,

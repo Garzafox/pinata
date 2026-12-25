@@ -25,7 +25,7 @@ import { type Rng, rng } from './rng.ts'
 import type { Gardener, Held, Perception, Senses } from './senses.ts'
 import type { Genes } from './stats.ts'
 import { clamp01 } from './stats.ts'
-import { BURST, HITBOX, HIT_STOP, WAKE_AREA, damageOf, thinChance } from './hurt.ts'
+import { BURST, HITBOX, HIT_STOP, NO_HURT_AFTER_DAZE_SECONDS, WAKE_AREA, damageOf, thinChance } from './hurt.ts'
 import { MOVES, type MoveKey, lands, landsAt, moveDur, phaseOf, pickMove } from './moves.ts'
 import { HIT, SCARE, TAME, WITNESS, biteTrust, clampTrust, handTrust } from './trust.ts'
 import { THINK, type Wild, selfOf, think } from './wild.ts'
@@ -226,6 +226,7 @@ export class FaunaSim {
       w.since += dt
       w.sinceHurt += dt
       w.biteIn -= dt
+      w.noHurtSeconds -= dt
       w.moveIn -= dt
       // held still by a hit's hit-stop; dazed where it stands until it wakes
       if (w.frozen > 0) {
@@ -501,11 +502,11 @@ export class FaunaSim {
    * The gardener's bat meets piñata `id` with `power`: its health drops by the damage (hurt.ts), and it's charged a
    * hit's trust, seen by its kind. At or under its kind's daze line (and not dazed already) it's dazed; at zero it
    * bursts: gone, never remembered, and those of its kind that saw it, and its area, think far worse of the gardener.
-   * Null if it isn't there (or already burst).
+   * Null if it isn't there (or already burst), or if its daze only just started (NO_HURT_AFTER_DAZE_SECONDS).
    */
   hit(id: number, power: number): HitResult | null {
     const w = this.population.wilds.find((x) => x.id === id)
-    if (!w || w.hp <= 0) return null
+    if (!w || w.hp <= 0 || w.noHurtSeconds > 0) return null
     const kind = KINDS[w.kind]
     const line = w.genes.body.health * kind.catching.dazeAt
     w.hp = Math.max(0, w.hp - damageOf(power, w.genes.body.toughness))
@@ -528,6 +529,7 @@ export class FaunaSim {
     }
     if (w.dazed <= 0 && w.hp <= line) {
       w.dazed = kind.catching.dazeSeconds
+      w.noHurtSeconds = NO_HURT_AFTER_DAZE_SECONDS
       w.state = 'dazed'
       w.move = null
       return res('dazed')

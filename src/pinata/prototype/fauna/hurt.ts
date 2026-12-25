@@ -24,6 +24,7 @@ export const BURST = { seen: 60, area: 30 }
 export const WAKE_AREA = 20
 /** the hit-stop on every hit (s) */
 export const HIT_STOP = 0.06
+export const NO_HURT_AFTER_DAZE_SECONDS = 0.5
 
 /** candy from a burst, by kind (times its level) */
 export const CANDY: Record<KindKey, number> = { conejo: 3, gallo: 5, venado: 8 }

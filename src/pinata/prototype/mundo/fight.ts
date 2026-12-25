@@ -143,8 +143,9 @@ export class Fight {
     if (this.bat.hit.has(key)) return null
     if (t.kind === 'wild') {
       const r = g.sim.hit(t.id, WOOD)
-      if (!r) return null
       this.bat.hit.add(key)
+      if (!r) return null
+      if (r.kind === 'dazed') this.bat.dropQueuedPress()
       this.stop = HIT_STOP
       const name = PINATAS[r.wild].name
       if (r.kind === 'burst') {

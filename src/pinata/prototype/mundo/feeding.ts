@@ -173,8 +173,8 @@ export class Feeding {
     return nearestAhead(g.pos, g.yaw, tired, CARD_RANGE)
   }
 
-  private sayTired(w: Wild, then = '') {
-    this.say(`${nameOf(w)} is only tired: daze it first${then}`)
+  private sayTired(w: Wild) {
+    this.say(`${nameOf(w)} is only tired: daze it first`)
   }
 
   prompt(): string | null {
@@ -445,6 +445,9 @@ export class Feeding {
     }
     const target = this.target('r')
     if (target) return this.throwAt(target)
+    const aimed = sim.cardAlong({ x: g.pos.x, z: g.pos.z }, { x: Math.cos(g.yaw), z: -Math.sin(g.yaw) }, CARD_RANGE)
+    const tired = aimed ? (aimed.tired ? aimed : null) : this.tiredNear('r')
+    if (tired) return this.sayTired(tired)
     this.act('throw', timings.throw.end, timings.throw.release, () => {
       const dir = { x: Math.cos(g.yaw), z: -Math.sin(g.yaw) }
       const w = sim.cardAlong({ x: g.pos.x, z: g.pos.z }, dir, CARD_RANGE)
@@ -456,11 +459,12 @@ export class Feeding {
       if (r?.ok) {
         this.fly('carta', flight)
         this.caught(r.card, r.fought, w!)
+      } else if (w?.tired) {
+        this.sayTired(w)
       } else {
         takeItem(partida.bag, 'carta')
         this.fly('carta', { ...flight, to: { ...flight.to, y: this.game.ground(to.x, to.z) } })
-        if (w?.tired) this.sayTired(w, ': the card is spent')
-        else this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
+        this.say(w ? 'It shrugged the card off: the card is spent' : 'Missed: the card is spent')
       }
       this.sayIfNoCards()
       this.hand = handOf(partida.bag, this.hand)
