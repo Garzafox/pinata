@@ -2,8 +2,7 @@
 // started with; a press swings it at once, but no sooner than SWING.again after the last swing began. A swing has a
 // wind-up, a strike when it can hit, and a recovery, which a move input may cut short; the gardener steps forward through
 // the wind-up and the strike (a sprint runs on instead), and a piñata is hit at most once a swing. One press that must
-// wait is remembered, and its swing follows
-// (a hit that dazes drops it: decision 124). Whether the bat meets a body is the page's to find, from where the bat is in
+// wait is remembered, and its swing follows. Whether the bat meets a body is the page's to find, from where the bat is in
 // the hand each frame, with `sweptHits` against a sphere (the bat's path between two frames, so a fast swing can't pass
 // through). Pure.
 

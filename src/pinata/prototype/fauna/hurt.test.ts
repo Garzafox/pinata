@@ -82,7 +82,7 @@ test('at zero it bursts: gone, never remembered, and those that saw it and its a
   s.population.memory.set(w.id, rememberOf(w))
   let r = s.hit(w.id, WOOD)!
   while (r.kind !== 'burst') {
-    w.guard = 0
+    w.noHurtSeconds = 0
     r = s.hit(w.id, WOOD)!
   }
   assert.equal(r.wild, 'gallo')

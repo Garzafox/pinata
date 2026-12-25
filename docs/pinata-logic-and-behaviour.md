@@ -653,7 +653,7 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      not hurt that piñata. After that, a new press can burst it: the player chooses. Other piñatas get hits as before.
      With a card in the hand, **R** at a piñata that is only tired keeps the card and says that it must be dazed first.
      A throw at nothing, or at a piñata that is not tired, spends the card (decision 119). The guard time is
-     `DAZE_GUARD` in `fauna/hurt.ts`.
+     `NO_HURT_AFTER_DAZE_SECONDS` in `fauna/hurt.ts`.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or quick slot 1, swaps to it and back); the left click is its swing (the gardener's taps
