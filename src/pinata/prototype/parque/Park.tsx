@@ -384,7 +384,7 @@ function Scene({
         <group userData={{ perf: 'piñatas' }}>
           <Gardener state={gardener} field={pp.field} blocked={pp.plot.blocked} active={!fly && !bench && !edit} outfit={outfit} world={world} speed={pace} legs={legs} jump />
         </group>
-        <SwimWake gardener={gardener} />
+        <SwimWake gardener={gardener} into={world.water!.into} />
         {game && <Fauna sim={game.sim} gardener={gardener} ground={groundAt} walkable={(x, z) => world.walkable(x, z) && !pp.plot.blocked(x, z) && !(inPlot(x, z) && pp.field.at(x, z) < WATER + 0.04)} selected={picked} onSelect={setPicked} labels={labels} />}
         {game && <FaunaGameLoop game={game} clock={clock} pp={pp} />}
         {game && <GardenDwellers game={game} pp={pp} gardener={gardener} clock={clock} ground={height} selected={resident} onSelect={(id) => (id === null || !edit) && setResident(id)} />}
