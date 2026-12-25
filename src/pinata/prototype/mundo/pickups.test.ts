@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AREA } from './areas.ts'
 import { SEEDS } from './items.ts'
-import { type PickupWorld, Pickups, RICH, SHAKE } from './pickups.ts'
+import { CARDS_AN_AREA, type PickupWorld, Pickups, RICH, SHAKE } from './pickups.ts'
 import { WILD } from './levels.ts'
 
 // an encino, a sabino, a palo verde and 60 more encinos far off, over a 2 × 2 area square of lawn
@@ -28,16 +28,51 @@ test('trébol grows only on the lawn', () => {
   assert.ok(clover.every((p) => world.lawn(p.x, p.z)))
 })
 
-test('one card an area a day, on open ground, different spots on different days', () => {
-  const p = new Pickups(world, 3)
-  const cards = all(p).filter((q) => q.item === 'carta')
-  assert.ok(cards.length >= 1 && cards.length <= 4)
-  assert.ok(cards.every((c) => world.open(c.x, c.z)))
-  const areas = new Set(cards.map((c) => `${Math.floor(c.x / AREA)},${Math.floor(c.z / AREA)}`))
-  assert.equal(areas.size, cards.length)
+const flat = (over: Partial<PickupWorld> = {}): PickupWorld => ({ trees: [], bounds: { x0: -2 * AREA, z0: -2 * AREA, x1: 2 * AREA, z1: 2 * AREA }, lawn: () => false, open: () => true, ...over })
+const cardsOf = (p: Pickups) => p.near(0, 0, 4 * AREA).filter((q) => q.item === 'carta')
+const inArea = (c: { x: number; z: number }) => `${Math.floor(c.x / AREA)},${Math.floor(c.z / AREA)}`
+
+test('two cards in each area each day, on open ground, different spots on different days', () => {
+  const p = new Pickups(flat(), 3)
+  const cards = cardsOf(p)
+  assert.equal(cards.length, 16 * CARDS_AN_AREA)
+  assert.equal(CARDS_AN_AREA, 2)
+  const count = new Map<string, number>()
+  for (const c of cards) count.set(inArea(c), (count.get(inArea(c)) ?? 0) + 1)
+  assert.ok([...count.values()].every((n) => n === 2))
+  assert.equal(new Set(cards.map((c) => c.id)).size, cards.length)
   p.newDay(4)
-  const next = all(p).filter((q) => q.item === 'carta')
-  assert.notDeepEqual(next.map((c) => [c.x, c.z]), cards.map((c) => [c.x, c.z]))
+  assert.notDeepEqual(cardsOf(p).map((c) => [c.x, c.z]), cards.map((c) => [c.x, c.z]))
+})
+
+test('each morning one card is near the garden, 15 to 40 m from it', () => {
+  const p = new Pickups(flat(), 0)
+  for (let day = 0; day < 60; day++) {
+    p.newDay(day)
+    const near = cardsOf(p).filter((c) => Math.hypot(c.x, c.z) >= 15 && Math.hypot(c.x, c.z) <= 40)
+    assert.ok(near.length >= 1, `day ${day}`)
+  }
+})
+
+test('a card lies only where the card ground allows, and near a path where one is', () => {
+  const allowed = new Pickups(flat({ card: (x) => x > 0 }), 2)
+  assert.ok(cardsOf(allowed).length > 0)
+  assert.ok(cardsOf(allowed).every((c) => c.x > 0))
+  const path = (x: number) => Math.abs(((x % AREA) + AREA) % AREA - 20) < 8
+  const near = new Pickups(flat({ path }), 2)
+  assert.ok(cardsOf(near).every((c) => path(c.x)))
+})
+
+test('a card that was taken today does not come back from the save', () => {
+  const p = new Pickups(flat(), 5)
+  const cards = cardsOf(p)
+  for (const c of cards.slice(0, 3)) p.take(c.id)
+  const again = new Pickups(flat(), 5)
+  again.restore(JSON.parse(JSON.stringify(p)))
+  assert.equal(cardsOf(again).length, cards.length - 3)
+  const old = new Pickups(flat(), 5)
+  old.restore({ day: 5, taken: ['c0,0:5'], shaken: [] })
+  assert.equal(cardsOf(old).length, cards.length - 1)
 })
 
 test('a pickup is taken once, and back at dawn', () => {

@@ -85,3 +85,9 @@ test('with nothing in hand, E folds the nearest piñata living in the garden bac
   c = ctx({ residents: [{ id: 8, x: REACH.fold + 0.5, z: 0 }] })
   assert.deepEqual(chooseE(c), null)
 })
+
+test('a card is picked up from a little farther than the other pickups', () => {
+  assert.ok(REACH.card > REACH.pick)
+  assert.deepEqual(chooseE(ctx({ pickups: [{ id: 'c', item: 'carta', x: 2.4, z: 0 }] })), { kind: 'pick', id: 'c' })
+  assert.equal(chooseE(ctx({ pickups: [{ id: 'm', item: 'maiz', x: 2.4, z: 0 }] })), null)
+})
