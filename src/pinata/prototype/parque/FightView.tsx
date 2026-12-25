@@ -2,9 +2,9 @@
 // 104 and 107). With the bat in hand a press of the left mouse button swings it instead of walking — a tap's goal is
 // dropped (on a phone the joystick walks, and taps do not) and the camera orbits with the right button — and the
 // hands' swing button does the same on a phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in
-// the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push), a move input cuts its recovery
-// short, and during its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and
-// the visitor's body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
+// the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push; a sprint runs on instead, through
+// the act's `run`), a move input cuts its recovery short, and during its strike the bat, where the hand holds it, is
+// swept against every wild piñata's, resident's and the visitor's body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
 // Through the wind-up the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest
 // piñata in reach (AIM).
 import { useEffect, useMemo } from 'react'
@@ -104,7 +104,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     }
     if (step > 0 && bat.phase === 'swing') gardener.push = stepRoom(step, gardener.pos, gardener.yaw, bodies(game))
     // its clip, on the bat's own clock
-    if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering }
+    if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering, run: () => bodies(game) }
     else if (gardener.act && isFight(gardener.act.clip)) gardener.act = undefined
     // the swing: the bat's hitting length now, and where it was last frame (the path between is what hits), kept
     // through the wind-up so the strike's first frame sweeps from it
