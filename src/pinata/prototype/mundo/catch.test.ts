@@ -176,6 +176,15 @@ test('the prompt shows only when the press works', () => {
   assert.match(f.prompt()!, /^E: catch /)
 })
 
+test('the prompt shows during a swing, and not during another hand action', () => {
+  const { f, sim, g } = game()
+  dazed(sim, 2, 0)
+  g.gardener.act = { clip: 'swingA', t: 0.3, dur: SWING_DUR }
+  assert.match(f.prompt()!, /catch/)
+  g.gardener.act = { clip: 'staggerA', t: 0, dur: 1 }
+  assert.equal(f.prompt(), null)
+})
+
 test('quick slots: 1 the bat (again: back), 2 the blank card, 3 the last food', () => {
   const { f, partida } = game()
   addItem(partida.bag, 'maiz', 1)

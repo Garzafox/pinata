@@ -188,7 +188,8 @@ export class Feeding {
 
   /** what to press to catch a piñata now, or why it cannot be done; null with no tame or dazed one to press at */
   prompt(): string | null {
-    if (this.swimming) return null
+    const clip = this.game.gardener.act?.clip
+    if (this.swimming || (this.busy && !clip?.startsWith('swing'))) return null
     const e = this.target('e')
     const r = this.target('r')
     const w = r ?? e

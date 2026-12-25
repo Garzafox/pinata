@@ -226,14 +226,14 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
   const bag = game.partida.bag
   const at = f.game.gardener.pos
   const byCard = !f.busy && game.pickups.near(at.x, at.z, REACH.card).some((p) => p.item === 'carta')
-  const prompt = f.busy && !f.kept ? null : f.prompt()
+  const prompt = f.prompt()
   return (
     <>
       <div className={s.hands}>
         {said && said !== prompt && <p className={s.said}>{said}</p>}
         {prompt && <p className={s.said}>{prompt}</p>}
         {byCard && <p className={s.said}>E: pick up the card</p>}
-        {f.batOut && <BatHint />}
+        {f.batOut && !prompt && <BatHint />}
         <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.dock}>
