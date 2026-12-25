@@ -614,7 +614,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      safe way.
 120. **You start with the wooden bat** among your hand items, and older saves get one when they load. The papelería
      sells the better ones.
-121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees). Each kind has a
+121. **A piñata that flees gets tired** (decided 2026-12-25: it was very hard to hit one that flees; decision 123
+     replaces its numbers and its rest rule). Each kind has a
      breath time for the run at level 1: **conejo 1.5 s, gallo 2 s, venado 2.5 s**, and each level adds 4%. When it
      ends, the piñata is **tired**: it flees at **35%** of its running speed until its breath is full again, which takes
      **8 s** out of danger. A chase is a run from the gardener while they come at it (0.5 m/s as the piñatas hear it),
@@ -633,6 +634,20 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      show on the screen with their counts and take a tap. Q and X stay. A line over the slots says which key catches, only
      when it works; a tired piñata says that it must be dazed first. A focused checkbox, slider or list of a panel does
      not take these keys. The daze times are not changed by this decision.
+123. **More breath for each kind, a longer daze and a catch mark** (decided 2026-12-25: they tired too soon, the kinds
+     felt the same, and catching was very hard). Each kind has its own values at level 1, and each level adds 4% to the
+     breath:
+
+     | Kind | Breath | Rest | Tired speed (share of the run) | Daze |
+     |---|---|---|---|---|
+     | conejo | 4 s | 7 s | 35% | 8 s |
+     | gallo | 6 s | 9 s | 40% | 6 s |
+     | venado | 9 s | 12 s | 40% | 7 s |
+
+     The breath does not come back while the gardener follows: within 15 m, or coming nearer. It starts to come back 5 s
+     after that, if the piñata does not run. A tame one is not tired. A tired one also rocks from side to side. A paper
+     card floats over a piñata that a card catches now (tame or dazed), and a ring round it shows the daze time left. A
+     dazed one stays still, with stars. The numbers are in `fauna/breath.ts` and `fauna/kinds.ts`.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or quick slot 1, swaps to it and back); the left click is its swing (the gardener's taps

@@ -7,8 +7,10 @@ import type { Wild } from './wild.ts'
 export const DROOP_RAD = 0.3
 export const HEAVE = 0.06
 export const HEAVE_RATE = 9
+export const SWAY_RAD = 0.16
+export const SWAY_RATE = 4.5
 
-const HEAD: Record<KindKey, { ahead: number; up: number }> = { conejo: { ahead: 0.3, up: 0.95 }, gallo: { ahead: 0.35, up: 0.95 }, venado: { ahead: 0.95, up: 1.5 } }
+export const HEAD: Record<KindKey, { ahead: number; up: number }> = { conejo: { ahead: 0.3, up: 0.95 }, gallo: { ahead: 0.35, up: 0.95 }, venado: { ahead: 0.95, up: 1.5 } }
 
 const drop = (r: number) => {
   const s = new THREE.Shape()
