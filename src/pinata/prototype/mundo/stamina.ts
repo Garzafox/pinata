@@ -3,6 +3,8 @@
 // bar lasts DRAIN seconds. After BREATH seconds without sprinting it comes back, faster standing than walking. Run dry,
 // it's winded: it walks at WINDED times its pace and can't sprint again until RECOVER of the bar is back. The gardener
 // (../jardin/gardener.tsx) steps it on open ground, a landmark zone's walker (../edificios/walk/walker.ts) inside one.
+// In water (./swim.ts) the paces and the fast swim's stamina are the water's.
+import { SWIM_DRAIN, SWIM_PACE, SWIM_SPRINT, SWIM_TIRED, WADE_PACE, type Water } from './swim.ts'
 
 /** the gardener's pace in the park over the jardín's (the park is big) */
 export const PARK_PACE = 2
@@ -28,6 +30,7 @@ export class Legs {
   winded = false
   /** the touch screen's sprint button, toggled on */
   latch = false
+  water: Water = 'dry'
   /** seconds since it last sprinted */
   private rested = Infinity
 
@@ -38,9 +41,9 @@ export class Legs {
   /** one frame: whether it's moving and Shift is held, and its pace over the walk at 1× (walking, sprinting or winded),
    *  spending or regaining stamina */
   step(dt: number, moving: boolean, sprint: boolean): number {
-    const sprinting = moving && (sprint || this.latch) && !this.winded
+    const sprinting = moving && (sprint || this.latch) && !this.winded && this.water !== 'wade'
     if (sprinting) {
-      this.stamina = Math.max(0, this.stamina - dt / DRAIN)
+      this.stamina = Math.max(0, this.stamina - dt / (this.water === 'swim' ? SWIM_DRAIN : DRAIN))
       this.rested = 0
       if (this.stamina === 0) this.winded = true
     } else {
@@ -48,6 +51,8 @@ export class Legs {
       if (this.winded || this.rested >= BREATH) this.stamina = Math.min(1, this.stamina + dt / (moving ? REFILL_WALK : REFILL_STAND))
       if (this.winded && this.stamina >= RECOVER) this.winded = false
     }
+    if (this.water === 'wade') return this.pace * WADE_PACE
+    if (this.water === 'swim') return this.pace * SWIM_PACE * (sprinting ? SWIM_SPRINT : this.winded ? SWIM_TIRED : 1)
     return this.pace * (sprinting ? SPRINT : this.winded ? WINDED : 1)
   }
 }

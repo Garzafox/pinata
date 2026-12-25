@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BREATH, DRAIN, Legs, RECOVER, SPRINT, WINDED } from './stamina.ts'
+import { SWIM_DRAIN, SWIM_PACE, SWIM_SPRINT, SWIM_TIRED, WADE_PACE } from './swim.ts'
 
 /** steps the legs `secs` seconds in 1/60 s frames; the last frame's pace */
 const run = (l: Legs, secs: number, moving: boolean, sprint: boolean) => {
@@ -58,4 +59,29 @@ test('the sprint latch (a touch screen’s button) sprints without Shift', () =>
   const l = new Legs()
   l.latch = true
   assert.equal(l.step(1 / 60, true, false), SPRINT)
+})
+
+test('wading and swimming are slower than the walk', () => {
+  const l = new Legs(2)
+  l.water = 'wade'
+  assert.equal(l.step(1 / 60, true, false), 2 * WADE_PACE)
+  l.water = 'swim'
+  assert.equal(l.step(1 / 60, true, false), 2 * SWIM_PACE)
+  assert.equal(l.stamina, 1)
+})
+
+test('Shift swims faster and spends the stamina in SWIM_DRAIN seconds; with none it swims slowly', () => {
+  const l = new Legs()
+  l.water = 'swim'
+  assert.equal(l.step(1 / 60, true, true), SWIM_PACE * SWIM_SPRINT)
+  run(l, SWIM_DRAIN - 0.2, true, true)
+  assert.ok(!l.winded)
+  assert.equal(run(l, 0.4, true, true), SWIM_PACE * SWIM_TIRED)
+  assert.ok(l.winded && SWIM_PACE * SWIM_TIRED > 0)
+  let secs = 0
+  while (l.winded && secs < 30) {
+    l.step(1 / 60, true, true)
+    secs += 1 / 60
+  }
+  assert.equal(l.step(1 / 60, true, true), SWIM_PACE * SWIM_SPRINT)
 })

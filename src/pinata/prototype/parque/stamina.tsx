@@ -5,15 +5,17 @@ import { useMemo, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Legs } from '../mundo/stamina'
+import type { Water } from '../mundo/swim'
 import { usePress } from './press'
 import s from './Park.module.css'
 
 /** the ring's place: this far over the gardener's feet (m), and this far right of its head (px) */
 const HEAD = 2
 const ASIDE = 40
+const SWIM_HEAD_DROP = 1.1
 
 /** each frame, the ring (a DOM element of the page's, `out`) put by the gardener's head and filled to its stamina */
-export function StaminaProbe({ legs, gardener, out }: { legs: Legs; gardener: { pos: THREE.Vector3 }; out: React.RefObject<HTMLDivElement | null> }) {
+export function StaminaProbe({ legs, gardener, out }: { legs: Legs; gardener: { pos: THREE.Vector3; water?: Water }; out: React.RefObject<HTMLDivElement | null> }) {
   const camera = useThree((st) => st.camera)
   const size = useThree((st) => st.size)
   const at = useMemo(() => new THREE.Vector3(), [])
@@ -21,7 +23,7 @@ export function StaminaProbe({ legs, gardener, out }: { legs: Legs; gardener: { 
     const el = out.current
     if (!el) return
     const full = legs.stamina >= 1 && !legs.winded
-    at.set(gardener.pos.x, gardener.pos.y + HEAD, gardener.pos.z).project(camera)
+    at.set(gardener.pos.x, gardener.pos.y + HEAD - (gardener.water === 'swim' ? SWIM_HEAD_DROP : 0), gardener.pos.z).project(camera)
     el.dataset.shown = String(!full && at.z < 1)
     el.dataset.state = legs.winded ? 'winded' : legs.stamina < 0.3 ? 'low' : 'ok'
     // the fill in 64ths, written only when it changes: each new value repaints the conic gradient (32nds show steps)

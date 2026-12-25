@@ -119,3 +119,14 @@ test('the leap stops at ground it cannot stand on', () => {
   for (let t = 0; t < moveDur(MOVES.spur) + 0.1; t += 1 / 60) sim.tick(1 / 60, 0, 0)
   assert.ok(w.x > 1.5, `it stayed on the ground (${w.x.toFixed(2)})`)
 })
+
+test('no move starts on a gardener who swims', () => {
+  const { sim, w, strikes, run } = fight()
+  sim.swimming = true
+  run(3)
+  assert.equal(w.move, null)
+  assert.equal(strikes.length, 0)
+  sim.swimming = false
+  run(3)
+  assert.ok(strikes.length > 0)
+})

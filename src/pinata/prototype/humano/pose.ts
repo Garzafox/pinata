@@ -923,6 +923,53 @@ export function eyesAt(t: number, amount: number): { look: [number, number]; bli
   return { look, blink: blink * Math.min(1, amount * 2) }
 }
 
+/** s a stroke of both arms, and s a tread of the float */
+export const SWIM_STROKE = 1.3
+export const FLOAT_TREAD = 2
+
+export function swimPose(t: number, a: Amounts): Pose {
+  const ph = ((t * a.rate) / SWIM_STROKE) * TAU
+  const roll = Math.sin(ph)
+  const rot: Record<string, Euler3> = {
+    pelvis: [0.16 * roll * a.body, 0, -1.2],
+    spine: [0, 0, 0.06],
+    chest: [0.12 * roll * a.body, -0.12 * Math.cos(ph) * a.body, 0.1],
+    neck: [-0.1 * roll * a.head, 0, 0.45],
+    head: [-0.14 * roll * a.head, 0, 0.55],
+  }
+  for (const [n, s, off] of [['R', 1, 0], ['L', -1, Math.PI]] as const) {
+    const p = ph + off
+    const turn = Math.PI - p
+    rot[`upperarm${n}`] = [-s * (0.25 + 0.45 * Math.cos(turn)) * a.arms, 0, turn]
+    rot[`forearm${n}`] = [0, 0, (0.35 + 0.3 * Math.max(0, Math.sin(p))) * a.arms]
+    rot[`hand${n}`] = [0, 0, 0.15 * a.hands]
+    const kick = Math.sin(3 * p)
+    rot[`thigh${n}`] = [-s * 0.05, 0, 0.3 * kick * a.legs]
+    rot[`shin${n}`] = [0, 0, -(0.25 + 0.2 * Math.cos(3 * p)) * a.legs]
+    rot[`foot${n}`] = [0, 0, -0.7 * a.legs]
+  }
+  return { rot, curl: { R: 0.08, L: 0.08 }, lift: [0, 0.025 * Math.cos(2 * ph) * a.body, 0] }
+}
+
+export function floatPose(t: number, a: Amounts): Pose {
+  const ph = ((t * a.rate) / FLOAT_TREAD) * TAU
+  const rot: Record<string, Euler3> = {
+    pelvis: [0.05 * Math.sin(ph) * a.body, 0.08 * Math.sin(ph) * a.body, -0.28],
+    chest: [0, -0.06 * Math.sin(ph) * a.body, 0.05],
+    neck: [0, 0, 0.12],
+    head: [0.04 * Math.sin(ph) * a.head, 0, 0.12],
+  }
+  for (const [n, s, off] of [['R', 1, 0], ['L', -1, Math.PI]] as const) {
+    const scull = Math.sin(2 * ph + (s > 0 ? 0 : 0.6))
+    rot[`upperarm${n}`] = [-s * (1.15 + 0.12 * scull) * a.arms, s * 0.35 * scull * a.arms, 0.35]
+    rot[`forearm${n}`] = [0, 0, (0.55 + 0.35 * Math.cos(2 * ph)) * a.arms]
+    const p = ph + off
+    rot[`thigh${n}`] = [-s * (0.3 + 0.12 * Math.cos(p)) * a.legs, 0, (0.6 + 0.35 * Math.sin(p)) * a.legs]
+    rot[`shin${n}`] = [0, 0, -(1 + 0.45 * Math.cos(p)) * a.legs]
+  }
+  return { rot, curl: { R: 0.1, L: 0.1 }, lift: [0, 0.035 * Math.sin(ph) * a.body, 0] }
+}
+
 export const CLIPS = {
   walk: walkPose,
   idle: idlePose,
@@ -930,6 +977,8 @@ export const CLIPS = {
   hands: handsPose,
   chop: chopPose,
   jump: jumpPose,
+  swim: swimPose,
+  float: floatPose,
   pick: pickPose,
   throw: throwPose,
   shake: shakePose,
@@ -951,9 +1000,9 @@ export const CLIPS = {
   eatB: eatPose('B'),
   eatC: eatPose('C'),
 } as const
-/** the clips the stages' ?clip= offers; the jump and the gardener's hand and bat clips play wherever CLIPS is looked up
+/** the clips the stages' ?clip= offers; the jump, the swim, the float and the gardener's hand and bat clips play wherever CLIPS is looked up
  * (Dressed), driven by a walker */
-export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip | BodyClip>
+export type HumanoClip = Exclude<keyof typeof CLIPS, 'jump' | 'swim' | 'float' | 'pick' | 'throw' | 'shake' | 'offer' | 'sow' | FightClip | BodyClip>
 
 const eul = new THREE.Euler()
 const qa = new THREE.Quaternion()

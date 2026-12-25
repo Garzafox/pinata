@@ -479,3 +479,40 @@ test('interrupted, the hands do not finish the action, and a held R offers again
   run(f, 0.1)
   assert.equal(f.game.gardener.act!.clip, 'offer')
 })
+
+test('in deep water the gardener cannot pick, throw, feed, eat or take the bat; the item stays for the shore', () => {
+  const { f, g, sim, partida } = game()
+  addItem(partida.bag, 'tuna', 2)
+  f.choose('tuna')
+  g.gardener.water = 'swim'
+  f.tick(1 / 60)
+  f.pressE()
+  f.pressG()
+  f.holdR(true)
+  f.eat()
+  f.swapBat()
+  run(f, 2)
+  assert.equal(g.gardener.act, undefined)
+  assert.equal(partida.bag.tuna, 2)
+  assert.equal(f.hand, 'tuna')
+  assert.equal(sim.hand, null)
+  assert.equal(sim.offering, false)
+  assert.equal(sim.swimming, true)
+  f.holdR(false)
+  g.gardener.water = 'dry'
+  f.tick(1 / 60)
+  assert.equal(sim.hand, 'tuna')
+  assert.equal(sim.swimming, false)
+})
+
+test('a gardener who reaches deep water while holding food out stops holding it out', () => {
+  const { f, g, sim, partida } = game()
+  addItem(partida.bag, 'tuna', 1)
+  f.choose('tuna')
+  f.holdR(true)
+  assert.equal(g.gardener.act?.clip, 'offer')
+  g.gardener.water = 'swim'
+  f.tick(1 / 60)
+  assert.equal(g.gardener.act, undefined)
+  assert.equal(sim.offering, false)
+})

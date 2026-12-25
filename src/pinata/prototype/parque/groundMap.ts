@@ -14,7 +14,7 @@
 //           the looks' bands of water end cleanly where a channel narrows
 //   height  R16F, 2 m over everything drawn (the city ring too): the ground itself (the roll, the water flat at the
 //           water line with its banks, the pads), its texel centres on the terrain's finest vertices (cdlod.ts)
-// and a walk grid a bit a metre. The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
+// and a walk grid a bit a metre, with a second one for the water that may be swum (swimMap.ts). The ground's shader draws them (groundMaterial.ts); the CPU reads the same bytes
 // (`sample`, `shore`, `heightAt`, `walkable`), so what stands on the ground stands where the GPU draws it: `heightAt` is the
 // finest terrain's own triangles, exactly.
 import * as THREE from 'three'
@@ -40,6 +40,7 @@ import {
   polygonSdf,
   ridgeDepth,
 } from './fields'
+import { LAND_CLEAR, swimCells } from './swimMap'
 import { LEAF, PATCH, ROOT } from './cdlod'
 import { type Rect, inside } from './geo'
 import { type Pad, heightFn } from './height'
@@ -307,6 +308,8 @@ export class GroundMap {
     readonly room: Uint8Array = new Uint8Array(grid.w * grid.h),
     /** the trees' crowns, for their shade and painted shadows (none: a map without trees) */
     readonly crowns: Crowns = new Crowns(grid, { x0: grid.x0, z0: grid.z0, cell: grid.cell, w: 1, h: 1 }, []),
+    /** the walk grid's cells that swimming adds, a bit a cell */
+    readonly swim: Uint8Array = new Uint8Array(walk.length),
   ) {
     this.hAt = halfGrid(hgrid, heights)
   }
@@ -455,6 +458,14 @@ export class GroundMap {
     return bitAt(this.walk, g.w, i, j)
   }
 
+  swimmable(x: number, z: number) {
+    const g = this.walkGrid
+    const i = Math.floor((x - g.x0) / g.cell)
+    const j = Math.floor((z - g.z0) / g.cell)
+    if (i < 0 || j < 0 || i >= g.w || j >= g.h) return false
+    return bitAt(this.swim, g.w, i, j)
+  }
+
   /** the ground's height: linear on the finest terrain's triangles through the texels (fields.ts' halfGrid) */
   heightAt(x: number, z: number) {
     return this.hAt(x, z)
@@ -519,7 +530,7 @@ export class GroundMap {
     // the crown map on the GPU only (its bytes let go once uploaded), the casters' mask on both
     const crowns = this.crowns.grid.w * this.crowns.grid.h * 2
     const mask = this.casters.data.length
-    return { gpu: map * 2 + room + h + crowns + mask, cpu: map * 2 + room + h + this.walk.length + mask + this.crowns.present.length }
+    return { gpu: map * 2 + room + h + crowns + mask, cpu: map * 2 + room + h + this.walk.length + this.swim.length + mask + this.crowns.present.length }
   }
 
   dispose() {
@@ -620,11 +631,13 @@ export function buildGroundMap(park: ParkData, cov: CoverClasses, pads: readonly
       const z = wg.z0 + j + 0.5
       // the whole cell on land (its centre over half its diagonal from the water): the water is painted to the shore
       // line exactly, so a cell reaching past it would let the gardener stand with its feet in the water
-      if (decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE) < 0.75) return false
+      if (decodeSigned(bilinear(g, area, 4, 1, x, z), AREA_RANGE) < LAND_CLEAR) return false
       return decodeUnsigned(bilinear(g, lines, 4, 2, x, z), LINE_RANGE) - decodeUnsigned(bilinear(g, lines, 4, 3, x, z), ROAD_HALF) >= 0
     },
     wg.w,
     wg.h,
   )
-  return new GroundMap(rect, g, lines, area, hgrid, heights, wg, walk, room, crowns)
+  const swum = swimCells(wg, g, park.water, (k) => !!ring[k] && !built[k], (i, j) => bitAt(walk, wg.w, i, j))
+  const swim = packBits((i, j) => swum[j * wg.w + i] === 1, wg.w, wg.h)
+  return new GroundMap(rect, g, lines, area, hgrid, heights, wg, walk, room, crowns, swim)
 }

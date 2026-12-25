@@ -263,7 +263,7 @@ export function useFaunaGame(o: {
         gardener.act = r.what === 'faint' ? { clip: `faint${golpe}`, t: 0, dur: null } : { clip: `stagger${golpe}`, t: 0, dur: STAGGER.end }
       }
       const dodge = () => {
-        if (!fight.dodge()) return
+        if (feeding.swimming || !fight.dodge()) return
         feeding.interrupt()
         gardener.shove = { x: Math.cos(gardener.yaw) * DODGE.dist, z: -Math.sin(gardener.yaw) * DODGE.dist, t: 0, dur: DODGE.dur }
         gardener.act = { clip: `dodge${golpe}`, t: 0, dur: DASH.end }
