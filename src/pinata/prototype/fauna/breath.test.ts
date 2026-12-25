@@ -64,6 +64,36 @@ function secondsUntilTired(c: Chase, limit = 30): number | null {
   return null
 }
 
+function chase(c: Chase, keep: number, limit = 90) {
+  let tired: number | null = null
+  for (let t = DT; t < limit; t += DT) {
+    sprintFrame(c, keep)
+    if (c.w.tired) tired ??= t
+    if (keep === 0 && Math.hypot(c.w.x - c.g.x, c.w.z - c.g.z) <= REACH) return { reached: t, tired }
+    if (keep > 0 && tired !== null) break
+  }
+  return { reached: null, tired }
+}
+
+function tire(c: Chase) {
+  assert.notEqual(secondsUntilTired(c), null)
+}
+
+function standAway(c: Chase, metres: number, seconds: number) {
+  c.g.x = c.w.x - metres
+  c.g.z = c.w.z
+  c.f.last = null
+  leave(c, seconds)
+}
+
+const slow = (c: Chase) => {
+  c.f.setBrain(only('flee'))
+  c.g.x = c.w.x - 8
+  c.g.z = c.w.z
+  c.f.last = null
+  return speedAfterOneSecond(c) < c.w.genes.body.speed * 0.5
+}
+
 function leave(c: Chase, s: number) {
   for (let t = 0; t < s; t += DT) c.f.tick(DT, c.g.x, c.g.z)
 }
@@ -78,12 +108,93 @@ function speedAfterOneSecond(c: Chase) {
 }
 
 for (const kind of KEYS)
+  test(`a sprint from 8 m with a full bar reaches the fastest level-1 ${kind}`, () => {
+    const c = chaseFastest(kind)
+    const t = secondsToReach(c)
+    assert.ok(t !== null, `the bar ended ${Math.hypot(c.w.x - c.g.x, c.w.z - c.g.z).toFixed(1)} m short`)
+  })
+
+for (const kind of KEYS)
   for (const level of LEVELS)
-    test(`a sprint from 8 m with a full bar reaches the fastest level-${level} ${kind}`, () => {
-      const c = chaseFastest(kind, level)
-      const t = secondsToReach(c)
-      assert.ok(t !== null, `the bar ended ${Math.hypot(c.w.x - c.g.x, c.w.z - c.g.z).toFixed(1)} m short`)
+    test(`a chase that sprints and walks reaches the fastest level-${level} ${kind}`, (t) => {
+      const hunt = chase(chaseFastest(kind, level), 0)
+      const behind = chase(chaseFastest(kind, level), 4)
+      t.diagnostic(`reached at ${hunt.reached?.toFixed(1)} s; held 4 m behind, tired at ${behind.tired?.toFixed(1)} s`)
+      assert.ok(hunt.reached !== null && hunt.reached <= 30, `reached: ${hunt.reached}`)
+      assert.ok(behind.tired !== null && behind.tired <= 40, `tired: ${behind.tired}`)
     })
+
+const BREATH_FLOOR: Record<KindKey, number> = { conejo: 3.5, gallo: 5.5, venado: 8.5 }
+
+test('each kind has its own breath, clearly apart: conejo, then gallo, then venado', () => {
+  for (const level of LEVELS) {
+    const [conejo, gallo, venado] = KEYS.map((k) => secondsUntilTired(chaseFastest(k, level))!)
+    assert.ok(conejo! >= BREATH_FLOOR.conejo && gallo! >= BREATH_FLOOR.gallo && venado! >= BREATH_FLOOR.venado, `level ${level}: ${conejo} ${gallo} ${venado}`)
+    assert.ok(gallo! - conejo! >= 1.5 && venado! - gallo! >= 1.5, `level ${level}: ${conejo} ${gallo} ${venado}`)
+  }
+})
+
+const DAZE_FLOOR: Record<KindKey, number> = { conejo: 8, gallo: 6, venado: 7 }
+
+for (const kind of KEYS)
+  test(`a dazed ${kind} stays catchable for ${DAZE_FLOOR[kind]} s, and the time left runs down`, () => {
+    const c = chaseFastest(kind)
+    assert.equal(c.f.catchLeft(c.w), null)
+    c.w.genes.body.health = 1000
+    c.w.hp = 1000 * KINDS[kind].catching.dazeAt + 0.1
+    assert.equal(c.f.hit(c.w.id, WOOD)!.kind, 'dazed')
+    assert.equal(c.f.catchLeft(c.w), 1)
+    leave(c, DAZE_FLOOR[kind] / 2)
+    assert.ok(Math.abs(c.f.catchLeft(c.w)! - 0.5) < 0.05, `${c.f.catchLeft(c.w)}`)
+    leave(c, DAZE_FLOOR[kind] / 2 - 0.1)
+    assert.ok(c.f.catchable(c.w))
+    leave(c, 0.5)
+    assert.equal(c.f.catchLeft(c.w), null)
+  })
+
+test('a tame piñata is catchable with no countdown, and is not tired', () => {
+  const c = chaseFastest('venado')
+  tire(c)
+  c.w.trust = 100
+  leave(c, 0.5)
+  assert.equal(c.f.catchLeft(c.w), 1)
+  assert.equal(c.w.tired, false)
+})
+
+for (const kind of KEYS)
+  test(`a tired ${kind} that stops fleeing next to the gardener stays tired`, () => {
+    const c = chaseFastest(kind)
+    tire(c)
+    c.f.setBrain(only('watch'))
+    standAway(c, 4, 40)
+    assert.ok(slow(c))
+  })
+
+test('a follower who walks, or stops to get the sprint bar back, gives no breath back', () => {
+  const c = chaseFastest('venado')
+  tire(c)
+  c.f.setBrain(only('watch'))
+  c.g.x = c.w.x - 70
+  c.f.last = null
+  for (let t = 0; t < 12; t += DT) {
+    c.g.x += 3 * DT
+    c.f.tick(DT, c.g.x, c.g.z)
+  }
+  leave(c, 3.5)
+  assert.ok(slow(c))
+})
+
+test('the conejo gets its breath back sooner than the venado', () => {
+  const after = (kind: KindKey) => {
+    const c = chaseFastest(kind)
+    tire(c)
+    c.f.setBrain(only('watch'))
+    standAway(c, 40, 13)
+    return slow(c)
+  }
+  assert.equal(after('conejo'), false)
+  assert.equal(after('venado'), true)
+})
 
 test('the venado takes the longest to reach', () => {
   const [conejo, gallo, venado] = KEYS.map((k) => secondsToReach(chaseFastest(k)) ?? Infinity)

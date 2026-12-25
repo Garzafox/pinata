@@ -4,6 +4,7 @@
 // debug panel (FaunaPanel.tsx); a label over each shows its level and what it's doing, and under it a heart meter of
 // its trust while you hold food near it or it's selected (decision 53), and a health bar while it's in a fight, marked
 // at its daze line (decision 117). Hit, it squashes and holds still for the hit-stop; dazed, stars circle its head.
+// While a card catches it (tame or dazed), a paper card floats over it, with a ring of the daze time left (CatchMark.tsx).
 // During the wind-up of a move, a red "!" shows above the piñata. Each phase of the move plays its own clip.
 // The pickups and the food on the ground are ../parque/PickupsView.tsx's.
 import { useMemo, useRef, useState } from 'react'
@@ -14,11 +15,12 @@ import { isFood } from '../mundo/items'
 import type { Hideable } from '../paper/hidden'
 import { fadeTiles } from '../paper/tileFade'
 import type { Intent } from './brain.ts'
+import { CatchMark } from './CatchMark'
 import { KINDS } from './kinds.ts'
 import { usePinataLod } from './lod'
 import { WildModel } from './models'
 import { MOVES, phaseOf } from './moves.ts'
-import { DROOP_RAD, HEAVE, HEAVE_RATE, TiredSigns } from './Tired'
+import { DROOP_RAD, HEAVE, HEAVE_RATE, SWAY_RAD, SWAY_RATE, TiredSigns } from './Tired'
 import { usePrecompile } from './precompile'
 import type { PinataKey } from './pinatas.ts'
 import type { FaunaSim } from './sim.ts'
@@ -116,7 +118,9 @@ function starShape(r: number) {
   }
   return new THREE.ShapeGeometry(s)
 }
-const STAR = starShape(0.07)
+const STAR = starShape(0.11)
+const STAR_EDGE = starShape(0.15)
+const STAR_INK = new THREE.MeshBasicMaterial({ color: '#1b2a3d', side: THREE.DoubleSide })
 const STAR_PAPER = new THREE.MeshStandardMaterial({ color: '#f2c94c', emissive: '#6b4f00', side: THREE.DoubleSide, roughness: 0.8 })
 
 const BANG = (() => {
@@ -157,7 +161,10 @@ function Stars({ wild, at }: { wild: Wild; at: number }) {
   return (
     <group ref={g} position={[0, at, 0]} visible={false}>
       {[0, 1, 2].map((i) => (
-        <mesh key={i} geometry={STAR} material={STAR_PAPER} position={[Math.cos((i * Math.PI * 2) / 3) * 0.28, Math.sin(i * 2) * 0.04, Math.sin((i * Math.PI * 2) / 3) * 0.28]} />
+        <group key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.42, Math.sin(i * 2) * 0.04, Math.sin((i * Math.PI * 2) / 3) * 0.42]}>
+          <mesh geometry={STAR_EDGE} material={STAR_INK} position={[0, 0, -0.004]} />
+          <mesh geometry={STAR} material={STAR_PAPER} />
+        </group>
       ))}
     </group>
   )
@@ -276,6 +283,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
     // hit: squashed and still for the hit-stop
     if (body.current) {
       body.current.rotation.z = -DROOP_RAD * droop.current
+      body.current.rotation.x = Math.sin(clock.elapsedTime * SWAY_RATE) * SWAY_RAD * droop.current
       body.current.scale.set(wild.frozen > 0 ? 1.1 : 1, (wild.frozen > 0 ? 0.88 : 1) + heave, wild.frozen > 0 ? 1.1 : 1)
     }
     // a tame one says so
@@ -299,6 +307,7 @@ function WildView({ wild, sim, gardener, ground, selected, onSelect, label }: { 
       </group>
       <Stars wild={wild} at={kind.labelAt * 0.8} />
       <TiredSigns wild={wild} />
+      <CatchMark wild={wild} sim={sim} at={kind.labelAt + 0.7} />
       <Bang wild={wild} at={kind.labelAt + 0.2} />
       {html && (
         <Html position={[0, kind.labelAt, 0]} center style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>

@@ -16,7 +16,7 @@ import { trustScale } from '../mundo/levels.ts'
 import { RAID_TAG } from '../mundo/raid.ts'
 import { type Order, type Point, clear, stepBody } from './body.ts'
 import type { Brain, Decision } from './brain.ts'
-import { CHASED_AFTER_HIT_SECONDS, TIRED_RUN_SHARE, breathSeconds, breathe } from './breath.ts'
+import { CHASED_AFTER_HIT_SECONDS, breathSeconds, breathe } from './breath.ts'
 import { appeal } from './diet.ts'
 import { type Alarm, heed, prune, raise } from './herd.ts'
 import { KINDS, type Kind, type KindKey, type Sex } from './kinds.ts'
@@ -275,6 +275,11 @@ export class FaunaSim {
 
   spendBreath(w: Wild, kind: Kind, dt: number) {
     const g = this.gardener
+    if (w.trust >= TAME) {
+      w.breath = 1
+      w.tired = false
+      return
+    }
     breathe(
       w,
       {
@@ -283,9 +288,10 @@ export class FaunaSim {
         fromGardener: w.noticed || w.sinceHurt < CHASED_AFTER_HIT_SECONDS,
         closing: w.senses?.closing ?? 0,
         sinceHurt: w.sinceHurt,
-        outOfReach: Math.hypot(g.x - w.x, g.z - w.z) >= this.safeDistance(w),
+        dist: Math.hypot(g.x - w.x, g.z - w.z),
       },
       breathSeconds(kind.breathSeconds, w.level),
+      kind.restSeconds,
       dt,
     )
   }
@@ -415,7 +421,7 @@ export class FaunaSim {
       from,
       home: w.home,
       walk: run * kind.walkShare,
-      run: w.tired && w.intent === 'flee' ? run * TIRED_RUN_SHARE : run,
+      run: w.tired && w.intent === 'flee' ? run * kind.tiredRunShare : run,
       keep,
       safe: this.safeDistance(w),
     })
@@ -575,6 +581,11 @@ export class FaunaSim {
   /** whether a card catches it now: tame, or dazed in a fight */
   catchable(w: Wild) {
     return w.trust >= TAME || w.dazed > 0
+  }
+
+  catchLeft(w: Wild): number | null {
+    if (!this.catchable(w)) return null
+    return w.dazed > 0 ? Math.min(1, w.dazed / KINDS[w.kind].catching.dazeSeconds) : 1
   }
 
   /** a card meets piñata `id` within `reach` of the gardener (E: CATCH_REACH; a thrown card: however far it flew): it's

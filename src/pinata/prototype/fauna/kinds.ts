@@ -37,6 +37,8 @@ export interface Kind {
   sexes: Sex[]
   catching: Catching
   breathSeconds: number
+  restSeconds: number
+  tiredRunShare: number
   /** the radius it defends round where its group appeared (m; 0: none) */
   territory: number
   /** how many appear together */
@@ -67,8 +69,10 @@ export const KINDS: Record<KindKey, Kind> = {
       body: { health: 20, speed: 5.2, strength: 0.5, toughness: 0.6 },
     },
     sexes: ['macho', 'hembra'],
-    catching: { dazeAt: 0.3, dazeSeconds: 4 },
-    breathSeconds: 1.5,
+    catching: { dazeAt: 0.3, dazeSeconds: 8 },
+    breathSeconds: 4,
+    restSeconds: 7,
+    tiredRunShare: 0.35,
     territory: 0,
     group: [2, 4],
     walkShare: 0.2,
@@ -90,8 +94,10 @@ export const KINDS: Record<KindKey, Kind> = {
       body: { health: 30, speed: 3.4, strength: 1, toughness: 1 },
     },
     sexes: ['macho'],
-    catching: { dazeAt: 0.25, dazeSeconds: 2.5 },
-    breathSeconds: 2,
+    catching: { dazeAt: 0.25, dazeSeconds: 6 },
+    breathSeconds: 6,
+    restSeconds: 9,
+    tiredRunShare: 0.4,
     territory: 7,
     group: [1, 3],
     walkShare: 0.3,
@@ -115,8 +121,10 @@ export const KINDS: Record<KindKey, Kind> = {
     bySex: { macho: { boldness: 0.2, aggression: 0.3 } },
     bodyBySex: { macho: { health: 1.3, toughness: 1.3 } },
     sexes: ['macho', 'hembra'],
-    catching: { dazeAt: 0.3, dazeSeconds: 3 },
-    breathSeconds: 2.5,
+    catching: { dazeAt: 0.3, dazeSeconds: 7 },
+    breathSeconds: 9,
+    restSeconds: 12,
+    tiredRunShare: 0.4,
     territory: 0,
     group: [1, 3],
     walkShare: 0.22,
