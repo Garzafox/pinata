@@ -62,7 +62,7 @@ const EAVE = 0.5
 /** where the north block's hip and the south block's two meet: each runs 0.2 m past the line, so their sheets cross in
  *  a valley over the walls' top (none of the block's top shows between them) */
 const SPLIT = { north: -0.2, south: -0.6, valley: 1.25, past: 0.2 }
-const PLINTH = { h: 0.7, out: 0.1 }
+export const PLINTH = { h: 0.7, out: 0.1 }
 /** the north annex (the satellite's pale flat roof against the north wall) */
 const ANNEX = { u0: -1.9, u1: 4.3, v0: -16.1, h: 3.4 }
 /** the south porch: its floor 0.5 up, 2.75 m deep, its flat roof on four posts, its steps in line with the walk */

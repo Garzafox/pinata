@@ -64,9 +64,8 @@ const LAP = 0.1
 const SPINE_D = 0.45
 const SPINE_IN = 0.05
 const SPINE_W = 0.3
-/** the band and the booth stand this far past the roof, and the spine stops this far short of it, so no two of their
- *  ends share a plane */
-const END_STEP = 0.03
+const END_OVERHANG = 0.03
+const END_SETBACK = 0.03
 /** the columns (0.3 m square steel), a bay ~BAY wide */
 const COL = 0.3
 const BAY = 4
@@ -75,7 +74,7 @@ const LEAF_H = 2.3
 const LEAF_T = 0.06
 const RAIL = 0.12
 /** the booth: corten, BOOTH_U along the gate line (its face BOOTH_IN inside the ring's end, the rest past it), across
- *  from the street edge (it carries the band's end) to BOOTH_V / 2 past the gate line (or the ring's inner edge), BOOTH_H
+ *  from END_OVERHANG past the street edge (it carries the band's end) to END_OVERHANG past BOOTH_V / 2 over the gate line (or the ring's inner edge), BOOTH_H
  *  tall; its window onto the passage */
 const BOOTH_U = 4.4
 const BOOTH_IN = 0.6
@@ -168,8 +167,8 @@ function canopyGate(f: GateFrame): Part[] {
   const out: Part[] = []
   // the roof (translucent), the white band lapping over its street edge, the spine under it on the gate line
   out.push(paint(arch(f, `${g}-canopy-roof`, 'glass', u0, u1, street + k * (BAND - LAP), -street, SPRING, ROOF_T), PAINT.roof))
-  out.push(paint(arch(f, `${g}-canopy-band`, 'white', u0 - END_STEP, u1, street, street + k * BAND, SPRING + ROOF_T + BAND_UP - BAND_D, BAND_D), PAINT.band))
-  out.push(paint(arch(f, `${g}-canopy-spine`, 'steel', u0 + END_STEP, u1 - END_STEP, line - SPINE_W / 2, line + SPINE_W / 2, SPRING + SPINE_IN - SPINE_D - SPINE_IN, SPINE_D + SPINE_IN), PAINT.steel))
+  out.push(paint(arch(f, `${g}-canopy-band`, 'white', u0 - END_OVERHANG, u1, street, street + k * BAND, SPRING + ROOF_T + BAND_UP - BAND_D, BAND_D), PAINT.band))
+  out.push(paint(arch(f, `${g}-canopy-spine`, 'steel', u0 + END_SETBACK, u1 - END_SETBACK, line - SPINE_W / 2, line + SPINE_W / 2, SPRING + SPINE_IN - SPINE_D - SPINE_IN, SPINE_D + SPINE_IN), PAINT.steel))
   // the columns, up into the spine's underside
   cols.forEach((u, i) => {
     const top = SPRING - SPINE_D + archY(s, RISE, u - mid) + 0.02
@@ -185,7 +184,7 @@ function canopyGate(f: GateFrame): Part[] {
     }
   }
   // the booth at the +u end, the canopy running into its face; its window onto the passage, 6 cm proud
-  out.push(paint(block(f, `${g}-booth`, 'rust', face, face + BOOTH_U, street - k * END_STEP, k * (Math.min(k * line + BOOTH_V / 2, f.width / 2) + END_STEP), BOOTH_H), PAINT.corten))
+  out.push(paint(block(f, `${g}-booth`, 'rust', face, face + BOOTH_U, street - k * END_OVERHANG, k * (Math.min(k * line + BOOTH_V / 2, f.width / 2) + END_OVERHANG), BOOTH_H), PAINT.corten))
   out.push(paint(block(f, `${g}-booth-window`, 'glass', face - WINDOW.out, face, line - WINDOW.w / 2, line + WINDOW.w / 2, WINDOW.h, WINDOW.y0), PAINT.window))
   // the totem on the street side by the free end, its board facing the street; the park's name on the band's front
   const tv = street - k * TOTEM.off

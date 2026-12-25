@@ -349,8 +349,9 @@ function plazaGrid(s: Sheets, p: Extract<Part, { kind: 'deck' }>) {
     for (let u = U0; u < U1; u += 10) s.inlay.face([N(u + 0.5, y, v - 0.5), N(u + 9.5, y, v - 0.5), N(u + 9.5, y, v + 0.5), N(u + 0.5, y, v + 0.5)], UP)
 }
 
-/** a picket nearer a post than this would share a face with it */
-const PICKET_CLEAR = 0.11
+const PICKET = 0.07
+const POST = 0.14
+const PICKET_CLEAR = (PICKET + POST) / 2 + 0.005
 /** the avenue's steel picket fence: pickets every 0.4 m you see through, a rail top and bottom, a stouter post every
  *  ~2.5 m (the photos along Av. Fundidora) */
 function fence(s: Sheets, p: Extract<Part, { kind: 'wall' }>, paint: Paint) {
@@ -365,13 +366,13 @@ function fence(s: Sheets, p: Extract<Part, { kind: 'wall' }>, paint: Paint) {
     const t = (L * i) / n
     if (Math.abs(t - Math.round((t * m) / L) * (L / m)) < PICKET_CLEAR) continue
     const q = add(a, along, t)
-    rod(s.paper, add(q, UP, 0.12), add(q, UP, p.height), 0.07)
+    rod(s.paper, add(q, UP, 0.12), add(q, UP, p.height), PICKET)
   }
   for (const y of [0.3, p.height - 0.15]) rod(s.paper, add(add(a, UP, y), along, -0.05), add(add(b, UP, y), along, 0.05), 0.08)
   s.paper.use(PAINT.steel, YAW)
   for (let i = 0; i <= m; i++) {
     const q = add(a, along, (L * i) / m)
-    rod(s.paper, q, add(q, UP, p.height + 0.15), 0.14)
+    rod(s.paper, q, add(q, UP, p.height + 0.15), POST)
   }
 }
 

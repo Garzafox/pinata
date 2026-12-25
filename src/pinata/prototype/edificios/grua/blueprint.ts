@@ -73,8 +73,8 @@ const GY = 15.5
 const BOTTOM = GY - DEPTH / 2
 const TOP = GY + DEPTH / 2
 /** the walkway deck inside the girder: 0.1 thick, between the side girders (8 cm off their inner faces, so its edge
- *  frame doesn't lie flush with their members), its top a handrail's height (1.1 m) under their top chords, its ends on
- *  the end frames' inner faces */
+ *  frame doesn't lie flush with their members), its top a handrail's height (1.1 m) under their top chords, its ends 3 cm
+ *  short of the end frames' inner faces */
 const DECK_Y = TOP - 1.1
 const INSIDE = SIDE - SIDE_W / 2
 /** the end frames: X-braced lattices across each end of the girder, between the side girders, its full depth */

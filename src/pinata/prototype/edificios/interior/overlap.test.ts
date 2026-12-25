@@ -57,8 +57,7 @@ test('no interior face shares a plane with a face of its exterior', async (t) =>
     })
 })
 
-/** the patches that no view reaches, by building and version: where, how large (m²), and what closes them off */
-const HIDDEN: Record<string, [x: number, y: number, z: number, area: number, why: string][]> = {
+const UNSEEN_TIES: Record<string, [x: number, y: number, z: number, maxArea: number, why: string][]> = {
   'chimeneas far': [
     [111.4, 1.8, 237.8, 0.99, "the shell columns' feet, inside the planter top"],
     [201, 6.6, 221.1, 0.18, "the ladder's foot, inside the water tower's base"],
@@ -99,7 +98,7 @@ test('no face of a building shares a plane with another face that the player can
       const seen: string[] = []
       for (const [version, meshes] of [['near', near], ['far', [{ geometry: far, material: new MeshBasicMaterial() }]]] as const)
         for (const e of tiesWithin(meshes)) {
-          const hidden = HIDDEN[`${key} ${version}`]?.some(([x, y, z, area]) => Math.hypot(e.at[0] - x, e.at[1] - y, e.at[2] - z) < 0.2 && e.area <= area)
+          const hidden = UNSEEN_TIES[`${key} ${version}`]?.some(([x, y, z, maxArea]) => Math.hypot(e.at[0] - x, e.at[1] - y, e.at[2] - z) < 0.2 && e.area <= maxArea)
           if (!hidden) seen.push(`${version}: ${e.area.toFixed(2)} m² at (${e.at.map((c) => c.toFixed(1)).join(', ')})`)
         }
       assert.deepEqual(seen, [], `${key}: ${seen.length} tied patches`)

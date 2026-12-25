@@ -43,7 +43,6 @@ export interface FarBuilt {
 
 /** a lattice this wide or more is drawn open (its chords and ties), narrower a solid box */
 const OPEN = 2.5
-/** how far a deck's fascia stands in from its outline, so it shares no plane with a wall or a fascia on the same edge */
 const FASCIA_INSET = 0.09
 const UP = new THREE.Vector3(0, 1, 0)
 const v = (p: V3) => new THREE.Vector3(p[0], p[1], p[2])

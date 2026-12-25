@@ -274,8 +274,8 @@ function moulding(s: Sheets, p: Part & { kind: 'beam' }) {
   s.paper.use(PAINT.mouldingShade, FRAME).bar(shift(p.from, (p.depth - fillet) / 2, fo), shift(p.to, (p.depth - fillet) / 2, fo), fw, fillet, out)
 }
 
-/** a corner pilaster's centre from the corner: its end stands inside the gable wall, not in its plane */
-const CORNER_PIER = PIER / 2 + 0.03
+const PIER_CLEAR = 0.03
+const CORNER_PIER_CENTRE = PIER / 2 + PIER_CLEAR
 /** a pilaster on the long wall v = k·H at u = c */
 function pier(s: Sheets, k: 1 | -1, c: number, top: number) {
   s.paper.use(PAINT.pier, FRAME)
@@ -290,7 +290,7 @@ function nave(s: Sheets) {
   for (const k of [1, -1] as const) {
     wallFace(s, [[-L, 0], [L, 0], [L, eaves], [-L, eaves]], (a, y) => P(a, y, k * H), mul(V, k), longOpenings(k))
     const piers = [W + PIER / 2, ...BAYS.map((c) => c - BAY / 2).slice(1), BAYS[11]! + BAY / 2, L - PIER / 2]
-    for (const c of piers) pier(s, k, Math.max(W + CORNER_PIER, Math.min(L - CORNER_PIER, c)), eaves - 0.08)
+    for (const c of piers) pier(s, k, Math.max(W + CORNER_PIER_CENTRE, Math.min(L - CORNER_PIER_CENTRE, c)), eaves - 0.08)
   }
   // the gables, one symmetric triangle each over its wall (w01): the west plain behind its entrance and louvres; the
   // east with its big arched doorway (w03), an arched window either side
