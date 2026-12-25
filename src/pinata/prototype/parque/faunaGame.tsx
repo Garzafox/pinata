@@ -368,7 +368,6 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
     if (eaten && RAIDERS[eaten.kind]) feeding.say(RAIDED[eaten.kind] ?? '')
     feeding.tick(Math.min(dt, 0.1))
     partida.save(saver, { hours: clock.hours, pickups, sim, garden: { ...gardenSave(pp), life: life.toJSON() } })
-    // wall time, not the frame's delta: the save goes on while a menu holds the world
     const wall = performance.now()
     void saver.tick((wall - savedAt.current) / 1000)?.catch((e) => console.warn('save failed', e))
     savedAt.current = wall

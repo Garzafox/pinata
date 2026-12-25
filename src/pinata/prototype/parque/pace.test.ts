@@ -274,13 +274,13 @@ test('a held world gets no time, and runs on from the same moment with no jump',
   const before = clock.elapsedTime
 
   holdWorld(clock)
-  assert.equal(pacing.held, true)
+  assert.equal(pacing.heldByMenu, true)
   now += 10_000
   assert.equal(clock.getDelta(), 0)
   assert.equal(clock.elapsedTime, before)
 
   freeWorld(clock, now)
-  assert.equal(pacing.held, false)
+  assert.equal(pacing.heldByMenu, false)
   now += 16
   assert.ok(Math.abs(clock.getDelta() - 0.016) < 1e-9)
   assert.ok(Math.abs(clock.elapsedTime - before - 0.016) < 1e-9)

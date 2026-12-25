@@ -10,9 +10,6 @@
 // the next frame a delta of "now" and setFrameloop zeroes elapsedTime, so neither is used: see enterManual and
 // leaveManual in pace.ts. advance() writes the timestamp it is given over the clock's elapsedTime and the delta is the
 // difference, which is why the timestamp is the clock's elapsedTime plus the real time since the last drawn frame.
-//
-// WorldPause is the one pause of the park: all game time is a useFrame delta, so behind an open menu it takes the loop
-// over and hands advance() the clock's own elapsedTime.
 import { advance, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useRef } from 'react'
 import type * as THREE from 'three'
@@ -38,7 +35,7 @@ export function WorldPause({ paused }: { paused: boolean }) {
   const dpr = useThree((st) => st.viewport.dpr)
   const draw = useCallback(() => {
     const st = get()
-    if (pacing.held && !document.hidden) advance(st.clock.elapsedTime, true, st)
+    if (pacing.heldByMenu && !document.hidden) advance(st.clock.elapsedTime, true, st)
   }, [get])
 
   useEffect(() => {
@@ -112,14 +109,14 @@ export function Pacer() {
       every.reset()
     }
     const leave = () => {
-      if (pacing.held || !manual()) return
+      if (pacing.heldByMenu || !manual()) return
       // the clock first: set() itself restarts R3F's loop, through its store subscription, and its first frame reads the clock
       leaveManual(get().clock, lastDrawn)
       set({ frameloop: 'always' })
     }
     /** the mode for this vsync; enters or leaves the manual frames when it needs to */
     const evaluate = (now: number) => {
-      if (!hz || pacing.held) return
+      if (!hz || pacing.heldByMenu) return
       const p = plan(hz, idler.idle(now, skyClock.live), pacing.unfocused && !document.hasFocus())
       n = p.n
       if (p.n > 1 && !manual()) enter()
@@ -128,7 +125,7 @@ export function Pacer() {
     }
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      if (pacing.held) {
+      if (pacing.heldByMenu) {
         lastTick = 0
         return
       }
