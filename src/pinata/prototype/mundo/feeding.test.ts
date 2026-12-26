@@ -151,10 +151,10 @@ test('what the experience says in the same moment is joined with what the hands 
   f.choose('carta')
   f.pressE()
   run(f, TIMINGS.throw.release + 0.05)
-  assert.match(f.said, /^Caught: .+ · Nivel 2$/)
+  assert.match(f.said, /^Atrapaste a .+ · Nivel 2$/)
   // the same words twice, and words said a moment later, don't pile up
   f.say('Nivel 2')
-  assert.match(f.said, /^Caught: .+ · Nivel 2$/)
+  assert.match(f.said, /^Atrapaste a .+ · Nivel 2$/)
   const n = f.saidN
   f.clock = () => 5080
   f.say('Nothing within reach')
@@ -349,7 +349,7 @@ test('E with nothing in hand by a resident plays the pick and folds it back into
   assert.deepEqual(folded, [])
   run(f, 0.1)
   assert.deepEqual(folded, [12])
-  assert.equal(f.said, 'Back in the deck')
+  assert.equal(f.said, 'De vuelta en la baraja')
 })
 
 test('if a resident goes off while E is folding, the message is different', () => {
@@ -360,7 +360,7 @@ test('if a resident goes off while E is folding, the message is different', () =
   f.pressE()
   run(f, TIMINGS.pick.grab + 0.05)
   assert.equal(called, true)
-  assert.equal(f.said, 'It went off')
+  assert.equal(f.said, 'Se fue')
 })
 
 test('X swaps straight to the bat and back to what was held; the piñatas see the bat', () => {

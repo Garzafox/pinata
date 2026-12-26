@@ -84,6 +84,7 @@
 }
 
 .said {
+  pointer-events: none;
   margin: 0;
   padding: 3px 10px;
   border-radius: 10px;
@@ -196,51 +197,6 @@
   cursor: default;
 }
 
-.deck {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
-}
-
-.card {
-  position: relative;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  aspect-ratio: 3 / 4;
-  padding: 6px;
-  border: 5px solid #b8322a;
-  border-radius: 6px;
-  background: #f6ecd8;
-  font: inherit;
-  cursor: pointer;
-}
-
-.card img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.number {
-  position: absolute;
-  top: 4px;
-  left: 6px;
-  font: 700 13px Georgia, serif;
-}
-
-.noPortrait {
-  display: grid;
-  place-items: center;
-  font-size: 40px;
-}
-
-.name {
-  padding: 2px 0;
-  border-top: 1px solid #b8322a;
-  font: 700 12px Georgia, serif;
-  text-align: center;
-}
-
 .details {
   display: grid;
   grid-template-columns: 150px 1fr;
@@ -248,15 +204,32 @@
   align-items: start;
 }
 
+@media (max-width: 420px) {
+  .details {
+    grid-template-columns: 110px 1fr;
+    gap: 10px;
+  }
+}
+
 .details p {
   margin: 0 0 6px;
 }
 
-.gene {
-  display: grid;
-  grid-template-columns: 90px 1fr;
-  align-items: center;
-  gap: 6px;
+.residentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.residentActions button {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.close {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* a resident's wants: ✓ had, ○ lacking */

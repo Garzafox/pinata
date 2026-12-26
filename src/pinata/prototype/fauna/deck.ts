@@ -22,6 +22,7 @@ export interface Card {
   portrait?: string
   /** beaten out of the garden, it rests until this game day: it can't be sent back to the garden before then */
   rest?: number
+  fresh?: true
 }
 
 /** each kind's Lotería number */
@@ -45,7 +46,7 @@ export function tryCatch(sim: FaunaSim, bag: Bag, deck: Card[], id: number, day:
   const caught = sim.catch(id, reach)
   if (!caught) return { ok: false, why: 'not-ready' }
   takeItem(bag, 'carta')
-  const card = makeCard(caught, day)
+  const card: Card = { ...makeCard(caught, day), fresh: true }
   deck.push(card)
   return { ok: true, card, fought: caught.fought }
 }
@@ -73,7 +74,7 @@ export function normalizeDeck(raw: unknown): Card[] {
     const kind = c.kind as PinataKey
     const level = num(c.level) && c.level >= 1 ? Math.floor(c.level) : 1
     const rest = num(c.rest) ? { rest: Math.floor(c.rest) } : {}
-    out.push({ id: c.id, kind, sex: c.sex, level, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}), ...rest })
+    out.push({ id: c.id, kind, sex: c.sex, level, genes, number: LOTERIA[kind], name: cardName(kind, c.sex), caught, ...(portrait ? { portrait } : {}), ...rest, ...(c.fresh === true ? { fresh: true as const } : {}) })
   }
   return out
 }
