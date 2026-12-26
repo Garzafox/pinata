@@ -301,17 +301,19 @@
 
 .guideMark > span:first-child {
   position: absolute;
-  top: -15px;
+  top: 0;
   left: 0;
-  padding: 0 9px;
+  min-width: 34px;
+  padding: 3px 8px 4px;
   border: 3px solid #fff;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #2f6f2a;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
   color: #fff;
-  font: 700 13px/24px system-ui, sans-serif;
-  white-space: nowrap;
-  transform: translateX(-50%);
+  font: 700 12px/16px system-ui, sans-serif;
+  text-align: center;
+  white-space: pre;
+  transform: translate(-50%, -50%);
 }
 
 .guideArrow {
@@ -321,7 +323,7 @@
   border: 8px solid transparent;
   border-left: 12px solid #2f6f2a;
   filter: drop-shadow(0 0 2px #fff);
-  transform: rotate(var(--to, 0rad)) translateX(30px);
+  transform: rotate(var(--to, 0rad)) translateX(var(--reach, 30px));
 }
 
 .guideMark[hidden] {

@@ -1,4 +1,3 @@
-/* PROTOTYPE — the caught piñatas on screen, with the Lotería look: cream paper and a red border. */
 .deck {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
@@ -142,9 +141,9 @@
   padding: 0;
   border: 3px solid #f2c94c;
   border-radius: 6px;
-  background: #a92d26;
+  background: #fbf4e8;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
-  color: #fff;
+  color: #2b2118;
   font: 700 12px Georgia, serif;
   cursor: pointer;
   touch-action: none;
@@ -171,6 +170,7 @@
   border: 2px solid #fff;
   border-radius: 999px;
   background: #2f6f2a;
+  color: #fff;
   font: 700 12px/18px system-ui, sans-serif;
 }
 
@@ -180,7 +180,6 @@
   }
 }
 
-/* under the info box on a phone held upright, at the top in the middle elsewhere; the edge marks are drawn over it */
 .notice {
   position: fixed;
   top: 10px;
@@ -247,6 +246,7 @@
 
 .offer .primary {
   max-width: 164px;
+  padding: 2px 8px;
   border: 3px solid #f2c94c;
   box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
   line-height: 1.15;

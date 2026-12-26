@@ -1,9 +1,9 @@
 // PROTOTYPE — the gardener's hands on screen (docs/pinata-logic-and-behaviour.md, decisions 34, 42, 43 and 50): the
 // chip at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in
 // the bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
-// throw it), the keys on a keyboard (I for the inventory, M for the deck, L to release at the garden), a line for what just happened, the gardener's level with
+// throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, the gardener's level with
 // a thin bar of the way to the next (decision 84), and the inventory: the bag (and an empty hand), and the deck of
-// Lotería cards (Deck.tsx: also the deck button, the notice after a catch and the offer to release at the garden). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
+// Lotería cards. And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or slot 1) swaps to it
 // and back, and on a phone the swing button swings it (on a desktop the mouse does), with the dodge and eat buttons
 // near it (TouchFight.tsx); the candy by the level; a card
@@ -24,7 +24,7 @@ import { KINDS } from '../fauna/kinds'
 import { ITEMS, ITEM_INFO, type ItemKey, isFood } from '../mundo/items'
 import { REACH } from '../mundo/controls'
 import { type FaunaGame, hasCover, residentMet } from './faunaGame'
-import { CardDetails, DeckButton, Genes, LIFE_LINE, LoteriaCard, Notice, ReleaseOffer, guideToGarden, releaseCard } from './Deck'
+import { CardDetails, DeckButton, Genes, LIFE_LINE, LoteriaCard, Notice, ReleaseOffer, coarse, guideToGarden, releaseCard } from './Deck'
 import { atGarden, cardState, offered } from './deckGuide'
 import { typingIn, usePress } from './press'
 import { TouchFight } from './TouchFight'
@@ -35,13 +35,9 @@ import ds from './Deck.module.css'
 const SWIPE = 30
 const SAID_S = 2.5
 const SAID_TICK_MS = 250
-/** how long the notice of a catch or a release stays (s) */
 const NOTICE_S = 8
 /** remembered once the controls have been seen (they open by themselves until then) */
 const SEEN = 'parque.controls.seen'
-
-/** a phone or a tablet: its buttons, not keys */
-const coarse = () => matchMedia('(pointer: coarse)').matches
 
 /** every control, for a keyboard and mouse or for a touch screen */
 const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
@@ -165,6 +161,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
     }
   }
   const residentShown = resident !== null && game.life.has(resident)
+  if (notice && (open || residentShown)) setNotice(null)
   const menu = !!open || help || residentShown
   const menuRef = useRef(menu)
   useLayoutEffect(() => {
@@ -177,15 +174,15 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
   useEffect(() => {
     // a message shows for SAID_S seconds once: each say() bumps the game's counter (the same words twice are two messages)
     const m = { n: f.saidN, left: 0 }
-    const note = { n: game.news?.n ?? 0, left: 0 }
+    const note = { seq: game.news?.seq ?? 0, left: 0 }
     const id = setInterval(() => {
       if (f.saidN !== m.n) {
         m.n = f.saidN
         m.left = SAID_S * 1000
         setSaid(f.said)
       } else if (m.left > 0 && !menuRef.current && (m.left -= SAID_TICK_MS) <= 0) setSaid('')
-      if (game.news && game.news.n !== note.n) {
-        note.n = game.news.n
+      if (game.news && game.news.seq !== note.seq) {
+        note.seq = game.news.seq
         note.left = NOTICE_S * 1000
         setNotice(game.news)
       } else if (note.left > 0 && !menuRef.current && (note.left -= SAID_TICK_MS) <= 0) setNotice(null)
@@ -348,7 +345,6 @@ function Slot({ n, item, count, on, onPress }: { n: number; item: ItemKey | null
 function Inventory({ game, start, onClose, onSee }: { game: FaunaGame; start: { tab: 'bolsa' | 'baraja'; id?: number }; onClose: () => void; onSee: (id: number) => void }) {
   const [tab, setTab] = useState(start.tab)
   const [card, setCard] = useState<Card | null>(() => game.partida.deck.find((c) => c.id === start.id) ?? null)
-  // a card looked at is not new any more
   useEffect(() => void delete card?.fresh, [card])
   const bag = game.partida.bag
   const deck = game.partida.deck

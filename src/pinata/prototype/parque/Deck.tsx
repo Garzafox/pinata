@@ -1,6 +1,3 @@
-// PROTOTYPE — the caught piñatas on screen (docs/pinata-logic-and-behaviour.md, the decision on finding and releasing a
-// catch): the deck button by the quick slots, the Lotería card with its state, a card's details with the release or the
-// way to the garden, the notice after a catch or a release, and the offer to release at the garden.
 import * as THREE from 'three'
 import type { Card } from '../fauna/deck'
 import { PINATAS } from '../fauna/pinatas'
@@ -8,10 +5,13 @@ import { TEMPERAMENT, type TemperamentKey } from '../fauna/stats'
 import { CAP } from '../mundo/dwellers'
 import { type CardState, atGarden, cardAction, cardState, release } from './deckGuide'
 import type { FaunaGame } from './faunaGame'
-import { usePress } from './press'
 import s from './Deck.module.css'
 
 const LOCATE_S = 10
+
+/** on the click, not the press (a phone's click would land on what the press opened), and without taking the focus
+ * (Space jumps) */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
 
 export const LIFE_LINE = 'En el jardín pasea, come y duerme de noche; contenta, te da experiencia cada día. Todavía no te ayuda ni pelea.'
 
@@ -19,8 +19,7 @@ const STATE: Record<CardState, string> = { deck: 'En la baraja', garden: 'En el 
 
 const GENE: Record<TemperamentKey, string> = { boldness: 'valor', curiosity: 'curiosidad', aggression: 'agresividad', sociability: 'sociable', vigilance: 'alerta', appetite: 'apetito' }
 
-/** a phone or a tablet shows no key hints */
-const coarse = () => matchMedia('(pointer: coarse)').matches
+export const coarse = () => matchMedia('(pointer: coarse)').matches
 
 export function releaseCard(game: FaunaGame, card: Card) {
   if (!release(card, game.life, game.partida.day)) return
@@ -28,8 +27,8 @@ export function releaseCard(game: FaunaGame, card: Card) {
   game.spawn.set(card.id, new THREE.Vector3(g.x, g.y, g.z))
   game.where.set(card.id, new THREE.Vector3(g.x, g.y, g.z))
   game.guide = false
-  game.locate = { id: card.id, left: LOCATE_S }
-  game.news = { kind: 'released', id: card.id, n: (game.news?.n ?? 0) + 1 }
+  game.locate = { id: card.id, secondsLeft: LOCATE_S }
+  game.news = { kind: 'released', id: card.id, seq: (game.news?.seq ?? 0) + 1 }
 }
 
 export function guideToGarden(game: FaunaGame) {
@@ -42,7 +41,7 @@ export function DeckButton({ game, onPress }: { game: FaunaGame; onPress: () => 
   const deck = game.partida.deck
   const fresh = deck.filter((c) => c.fresh).length
   return (
-    <button ref={usePress(onPress)} type="button" className={s.deckButton} aria-label={`M: tu baraja, ${deck.length} cartas${fresh ? `, ${fresh} nuevas` : ''}`} title="M: baraja">
+    <button type="button" className={s.deckButton} onMouseDown={keepFocus} onClick={onPress} aria-label={`M: tu baraja, ${deck.length} cartas${fresh ? `, ${fresh} nuevas` : ''}`} title="M: baraja">
       <small>M</small>
       <span>🎴</span>
       <b>{deck.length}</b>
@@ -51,7 +50,6 @@ export function DeckButton({ game, onPress }: { game: FaunaGame; onPress: () => 
   )
 }
 
-/** a Lotería card: its number, the piñata's portrait, its name in a banner */
 export function LoteriaCard({ card, state, onClick }: { card: Card; state?: CardState; onClick?: () => void }) {
   return (
     <button type="button" className={s.card} onClick={onClick}>
@@ -144,7 +142,7 @@ export function Notice({ game, kind, id, onOpen, onClose }: { game: FaunaGame; k
       <span className={s.thumb}>{card.portrait ? <img src={card.portrait} alt="" /> : PINATAS[card.kind].icon}</span>
       <p>
         <b>{kind === 'caught' ? `¡Atrapaste a ${card.name}!` : `${card.name} ya vive en tu jardín`}</b>
-        <span>{kind === 'caught' ? 'Está en tu baraja, como carta 🎴' : 'Está junto a ti: sigue la marca.'}</span>
+        <span>{kind === 'caught' ? 'Está en tu baraja, como carta.' : 'Está junto a ti: sigue la marca.'}</span>
       </p>
       <button type="button" className={s.primary} onClick={onOpen}>
         {kind === 'caught' ? 'Ver carta' : 'Ver ficha'}
@@ -159,7 +157,7 @@ export function Notice({ game, kind, id, onOpen, onClose }: { game: FaunaGame; k
 export function ReleaseOffer({ game, card, onOther }: { game: FaunaGame; card: Card; onOther: () => void }) {
   return (
     <div className={s.offer}>
-      <button ref={usePress(() => releaseCard(game, card))} type="button" className={s.primary}>
+      <button type="button" className={s.primary} onMouseDown={keepFocus} onClick={() => releaseCard(game, card)}>
         🏡 Soltar a {card.name}
         {!coarse() && ' (L)'}
       </button>

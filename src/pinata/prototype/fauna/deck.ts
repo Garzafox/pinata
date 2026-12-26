@@ -22,7 +22,6 @@ export interface Card {
   portrait?: string
   /** beaten out of the garden, it rests until this game day: it can't be sent back to the garden before then */
   rest?: number
-  /** caught and not yet looked at */
   fresh?: true
 }
 

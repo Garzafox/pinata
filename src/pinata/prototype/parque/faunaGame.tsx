@@ -81,12 +81,9 @@ export interface FaunaGame {
   raids: Raids
   /** earns experience for a deed (said on the chip when a level is reached) */
   xp: (why: XpWhy, times?: number) => void
-  /** the gardener asked for the way to the garden (GuideMark) */
   guide: boolean
-  /** the piñata just released, marked for `left` seconds */
-  locate: { id: number; left: number } | null
-  /** the last catch or release, for the notice at the top (`n` counts them) */
-  news: { kind: 'caught' | 'released'; id: number; n: number } | null
+  locate: { id: number; secondsLeft: number } | null
+  news: { kind: 'caught' | 'released'; id: number; seq: number } | null
   /** the gardener (FightView swings its bat and reads the bat in its hand) */
   gardener: GardenerState
   /** the bat, the candy lying about, and what a strike does */
@@ -232,7 +229,7 @@ export function useFaunaGame(o: {
         xp,
       })
       say = (text) => feeding.say(text)
-      tell = (kind, id) => void (made.news = { kind, id, n: (made.news?.n ?? 0) + 1 })
+      tell = (kind, id) => void (made.news = { kind, id, seq: (made.news?.seq ?? 0) + 1 })
       // an edited garden: the tunas follow the nopales, and the comedero's maíz (what's left of it) its comedero
       off = pp.plot.on(() => {
         pickups.setExtra(tunasOf(pp))

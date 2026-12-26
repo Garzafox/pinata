@@ -3,9 +3,7 @@ import { PLOT } from '../jardin/grid.ts'
 import type { GardenLife } from '../mundo/dwellers.ts'
 import { type Insets, edgeMark } from './cardMark.ts'
 
-/** how near the plot's edge the gardener must be to edit it or send a card to it (m) */
 export const NEAR_PLOT = 5
-/** whether the gardener is at the garden (on the plot or within NEAR_PLOT of it) */
 export const atGarden = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < PLOT / 2 + NEAR_PLOT
 
 export type CardState = 'deck' | 'garden' | 'resting'
@@ -29,7 +27,6 @@ export function release(card: Card, life: GardenLife, day: number) {
 
 const PIN_UP = 34
 
-/** `view` is in the camera's frame: a mark on the screen's edge toward it, or just over it when it is on the screen */
 export function pinMark(view: { x: number; y: number; z: number }, tanHalfFov: number, width: number, height: number, insets: Insets) {
   const edge = edgeMark(view, tanHalfFov, width, height, insets)
   if (edge) return edge
