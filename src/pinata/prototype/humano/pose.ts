@@ -458,7 +458,7 @@ const oneShot = (sw: ToolSwing) => (t: number, a: Amounts) => toolPose(sw, Math.
 export const swingPose = (g: Golpe) => oneShot(BAT[g])
 
 /** where the bat is at `t` into a bat clip, in the figure's frame (x forward, y up from the soles, z right): the right
- *  fist's grip and the handle's direction (for checking the swings reach what's in front) */
+ *  fist's grip and the handle's direction */
 export function batLine(clip: FightClip, t: number): { grip: THREE.Vector3; dir: THREE.Vector3 } {
   const sw = BAT[clip.slice(-1) as Golpe]
   const out = { grip: new THREE.Vector3(), dir: new THREE.Vector3() }

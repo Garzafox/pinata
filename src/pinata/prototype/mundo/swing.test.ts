@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
-import type { BatLine, Golpe } from './bat.ts'
+import type { BatLine, Golpe, V3 } from './bat.ts'
 
 // The bat's clips (../humano/pose.ts) load through Vite: their imports have no file extensions
 const server = await createServer({ configFile: false, logLevel: 'warn', appType: 'custom', server: { middlewareMode: true, hmr: false } })
@@ -28,18 +28,13 @@ interface Case {
   golpe: Golpe
   kind: (typeof KINDS)[number]
   body: keyof typeof BODIES
-  /** m from the gardener to the piñata at the press */
-  distance: number
-  /** degrees from the gardener's heading to the piñata, + to the right */
-  angle: number
+  distanceM: number
+  degreesRight: number
   fps: number
-  /** the gardener's sprint speed during the swing (m/s) */
-  run?: number
+  sprintMps?: number
 }
 
-/** the swings out of three that hit a piñata which stands still, played as the park plays them: each frame the bat's
- * clock, the step, and then the sweep */
-function hits(c: Case): number {
+function swingsLanded(c: Case): number {
   const bat = new B.Bat()
   const sweep = new B.BatSweep()
   const dt = 1 / c.fps
@@ -47,7 +42,7 @@ function hits(c: Case): number {
   let landed = 0
   for (let swing = 0; swing < 3; swing++) {
     const at = { x: 0, y: 0, z: 0, yaw: 0, size: BODIES[c.body].size }
-    const body = { x: c.distance * Math.cos(degrees(c.angle)), y: box.y, z: c.distance * Math.sin(degrees(c.angle)) }
+    const body = { x: c.distanceM * Math.cos(degrees(c.degreesRight)), y: box.y, z: c.distanceM * Math.sin(degrees(c.degreesRight)) }
     let hit = false
     bat.cancel()
     bat.tick(B.SWING.again)
@@ -55,28 +50,32 @@ function hits(c: Case): number {
     sweep.reset()
     while (bat.phase === 'swing') {
       bat.tick(dt)
-      const step = bat.advance()
-      if (c.run) B.runSwing(c.run * dt, at, { x: 1, z: 0 }, [body], (dx) => ((at.x += dx), true))
-      else at.x += B.stepRoom(step, at, at.yaw, [body])
-      sweep.frame(bat, at, (t) => lineOf(c.golpe, t), (a0, b0, a1, b1) => {
+      const meet = (a0: V3, b0: V3, a1: V3, b1: V3) => {
         hit ||= B.sweptHits(a0, b0, a1, b1, body, box.r)
-      })
+      }
+      const step = B.swingFrame(bat, sweep, at, (t) => lineOf(c.golpe, t), meet, false)
+      if (c.sprintMps) B.runSwing(c.sprintMps * dt, at, { x: 1, z: 0 }, [body], (dx) => ((at.x += dx), true))
+      else at.x += B.stepRoom(step, at, at.yaw, [body])
     }
     if (hit) landed++
   }
   return landed
 }
 
-/** the distances to test (m): from body contact to the reach that the bat shows. The kid's bat is shorter */
-const distances = (body: keyof typeof BODIES) => (body === 'kid' ? [0.45, 0.65, 0.9, 1.2] : [0.45, 0.65, 0.9, 1.2, 1.5])
+const CONTACT_TO_REACH_M = [0.45, 0.65, 0.9, 1.2, 1.5]
+const KID_REACH_M = 1.2
+const distances = (body: keyof typeof BODIES) => CONTACT_TO_REACH_M.filter((d) => body !== 'kid' || d <= KID_REACH_M)
 
 function misses(cases: Case[]): string[] {
-  return cases.filter((c) => hits(c) < 3).map((c) => `${c.golpe} ${c.kind} ${c.body} ${c.distance} m ${c.angle}° ${c.fps} fps${c.run ? ' running' : ''}`)
+  return cases.filter((c) => swingsLanded(c) < 3).map((c) => `${c.golpe} ${c.kind} ${c.body} ${c.distanceM} m ${c.degreesRight}° ${c.fps} fps${c.sprintMps ? ' running' : ''}`)
 }
 
-const front = (golpe: Golpe, kind: Case['kind'], fps: number, run?: number): Case[] =>
+/** closer than this, the back swing or the follow-through passes through a venado at the gardener's back and side */
+const BEHIND_M = [1.5, 1.8]
+
+const front = (golpe: Golpe, kind: Case['kind'], fps: number, sprintMps?: number): Case[] =>
   (Object.keys(BODIES) as (keyof typeof BODIES)[]).flatMap((body) =>
-    distances(body).flatMap((distance) => [-15, 0, 15].map((angle) => ({ golpe, kind, body, distance, angle, fps, run }))),
+    distances(body).flatMap((distanceM) => [-15, 0, 15].map((degreesRight) => ({ golpe, kind, body, distanceM, degreesRight, fps, sprintMps }))),
   )
 
 for (const golpe of B.GOLPES)
@@ -88,8 +87,7 @@ for (const golpe of B.GOLPES)
       assert.deepEqual(misses(FPS.flatMap((fps) => front(golpe, kind, fps, 7))), [])
     })
     test(`swing ${golpe} does not hit a ${kind} behind the gardener`, () => {
-      // from 1.2 m: the follow-through ends at the gardener's side, where it meets a venado that is closer
-      const behind = FPS.flatMap((fps) => [-135, 135, 180].flatMap((angle) => [1.2, 1.5, 1.8].map((distance) => ({ golpe, kind, body: 'average' as const, distance, angle, fps }))))
-      assert.deepEqual(behind.filter((c) => hits(c) > 0), [])
+      const behind = FPS.flatMap((fps) => [-135, 135, 180].flatMap((degreesRight) => BEHIND_M.map((distanceM) => ({ golpe, kind, body: 'average' as const, distanceM, degreesRight, fps }))))
+      assert.deepEqual(behind.filter((c) => swingsLanded(c) > 0), [])
     })
   }

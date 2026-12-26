@@ -3,7 +3,7 @@
 // dropped (on a phone the joystick walks, and taps do not) and the camera orbits with the right button — and the
 // hands' swing button does the same on a phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in
 // the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push), a move input cuts its recovery
-// short, and during its strike the bat's path, as the clip gives it, is swept against every wild piñata's, resident's and
+// short, and during its strike the bat is swept against every wild piñata's, resident's and
 // the visitor's body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
 // Through the wind-up the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest
 // piñata in reach (AIM).
@@ -13,7 +13,7 @@ import * as THREE from 'three'
 import { HITBOX } from '../fauna/hurt'
 import { KINDS } from '../fauna/kinds'
 import { batLine } from '../humano/pose'
-import { BatSweep, type FightClip, type Meet, SWING, SWING_DUR, stepRoom, sweptHits } from '../mundo/bat'
+import { BatSweep, type FightClip, type Meet, SWING, SWING_DUR, stepRoom, sweptHits, swingFrame } from '../mundo/bat'
 import type { Target } from '../mundo/fight'
 import { type FaunaGame, VISITOR } from './faunaGame'
 
@@ -75,17 +75,18 @@ export function FightView({ game }: { game: FaunaGame }) {
     if (game.life.visit && v) yield v
   }
 
-  /** strikes what the bat's path meets */
-  const strike = (game: FaunaGame) => {
+  /** the bat's frame: returns the step (m) */
+  const strike = (game: FaunaGame): number => {
     const { fight, feeding, gardener, sim, life, where, golpe } = game
     const path: Parameters<Meet>[] = []
     const { x, y, z } = gardener.pos
-    s.sweep.frame(fight.bat, { x, y, z, yaw: gardener.yaw, size: gardener.size ?? [1, 1, 1] }, (t) => batLine(`swing${golpe}`, t), (...step) => path.push(step))
-    if (!path.length) return
+    const at = { x, y, z, yaw: gardener.yaw, size: gardener.size ?? ([1, 1, 1] as const) }
+    const step = swingFrame(fight.bat, s.sweep, at, (t) => batLine(`swing${golpe}`, t), (...part) => path.push(part), !!gardener.wantMove)
+    if (!path.length) return step
     const ground = feeding.game.ground
     const hit = (t: Target, x: number, z: number, box: { r: number; y: number }, scale = 1) => {
       const c = { x, y: ground(x, z) + box.y * scale, z }
-      if (!path.some((step) => sweptHits(...step, c, box.r * scale))) return
+      if (!path.some((part) => sweptHits(...part, c, box.r * scale))) return
       const r = fight.strike(t)
       if (r) game.fx.push({ ...r, y: c.y, t: sim.now })
     }
@@ -97,6 +98,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     const v = life.visit
     const p = where.get(VISITOR)
     if (v && p) hit({ kind: 'visitor' }, p.x, p.z, HITBOX[v.kind])
+    return step
   }
 
   useFrame(({ pointer, camera }, raw) => {
@@ -114,11 +116,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     // the bat put away mid-swing: no swing
     if (!held) bat.cancel()
     fight.tick(dt, gardener.pos.x, gardener.pos.z)
-    // before a move input can end the swing: a long frame passes the end of the strike and reaches the recovery at once
-    if (bat.phase === 'swing') strike(game)
-    else s.sweep.reset()
-    const step = bat.advance()
-    if (gardener.wantMove) bat.finish()
+    const step = strike(game)
     if (bat.phase === 'swing' && bat.t < SWING.wind) {
       const to = aim(game, pointer, camera)
       if (to && Math.hypot(to.x - gardener.pos.x, to.z - gardener.pos.z) > 0.3) {

@@ -2,8 +2,7 @@
 // started with; a press swings it at once, but no sooner than SWING.again after the last swing began. A swing has a
 // wind-up, a strike when it can hit, and a recovery, which a move input may cut short; the gardener steps forward through
 // the wind-up and the strike (a sprint runs on instead), and a piñata is hit at most once a swing. One press that must
-// wait is remembered, and its swing follows. Whether the bat meets a body is the page's to find: `BatSweep` gives the
-// bat's path since the last frame, and `sweptHits` tests it against a sphere. Pure.
+// wait is remembered, and its swing follows. Pure.
 
 /** a swing's timeline (s): the wind-up, the strike (when it can hit), the recovery; and `again`, the shortest time from
  * one swing's start to the next */
@@ -137,7 +136,6 @@ export interface BatLine {
   dir: V3
 }
 
-/** where the figure that swings stands, its heading, and its body's scale on each axis */
 export interface Stance {
   x: number
   y: number
@@ -160,8 +158,6 @@ function place(line: BatLine, at: Stance, s: number): V3 {
 /** the most clip time between two places of the bat that the sweep joins (s) */
 export const SWEEP_STEP = 0.01
 
-/** the bat's path in the strike: it comes from the clip at the swing's own clock, not from the drawn hand, which is a
- * frame or two late, so a swing hits the same at each frame rate */
 export class BatSweep {
   private last: { t: number; at: Stance } | null = null
 
@@ -191,6 +187,16 @@ export class BatSweep {
       was = now
     }
   }
+}
+
+/** a frame of the bat after its tick: the sweep, then the step (returns how far, m), then a move input's end of the
+ * recovery. Keep this order: a long frame passes from the strike to the recovery at once */
+export function swingFrame(bat: Bat, sweep: BatSweep, at: Stance, line: (t: number) => BatLine, meet: Meet, wantMove: boolean): number {
+  if (bat.phase === 'swing') sweep.frame(bat, at, line, meet)
+  else sweep.reset()
+  const step = bat.advance()
+  if (wantMove) bat.finish()
+  return step
 }
 
 /** how far of a `step` (m) from `from`, facing `yaw`, is left before it comes within STEP.keep of a body ahead */
