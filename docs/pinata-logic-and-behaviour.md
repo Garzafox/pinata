@@ -656,8 +656,8 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      `NO_HURT_AFTER_DAZE_SECONDS` in `fauna/hurt.ts`.
 125. **The bat hits what it looks like it hits** (decided 2026-12-25: it was very hard to hit a piñata). The strike uses
      the path of the swing's clip at the time of the swing, in steps of 0.01 s. It does not use the drawn hand, which is
-     one or two frames late: at about 25 frames a second, the swing A never reached the front during its strike. A body
-     that a clip scales (decision 107, the outfit's body) scales the path too. The swings A and C come down lower, so
+     one or two frames late: at about 25 frames a second, the swing A never reached the front during its strike. The size
+     of the outfit's body scales the path too. The swings A and C come down lower, so
      they meet a conejo that stands in front. The numbers of damage, breath and daze do not change.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
