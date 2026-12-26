@@ -4,6 +4,7 @@
 // trees (../arboles/pieces/fruit.ts); a tuna, a sprig of trébol, an ear of maíz and a zanahoria in the same tile-mosaic
 // paper; a blank Lotería card; a paper pouch of seeds for each crop, its picture on the front; and the gardener's wooden
 // bat. Built once each, on first use, and shown at SCALE of their built size.
+import { BAT_LENGTH } from '../mundo/bat'
 import * as THREE from 'three'
 import { cell, paperPiece } from '../arboles/pieces/kit'
 import { fruit } from '../arboles/pieces/fruit'
@@ -136,7 +137,7 @@ function sobre(plant: string, crop: string): FoodPiece {
 /** the wooden bat (decision 87): a knob at the butt, a slim handle wrapped in red paper where the fists hold it,
  *  swelling to the barrel, a band of pink paper near its end. Its origin is the right fist's grip, the handle running up
  *  +y, so it sits in the hand as the axe does (../arboles/axe.ts AXE_GRIP); BAT_TIP is how far up the barrel ends. */
-export const BAT_TIP = 0.74
+export const BAT_TIP = BAT_LENGTH.to
 function bate(): FoodPiece {
   const knob = ellipsoid('wrap', [0, -0.13, 0], [0.026, 0.014, 0.026], 0.006)
   const body = tube('wood', [[0, -0.13, 0], [0, 0.2, 0], [0, BAT_TIP - 0.03, 0]], [0.016, 0.019, 0.037], 0.012)

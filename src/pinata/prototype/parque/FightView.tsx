@@ -3,7 +3,7 @@
 // dropped (on a phone the joystick walks, and taps do not) and the camera orbits with the right button — and the
 // hands' swing button does the same on a phone (FaunaGame.swing). Each frame the bat's clip plays on the gardener, in
 // the look ?golpe=A|B|C picks, the gardener steps into the swing (GardenerState.push), a move input cuts its recovery
-// short, and during its strike the bat, where the hand holds it, is swept against every wild piñata's, resident's and
+// short, and during its strike the bat's path, as the clip gives it, is swept against every wild piñata's, resident's and
 // the visitor's body (../fauna/hurt.ts HITBOX): what it meets is struck (../mundo/fight.ts) and shown (FightFx.tsx).
 // Through the wind-up the gardener turns to aim: at the ground under the mouse, or on a touch screen at the nearest
 // piñata in reach (AIM).
@@ -12,13 +12,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HITBOX } from '../fauna/hurt'
 import { KINDS } from '../fauna/kinds'
-import { type FightClip, SWING, SWING_DUR, stepRoom, sweptHits } from '../mundo/bat'
+import { batLine } from '../humano/pose'
+import { BatSweep, type FightClip, type Meet, SWING, SWING_DUR, stepRoom, sweptHits } from '../mundo/bat'
 import type { Target } from '../mundo/fight'
 import { type FaunaGame, VISITOR } from './faunaGame'
-import { BAT_TIP } from './foodPieces'
 
-/** the bat's hitting length, up the handle from the grip (m): from above the fists to the end of the barrel */
-const FROM = 0.15
 /** aiming: how fast the gardener turns (a share a second), and on a touch screen how near a piñata turns it (m) */
 const AIM = { rate: 30, reach: 2.5 }
 
@@ -44,7 +42,7 @@ export function FightView({ game }: { game: FaunaGame }) {
     [controls, game],
   )
   const touch = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
-  const s = useMemo(() => ({ a0: new THREE.Vector3(), b0: new THREE.Vector3(), a1: new THREE.Vector3(), b1: new THREE.Vector3(), c: new THREE.Vector3(), was: false, held: false, controls: null as Orbit | null, ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0)), at: new THREE.Vector3() }), [])
+  const s = useMemo(() => ({ sweep: new BatSweep(), held: false, controls: null as Orbit | null, ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0)), at: new THREE.Vector3() }), [])
 
   /** where the gardener aims, if anywhere: the ground under the mouse, or on a touch screen the nearest piñata in reach */
   const aim = (game: FaunaGame, pointer: THREE.Vector2, camera: THREE.Camera): { x: number; z: number } | null => {
@@ -77,9 +75,33 @@ export function FightView({ game }: { game: FaunaGame }) {
     if (game.life.visit && v) yield v
   }
 
+  /** strikes what the bat's path meets */
+  const strike = (game: FaunaGame) => {
+    const { fight, feeding, gardener, sim, life, where, golpe } = game
+    const path: Parameters<Meet>[] = []
+    const { x, y, z } = gardener.pos
+    s.sweep.frame(fight.bat, { x, y, z, yaw: gardener.yaw, size: gardener.size ?? [1, 1, 1] }, (t) => batLine(`swing${golpe}`, t), (...step) => path.push(step))
+    if (!path.length) return
+    const ground = feeding.game.ground
+    const hit = (t: Target, x: number, z: number, box: { r: number; y: number }, scale = 1) => {
+      const c = { x, y: ground(x, z) + box.y * scale, z }
+      if (!path.some((step) => sweptHits(...step, c, box.r * scale))) return
+      const r = fight.strike(t)
+      if (r) game.fx.push({ ...r, y: c.y, t: sim.now })
+    }
+    for (const w of [...sim.wilds]) hit({ kind: 'wild', id: w.id }, w.x, w.z, HITBOX[w.kind], KINDS[w.kind].scale)
+    for (const r of [...life.residents]) {
+      const p = where.get(r.id)
+      if (p) hit({ kind: 'resident', id: r.id }, p.x, p.z, HITBOX[r.kind])
+    }
+    const v = life.visit
+    const p = where.get(VISITOR)
+    if (v && p) hit({ kind: 'visitor' }, p.x, p.z, HITBOX[v.kind])
+  }
+
   useFrame(({ pointer, camera }, raw) => {
     const dt = Math.min(raw, 0.1)
-    const { fight, feeding, gardener, sim, life, where, golpe } = game
+    const { fight, feeding, gardener, golpe } = game
     const bat = fight.bat
     const held = feeding.hand === 'bate' && !feeding.swimming
     gardener.noTap = held
@@ -92,6 +114,9 @@ export function FightView({ game }: { game: FaunaGame }) {
     // the bat put away mid-swing: no swing
     if (!held) bat.cancel()
     fight.tick(dt, gardener.pos.x, gardener.pos.z)
+    // before a move input can end the swing: a long frame passes the end of the strike and reaches the recovery at once
+    if (bat.phase === 'swing') strike(game)
+    else s.sweep.reset()
     const step = bat.advance()
     if (gardener.wantMove) bat.finish()
     if (bat.phase === 'swing' && bat.t < SWING.wind) {
@@ -106,40 +131,6 @@ export function FightView({ game }: { game: FaunaGame }) {
     // its clip, on the bat's own clock
     if (bat.phase === 'swing') gardener.act = { clip: `swing${golpe}`, t: bat.t, dur: SWING_DUR, free: bat.recovering, run: () => bodies(game) }
     else if (gardener.act && isFight(gardener.act.clip)) gardener.act = undefined
-    // the swing: the bat's hitting length now, and where it was last frame (the path between is what hits), kept
-    // through the wind-up so the strike's first frame sweeps from it
-    const hold = gardener.hold
-    if (bat.phase !== 'swing' || !hold || !held) {
-      s.was = false
-      return
-    }
-    hold.updateWorldMatrix(true, false)
-    hold.localToWorld(s.a1.set(0, FROM, 0))
-    hold.localToWorld(s.b1.set(0, BAT_TIP, 0))
-    if (!s.was) {
-      s.a0.copy(s.a1)
-      s.b0.copy(s.b1)
-    }
-    const ground = feeding.game.ground
-    const hit = (t: Target, x: number, z: number, box: { r: number; y: number }, scale = 1) => {
-      s.c.set(x, ground(x, z) + box.y * scale, z)
-      if (!sweptHits(s.a0, s.b0, s.a1, s.b1, s.c, box.r * scale)) return
-      const r = fight.strike(t)
-      if (r) game.fx.push({ ...r, y: s.c.y, t: sim.now })
-    }
-    if (bat.striking) {
-      for (const w of [...sim.wilds]) hit({ kind: 'wild', id: w.id }, w.x, w.z, HITBOX[w.kind], KINDS[w.kind].scale)
-      for (const r of [...life.residents]) {
-        const p = where.get(r.id)
-        if (p) hit({ kind: 'resident', id: r.id }, p.x, p.z, HITBOX[r.kind])
-      }
-      const v = life.visit
-      const p = where.get(VISITOR)
-      if (v && p) hit({ kind: 'visitor' }, p.x, p.z, HITBOX[v.kind])
-    }
-    s.a0.copy(s.a1)
-    s.b0.copy(s.b1)
-    s.was = true
   })
   return null
 }
