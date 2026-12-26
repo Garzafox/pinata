@@ -654,7 +654,14 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      With a card in the hand, **R** at a piñata that is only tired keeps the card and says that it must be dazed first.
      A throw at nothing, or at a piñata that is not tired, spends the card (decision 119). The guard time is
      `NO_HURT_AFTER_DAZE_SECONDS` in `fauna/hurt.ts`.
-125. **The bat hits what it looks like it hits** (decided 2026-12-25: it was very hard to hit a piñata). The strike uses
+125. **A caught piñata is easy to find and to release** (decided 2026-12-25, issue #84). After a catch, a notice shows
+     its portrait and name and says that it is a card in the deck. A deck button by the quick slots (M) shows the number
+     of cards and of new ones. A card shows its state: in the deck, in the garden or resting. Away from the garden,
+     "Llévame al jardín" turns on a green mark with the distance, which goes away at the garden; the blank card mark is
+     hidden meanwhile. At the garden, one press (the button, or L) releases the last card caught that can be released,
+     and a mark shows where it stepped out. Its panel says what it needs, and that after two dawns unhappy it leaves. A
+     resident does not help or fight yet: it lives in the garden and, happy, gives experience each day.
+126. **The bat hits what it looks like it hits** (decided 2026-12-25: it was very hard to hit a piñata). The strike uses
      the path of the swing's clip at the time of the swing, in steps of 0.01 s. It does not use the drawn hand, which is
      one or two frames late: at about 25 frames a second, the swing A never reached the front during its strike. The size
      of the outfit's body scales the path too. The swings A and C come down lower, so
