@@ -424,7 +424,7 @@ const LOOKS: Record<Golpe, BatLook> = {
     a: [0.8, -0.6, 0],
     b: [0.15, 0.7, 0.7],
     back: k(T_BACK, 2.3, [0.22, 1.42, 0.22], -0.8, 0.25, 0.08),
-    hit: k(T_HIT, 0.1, [0.4, 0.95, 0.02], 0.3, -0.35, 0.4),
+    hit: k(T_HIT, 0.1, [0.4, 0.82, 0.02], 0, -0.35, 0.4),
     thru: k(T_THRU, -0.6, [0.42, 0.82, -0.12], 0.55, -0.45, 0.5),
   },
   B: {
@@ -438,7 +438,7 @@ const LOOKS: Record<Golpe, BatLook> = {
     a: [0.85, -0.45, 0],
     b: [0.1, -0.35, -0.93],
     back: k(T_BACK, 2.0, [0.2, 0.9, -0.15], 0.6, 0.1, 0.3),
-    hit: k(T_HIT, 0, [0.4, 0.92, 0.05], -0.1, -0.1, 0.28),
+    hit: k(T_HIT, 0, [0.4, 0.82, 0.05], -0.1, -0.1, 0.28),
     thru: k(T_THRU, -1.4, [0.3, 1.3, 0.25], -0.7, 0.1, 0.1),
   },
 }
@@ -458,7 +458,7 @@ const oneShot = (sw: ToolSwing) => (t: number, a: Amounts) => toolPose(sw, Math.
 export const swingPose = (g: Golpe) => oneShot(BAT[g])
 
 /** where the bat is at `t` into a bat clip, in the figure's frame (x forward, y up from the soles, z right): the right
- *  fist's grip and the handle's direction (for checking the swings reach what's in front) */
+ *  fist's grip and the handle's direction */
 export function batLine(clip: FightClip, t: number): { grip: THREE.Vector3; dir: THREE.Vector3 } {
   const sw = BAT[clip.slice(-1) as Golpe]
   const out = { grip: new THREE.Vector3(), dir: new THREE.Vector3() }

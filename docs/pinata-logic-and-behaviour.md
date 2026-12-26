@@ -661,12 +661,17 @@ each kind's first moves (26) and the gallo's call for help (29). These rounds se
      hidden meanwhile. At the garden, one press (the button, or L) releases the last card caught that can be released,
      and a mark shows where it stepped out. Its panel says what it needs, and that after two dawns unhappy it leaves. A
      resident does not help or fight yet: it lives in the garden and, happy, gives experience each day.
+126. **The bat hits what it looks like it hits** (decided 2026-12-25: it was very hard to hit a piñata). The strike uses
+     the path of the swing's clip at the time of the swing, in steps of 0.01 s. It does not use the drawn hand, which is
+     one or two frames late: at about 25 frames a second, the swing A never reached the front during its strike. The size
+     of the outfit's body scales the path too. The swings A and C come down lower, so
+     they meet a conejo that stands in front. The numbers of damage, breath and daze do not change.
 
 **Built (part 3, Gallo 1a):** the bat, in the park, by [`superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md`](superpowers/plans/2026-09-30-wild-pinatas-gallo-bat.md).
 The wooden bat is a hand item (X, or quick slot 1, swaps to it and back); the left click is its swing (the gardener's taps
 no longer walk while it is held, and the right button orbits the camera) and 💥 is the swing on a touch screen; a press
 swings it, with a wind-up, a strike and a recovery, and the gardener steps into it (2026-12-23; before, a charge and a smash). A swing hits only
-what the bat's line, from its place in the hand, sweeps through (each piñata's, resident's and visitor's hitbox, once a
+what the bat's path in the clip sweeps through (each piñata's, resident's and visitor's hitbox, once a
 swing), in the look `?golpe=A|B|C` picks (the bat's clips `swingA…swingC`). A hit piñata squashes, holds still for the
 hit-stop, throws paper scraps and shows a health bar marked at its daze line; at the line it is dazed (three stars circling
 its head, "💫 dazed" on its label, and a re-daze by the next hit if it recovers under the line), and a card catches it,

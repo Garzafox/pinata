@@ -100,6 +100,8 @@ export interface GardenerState {
   wantMove?: boolean
   /** what's in the right hand (placed in the hand bone's frame by the page); null or absent: nothing */
   hold?: THREE.Object3D | null
+  /** its body's scale on each axis (vestidor/outfit.ts BODIES), for what a page measures on its clips */
+  size?: [number, number, number]
   /** taps don't walk it (the page's clicks do something else: swing the bat) */
   noTap?: boolean
   /** in the park's water; set by the Gardener each frame */
@@ -196,6 +198,7 @@ export function Gardener({
     const k = keys.current
     const ask = s.wantJump
     s.wantJump = false
+    s.size = BODIES[outfit.body].size
     const push = s.push ?? 0
     s.push = 0
     const into = world?.water && s.air?.phase !== 'air' ? world.water.into(s.pos.x, s.pos.z) : 0

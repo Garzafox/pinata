@@ -2,9 +2,7 @@
 // started with; a press swings it at once, but no sooner than SWING.again after the last swing began. A swing has a
 // wind-up, a strike when it can hit, and a recovery, which a move input may cut short; the gardener steps forward through
 // the wind-up and the strike (a sprint runs on instead), and a piñata is hit at most once a swing. One press that must
-// wait is remembered, and its swing follows. Whether the bat meets a body is the page's to find, from where the bat is in
-// the hand each frame, with `sweptHits` against a sphere (the bat's path between two frames, so a fast swing can't pass
-// through). Pure.
+// wait is remembered, and its swing follows. Pure.
 
 /** a swing's timeline (s): the wind-up, the strike (when it can hit), the recovery; and `again`, the shortest time from
  * one swing's start to the next */
@@ -127,6 +125,78 @@ export function sweptHits(a0: V3, b0: V3, a1: V3, b1: V3, c: V3, r: number, step
     if (segDist2(c, lerp(a0, a1, k), lerp(b0, b1, k)) <= rr) return true
   }
   return false
+}
+
+/** the bat's hitting length, up the handle from the grip (m): from above the fists to the end of the barrel */
+export const BAT_LENGTH = { from: 0.15, to: 0.74 } as const
+
+/** the bat in a swing clip: the grip and the handle's direction, in the figure's frame (x forward, y up, z right) */
+export interface BatLine {
+  grip: V3
+  dir: V3
+}
+
+export interface Stance {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  size: readonly [number, number, number]
+}
+
+/** takes the bat's place at two moments, each as the segment from `a` to `b` in the world */
+export type Meet = (a0: V3, b0: V3, a1: V3, b1: V3) => void
+
+function place(line: BatLine, at: Stance, s: number): V3 {
+  const x = (line.grip.x + line.dir.x * s) * at.size[0]
+  const z = (line.grip.z + line.dir.z * s) * at.size[2]
+  const c = Math.cos(at.yaw)
+  const n = Math.sin(at.yaw)
+  return { x: at.x + x * c + z * n, y: at.y + (line.grip.y + line.dir.y * s) * at.size[1], z: at.z - x * n + z * c }
+}
+
+/** the most clip time between two places of the bat that the sweep joins (s) */
+export const SWEEP_STEP = 0.01
+
+export class BatSweep {
+  private last: { t: number; at: Stance } | null = null
+
+  reset() {
+    this.last = null
+  }
+
+  /** once a frame: `meet` gets each step of the bat's path in the strike since the call before */
+  frame(bat: Bat, at: Stance, line: (t: number) => BatLine, meet: Meet) {
+    const from = this.last && this.last.t <= bat.t ? this.last : { t: 0, at }
+    const to = { t: bat.t, at: { ...at } }
+    this.last = to
+    const end = SWING.wind + SWING.strike
+    if (to.t < SWING.wind || (from.t >= end && to.t >= end)) return
+    const clamp = (t: number) => Math.min(end, Math.max(SWING.wind, t))
+    const t0 = clamp(from.t)
+    const t1 = clamp(to.t)
+    const steps = Math.max(1, Math.ceil((t1 - t0) / SWEEP_STEP - 1e-9))
+    let was: [V3, V3] | null = null
+    for (let i = 0; i <= steps; i++) {
+      const t = t0 + ((t1 - t0) * i) / steps
+      const k = to.t > from.t ? Math.max(0, Math.min(1, (t - from.t) / (to.t - from.t))) : i / steps
+      const here = { ...to.at, x: from.at.x + (to.at.x - from.at.x) * k, y: from.at.y + (to.at.y - from.at.y) * k, z: from.at.z + (to.at.z - from.at.z) * k }
+      const l = line(t)
+      const now: [V3, V3] = [place(l, here, BAT_LENGTH.from), place(l, here, BAT_LENGTH.to)]
+      if (was) meet(was[0], was[1], now[0], now[1])
+      was = now
+    }
+  }
+}
+
+/** a frame of the bat after its tick: the sweep, then the step (returns how far, m), then a move input's end of the
+ * recovery. Keep this order: a long frame passes from the strike to the recovery at once */
+export function swingFrame(bat: Bat, sweep: BatSweep, at: Stance, line: (t: number) => BatLine, meet: Meet, wantMove: boolean): number {
+  if (bat.phase === 'swing') sweep.frame(bat, at, line, meet)
+  else sweep.reset()
+  const step = bat.advance()
+  if (wantMove) bat.finish()
+  return step
 }
 
 /** how far of a `step` (m) from `from`, facing `yaw`, is left before it comes within STEP.keep of a body ahead */
