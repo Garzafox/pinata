@@ -81,6 +81,12 @@ export interface FaunaGame {
   raids: Raids
   /** earns experience for a deed (said on the chip when a level is reached) */
   xp: (why: XpWhy, times?: number) => void
+  /** the gardener asked for the way to the garden (GuideMark) */
+  guide: boolean
+  /** the piñata just released, marked for `left` seconds */
+  locate: { id: number; left: number } | null
+  /** the last catch or release, for the notice at the top (`n` counts them) */
+  news: { kind: 'caught' | 'released'; id: number; n: number } | null
   /** the gardener (FightView swings its bat and reads the bat in its hand) */
   gardener: GardenerState
   /** the bat, the candy lying about, and what a strike does */
@@ -190,6 +196,7 @@ export function useFaunaGame(o: {
       pickups.restore(partida.pickups)
       fillComedero(sim, comederoOf(pp), partida.comedero.left)
       const caught: FaunaGame['caught'] = []
+      let tell: (kind: 'caught', id: number) => void = () => {}
       // experience: the level reached, and the garden kind it lets come, said on the chip
       let say: (text: string) => void = () => {}
       const xp = (why: XpWhy, times = 1) => {
@@ -217,11 +224,15 @@ export function useFaunaGame(o: {
           }),
           fold: (id) => !!life.fold(id),
         },
-        onCatch: (card, at) => caught.push({ card, at }),
+        onCatch: (card, at) => {
+          caught.push({ card, at })
+          tell('caught', card.id)
+        },
         dropQueuedSwing: () => fight.bat.dropQueuedPress(),
         xp,
       })
       say = (text) => feeding.say(text)
+      tell = (kind, id) => void (made.news = { kind, id, n: (made.news?.n ?? 0) + 1 })
       // an edited garden: the tunas follow the nopales, and the comedero's maíz (what's left of it) its comedero
       off = pp.plot.on(() => {
         pickups.setExtra(tunasOf(pp))
@@ -277,7 +288,7 @@ export function useFaunaGame(o: {
         gardener.shove = { x: Math.cos(gardener.yaw) * DODGE.dist, z: -Math.sin(gardener.yaw) * DODGE.dist, t: 0, dur: DODGE.dur }
         gardener.act = { clip: `dodge${golpe}`, t: 0, dur: DASH.end }
       }
-      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing, dodge }
+      const made: FaunaGame = { sim, partida, pickups, saver, store, feeding, caught, life, facts: { current: null }, where, spawn: new Map(), leaving: null, guide: false, locate: null, news: null, raids: new Raids(), xp, gardener, fight, golpe, fx: [], swing, dodge }
       // a handle for checking the game from the console (dev only)
       if (import.meta.env.DEV) Object.assign(window, { __game: made })
       setGame(made)
@@ -350,7 +361,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
         } else {
           // on its way out if it was drawn; if not, it's just gone
           if (game.where.has(VISITOR)) game.leaving = { kind: v.kind, at: v.at }
-          feeding.say(`${PINATAS[v.kind].name}: no room in the garden`)
+          feeding.say(`${PINATAS[v.kind].name}: no hay lugar en el jardín`)
         }
       } else if (v && moving === 'leave' && game.where.has(VISITOR)) game.leaving = { kind: v.kind, at: v.at }
     }
@@ -364,7 +375,7 @@ export function FaunaGameLoop({ game, clock, pp }: { game: FaunaGame; clock: Day
       })
       for (const x of r.left) sendAway(x, { deck: partida.deck, bag: partida.bag, remember: (m) => sim.population.memory.set(m.id, m) })
       const named = (list: { kind: PinataKey }[]) => list.map((x) => PINATAS[x.kind].name).join(', ')
-      const said = [r.left.length && `${named(r.left)} left the garden`, r.warned.length && `${named(r.warned)} will leave tomorrow unless it gets what it wants`].filter(Boolean)
+      const said = [r.left.length && `Se fue del jardín: ${named(r.left)}`, r.warned.length && `Mañana se va si no consigue lo que quiere: ${named(r.warned)}`].filter(Boolean)
       if (said.length) feeding.say(said.join('; '))
       if (r.happy.length) game.xp('happyDay', r.happy.length)
       partida.newDay(clock.day, pickups, sim)

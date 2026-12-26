@@ -87,7 +87,8 @@ export function CardsView({ game, gardener, ground, mark }: { game: FaunaGame; g
     }
     const el = mark.current
     if (!el) return
-    el.hidden = !shown
+    // the way to the garden has the screen's edge to itself
+    el.hidden = !shown || game.guide
     if (!shown) return
     el.style.transform = `translate(${shown.x}px, ${shown.y}px)`
     el.style.setProperty('--to', `${shown.angle}rad`)

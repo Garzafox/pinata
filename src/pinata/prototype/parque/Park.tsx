@@ -50,6 +50,7 @@ import { CardFlights } from './CardFlight'
 import { CardsView } from './CardsView'
 import { FaunaGameLoop, useFaunaGame } from './faunaGame'
 import { GardenDwellers } from './GardenLife'
+import { GuideMarks } from './GuideMark'
 import { FlyCam } from './fly'
 import { Hands } from './Hands'
 import { TouchStick } from './TouchFight'
@@ -269,6 +270,7 @@ function Scene({
   const inTrunk = useCallback((x: number, z: number) => trunks.blocked(x, z, GARDENER_R), [trunks])
   const game = useFaunaGame({ enabled: fauna, brain, park, ground, world, pp, clock, gardenClock, bench, gardener, onLandmark, inTrunk })
   const cardMark = useRef<HTMLDivElement>(null)
+  const guideMark = useRef<HTMLDivElement>(null)
   // editing the garden (B near it, with the game on)
   const [edit, setEdit] = useState(false)
   const [pace, setPace] = useState(speed)
@@ -395,6 +397,7 @@ function Scene({
         {game && <PickupsView game={game} gardener={gardener} ground={groundAt} />}
         {game && <CardFlights game={game} gardener={gardener} />}
         {game && <CardsView game={game} gardener={gardener} ground={groundAt} mark={cardMark} />}
+        {game && <GuideMarks game={game} gardener={gardener} ground={groundAt} mark={guideMark} />}
         {game && <Portraits deck={game.partida.deck} />}
         <OrbitControls ref={controls as never} makeDefault target={[0, 1, 0]} maxPolarAngle={1.45} enableDamping dampingFactor={0.15} />
         <SwipeCamera />
@@ -439,6 +442,12 @@ function Scene({
         <div ref={cardMark} className={s.cardMark} hidden aria-hidden>
           <span>🃏</span>
           <span className={s.cardArrow} />
+        </div>
+      )}
+      {game && !bench && !edit && !fly && !menu && (
+        <div ref={guideMark} className={s.guideMark} hidden aria-hidden>
+          <span />
+          <span className={s.guideArrow} />
         </div>
       )}
       {!bench && <DayPanel clock={clock} speed={pace} onSpeed={setPace} fog={fog} onFog={setFog} />}

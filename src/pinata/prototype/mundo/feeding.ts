@@ -301,7 +301,7 @@ export class Feeding {
       this.face(r.x, r.z)
       this.act('pick', timings.pick.end, timings.pick.grab, () => {
         const folded = this.game.residents!.fold(a.id)
-        this.say(folded ? 'Back in the deck' : 'It went off')
+        this.say(folded ? 'De vuelta en la baraja' : 'Se fue')
       })
     } else if (a.kind === 'sow') {
       const seed = this.hand
@@ -419,7 +419,7 @@ export class Feeding {
   /** a card caught a piñata: said, the experience (a catch, and a win if it was dazed in a fight: decision 101), and its
    * card flies to the deck */
   caught(card: Card, fought: boolean, at: { x: number; z: number }) {
-    this.say(`Caught: ${card.name}`)
+    this.say(`Atrapaste a ${card.name}`)
     this.game.xp?.('catch')
     if (fought) this.game.xp?.('fightWin')
     this.game.onCatch?.(card, { x: at.x, y: this.game.ground(at.x, at.z), z: at.z })

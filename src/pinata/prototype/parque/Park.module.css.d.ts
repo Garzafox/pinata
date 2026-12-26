@@ -4,6 +4,8 @@ declare const classes: {
   readonly "cardArrow": string
   readonly "cardMark": string
   readonly "day": string
+  readonly "guideArrow": string
+  readonly "guideMark": string
   readonly "hint": string
   readonly "hud": string
   readonly "legend": string

@@ -1,10 +1,9 @@
 // PROTOTYPE — the gardener's hands on screen (docs/pinata-logic-and-behaviour.md, decisions 34, 42, 43 and 50): the
 // chip at the bottom showing what's in the hand (tap it for the inventory, swipe it or press Q for the next thing in
 // the bag), the E / R / G buttons beside it on a phone (E: the useful thing within reach, R held: hold the food out, G:
-// throw it), the keys on a keyboard (and I for the inventory), a line for what just happened, the gardener's level with
+// throw it), the keys on a keyboard (I for the inventory, M for the deck, L to release at the garden), a line for what just happened, the gardener's level with
 // a thin bar of the way to the next (decision 84), and the inventory: the bag (and an empty hand), and the deck of
-// Lotería cards with each piñata's portrait and details, where a card can be sent to live in the garden (at the garden,
-// with room). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
+// Lotería cards (Deck.tsx: also the deck button, the notice after a catch and the offer to release at the garden). And a resident's details when one is picked (decision 79): how it is, what it wants and lacks, the days
 // left if it's unhappy, its genes, and folding it back into its card. The bat (part 3): X (or slot 1) swaps to it
 // and back, and on a phone the swing button swings it (on a desktop the mouse does), with the dodge and eat buttons
 // near it (TouchFight.tsx); the candy by the level; a card
@@ -18,22 +17,26 @@ import * as THREE from 'three'
 import { FAINT } from '../humano/pose'
 import { PINATAS } from '../fauna/pinatas'
 import { DWELLERS, met } from '../jardin/species'
-import { CAP, type Mood, timid } from '../mundo/dwellers'
+import { LEAVE_DAYS, type Mood, timid } from '../mundo/dwellers'
 import { levelOf } from '../mundo/levels'
 import type { Card } from '../fauna/deck'
-import { TEMPERAMENT } from '../fauna/stats'
+import { KINDS } from '../fauna/kinds'
 import { ITEMS, ITEM_INFO, type ItemKey, isFood } from '../mundo/items'
 import { REACH } from '../mundo/controls'
 import { type FaunaGame, hasCover, residentMet } from './faunaGame'
-import { atGarden } from './plot'
+import { CardDetails, DeckButton, Genes, LIFE_LINE, LoteriaCard, Notice, ReleaseOffer, guideToGarden, releaseCard } from './Deck'
+import { atGarden, cardState, offered } from './deckGuide'
 import { typingIn, usePress } from './press'
 import { TouchFight } from './TouchFight'
 import s from './Hands.module.css'
+import ds from './Deck.module.css'
 
 /** how far a swipe on the chip must go to cycle (px), and how long a message stays (s) */
 const SWIPE = 30
 const SAID_S = 2.5
 const SAID_TICK_MS = 250
+/** how long the notice of a catch or a release stays (s) */
+const NOTICE_S = 8
 /** remembered once the controls have been seen (they open by themselves until then) */
 const SEEN = 'parque.controls.seen'
 
@@ -50,6 +53,8 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['pinch · wheel (or Ctrl + wheel)', 'zoom'],
     ['1 · 2 · 3', 'quick slots: the bat · the blank card · your last food'],
     ['Q · I', 'next thing in hand · the bag'],
+    ['M', 'tu baraja de piñatas atrapadas'],
+    ['L', 'en tu jardín: soltar la última piñata atrapada'],
     ['E', 'catch a tame or dazed piñata up close (whatever you hold); pick up, shake a tree'],
     ['R (held) · G', 'hold food out · throw it'],
     ['R with the bat or a card', 'throw a card at a tame or dazed piñata ahead (with a card and none ahead: straight on)'],
@@ -68,6 +73,7 @@ const CONTROLS: Record<'keys' | 'touch', [string, string][]> = {
     ['drag · pinch', 'turn the camera · zoom (with a second finger while you walk)'],
     ['the hand chip', 'tap: the bag · swipe: next thing'],
     ['the three slots', 'the bat (again: back to what you held) · the blank card · your last food'],
+    ['🎴', 'tu baraja de piñatas atrapadas'],
     ['E', 'catch a tame or dazed piñata up close (whatever you hold); pick up, shake a tree'],
     ['R (held) · G', 'hold food out · throw it'],
     ['R with the bat or a card', 'throw a card at a tame or dazed piñata ahead (with a card and none ahead: straight on)'],
@@ -136,11 +142,12 @@ function Hearts({ hearts, max }: { hearts: number; max: number }) {
   )
 }
 
-const MOOD: Record<Mood, string> = { feliz: '😊 happy', bien: '🙂 fine', triste: '😢 unhappy' }
+const MOOD: Record<Mood, string> = { feliz: '😊 contenta', bien: '🙂 bien', triste: '😢 triste' }
 
 export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame; resident: number | null; onResident: (id: number | null) => void; onMenu: (open: boolean) => void }) {
   const [, redraw] = useState(0)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<{ tab: 'bolsa' | 'baraja'; id?: number } | null>(null)
+  const [notice, setNotice] = useState<FaunaGame['news']>(null)
   // the controls: open by themselves until they've been seen once
   const [help, setHelp] = useState(() => {
     try {
@@ -158,7 +165,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
     }
   }
   const residentShown = resident !== null && game.life.has(resident)
-  const menu = open || help || residentShown
+  const menu = !!open || help || residentShown
   const menuRef = useRef(menu)
   useLayoutEffect(() => {
     menuRef.current = menu
@@ -170,21 +177,27 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
   useEffect(() => {
     // a message shows for SAID_S seconds once: each say() bumps the game's counter (the same words twice are two messages)
     const m = { n: f.saidN, left: 0 }
+    const note = { n: game.news?.n ?? 0, left: 0 }
     const id = setInterval(() => {
       if (f.saidN !== m.n) {
         m.n = f.saidN
         m.left = SAID_S * 1000
         setSaid(f.said)
       } else if (m.left > 0 && !menuRef.current && (m.left -= SAID_TICK_MS) <= 0) setSaid('')
+      if (game.news && game.news.n !== note.n) {
+        note.n = game.news.n
+        note.left = NOTICE_S * 1000
+        setNotice(game.news)
+      } else if (note.left > 0 && !menuRef.current && (note.left -= SAID_TICK_MS) <= 0) setNotice(null)
       redraw((n) => n + 1)
     }, SAID_TICK_MS)
     return () => clearInterval(id)
-  }, [f])
+  }, [f, game])
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typingIn(document.activeElement) || e.repeat) return
       const k = e.key.toLowerCase()
-      if (menuRef.current && k !== 'i' && k !== 'h' && k !== '?') return
+      if (menuRef.current && k !== 'i' && k !== 'm' && k !== 'h' && k !== '?') return
       if (k === 'e') f.pressE()
       else if (k === 'g') f.pressG()
       else if (k === 'q') f.cycle()
@@ -192,7 +205,14 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
       else if (k === 'x') f.swapBat()
       else if (k === 'c') f.eat()
       else if (k === '1' || k === '2' || k === '3') f.slot(Number(k) as 1 | 2 | 3)
-      else if (k === 'i') setOpen((o) => !o)
+      else if (k === 'i') setOpen((o) => (o ? null : { tab: 'bolsa' }))
+      else if (k === 'm') setOpen((o) => (o ? null : { tab: 'baraja' }))
+      else if (k === 'l') {
+        const at = f.game.gardener.pos
+        const card = atGarden(at.x, at.z) ? offered(game.partida.deck, game.life, game.partida.day) : null
+        if (!card) return
+        releaseCard(game, card)
+      }
       else if (k === 'h' || e.key === '?') setHelp((o) => !o)
       else return
       // a focused list would take the letter as its own
@@ -214,7 +234,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
       document.removeEventListener('visibilitychange', hide)
       f.holdR(false)
     }
-  }, [f])
+  }, [f, game])
   const pressE = usePress(() => f.pressE())
   const holdR = usePress(() => f.holdR(true), () => f.holdR(false))
   const pressG = usePress(() => f.pressG())
@@ -227,6 +247,12 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
   const at = f.game.gardener.pos
   const byCard = !f.busy && game.pickups.near(at.x, at.z, REACH.card).some((p) => p.item === 'carta')
   const prompt = f.prompt()
+  const offer = atGarden(at.x, at.z) ? offered(game.partida.deck, game.life, game.partida.day) : null
+  const see = (id: number) => {
+    setOpen(null)
+    setNotice(null)
+    onResident(id)
+  }
   return (
     <>
       <div className={s.hands}>
@@ -234,6 +260,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
         {prompt && <p className={s.said}>{prompt}</p>}
         {byCard && <p className={s.said}>E: pick up the card</p>}
         {f.batOut && !prompt && <BatHint />}
+        {offer && !menu && <ReleaseOffer game={game} card={offer} onOther={() => setOpen({ tab: 'baraja' })} />}
         <Hearts hearts={game.fight.guard.hearts} max={game.fight.guard.max} />
         <Level xp={game.partida.progress.xp} candy={game.partida.candy} />
         <div className={s.dock}>
@@ -242,6 +269,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
               const k = f.slotItem(n)
               return <Slot key={n} n={n} item={k} count={k ? bag[k] : 0} on={!!k && hand === k} onPress={() => f.slot(n)} />
             })}
+            <DeckButton game={game} onPress={() => setOpen({ tab: 'baraja' })} />
           </div>
           <div className={s.row}>
             <button ref={pressE} type="button" className={s.act} aria-label="E: pick up, shake, catch">
@@ -264,7 +292,7 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
               }}
               // the bag opens on the click, not the pointer-up: on a touch screen the click is aimed at whatever is under
               // the finger once the bag is drawn, which would be its backdrop, and close it again
-              onClick={() => (swiped.current ? (swiped.current = false) : setOpen(true))}
+              onClick={() => (swiped.current ? (swiped.current = false) : setOpen({ tab: 'bolsa' }))}
               aria-label="What's in the hand: tap for the bag, swipe for the next thing"
             >
               <span className={s.icon}>{hand ? ITEM_INFO[hand].icon : '✋'}</span>
@@ -290,7 +318,16 @@ export function Hands({ game, resident, onResident, onMenu }: { game: FaunaGame;
       )}
       <TouchFight onDodge={() => game.dodge()} onEat={() => f.eat()} canEat={!!hand && isFood(hand)} />
       <div className={s.faint} data-on={!menu && game.fight.down !== null && game.fight.down > FAINT.down ? '' : undefined} />
-      {open && <Inventory game={game} onClose={() => setOpen(false)} />}
+      {notice && !menu && (
+        <Notice
+          game={game}
+          kind={notice.kind}
+          id={notice.id}
+          onOpen={() => (game.life.has(notice.id) ? see(notice.id) : (setNotice(null), setOpen({ tab: 'baraja', id: notice.id })))}
+          onClose={() => setNotice(null)}
+        />
+      )}
+      {open && <Inventory game={game} start={open} onClose={() => setOpen(null)} onSee={see} />}
       {help && <Controls onClose={closeHelp} />}
       {residentShown && <ResidentDetails game={game} id={resident} onClose={() => onResident(null)} />}
     </>
@@ -308,9 +345,11 @@ function Slot({ n, item, count, on, onPress }: { n: number; item: ItemKey | null
   )
 }
 
-function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) {
-  const [tab, setTab] = useState<'bolsa' | 'baraja'>('bolsa')
-  const [card, setCard] = useState<Card | null>(null)
+function Inventory({ game, start, onClose, onSee }: { game: FaunaGame; start: { tab: 'bolsa' | 'baraja'; id?: number }; onClose: () => void; onSee: (id: number) => void }) {
+  const [tab, setTab] = useState(start.tab)
+  const [card, setCard] = useState<Card | null>(() => game.partida.deck.find((c) => c.id === start.id) ?? null)
+  // a card looked at is not new any more
+  useEffect(() => void delete card?.fresh, [card])
   const bag = game.partida.bag
   const deck = game.partida.deck
   const pick = (k: ItemKey | null) => {
@@ -328,7 +367,7 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
             Baraja · {deck.length}
           </button>
           <span className={s.levelTag}>Nivel {game.partida.progress.level} · 🍬 {game.partida.candy}</span>
-          <button type="button" className={s.close} onClick={onClose} aria-label="Close">
+          <button type="button" className={s.close} onClick={onClose} aria-label="Cerrar">
             ×
           </button>
         </header>
@@ -347,70 +386,17 @@ function Inventory({ game, onClose }: { game: FaunaGame; onClose: () => void }) 
             ))}
           </div>
         ) : card ? (
-          <CardDetails game={game} card={card} onBack={() => setCard(null)} />
+          <CardDetails game={game} card={card} onBack={() => setCard(null)} onClose={onClose} onSee={() => onSee(card.id)} />
         ) : (
-          <div className={s.deck}>
-            {deck.length ? deck.map((c) => <LoteriaCard key={c.id} card={c} onClick={() => setCard(c)} />) : <p>No piñatas yet: feed one until it's tame, then throw a blank card at it (E).</p>}
+          <div className={ds.deck}>
+            {deck.length ? (
+              deck.map((c) => <LoteriaCard key={c.id} card={c} state={cardState(c, game.partida.day, game.life.has(c.id))} onClick={() => setCard(c)} />)
+            ) : (
+              <p>Todavía no tienes piñatas: dale de comer a una hasta que se amanse y lánzale una carta en blanco (E).</p>
+            )}
           </div>
         )}
       </section>
-    </div>
-  )
-}
-
-/** a Lotería card: its number, the piñata's portrait, its name in a banner */
-function LoteriaCard({ card, onClick }: { card: Card; onClick?: () => void }) {
-  return (
-    <button type="button" className={s.card} onClick={onClick}>
-      <span className={s.number}>{card.number}</span>
-      {card.portrait ? <img src={card.portrait} alt="" /> : <span className={s.noPortrait}>{PINATAS[card.kind].icon}</span>}
-      <span className={s.name}>{card.name}</span>
-    </button>
-  )
-}
-
-function Genes({ card }: { card: Card }) {
-  return (
-    <>
-      {TEMPERAMENT.map((k) => (
-        <p key={k} className={s.gene}>
-          <span>{k}</span>
-          <meter min={0} max={1} value={card.genes.temperament[k]} />
-        </p>
-      ))}
-    </>
-  )
-}
-
-function CardDetails({ game, card, onBack }: { game: FaunaGame; card: Card; onBack: () => void }) {
-  const { life, feeding } = game
-  const g = feeding.game.gardener.pos
-  const here = life.has(card.id)
-  const near = atGarden(g.x, g.z)
-  // beaten out of the garden: it rests until tomorrow
-  const resting = (card.rest ?? 0) > game.partida.day
-  // it steps out of its card at the gardener's feet
-  const send = () => {
-    if (!life.settle(card)) return
-    game.spawn.set(card.id, new THREE.Vector3(g.x, g.y, g.z))
-    feeding.say(`${card.name} lives in the garden now`)
-    onBack()
-  }
-  return (
-    <div className={s.details}>
-      <LoteriaCard card={card} />
-      <div>
-        <p>
-          <b>{card.name}</b> · Nv {card.level} · {PINATAS[card.kind].type} · caught on day {card.caught.day}
-        </p>
-        <Genes card={card} />
-        <button type="button" disabled={here || resting || !near || !life.room} onClick={send}>
-          {here ? 'In the garden' : resting ? 'Resting until tomorrow' : !life.room ? `The garden is full (${CAP})` : !near ? 'Walk to your garden to send it there' : 'Soltar en el jardín'}
-        </button>
-        <button type="button" onClick={onBack}>
-          Back to the deck
-        </button>
-      </div>
     </div>
   )
 }
@@ -426,27 +412,35 @@ function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; o
   const layout = f ? residentMet(game, r, f) : true
   const shy = !!card && timid(card)
   const mood = life.mood(r, layout)
+  const g = game.feeding.game.gardener.pos
+  const near = atGarden(g.x, g.z)
+  const name = card?.name ?? PINATAS[r.kind].name
+  const days = life.daysLeft(r)
   const fold = () => {
     life.fold(id)
-    game.feeding.say(`${card?.name ?? PINATAS[r.kind].name} is back in the deck`)
+    game.feeding.say(`${name} está de vuelta en la baraja`)
     onClose()
   }
   return (
     <div className={s.shade} onClick={onClose}>
-      <section className={s.inventory} onClick={(e) => e.stopPropagation()} aria-label="A piñata in the garden">
+      <section className={s.inventory} onClick={(e) => e.stopPropagation()} aria-label="Una piñata en el jardín">
         <header className={s.tabs}>
-          <b>{card?.name ?? PINATAS[r.kind].name}</b>
-          <button type="button" className={s.close} onClick={onClose} aria-label="Close">
+          <b>{name}</b>
+          <button type="button" className={s.close} onClick={onClose} aria-label="Cerrar">
             ×
           </button>
         </header>
         <div className={s.details}>
-          {card && <LoteriaCard card={card} />}
+          {card && <LoteriaCard card={card} state="garden" />}
           <div>
             <p>
               {card && `Nv ${card.level} · `}
               {MOOD[mood]}
-              {mood !== 'feliz' && ` · leaves in ${life.daysLeft(r)} day${life.daysLeft(r) === 1 ? '' : 's'} unless it gets what it wants`}
+              {mood !== 'feliz' && ` · se va en ${days} día${days === 1 ? '' : 's'} si no consigue lo que quiere`}
+            </p>
+            <p>{LIFE_LINE}</p>
+            <p>
+              <b>Para quedarse necesita:</b>
             </p>
             <ul className={s.wants}>
               {f &&
@@ -457,16 +451,33 @@ function ResidentDetails({ game, id, onClose }: { game: FaunaGame; id: number; o
                 ))}
               {f && shy && (
                 <li data-met={hasCover(f)}>
-                  {hasCover(f) ? '✓' : '○'} 🌳 cover: a tree or a nopal (it's timid)
+                  {hasCover(f) ? '✓' : '○'} 🌳 un árbol o un nopal para esconderse (es tímida)
                 </li>
               )}
-              <li data-met={r.fed}>{r.fed ? '✓' : '○'} 🍽️ ate this morning</li>
-              <li data-met={!life.rival(r)}>{life.rival(r) ? '○' : '✓'} 🤝 no rival living here</li>
+              <li data-met={r.fed}>{r.fed ? '✓' : '○'} 🍽️ comida esta mañana</li>
+              <li data-met={!life.rival(r)}>{life.rival(r) ? '○' : '✓'} 🤝 ningún rival en el jardín</li>
             </ul>
+            <p>
+              Si algo le falta al amanecer, se pone triste. Con {LEAVE_DAYS} amaneceres así, se va: pierdes su carta, te queda una en blanco
+              {r.kind in KINDS ? ' y vuelve a ser salvaje.' : '.'}
+            </p>
+            <div className={s.residentActions}>
+              <button type="button" onClick={fold}>
+                Guardar en baraja
+              </button>
+              {!near && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    guideToGarden(game)
+                    onClose()
+                  }}
+                >
+                  Llévame al jardín
+                </button>
+              )}
+            </div>
             {card && <Genes card={card} />}
-            <button type="button" onClick={fold}>
-              Guardar en baraja
-            </button>
           </div>
         </div>
       </section>

@@ -2,15 +2,12 @@
 declare const classes: {
   readonly "act": string
   readonly "batHint": string
-  readonly "card": string
   readonly "chip": string
   readonly "close": string
   readonly "controls": string
-  readonly "deck": string
   readonly "details": string
   readonly "dock": string
   readonly "faint": string
-  readonly "gene": string
   readonly "grid": string
   readonly "hands": string
   readonly "heart": string
@@ -21,9 +18,7 @@ declare const classes: {
   readonly "level": string
   readonly "levelBar": string
   readonly "levelTag": string
-  readonly "name": string
-  readonly "noPortrait": string
-  readonly "number": string
+  readonly "residentActions": string
   readonly "row": string
   readonly "said": string
   readonly "shade": string
